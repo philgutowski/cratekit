@@ -603,7 +603,10 @@ an apply refused `rehearsal-required`, stops this step: report it and answer not
 that stops at the call ceiling or the hour's line holds each synced playlist it
 read whole for six hours, so run `crate --output json sync removed` again,
 once the hour's calls have left the window when the stop was the hour's, and
-it reads only what is left; report the calls each run spent. The files are not touched:
+it reads only what is left. A run about to offer a track reads each synced
+playlist once more to ask whether its list is an old one (R-3008), over twice the
+calls in all, and a stop there says how many are still to ask; report the calls each
+run spent. The files are not touched:
 `crate delete review`, which only Phillip runs, offers them to the Trash.
 
 **Then the disliked tracks the swipe app took out of the collection**, once

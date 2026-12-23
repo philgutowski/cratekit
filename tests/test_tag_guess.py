@@ -21,6 +21,7 @@ from cratekit.core.exit_codes import ExitCode
 from cratekit.intake import account_playlists, batch_name
 from cratekit.tagging import guess, guess_cli, suggest
 from tests import test_tag_suggest as _suggest_suite
+from tests._beside_a_rehearsal import assert_said_to_have_moved, watched
 from tests.cli_drive import drive
 from tests.test_outbound_workers import _less_work as _less_work  # noqa: PLC0414
 
@@ -586,3 +587,13 @@ def test_the_files_left_are_the_files_still_without_a_genre(monkeypatch):
     """Mutation row C3: seven carried a genre and two were guessed, so one is left."""
     totals = {"count": 10, "before": 6, "after": 8, "written": 1, "unread": 0}
     assert _tail_guess(monkeypatch, totals).summary["guess"]["left"] == 2
+
+
+def test_a_genre_guessed_beside_a_rehearsal_is_said_to_have_moved_its_folder(machine, silence):
+    """R-3013: a landing's rehearsal watches the staging folder too."""
+    build(machine, silence, *(Track(str(n), row=DEEP, artist="Ana Vale") for n in (11, 12, 13)))
+    lone = _stage(machine, silence, "lone", artist="Ana Vale", title="Lone")
+    before = watched(machine, _folder(machine))
+    _guessed(machine)
+    assert tags.read_genre_from_file(lone) == DEEP
+    assert_said_to_have_moved(before, lone)

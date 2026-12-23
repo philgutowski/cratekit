@@ -59,7 +59,7 @@ from cratekit.core import (
 from cratekit.core.cause import CratekitError
 from cratekit.core.naming import AUDIO_EXTS, NameTemplate
 from cratekit.core.session import device_of as _device_of
-from cratekit.intake import collection_xml, ingest, native
+from cratekit.intake import collection_xml, file_steps, ingest, native
 from cratekit.intake.ingest import PlacedTrack
 from cratekit.write import rbxml, trees
 
@@ -984,7 +984,7 @@ def _screen(
 
 
 def _move(
-    plan: Plan, target: Path, movable: list[Path], refused: list[Refused], *, nothing_after: str
+    cfg: config.Config, plan: Plan, target: Path, movable: list[Path], refused: list[Refused], *, nothing_after: str
 ) -> list[Moved]:
     """Rename every movable file into ``target``, or refuse with the moves named.
 
@@ -1002,7 +1002,8 @@ def _move(
             refused.append(occupied)
             continue
         try:
-            os.replace(item, final)
+            with file_steps.brought(cfg, item, final):
+                os.replace(item, final)
         except OSError as exc:
             if made and not moved:
                 _remove_if_empty(target)
@@ -1066,7 +1067,7 @@ def apply(
         plan, target, checked.declared, nothing_after="no intake file was written"
     )
     _assert_owned_unchanged(cfg, split, export)
-    moved = _move(plan, target, movable, refused, nothing_after="no intake file was written")
+    moved = _move(cfg, plan, target, movable, refused, nothing_after="no intake file was written")
     inbox = _inbox_playlists(split, target=target, pass_name=pass_name)
     left: list[tuple[str, Left]] = [(one.name, row) for one in split for row in one.left]
 
@@ -1195,7 +1196,7 @@ def apply_native(
     movable, refused = _screen(
         plan, target, declared, nothing_after="no row was added", also_refused=unsupported
     )
-    moved = _move(plan, target, movable, refused, nothing_after="no row was added")
+    moved = _move(cfg, plan, target, movable, refused, nothing_after="no row was added")
 
     landed_targets = {str(item.target) for item in moved}
     kept = replace_rows(rows, tuple(row for row in rows.rows if str(row.target) in landed_targets))

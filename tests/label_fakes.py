@@ -149,12 +149,16 @@ class OldList(FakePagedPlaylist):
         super().__init__(now, declared=len(now))
         self.old = old
         self.asked: list[int] = []
+        #: Ids counted, holding a place in a page, and never listed.
+        self.hidden: set[str] = set()
 
     def tracks(self, limit: int | None = None, offset: int = 0) -> list:
         self.asked.append(offset)
         if self.old is None or offset % self.page_size:
-            return super().tracks(limit, offset)
-        return self.old[offset : offset + (limit or self.page_size)]
+            page = super().tracks(limit, offset)
+        else:
+            page = self.old[offset : offset + (limit or self.page_size)]
+        return [one for one in page if one.id not in self.hidden]
 
 
 class UnlistablePlaylist:

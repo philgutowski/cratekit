@@ -158,7 +158,7 @@ PIPELINE_VERBS: tuple[Entry, ...] = (
     ),
     Entry(
         name="name.apply", summary="rename files and rewrite name fields from the naming template",
-        module="cratekit.write.naming_cli", builder="build", handler_key="name.apply",
+        module="cratekit.intake.name_cli", builder="build", handler_key="name.apply",
         feature_rows=(11,), source_scripts=("dj-pad-camelot",), emits=frozenset({"plan"}),
         output_schema="plan/1",
         #: Files only (U39). The database is only read, to hold back referenced

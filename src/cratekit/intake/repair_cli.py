@@ -15,7 +15,7 @@ from cratekit.cli import output
 from cratekit.cli.output import Envelope, digest_of, load_config
 from cratekit.core import config, locations, naming, review
 from cratekit.core.cause import Cause, Outcome, Scope, refuse
-from cratekit.intake import repair
+from cratekit.intake import file_steps, repair
 from cratekit.write import naming_cli
 
 RENAME = "rename"
@@ -307,25 +307,27 @@ def _apply(ctx, cfg: config.Config) -> Envelope:
             )
             continue
         target = path.with_name(item["to"])
-        try:
-            claimed = naming.claim_target(target)
-        except OSError as exc:
-            _owed(item, f"the filesystem refused the new name: {exc.strerror or exc}")
-            continue
-        if not claimed:
-            _owed(item, f"{item['to']} is already taken in the folder")
-            continue
-        # THE CLAIM IS A ZERO BYTE FILE, removed in a ``finally`` on any failure,
-        # an interrupt included, or it holds the name against this rename for ever.
         moved = False
-        try:
-            path.rename(target)
-            moved = True
-        except OSError as exc:
-            _owed(item, f"the filesystem refused the rename: {exc.strerror or exc}")
-        finally:
-            if not moved:
-                target.unlink(missing_ok=True)
+        # AROUND THE CLAIM, so the new name is followed from nothing (R-3013).
+        with file_steps.brought(cfg, path, target):
+            try:
+                claimed = naming.claim_target(target)
+            except OSError as exc:
+                _owed(item, f"the filesystem refused the new name: {exc.strerror or exc}")
+                continue
+            if not claimed:
+                _owed(item, f"{item['to']} is already taken in the folder")
+                continue
+            # THE CLAIM IS A ZERO BYTE FILE, removed in a ``finally`` on any failure,
+            # an interrupt included, or it holds the name against this rename for ever.
+            try:
+                path.rename(target)
+                moved = True
+            except OSError as exc:
+                _owed(item, f"the filesystem refused the rename: {exc.strerror or exc}")
+            finally:
+                if not moved:
+                    target.unlink(missing_ok=True)
         if moved:
             renamed += 1
 

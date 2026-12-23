@@ -43,6 +43,7 @@ from cratekit.core.cause import CratekitError, Outcome, rebuilt, refuse
 from cratekit.core.exit_codes import Remedy
 from cratekit.core.naming import NameTemplate
 from cratekit.intake import drift as drift_words
+from cratekit.intake import file_steps
 from cratekit.modules import extras, foreground
 from cratekit.write import hand_marks
 
@@ -622,16 +623,20 @@ def _bind_defaults(cfg: config.Config) -> ahead.Settings | None:
     return settings
 
 
-def _write_or_refuse(path: Path, fields: dict[str, Any], *, untouched: str) -> None:
+def _write_or_refuse(
+    path: Path, fields: dict[str, Any], *, untouched: str, noting: file_steps.Noting = contextlib.nullcontext
+) -> None:
     """A tag write that did not land refuses under the analysis slug.
 
     ``write_tags`` returns False for a file it could not write and raises
     ``UnsupportedContainer`` for a container it does not know. ONLY THAT
     SUBCLASS is caught: a plain ``ValueError`` for an unknown field is the
-    beat grid enforcement point (R17) and must stay loud.
+    beat grid enforcement point (R17) and must stay loud. ``noting`` notes the
+    file for a rehearsal that watches its folder beside it.
     """
     try:
-        written = tags.write_tags(path, fields)
+        with noting(path):
+            written = tags.write_tags(path, fields)
     except tags.UnsupportedContainer as exc:
         raise refuse(
             "analysis-write-failed",
@@ -691,7 +696,9 @@ def _finalize(cfg: config.Config, path: Path, scored: Mapping[str, Any]) -> None
         "drift": scored.get("drift_verdict"),
         run.MARK_FIELD: run.MARK_VALUE,
     }
-    _write_or_refuse(path, fields, untouched="The file is untouched")
+    _write_or_refuse(
+        path, fields, untouched="The file is untouched", noting=file_steps.noting(cfg)
+    )
 
 
 def _drift_level(measured: Any) -> str | None:
@@ -1021,7 +1028,10 @@ def handle_restamp(job, item, cfg) -> jobs.Produced:
     energy.record_previous(cfg, path, previous_text)
     written = False
     if previous != level:
-        _write_or_refuse(path, {"energylevel": level}, untouched="The file is untouched")
+        _write_or_refuse(
+            path, {"energylevel": level}, untouched="The file is untouched",
+            noting=file_steps.noting(cfg),
+        )
         written = True
     return artifacts.produced(
         cfg,

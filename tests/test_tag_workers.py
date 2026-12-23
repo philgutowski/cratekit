@@ -23,6 +23,7 @@ from cratekit.core.exit_codes import ExitCode, Remedy
 from cratekit.tagging import artifacts, published, retag, retag_cli, searchers, shell, tag
 from cratekit.tagging import cli as tag_cli
 from cratekit.tagging.tag import SearchHit
+from tests._beside_a_rehearsal import assert_said_to_have_moved, watched
 from tests._containers import synth_container
 from tests._taxonomy_parses import counted, unique
 from tests.cli_drive import approve_and_queue, drive, drive_human
@@ -2510,3 +2511,42 @@ def test_a_retag_parses_the_active_taxonomy_once_however_many_files_it_corrects(
     }
     assert all(tags.read_genre_from_file(folder / f"{name}.flac") == SPECIFIC for name in "abc")
     assert parses.of(text) == 1, f"three files parsed the active copy {parses.of(text)} times"
+
+
+def test_a_retag_beside_a_rehearsal_is_said_to_have_moved_its_folder(
+    repair_on, folder, silence, monkeypatch
+):
+    """R-3013: the verb keeps no session record, so the journal alone names its write."""
+    job_id = retag_ready(folder, silence, monkeypatch, "a", answering({"a": hit("deep house", SPECIFIC)}))
+    before = watched(repair_on, folder)
+    code, envelope = drive(resume_argv(job_id))
+    assert code == int(ExitCode.OK), envelope
+    assert tags.read_genre_from_file(folder / "a.flac") == SPECIFIC
+    assert_said_to_have_moved(before, folder / "a.flac")
+
+
+@pytest.mark.parametrize("written", ["a genre", "a cover", "a repair", "a genre and a cover"])
+def test_a_sweep_beside_a_rehearsal_is_said_to_have_moved_its_folder(
+    cfg, folder, silence, monkeypatch, written
+):
+    """R-3013: the genre, the cover and the picture's repair are each a step of their own."""
+    from tests.test_tagging_engine import _jpeg, blocks, plant
+
+    genre, cover, repair = (one in written for one in ("a genre", "a cover", "a repair"))
+    path = place(folder, silence, "a", genre=None if genre else SPECIFIC)
+    other = place(folder, silence, "b", genre=SPECIFIC)
+    for one in (path, other):
+        if repair:
+            plant(one, _jpeg(320, 200), dims=(0, 0, 0))
+        elif not cover:
+            plant(one, _jpeg(320, 200), dims=(320, 200, 24))
+    bound(monkeypatch, answering({
+        name: hit("deep house", SPECIFIC, art_url=f"https://example.test/{name}.jpg") for name in "ab"
+    }))
+    monkeypatch.setattr(searchers, "for_images", lambda: lambda _url: _jpeg(1000, 1000))
+    before, bytes_before = watched(cfg, folder), path.read_bytes()
+    _job, code, envelope = swept(folder)
+    assert code == int(ExitCode.OK), envelope
+    assert path.read_bytes() != bytes_before and tags.read_genre_from_file(path) == SPECIFIC
+    assert len(blocks(path)) == 1
+    assert_said_to_have_moved(before, path)

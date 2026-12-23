@@ -16,6 +16,7 @@ from cratekit.cli.verbs import taxonomy_word as word_cli
 from cratekit.core import active_taxonomy, config, routing, tags, taxonomy, taxonomy_upgrade
 from cratekit.core import taxonomy_word as word_edit
 from cratekit.core.exit_codes import ExitCode
+from tests._beside_a_rehearsal import assert_said_to_have_moved, watched
 from tests.cli_drive import drive
 from tests.test_active_taxonomy import write_active
 from tests.test_outbound_workers import _less_work as _less_work  # noqa: PLC0414
@@ -708,3 +709,15 @@ def test_a_write_that_does_not_read_back_is_named_apart_from_one_never_made(conf
     assert acted["cause"]["detail"]["failed"] == []
     assert "do not read back" in acted["cause"]["message"]
     assert _genres(latin) == (WORD,)
+
+
+def test_a_word_retagged_beside_a_rehearsal_is_said_to_have_moved_its_folder(configured, silence):
+    """R-3013: the words step of ``tag campaign`` retags through the same function."""
+    write_active(configured, _shipped())
+    latin = _track(configured, silence, "2026/batch/latin.flac", WORD)
+    before = watched(configured, latin.parent)
+    run_id, _refused = _asked(ALIAS, word_cli.ALIAS_GATE)
+    _decided(run_id, "approve", word_cli.ALIAS_GATE)
+    code, acted = drive(["--run", run_id, *ALIAS])
+    assert code == int(ExitCode.OK) and _genres(latin) != (WORD,), acted
+    assert_said_to_have_moved(before, latin)

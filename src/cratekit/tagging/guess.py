@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
+from contextlib import nullcontext
 from dataclasses import dataclass, field, replace
 from fractions import Fraction
 from pathlib import Path
@@ -23,6 +24,7 @@ from types import MappingProxyType
 from typing import Any
 
 from cratekit.core import routing, tags, taxonomy
+from cratekit.intake import file_steps
 from cratekit.tagging import rows, suggest
 from cratekit.tagging.tag import HAS_GENRE, audio_files
 from cratekit.tagging.tag import relative as relative_to
@@ -374,10 +376,12 @@ def library_by_artist(content: Iterable[Any]) -> dict[str, tuple[str, ...]]:
     return {key: tuple(words) for key, words in found.items()}
 
 
-def write(found: GuessPlan) -> GuessPlan:
+def write(found: GuessPlan, *, noting: file_steps.Noting = nullcontext) -> GuessPlan:
     """Write each guess onto its file through the one genre writer, and read it
     back; a file that does not take it is ``unwritten`` with why. A report writes
-    nothing."""
+    nothing. ``noting`` is what notes each file written, for a rehearsal that watches its folder
+    beside it (:mod:`cratekit.intake.file_steps`).
+    """
     if found.report:
         return found
     settled: list[Item] = []
@@ -385,7 +389,9 @@ def write(found: GuessPlan) -> GuessPlan:
         if item.outcome != GUESSED:
             settled.append(item)
             continue
-        if not tags.write_genre(item.path, item.genre):
+        with noting(item.path):
+            took = tags.write_genre(item.path, item.genre)
+        if not took:
             settled.append(
                 replace(item, outcome=UNWRITTEN, note="the file would not take the genre")
             )

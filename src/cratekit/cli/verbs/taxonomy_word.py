@@ -16,6 +16,7 @@ folder walked, so a rehearsal on a disposable copy matches the live plan.
 from __future__ import annotations
 
 import argparse
+from contextlib import nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -33,6 +34,7 @@ from cratekit.tagging.tag import relative as relative_to
 
 if TYPE_CHECKING:  # pragma: no cover
     from cratekit.cli import Context
+    from cratekit.intake import file_steps
 
 #: The two gates, explicit: the copy is the declaration every verb routes by.
 ALIAS_GATE = "taxonomy.alias.apply"
@@ -313,12 +315,16 @@ class _Written:
     wrong: list[FileItem] = field(default_factory=list)
 
 
-def _retag(items: tuple[FileItem, ...], display: str) -> _Written:
+def _retag(
+    items: tuple[FileItem, ...], display: str, noting: file_steps.Noting = nullcontext
+) -> _Written:
     """Write ``display`` onto each file, read again before and read back after.
 
     A moved file is left, an unwritable one untouched, and one that does not
     read back named apart; nothing raises for one file, so the rest go on.
     REFUSED WHILE A REHEARSAL HOLDS THE FILE HALF (U1195).
+    ``noting`` is what notes each file written, for a rehearsal that watches its folder
+    beside it (:mod:`cratekit.intake.file_steps`).
     """
     file_half.assert_free(len(items))
     done = _Written()
@@ -326,7 +332,9 @@ def _retag(items: tuple[FileItem, ...], display: str) -> _Written:
         if file_genres(item.path) != (item.current,):
             done.moved.append(item)
             continue
-        if not tags.write_genre(item.path, display):
+        with noting(item.path):
+            took = tags.write_genre(item.path, display)
+        if not took:
             done.failed.append(item)
             continue
         if file_genres(item.path) != (display,):
@@ -405,7 +413,9 @@ def apply_alias(
 
     if not files:
         return sentences
-    done = _retag(planned.files.of(WRITE), fresh.display)
+    from cratekit.intake import file_steps  # noqa: PLC0415 - only a retag needs it
+
+    done = _retag(planned.files.of(WRITE), fresh.display, file_steps.noting(cfg))
     if done.moved or done.failed or done.wrong:
         parts = []
         if done.moved:

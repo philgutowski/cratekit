@@ -241,8 +241,8 @@ def rehearse(
     name, size, time and inode, so a rehearsal that moved, renamed, trashed or
     rewrote a music file in one is refused as the defect it would be (R-1810,
     R-1927), and one only the files another verb noted moved in meanwhile as a
-    library that moved (R-2971, R-2987, R-3000). ``witness_state`` lists the live library state
-    folder to the file too, as
+    library that moved (R-2971, R-2987, R-3000, R-3013). ``witness_state`` lists the
+    live library state folder to the file too, as
     :func:`cratekit.intake.rehearsal_scoped.state_listing` does, so a rehearsal
     that wrote a live record is refused, and so is one a phone's answer arrived
     beside (R-2961), a backup acknowledgment another process minted (R-2973), or

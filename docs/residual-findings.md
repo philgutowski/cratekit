@@ -1882,6 +1882,10 @@ dated playlist or year refuses every time, a debris copy is left, and the mirror
 person took a track off, each of which went through before. Still nothing is lost, and still unmeasured
 on Tidal.
 
+**Amended 2026-12-23, #1823.** Not only a first item. Driven at the review of R-3007 on the same stand in: a
+whole list over a hundred long with a video at its twentieth place is called stale where it is doubted, since
+the second hundred is asked by the list's own places. One short of its count is read on whatever its videos.
+
 **Closes when:** a playlist declaring a video is not asked, or is refused as the removal refuses it.
 Ledger only.
 
@@ -2324,6 +2328,8 @@ current one, as R-2975 says. Ledger only: a wait on one pair, said, and nothing 
 
 ## R-3007. An old list one short of its count because the playlist's last track is withheld is not asked about, so it still retires a playlist, vouches for a debris copy and proves a set
 
+**Closed 2026-12-23, #1823.** A doubted list short of its count is read on from its second place to the playlist's end, and the answers joined must be the list without its first track, or the whole of it where the first place is the withheld one (`short_start_is_stale` in `src/cratekit/acquire/listing.py`, `docs/restart/r3007.md`). An old list that is the playlist without its first place still reads as right, as a swap of the first track alone does (R-2988).
+
 **Found:** at the review of R-2998, #1817, 2026-12-23.
 
 **The mechanism.** Every reader that doubts a list asks past its start only where the list is not short
@@ -2349,6 +2355,8 @@ account with a track nobody was shown.
 ---
 
 ## R-3008. `sync removed` takes another synced playlist's old list as lacking a track that is on it, and the set proof and a batch that left INBOX an old list that lacks nothing recorded
+
+**Closed 2026-12-23, #1824.** Each is asked as written above, every synced playlist where a row would be offered: 5,248 requests in place of 2,269 on a stand in of 717 playlists (`docs/restart/r3008.md`).
 
 **Found:** while building R-2998, #1817, and at its review, 2026-12-23.
 
@@ -2458,6 +2466,8 @@ read as put there by a person. The removal half cannot be told from the account.
 
 ## R-3013. A music file written by a verb that keeps no session record, or brought to a new name by any verb, beside a rehearsal that watches its folder is still said to be the rehearsal's own write
 
+**Closed 2026-12-23, #1830.** A verb with no session record notes its files in a journal in the installation's state, which `crate restore list` never shows, and a rename or a landing notes the old name and the new. The verbs and arrivals still unnoted are R-3018.
+
 **Found:** building #1818, R-3000, 2026-12-23.
 
 **The mechanism.** What R-3000 left. A verb notes a music file in the session
@@ -2546,3 +2556,68 @@ happens on the Mac is unmeasured.
 and each step also keeps its record as it stood before it, so a record the
 witness listed is followed as any other file is. It meets the board bar by (b),
 something false is said of what happened.
+
+---
+
+## R-3016. `sync removed` offers a row on the hearts' list alone, which is never asked about past its start
+
+**Found:** at the review of #1824, R-3008, 2026-12-23.
+
+**The mechanism.** A heart keeps a track, so an offer rests on the hearts as on every synced
+playlist. `read_hearts` in `src/cratekit/sync/removed.py` reads them once and asks nothing, so a
+list from before a heart was put on, as long as the count, lacks it.
+
+**Measured cost.** Driven on a stand in, before R-3008 and after: a track taken off its playlist and
+hearted was offered on the old hearts. No provider was seen serving hearts so.
+
+**Closes when:** the hearts are asked past their start where a row would be offered, as the playlists
+are. Ledger only: the state was never seen, and the row still stops at its gate.
+
+---
+
+## R-3017. A `sync removed` with a row to offer reads each playlist the store cannot hold twice on every run, so over a hundred of them never pass the default ceiling
+
+**Found:** at the review of #1824, R-3008, 2026-12-23.
+
+**The mechanism.** A playlist listed with no stamp, written in the last half hour, or holding a track
+twice (R-2005) is never held, so every run reads it, and since R-3008 reads it once more to ask about
+it where a row would be offered.
+
+**Measured cost.** On a stand in at three calls a playlist, 110 with no stamp stopped at the 500 call
+ceiling on four runs in a row, the stop saying a rerun reads only the rest; before, 337 calls reached
+the gate, and about 160 would have stopped the same. A raised `--calls`, which the stop's next command
+names, passes it. Sitting 112 read 42 such playlists on the measured account.
+
+**Closes when:** the stop says how many cannot be held, or the ask of one read in the same run needs no
+second listing. Ledger only: a raised ceiling passes it, and no account was seen holding that many.
+
+---
+
+## R-3018. A music file taken away by `crate delete review`, written by `crate adopt apply` or a restore, tagged or downloaded into staging, or moved with its whole folder by `crate intake shelve`, beside a rehearsal that watches its folder is still said to be the rehearsal's own write
+
+**Found:** building #1830, R-3013, 2026-12-23.
+
+**The mechanism.** What R-3013 left. The journal (`file_steps.jsonl`) takes any step
+a verb hands it, so each of these is a call not yet made: the files `crate delete
+review` trashes; `adopt apply` and its revert, in `adopt/revert.py`; `acquire
+bandcamp-fetch` and `acquire fallback`, which tag and rename in staging, and every
+download that lands a file there, which `intake land --rehearse` watches; a staged
+file converted or set aside as the second copy of one recording; and the parts `master
+split` writes. A restore's file half is core's, which may not reach the notes.
+`intake shelve` renames a whole folder, and a step names one file.
+`tests/test_music_file_writers.py` lists each of them as left, with why, but the
+files copied or encoded into place, which it does not read.
+
+A new folder a verb brought files to is that verb's only where every entry in it is a
+file the verb brought, so one holding a further new folder stays the defect. So does a folder under the
+watched one that ends with the names it began with, a file brought to it and taken out
+again or one put where another was, each step noted.
+
+**Measured cost.** `tag second` and `name apply` were driven before the change and
+answered `internal-error`, "a rehearsal changed the live folder"; those left take the
+same path and were read, not driven. Nothing is lost: the person is told something
+false and rehearses again.
+
+**Closes when:** each writer in `LEFT` and `RENAMES_LEFT` whose folder a rehearsal
+watches notes its files, driven beside one. Ledger only until a sitting meets it, since
+the verbs a sitting runs most are taken.

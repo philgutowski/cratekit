@@ -15,7 +15,8 @@ verb. A provider identifier stem is given a body from its artist and title tags
 from __future__ import annotations
 
 import os
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
+from contextlib import AbstractContextManager
 from pathlib import Path
 
 from cratekit.cli import output
@@ -40,6 +41,9 @@ INCOMPLETE_SHOWN = 20
 PLAN_SHOWN = 200
 #: Why a referenced item is held, carried on the item as the other classes carry theirs.
 REFERENCED_WHY = "the rekordbox collection references it"
+
+#: What notes a file's step, given the configuration and the files.
+_Note = Callable[..., AbstractContextManager[None]]
 
 
 def _template(cfg: config.Config) -> NameTemplate:
@@ -545,7 +549,6 @@ def build(parser, entry) -> None:
         help="folder to rename, by its path from the library root or in full; "
         "the configured library root when omitted",
     )
-    parser.set_defaults(_handler=name_apply)
 
 
 def _incomplete_cause(
@@ -594,7 +597,9 @@ def _incomplete_cause(
     ).cause
 
 
-def name_apply(ctx) -> Envelope:
+def name_apply(ctx, *, brought: _Note, noted: _Note) -> Envelope:
+    """The verb. ``brought`` and ``noted`` are what :mod:`cratekit.intake.name_cli` hands down to
+    run each rename and each title write inside, for a rehearsal beside it (R-3013)."""
     cfg = load_config(("write.naming_cli",))
     root = root_folder(ctx.args.root, cfg, verb="name apply")
     plan = _plan_for(root, cfg=cfg)
@@ -664,24 +669,28 @@ def name_apply(ctx) -> Envelope:
             continue
         target = path.with_name(rendered.filename)
         if target != path:
-            if not naming.claim_target(target):
-                collided += 1
-                # Read as the plan reads it (U212), a late taker may be a second copy.
-                why, same = _taken(
-                    path, target, fallback=f"{rendered.filename} is already taken in the folder"
-                )
-                _owed(item, why, isrc=same)
-                continue
-            try:
-                path.rename(target)
-            except OSError as exc:
-                target.unlink(missing_ok=True)
-                _owed(item, f"the filesystem refused the rename: {exc.strerror or exc}")
-                continue
-            path = target
+            # AROUND THE CLAIM, so the new name is followed from nothing (R-3013).
+            with brought(cfg, path, target):
+                if not naming.claim_target(target):
+                    collided += 1
+                    # Read as the plan reads it (U212), a late taker may be a second copy.
+                    why, same = _taken(
+                        path, target, fallback=f"{rendered.filename} is already taken in the folder"
+                    )
+                    _owed(item, why, isrc=same)
+                    continue
+                try:
+                    path.rename(target)
+                except OSError as exc:
+                    target.unlink(missing_ok=True)
+                    _owed(item, f"the filesystem refused the rename: {exc.strerror or exc}")
+                    continue
+                path = target
         renamed += 1
         # ``write_tags`` reports failure by returning False; the rename stands.
-        if not tags.write_tags(path, {"title": rendered.title_tag}):
+        with noted(cfg, None, path):
+            titled = tags.write_tags(path, {"title": rendered.title_tag})
+        if not titled:
             _owed(item, "it was renamed and its title tag could not be written", at=path)
     plan["totals"] = {
         **plan["totals"],

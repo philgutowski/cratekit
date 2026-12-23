@@ -889,6 +889,8 @@ def handle(job, item, cfg) -> jobs.Produced:
             detail={"item": item.item_id, "folder": str(folder)},
         )
     declared = active_taxonomy.load(cfg)
+    from cratekit.intake import file_steps  # noqa: PLC0415 - only the write needs it
+
     result = tag_engine.tag_one(
         path,
         # The run's refusals in a row, by job and attempt (U281): a new sweep or
@@ -903,6 +905,7 @@ def handle(job, item, cfg) -> jobs.Produced:
         # The folder's label by its identifier (R-1476), apart from a file's tag.
         folder_genre=_folder_seam(payload),
         copyright_labels=_copyright_seam(payload),
+        noting=file_steps.noting(cfg),
     )
     return artifacts.produced(
         cfg,

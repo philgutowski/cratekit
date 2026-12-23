@@ -19,6 +19,7 @@ from cratekit.core.exit_codes import ExitCode
 from cratekit.core.review import Queue, Verdict
 from cratekit.intake import repair
 from cratekit.write import naming_cli
+from tests._beside_a_rehearsal import assert_said_to_have_moved, watched
 from tests.test_config import valid_data
 from tests.test_naming_apply_cli import _record
 from tests.test_rb_writer_db import RECORDED_APP_VERSION, _build_disposable_database
@@ -547,3 +548,12 @@ def test_the_decided_reader_pages_through_a_queue_larger_than_one_page(configure
         assert len(repair.decided(store).accepted) == count
 
 
+def test_a_file_renamed_beside_a_rehearsal_is_said_to_have_moved_its_folder(configured):
+    """R-3013: followed from its old name to nothing, and from nothing to its new one."""
+    folder, old = _one_accepted(configured)
+    new = folder / SHORT
+    before = watched(configured)
+    code, envelope = _answer("apply")
+    assert code == int(ExitCode.OK), envelope
+    assert new.is_file() and not old.exists()
+    assert_said_to_have_moved(before, new)

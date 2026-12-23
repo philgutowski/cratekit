@@ -8,6 +8,7 @@ answering as the real adapter does, recorded rather than called. D1 applies.
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import json
 from datetime import datetime, timedelta, timezone
@@ -217,6 +218,17 @@ def test_a179s_shape_offers_the_track_once_the_gone_playlist_answers_not_found_a
     assert entry.first == unavailable.stamp(FIRST) and entry.last == unavailable.stamp(NEXT_DAY)
     # Retiring writes Cratekit's own record only.
     assert hashlib.sha256(database.read_bytes()).hexdigest() == before
+
+
+def test_a_plan_that_refuses_keeps_the_sighting_its_reads_made(a179, monkeypatch):
+    """R-3008. The plan is taken before the reads are done with, and a keep folder missing refuses it."""
+    Clock(monkeypatch)
+    raw = config.load()
+    library = dataclasses.replace(raw.library, keep_folders=("Not There",))
+    monkeypatch.setattr(config, "load", lambda *_a, **_k: dataclasses.replace(raw, library=library))
+    code, out = drive(VERB)
+    assert out["cause"]["reason"] == removed.KEEP_UNRESOLVED, (code, out)
+    assert not _record()[PAIRED].is_retired
 
 
 def test_a_sighting_on_a_later_date_but_under_a_day_after_the_first_retires_nothing(
