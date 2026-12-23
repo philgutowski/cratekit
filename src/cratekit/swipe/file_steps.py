@@ -80,7 +80,7 @@ def held_in(folder: Path | str) -> str:
                 found.append(f"{os.path.relpath(path, folder)}\0{stat.st_size}\0{stat.st_mtime_ns}")
     except OSError:
         return ""
-    return hashlib.sha256("\0\0".join(sorted(found)).encode("utf-8", "surrogateescape")).hexdigest() if found else ""
+    return hashlib.sha256(os.fsencode("\0\0".join(sorted(found)))).hexdigest() if found else ""
 
 
 @contextmanager
