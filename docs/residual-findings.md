@@ -1128,3 +1128,43 @@ the row to edit. Ledger only.
 **Measured cost.** Driven at round two: a job by hand waits at `sync.mark.confirm`, its landed file is removed and the run is planned again; it refuses `sync-marks-blocked` and still waits. Its Approve is accepted and the continue refused, nothing marked, so what a person pays is an offer that cannot be taken. Older than U1206.
 
 **Closes when:** the refusal of a named job withdraws the mark's offer as the twin's does. Ledger only.
+
+---
+
+## R-2958. A job whose verb was removed is refused as a defect to report, and two other verbs still send a person to that refusal
+
+**Found:** at the review of #1367, U1073, 2026-12-23.
+
+**The mechanism.** U1073 removed `crate sync labels`, so `crate job resume` on
+a sweep it queued refuses with `internal-error`, "which this build does not
+register", and the default remedy, report a defect. The removal was on purpose,
+so that advice is wrong, and the way out, `crate job cancel JOB_ID`, is not
+named. Two messages lead there: `crate account rebind`, held by a queued one,
+offers `crate job resume` or `crate job cancel`, and `crate label import NAME
+--job` on one says to resume it with `crate job resume`.
+
+**Measured cost.** Driven on a queued and a failed job: one dead end step and a
+wrong remedy, with nothing changed or spawned. Nobody is blocked, since the
+cancel works, and a rebind got past its open work check after it. The two jobs
+known to exist were dropped by Phillip, who was offered this refusal.
+
+**Closes when:** the resume of a job this build does not register says its verb
+may have been removed and names the cancel for an open one. Ledger only.
+
+---
+
+## R-2959. The label worker still shares its reads across a job's items and reads a run id from the payload, which only a queued sweep needed
+
+**Found:** at the review of #1367, U1073, 2026-12-23.
+
+**The mechanism.** The one job the label worker in `src/cratekit/label/cli.py`
+now serves is `label.import`, always one item and no run id in its payload. The
+per job caches it keeps across items, and the payload's half of the run id it
+passes on, were for a sweep of every label. The worker's tests still queue
+several labels under the import's key, a shape no verb queues.
+R-884, on the same resume, closed when U1073 removed the retired verb.
+
+**Measured cost.** None to a person. The card kept the worker as it stands.
+
+**Closes when:** the worker is cut to one item, with its tests, or a verb
+queues several labels again. Ledger only.
