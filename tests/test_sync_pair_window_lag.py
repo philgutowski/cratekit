@@ -146,6 +146,9 @@ def test_a_window_that_starts_lagging_after_the_plan_stops_the_write_as_moved(wo
     moved = envelope["cause"]["detail"]["moved"]
     assert [one["playlist_id"] for one in moved] == [second_id]
     assert "unpaged" in moved[0]["why"]
+    # R-2926. Only the provider lags, so the run is waited on and continued.
+    (step,) = envelope["cause"]["remediation"]["steps"]
+    assert step.endswith(f"continue the run: crate --run {envelope['run_id']} sync pair")
     assert world.account.playlists[second_id] == ["t4", "t5"]
 
 

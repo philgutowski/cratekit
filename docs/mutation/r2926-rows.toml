@@ -1,0 +1,265 @@
+name = "r2926"
+pass_kind = "full"
+
+[[rows]]
+id = "L1_never_stale"
+description = "read_is_stale: tracks the listing does not hold are not called stale"
+file = "src/cratekit/acquire/listing.py"
+surface = "user"
+tests = ["tests/test_listing_stale_read.py", "tests/test_sync_pair_stale_read.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_stale_count.py", "tests/test_outbound_window_lag.py", "tests/test_sync_pair_window_lag.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair.py"]
+old = '''            ):
+                return True
+'''
+new = '''            ):
+                return False
+'''
+
+[[rows]]
+id = "L2_any_track_served_is_stale"
+description = "read_is_stale: any track served past the end is stale, the listing's own included"
+file = "src/cratekit/acquire/listing.py"
+surface = "user"
+tests = ["tests/test_listing_stale_read.py", "tests/test_sync_pair_stale_read.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_stale_count.py", "tests/test_outbound_window_lag.py", "tests/test_sync_pair_window_lag.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair.py"]
+old = '''            if not any(
+                held[at : at + len(beyond)] == beyond
+                for at in range(len(held) - len(beyond) + 1)
+            ):
+'''
+new = '''            if beyond:
+'''
+
+[[rows]]
+id = "L3_order_ignored"
+description = "read_is_stale: the listing's own tracks in another order are not stale"
+file = "src/cratekit/acquire/listing.py"
+surface = "user"
+tests = ["tests/test_listing_stale_read.py", "tests/test_sync_pair_stale_read.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_stale_count.py", "tests/test_outbound_window_lag.py", "tests/test_sync_pair_window_lag.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair.py"]
+old = '''            if not any(
+                held[at : at + len(beyond)] == beyond
+                for at in range(len(held) - len(beyond) + 1)
+            ):
+'''
+new = '''            if not set(beyond) <= set(held):
+'''
+
+[[rows]]
+id = "L4_no_second_ask"
+description = "read_is_stale: an answer the listing holds is not asked again from the start"
+file = "src/cratekit/acquire/listing.py"
+surface = "user"
+tests = ["tests/test_listing_stale_read.py", "tests/test_sync_pair_stale_read.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_stale_count.py", "tests/test_outbound_window_lag.py", "tests/test_sync_pair_window_lag.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair.py"]
+old = '''for start in (ended, offset + 1) if served'''
+new = '''for start in (ended,) if served'''
+
+[[rows]]
+id = "L5_empty_page_asked_the_same"
+description = "read_is_stale: an empty page is asked from the offset just asked"
+file = "src/cratekit/acquire/listing.py"
+surface = "user"
+tests = ["tests/test_listing_stale_read.py", "tests/test_sync_pair_stale_read.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_stale_count.py", "tests/test_outbound_window_lag.py", "tests/test_sync_pair_window_lag.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair.py"]
+old = '''else (max(offset - 1, 1),):'''
+new = '''else (offset,):'''
+
+[[rows]]
+id = "L6_first_page_only"
+description = "read_is_stale: only the first page is asked past its end"
+file = "src/cratekit/acquire/listing.py"
+surface = "user"
+tests = ["tests/test_listing_stale_read.py", "tests/test_sync_pair_stale_read.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_stale_count.py", "tests/test_outbound_window_lag.py", "tests/test_sync_pair_window_lag.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair.py"]
+old = '''    for offset, served in pages_read:
+'''
+new = '''    for offset, served in pages_read[:1]:
+'''
+
+[[rows]]
+id = "L7_low_count_asked"
+description = "read_is_stale: a listing at or past its count is asked"
+file = "src/cratekit/acquire/listing.py"
+surface = "user"
+tests = ["tests/test_listing_stale_read.py", "tests/test_sync_pair_stale_read.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_stale_count.py", "tests/test_outbound_window_lag.py", "tests/test_sync_pair_window_lag.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair.py"]
+old = '''    if not _is_count(declared) or len(held) >= declared:
+        return False
+    size'''
+new = '''    if not _is_count(declared):
+        return False
+    size'''
+
+[[rows]]
+id = "L8_past_the_count_asked"
+description = "read_is_stale: a page ending at the count is asked"
+file = "src/cratekit/acquire/listing.py"
+surface = "user"
+tests = ["tests/test_listing_stale_read.py", "tests/test_sync_pair_stale_read.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_stale_count.py", "tests/test_outbound_window_lag.py", "tests/test_sync_pair_window_lag.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair.py"]
+old = '''        if served >= size or ended >= declared:
+'''
+new = '''        if served >= size:
+'''
+
+[[rows]]
+id = "L9_full_page_asked"
+description = "read_is_stale: a full page is asked"
+file = "src/cratekit/acquire/listing.py"
+surface = "user"
+tests = ["tests/test_listing_stale_read.py", "tests/test_sync_pair_stale_read.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_stale_count.py", "tests/test_outbound_window_lag.py", "tests/test_sync_pair_window_lag.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair.py"]
+old = '''        if served >= size or ended >= declared:
+'''
+new = '''        if ended >= declared:
+'''
+
+[[rows]]
+id = "L10_unpaged_walk_joins"
+description = "playlist_tracks_unpaged: a stale start is walked on and joined to the tracks after it"
+file = "src/cratekit/acquire/listing.py"
+surface = "user"
+tests = ["tests/test_listing_stale_read.py", "tests/test_sync_pair_stale_read.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_stale_count.py", "tests/test_outbound_window_lag.py", "tests/test_sync_pair_window_lag.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair.py"]
+old = '''    if step == first < min(declared, PAGE_SIZES["playlist_tracks"]):
+        return rows
+'''
+new = ''''''
+
+[[rows]]
+id = "L11_cut_page_not_walked"
+description = "playlist_tracks_unpaged: a first answer cut by the page size is not walked on"
+file = "src/cratekit/acquire/listing.py"
+surface = "user"
+tests = ["tests/test_listing_stale_read.py", "tests/test_sync_pair_stale_read.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_stale_count.py", "tests/test_outbound_window_lag.py", "tests/test_sync_pair_window_lag.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair.py"]
+old = '''    if step == first < min(declared, PAGE_SIZES["playlist_tracks"]):
+'''
+new = '''    if step == first < declared:
+'''
+
+[[rows]]
+id = "C1_pair_reading_never_stale"
+description = "_listed: the pair's reading never answers stale"
+file = "src/cratekit/label/cli.py"
+surface = "user"
+tests = ["tests/test_listing_stale_read.py", "tests/test_sync_pair_stale_read.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_stale_count.py", "tests/test_outbound_window_lag.py", "tests/test_sync_pair_window_lag.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair.py"]
+old = '''            elif window == listing.WINDOW_AGREES and listing.read_is_stale(playlist, paged, pages):
+                window = listing.WINDOW_STALE
+'''
+new = ''''''
+
+[[rows]]
+id = "C2_pair_reading_walks_on"
+description = "_listed: the unpaged read is not told where the window ended"
+file = "src/cratekit/label/cli.py"
+surface = "user"
+tests = ["tests/test_listing_stale_read.py", "tests/test_sync_pair_stale_read.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_stale_count.py", "tests/test_outbound_window_lag.py", "tests/test_sync_pair_window_lag.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair.py"]
+old = '''beside=len(rows), pages_read=pages'''
+new = '''beside=len(rows)'''
+
+[[rows]]
+id = "P1_plan_takes_a_stale_read"
+description = "plan_pair: a stale read is planned from"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_listing_stale_read.py", "tests/test_sync_pair_stale_read.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_stale_count.py", "tests/test_outbound_window_lag.py", "tests/test_sync_pair_window_lag.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair.py"]
+old = '''            raise _served_stale(target, name, listing.short)
+'''
+new = '''            pass
+'''
+
+[[rows]]
+id = "K1_check_reads_stale_as_withheld"
+description = "check: a read turned stale is judged like any listing"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_listing_stale_read.py", "tests/test_sync_pair_stale_read.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_stale_count.py", "tests/test_outbound_window_lag.py", "tests/test_sync_pair_window_lag.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair.py"]
+old = '''            if listing.window == provider_listing.WINDOW_STALE:
+'''
+new = '''            if False:
+'''
+
+[[rows]]
+id = "M1_retry_without_the_rekordbox_side"
+description = "_served_stale: the retry of a pair not marked yet names no rekordbox playlist"
+file = "src/cratekit/sync/pair_model.py"
+surface = "user"
+tests = ["tests/test_listing_stale_read.py", "tests/test_sync_pair_stale_read.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_stale_count.py", "tests/test_outbound_window_lag.py", "tests/test_sync_pair_window_lag.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair.py"]
+old = '''        if not target.marked:
+            retry +='''
+new = '''        if False:
+            retry +='''
+
+[[rows]]
+id = "M2_not_called_stale_by_problem"
+description = "_served_stale: the cause carries the window's problem"
+file = "src/cratekit/sync/pair_model.py"
+surface = "user"
+tests = ["tests/test_listing_stale_read.py", "tests/test_sync_pair_stale_read.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_stale_count.py", "tests/test_outbound_window_lag.py", "tests/test_sync_pair_window_lag.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair.py"]
+old = '''"problem": "read-stale",'''
+new = '''"problem": "window-lags",'''
+
+[[rows]]
+id = "A1_adapter_blames_the_tracks"
+description = "_positions: a stale read is refused as tracks the account cannot play"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_listing_stale_read.py", "tests/test_sync_pair_stale_read.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_stale_count.py", "tests/test_outbound_window_lag.py", "tests/test_sync_pair_window_lag.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair.py"]
+old = '''            lambda: listing.read_is_stale(playlist, members, pages),
+'''
+new = '''            lambda: False,
+'''
+
+[[rows]]
+id = "A2_stale_read_not_read_again"
+description = "_settled: a stale read stops an order at once"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_listing_stale_read.py", "tests/test_sync_pair_stale_read.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_stale_count.py", "tests/test_outbound_window_lag.py", "tests/test_sync_pair_window_lag.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair.py"]
+old = '''problem not in ("positions-unknown", "read-stale")'''
+new = '''problem != "positions-unknown"'''
+
+[[rows]]
+id = "A3_adapter_walks_on"
+description = "_reading: the unpaged read is not told where the window ended"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_listing_stale_read.py", "tests/test_sync_pair_stale_read.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_stale_count.py", "tests/test_outbound_window_lag.py", "tests/test_sync_pair_window_lag.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair.py"]
+old = '''beside=len(paged), pages_read=pages'''
+new = '''beside=len(paged)'''
+
+[[rows]]
+id = "S1_no_continue_step"
+description = "an order stopped over a stale read names no command"
+file = "src/cratekit/sync/pair_cli.py"
+surface = "user"
+tests = ["tests/test_listing_stale_read.py", "tests/test_sync_pair_stale_read.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_stale_count.py", "tests/test_outbound_window_lag.py", "tests/test_sync_pair_window_lag.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair.py"]
+old = '''in ("count-stale", "read-stale")'''
+new = '''in ("count-stale",)'''
+
+[[rows]]
+id = "S2_left_out_reads_as_none_paired"
+description = "a run whose one pair is left out says no playlist is paired"
+file = "src/cratekit/sync/pair_cli.py"
+surface = "user"
+tests = ["tests/test_listing_stale_read.py", "tests/test_sync_pair_stale_read.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_stale_count.py", "tests/test_outbound_window_lag.py", "tests/test_sync_pair_window_lag.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair.py"]
+old = '''planned.listed or planned.listed_back or planned.left_out'''
+new = '''planned.listed or planned.listed_back'''
+
+[[rows]]
+id = "S4_continue_keeps_the_rehearsal_words"
+description = "pair_cli: the continue a stopped run names keeps --rehearse, so it writes nothing"
+file = "src/cratekit/sync/pair_cli.py"
+surface = "user"
+tests = ["tests/test_listing_stale_read.py", "tests/test_sync_pair_stale_read.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_stale_count.py", "tests/test_outbound_window_lag.py", "tests/test_sync_pair_window_lag.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair.py"]
+old = '''word not in ("--rehearse", "--if-required")'''
+new = '''word not in ()'''
+
+[[rows]]
+id = "K2_stale_check_asks_for_a_new_run"
+description = "pair_check: lists only served stale are answered by a new run, which leaves the order owed"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_listing_stale_read.py", "tests/test_sync_pair_stale_read.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_stale_count.py", "tests/test_outbound_window_lag.py", "tests/test_sync_pair_window_lag.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair.py"]
+old = '''waits = all(one.lags for one in moved)'''
+new = '''waits = False'''
+
+[[rows]]
+id = "K3_one_moved_list_waits"
+description = "pair_check: a list that moved beside a stale one is told to wait, so its continue refuses again"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_listing_stale_read.py", "tests/test_sync_pair_stale_read.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_stale_count.py", "tests/test_outbound_window_lag.py", "tests/test_sync_pair_window_lag.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair.py"]
+old = '''waits = all(one.lags for one in moved)'''
+new = '''waits = any(one.lags for one in moved)'''

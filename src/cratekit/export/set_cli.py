@@ -27,7 +27,7 @@ from cratekit.acquire import match, match_cli
 from cratekit.cli.output import Envelope
 from cratekit.core.cause import CratekitError, Outcome, Scope, refuse
 from cratekit.core.exit_codes import Remedy
-from cratekit.export import set_frozen
+from cratekit.export import set_frozen, set_proof
 from cratekit.export.cli import UNMATCHED_WARNING
 from cratekit.export.set_archive import (  # noqa: F401 - the verbs' public names
     NOTHING_BUILT_SAID,
@@ -441,6 +441,10 @@ def apply_planned(cfg, built: SetPlanned) -> tuple[dict[str, Any], list[dict[str
     planned = built.planned
     warnings = unmatched_warnings(planned)
     if not planned.writes:
+        if planned.remote_id:
+            # NOTHING IS OWED ANY MORE (U1202): what an earlier apply never reached is
+            # on no list now, so the set stops waiting for it.
+            ledger.record_set_names(cfg, planned.name, {})
         return built.payload, warnings, False
     done = sets.SetApplied()
     try:
@@ -501,7 +505,7 @@ def export_set(ctx) -> Envelope:
     _hold(ctx, frozen, [built], built.planned.identity(), built.payload, shown)
     # THE PLAN ITSELF, so the screen shows every item the digest covers (R-693).
     option = ctx.gate.require(ctx.entry.gates[0], plan=built.payload, context=shown)
-    if option != "apply" or not built.writes:
+    if option != "apply":
         return _settled(ctx, built.payload, unmatched_warnings(built.planned), False)
     return _settled(ctx, *apply_planned(cfg, built))
 
@@ -795,38 +799,39 @@ def _export_set_backfill(ctx, cfg) -> Envelope:
     )
 
 
-def _proof_for_set(cfg, name: str) -> Path | None:
-    """The latest intake file whose stem is the set's name, organize's own rule."""
-    from cratekit.organize.account import intake_by_pass
-
-    return intake_by_pass(cfg).get(set_name(name))
-
-
 def _export_archive_backfill(ctx, cfg) -> Envelope:
-    """Archive every recorded set whose download is proven, behind one gate."""
+    """Archive every recorded set whose download is proven, behind one gate.
+
+    PROVEN AS ``organize``'s SET STEP READS IT (U1202), through one
+    :class:`set_proof.Proofs`, so the two never disagree about a set.
+    """
     planned: list[ArchivePlanned] = []
     listed: list[dict[str, Any]] = []
     waiting: list[str] = []
     warnings: list[dict[str, str]] = []
-    for name in ledger.set_playlist_names(cfg):
-        xml = _proof_for_set(cfg, name)
-        if xml is None:
-            why = "no intake file proves its download"
+    filed: list[str] = []
+    with set_proof.Proofs(cfg) as proofs:
+        for name in ledger.set_playlist_names(cfg):
+            try:
+                proof = proofs.of(name)
+                archived = set_proof.plan(cfg, proof) if proof.proven else None
+            except CratekitError as exc:
+                # Soft skip per set, as a landing's _plan_set_archive does. A
+                # CredentialError (not a CratekitError) still refuses the verb.
+                said = f"{name}: {exc.cause.message}"
+                warnings.append(warning("export-archive-backfill-refused", said))
+                continue
+            if archived is not None:
+                planned.append(archived)
+                listed.extend(archived.payload["items"])
+                continue
             listed.append(
-                {"id": name, "kind": "set", "name": name, "action": "waiting", "why": why}
+                {"id": name, "kind": "set", "name": name, "action": proof.kind, "why": proof.said}
             )
-            waiting.append(name)
-            continue
-        try:
-            archived = plan_archive(cfg, name, xml)
-        except CratekitError as exc:
-            # Soft skip per set, as a landing's _plan_set_archive does. A
-            # CredentialError (not a CratekitError) still refuses the verb.
-            said = f"{name}: {exc.cause.message}"
-            warnings.append(warning("export-archive-backfill-refused", said))
-            continue
-        planned.append(archived)
-        listed.extend(archived.payload["items"])
+            (filed if proof.kind == set_proof.ARCHIVED else waiting).append(name)
+            if proof.cause is not None:
+                # UNREAD IS SAID, never only inside a waiting line.
+                warnings.append(warning("export-archive-backfill-refused", f"{name}: {proof.said}"))
     identity = {
         "kind": "export-archive-backfill",
         "sets": [one.payload["digest"] for one in planned],
@@ -838,8 +843,10 @@ def _export_archive_backfill(ctx, cfg) -> Envelope:
     )
     shown = {
         "to archive": [one.name for one in planned if one.writes] or ["none"],
-        "already filed": [one.name for one in planned if not one.writes],
-        "waiting on a landing": waiting,
+        "already filed": [*(one.name for one in planned if not one.writes), *filed],
+        "waiting on a landing": [
+            f"{one['name']}: {one['why'].partition('waiting: ')[2]}" for one in listed if one["action"] == set_proof.WAITING
+        ],
     }
     return _gate_then_apply_each(
         ctx, cfg, payload, shown, warnings, planned, apply_archive, _ARCHIVE_BACKFILL

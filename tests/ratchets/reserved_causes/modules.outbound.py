@@ -71,6 +71,7 @@ KEBAB_LITERALS = {
     # 2026-12-01, U1002: a heart removal no dislike holds reserved.
     # 2026-12-19, U1150: a change asked of an account opened with no configuration.
     'modules/outbound/tidal_account.py': [
+        'count-stale',  # 2026-12-22, U1201.
         'heart-not-reserved',
         'internal-error',
         'ledger-claimed',
@@ -85,6 +86,7 @@ KEBAB_LITERALS = {
         'positions-unknown',
         'read-back-differs',
         'read-differs',
+        'read-stale',  # 2026-12-22, R-2926.
         'window-lags',  # 2026-11-06, U226.
     ],
 }

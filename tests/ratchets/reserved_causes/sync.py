@@ -46,7 +46,11 @@ KEBAB_LITERALS = {
         'sync-pair-replanned',
     ],
     # 2026-11-22, U304: sync pair's verb split into its modules.
-    'sync/pair_cli.py': ['sync-pair-rehearsed', 'sync-pair-resumed', 'sync-pair-steps-unread'],  # U1095 joined
+    # 2026-12-22, U1201: the account's stale count, whose stop names the retry as a step.
+    'sync/pair_cli.py': [
+        'count-stale', 'read-stale', 'sync-pair-rehearsed', 'sync-pair-resumed',
+        'sync-pair-steps-unread',
+    ],  # U1095 joined, R-2926 the stale read
     # 2026-11-04, U202: the later change calls joined.
     'sync/pair_merge.py': ['addition-later', 'removal-later', 'time-unknown'],
     # 2026-12-11, U1115: a pair read whole is held, and a plan stopped part way gates what it read.
@@ -64,6 +68,7 @@ KEBAB_LITERALS = {
         'order-refused',
         'outbound-remove-refused',
         'playlist-pair',
+        'read-stale',  # 2026-12-22, R-2926.
         'sync-pair-account-lagging',
         'sync-pair-account-settling',
         'sync-pair-ambiguous',
@@ -185,6 +190,7 @@ KEBAB_LITERALS = {
         'whitelist-violation',
     ],
     'sync/twins_cli.py': [
+        'sync-twins-folder-absent',  # 2026-12-22, U1204: a mapped folder the account does not hold.
         'sync-twins-left',
         'sync-twins-listing-short',
         'sync-twins-made',

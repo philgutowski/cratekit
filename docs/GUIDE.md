@@ -967,6 +967,21 @@ none, so a landing answered later never moves INBOX under its plan. Answer it
 in the approval window, or as the `crate-sync` skill says; it is never
 answered on rekordbox quit.
 
+While `outbound.twin_homes` maps a folder, the same pass first leaves `crate
+sync twins --moves` waiting at `sync.twins.approve` under a run of its own,
+rehearsed, when a twin's Tidal folder names another home (U1204), and
+`data.summary.twin_moves` and the `sync.land.twin_moves` row say what came of
+it as the rotation's do. The state reads `held`, nothing planned, while the
+twin of an owned whole playlist waits at the same gate; the next pass plans it.
+
+After the rotation the same pass leaves the set archive waiting (U1202):
+`crate organize --only sets --if-writes` under a run of its own at
+`organize.account.apply`, so a set playlist whose download is proven leaves
+the top of the account for `Downloaded Sets <year>` with no step to remember.
+`data.summary.sets` names the sets to file and, under `left`, each still
+waiting with how many of its tracks the library holds and which it lacks; a
+library that could not be read is a warning and files nothing.
+
 Last, the same pass leaves the account mirror waiting (U1159): `crate
 organize --only mirror --if-writes` under a run of its own at
 `organize.account.apply`, planned after the rotation and every write the pass
@@ -997,8 +1012,9 @@ row and `data.summary.mirror` (`ceiling`, `ceiling_raised`, `ceiling_key`,
 `ceiling_held_to_hour`) name that ceiling. The
 `sync.land.mirror` row is info while it waits and a warning
 when it could not be planned, a folder of it was refused, or another run of
-`organize` waits at the account gate, in which case none is planned beside
-it, or two of the pass's own wait at once. A plan the hour's line stops says
+`organize` than the pass's own set archive waits at the account gate, in
+which case none is planned beside it, or two of the pass's own mirrors wait at
+once. A plan the hour's line stops says
 when the line frees; one the night's budget stops says so, and the next pass
 plans it. The calls of the last plan that reached its gate or had nothing to
 write, with no folder refused, are recorded (`mirror_whole`, in the
@@ -1492,6 +1508,9 @@ unattended run needs, each a refusal before any provider call:
   already owned, after the pairs, as `sync land --pairs` does (R-2667), and
   stops at their gates answering neither; the pass's
   `data.summary.owned_gates` names each run that waits.
+- While `outbound.twin_homes` maps a folder it leaves the twins' moves waiting
+  as `sync land --pairs` does (U1204), answering nothing: the line and the
+  record (`twin_moves_state`, `twin_moves_run`, `twin_moves_gate`) name the run.
 - After the pass, its record written first, it cuts the phone's clips for
   live rows that have none, at most `swipe.night_clips` (500) a firing, by
   `swipe clips`'s own code, so new music reaches Sift with no hand run and a
@@ -2923,13 +2942,28 @@ screen's `changed since it was shown` line names each playlist and track that
 moved since the answer; a run started by a build before this one has no frozen
 rows and names nothing.
 `export archive` with no name archives every recorded set whose download is
-proven.
+proven, as `crate organize --only sets` does, by the same three proofs asked
+in this order: an intake file named for the set at the library root, a
+playlist of its name in the INSPIRATION folder, or, for a list you typed and
+landed from a folder, the library holding every track on its playlist (U1202).
+A set short of a track stays where it is, and its line names each track the
+library lacks and how many it holds. Four kinds of track are not waited for,
+each named on the plan: one you deleted on purpose, one you took off the
+playlist, one the service answers it no longer offers, and one it would not
+add when the set was made. A set `export set` stopped part way through waits
+until that command is run again on its tracklist, corrected or not. A set you
+put in a folder of your own, nested or not, is left there by this proof. A library that cannot be read archives nothing by that
+proof and says so. Once a typed list is archived, `crate organize`'s
+`inspiration` step reads it as a downloaded set too, so it plans an
+INSPIRATION playlist for it behind its own gate. A list made before
+this version names a track that has since left the playlist by its number.
 
 ### Keep custom playlists in rekordbox
 
 ```bash
 crate sync twins
 crate sync twins --job JOB_ID    # a playlist taken owned whole, or by hand once what it lacked landed
+crate sync twins --moves         # only the twins whose Tidal folder names another home
 crate sync pair
 crate sync release ACCOUNT_ID    # or --all
 crate sync pair ACCOUNT_ID --rekordbox PLAYLIST_ID
@@ -2969,8 +3003,46 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   under `not moved`. The twin keeps its name. A twin whose Tidal playlist you
   delete is unpaired and released, wherever it sits, so `sync pair` never
   puts it back on Tidal; pair it by hand to sync it again.
+- **A Tidal folder may have its twins under a rekordbox folder of another
+  name (U1204).** `outbound.twin_homes` names a Tidal root folder and the
+  rekordbox top level folder its twins sit under, one entry per folder:
+
+  ```toml
+  [outbound.twin_homes]
+  "Guest Inbox" = "GUEST"
+  "Guest Drafts" = "GUEST"
+  ```
+
+  A twin of a playlist directly in `Guest Inbox` then lives in
+  `GUEST / Guest Inbox`, and the mapping wins over the same name rule above. Both
+  folders are made once, in the same write as the first twin that needs
+  them; the gate names them under `folders to make`. A landing and
+  `sync twins --job` write a new twin straight there. `sync twins` moves a twin there out of
+  `Custom Playlists <year>`, and from one mapped folder to another when you
+  move its playlist between them on Tidal, keeping its row, its pair, its
+  tracks and their order; a twin you moved by hand to any other rekordbox
+  folder stays where you put it, and so does one whose playlist goes to a
+  Tidal folder no entry names. A top folder that is a Cratekit tree, a
+  twins' year folder, another app's folder, a keep folder or the one holding
+  the favourites is never a home, made yet or not; nor is a top or inner folder's name
+  rekordbox holds twice, or a home already holding the twin's name: each is said, both rows
+  named, and the twin stays in, or goes to, `Custom Playlists <year>`. A
+  Tidal folder an entry names that Tidal no longer holds is named under
+  `not on the account`, and its twins stay. `sync pair` keeps such a twin
+  one list both ways as any other, and never offers the account an unpaired playlist
+  under the mapped top folder: it is listed under `not paired`. Nor does it
+  make a new Tidal playlist of a mapped folder as an ordinary pair: it comes
+  as a twin, once downloaded or once its tracks are owned. Empty, the
+  default, the setting changes nothing.
+- **A sync plans those moves itself (U1204).** `sync twins --moves` plans
+  only the moves, makes no twin and opens no gate when none is owed. The
+  `crate-sync` skill runs it after the pairs while the setting names a folder. So do a night
+  pass and the app's Sync, once no landing and no owned playlist's twin waits
+  at its gate, since either may make the same folders: they leave it
+  waiting at `sync.twins.approve`, rehearsed, and answer nothing; the
+  pass's `twin_moves` row and the night's line say so.
 - `sync twins` is on the rehearsal rule (U1093): every item it makes is an
-  add (a year folder, a twin, each of its tracks), so a plan of those reads
+  add (a year folder or a mapped home, a twin, each of its tracks), so a plan of those reads
   `skipped` and applies with no copy, unless the plan holds more items
   than `gates.rehearsal_threshold` or the backfill is unproven or its write
   code changed since its last equal rehearsal; a move is a change (U1133), so
@@ -3047,7 +3119,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
 - Never found by a bare `sync pair`: Cratekit's own trees, Favorites, twins
   (a twin is paired with its account playlist when it is made), smart
   playlists, another app's folder, folders `outbound.pair_skip_folders`
-  names (`["ARCHIVE"]` by default), and a playlist under `WIP` that
+  names (`["ARCHIVE"]` by default), a top folder `outbound.twin_homes` maps to
+  (U1204), and a playlist under `WIP` that
   `crate organize`'s account mirror already copies, so the account never
   holds it twice. A WIP playlist a pair already keeps stays paired, and the
   mirror leaves it out.
@@ -3098,7 +3171,9 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   Tidal playlist it found moved is let go (U1144), so `crate sync pair` run
   again as a new run, without `--run`, reads those from Tidal and shows a plan
   the write accepts when nothing else moves; a continue of the refused run
-  refuses again. A write stopped by the call
+  refuses again. When the lists were only served stale or lagging, nothing says
+  they moved: the refusal then names the `crate --run RUN sync pair` to run a
+  few minutes later, which asks for a new run if one did move. A write stopped by the call
   ceiling names the `crate --calls N --run RUN sync pair` that finishes it, with
   `--calls-per-hour` beside it when N is above the hour's budget.
 - The gate's screen names, under `calls to continue`, the `--calls` (and
@@ -3205,6 +3280,26 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   that longer read cannot be taken whole while the paged read holds every
   track. The answer's
   `read_backs` say how many readings each write took and how long it waited.
+- Tidal can also keep declaring an old, lower track count for an hour or more
+  after a sync takes tracks off a playlist and puts others on. `sync pair`
+  asks for the count again on up to four readings. If it stays low, the order
+  is still sent when all four readings show the same order and hold exactly
+  the tracks this run's own writes left there; otherwise only that pair stops,
+  saying the track count is stale, and the `crate --run RUN sync pair` it
+  names tries the order again a few minutes later without repeating what
+  already landed. Nothing is ever taken off a playlist while its count is
+  stale.
+- The reverse happens too: the count is right and Tidal serves only the tracks
+  from before a recent change. When a playlist lists short of its count,
+  `sync pair` asks Tidal again from where the listing ended. Tracks it had not
+  listed mean the read is stale: that pair is left out with nothing written or
+  recorded, every other pair still syncs, and the message names the command
+  that tries it again a few minutes later (`crate sync pair PLAYLIST_ID` for a
+  pair already kept). An order still owed stays owed until then. If the read
+  turns stale after the plan, the write stops with nothing more written. Nothing new served there means Tidal
+  withholds the missing tracks, which `sync pair` says, removing and reordering
+  nothing on that playlist. One new track put at the very front can still read
+  as withheld: if you just added it, answer `skip` and run it again later.
 
 ### Publish a playlist
 
@@ -4195,7 +4290,7 @@ does not hold the batch: it is filed, and its playlist kept and named after.
 | rekordbox | `mirror-edits` | Carries your edits to mirrored playlists on the account back into the library (genre, energy, favourites, INBOX batches); an edit to a WIP playlist stays on the account. |
 | rekordbox | `mirror-downloads` | Queues once each track you added to a mirrored playlist, other than a WIP one, that the library lacks; the next new `sync land` pass takes the download. |
 | account | `labels` | Builds missing label folders and year playlists, and plans each label's dated `<Label> <year> new <date>` playlist of releases a go took that day. |
-| account | `sets` | Archives every set whose download is proven into `Downloaded Sets <year>`. |
+| account | `sets` | Archives every set whose download is proven into `Downloaded Sets <year>`, and names what each other set still lacks. |
 | account | `marks` | Marks every landed sync pass. |
 | account | `file` | Files each playlist a sync marked at the root into its `<year>` folder. |
 | account | `root` | Removes label debris whose tracks are all downloaded and empty root playlists, and empties legacy `<year> Custom Playlists` folders, each named on the gate. |
@@ -4526,12 +4621,13 @@ Electronica / Other.
 | Verb | Does |
 |---|---|
 | `tag backlog [--catalogue]` | Sorts every row adoption leaves under needs genre, and any such row whose file is outside the library root, by cause, names the verb that settles each and one question per genre word no folder takes; writes nothing. |
-| `tag campaign [--alias WORD=GENRE] [--folder WORD] [--leave-word WORD] [--catalogue] [--rehearsed DIGEST]` | Applies the backlog under one gate: `tag rows`, `tag suggest` at the floor, the answered words, then `tag rows` again; writes file and row, and names `route resort`. |
+| `tag campaign [--alias WORD=GENRE] [--folder WORD] [--leave-word WORD] [--catalogue] [--rehearse] [--rehearsed DIGEST]` | Applies the backlog under one gate: `tag rows`, `tag suggest` at the floor, the answered words, then `tag rows` again; writes file and row, and names `route resort`. An apply needs `--rehearse` first. |
 | `tag rows [--leave ID] [--rehearse]` | Writes each row's genre from its file where they disagree, except a row whose genre was changed by hand in rekordbox, whose genre is copied to its file with the hand mark instead. A row it moves out of a genre folder, Electronica / Other for one that had no genre or one too coarse, is recorded for `adopt move`. |
 | `tag suggest [--band] [--leave ID] [--set ID=GENRE] [--catalogue] [--playlist PATH] [--rehearse]` | Suggests a genre for rows with none, from artist, folder and optionally the catalogues, across the library or only the rows named playlists or folders hold; writes file and row, and records each row Electronica / Other holds as leaving it for `adopt move`. |
 | `tag set GENRE [--row ID] [--rows-from FILE] [--playlist PATH] [--leave ID] [--rehearse]` | Gives the rows named a genre the taxonomy declares, over the one they carry; writes file and row, and names `adopt apply`, and `adopt move` where a row leaves a genre folder, or names a row whose file is outside the library root as one neither files. |
 | `tag retag FOLDER` | Replaces a genre too coarse to be final, never one set by hand. |
 | `tag remap` | Rewrites genres a tag job filed by a mapping the taxonomy has since changed, never one set by hand. |
+| `tag measure [FOLDER] [--sample N] [--floor N] [--seed N]` | Measures how well a small model trained on the library's own tracks names a genre, beside `tag guess`'s rule and the commonest genre; writes no genre, only its report and its kept listening. |
 | `tag second GENRE \| --clear (--row ID \| --rows-file PATH \| --playlist PATH) [--leave ID]` | Sets or clears a second genre on chosen files, which files each track into that genre's folder too, in its own energy band; writes no row. |
 | `tag peak ROW... [--from-playlist PATH] [--clear] [--leave ID] [--rehearse]` | Marks chosen tracks Peak by hand, or clears the mark, on each file, and moves each track between its energy band and its genre's Peak playlist; writes file and tree, never an energy level. |
 | `taxonomy alias WORD GENRE [--folder]` | Saves an unplaced genre word as an alias of a genre folder and retags the files whose one genre is that word. |
@@ -4560,8 +4656,50 @@ own tag is the one part only the apply does. `tag suggest --catalogue
 `decision-stale` when one is no longer kept. A plan that has changed since its
 run's gate refuses `decision-stale` too, and a plan with nothing to write
 rehearses nothing. An apply after an equal rehearsal that wrote every file and
-row records the verb as proven. `tag campaign` and `swipe apply` write genres
-through their own gates, and nothing here changes them.
+row records the verb as proven. `tag campaign` writes genres through its own
+gate and needs its own rehearsal, below; `swipe apply` writes through its own.
+
+**Measuring a genre model (U1203).** `crate tag measure` answers one question,
+whether a small model that learns from your own tracks could name a genre well
+enough to build on. It writes no genre, opens no database, asks no service and
+sends nothing anywhere. It needs the vocals extra, whose network turns each
+track into 2,048 numbers saying how it sounds, and prints the install command
+when the extra is missing.
+
+It learns only from genres a person or a catalogue gave. A genre `tag guess`,
+`tag suggest` or `tag campaign` wrote is never learned from or scored against,
+nor is one on a file every catalogue missed, a record label's genre, a file with
+two genres, or a word too broad to be a genre folder; the report counts each. A
+guess is known by this machine's tag write log, which goes back 90 days, and is
+followed through a rename by the words of the file's name; the report counts one
+it cannot follow. A file whose genre has no record of who gave it, which an old
+guess would be, is measured apart, and the report gives the figures without those
+files, which decide, and with them.
+
+Tracks are dealt into five parts, and each part is named by a model taught on
+the others, with every track taken out first that shares an artist, a guest, a
+remixer or a title with one being named, as the tags spell them. The report, `genre_measure.md` in the library's state folder,
+gives the share right overall and for each genre, the pairs it mixes up most,
+and how often it is right and how much it leaves unanswered when it may answer
+only at a given confidence. The same tracks go to `tag guess`'s rule, each with its
+own genre hidden and the rest of the library's genres as they are, and to always
+saying the commonest genre. The rule is given no playlist, where a sync pass also
+gives it the ones a track came in with, so in a pass it may do better. A model that does not beat both is reported as not worth
+building on. A genre with fewer than 30 tracks (`--floor`) or five artists is
+named and left out of the figures.
+
+```
+crate tag measure --sample 300   # listens to 300 tracks, and says the seconds each took
+crate tag measure                # the whole library, keeping what was already heard
+```
+
+A `FOLDER` measures the tracks in it alone; the rest of the library is still read,
+for the rule.
+
+Listening is the slow part, so each track's numbers are kept as they are made, in
+`genre_features.jsonl` beside the report. Stop the run whenever you like and run
+it again: only the tracks not yet heard, or changed since, are heard. The same
+kept numbers and the same `--seed` give the same figures.
 
 **Giving chosen tracks another genre.** `tag set GENRE` is for tracks you
 decide belong in another genre folder, whatever genre they carry now. Name the
@@ -4818,8 +4956,9 @@ are bound by the backlog's digest and counted in the campaign's steps. Its diges
 covers the backlog, the answers and those files, by their path under the
 root, and names no copy, so a library, an answer or a file that moved
 between the plan and the approval refuses as stale, and a rehearsal on
-a disposable copy digests equal to the live plan (`--rehearsed DIGEST` sets
-the rehearsal's digest beside the live one at the gate). Then each step runs
+a disposable copy digests equal to the live plan. The answer also holds only
+for the database file its gate showed, so the same plan over another copy of
+the library refuses as stale. Then each step runs
 through its own verb, planned on the library the steps before it left: `tag
 rows` for the rows the backlog served, `tag suggest` at the floor for the
 proposals it showed with the genre it showed, each settled word's one answer
@@ -4835,6 +4974,37 @@ and a second run plans only what is left. The report gives needs genre before
 the campaign and after each step, as measured. Filing the tracks into BY
 GENRE + ENERGY is left to `route resort`, which shows every add and asks its
 own gate.
+
+**Rehearse the campaign before you apply it.** Every part of a campaign
+rewrites a genre a row or a file already had, or your taxonomy copy, so an
+apply is refused `rehearsal-required`, whoever answered the gate and before the
+first step runs, until the same plan was rehearsed. The refusal names the
+command, with the answers you gave:
+
+```
+crate tag campaign --alias "WORD=GENRE"                      # shows the plan and its gate
+crate --run RUN tag campaign --alias "WORD=GENRE" --rehearse # the steps on a copy, recorded
+crate run decide RUN tag.campaign.approve apply
+crate --run RUN tag campaign --alias "WORD=GENRE"            # writes it
+```
+
+The rehearsal plans the campaign again on a copy of the database and refuses,
+naming the lines that differ, if that plan is not the one read on your library.
+Then it runs the same steps there: the rows `tag rows` and `tag suggest` write,
+and each answered word saved to the copy's own taxonomy. It writes no music
+file and nothing in your library. **One part cannot be rehearsed, and the
+report says so**: a row that follows a file an alias retags is read from that
+file, and a rehearsal retags none, so those rows are listed as planned and not
+rehearsed. Rows a `--folder` answer files are rehearsed, since no word retags
+their files. A row you changed by hand keeps its genre, and an apply that writes
+another row following a word also copies that genre to its file, if the file
+holds one genre: the gate counts each such row, the rehearsal names it, and only
+the apply writes it. With `--catalogue` a rehearsal asks no catalogue: it reads
+the answers the plan kept, and refuses `decision-stale` when one is no longer
+kept. Another answer, another proposal, one more file carrying a word, or a
+Cratekit whose write code changed needs a new rehearsal. `--rehearsed DIGEST`
+only sets a digest you type beside the plan's at the gate, and never stands for
+a rehearsal.
 
 **Removing tracks.** `crate delete review` offers the files behind rows you
 removed in rekordbox; confirmed ones go to the system Trash only. Its gate names every file a `trash` answer moves, by artist, title and size, and counts apart a file you already rejected, which it keeps. It refuses
@@ -6019,6 +6189,7 @@ wins over the profile's preset), `[taxonomy]`, `[naming]`, `[acquisition]`,
 | `gates.rehearsal_threshold` | 300 (a plan holding more items is rehearsed on a copy even when it only adds; 0 rehearses every plan) |
 | `outbound.export_stale_days` | 7 (past this age an export's plan says it is old; never a refusal) |
 | `outbound.pair_skip_folders` | `["ARCHIVE"]` |
+| `outbound.twin_homes` | `{}` (a table of Tidal root folder to the rekordbox top level folder its twins live under, U1204; a year folder is refused) |
 | `outbound.pair_order_every_pair` | false (only GIG READY pairs keep Tidal's order) |
 | `recognition.host` | `"identify-us-west-2.acrcloud.com"` |
 | `recognition.monthly_calls` | 1000 (a refusal past it, never a warning) |

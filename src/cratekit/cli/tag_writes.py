@@ -10,7 +10,8 @@ verbs responsible. It reads two state files and writes nothing.
 
 from __future__ import annotations
 
-from datetime import datetime
+from collections.abc import Iterator
+from datetime import date, datetime
 
 from cratekit.cli import registry
 from cratekit.cli.findings import Finding, Status
@@ -38,13 +39,31 @@ def logged_field_writes(field: str) -> dict[str, frozenset[str]]:
     reads it, so a feature package asks the log without a core name of its own.
     """
     found: dict[str, set[str]] = {}
-    for row in tag_write_log.read().rows:
-        if row.action != tag_write_log.WRITE or row.no_op or field not in row.fields:
-            continue
-        if row.verb == tag_write_log.UNATTRIBUTED:
-            continue
+    for row in _changed(tag_write_log.read(), field):
         found.setdefault(row.path, set()).add(row.verb)
     return {path: frozenset(verbs) for path, verbs in found.items()}
+
+
+def last_written(
+    reading: tag_write_log.Reading, field: str, verbs: frozenset[str]
+) -> dict[str, date]:
+    """Each file whose ``field`` one of ``verbs`` changed, by absolute path, and the
+    last day it did, on this machine's clock as a hand mark's day is (U1203)."""
+    found: dict[str, date] = {}
+    for row in _changed(reading, field):
+        if row.verb in verbs:
+            day = row.at.astimezone().date()
+            found[row.path] = max(day, found.get(row.path, day))
+    return found
+
+
+def _changed(reading: tag_write_log.Reading, field: str) -> Iterator[tag_write_log.Row]:
+    """The rows of a dispatched verb's write that changed ``field``."""
+    for row in reading.rows:
+        if row.action != tag_write_log.WRITE or row.no_op or field not in row.fields:
+            continue
+        if row.verb != tag_write_log.UNATTRIBUTED:
+            yield row
 
 
 def build(parser, entry: registry.Entry) -> None:

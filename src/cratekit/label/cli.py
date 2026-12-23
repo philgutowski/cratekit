@@ -784,7 +784,10 @@ def playlist_listing_judged(
     can serve a playlist's old order for minutes after a move. The third value
     is :func:`cratekit.acquire.listing.judge_window`'s answer: on
     ``WINDOW_UNPAGED`` the rows are the unpaged read's, on ``WINDOW_LAGS`` they
-    are the window's and must not be planned from. One request more.
+    are the window's and must not be planned from. One request more. When both
+    agree short of the count, :func:`cratekit.acquire.listing.read_is_stale`
+    asks past where they ended, and ``WINDOW_STALE`` rows must not be planned
+    from either, nor their shortfall called withheld (R-2926).
     """
     return _listed(found, reference, current=True)
 
@@ -802,18 +805,22 @@ def _listed(
         detail={"playlist": reference, "kind": type(exc).__name__},
     )):
         playlist = found.playlist_for(reference)
-        rows = harvest.playlist_tracks(playlist)
+        pages: list[tuple[int, int]] = []
+        rows = harvest.playlist_tracks(playlist, pages_read=pages)
         declared = getattr(playlist, "num_tracks", None)
         window = listing.WINDOW_AGREES
         if current:
-            unpaged = listing.playlist_tracks_unpaged(playlist)
+            unpaged = listing.playlist_tracks_unpaged(
+                playlist, beside=len(rows), pages_read=pages
+            )
+            paged = [listing.row_id(row) for row in rows]
             window = listing.judge_window(
-                [listing.row_id(row) for row in rows],
-                [listing.row_id(row) for row in unpaged],
-                declared,
+                paged, [listing.row_id(row) for row in unpaged], declared
             )
             if window == listing.WINDOW_UNPAGED:
                 rows = unpaged
+            elif window == listing.WINDOW_AGREES and listing.read_is_stale(playlist, paged, pages):
+                window = listing.WINDOW_STALE
         return rows, catalogue.ListingShortfall.of(rows, declared), window
 
 

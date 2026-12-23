@@ -8,7 +8,7 @@ component: tooling
 severity: high
 root_cause: wrong_api
 resolution_type: code_fix
-tags: [outbound, order, playlist, tidalapi, etag, 412, read-lag, sync-pair, u220, u231, u255, u270, reparse, hold, pending, batch]
+tags: [outbound, order, playlist, tidalapi, etag, 412, read-lag, sync-pair, u220, u231, u255, u270, reparse, hold, pending, batch, u1201, stale-count]
 applies_when:
   - "Anything moves, removes or adds tracks on a playlist on the streaming account"
   - "A write on the account is answered 412, or its read back does not show it"
@@ -159,6 +159,53 @@ answer named: a track a person adds by hand while an export runs, if a later
 batch of the same run sends it, is skipped as a duplicate, found by the read
 back and recorded as the export's. `main` did the same a track at a time;
 U270 files it rather than closing it.
+
+## Changed by U1201, a declared count that stays low
+
+A sitting saw the provider declare the count a playlist held between a
+removal and the additions after it, 8 where both reads served 58, for over an
+hour. A count and its tracks are therefore not one fact:
+
+- **A read longer than its count is a stale count.** Nothing hidden makes one.
+  `_positions` tells it from a shorter one, which alone advises taking off what
+  this account cannot play.
+- **A read shorter than its count is a hidden track or a stale read.** Two
+  hours later the halves had swapped: 58 declared, and both reads served the 8
+  from before the additions, eight readings running, while a read from offset 8
+  served the other 50. A short read still writes nothing by position, and the
+  pair's plan tells the two apart (below).
+- **The two reads agreeing is not proof.** They agreed on the stale 8. What
+  this run's own writes left is what an order over a low count is held to.
+- **A low count also ends the walks early.** The paged walk ended on a page
+  short by one hidden track past the total, and the unpaged walk at its first
+  page, which can hold a low count exactly and read as the whole playlist.
+  Both now go on once more was read than was declared.
+- **A set that matches proves positions only from a base that held its
+  count.** Reads never show a hidden track, so `writes_left` is kept only when
+  the reading the writes began from held exactly its declared count, and an
+  order needs every reading alike besides. A track the reads hide, put on by
+  someone else after that reading, is still unseen. A removal still refuses.
+- **Over a stale count a 412 stops the order.** The right count is what would
+  say the playlist is the one that was read, so the same move is not sent again.
+- **A page the unpaged walk refuses gives its tag back.** The object must carry
+  the tag of the tracks answered, or the next write by position is a 412.
+
+## Changed by R-2926, a stale read told from a withheld track
+
+- **Tracks served past the end are not enough.** The offset counts a withheld
+  track, so past one in the middle it serves the listing's own last tracks
+  again. Only tracks the listing does not hold, in its order, are proof
+  (`listing.read_is_stale`).
+- **The unpaged walk joined the two halves.** With the start served stale and
+  fewer tracks after it than it held, the walk's next page began on the last
+  track read and filled the declared count, so a list of two moments read as
+  whole and was planned from. It now stops where the window's first page ended
+  short at the same place, since no page size cut either.
+- **A longer playlist hides the gap in its middle.** A stale start of 8 on 250
+  tracks lists 8, then tracks 100 on, and asking past the last one shows
+  nothing. Each page that ended short is asked, not the listing's end.
+- **One track new at the very front looks the same as a withheld first track**
+  from every later offset, so it still reads as withheld.
 
 ## Still unmeasured
 

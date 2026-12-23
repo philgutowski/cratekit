@@ -64,6 +64,8 @@ LANDED = "landed"
 #: U234. That the write records its moving step before its first move, so an
 #: ordering step with none beside it sent no move. Its absence says nothing.
 MOVES_RECORDED = "moves_recorded"
+#: U1201. The tracks the write's own additions and removals left on the account.
+LEFT = "left"
 
 
 @dataclass(frozen=True, slots=True)
@@ -169,9 +171,14 @@ def ordering_step(
     rekordbox: Iterable[tuple[str, str]],
     written: bool,
     links: Mapping[str, str],
+    left: Sequence[str] | None = None,
 ) -> dict[str, Any]:
-    """What a write records as it begins an account order, for a later plan to read."""
+    """What a write records as it begins an account order, for a later plan to read.
+
+    ``left`` (U1201) is for a continue of the same run alone (:func:`left_by`).
+    """
     return {
+        **({LEFT: [str(one) for one in left]} if left is not None else {}),
         MOVES_RECORDED: True,
         AT: str(at),
         START: [str(one) for one in start],
@@ -187,6 +194,11 @@ def _ids(value: Any) -> tuple[str, ...] | None:
     if not isinstance(value, list) or not all(isinstance(one, str) and one for one in value):
         return None
     return tuple(value)
+
+
+def left_by(step: Any) -> tuple[str, ...] | None:
+    """What an ordering step says its run's own writes left on the account, or None (U1201)."""
+    return _ids(step.get(LEFT)) if isinstance(step, Mapping) else None
 
 
 def _read(

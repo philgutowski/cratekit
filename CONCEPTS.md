@@ -279,7 +279,8 @@ reason. A word already saved as an alias has one answer and is **settled**. A
 row whose file is not here is in no cause and counted as **unread**; a routed
 row `tag rows` would give a word no folder takes is **joining**. The report
 writes nothing; `crate tag campaign` (U294) applies it under one gate, each
-step through its own verb, writing only the rows the backlog showed.
+step through its own verb, writing only the rows the backlog showed, once its
+own `--rehearse` covered the plan (U1195).
 
 *Avoid:* adoption's **withheld**, which is a routed row the plan will not place.
 
@@ -667,7 +668,10 @@ dislike takes out of the collection, whose heart `swipe unheart` takes off
 ### Withheld
 A track the provider counts in a collection but leaves off every page (usually
 unplayable). Listings report "N declared, M listed, K withheld by the provider"
-and carry the shortfall beside the rows; which tracks is never known.
+and carry the shortfall beside the rows; which tracks is never known. A listing
+short because its read is **stale** is not withheld: `sync pair` asks again from
+where it ended, and tracks it had not listed mean the read is from before a recent
+change (R-2926).
 
 *Avoid:* the review store's withhold (see Held release), or adoption's withheld
 (see Held elsewhere).
@@ -1305,9 +1309,11 @@ The private account playlist an identified set becomes (`crate export set`, or
 `intake set` on its own gate), recorded in the ledger's `sets` map by name,
 with the tracks the verb added; `export set --prune` takes off those a
 corrected list no longer names, and forgets them.
-Excluded from sync as `set-playlist`. Once downloaded, filed under
-`Downloaded Sets <year>` and recorded as taken (set landing or
-`crate export archive`).
+Excluded from sync as `set-playlist`. Once its download is proven (an intake
+file named for it, an INSPIRATION playlist of its name, or the library holding
+its tracks, the set not in a folder of a person's own), filed under `Downloaded Sets <year>` and recorded as taken, by a
+set landing, `crate export archive` or `crate organize --only sets`, which a
+sync pass plans.
 
 ### Inspiration playlist
 An identified set's permanent rekordbox playlist under the taxonomy's
@@ -1525,8 +1531,11 @@ The rekordbox copy of a downloaded custom playlist (`sync/twins.py`,
 `crate sync twins`): named as on the account less any old `DOWNLOADED `, in
 `Custom Playlists <year>` beside INBOX, paired with the account playlist, or in
 its **home**, the rekordbox top level folder named as the account folder that
-lists the playlist (U1133, `twins.home_of`), where `sync twins` also moves one
-already landed. Never rotated. A playlist taken with every track already owned lands nothing, so its
+lists the playlist (U1133, `twins.home_of`), or, for an account folder
+`outbound.twin_homes` maps, the folder of its name inside the rekordbox top
+folder it is mapped to, `GUEST / Guest Inbox` (a **mapped home**, U1204);
+`sync twins` also moves one already landed there, and from one mapped home to
+another when its account playlist changed folder. Never rotated. A playlist taken with every track already owned lands nothing, so its
 twin is made by its job, `crate sync twins --job` (U1116), which a night pass
 and the menu bar app's Sync plan at its gate for the app to answer (R-2667),
 unless a landing of the same pass claims it and makes its twin (U1139). A

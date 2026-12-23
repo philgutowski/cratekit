@@ -413,3 +413,497 @@ under `equal`; no producer of that was driven.
 
 **Closes when:** the gate shows the kept rehearsal's own list of steps not
 written. Ledger only.
+
+---
+
+## R-2921. A release workflow run with nothing landed since the last tag spends the whole macOS battery before the cut refuses
+
+**Found:** at the review of #1693, U1181, 2026-12-22.
+
+**The mechanism.** `release.py plan` says nothing landed and exits 0, since that is a true plan, so the release workflow's battery job starts. With the `cut` input true, `cut` then refuses, as it always has.
+
+**Measured cost.** Up to 90 minutes of a free macOS runner, and nothing written. The plan's exit code was driven on a throwaway repository; the run was not. The release skill says to dispatch nothing when the plan says so.
+
+**Closes when:** the workflow's plan job stops a run whose plan lists nothing. Ledger only.
+
+---
+
+## R-2922. A later sync pair run refuses a stale count's order that a continue of the run that wrote the playlist would send
+
+**Found:** building #1711, U1201, 2026-12-22.
+
+**The mechanism.** An account playlist whose declared count stays low is
+ordered only on what the same run's own writes left there, recorded in that
+run's ordering step (`LEFT`, `sync/pair_stopped.py`). A new `crate sync pair`
+that finishes the stopped order wrote nothing itself, so `order_tracks` has
+nothing to hold the reading to and refuses `count-stale`, though the record
+carried from the earlier run holds the same list.
+
+**Measured cost.** Driven on the fake provider at the adapter: an order with
+no writes of its own refuses after four readings, nothing moved. The pair
+waits for the count to come right, or for `crate --run RUN sync pair` of the
+run that wrote it. How long the provider's count stays low is not measured
+past the hour of the sitting that found it.
+
+**Closes when:** the attended check reads how long the count stays low, and
+either that is short enough to wait out or a finish of a stopped order is
+handed the carried record of the run it finishes. Ledger only: a continue of
+the run does the work.
+
+---
+
+## R-2923. A removal refused over a stale or short count stops the whole sync pair write, where a refused order stops its pair alone
+
+**Found:** building #1711, U1201, 2026-12-22.
+
+**The mechanism.** `_write_account` (`sync/pair_write.py`) catches an order
+the account refuses and stops that pair alone. It calls
+`remove_tracks` outside that catch, so a playlist whose count is stale, or
+short for a track the account cannot play, refuses its removal and every
+later pair of the run waits. This was so before U1201, which changed only the
+words of the stale case and spares a continue the removal that already landed.
+
+**Measured cost.** Driven on the fake provider with one pair: a continue of a
+run recorded before U1201 refuses at the removal with nothing sent. With
+later pairs behind it, not driven.
+
+**Closes when:** a refused removal with nothing sent stops its pair alone, as
+a refused order does. Ledger only until a sitting meets it.
+
+---
+
+## R-2924. A track or video the reads hide, put on an account playlist by someone else during the run, passes the proof a stale count's order needs
+
+**Found:** at round one of the review of #1711, U1201, 2026-12-22.
+
+**The mechanism.** Over a declared count below what is read, an order goes on
+when every reading agrees and holds what the run's own writes left
+(`writes_left`). That proves nothing was hidden when the writes began. A track
+this account cannot play, or a video with its count stale too, put on by
+another client between the writes and the order shifts every later position
+and no read shows it.
+
+**Measured cost.** Driven on the fake provider by inserting a hidden track at
+position 5 after the writes: the order lands one place off for the tracks
+past it, and no track is lost. On main the same state refused. Nothing driven
+puts such a track on; it takes another client writing that playlist in the
+seconds between the two steps, or before a continue of the run.
+
+**Closes when:** the provider is found to serve something that names a hidden
+item, or a sitting meets it. Ledger only: the cost is a place in an order the
+settle reading then judges.
+
+---
+
+## R-2925. The paged walk still ends early when a stale declared total falls exactly on the end of a page that hides a track
+
+**Found:** at round one of the review of #1711, U1201, 2026-12-22.
+
+**The mechanism.** `paginate` (`acquire/listing.py`) walks past a declared
+total only once it has read more than that. With 100 declared, 158 held and
+one of the first hundred hidden, the first page holds 99, which is not above
+100, so the walk ends there as it did before U1201.
+
+**Measured cost.** Driven on the fake provider: 99 tracks read and 100
+declared, so a write by position refuses as short by one, nothing sent. A
+plain listing reads as withholding one track.
+
+**Closes when:** a sitting meets it. Ledger only.
+
+---
+
+## R-2926. A sync pair reading that is stale and short of a right count is called withheld, and its empty plan could record the pair as synced with an order still owed
+
+**Closed 2026-12-23, #1749.** `crate sync pair` asks a short listing again past where it ended and says a stale one is stale, with nothing planned, written or recorded for that pair (`listing.read_is_stale`, `docs/restart/r2926.md`). What is left is R-2939 to R-2943.
+
+**Found:** measured on the live account by an attended session and put on #1711, U1201, 2026-12-22.
+
+**The mechanism.** The provider's count and its tracks go stale separately.
+A read from offset 0 can serve the tracks from before a run's additions, for
+the window and the unpaged read alike, while the count is right and a read
+from a later offset serves the rest. The paged walk ends there, its one page
+short and its next offset past the count, and the unpaged walk refuses a page
+longer than its first. The plan then reads the shortfall as tracks the
+provider withholds, so it removes and reorders nothing and says so.
+
+**Measured cost.** Live, two hours after the write: 58 declared and 8 read,
+eight readings running, and on one open playlist a read of 50 from offset 8
+served the other 50, five readings running. `crate sync pair` said the account
+withheld 50 tracks and planned nothing; its gate was answered `skip`, so what
+an approved empty plan records was read from that sitting's note and not
+driven. U1201 orders and removes nothing in that state (driven on the fake
+provider), but it still calls the tracks unplayable, as before. Related:
+R-1431 and R-1331, the other costs of a short listing.
+
+**Closes when:** a short listing is asked again from the offset where it ended.
+Tracks served there make it a stale read, said as that, with nothing planned
+or recorded for the pair; none served there leaves it withheld, as now.
+Earns an issue: the product says something false about tracks that are there.
+
+---
+
+## R-2927. A set playlist deleted from the account by hand makes every sync pass warn about it for good
+
+**Found:** at the build of #1734, U1202, 2026-12-22.
+
+**The mechanism.** The set step reads each recorded set's playlist to compare
+it with the library. One a person deleted from the account, never archived,
+is still in the outbound ledger, so its listing refuses, the step waits with
+that refusal, and the pass's `sync.land.sets` row is a warning each time.
+Nothing here tells a playlist deleted from one that could not be read, so the
+conservative reading waits, and no verb forgets a set's record.
+
+**Measured cost.** One warn row a pass and one refused listing, not driven on
+the live account. Nothing is written.
+
+**Closes when:** the ledger can record that a set's playlist is gone from the
+account, or the account answers absent apart from unreadable. Ledger only.
+
+---
+
+## R-2928. A set playlist a person keeps in their own folder costs a listing of every account folder on each pass
+
+**Found:** at the review of #1734, U1202, 2026-12-22.
+
+**The mechanism.** A set whose tracks the library holds is looked for in the
+account's folders before it is filed, so one a person put in a folder of
+their own is left there. It is never marked, so every pass proves it again and
+walks the folders again. The filing step makes the same walk in the same area
+of its own accord, and the two do not share it.
+
+**Measured cost.** On a fake account of 41 root folders, 40 folder listings a
+pass while one such set stands, and as many again for the nested folders.
+Several such sets cost one walk between them.
+
+**Closes when:** the set step and the filing read one walk, or a set left in a
+person's folder is remembered as theirs. Ledger only.
+
+---
+
+## R-2929. A track a set's playlist counts and does not list, that Cratekit did not add, keeps the set waiting until it is taken off
+
+**Found:** at the build of #1734, U1202, 2026-12-22.
+
+**The mechanism.** The provider can count a track it withdrew and no longer
+list it. Where the outbound ledger records that Cratekit added it, the set
+step asks about it by its identifier and files the set without it, named. One
+a person added by hand is in no record, so all that is known is a count one
+higher than the list, and `set_proof` waits, saying how many it cannot name.
+Where a track Cratekit added was withdrawn too, that one is taken to be the one
+counted, the plan saying so, and a hand added one behind the same count is not
+named.
+A set made before U1202 kept no names in the ledger, so a track that has left
+its playlist is named there by its identifier alone.
+
+**Measured cost.** Such a set stays at the account root until the track is
+taken off the playlist by hand. Not driven on the live account.
+
+**Closes when:** the listing can name what it withholds. Ledger only.
+
+---
+
+## R-2930. An artist or label written where crate tag measure cannot tell a name from other words is kept on both sides, or shared too widely
+
+**Found:** at the review of #1736, U1203, 2026-12-22.
+
+**The mechanism.** `measure.keys_of` reads names from the artist tag, the title and
+its version. A guest in brackets ahead of a title, `(Cy) Low Tide`, does not
+take that title apart, and a remixer with no credit anywhere cannot be known.
+The other way, a label or a mood in a version's brackets, `[Kept Records]` or
+`(Sunset Mix)`, reads as a maker, so tracks sharing it are taken out of training.
+
+**Measured cost.** The first is a missed key, driven on `keys_of` alone. The second
+costs training tracks and never a fair score: on 1,200 made up tracks with a
+label and a mix word on 171 each, every part still learned from over 660. The
+report's table of what each part was taught on shows a library where it costs more.
+
+**Closes when:** the attended measurement shows a part taught on few tracks.
+Ledger only.
+
+---
+
+## R-2931. A guess the tag write log does not hold, or on a file whose name said nothing, reads as a genre of no known source
+
+**Found:** at the build and review of #1736, U1203, 2026-12-22.
+
+**The mechanism.** `crate tag measure` knows a guess by this machine's tag write
+log, whose lines are kept 90 days, and follows its file through a rename by the
+recording or the words of its name. A guess older than the log, one written on
+another machine, and one on a file named by a number and then renamed leave
+nothing to tie, so the file counts as a track with no known source.
+
+**Measured cost.** None in the figures that decide, which use only tracks whose
+genre is on record. The second figures, with the tracks of no known source, may
+learn from such a guess. The report says the day the log begins and how many
+logged guesses no track answers to.
+
+**Closes when:** a genre's writer is kept on the file or in a record that does not
+expire. Ledger only.
+
+---
+
+## R-2932. The rule crate tag measure scores beside the model has no playlist votes, where a sync pass gives tag guess some
+
+**Found:** at the review of #1736, U1203, 2026-12-22.
+
+**The mechanism.** `tag guess` weighs an artist's other tracks and, in a sync pass,
+the genres of the playlists a track came in with. A landed track keeps no record
+of those playlists, so `measure.Rule` gives the planner the artist's tracks alone.
+
+**Measured cost.** On one made up playlist of five tracks of one genre the planner
+answers and the measured rule does not, so the rule's share right is a floor.
+The report and the guide both say so.
+
+**Closes when:** the attended measurement is read with it in mind, or a pass keeps
+which playlists each track came in with. Ledger only.
+
+---
+
+## R-2933. A tag verb's plan that writes nothing is still said to need a rehearsal, and a settled word's is refused without one
+
+**Found:** at the review of #1697, U1195, 2026-12-22.
+
+**The mechanism.** The part the four tag verbs share, `rehearsed.standing`,
+asks the rule of every plan, one that writes nothing included. While a verb has
+no proof of today's write code the rule requires a rehearsal of it, so the gate
+over such a plan reads "a rehearsal is required (0 add(s), 0 change(s))". A plan
+of no item stops there: its apply is a no op and is not refused. A campaign
+whose one item is a word already settled, its only file outside the library
+root, holds an item that writes nothing, so its apply is refused
+`rehearsal-required`, and an apply that lands nothing records no proof.
+
+**Measured cost.** Driven on a fixture: one untrue sentence on the gate, and for
+the settled word one rehearsal of nothing on each such campaign until another
+campaign of today's code lands and is recorded.
+
+**Closes when:** a plan of no change shows no requirement at its gate and is not
+refused. Ledger only.
+
+---
+
+## R-2934. The backlog says a settled word's row follows a retag when its file is outside the library root
+
+**Found:** at the review of #1697, U1195, 2026-12-22.
+
+**The mechanism.** `tagging/backlog.py` counts a settled word's rows as reached
+when the file carries the word alone, with no look at whether the file is under
+the library root, and `taxonomy alias` walks only the root. The campaign's gate
+shows those lines beside its own count.
+
+**Measured cost.** Driven on a fixture: the `campaign` line says one row follows
+by `crate tag rows`, over a `plan writes` line that counts no change. The row is
+never written, on this campaign or a later one, until its file is retagged by
+hand.
+
+**Closes when:** the backlog counts a row whose file is outside the root as not
+reached. Ledger only.
+
+---
+
+## R-2935. The campaign's digest does not cover what its last step will do to each row that follows a word
+
+**Found:** at the review of #1697, U1195, 2026-12-22.
+
+**The mechanism.** The campaign's plan names the words, their files and the rows
+that need a genre, and its last step plans the rows that follow once the files
+are retagged. What that step will do to each, read before the gate since U1195,
+is shown and not digested. A genre entry made in the library, or a row's last
+known word recorded, between the rehearsal and the apply changes the outcome and
+leaves the digest equal.
+
+**Measured cost.** Driven on a fixture with the entry added by hand in the
+database, rekordbox not driven: the rehearsal said two rows would be left for
+want of a genre entry, the entry was made, and the same run's apply wrote both,
+with the genre the person had answered.
+
+**Closes when:** each following row's outcome is in the campaign's digest.
+Ledger only.
+
+---
+
+## R-2936. The campaign's report does not name the files of rows changed by hand that it wrote
+
+**Found:** at the review of #1697, U1195, 2026-12-22.
+
+**The mechanism.** The last step of `tag campaign` runs the verb `tag rows`
+plans by, which copies the word of a row changed by hand to its file. The
+step's report carries the rows written and the rows left, and neither the files
+copied nor one that did not take its row's word, which only keeps the apply
+from being recorded as proof.
+
+**Measured cost.** Driven on a fixture: the file is written, the row is as the
+person left it, and the apply says nothing of either. The gate and the
+rehearsal name both before the write, since this unit.
+
+**Closes when:** the campaign's report names the files it copied a hand row's
+word to and those that did not take it, as `tag rows` does. Ledger only.
+
+---
+
+## R-2937. The twins' gate asks to make and pair twins when its plan only moves them
+
+**Found:** at the review of #1737, U1204, 2026-12-22.
+
+**The mechanism.** The prompt of `sync.twins.approve` is one fixed sentence in
+`cli/registry_later.py`, "Make these twins and their folders in rekordbox, and
+pair each with its account playlist?". A plan of moves alone, which U1133
+allowed and `crate sync twins --moves` always shows, makes no twin and pairs
+nothing. The screen's own `moves`, `folders to make` and `not moved` lines are
+right, and the digest binds them.
+
+**Measured cost.** Driven on a fixture library: the question reads wrong over
+a correct screen, and nothing is written that the screen does not name.
+Changing it in U1204 would have changed the screen of an installation that
+maps no folder, which that card forbids. R-2669 names the same gate for another
+reason, an offer that outlives its playlist, and is not this.
+
+**Closes when:** the prompt covers both plans, or a gate's question can be
+chosen by its plan. Ledger only.
+
+---
+
+## R-2938. The docstring of the decoded audio digest says ffmpeg says nothing of a damaged FLAC frame, which ffmpeg 9.0.2 does not hold to
+
+**Found:** at the build and review of #1753, U1207, 2026-12-22.
+
+**The mechanism.** `decode.pcm_digest`'s docstring gives as a general rule that
+ffmpeg drops a damaged FLAC frame and says nothing. That is ffmpeg 6.1's
+behaviour. ffmpeg 9.0.2 complains and exits 183 over the same damage, so the
+file is refused before its length is compared.
+
+**Measured cost.** None to a person: both releases refuse the file. A reader of
+the source is told a rule that depends on the release. The card put the module
+out of scope, so the line was left.
+
+**Closes when:** the next unit that edits the module names the release in that
+line. Ledger only. R-2913, over the same function, is a header that declares no
+length, a different finding.
+
+---
+
+## R-2939. The other readers of an account playlist still call a stale, short read withheld, so an intake or a harvest right after a change can take part of the list and say the provider withholds the rest
+
+**Found:** while building R-2926, #1749, 2026-12-22.
+
+**The mechanism.** R-2926 asks again past where a short listing ended, for the
+reading `crate sync pair` plans and checks a pair from
+(`playlist_listing_judged`). Every other reader of a playlist takes
+`playlist_listing_or_refuse`, which compares the rows with the declared count and
+asks nothing more: `intake playlist`, the label harvest, the inspiration
+playlists, `sync removed`, `swipe unlist`, the twins and the mirror's downloads. A
+playlist whose start is served from before a recent change reads there as tracks
+the provider withholds.
+
+**Measured cost.** Read from the code, not driven through each verb. On the
+stand in the listing itself was driven: 58 declared, 8 served from offset 0 and
+50 from offset 8 gives those readers 8 rows and a shortfall of 50. The live state
+was measured once, two hours after a sync pair's own write. No removal by
+position goes by it, since the adapter reads again and refuses.
+
+**Closes when:** those readers ask `listing.read_is_stale` too, and each says the
+read is stale and names its own retry. Each costs one or two requests on a short
+playlist, so their call estimates change with it. Earns an issue: the product
+says something false about tracks that are there.
+
+---
+
+## R-2940. One track new at the very front of an account playlist, served stale, still reads as a withheld track
+
+**Found:** while building R-2926, #1749, 2026-12-22.
+
+**The mechanism.** `listing.read_is_stale` looks for tracks a short listing does
+not hold, from offsets after its start. When the one missing track is the first
+one, every later offset serves the listing's own tracks in its own order, as it
+would past a first track the account cannot play. Only a read from offset 0 could
+show it, and that is the read being served stale.
+
+**Measured cost.** Driven on the stand in: 58 declared, the 57 old ones served
+from offset 0, one new at the front, read as withheld. Two or more in front, or
+one anywhere else, read as stale. `crate sync pair` then says one track is
+withheld, removes and orders nothing on the account and leaves the snapshot
+where it was, so an order still owed stays owed; it does record the links it
+matched and say the pair synced, as for any withheld track. Reachability with
+one track is unmeasured live.
+Beside R-2939, whose readers do not ask at all.
+
+**Closes when:** a sitting's readings (A297) name something else that differs, such
+as the version tag of a read from offset 0 beside one from a later offset. Ledger
+only: nothing is lost, and no read known today tells the two apart.
+
+---
+
+## R-2941. An account add whose answer was lost and whose read back is served stale records the pair as synced without the added track
+
+**Found:** while building R-2926, #1749, 2026-12-22.
+
+**The mechanism.** `add_tracks` reads the playlist again when the provider's
+answer leaves out an asked track, as a retried add does whose first answer was
+lost (U270). When that read is served from before the add, the track reads as
+refused. With no order to send, `_write_account` takes the same reading as the
+playlist after the write, and the pair's snapshot is recorded from it.
+
+**Measured cost.** Driven through the verb on the stand in: two tracks held, one
+added and landed, the answer empty and the read back stale. The run said 0 added
+on the account and recorded the two old tracks as the account's side, so taking
+that track off on Tidal before the next sync would read as one to put back. The
+next right read plans no wrong write by itself, since both sides hold the track.
+A lost answer and a stale read are each measured live; the two together are not.
+Beside R-2939, the readers that do not ask at all.
+
+**Closes when:** the read back after an unconfirmed add is held to the declared
+count, by `listing.read_is_stale`, and a stale one leaves the pair pending. Ledger
+only: both faults must fall on the same request.
+
+---
+
+## R-2942. A stale start as long as the declared count, or longer, is still planned from, so a sync pair can take a track off both sides that was only just added
+
+**Found:** while building R-2926, #1749, by the review's round one, 2026-12-22.
+
+**The mechanism.** R-2926 asks again only where a listing is short of its count.
+After a sync that adds as many tracks as it removes, the start of the list served
+from before the change holds as many tracks as the new count, so the listing
+reads as whole and nothing is asked. `crate sync pair` then plans from the old
+list: what the pass just added reads as taken off on Tidal, and what it just
+removed reads as put back.
+
+**Measured cost.** Driven through the verb on the stand in: a pair of three, one
+taken off and one added, synced, then the start served as the old three with
+three declared. The next sync took the added track out of the rekordbox playlist
+and put the removed one back. The same on the base this unit was built from. The
+gate shows both changes, and the pair's two sides still agree, so it is found by
+reading the screen alone. Never seen live: the one stale reading measured was
+short.
+
+**Closes when:** a whole listing is told from a stale one without a request on
+every playlist of every pass, such as by the version tag the write's own answer
+carried, or by asking once more only for a pair whose last write is minutes old.
+Earns an issue: a playlist loses a track that nobody removed. A297's readings say
+first whether the version tag differs. Beside the front track of
+R-2940, which the same reading would settle.
+
+---
+
+## R-2943. Two halves of an account playlist served from before and after a change are still joined into one listing where only the unpaged read is stale, or where a stale first page is full
+
+**Found:** while building R-2926, #1749, by the review's round one, 2026-12-22.
+
+**The mechanism.** The unpaged read of `acquire/listing.py` walks on from the end
+of its first answer and joins what it finds. R-2926 stops that walk where the
+paged read ended at the same short place. Two shapes are left. One: the paged
+read is right and short by its lag, and the unpaged read alone starts stale, so
+its old start and the current tail are joined, counted whole and planned from.
+Two: past 100 tracks, with a track truly withheld, the old first page is full, so
+no short page is there to ask past, and the joined list is called withheld.
+
+**Measured cost.** On made up histories against the stand in, 20,000 of each: the
+first planned from a joined list in 416, the same as on the base; the second in
+849, against 4,216 on the base. Neither shape was seen live, and the second plans
+no removal and no order, as for any withheld track.
+
+**Closes when:** a walk takes the current tail only when it follows the answer it
+continues, by asking from one track before the end and finding that track first.
+That is a request more on every playlist the account serves by the unpaged read,
+so the call estimate moves with it. Earns an issue: the first shape can plan
+from a list the account never held. It is the same function as R-2939's other
+readers and R-2942's whole listing, and one unit could take all three.

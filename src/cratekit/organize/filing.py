@@ -40,7 +40,11 @@ LEFT = "left"
 
 #: Why a playlist at the root is left there, one sentence each.
 LABEL_STEP = "a label playlist, which the label step files"
-SET_STEP = "a set playlist, which the set archive files"
+SET_STEP = (
+    "a set playlist, which waits for proof of its download: an intake file named for it, "
+    "an INSPIRATION playlist of its name, or the library holding its tracks; crate organize "
+    "--only sets files it once proven, and names each track it lacks"
+)
 WORKING = "one of the product's own working playlists, kept at the root"
 PRODUCT_MADE = "made by the product and not a custom playlist"
 #: The three a root playlist is left for, the last kept at the root (U143).
@@ -254,23 +258,29 @@ def _standing_marks(marks: Iterable[Any], taken: Iterable[Any] = ()) -> dict[str
     return standing
 
 
-def playlists_in_folders(remote: RemoteAccount) -> set[str]:
-    """Every playlist any folder on the account holds, nested folders included.
+def folder_of_each(remote: RemoteAccount) -> dict[str, str]:
+    """Every playlist any folder on the account holds, and that folder, nested ones as ``A / B``.
 
     A playlist two folders down is never listed by a root folder's
     ``folder_playlists``, and read as at the root it would be moved out.
     """
-    held: set[str] = set()
-    pending = list(remote.folders())
+    held: dict[str, str] = {}
+    pending = list(remote.folders().items())
     seen: set[str] = set()
     while pending:
-        folder_id = pending.pop()
+        folder_id, title = pending.pop()
         if folder_id in seen:
             continue
         seen.add(folder_id)
-        held.update(remote.folder_playlists(folder_id))
-        pending.extend(remote.folder_folders(folder_id))
+        held.update(dict.fromkeys(remote.folder_playlists(folder_id), title))
+        nested = remote.folder_folders(folder_id).items()
+        pending.extend((one, f"{title} / {name}") for one, name in nested)
     return held
+
+
+def playlists_in_folders(remote: RemoteAccount) -> set[str]:
+    """Every playlist any folder on the account holds, by :func:`folder_of_each`."""
+    return set(folder_of_each(remote))
 
 
 def at_root(listed: Sequence[Any], in_folders: set[str] | frozenset[str]) -> list[Any]:
@@ -469,6 +479,6 @@ def apply(cfg: config.Config, remote: RemoteAccount, planned: FilePlan) -> Filed
 __all__ = [
     "DEBRIS", "EMPTY", "EXPORTED", "LABEL_STEP", "LEFT", "MOVE", "PREFIXED_UNMARKED",
     "PRODUCT_MADE", "SET_STEP", "UNDATED", "WORKING", "WORKING_CUSTOM", "FilePlan", "Filed",
-    "Placement", "YearFolder", "apply", "at_root", "plan", "playlists_in_folders",
+    "Placement", "YearFolder", "apply", "at_root", "folder_of_each", "plan", "playlists_in_folders",
     "reserve_year", "year_folder", "year_of_mark",
 ]

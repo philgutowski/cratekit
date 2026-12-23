@@ -215,8 +215,14 @@ def check(pairs: Iterable[Any], *, create: str) -> int:
     root = False
     for one in pairs:
         if not one.target.new:
-            # Listed with its unpaged read beside the window (U226).
-            calls += judged_calls(len(one.account_now))
+            # Listed with its unpaged read beside the window (U226), a page counted
+            # by the tracks declared, since a withheld one keeps its place (R-2926).
+            hidden = int(one.withheld.get("withheld", 0)) if one.withheld else 0
+            declared = len(one.account_now) + hidden
+            calls += judged_calls(declared)
+            # R-2926. Each page that ended short is asked again from where it
+            # ended, and from its start when that serves only what it listed.
+            calls += 2 * min(hidden, pages(declared))
             continue
         place = one.place
         if place is None:
