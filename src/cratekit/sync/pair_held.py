@@ -87,6 +87,9 @@ class Left:
     account: tuple[str, ...]
     #: A write since that stopped part way through its order, which that record is before.
     write: Any = None
+    #: R-2995. What the last whole sync recorded there, where a write since recorded
+    #: none: any track that write took off is one of these.
+    before: frozenset[str] = frozenset()
 
     def doubt(self, ids: Sequence[str]) -> int | None:
         """Where past its first track a listing of ``ids`` is not the playlist as that write left it, 0 for that track alone, else None."""
@@ -102,6 +105,10 @@ class Left:
 
     def opening_alone(self, ids: Sequence[str]) -> bool:
         """Whether a listing of ``ids`` is the playlist as that write left it but for its first track (R-2964)."""
+        if self.write is None and not self.account and len(ids) == 1:
+            # R-2995. NOTHING IS KNOWN LEFT, so the one track there may be from before
+            # that write in place of one whose add was not known to have landed.
+            return ids[0] in self.before
         members = self.account if self.write is None else self.write.start
         return opening_alone(ids, self.doubt, members)
 
@@ -157,7 +164,10 @@ def left_by(reader: Any, target: Any, held: Any) -> Left | None:
         # write would be planned again.
         at = pair_read.moment(held.left_at)
         if began is None or at is None or at >= began:
-            return Left(at=at or unavailable.now(), account=held.left) if lately(at) else None
+            if not lately(at):
+                return None
+            before = frozenset(held.account or ())
+            return Left(at=at or unavailable.now(), account=held.left, before=before)
     if held.account is None:
         return None
     at = began or pair_read.moment(held.synced)

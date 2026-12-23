@@ -9,7 +9,15 @@ import pytest
 
 from cratekit.acquire import listing
 from cratekit.core import provider_gate
-from cratekit.sync import held_plan, pair_check, pair_cli, pair_model, pair_stopped, unavailable
+from cratekit.sync import (
+    held_plan,
+    pair_check,
+    pair_cli,
+    pair_held,
+    pair_model,
+    pair_stopped,
+    unavailable,
+)
 from tests._sync_builders import exited, failed
 from tests.cli_drive import drive
 from tests.test_outbound_failed_add_read_back import FailingPlaylist, ceiling, lost
@@ -18,7 +26,7 @@ from tests.test_rebuild import _release_process_locks as _release_process_locks 
 from tests.test_rebuild import cfg as cfg  # noqa: PLC0414
 from tests.test_rebuild import gates_pass as gates_pass  # noqa: PLC0414
 from tests.test_rebuild import library as library  # noqa: PLC0414
-from tests.test_sync_pair_discover import VERB, LivePlaylist, sync
+from tests.test_sync_pair_discover import VERB, LivePlaylist, _codes, sync
 from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
 from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
 from tests.test_sync_pair_failed_add_read_back import FAULTS, Stopping
@@ -205,9 +213,7 @@ def test_an_old_list_whose_first_track_alone_differs_refuses_and_names_a_new_run
     (moved,) = cause["detail"]["moved"]
     assert moved["why"] == "holds a track this pair's own write took off" + pair_check.OPENING_UNSURE
     assert cause["remediation"]["steps"] == [pair_check.AGAIN]
-    # The new plan leaves the pair out, or its own check stops it where no left track names the first.
-    assert (pair_check.OPENING_UNSURE if unsaid else pair_cli.LEFT_OUT) in str(sync())
-    assert provider.members == ["t3"]
+    assert pair_cli.LEFT_OUT in _codes(exited(sync())) and provider.members == ["t3"]
     stopping.right()
     exited(sync())
     exited(sync())
@@ -235,12 +241,74 @@ def test_a_change_past_the_first_page_is_asked_about_where_the_list_differs(stop
     assert asked[-1] == (2, 3) and provider.members == there
 
 
+@FAULTS
+def test_a_run_continued_after_a_later_sync_finished_its_pair_is_held_to_that_sync(stopping, fault):
+    """The pair keeps no record of the stopped write then, only the snapshot."""
+    run_id = _swap(stopping, fault)
+    exited(sync())
+    assert stopping.pair().left is None and stopping.base() == ("t2", "t3")
+    stopping.another_process()
+    stopping.provider.old = ["t1", "t2"]
+    assert "was served stale" in _again(run_id)["detail"]["moved"][0]["why"]
+    assert stopping.provider.members == ["t2", "t3"]
+    stopping.right()
+    stopping.continued(run_id)
+    exited(sync())
+    assert stopping.provider.members == ["t2", "t3"] == list(stopping.base())
+    assert stopping.world.held(stopping.rekordbox) == ["2", "3", "4"]
+
+
+def test_a_swap_undone_by_hand_is_synced_by_a_new_run(stopping):
+    """A read from the second track says no write of the pair's left that order."""
+    _swap(stopping, lost)
+    stopping.provider.members[:] = ["t1", "t2"]
+    exited(sync())
+    assert stopping.provider.members == ["t2", "t3"] == list(stopping.base())
+
+
+def test_one_track_put_back_where_nothing_is_known_left_leaves_that_pair_out_six_hours(
+    stopping, monkeypatch
+):
+    """Left out, never a refusal, which would stop every other pair of the run."""
+    provider, world = stopping.provider, stopping.world
+    provider.wont, provider.fault = {"t4"}, lost
+    world.rekordbox_remove(stopping.rekordbox, "1", "2")
+    stopping.add("4")
+    failed(sync())
+    assert provider.members == [] and stopping.pair().left == ()
+    stopping.right()
+    provider.members[:] = ["t2"]
+    assert pair_cli.LEFT_OUT in _codes(exited(sync()))
+    assert provider.members == ["t2"]
+    later = datetime.now(UTC) + timedelta(hours=7)
+    monkeypatch.setattr(unavailable, "now", lambda: later)
+    exited(sync())
+    assert provider.members == []
+
+
+def test_a_first_track_put_on_an_emptied_playlist_is_not_held():
+    left = pair_held.Left(at=NOW, account=(), before=frozenset({"a"}))
+    assert left.opening_alone(["a"]) and not left.opening_alone(["n"])
+    assert not left.opening_alone(["a", "b"])
+    assert not pair_held.Left(at=NOW, account=()).opening_alone(["a"])
+
+
+def test_what_was_left_is_held_to_whatever_the_age_of_the_sync_before(monkeypatch):
+    """Its steps gone and the pair last synced a day before, or never."""
+    there = _held(monkeypatch, start=("b", "c"), carried=True)
+    old = SimpleNamespace(synced=(NOW - timedelta(days=1)).isoformat(), left_at="")
+    for pair in (old, None):
+        steps = SimpleNamespace(has=lambda step: False)
+        assert pair_check._as_planned(SimpleNamespace(unread=()), steps, pair, there) == there.doubt
+        assert pair_check._as_planned(SimpleNamespace(unread=()), steps, pair) is None
+
+
 # ── what a list is held to ──────────────────────────────────────────────────
 
 NOW = datetime(2026, 1, 2, tzinfo=UTC)
 
 
-def _held(monkeypatch, *, left=None, left_hours=1.0, start=None, start_hours=1.0, carried=False):
+def _held(monkeypatch, *, synced=None, moved=False, left=None, left_hours=1.0, start=None, start_hours=1.0, carried=False):
     """What the check holds the pair to, one off and two on, an unread track beside."""
     monkeypatch.setattr(unavailable, "now", lambda: NOW)
 
@@ -253,9 +321,13 @@ def _held(monkeypatch, *, left=None, left_hours=1.0, start=None, start_hours=1.0
     ordering = None if start is None else {pair_stopped.START: list(start), pair_stopped.AT: ago(start_hours)}
     steps = SimpleNamespace(
         get=lambda step: None if carried or step != pair_model.STEP_ORDERING else ordering,
-        carried=lambda step: ordering if carried else None,
+        carried=lambda step: {} if moved and step == pair_model.STEP_MOVING
+        else ordering if carried and step == pair_model.STEP_ORDERING else None,
     )
-    pair = SimpleNamespace(left=left, left_at=ago(left_hours) if left is not None else "")
+    pair = SimpleNamespace(
+        left=left, left_at=ago(left_hours) if left is not None else "",
+        account=synced, synced=ago(1), kept_off=("k",),
+    )
     return pair_check._left_there(one, steps, pair)
 
 
@@ -267,6 +339,10 @@ def test_the_later_of_the_pairs_record_and_the_orders_is_what_was_left(monkeypat
     both = {"left": ("b", "c"), "start": ("b", "d")}
     assert _held(monkeypatch, **both, left_hours=2).tracks == ("b", "d")
     assert _held(monkeypatch, **both, start_hours=2).tracks == ("b", "c")
+    # A sync's snapshot counts where it lacks a track this plan takes off, so it is a later sync's.
+    assert _held(monkeypatch, synced=("a", "z", "b")) is None
+    assert _held(monkeypatch, synced=("b", "k", "c")).tracks == ("b", "c")
+    assert _held(monkeypatch, synced=("b", "c"), start=("b", "d"), start_hours=2).tracks == ("b", "c")
     # Neither past six hours, and a moment that does not read is taken as now.
     assert _held(monkeypatch, left=("b", "c"), left_hours=7) is None
     assert _held(monkeypatch, **both, left_hours=5, start_hours=7).tracks == ("b", "c")
@@ -290,5 +366,9 @@ def test_only_a_first_track_the_write_took_off_reads_as_an_old_opening(monkeypat
     # An addition not known to have landed goes to the end, so it stands first only alone.
     assert _held(monkeypatch, left=()).opening_alone(["a"])
     assert not _held(monkeypatch, left=("b",)).opening_alone(["a", "b"])
+    # And only its own first track, unless moves were sent: any other order there is a person's.
+    assert not _held(monkeypatch, left=("b", "c")).opening_alone(["a", "b"])
+    assert _held(monkeypatch, left=("b", "c"), moved=True).opening_alone(["a", "b"])
+    assert not _held(monkeypatch, left=("c", "b", "e")).opening_alone(["a", "e", "b"])
     for told in ([], ["c", "b"], ["d", "b"], ["a", "c", "b"], ["a", "x"]):
         assert not there.opening_alone(told), told

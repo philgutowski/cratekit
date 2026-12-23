@@ -855,6 +855,8 @@ class LeftThere:
     owed: frozenset[str]
     #: What a right list may hold beside ``tracks``: the plan's additions and its unread tracks.
     beside: frozenset[str]
+    #: Whether this run may have sent moves since, so the order says nothing.
+    moved: bool = False
 
     def doubt(self, ids: Sequence[str]) -> int | None:
         """Where a listing of ``ids`` shows a track that write took off or lacks one it left, else None.
@@ -878,37 +880,55 @@ class LeftThere:
         """Whether ``ids`` is that but for a first track the write took off, which no read tells (R-2964)."""
         from cratekit.sync import pair_held
 
-        # ALONE THERE, it may as well be an addition not known to have landed, which goes to the end.
-        members = (*self.tracks, *self.beside) if len(ids) == 1 else self.tracks
-        return bool(ids) and ids[0] in self.off and pair_held.opening_alone(ids, self.doubt, members)
+        rest = list(ids[1:])
+        if not ids or ids[0] not in self.off or not set(rest) <= set(self.tracks):
+            return False
+        # UNMOVED, only the first track it left can stand there: any other order is a
+        # person's, which the read from the second track told. WITH NONE LEFT, an
+        # addition not known to have landed can.
+        members = (self.tracks if self.moved else self.tracks[:1]) or tuple(self.beside)
+        order = [track for track in self.tracks[1:] if track in rest]
+        return (self.moved or rest == order) and pair_held.opening_alone(ids, self.doubt, members)
 
 
 
 def _left_there(one: PairPlan, steps: PairSteps, held: Any) -> LeftThere | None:
     """What this pair's own stopped write left, as a new plan reads it, or None when it kept nothing or is old (R-2995).
 
-    What the pair keeps (R-2941), or what this run's order began from (U225), which is
-    all a run stopped among its moves has: the later of the two.
+    The latest of what the pair keeps (R-2941), what this run's order began from
+    (U225), all a run stopped among its moves has, and the snapshot of a later sync
+    that finished the pair, told by its lacking a track this plan takes off.
     """
     from cratekit.sync import pair_held, pair_read
 
-    kept: list[tuple[Any, tuple[str, ...]]] = []
+    removes = frozenset(one.account_removes)
+
+    def step(name: str) -> Any:
+        return steps.get(name) or steps.carried(name)
+
+    moved = step(STEP_MOVING) is not None
+    kept: list[tuple[Any, tuple[str, ...], bool]] = []
     if held is not None and held.left is not None:
-        kept.append((pair_read.moment(held.left_at), tuple(held.left)))
-    ordering = pair_stopped.began_from(steps.get(STEP_ORDERING) or steps.carried(STEP_ORDERING))
+        kept.append((pair_read.moment(held.left_at), tuple(held.left), moved))
+    elif held is not None and held.account is not None:
+        kept_off = set(held.kept_off)
+        account = tuple(track for track in held.account if track not in kept_off)
+        if removes.difference(account):
+            kept.append((pair_read.moment(held.synced), account, False))
+    ordering = pair_stopped.began_from(step(STEP_ORDERING))
     if ordering is not None:
-        kept.append(ordering)
+        kept.append((*ordering, moved))
     lately = [each for each in kept if pair_held.lately(each[0])]
     if not lately:
         return None
     # A MOMENT THAT DOES NOT READ is taken as now, as a new plan takes it.
-    _at, tracks = max(lately, key=lambda each: each[0] or unavailable.now())
-    removes = frozenset(one.account_removes)
+    _at, tracks, moved = max(lately, key=lambda each: each[0] or unavailable.now())
     return LeftThere(
         tracks=tracks,
         off=removes.difference(tracks),
         owed=removes.intersection(tracks),
         beside=frozenset(one.account_adds).union(named.remote_id for named in one.unread),
+        moved=moved,
     )
 
 
@@ -933,8 +953,8 @@ def _as_planned(
     elif held is not None and (held.left_at or held.synced):
         written = held.left_at or held.synced
     else:
-        return None if there is None else there.doubt
-    if not pair_held.lately(pair_read.moment(written)):
+        written = None
+    if written is None or not pair_held.lately(pair_read.moment(written)):
         return None if there is None else there.doubt
     unread = {named.remote_id for named in one.unread}
 
