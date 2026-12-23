@@ -1532,6 +1532,8 @@ moving instead. How often any of them meets a rehearsal on the Mac is unmeasured
 that do not claim the rehearsal wrote it. It meets the board bar by (b),
 something false is said.
 
+**Closed 2026-12-23, #1789.** An acknowledgment that moved is still refused, as `rehearsal-library-moved`, saying it moved while the rehearsal ran, to plan again, and to report it if nothing else was minting one; one the rehearsal minted itself is still the defect (`docs/restart/r2973.md`).
+
 ---
 
 ## R-2974. label prune, export prune and organize's debris plan read a playlist served stale without saying so, so a prune's gate counts a track still there as already off
