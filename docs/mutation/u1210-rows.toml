@@ -91,3 +91,21 @@ old = '''        if held is not None:
 new = '''        if held is not None and styleless is None:
             return held
         if styleless'''
+
+[[rows]]
+id = "G10_last_pressing"
+description = "the last pressing with no style is kept in place of the first"
+file = "src/cratekit/tagging/discogs.py"
+surface = "user"
+tests = ["tests/test_discogs_searcher.py", "tests/test_discogs_second_question.py", "tests/test_discogs_first.py", "tests/test_discogs_question.py", "tests/test_discogs_version.py", "tests/test_catalogue_searcher.py"]
+old = '''styleless = styleless or matched'''
+new = '''styleless = matched'''
+
+[[rows]]
+id = "G11_unreadable_styles"
+description = "a styles list with no word in it reads as no style"
+file = "src/cratekit/tagging/discogs.py"
+surface = "user"
+tests = ["tests/test_discogs_searcher.py", "tests/test_discogs_second_question.py", "tests/test_discogs_first.py", "tests/test_discogs_question.py", "tests/test_discogs_version.py", "tests/test_catalogue_searcher.py"]
+old = '''return None if value and not words else words'''
+new = '''return words'''

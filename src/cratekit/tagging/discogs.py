@@ -189,10 +189,12 @@ class _Release:
 
 
 def _words_of(value: object) -> tuple[str, ...] | None:
-    """The non empty strings of a list, or None when the field is not a list."""
+    """The non empty strings of a list, or None when the field is not a list, or
+    holds entries and no word among them, which is no reading of an empty one."""
     if not isinstance(value, list):
         return None
-    return tuple(word.strip() for word in value if isinstance(word, str) and word.strip())
+    words = tuple(word.strip() for word in value if isinstance(word, str) and word.strip())
+    return None if value and not words else words
 
 
 #: Discogs' numeral for a second artist of the same name, "Moodymann (2)".
@@ -555,7 +557,8 @@ class DiscogsAsker:
                 genres=release.genres,
             )
             if not release.styles:
-                # Kept, not returned: another pressing may carry the styles.
+                # Kept, not returned: another pressing may carry the styles. The
+                # first kept is the accepted one, whatever a later one's genre.
                 styleless = styleless or matched
                 continue
             return matched

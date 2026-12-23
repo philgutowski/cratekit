@@ -965,12 +965,33 @@ def test_an_unread_pressing_outranks_one_with_a_genre_alone():
     assert hit.genre is None and searchers.DISCOGS in hit.unread
 
 
-def test_a_genre_is_filed_by_the_librarys_own_taxonomy_and_declines_with_no_folder(monkeypatch):
-    """A copy naming no folder for the word declines, naming it as the unmapped word."""
-    monkeypatch.setattr(searchers, "choose_word", lambda *_a, **_k: None)
-    hit = searcher(routed(**_one(79, styles=(), genres=("Jazz",))))(ARTIST, TITLE)
+def test_a_genre_the_librarys_copy_has_no_folder_for_declines_naming_it():
+    """A copy with no Jazz folder and none of its words, read by the real chooser."""
+    from cratekit.core.taxonomy import load_taxonomy
+    from tests import test_taxonomy_upgrade as copies
+    text = copies._without_jazz_words(copies.before_jazz()).replace(copies.JAZZ_VOCABULARY_ROW, "")
+    fetch = routed(**_one(79, styles=(), genres=("Jazz",)))
+    hit = searchers.catalogue_searcher(
+        load_taxonomy(text), fetch=fetch, sleep=lambda _s: None, discogs=asker(fetch))(ARTIST, TITLE)
     assert (hit.genre, hit.source_genre) == (None, "Jazz")
     assert discogs_answer(hit).word_kind == "genre"
+    assert ("beatport", "miss") in said(hit), "the walk went on past the decline"
+
+
+@pytest.mark.parametrize("first, second, genre", [
+    ("Hip Hop", "Electronic", "Hip-Hop"), ("Electronic", "Hip Hop", None), ("Hip Hop", "Jazz", "Hip-Hop")])
+def test_of_two_pressings_with_no_style_the_first_is_the_accepted_one(first, second, genre):
+    fetch = routed(search=results(80, 81), releases={
+        80: release(80, styles=(), genres=(first,)), 81: release(81, styles=(), genres=(second,))})
+    assert searcher(fetch)(ARTIST, TITLE).genre == genre
+
+
+def test_a_styles_list_with_no_word_in_it_is_not_read_as_no_style():
+    payload = json.loads(release(82, styles=(), genres=("Jazz",)))
+    payload["styles"] = [{"name": "House"}]
+    fetch = routed(search=results(82), releases={82: json.dumps(payload)})
+    hit = searcher(fetch)(ARTIST, TITLE)
+    assert hit.genre is None and searchers.DISCOGS in hit.unread
 
 
 def test_a_file_searched_only_for_its_picture_is_not_counted_as_owed_discogs(monkeypatch):

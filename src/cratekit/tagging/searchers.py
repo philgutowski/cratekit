@@ -12,7 +12,7 @@ which answered this machine with bot challenges (R-791), are no longer searched
 the decision, and keeps every name its callers read off it.
 
 A DISCOGS DECLINE GIVES WAY, A RECORD SHOP'S ENDS THE WALK (U282). When no
-style names a folder the walk goes on, and Discogs' word names the file only
+style, nor a lone genre standing in for none, names a folder the walk goes on, and Discogs' word names the file only
 if Beatport writes no genre either. A shop's decline is its own word for the
 track and carries its row's picture.
 

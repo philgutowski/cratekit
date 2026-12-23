@@ -117,9 +117,9 @@ class SourceOutcome:
     ``art_url`` is the picture on the row that supplied ``source_genre``.
     ``words`` is every word a source answers when it answers several, Discogs'
     styles (U244), or its one genre for a release with none, which
-    ``word_kind`` tells apart; ``genres`` is every genre it listed, never
-    chosen among beside a style (U1210); the tag is then chosen among them, never by
-    ``source_genre`` alone. ``question`` is which of a source's questions this
+    ``word_kind`` tells apart (U1210); the tag is then chosen among them, never
+    by ``source_genre`` alone. ``genres`` is every genre the release listed,
+    never chosen among beside a style. ``question`` is which of a source's questions this
     answers, empty for a source that asks one (U1197).
     """
 
