@@ -2321,6 +2321,8 @@ account with a track nobody was shown.
 
 ## R-3008. `sync removed` takes another synced playlist's old list as lacking a track that is on it, and the set proof and a batch that left INBOX an old list that lacks nothing recorded
 
+**Closed 2026-12-23, #1824.** Each is asked as written above, every synced playlist where a row would be offered: 5,248 requests in place of 2,269 on a stand in of 717 playlists (`docs/restart/r3008.md`).
+
 **Found:** while building R-2998, #1817, and at its review, 2026-12-23.
 
 **The mechanism.** R-2998 asks once more where a recorded track is missing. Three claims rest on a
@@ -2347,5 +2349,3 @@ The provider serving this state was never seen live.
 **Closes when:** each is asked where the claim is about to be used: the other playlists only once a row
 would be offered, the set only once it is proven, and the batch wherever a snapshot says what was agreed on it. It earns an issue because a
 collection row can go at a gate that says no other synced playlist holds it.
-
-**Closed 2026-12-23, #1824.** Each is asked as written above, every synced playlist where a row would be offered: 5,248 requests in place of 2,269 on a stand in of 717 playlists (`docs/restart/r3008.md`).
