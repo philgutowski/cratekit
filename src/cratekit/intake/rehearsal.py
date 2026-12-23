@@ -19,6 +19,7 @@ import re
 import shutil
 import subprocess
 import sys
+import unicodedata
 from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager, suppress
 from datetime import UTC, datetime
@@ -475,6 +476,23 @@ class _Swiped:
             at = steps.pop(at)
         return True
 
+    def ends(self, path: str) -> bool:
+        """Whether the noted steps bring ``path`` from nothing and leave it there, no verb taking
+        it on. The ``._`` file macOS makes beside it goes with the file it is beside."""
+        steps, at = dict(self.steps.get(path, {})), None
+        if path in self.removed or at not in steps:
+            return False
+        while at in steps:
+            at = steps.pop(at)
+        folder, name = os.path.split(path)
+        beside = os.path.join(folder, name.removeprefix("._"))
+        return at is not None and (beside == path or beside not in self.steps or self.ends(beside))
+
+
+def _there(path: str) -> bool:
+    """Whether a file is at ``path``, in either form a disk may hold its accents in."""
+    return any(os.path.lexists(unicodedata.normalize(form, path)) for form in ("NFC", "NFD"))
+
 
 def _recorded(cfg: config.Config, logged: Iterable[tuple[str, int, int]]) -> _Swiped:
     """What the session records among ``logged`` say was done to the music files.
@@ -524,6 +542,26 @@ def _swiped_since(before: Witness) -> _Swiped:
             path, was, became = step
             steps.setdefault(path, {})[was] = became
     return _Swiped(found.removed - before.removed, steps)
+
+
+def _lost(before: Witness, swiped: _Swiped) -> set[str]:
+    """Each watched folder a verb brought a file to that then went with nothing saying a verb
+    took it, which no listing holds: neither the witness's nor the one after (R-3013).
+
+    LOOKED FOR ON THE DISK, AND THE NOTES READ AGAIN AFTER, since a verb still at work brings
+    files, and takes them on, past the moment the folder was listed.
+    """
+    def gone(now: _Swiped) -> set[str]:
+        return {path for path in now.steps if now.ends(path) and not _there(path)}
+
+    missing = gone(swiped)
+    if missing:
+        missing &= gone(dataclasses.replace(_swiped_since(before), removed=swiped.removed))
+    watched = {folder: Path(locations.norm_for_compare(folder)) for folder, _listing in before.folders}
+    return {
+        max(above, key=_depth) for path in missing
+        if (above := [folder for folder, at in watched.items() if Path(path).is_relative_to(at)])
+    }
 
 
 def _accounted(
@@ -594,7 +632,8 @@ def assert_untouched(before: Witness, *, kept: Iterable[Path] = ()) -> None:
     what other verbs did meanwhile accounts for every difference in it: that
     folder moved, as the database did. Their session records say so two ways. A
     file a verb noted as it rewrote it, took it away or brought it (R-2987, R-3000, R-3013) is
-    followed from what the witness listed to what is there now, whether the
+    followed from what the witness listed to what is there now, and one brought and gone
+    again is one a verb took on or the defect (:func:`_lost`), whether the
     database moved or not, since a hand mark is written to the file alone and a
     stopped pass's files are finished after their rows left. A file a row a swipe
     pass removed since the witness named (R-2971) is one it took away only where
@@ -620,9 +659,11 @@ def assert_untouched(before: Witness, *, kept: Iterable[Path] = ()) -> None:
     if not moved:
         swiped = dataclasses.replace(swiped, removed=frozenset())
     beside = [f"the live database {before.database}"] if moved else []
-    wrote = []
+    lost = _lost(before, swiped)
+    wrote = [f"the live folder {folder}" for folder in sorted(lost - changed.keys())]
     for folder, (listing, now) in changed.items():
-        excused = _by_a_swipe(folder, listing, now, swiped, before.within, now_within)
+        excused = folder not in lost and _by_a_swipe(
+            folder, listing, now, swiped, before.within, now_within)
         (beside if excused else wrote).append(f"the live folder {folder}")
     kept = tuple(kept)
     area = f"; the rehearsal area is kept at {', '.join(map(str, kept))}" if kept else ""

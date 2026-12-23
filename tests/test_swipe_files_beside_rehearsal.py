@@ -308,7 +308,8 @@ def _renamed(cfg) -> tuple[Path, Path]:
     return folder / "1A - 124 - Cola.flac", folder / "01A - 124 - Cola.flac"
 
 
-STRAYS = ("none", "another file", "a new file", "the same file before", "the same file after")
+STRAYS = ("none", "another file", "a new file", "the same file before", "the same file after",
+          "the same file gone after")
 
 
 @pytest.mark.parametrize("stray", STRAYS)
@@ -343,6 +344,8 @@ def test_a_verb_that_keeps_no_record_beside_a_shipped_rehearsal_is_said_as_a_lib
                 (folder / "new.flac").write_bytes(b"audio")
             elif stray == "the same file after":
                 assert tags.write_tags(sent[0], {"label": "a made up label"})
+            elif stray == "the same file gone after":
+                sent[0].unlink()
         return written(*args, **kwargs)
 
     (folder / "of its own.txt").write_text("before")

@@ -1302,7 +1302,7 @@ STATE_FILES: tuple[StateFile, ...] = (
         "R-3013: one line per music file a verb with no session record wrote, took away or "
         "brought, as it was and as it became, so a rehearsal beside it reads the folder as moved. "
         "Installation-scoped, never in the library state a rehearsal lists, nor in the session "
-        "log a restore lists; lines age out after two days, and losing it loses only that wording.",
+        "log a restore lists; a later note drops lines over two days old once one is over three, and losing it loses only that wording.",
     ),
     _installation(
         "pass_timings", "pass_timings.json",

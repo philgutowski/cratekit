@@ -153,20 +153,6 @@ new = '''
 second.apply(plan)'''
 
 [[rows]]
-id = "C2_remap"
-description = "tag remap writes with no note"
-file = "src/cratekit/tagging/remap.py"
-surface = "user"
-tests = ["tests/test_tag_remap.py"]
-old = '''
-        with file_steps.noted(cfg, None, target):
-            took = tags.write_genre(target, item.wanted)
-'''
-new = '''
-        took = tags.write_genre(target, item.wanted)
-'''
-
-[[rows]]
 id = "C3_retag"
 description = "tag retag writes with no note"
 file = "src/cratekit/tagging/retag.py"
@@ -178,20 +164,6 @@ old = '''
 '''
 new = '''
     took = tags.write_genre(candidate.path, answer)
-'''
-
-[[rows]]
-id = "C4_a_cover"
-description = "tag folder writes a cover with no note"
-file = "src/cratekit/tagging/tag.py"
-surface = "user"
-tests = ["tests/test_tag_workers.py"]
-old = '''
-        with noting(path):
-            written = art.write_front_cover(path, cdj.data)
-'''
-new = '''
-        written = art.write_front_cover(path, cdj.data)
 '''
 
 [[rows]]
@@ -241,18 +213,6 @@ path, fields, untouched="The file is untouched", noting=file_steps.noting(cfg)
 '''
 new = '''
 path, fields, untouched="The file is untouched"
-'''
-
-[[rows]]
-id = "C9_restamp"
-description = "analyze restamp writes with no note"
-file = "src/cratekit/analysis/cli.py"
-surface = "user"
-tests = ["tests/test_restamp_scored_by.py"]
-old = '''
-            noting=file_steps.noting(cfg),
-'''
-new = '''
 '''
 
 [[rows]]
@@ -322,3 +282,57 @@ old = '''
 new = '''
             os.replace(item, final)
 '''
+
+[[rows]]
+id = "A6_a_brought_file_gone"
+description = "assert_untouched: a file brought and gone again by nobody noted is not looked for"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_file_steps_journal.py", "tests/test_swipe_files_beside_rehearsal.py"]
+old = '''
+    lost = _lost(before, swiped)
+'''
+new = '''
+    lost = set()
+'''
+
+[[rows]]
+id = "A7_the_notes_not_read_again"
+description = "_lost: a verb still taking files on is judged by the first reading of its notes"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_file_steps_journal.py"]
+old = '''
+    if missing:
+        missing &='''
+new = '''
+    if False:
+        missing &='''
+
+[[rows]]
+id = "A8_the_file_beside_one_taken_on"
+description = "ends: the ._ file that went with one a verb took on is the defect"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_file_steps_journal.py"]
+old = '''
+        return at is not None and (beside == path or beside not in self.steps or self.ends(beside))
+'''
+new = '''
+        return at is not None
+'''
+
+[[dropped]]
+id = "C2_remap"
+description = "tag remap writes with no note"
+reason = "past the cap: the shape of C10, one with around one write"
+
+[[dropped]]
+id = "C4_a_cover"
+description = "tag folder writes a cover with no note"
+reason = "past the cap: the shape of C5 in the same verb"
+
+[[dropped]]
+id = "C9_restamp"
+description = "analyze restamp writes with no note"
+reason = "past the cap: the shape of C8, a keyword to the same writer"

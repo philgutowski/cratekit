@@ -14,7 +14,8 @@ which a later pass finishing a stopped one's files adds to. A verb that keeps no
 record, and any that brings a file to a new name, notes in A JOURNAL OF THEIR OWN
 (R-3013), never a session made for it, which ``crate restore`` would list with
 nothing to restore. It is installation state, so a rehearsal that lists the library
-state never sees it, and one line a step, each dropped after :data:`KEPT_FOR`.
+state never sees it, and one line a step, kept :data:`KEPT_FOR` at least: a later note
+drops those past it once the oldest is past the :data:`SLACK` too.
 ``tests/test_music_file_writers.py`` names every module that writes a music file's
 tags or art, trashes one or renames one, those that note and those that do not, whose
 write stays the defect.
@@ -51,7 +52,7 @@ KEY = "swipe_files"
 #: The inventory entry of the journal, for the steps no session record keeps.
 STATE_KEY = "file_steps"
 
-#: How long the journal keeps a step: past any rehearsal that could ask of it.
+#: How long the journal keeps a step at least: past any rehearsal that could ask of it.
 KEPT_FOR = timedelta(days=2)
 
 #: How far past that its first line may be before an append rewrites it, so few do.
@@ -172,7 +173,7 @@ def journal(cfg: config.Config) -> tuple[Step, ...] | None:
         return None
     found = []
     for line in lines:
-        with suppress(ValueError, KeyError, TypeError):
+        with suppress(ValueError, KeyError, TypeError, OverflowError, RecursionError):
             found.append(_step(json.loads(line)))
     return tuple(found)
 

@@ -79,6 +79,64 @@ def test_a_file_brought_is_followed_from_nothing_and_its_leaving_with_it(cfg, mu
     assert_said_to_have_moved(before, target)
 
 
+@pytest.mark.parametrize("to", ["the folder", "a folder in it", "a new one, gone too", "another watched"])
+def test_a_file_brought_that_goes_with_nothing_noted_is_the_defect(cfg, music, tmp_path, to):
+    """Neither listing holds it, so only its notes say that it was ever there."""
+    other = tmp_path / "other"
+    other.mkdir()
+    folder = {"the folder": music, "another watched": other}.get(to, music / "batch")
+    if to == "a folder in it":
+        folder.mkdir()
+    before = watched(cfg, other)
+    folder.mkdir(exist_ok=True)
+    target = _bring(cfg, music / "One.flac", folder / "New.flac")
+    assert _said(before) == MOVED
+    target.rename(tmp_path / "by hand.flac")
+    if to == "a new one, gone too":
+        folder.rmdir()
+    assert _said(before) == DEFECT
+    assert f"the live folder {other if to == 'another watched' else music}" in judged(before).message
+
+
+def test_a_file_brought_and_taken_on_by_a_verb_is_followed_with_the_file_macos_makes(cfg, music):
+    before = watched(cfg)
+    with file_steps.brought(cfg, music / "One.flac", music / "New.flac"):
+        (music / "One.flac").rename(music / "New.flac")
+        (music / "._New.flac").write_bytes(b"beside")
+    with file_steps.noted(cfg, None, music / "New.flac"):
+        (music / "New.flac").unlink()
+        (music / "._New.flac").unlink()
+    assert _said(before) == MOVED
+
+
+def test_the_file_macos_makes_beside_one_brought_is_the_defect_when_it_goes_alone(cfg, music):
+    before = watched(cfg)
+    with file_steps.brought(cfg, music / "One.flac", music / "New.flac"):
+        (music / "One.flac").rename(music / "New.flac")
+        (music / "._New.flac").write_bytes(b"beside")
+    (music / "._New.flac").unlink()
+    assert _said(before) == DEFECT
+
+
+def test_a_verb_still_bringing_files_as_the_check_reads_is_no_defect(cfg, music, monkeypatch):
+    """Two files on their way past the moment the folder was listed: one is there, one taken on."""
+    from cratekit.intake import rehearsal
+
+    before, read, more = watched(cfg), rehearsal._journal, []
+    target = _bring(cfg, music / "One.flac", music / "New.flac")
+
+    def reading(one):
+        if not more:
+            more.append(_bring(one, music / "Two.flac", music / "Later.flac"))
+            found = read(one)
+            _bring(one, target, music / "New again.flac")
+            return found
+        return read(one)
+
+    monkeypatch.setattr(rehearsal, "_journal", reading)
+    assert _said(before) == MOVED
+
+
 def test_a_file_brought_and_written_again_by_a_verb_is_followed_through_both(cfg, music):
     before = watched(cfg)
     target = _bring(cfg, music / "One.flac", music / "New.flac")
@@ -177,7 +235,7 @@ def test_an_unreadable_journal_reads_as_none_and_an_absent_one_as_empty(cfg, mus
 def test_a_line_cut_off_or_not_as_written_is_no_step_and_swallows_none_after_it(cfg, music):
     now = _at(music / "One.flac")
     _put(cfg, _line(music / "One.flac", before=now), '["a list"]', '{"path": "/x", "before": [["a"]], "after": null}',
-         '{"path": "/x"}', _line(music / "Two.flac")[:30])
+         '{"path": "/x", "before": [Infinity], "after": null}', '{"path": "/x"}', _line(music / "Two.flac")[:30])
     with _journal(cfg).open("a", encoding="utf-8") as cut:
         cut.write('{"at": "20')
     with file_steps.noted(cfg, None, music / "Two.flac"):

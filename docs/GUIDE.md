@@ -1265,7 +1265,7 @@ rekordbox by a sync pass, `intake unland` and `tag campaign`'s rows and suggest
 steps note theirs too (R-3000), each in its own session record. A command that keeps no such record
 notes its files in a journal of their own, `file_steps.jsonl` in the
 installation's state folder, which `crate restore list` never shows and which
-keeps a step about two days (R-3013): `tag second`, `tag remap`, `tag retag`, `tag folder`,
+keeps a step two days at least (R-3013): `tag second`, `tag remap`, `tag retag`, `tag folder`,
 `tag guess`, `taxonomy alias` and `tag campaign`'s words step, `analyze run`, `analyze restamp` and `analyze
 vocals`. A file brought to a new name is noted there too, its old name and its
 new one, by `name apply`, `repair paths` and `intake land`. Each note holds the
