@@ -21,6 +21,7 @@ from cratekit.core.exit_codes import ExitCode
 from cratekit.label import catalogue
 from cratekit.label.catalogue import AccountPlaylist
 from cratekit.modules.outbound import ledger
+from cratekit.modules.outbound.account import provider_failure
 from cratekit.setbuilder import (
     from_sets,
     loose,
@@ -837,6 +838,21 @@ def test_a_track_not_known_to_have_landed_is_counted_apart_from_a_refused_one(wo
     code, again = two_acts()
     totals = again["data"]["totals"]["playlists"]
     assert totals["close"]["refused"] + totals["related"]["refused"] == 0
+
+
+def test_a_playlist_whose_read_back_fails_records_none_refused_and_the_rerun_adds_nothing_twice(world):
+    """R-2982."""
+    world.account.unsaid.add("t-linden")
+    world.account.read_back_fails = provider_failure(ConnectionError("lost"), "open the playlist")
+    code, stopped = two_acts()
+    assert code != int(ExitCode.OK)
+    assert "whether 1 track(s) were added is not known" in stopped["cause"]["message"]
+    world.account.read_back_fails = None
+    code, done = two_acts()
+    assert code == int(ExitCode.OK), done
+    totals = done["data"]["totals"]["playlists"]
+    assert totals["close"]["refused"] + totals["related"]["refused"] == 0
+    assert all(len(held) == len(set(held)) for held in world.account.playlists.values())
 
 
 def test_a_music_folder_that_is_not_there_refuses_rather_than_calling_all_missing(world):

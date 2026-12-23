@@ -427,7 +427,7 @@ def apply(cfg: config.Config, account, planned: DatedPlan) -> DatedApplied:
                 done.unplaced = [one for one in done.unplaced if one != step.name]
             for start in range(0, len(step.add), folders.CHUNK):
                 chunk = step.add[start : start + folders.CHUNK]
-                adds.tally(done, step.name, adds.add(account, remote_id, chunk))
+                adds.add(account, remote_id, chunk, partial(adds.tally, done, step.name))
     except Exception as exc:
         raise _failed_part_way(exc, done, planned) from exc
     return done

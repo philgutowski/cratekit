@@ -13,6 +13,7 @@ from cratekit.core import config
 from cratekit.core.cause import CratekitError, refuse
 from cratekit.label import dated, playlists_cli, sync_cli
 from cratekit.modules.outbound import folders, ledger
+from cratekit.modules.outbound.account import provider_failure
 from cratekit.organize import account as organize_account
 from cratekit.organize.steps import NOTHING, PLANNED, REFUSED, Area
 from tests.label_fakes import FakeTrack
@@ -384,3 +385,19 @@ def test_a_dated_track_not_known_to_have_landed_is_said_apart_from_a_refused_one
     assert list(step.applied["unconfirmed"].values()) == [1] and step.applied["refused"] == {}
     assert _held(account)["Kompakt 2023 new 2026-10-09"] == ["t4", "t5"]
     assert _step(_organize(cfg)).state == NOTHING
+
+
+def test_a_dated_playlist_whose_read_back_fails_names_what_landed_and_stops(kompakt):
+    """R-2982."""
+    cfg, _fake, account = kompakt
+    _record(cfg, [_answer(["r3"], "2026-10-09")])
+    folder, dated = (one for one in _organize(cfg).steps if one.key.startswith("label"))
+    folder.apply()
+    account.unsaid = {"t4"}
+    account.read_back_fails = provider_failure(ConnectionError("lost"), "open the playlist")
+    with pytest.raises(CratekitError) as stopped:
+        dated.apply()
+    message = stopped.value.cause.message
+    assert "1 dated playlist(s) were created and 1 track(s) added" in message and "(lost)" in message
+    assert "whether 1 track(s) were added is not known" in message
+    assert _held(account)["Kompakt 2023 new 2026-10-09"] == ["t4", "t5"]

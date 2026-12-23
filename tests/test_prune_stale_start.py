@@ -80,11 +80,17 @@ def _over(cfg, provider: Before):
     return _adapter(cfg, provider, client=_ServedClient)
 
 
-def _behind(cfg, monkeypatch, account, remote_id: str, now: list[str], old=None) -> Before:
-    """``remote_id`` on the fake ``account``, read and pruned through the adapter over ``now``."""
+READ_AND_PRUNED = ("playlist_listing", "playlist_tracks", "remove_tracks")
+
+
+def _behind(
+    cfg, monkeypatch, account, remote_id: str, now: list[str], old=None,
+    through: tuple[str, ...] = READ_AND_PRUNED,
+) -> Before:
+    """``remote_id`` on the fake ``account``, its ``through`` calls the adapter's over ``now``."""
     provider = Before(list(now), old)
     adapter = _over(cfg, provider)
-    for name in ("playlist_listing", "playlist_tracks", "remove_tracks"):
+    for name in through:
         fake, real = getattr(account, name), getattr(adapter, name)
         monkeypatch.setattr(
             account, name,

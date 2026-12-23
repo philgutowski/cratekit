@@ -582,7 +582,8 @@ class TidalAccount(Reads):
         track has the playlist read again (:meth:`_added_read_back`), and a track
         still absent is left out of the return rather than raised. One the answer
         named landed, whatever the read back holds, and where that was served
-        stale the rest are :meth:`unconfirmed`, not refused (R-2941).
+        stale the rest are :meth:`unconfirmed`, not refused (R-2941). So they are where
+        the read back fails, whose own failure is raised with that left (R-2982).
         """
         self._unconfirmed.pop(playlist_id, None)
         off = self._off.pop(playlist_id, set())
@@ -617,7 +618,15 @@ class TidalAccount(Reads):
                 members.extend(one for one in chunk if one in named)
                 said.update(one for one in chunk if one in named)
             if len(said) < len(lacking):
-                members = self._added_read_back(playlist_id, members, lacking, said, off)
+                try:
+                    members = self._added_read_back(playlist_id, members, lacking, said, off)
+                except Exception:
+                    # R-2982. NO WHOLE READ BACK, so what the answers named landed, which
+                    # ``members`` holds already, and the rest are not known.
+                    self._unconfirmed[playlist_id] = tuple(
+                        one for one in lacking if one not in said
+                    )
+                    raise
             held = set(members)
             # R-2941. A write not known whole proves nothing to an order.
             if base is not None and playlist_id not in self._unconfirmed:
