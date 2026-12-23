@@ -855,7 +855,8 @@ class LeftThere:
     owed: frozenset[str]
     #: What a right list may hold beside ``tracks``: the plan's additions and its unread tracks.
     beside: frozenset[str]
-    #: Whether this run may have sent moves since, so the order says nothing.
+    #: Whether this run's account write began, so its moves, or those of a run between
+    #: its stop and this continue, may have changed the order.
     moved: bool = False
 
     def doubt(self, ids: Sequence[str]) -> int | None:
@@ -883,8 +884,8 @@ class LeftThere:
         rest = list(ids[1:])
         if not ids or ids[0] not in self.off or not set(rest) <= set(self.tracks):
             return False
-        # UNMOVED, only the first track it left can stand there: any other order is a
-        # person's, which the read from the second track told. WITH NONE LEFT, an
+        # TO A NEW PLAN, only the first track it left can stand there: any other order is
+        # a person's, which the read from the second track told. WITH NONE LEFT, an
         # addition not known to have landed can.
         members = (self.tracks if self.moved else self.tracks[:1]) or tuple(self.beside)
         order = [track for track in self.tracks[1:] if track in rest]
@@ -906,23 +907,23 @@ def _left_there(one: PairPlan, steps: PairSteps, held: Any) -> LeftThere | None:
     def step(name: str) -> Any:
         return steps.get(name) or steps.carried(name)
 
-    moved = step(STEP_MOVING) is not None
-    kept: list[tuple[Any, tuple[str, ...], bool]] = []
+    moved = step(STEP_ACCOUNT) is not None
+    kept: list[tuple[Any, tuple[str, ...]]] = []
     if held is not None and held.left is not None:
-        kept.append((pair_read.moment(held.left_at), tuple(held.left), moved))
+        kept.append((pair_read.moment(held.left_at), tuple(held.left)))
     elif held is not None and held.account is not None:
         kept_off = set(held.kept_off)
         account = tuple(track for track in held.account if track not in kept_off)
         if removes.difference(account):
-            kept.append((pair_read.moment(held.synced), account, False))
+            kept.append((pair_read.moment(held.synced), account))
     ordering = pair_stopped.began_from(step(STEP_ORDERING))
     if ordering is not None:
-        kept.append((*ordering, moved))
+        kept.append(ordering)
     lately = [each for each in kept if pair_held.lately(each[0])]
     if not lately:
         return None
     # A MOMENT THAT DOES NOT READ is taken as now, as a new plan takes it.
-    _at, tracks, moved = max(lately, key=lambda each: each[0] or unavailable.now())
+    _at, tracks = max(lately, key=lambda each: each[0] or unavailable.now())
     return LeftThere(
         tracks=tracks,
         off=removes.difference(tracks),

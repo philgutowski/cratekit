@@ -9,6 +9,7 @@ import pytest
 
 from cratekit.acquire import listing
 from cratekit.core import provider_gate
+from cratekit.modules.outbound import tidal_account
 from cratekit.sync import (
     held_plan,
     pair_check,
@@ -258,6 +259,32 @@ def test_a_run_continued_after_a_later_sync_finished_its_pair_is_held_to_that_sy
     assert stopping.world.held(stopping.rekordbox) == ["2", "3", "4"]
 
 
+@FAULTS
+def test_a_run_continued_after_another_sent_its_moves_takes_nothing_off(stopping, monkeypatch, fault):
+    """Those moves are in no step of its own, and the read from the second track agrees with the old list."""
+    provider = stopping.provider
+    run_id = _swap(stopping, fault, order=("4", "3", "2"))
+    real, stopped = tidal_account.TidalAccount.settled_order, []
+
+    def unread(self, playlist_id, **kwargs):
+        stopped.append(playlist_id)
+        raise ceiling()
+
+    monkeypatch.setattr(tidal_account.TidalAccount, "settled_order", unread)
+    failed(sync())
+    monkeypatch.setattr(tidal_account.TidalAccount, "settled_order", real)
+    assert stopped and provider.members == ["t3", "t2"]
+    stopping.another_process()
+    provider.old = ["t1", "t2"]
+    (moved,) = _again(run_id)["detail"]["moved"]
+    assert moved["why"].endswith(pair_check.OPENING_UNSURE) and provider.members == ["t3", "t2"]
+    stopping.right()
+    exited(sync())
+    exited(sync())
+    assert provider.members == ["t3", "t2"] == list(stopping.base())
+    assert stopping.world.held(stopping.rekordbox) == ["4", "3", "2"]
+
+
 def test_a_swap_undone_by_hand_is_synced_by_a_new_run(stopping):
     """A read from the second track says no write of the pair's left that order."""
     _swap(stopping, lost)
@@ -321,7 +348,7 @@ def _held(monkeypatch, *, synced=None, moved=False, left=None, left_hours=1.0, s
     ordering = None if start is None else {pair_stopped.START: list(start), pair_stopped.AT: ago(start_hours)}
     steps = SimpleNamespace(
         get=lambda step: None if carried or step != pair_model.STEP_ORDERING else ordering,
-        carried=lambda step: {} if moved and step == pair_model.STEP_MOVING
+        carried=lambda step: {} if moved and step == pair_model.STEP_ACCOUNT
         else ordering if carried and step == pair_model.STEP_ORDERING else None,
     )
     pair = SimpleNamespace(
@@ -366,7 +393,7 @@ def test_only_a_first_track_the_write_took_off_reads_as_an_old_opening(monkeypat
     # An addition not known to have landed goes to the end, so it stands first only alone.
     assert _held(monkeypatch, left=()).opening_alone(["a"])
     assert not _held(monkeypatch, left=("b",)).opening_alone(["a", "b"])
-    # And only its own first track, unless moves were sent: any other order there is a person's.
+    # And only its own first track, unless its write began: any other order there is a person's.
     assert not _held(monkeypatch, left=("b", "c")).opening_alone(["a", "b"])
     assert _held(monkeypatch, left=("b", "c"), moved=True).opening_alone(["a", "b"])
     assert not _held(monkeypatch, left=("c", "b", "e")).opening_alone(["a", "e", "b"])
