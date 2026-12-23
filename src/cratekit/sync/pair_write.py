@@ -696,8 +696,10 @@ def _write_account(
     # U1201. WHAT AN EARLIER COMMAND OF THIS RUN LEFT THERE. A listing holding
     # exactly that shows its removals and additions landed, so they are not asked
     # again: a removal needs a count the provider may still be serving low.
-    ordering = steps.get(STEP_ORDERING) or steps.carried(STEP_ORDERING)
-    left = pair_stopped.left_by(ordering) if one.account_order else None
+    ordering = (
+        (steps.get(STEP_ORDERING) or steps.carried(STEP_ORDERING)) if one.account_order else None
+    )
+    left = pair_stopped.left_by(ordering)
     held = (
         frozenset(left)
         if left is not None and account_listed is not None and set(account_listed) == set(left)
