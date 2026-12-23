@@ -3412,7 +3412,10 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   then serves the list from before that write, that new sync leaves the pair out
   rather than write it again. Where the playlist cannot be read back at all, the connection
   lost or the call ceiling met, the pair keeps the same and the whole run stops
-  there, saying what failed and how many tracks are not known. Continuing that run,
+  there, saying what failed and how many tracks are not known. Where one
+  request of a write fails after an earlier one landed, a removal or part of a long
+  add, the run stops the same way, saying that request's failure, and the pair keeps
+  what landed (R-2996). Continuing that run,
   or one the call ceiling stopped among its order's moves, holds the list Tidal
   serves to what the stopped write left there, or a later sync if one finished the
   pair, for six hours after it (R-2995): one from before that write is asked about once more, and the

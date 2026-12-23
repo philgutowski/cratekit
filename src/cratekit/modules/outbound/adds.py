@@ -6,9 +6,10 @@ before it, or not read at all, whether the track landed is not known. A track
 recorded as refused is never asked for again, so every caller that records one
 splits its answer here.
 
-A READ BACK THAT FAILS STILL STOPS THE CALLER (R-2982), once the caller has kept what
-the answer named: :func:`add` calls ``keep`` and only then raises, so no caller can
-lose the tracks that landed or go on over the failure.
+A READ BACK THAT FAILS STILL STOPS THE CALLER (R-2982), and so does a request that
+fails after an earlier one was answered (R-2996), once the caller has kept what the
+answers named: :func:`add` calls ``keep`` and only then raises, so no caller can lose
+the tracks that landed or go on over the failure.
 
 Layer: modules.
 """
@@ -35,7 +36,8 @@ class Added:
     landed: tuple[str, ...] = ()
     #: The provider would not add it: neither its answer nor a right read back holds it.
     refused: tuple[str, ...] = ()
-    #: No answer named it and the read back was served stale or failed, so it may be there.
+    #: No answer named it, and the read back was served stale or failed or a request
+    #: failed before one was made, so it may be there.
     unconfirmed: tuple[str, ...] = ()
 
 
@@ -44,9 +46,9 @@ def add(
 ) -> Added:
     """Add ``asked`` to the playlist, have ``keep`` record what became of each, and answer it.
 
-    A read back that fails is raised after ``keep``, as itself but for one sentence
-    saying how many tracks are not known; a park is still a park. An add whose own
-    request fails is raised with nothing kept, whatever an earlier request landed.
+    A read back or a later request that fails is raised after ``keep``, as itself but
+    for one sentence saying how many tracks are not known; a park is still a park. An
+    add whose first request fails is raised with nothing kept.
     """
     try:
         held = {str(one) for one in account.add_tracks(playlist_id, tuple(asked))}
@@ -61,7 +63,7 @@ def add(
         keep(came)
         if not isinstance(exc, CratekitError):
             raise
-        raise _read_failed(exc, len(came.unconfirmed)) from exc
+        raise _failed_part_way(exc, len(came.unconfirmed)) from exc
     left = [one for one in asked if one not in held]
     unknown = set(account.unconfirmed(playlist_id)) if left else set()
     came = Added(
@@ -73,8 +75,8 @@ def add(
     return came
 
 
-def _read_failed(exc: CratekitError, unknown: int) -> CratekitError:
-    """The read back's own failure, saying too how many tracks of the add are not known."""
+def _failed_part_way(exc: CratekitError, unknown: int) -> CratekitError:
+    """The failure itself, saying too how many tracks of the add are not known."""
     cause = replace(
         exc.cause,
         message=(
