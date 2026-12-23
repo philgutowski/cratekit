@@ -94,7 +94,8 @@ either end, so a process id inside a longer number is that number and nothing
 else. Nothing is scrubbed out of a capture to arrange this: what a capture
 holds is what the commands printed and wrote. What is not covered is a file's
 own times read back within the command that wrote it: a verb's note of a music
-file it wrote is the one record of them, and the stage counts those (R-3000).
+or state file it wrote records them, and the stage counts those (R-3000); its
+digest of a snapshot is taken there without them.
 
 A byte count taken over files that hold those words moves
 with their length: a rehearsal record counts the bytes of the library state it

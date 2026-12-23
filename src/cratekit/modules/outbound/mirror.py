@@ -938,7 +938,10 @@ def plan(
                 f"longer read as one to mirror, so it is left on the account as it is"
             )
         elif line := left_behind(
-            name, folder.name, entry, lambda one: listings.get(one) or account.playlist_listing(one)
+            name, folder.name, entry,
+            # ONE NOT READ YET, or whose read failed, is asked about as the mirror asks (R-3008).
+            lambda one, entry=entry: listings.get(one)
+            or account.playlist_listing(one, removes=lambda _listed: entry.agreed is not None),
         ):
             # AN EDIT IS NEVER REMOVED WITH THE PLAYLIST THAT HOLDS IT (R-2917).
             behind.append(line)

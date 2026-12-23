@@ -282,7 +282,7 @@ class RemoteAccount(Protocol):
         A read, for the account mirror, which tells a person's edit on the
         account from a track the read could not see. It writes nothing.
         ``leaving`` is the tracks the caller would call off were they missing: a
-        listing as long as its count that lacks one is asked for once more, and is
+        listing not already told stale that lacks one is asked for once more, and is
         ``stale`` where it was served from before a change (R-2979). ``removes``
         is asked of the tracks read whether the caller would remove a playlist on
         them, and such a listing is asked for once more the same way (R-2991).

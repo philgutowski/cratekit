@@ -187,6 +187,9 @@ class Listing:
     noted: unavailable.Sighting | None = None
     #: Whether the account no longer lists it and its id answered not found on this read.
     not_found: bool = False
+    #: Whether it was asked about past its start, at each hundred, and stood (R-3008);
+    #: never digested.
+    asked: bool = field(default=False, compare=False)
     #: Every listed track of a read whole by its provider id, as ``swipe unlist``'s
     #: matcher reads it (U1037), so a held read answers that verb too; never digested.
     tracks: Mapping[str, match.Wanted] = field(
@@ -468,6 +471,7 @@ def read_one(
     moment: datetime | None = None,
     names: Mapping[str, str] | None = None,
     expected: Collection[str] = (),
+    ask: bool = False,
 ) -> Listing:
     """One synced playlist read through the sweep's own reader, or why it is not read whole.
 
@@ -477,7 +481,7 @@ def read_one(
     other failures leave it, and opening or being listed clears it. ``expected``
     is every track recorded on it by id: one it lacks would be called taken off, so
     an old list as long as the count is asked about there, and is not read whole
-    (R-2998).
+    (R-2998). With ``ask`` it is asked about whatever it lists (R-3008).
     """
     shown = listed.get(account)
     prior = (sightings or {}).get(account)
@@ -489,7 +493,11 @@ def read_one(
     try:
         readable = intake_cli.list_playlist_readable(
             found, account, again="run crate sync removed again",
-            doubt=provider_listing.lacking(expected),
+            doubt=(
+                (lambda ids: provider_listing.every_page(len(ids)))
+                if ask
+                else provider_listing.lacking(expected)
+            ),
         )
     except CratekitError as exc:
         if exc.cause.reason not in playlists.PER_PLAYLIST_REASONS:
@@ -566,7 +574,10 @@ def read_one(
             state=EMPTY,
             why="read with no tracks and nothing says it holds none",
         )
-    return whole_listing(account, name, readable)
+    return replace(
+        whole_listing(account, name, readable),
+        asked=ask or bool(set(expected) - set(readable.order)),
+    )
 
 
 def whole_listing(account: str, name: str, readable: intake_cli.Readable) -> Listing:
@@ -682,6 +693,7 @@ def read_account(
     names: Mapping[str, str] | None = None,
     kept: SyncedReads | None = None,
     expected: Mapping[str, Collection[str]] | None = None,
+    ask: bool = False,
 ) -> dict[str, Listing]:
     """Each playlist in ``wanted`` read once, against the account's listing read once.
 
@@ -689,23 +701,26 @@ def read_account(
     run read it whole, and keeps each read made now AS IT GOES, so a run the
     call ceiling stops part way keeps what it read. ``expected`` is each
     playlist's recorded tracks for :func:`read_one`; A HELD READ THAT LACKS ONE
-    ANSWERS ONLY WHERE THAT ONE WAS ASKED ABOUT (R-2998), since another verb keeps
-    reads nobody doubted.
+    ANSWERS ONLY WHERE IT WAS ASKED ABOUT (R-2998), since another verb keeps
+    reads nobody doubted. ``ask`` reads each again and asks about it, whatever is
+    held, and STOPS AT THE FIRST NOT READ WHOLE, which offers nothing (R-3008).
     """
     reads: dict[str, Listing] = {}
     for account in dict.fromkeys(wanted):
         shown = listed.get(account)
         due = frozenset((expected or {}).get(account, ()))
-        held = kept.get(account, shown, due) if kept is not None else None
+        held = kept.get(account, shown, due) if kept is not None and not ask else None
         if held is not None:
             reads[account] = held
             continue
         reads[account] = read_one(
             found, account, listed, recorded, sightings=sightings, moment=moment, names=names,
-            expected=due,
+            expected=due, ask=ask,
         )
         if kept is not None:
-            kept.keep(account, shown, reads[account], asked=due - reads[account].refs)
+            kept.keep(account, shown, reads[account])
+        if ask and reads[account].state in NOT_WHOLE:
+            break
     return reads
 
 

@@ -1281,8 +1281,13 @@ the backup acknowledgment when that moved too, since the swipe service mints
 one before it applies answers. A backup acknowledgment minted by something else
 while the rehearsal ran, the menu bar app, a phone's landing approval or a
 session, ends it with the same refusal too (R-2973), saying the acknowledgment
-moved, to plan again, and to report it if nothing else was minting one. Any other library state file that
-changed, or an acknowledgment the rehearsal minted itself, is still refused as a
+moved, to plan again, and to report it if nothing else was minting one. So does
+what a `crate swipe apply` pass or `crate tag set` wrote there while the database
+stayed as it was, a genre marked by hand, or an energy level written, on a file alone
+(R-3001): its session record, the snapshot it took, an old snapshot its close pruned,
+and the state files it rewrote, each only where that record accounts for it.
+Any other library state file that changed, one of those written by anything else
+too, or an acknowledgment the rehearsal minted itself, is still refused as a
 defect to report. An adopt whose copy is
 short of an analysis folder the library holds is refused
 `rehearsal-copy-incomplete` rather than planned differently. The live gate
@@ -1717,7 +1722,10 @@ crate match run /path/to/tracklist.txt
   playlists and the account mirror, its INBOX batches included, leave that
   playlist out, each naming the command to run again a few minutes later.
   Tracks Tidal truly withholds are said as before. The old list can also be as
-  long as the count, after a change that added as many as it took off: `label
+  long as the count, after a change that added as many as it took off, or short of it
+  only by a withheld track at the playlist's end. Each question below is asked of both,
+  one request for each hundred tracks, but for a removal, which refuses any list short of
+  its count: `label
   prune` and `export prune` ask once more before they call a track already off,
   and every verb taking tracks off a playlist asks once more before it takes
   any, refusing with nothing more taken off that playlist or recorded for it: what
@@ -1728,10 +1736,11 @@ crate match run /path/to/tracklist.txt
   downloaded playlist that says one of its tracks is filed. `export set` and the set builder
   ask once more before they say you took a track off, and the account mirror before
   it reads one as your edit, or removes a batch that left INBOX or says you took a
-  track off it, though not yet before it says you put one in.
+  track off it or put one in.
   `sync removed` asks once more where a track a pass downloaded from the playlist is
-  missing, and `organize` and `export archive` where one `export set` added is, before
-  either calls it taken off. A track you moved off
+  missing, and of every synced playlist before it offers a row, and `organize` and
+  `export archive` where a track `export set` added is missing, and before either files
+  a set as taken because the library holds its tracks. A track you moved off
   another genre playlist, or off All Favorites, waits for the next run too.
   `organize` leaves out the whole label whose playlist it was, its other years
   and dated playlist with it. A `LIBRARY` debris playlist is not removed while
@@ -2804,7 +2813,12 @@ not been measured.
   with the track count and the last updated stamp the account listed just
   before the read, so running `crate sync removed` again, with or without a
   higher ceiling, reads only what is left, and the stop says how many are
-  held. A held read is used for six hours after it was made, and only while
+  held. **A run about to offer a row reads each synced playlist once more** and asks
+  Tidal whether that list is from before a change (R-3008), since an old one can lack a
+  track you put on it since: on an account of 717 synced playlists about 5,250 calls in
+  all, five hours at the default line, where a run that offers nothing makes about 2,270.
+  That is held as well, so a stop there goes on with the playlists still to ask, and the
+  stop says how many. A held read is used for six hours after it was made, and only while
   the account still lists the playlist with that count and stamp, so a
   playlist you or Cratekit wrote since is read again. `crate sync pair` keeps
   its own reads in the same file (U1115), and a read either makes keeps the
@@ -2812,11 +2826,11 @@ not been measured.
   when it holds as many tracks as the account counts and the stamp is at
   least half an hour old, since the service serves a playlist's old tracks for
   minutes after a change; a playlist changed lately is read on every run until
-  then. A playlist the account lists with no stamp, one it does not list,
+  then, twice where a row would be offered. A playlist the account lists with no stamp, one it does not list,
   one that holds a track twice (its count then differs from the tracks
   read), the hearts, and a playlist gone, unreadable, short or empty are read
   on every run. Runs that need more than the hour's line of 1,125 calls go on in the
-  next hour, and the one after, with nothing read twice, as long as the whole
+  next hour, and the ones after, with no held read made again but to ask about it, as long as the whole
   read and your answer at the gate come within the six hours. The plan, and
   the gate when it asks, say how many playlists were taken from held reads.
   `crate swipe unlist` reads and holds the same reads, each held with its
@@ -3454,7 +3468,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   took off is as long as the count, so for six hours after a pair's sync a list
   that is not the one its last write left is asked about once more, and one that turns
   out old is left out the same way, saying the pair `was synced lately and served`
-  other tracks (R-2942). A change of your own on Tidal still syncs, though it can
+  other tracks (R-2942). One short of its count is asked about the same way, and is
+  left out saying how many it declares and served (R-3007). A change of your own on Tidal still syncs, though it can
   wait while Tidal serves the list two ways. Where only the first track differs
   from what that sync left, no second read tells an old list from a change made on
   Tidal, so the pair waits either way (R-2964): the message says it `served
@@ -3463,7 +3478,7 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   you swapped the first track on Tidal yourself, or Tidal
   relinked it to a new release, it syncs once six hours have passed since the
   pair's last sync. An order still owed stays owed until then. If the read
-  turns stale after the plan, the write stops with nothing more written. Nothing new served there means Tidal
+  turns stale after the plan, the write stops with nothing more written. Nothing new served by any of these means Tidal
   withholds the missing tracks, which `sync pair` says, removing and reordering
   nothing on that playlist. One new track put at the very front can still read
   as withheld: if you just added it, answer `skip` and run it again later.

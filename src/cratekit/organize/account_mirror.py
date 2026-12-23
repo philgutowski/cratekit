@@ -696,20 +696,15 @@ def _read_left_behind(reading: Reading) -> None:
     """Read each playlist whose batch left its folder, once, and name what may hold an edit (R-2917).
 
     An old list as long as the count could retire it with a track put on by hand, or
-    say one was taken off it that is there, so it is asked about before either
-    (R-2998). One holding every agreed track and another is said to be edited unasked.
+    say one was taken off it that is there, or put on it that is gone, so it is asked
+    about wherever a snapshot says what was agreed on it (R-2998, R-3008).
     """
     from cratekit.modules.outbound import mirror
 
     def read_once(remote_id: str, entry: Any) -> Any:
         if remote_id not in reading.listings:
-            agreed = entry.agreed or frozenset()
-            # THE MIRROR'S OWN UNCONFIRMED ADD IS READ AS AGREED (R-2986), so it retires too.
-            ours = agreed.union(entry.unconfirmed)
             reading.listings[remote_id] = reading.account.playlist_listing(
-                remote_id, leaving=agreed,
-                removes=lambda listed: entry.agreed is not None
-                and {one for one in listed if one} <= ours,
+                remote_id, removes=lambda _listed: entry.agreed is not None
             )
         return reading.listings[remote_id]
 

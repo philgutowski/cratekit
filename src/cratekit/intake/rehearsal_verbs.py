@@ -245,10 +245,9 @@ def rehearse(
     live library state folder to the file too, as
     :func:`cratekit.intake.rehearsal_scoped.state_listing` does, so a rehearsal
     that wrote a live record is refused, and so is one a phone's answer arrived
-    beside (R-2961), or a backup acknowledgment another process minted (R-2973),
-    said as that. A folder named that is not there is witnessed as absent, and
-    the facts name it under ``folders not
-    found``, so a witness over nothing is never read as one over the files.
+    beside (R-2961), a backup acknowledgment another process minted (R-2973), or
+    what another verb wrote there (R-3001), said as that. A folder named that is not
+    there is witnessed as absent, and the facts name it under ``folders not found``, so a witness over nothing is never read as one over the files.
     """
     from cratekit.intake import rehearsal_scoped  # noqa: PLC0415 - it imports this module
 

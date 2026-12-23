@@ -66,6 +66,22 @@ class Clock:
         monkeypatch.setattr(unavailable, "now", lambda: self.moment)
 
 
+class Ticked:
+    """An opened playlist whose reads from past the start of a page are counted too, one call each
+    (R-3008); ``per_playlist`` counts the open and the pages."""
+
+    def __init__(self, held, tick) -> None:
+        self._held, self._tick = held, tick
+
+    def __getattr__(self, name: str):
+        return getattr(self._held, name)
+
+    def tracks(self, limit: int | None = None, offset: int = 0) -> list:
+        if offset % FakePagedPlaylist.page_size:
+            self._tick(1)
+        return self._held.tracks(limit, offset)
+
+
 class Counted(Account):
     """The account with every call counted, one command's ceiling and the hour's line raising
     the gate's own park, as ``provider_gate`` raises it."""
@@ -76,6 +92,7 @@ class Counted(Account):
         self.hour_line: int | None = None
         self.command = 0
         self.hour = 0
+        self.total = 0
         self.asked: list[str] = []
         self.per_playlist = PER_PLAYLIST
         fake = self.fake
@@ -84,7 +101,7 @@ class Counted(Account):
         def playlist_for(reference: str):
             self.tick(self.per_playlist)
             self.asked.append(reference)
-            return reader(reference)
+            return Ticked(reader(reference), self.tick)
 
         def account_playlists():
             self.tick(max(1, math.ceil(len(fake.account) / LISTING_PAGE)))
@@ -109,6 +126,7 @@ class Counted(Account):
                 raise jobs.Parked(refuse(provider_gate.BUDGET, said).cause)
             self.command += 1
             self.hour += 1
+            self.total += 1
 
     def stamped(self, playlist_id: str, name: str, tracks: list[Listed], *,
                 updated: str | None = STAMP) -> None:
@@ -195,9 +213,10 @@ def _other(n: int, *more: str) -> list[Listed]:
 def test_a_run_stopped_at_its_ceiling_and_continued_reads_no_playlist_twice(
     five_landed, monkeypatch
 ):
+    """But once more each to ask about it, once a row would be offered (R-3008)."""
     _clock, account, others = _counted(monkeypatch, 20)
-    # The listing's page, the downloaded playlist, then eight others: a stop part way.
-    account.ceiling = 1 + PER_PLAYLIST + 8 * PER_PLAYLIST
+    # The listing's page, the downloaded playlist and its ask, then eight others: a stop part way.
+    account.ceiling = 1 + (PER_PLAYLIST + 1) + 8 * PER_PLAYLIST
 
     first = _parked(account)
     _stopped(first)
@@ -215,15 +234,34 @@ def test_a_run_stopped_at_its_ceiling_and_continued_reads_no_playlist_twice(
 
     read = Counter(account.asked)
     assert set(read) == {DOWNLOADED, *others}
-    assert max(read.values()) == 1, read
+    # ASKED ABOUT New1 AS IT WAS FIRST READ, the downloaded one is not read again.
+    assert read == {DOWNLOADED: 1, **dict.fromkeys(others, 2)}
     assert answers["New1"]["action"] == removed.OFFERED
+
+
+def test_a_run_stopped_while_asking_says_so_and_goes_on_with_the_rest(five_landed, monkeypatch):
+    """R-3008. Every playlist read, a row to offer, and the ceiling met part way through asking."""
+    _clock, account, others = _counted(monkeypatch, 6)
+    # The listing, the downloaded playlist and its ask, the others and the hearts, then two asked.
+    account.ceiling = 1 + (PER_PLAYLIST + 1) + 6 * PER_PLAYLIST + 1 + 2 * (PER_PLAYLIST + 1)
+
+    first = _parked(account)
+    _stopped(first)
+    assert first["cause"]["detail"]["kept"] == 7
+    assert "a row would be offered" in first["cause"]["message"]
+    assert "4 of them still to ask" in first["cause"]["message"]
+    before = Counter(account.asked)
+    account.ceiling = None
+
+    assert _by_title(_run())["New1"]["action"] == removed.OFFERED
+    assert Counter(account.asked) - before == dict.fromkeys(others[2:], 1)
 
 
 def test_a_continuation_after_a_write_reads_the_changed_playlist_again_and_only_it(
     five_landed, monkeypatch
 ):
     _clock, account, others = _counted(monkeypatch, 6)
-    account.ceiling = 1 + PER_PLAYLIST + 4 * PER_PLAYLIST
+    account.ceiling = 1 + (PER_PLAYLIST + 1) + 4 * PER_PLAYLIST
     _parked(account)
     account.ceiling = None
     # New1, taken off the downloaded playlist, is put on a playlist read and kept.
@@ -250,9 +288,9 @@ def test_a_playlist_whose_stamp_or_count_moved_is_read_again(five_landed, monkey
 
     _run()
 
-    # READ ONCE, then held again under its new mark for the second command.
+    # READ, AND ASKED ABOUT, then held again under its new mark for the second command.
     again = Counter(account.asked) - first
-    assert dict(again) == {others[0]: 1}
+    assert dict(again) == {others[0]: 2}
 
 
 def test_a_playlist_written_lately_is_read_on_every_run_until_its_stamp_settles(
@@ -265,13 +303,14 @@ def test_a_playlist_written_lately_is_read_on_every_run_until_its_stamp_settles(
 
     account.command_run()
     account.command_run()
-    assert Counter(account.asked)[others[0]] == 2
+    # TWO READS A RUN, the second to ask about it (R-3008).
+    assert Counter(account.asked)[others[0]] == 4
     clock.moment = NOW + removed_kept.SETTLED
     account.command_run()
     account.command_run()
 
-    assert Counter(account.asked)[others[0]] == 3
-    assert Counter(account.asked)[others[1]] == 1
+    assert Counter(account.asked)[others[0]] == 6
+    assert Counter(account.asked)[others[1]] == 2
 
 
 def test_a_read_that_lags_its_listing_is_never_held_and_never_answers_a_later_run(
@@ -296,7 +335,7 @@ def test_a_stop_before_any_read_still_names_what_the_store_holds(five_landed, mo
     """Round one's finding 1: the hour still spent, the next run parks at the listing and says
     how many reads are held, not none."""
     _clock, account, _others = _counted(monkeypatch, 6)
-    account.ceiling = 1 + PER_PLAYLIST + 3 * PER_PLAYLIST
+    account.ceiling = 1 + (PER_PLAYLIST + 1) + 3 * PER_PLAYLIST
     _parked(account)
     account.ceiling = 0
 
@@ -317,7 +356,7 @@ def _unwritable(monkeypatch) -> None:
 
 def test_a_stop_whose_reads_could_not_be_held_says_so_and_counts_none(five_landed, monkeypatch):
     _clock, account, _others = _counted(monkeypatch, 4)
-    account.ceiling = 1 + PER_PLAYLIST + 2 * PER_PLAYLIST
+    account.ceiling = 1 + (PER_PLAYLIST + 1) + 2 * PER_PLAYLIST
     _unwritable(monkeypatch)
 
     stopped = _parked(account)
@@ -344,7 +383,7 @@ def test_a_stopped_run_offers_nothing_and_a_continuation_with_a_short_playlist_o
 ):
     _clock, account, others = _counted(monkeypatch, 4)
     account.fake.playlists[others[3]] = FakePagedPlaylist([track("Other 3")], declared=2)
-    account.ceiling = 1 + PER_PLAYLIST + 2 * PER_PLAYLIST
+    account.ceiling = 1 + (PER_PLAYLIST + 1) + 2 * PER_PLAYLIST
     _stopped(_parked(account))
     account.ceiling = None
 
@@ -360,19 +399,19 @@ def test_a_stopped_run_offers_nothing_and_a_continuation_with_a_short_playlist_o
 
 
 @pytest.mark.parametrize(
-    ("synced", "per_playlist", "hours"),
+    ("synced", "per_playlist", "hours", "calls"),
     [
         # The card's own fixture: about 600 synced playlists at two calls each.
-        (600, 2, 2),
+        (600, 2, 3, 3105),
         # The measured account: 717 playlists at about 3.25 calls each (cutover, sitting 101).
-        (717, 3, 3),
+        (717, 3, 5, 5248),
     ],
 )
-def test_a_large_account_finishes_in_the_hours_its_calls_need_reading_each_playlist_once(
-    five_landed, monkeypatch, synced, per_playlist, hours
+def test_a_large_account_finishes_in_the_hours_its_calls_need_reading_each_playlist_once_and_asking_once(
+    five_landed, monkeypatch, synced, per_playlist, hours, calls
 ):
     """Each command under the default ceiling and each hour under its read line, the clock
-    moved an hour at each hour stop; no playlist is read twice."""
+    moved an hour at each hour stop; no playlist is read, or asked about, twice."""
     clock = Clock(monkeypatch)
     account = Counted(monkeypatch)
     account.per_playlist = per_playlist
@@ -385,7 +424,7 @@ def test_a_large_account_finishes_in_the_hours_its_calls_need_reading_each_playl
     spent, runs = 1, 0
     while True:
         runs += 1
-        assert runs <= 12, "the step never finished"
+        assert runs <= 20, "the step never finished"
         code, out = account.command_run()
         if code == int(ExitCode.DECISION_REQUIRED):
             break
@@ -399,8 +438,9 @@ def test_a_large_account_finishes_in_the_hours_its_calls_need_reading_each_playl
 
     read = Counter(account.asked)
     assert set(read) == {DOWNLOADED, *others}
-    assert max(read.values()) == 1
-    assert spent == hours, (spent, runs)
+    # READ ONCE, AND ONCE MORE TO ASK ABOUT IT, since a row would be offered (R-3008).
+    assert read == {DOWNLOADED: 1, **dict.fromkeys(others, 2)}
+    assert (spent, account.total) == (hours, calls), runs
     assert spent * timedelta(hours=1) < removed_kept.HELD_FOR
     # THE STEP FINISHED: New1 is offered at the gate.
     assert out["cause"]["detail"]["gate"] == removed_cli.CONFIRM_GATE
@@ -431,10 +471,10 @@ def test_a_read_past_its_hours_or_of_a_playlist_with_no_stamp_is_read_again(
     account.stamped("acc-unstamped", f"{playlists.SWEPT_PREFIX}Unstamped", [track("U")], updated=None)
     _asked(account)
     first = Counter(account.asked)
-    assert first["acc-unstamped"] == 1
+    assert first["acc-unstamped"] == 2
 
     account.command_run()
-    assert (Counter(account.asked) - first) == Counter({"acc-unstamped": 1})
+    assert (Counter(account.asked) - first) == Counter({"acc-unstamped": 2})
 
     clock.moment = NOW + removed_kept.HELD_FOR
     before = Counter(account.asked)
@@ -716,7 +756,7 @@ def test_a_stop_on_a_moving_clock_counts_the_reads_of_the_run_that_stopped(
     """Round two's finding 1: each read is stamped when made, after the run began, and the stop
     still counts it."""
     _clock, account, _others = _counted(monkeypatch, 20, Ticking)
-    account.ceiling = 1 + PER_PLAYLIST + 8 * PER_PLAYLIST
+    account.ceiling = 1 + (PER_PLAYLIST + 1) + 8 * PER_PLAYLIST
 
     first = _parked(account)
     assert first["cause"]["detail"]["kept"] == 9

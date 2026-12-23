@@ -1882,6 +1882,10 @@ dated playlist or year refuses every time, a debris copy is left, and the mirror
 person took a track off, each of which went through before. Still nothing is lost, and still unmeasured
 on Tidal.
 
+**Amended 2026-12-23, #1823.** Not only a first item. Driven at the review of R-3007 on the same stand in: a
+whole list over a hundred long with a video at its twentieth place is called stale where it is doubted, since
+the second hundred is asked by the list's own places. One short of its count is read on whatever its videos.
+
 **Closes when:** a playlist declaring a video is not asked, or is refused as the removal refuses it.
 Ledger only.
 
@@ -2174,6 +2178,8 @@ the board bar by (b), something false is said of what happened.
 
 ## R-3001. A file a swipe pass writes in a folder a rehearsal does not watch, the database unmoved, is still said to be the rehearsal's own write of the library state
 
+**Closed 2026-12-23, #1819.** The state files a hand mark rewrites are noted in the session record as its music files are, beside what its snapshot held and the captures its close pruned, and a rehearsal that lists the library state refuses what such a record accounts for as `rehearsal-library-moved`, saying to plan again (`docs/restart/r3001.md`). A pass the rehearsal meets part way is R-3014, and a stopped dislike's tombstone R-3015.
+
 **Found:** at the review of #1805, R-2987, 2026-12-23.
 
 **The mechanism.** A rehearsal that lists the library state,
@@ -2322,6 +2328,8 @@ current one, as R-2975 says. Ledger only: a wait on one pair, said, and nothing 
 
 ## R-3007. An old list one short of its count because the playlist's last track is withheld is not asked about, so it still retires a playlist, vouches for a debris copy and proves a set
 
+**Closed 2026-12-23, #1823.** A doubted list short of its count is read on from its second place to the playlist's end, and the answers joined must be the list without its first track, or the whole of it where the first place is the withheld one (`short_start_is_stale` in `src/cratekit/acquire/listing.py`, `docs/restart/r3007.md`). An old list that is the playlist without its first place still reads as right, as a swap of the first track alone does (R-2988).
+
 **Found:** at the review of R-2998, #1817, 2026-12-23.
 
 **The mechanism.** Every reader that doubts a list asks past its start only where the list is not short
@@ -2347,6 +2355,8 @@ account with a track nobody was shown.
 ---
 
 ## R-3008. `sync removed` takes another synced playlist's old list as lacking a track that is on it, and the set proof and a batch that left INBOX an old list that lacks nothing recorded
+
+**Closed 2026-12-23, #1824.** Each is asked as written above, every synced playlist where a row would be offered: 5,248 requests in place of 2,269 on a stand in of 717 playlists (`docs/restart/r3008.md`).
 
 **Found:** while building R-2998, #1817, and at its review, 2026-12-23.
 
@@ -2482,3 +2492,99 @@ false and rehearses again. How often it happens on the Mac is unmeasured.
 `crate restore` does not list, and a file's arrival is noted as its leaving is.
 It meets the board bar by (b), something false is said of what happened; the
 tag writers a sitting runs most are the ones taken.
+
+---
+
+## R-3014. A rehearsal that begins or ends while a swipe pass is part way through still calls the state the pass writes its own write
+
+**Found:** building #1819, R-3001, 2026-12-23.
+
+**The mechanism.** R-3001 lets a swipe pass's session record vouch for the
+library state the pass wrote only where the record is new since the rehearsal
+began and holds a step. A pass opens its record, takes its snapshot, and notes
+its first step at its first file, so a rehearsal that ends before that finds a
+record with no step and a snapshot no record names yet. One that begins after
+the record was opened finds the record there already, and changed. Both keep
+the defect. So does a pass that raised, whose record is abandoned, since any
+process may abandon a dead one's, and a library's very first gated session,
+which also writes `local/volume.json` before its record opens. It is the wider
+form of R-3002, which is the instant between one file and its note.
+
+Two writes of a pass are named by no record, found at the review of #1819: a
+prune that fails part way, which names none of the captures it had taken, and
+the flag a pass raises in `coupled/tree_convergence.json` before its session
+opens, where it finds the database restored outside Cratekit. And a record the
+rehearsal's body rewrote other than through `session.write_record`, as no code
+here does, is still read as the pass's.
+
+**Measured cost.** Driven by asking the check over a record with no step, over
+one the library held before, over an abandoned one, over a prune made to fail at
+its second capture, and beside a database whose update count was put back: `internal-error`, the
+rehearsal's own write. Nothing is lost, and the refusal is the one given before
+R-3001. How long a pass spends before its first step on the library's volume,
+which is the copy of the database, is unmeasured.
+
+**Closes when:** the holder a record names, another process still running, is
+read as evidence for a pass under way, with the snapshot tied to it before it is
+attached. Ledger only until it is seen: it needs the two to overlap by an edge.
+
+---
+
+## R-3015. The tombstone a later swipe pass writes for a stopped dislike, in a folder a rehearsal does not watch, is still said to be the rehearsal's own write
+
+**Found:** building #1819, R-3001, 2026-12-23.
+
+**The mechanism.** A pass that stopped after a disliked row left the collection
+leaves its file to a later pass, which trashes it with the database as it was.
+That pass opens no session of its own: it adds its step to the record of the
+removal, which the library held before the rehearsal began, and it writes the
+version's tombstone, `coupled/tombstones.json`. `rehearsal_scoped.assert_state_untouched`
+excuses a record only where it is new, and no step names the tombstones, so
+both files are said to be the rehearsal's own write where it watches no folder
+that moved. The music file itself is told apart by R-2987.
+
+**Measured cost.** Driven on a disposable library through the real service, a
+dislike stopped before its file and finished beside the check: `internal-error`,
+"a rehearsal changed the live library state", naming the record and the
+tombstones. Nothing is lost; the person is told something false and rehearses
+again. It takes a pass that stopped part way, so it is rare, and how often it
+happens on the Mac is unmeasured.
+
+**Closes when:** the tombstones are noted beside the file they are written for,
+and each step also keeps its record as it stood before it, so a record the
+witness listed is followed as any other file is. It meets the board bar by (b),
+something false is said of what happened.
+
+---
+
+## R-3016. `sync removed` offers a row on the hearts' list alone, which is never asked about past its start
+
+**Found:** at the review of #1824, R-3008, 2026-12-23.
+
+**The mechanism.** A heart keeps a track, so an offer rests on the hearts as on every synced
+playlist. `read_hearts` in `src/cratekit/sync/removed.py` reads them once and asks nothing, so a
+list from before a heart was put on, as long as the count, lacks it.
+
+**Measured cost.** Driven on a stand in, before R-3008 and after: a track taken off its playlist and
+hearted was offered on the old hearts. No provider was seen serving hearts so.
+
+**Closes when:** the hearts are asked past their start where a row would be offered, as the playlists
+are. Ledger only: the state was never seen, and the row still stops at its gate.
+
+---
+
+## R-3017. A `sync removed` with a row to offer reads each playlist the store cannot hold twice on every run, so over a hundred of them never pass the default ceiling
+
+**Found:** at the review of #1824, R-3008, 2026-12-23.
+
+**The mechanism.** A playlist listed with no stamp, written in the last half hour, or holding a track
+twice (R-2005) is never held, so every run reads it, and since R-3008 reads it once more to ask about
+it where a row would be offered.
+
+**Measured cost.** On a stand in at three calls a playlist, 110 with no stamp stopped at the 500 call
+ceiling on four runs in a row, the stop saying a rerun reads only the rest; before, 337 calls reached
+the gate, and about 160 would have stopped the same. A raised `--calls`, which the stop's next command
+names, passes it. Sitting 112 read 42 such playlists on the measured account.
+
+**Closes when:** the stop says how many cannot be held, or the ask of one read in the same run needs no
+second listing. Ledger only: a raised ceiling passes it, and no account was seen holding that many.

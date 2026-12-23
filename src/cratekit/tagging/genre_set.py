@@ -578,7 +578,9 @@ def apply_set(
     row is linked as its file would take, and ``Written.files`` names none.
 
     Each file written is noted in this session's record, for a rehearsal that
-    watches the folder beside it (:mod:`cratekit.intake.file_steps`).
+    watches the folder beside it (:mod:`cratekit.intake.file_steps`), and each state
+    file rewritten after the rows,
+    for one that lists the library state (R-3001).
     """
     if plan.mint:
         _assert_none_active(db, plan.genre)
@@ -624,13 +626,15 @@ def apply_set(
         # RECORDED THE INSTANT THE COMMIT RETURNS.
         row_defaults.record_commit(record, CHANGE_KEY, int(done["written"]), cfg)
         written = int(done["written"])
-        convergence.record_fingerprint(cfg, db)
+        with noting(config.state_path("tree_convergence", cfg)):
+            convergence.record_fingerprint(cfg, db)
         after = row_defaults.read_columns(db, ids)
         names = rows._genre_names(db)
         session_id = record.session_id
         # AFTER THE COMMIT AND THE CAPTURE, so this write is never read as a
         # hand change in rekordbox and a restore takes it back (U1026).
-        row_baseline.record_genres(cfg, db, ids)
+        with noting(row_baseline.path_of(cfg)):
+            row_baseline.record_genres(cfg, db, ids)
     # The process wide collection cache holds the words as they were.
     collection.reset_cache()
     wrong, moved = judge(plan.genre, rowed, before, after, names)

@@ -1,0 +1,216 @@
+name = "r3008"
+pass_kind = "full"
+
+[[rows]]
+id = "A1_never_asked"
+description = "_read_through: a row about to be offered asks no synced playlist"
+file = "src/cratekit/sync/removed_cli.py"
+surface = "user"
+tests = ["tests/test_old_list_removed.py", "tests/test_sync_removed_kept.py"]
+old = '''        if offers_a_row(reads):'''
+new = '''        if offers_a_row(reads) and False:'''
+
+[[rows]]
+id = "A2_always_asked"
+description = "_read_through: a run that offers nothing asks every synced playlist too"
+file = "src/cratekit/sync/removed_cli.py"
+surface = "user"
+tests = ["tests/test_old_list_removed.py", "tests/test_sync_removed_kept.py"]
+old = '''        if offers_a_row(reads):'''
+new = '''        if offers_a_row(reads) or every is False:'''
+
+[[rows]]
+id = "A3_asked_ones_again"
+description = "_read_through: one already asked about is read and asked again"
+file = "src/cratekit/sync/removed_cli.py"
+surface = "user"
+tests = ["tests/test_old_list_removed.py", "tests/test_sync_removed_kept.py"]
+old = ''' and listing.state == removed.READ and not listing.asked'''
+new = ''' and listing.state == removed.READ'''
+
+[[rows]]
+id = "A4_plan_not_taken_again"
+description = "sync_removed: the plan stands though asking changed what a playlist holds"
+file = "src/cratekit/sync/removed_cli.py"
+surface = "user"
+tests = ["tests/test_old_list_removed.py", "tests/test_sync_removed_kept.py"]
+old = '''first if first and first[0] == reads else planned(reads)'''
+new = '''first if first else planned(reads)'''
+
+[[rows]]
+id = "A5_read_again_not_doubted"
+description = "read_one: read again before an offer and not asked past its start"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_old_list_removed.py", "tests/test_sync_removed_kept.py"]
+old = '''                if ask
+                else provider_listing.lacking(expected)'''
+new = '''                if ask and False
+                else provider_listing.lacking(expected)'''
+
+[[rows]]
+id = "A6_first_hundred_alone"
+description = "read_one: only the first hundred is asked about"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_old_list_removed.py", "tests/test_sync_removed_kept.py"]
+old = '''(lambda ids: provider_listing.every_page(len(ids)))'''
+new = '''(lambda ids: provider_listing.every_page(1))'''
+
+[[rows]]
+id = "A7_held_read_answers_the_ask"
+description = "read_account: a held read nobody doubted answers where each is to be asked"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_old_list_removed.py", "tests/test_sync_removed_kept.py"]
+old = '''if kept is not None and not ask else None'''
+new = '''if kept is not None else None'''
+
+[[rows]]
+id = "A8_goes_on_past_a_stale_one"
+description = "read_account: asking goes on past a playlist not read whole"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_old_list_removed.py", "tests/test_sync_removed_kept.py"]
+old = '''if ask and reads[account].state in NOT_WHOLE:'''
+new = '''if ask and reads[account].state in ():'''
+
+[[rows]]
+id = "K1_ask_not_held"
+description = "keep: a held read does not say it was asked about"
+file = "src/cratekit/sync/removed_kept.py"
+surface = "user"
+tests = ["tests/test_old_list_removed.py", "tests/test_sync_removed_kept.py"]
+old = '''**({ASKED: True} if listing.asked else {}),'''
+new = '''**({ASKED: False} if listing.asked else {}),'''
+
+[[rows]]
+id = "K2_every_held_read_asked"
+description = "get: every held read is taken as asked about"
+file = "src/cratekit/sync/removed_kept.py"
+surface = "user"
+tests = ["tests/test_old_list_removed.py", "tests/test_sync_removed_kept.py"]
+old = '''asked = entry.get(ASKED) is True'''
+new = '''asked = True'''
+
+[[rows]]
+id = "K3_earlier_build_s_list"
+description = "get: an earlier build's list of tracks reads as asked about"
+file = "src/cratekit/sync/removed_kept.py"
+surface = "user"
+tests = ["tests/test_old_list_removed.py", "tests/test_sync_removed_kept.py"]
+old = '''asked = entry.get(ASKED) is True'''
+new = '''asked = bool(entry.get(ASKED))'''
+
+[[rows]]
+id = "K4_still_to_ask_uncounted"
+description = "keep: a playlist asked about is still counted as to ask"
+file = "src/cratekit/sync/removed_kept.py"
+surface = "user"
+tests = ["tests/test_old_list_removed.py", "tests/test_sync_removed_kept.py"]
+old = '''self.asking.discard(account)'''
+new = '''self.asking.discard(None)'''
+
+[[rows]]
+id = "S1_set_proven_unasked"
+description = "_owned: a set the library proves is not listed again"
+file = "src/cratekit/export/set_proof.py"
+surface = "user"
+tests = ["tests/test_old_list_set_proof.py", "tests/test_set_proof.py"]
+old = '''if not proof.proven or recorded.added - set(listing.order):'''
+new = '''if proof is not None:'''
+
+[[rows]]
+id = "S2_second_list_not_doubted"
+description = "_owned: listed again and not asked past its start"
+file = "src/cratekit/export/set_proof.py"
+surface = "user"
+tests = ["tests/test_old_list_set_proof.py"]
+old = '''doubt=lambda ids: provider_listing.every_page(len(ids)),'''
+new = '''doubt=lambda ids: None,'''
+
+[[rows]]
+id = "S3_second_list_ignored"
+description = "_owned: the set is proven on the first list whatever the second holds"
+file = "src/cratekit/export/set_proof.py"
+surface = "user"
+tests = ["tests/test_old_list_set_proof.py"]
+old = '''return proof if again_listed == listing else'''
+new = '''return proof if again_listed else'''
+
+[[rows]]
+id = "S4_waiting_set_asked"
+description = "_owned: a set still waiting is listed again and asked too"
+file = "src/cratekit/export/set_proof.py"
+surface = "user"
+tests = ["tests/test_old_list_set_proof.py"]
+old = '''if not proof.proven or recorded.added'''
+new = '''if recorded.added'''
+
+[[rows]]
+id = "A9_sighting_lost"
+description = "_read_synced: what the reads saw is not recorded before the plan"
+file = "src/cratekit/sync/removed_cli.py"
+surface = "user"
+tests = ["tests/test_sync_removed_gone.py"]
+old = '''        if record_now:
+            record.update(removed.noted(reads))
+        return'''
+new = '''        if False:
+            record.update(removed.noted(reads))
+        return'''
+
+[[rows]]
+id = "K5_old_fields_kept"
+description = "keep: another verb's fields stay beside a read that found other tracks"
+file = "src/cratekit/sync/removed_kept.py"
+surface = "user"
+tests = ["tests/test_old_list_removed.py", "tests/test_sync_removed_kept.py"]
+old = '''
+            and _strings(before.get("refs")) == listing.refs'''
+new = ''''''
+
+[[rows]]
+id = "K6_said_from_the_store"
+description = "keep: a playlist read again is still said to be from the store"
+file = "src/cratekit/sync/removed_kept.py"
+surface = "user"
+tests = ["tests/test_old_list_removed.py", "tests/test_sync_removed_kept.py"]
+old = '''self.used.pop(account, None)'''
+new = '''self.used.pop(None, None)'''
+
+[[rows]]
+id = "S5_first_hundred_alone"
+description = "_owned: only the first hundred of a set is asked about"
+file = "src/cratekit/export/set_proof.py"
+surface = "user"
+tests = ["tests/test_old_list_set_proof.py"]
+old = '''provider_listing.every_page(len(ids))'''
+new = '''provider_listing.every_page(1)'''
+
+[[rows]]
+id = "B3_failed_read_unasked"
+description = "plan: a batch read again after a failed read is not asked"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_old_list_left_behind.py"]
+old = '''removes=lambda _listed: entry.agreed is not None'''
+new = '''removes=lambda _listed: False'''
+
+[[rows]]
+id = "B1_put_in_unasked"
+description = "_read_left_behind: only a batch holding agreed tracks alone is asked"
+file = "src/cratekit/organize/account_mirror.py"
+surface = "user"
+tests = ["tests/test_old_list_left_behind.py"]
+old = '''removes=lambda _listed: entry.agreed is not None'''
+new = '''removes=lambda listed: entry.agreed is not None and set(listed) <= entry.agreed'''
+
+[[rows]]
+id = "B2_no_snapshot_asked"
+description = "_read_left_behind: one no snapshot agreed is asked"
+file = "src/cratekit/organize/account_mirror.py"
+surface = "user"
+tests = ["tests/test_old_list_left_behind.py"]
+old = '''removes=lambda _listed: entry.agreed is not None'''
+new = '''removes=lambda _listed: True'''

@@ -1554,6 +1554,49 @@ def test_a_note_reads_the_times_of_its_own_writes_counted_and_then_the_real_ones
     assert {(one[0], one[2]) for one in read} == {(3, song.stat().st_ino)}
 
 
+def test_two_files_a_note_reads_in_one_tick_are_counted_apart(tmp_path):
+    """Whether two writes share a tick is the machine's own, so it may not move the count."""
+    from cratekit.intake import file_steps
+
+    settled = int(behaviour.INSTANT.timestamp()) * 1_000_000_000
+
+    def read(times):
+        with pytest.MonkeyPatch.context() as patch:
+            unpin = behaviour.pin(patch)
+            try:
+                found = []
+                for name, written in zip(("one", "two"), times, strict=True):
+                    (tmp_path / name).write_bytes(b"1")
+                    os.utime(tmp_path / name, ns=(written, written))
+                    found.append(file_steps._stamp(tmp_path / name)[1] - settled)
+                return found
+            finally:
+                unpin()
+
+    assert read((settled + 9, settled + 9)) == read((settled + 9, settled + 70)) == [1, 2]
+
+
+def test_a_snapshots_digest_leaves_its_times_out_and_then_reads_them(tmp_path):
+    from cratekit.intake import file_steps
+
+    held = tmp_path / "held" / "coupled"
+    held.mkdir(parents=True)
+    real, pinned = [], []
+    with pytest.MonkeyPatch.context() as patch:
+        for size, written in ((1, 5), (1, 7), (2, 7)):
+            (held / "state.json").write_bytes(b"1" * size)
+            os.utime(held / "state.json", ns=(written, written))
+            real.append(file_steps.held_in(tmp_path / "held"))
+            unpin = behaviour.pin(patch)
+            pinned.append(file_steps.held_in(tmp_path / "held"))
+            assert file_steps.held_in(tmp_path / "gone") == ""
+            unpin()
+            patch.undo()
+            assert file_steps.held_in(tmp_path / "held") == real[-1]
+    assert len(set(real)) == 3
+    assert pinned[0] == pinned[1] != pinned[2]
+
+
 def test_the_binding_stamps_a_row_with_the_pinned_instant_and_then_with_the_real_one():
     from pyrekordbox.db6 import tables
 

@@ -1,0 +1,292 @@
+name = "r3001"
+pass_kind = "light"
+
+[[rows]]
+id = "A1_every_state_file_excused"
+description = "assert_state_untouched: every state file is a swipe pass's, so the body's own write is excused"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_rehearsal_scoped.py", "tests/test_snapshot_prune.py"]
+old = '''
+    passed = _by_another_verb(cfg, before, after, left)
+'''
+new = '''
+    passed = left
+'''
+
+[[rows]]
+id = "A3_a_pass_hides_the_bodys_write"
+description = "assert_state_untouched: a pass beside a stray hides the stray"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_rehearsal_scoped.py", "tests/test_snapshot_prune.py"]
+old = '''
+    wrote = [name for name in left if name not in passed]
+'''
+new = '''
+    wrote = [] if passed else left
+'''
+
+[[rows]]
+id = "A4_the_advice_of_an_acknowledgment"
+description = "assert_state_untouched: a pass's state is advised as a mint"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_rehearsal_scoped.py", "tests/test_snapshot_prune.py"]
+old = '''
+    if requested or passed:
+        so ='''
+new = '''
+    if requested and not passed:
+        so ='''
+
+[[rows]]
+id = "A5_a_record_held_before"
+description = "_by_another_verb: a record the library held already vouches"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_rehearsal_scoped.py", "tests/test_snapshot_prune.py"]
+old = '''
+if path.parent == log and name not in was}'''
+new = '''
+if path.parent == log}'''
+
+[[rows]]
+id = "A6_a_record_under_anothers_id"
+description = "_by_another_verb: a record vouches under another's id"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_rehearsal_scoped.py", "tests/test_snapshot_prune.py"]
+old = '''
+                f"{rehearsal.slug(record.session_id)}.json" != file
+                or record.written_here()'''
+new = '''
+                record.written_here()'''
+
+[[rows]]
+id = "A7_an_abandoned_record"
+description = "_by_another_verb: an abandoned record vouches"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_rehearsal_scoped.py", "tests/test_snapshot_prune.py"]
+old = '''
+                or record.state is session.SessionState.ABANDONED
+'''
+new = '''
+'''
+
+[[rows]]
+id = "A8_a_record_with_no_step"
+description = "_by_another_verb: any session's record vouches, a step in it or none"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_rehearsal_scoped.py", "tests/test_snapshot_prune.py"]
+old = '''
+                or not (stepped := file_steps.taken([record]))
+'''
+new = '''
+                or (stepped := file_steps.taken([record])) is None
+'''
+
+[[rows]]
+id = "A11_a_pruned_capture_put_back"
+description = "_by_another_verb: a file in a pruned capture's place is the pass's"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_rehearsal_scoped.py", "tests/test_snapshot_prune.py"]
+old = '''
+                if name not in now and any(path'''
+new = '''
+                if any(path'''
+
+[[rows]]
+id = "A12_no_pruned_capture_excused"
+description = "_by_another_verb: a capture the close pruned is not the pass's"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_rehearsal_scoped.py", "tests/test_snapshot_prune.py"]
+old = '''
+record.detail.get(file_steps.PRUNED_KEY) or ()]'''
+new = '''
+()]'''
+
+[[rows]]
+id = "A13_a_state_file_by_name_alone"
+description = "_by_another_verb: a state file any step names is the pass's, whatever it is now"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_rehearsal_scoped.py", "tests/test_snapshot_prune.py"]
+old = '''
+        or rehearsal.leads(
+            steps.get(locations.norm_for_compare(str(path)), {}), was.get(name), now.get(name)
+        )
+'''
+new = '''
+        or locations.norm_for_compare(str(path)) in steps
+'''
+
+[[rows]]
+id = "A14_no_state_file_followed"
+description = "_by_another_verb: no state file is followed by its steps"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_rehearsal_scoped.py", "tests/test_snapshot_prune.py"]
+old = '''
+        or rehearsal.leads(
+            steps.get(locations.norm_for_compare(str(path)), {}), was.get(name), now.get(name)
+        )
+'''
+new = '''
+'''
+
+[[rows]]
+id = "B2_the_snapshot_noted_again"
+description = "noted: the snapshot is read at each file, so what was added since is the pass's"
+file = "src/cratekit/intake/file_steps.py"
+surface = "user"
+tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_rehearsal_scoped.py", "tests/test_snapshot_prune.py"]
+old = '''
+    if record.snapshot_path and CAPTURE_KEY not in record.detail:
+'''
+new = '''
+    if record.snapshot_path:
+'''
+
+[[rows]]
+id = "B3_a_snapshots_times_unread"
+description = "held_in: a file's time is left out"
+file = "src/cratekit/intake/file_steps.py"
+surface = "user"
+tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_rehearsal_scoped.py", "tests/test_snapshot_prune.py"]
+old = '''
+\0{stat.st_size}\0{stat.st_mtime_ns}")'''
+new = '''
+\0{stat.st_size}")'''
+
+[[rows]]
+id = "B4_an_unread_folder_holds_something"
+description = "held_in: a folder that cannot be read holds something to match"
+file = "src/cratekit/intake/file_steps.py"
+surface = "user"
+tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_rehearsal_scoped.py", "tests/test_snapshot_prune.py"]
+old = '''
+    except OSError:
+        return ""
+    return hashlib'''
+new = '''
+    except OSError:
+        pass
+    return hashlib'''
+
+[[rows]]
+id = "D1_a_genres_fingerprint_not_noted"
+description = "apply_set: the convergence fingerprint is not noted"
+file = "src/cratekit/tagging/genre_set.py"
+surface = "user"
+tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_rehearsal_scoped.py", "tests/test_snapshot_prune.py"]
+old = '''
+        with noting(config.state_path("tree_convergence", cfg)):
+'''
+new = '''
+        with nullcontext():
+'''
+
+[[rows]]
+id = "D2_a_genres_baseline_not_noted"
+description = "apply_set: the row baseline is not noted"
+file = "src/cratekit/tagging/genre_set.py"
+surface = "user"
+tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_rehearsal_scoped.py", "tests/test_snapshot_prune.py"]
+old = '''
+        with noting(row_baseline.path_of(cfg)):
+'''
+new = '''
+        with nullcontext():
+'''
+
+[[rows]]
+id = "D3_a_bands_fingerprint_not_noted"
+description = "mirror-edits write: the convergence fingerprint is not noted"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_rehearsal_scoped.py", "tests/test_snapshot_prune.py"]
+old = '''
+            with noted(config.state_path("tree_convergence", cfg)):
+'''
+new = '''
+            if True:
+'''
+
+[[rows]]
+id = "E1_the_pruned_not_recorded"
+description = "assert_gates: the close names no capture it pruned"
+file = "src/cratekit/core/session.py"
+surface = "user"
+tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_rehearsal_scoped.py", "tests/test_snapshot_prune.py"]
+old = '''
+    record.detail[PRUNED_KEY] = [str(one) for one in pruned]
+'''
+new = '''
+    return
+'''
+
+[[rows]]
+id = "E2_an_unrecorded_prune_raises"
+description = "assert_gates: a prune that cannot be recorded fails a write that landed"
+file = "src/cratekit/core/session.py"
+surface = "user"
+tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_rehearsal_scoped.py", "tests/test_snapshot_prune.py"]
+old = '''
+            "session %s could not record the captures it pruned", record.session_id, exc_info=True
+        )
+'''
+new = '''
+            "session %s could not record the captures it pruned", record.session_id, exc_info=True
+        )
+        raise
+'''
+
+[[rows]]
+id = "A9_the_snapshot_unread"
+description = "_by_another_verb: the snapshot is excused whatever it holds now"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_rehearsal_scoped.py", "tests/test_snapshot_prune.py"]
+old = '''
+(inside if held and held == file_steps.held_in(took) else set())'''
+new = '''
+(inside if held else set())'''
+
+[[rows]]
+id = "A10_no_snapshot_excused"
+description = "_by_another_verb: the snapshot is never the pass's"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_rehearsal_scoped.py", "tests/test_snapshot_prune.py"]
+old = '''
+(inside if held and held == file_steps.held_in(took) else set())'''
+new = '''
+set()'''
+
+[[rows]]
+id = "A2_a_record_the_body_wrote"
+description = "_by_another_verb: a record this thread wrote too vouches"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_rehearsal_scoped.py", "tests/test_snapshot_prune.py"]
+old = '''
+                or record.written_here()
+'''
+new = '''
+'''
+
+[[rows]]
+id = "A15_any_file_gone_after_a_prune"
+description = "_by_another_verb: a close that pruned excuses any file gone"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_rehearsal_scoped.py", "tests/test_snapshot_prune.py"]
+old = '''
+if name not in now and any(path.is_relative_to(one) for one in pruned)'''
+new = '''
+if name not in now and pruned'''

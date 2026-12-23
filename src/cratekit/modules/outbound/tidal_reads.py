@@ -477,16 +477,22 @@ class Reads:
             if identifier
         }
 
-    def _start_is_stale(self, playlist_id: str, playlist: Any, ids: Sequence[str]) -> bool:
-        """Whether a listing as long as its count was served from before a change (R-2979).
+    def _start_is_stale(
+        self, playlist_id: str, playlist: Any, ids: Sequence[str], *, short: bool
+    ) -> bool:
+        """Whether a doubted listing was served from before a change (R-2979).
 
         One request, and one more for each further hundred tracks, since a change
         past the first page shows on no read of the first
-        (:func:`listing.start_is_stale`).
+        (:func:`listing.start_is_stale`). One ``short`` of its count is read on from
+        its second place instead, for the places withheld tracks hold (R-3007).
         """
+        doing = f"read the playlist {playlist_id} from past its start"
+        if short:
+            return self._read(doing, lambda: listing.short_start_is_stale(playlist, ids))
         return any(
             self._read(
-                f"read the playlist {playlist_id} from past its start",
+                doing,
                 lambda start=start: listing.start_is_stale(playlist, ids, start),
             )
             for start in listing.every_page(len(ids))
@@ -503,7 +509,7 @@ class Reads:
         zone, or none, is left out rather than guessed, since the mirror reads
         an absent time as unknown. The declared count is ``num_tracks``. A read
         short of it is asked again past where it ended (R-2939), and one served
-        stale is said so and not remembered. One not short that lacks a track of
+        stale is said so and not remembered. One not told stale that lacks a track of
         ``leaving`` is asked again from past its start (R-2979), and so is one the
         caller would remove a playlist on, which ``removes`` says of its tracks (R-2991).
         """
@@ -518,9 +524,10 @@ class Reads:
         declared = getattr(playlist, "num_tracks", None)
         if not isinstance(declared, int) or isinstance(declared, bool):
             declared = None
-        if not stale and (declared is None or len(ids) >= declared):
+        if not stale:
             doubted = bool(set(leaving) - set(ids)) or (removes is not None and removes(ids))
-            stale = doubted and self._start_is_stale(playlist_id, playlist, ids)
+            short = declared is not None and len(ids) < declared
+            stale = doubted and self._start_is_stale(playlist_id, playlist, ids, short=short)
         if not stale:
             self._members[playlist_id] = ids
             self._judged.add(playlist_id)

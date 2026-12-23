@@ -1,4 +1,4 @@
-"""R-2998: no set is recorded as taken over an old list that lacks a track.
+"""R-2998, R-3008: no set is recorded as taken over an old list, one that lacks a track or one that lacks none.
 
 The list from before a change is as long as the count, served by a stand in for the
 provider. D1 applies.
@@ -37,12 +37,67 @@ def test_a_set_is_not_recorded_as_taken_over_an_old_list_that_lacks_a_track(type
     assert proof_of._filed(typed) == ""
 
 
-def test_a_set_is_asked_past_its_start_only_where_an_added_track_is_missing(typed):
+def test_a_set_is_asked_past_its_start_once_whether_or_not_an_added_track_is_missing(typed):
     typed.holds(*proof_of.IDS)
     served = _set_serving(typed, proof_of.IDS)
     assert typed.step()["state"] == "planned"
-    assert served.asked == [0]
+    assert served.asked == [0, 0, 1]
     served = _set_serving(typed, proof_of.IDS[:3])
     step = typed.step()
     assert step["state"] == "planned" and proof_of.set_proof.TAKEN_OFF in step["detail"]
     assert served.asked == [0, 1]
+
+
+def test_a_set_with_a_track_swapped_by_hand_waits_though_the_old_list_lacks_nothing(typed):
+    """The library holds the old four and not tid-5, put on by hand for tid-4."""
+    typed.holds(*proof_of.IDS)
+    now = (*proof_of.IDS[:3], "tid-5")
+    served = _set_serving(typed, now, proof_of.IDS)
+    (item,) = typed.items()
+    assert item["action"] == "waiting", item
+    assert "declares 4 track(s) and served 4" in item["why"]
+    assert "run crate organize again" in item["why"]
+    assert typed.step()["state"] == "listed"
+    assert proof_of._filed(typed) == ""
+    # CAUGHT UP, it waits for the track by name, asked about as today: tid-4 is missing.
+    served.old = None
+    (item,) = typed.items()
+    assert item["action"] == "waiting" and "lacks 1" in item["why"]
+
+
+def test_a_set_whose_second_read_is_right_from_its_start_is_judged_on_it(typed):
+    """Served old once and caught up by the read made to ask, it waits for tid-5."""
+    typed.holds(*proof_of.IDS)
+    served = _set_serving(typed, (*proof_of.IDS[:3], "tid-5"), proof_of.IDS)
+    real = served.tracks
+
+    def once(limit=None, offset=0):
+        page = real(limit, offset)
+        served.old = None
+        return page
+
+    served.tracks = once
+    (item,) = typed.items()
+    assert item["action"] == "waiting" and "lacks 1" in item["why"], item
+
+
+def test_a_set_still_waiting_asks_what_it_asked(typed):
+    typed.holds(*proof_of.IDS[:3])
+    served = _set_serving(typed, proof_of.IDS)
+    (item,) = typed.items()
+    assert item["action"] == "waiting", item
+    assert served.asked == [0]
+
+
+def test_a_set_past_a_hundred_is_asked_at_each_hundred(typed):
+    """The swap is past the first page, which a read from the second track does not reach."""
+    typed.holds(*proof_of.IDS)
+    first = [Hit(f"tid-{100 + n}", *proof_of.ROWS[0]) for n in range(110)]
+    four = [Hit(ref, *proof_of.ROWS[int(ref[4:]) - 1]) for ref in proof_of.IDS]
+    by_hand = Hit("tid-5", *proof_of.ROWS[4])
+    last = Hit("tid-900", *proof_of.ROWS[0])
+    served = OldList([*first, *four, by_hand], [*first, *four, last])
+    typed.fake.playlists[typed.remote] = served
+    (item,) = typed.items()
+    assert item["action"] == "waiting" and "served stale" in item["why"], item
+    assert served.asked[-1] == 101
