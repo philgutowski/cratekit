@@ -6,7 +6,8 @@ roll back. One locked JSON document, each map carried through every write:
 ``playlists`` and ``hearts``; ``labels`` (R-835) with their year playlists and
 ``dated`` ones (U123); ``sets`` and ``set_folders`` (R-837, U142), a root
 folder's NAME to its identifier; ``kind_folders`` (U131); ``mirrors`` (U147)
-with each playlist's ``agreed`` snapshot (U201) and ``unconfirmed`` adds (R-2986), ``mirror_links`` and
+with each playlist's ``agreed`` snapshot (U201), ``unconfirmed`` adds (R-2986) and
+``removing`` tracks (R-3004); ``mirror_links`` and
 ``mirror_misses`` (R-1031); ``dislikes`` (U1001), each disliked version's
 removal from the synced playlists. :func:`product_made` says which playlists the
 product made (R-836); beside a pair, the only ones that may lose a track, but
@@ -559,7 +560,8 @@ class MirrorPlaylist:
     #: Tracks the provider would not add, never asked again.
     refused: frozenset[str] = frozenset()
     #: The snapshot (U201): the account tracks both sides held when the mirror
-    #: last finished this playlist, or ``None`` for one never agreed.
+    #: last finished this playlist, less what it took off since (R-3004), or ``None``
+    #: for one never agreed.
     agreed: frozenset[str] | None = None
     #: Tracks the mirror asked for here and has not agreed since, each to when: written
     #: before the add is sent (R-2992), kept by one left unconfirmed (R-2986). Never in ``agreed``: the next plan reads one the account lists as

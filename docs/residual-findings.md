@@ -1973,6 +1973,14 @@ serving such a list after a mirror removal was not driven.
 **Closes when:** a removal by the mirror is remembered with its time, and a track
 listed again with an added time before it is not read as an edit. Ledger only.
 
+**Amended 2026-12-23, #1822 (R-3004).** The same old list also drops the mirror's word on
+a removal whose own call raised after it landed. Driven by the reviewer over the shipped
+adapter's reads and removal on a stand in provider: the next organize meets the list from
+before, its removal is refused with nothing sent, and the folder's snapshot takes the
+track as still there. Once the provider catches up, a row filed back is read as taken off
+by a person. After a stop on a later write, what came off is out of the snapshot at once,
+so the old list can read it as put there one run sooner than before; not driven.
+
 ---
 
 ## R-2994. On a mirrored playlist that always lists short, an unconfirmed add is never forgotten, so a person's later add with no time is read as the mirror's

@@ -530,8 +530,8 @@ first sync, which only adds.
 
 ### Mirror snapshot
 The account tracks a mirrored playlist held when `crate organize`'s account
-mirror last finished it, in the outbound ledger under `agreed`, beside
-`unconfirmed`, each track it asked for and has not agreed yet, written before the
+mirror last finished it, less what the mirror has taken off since (R-3004), in the
+outbound ledger under `agreed`, beside `unconfirmed`, each track it asked for and has not agreed yet, written before the
 add is sent (R-2992) and left by one it could not say had landed (R-2986), each
 read as in the snapshot once the account lists it, and `removing`, each track it was
 taking off when the removal's call raised (R-3004), read as out of the snapshot once a

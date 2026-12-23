@@ -4535,8 +4535,10 @@ does not hold the batch: it is filed, and its playlist kept and named after.
   you file back is mirrored there again, and one you unfile is not filed back. Where the
   removal raised and had not landed, a track you take off there yourself before the next
   organize cannot be told from the mirror's, so if rekordbox files it there it is put back
-  once. If the mirror stopped with no word on whether it landed, a track you put back on
-  Tidal before the next organize is taken off again.
+  once. If the removal's own call raised after it landed, a track you put back on Tidal before
+  the next organize is taken off again unless rekordbox files it there. And if Tidal still
+  serves the list from before the removal to the next organize, the one after can read the
+  removal as yours, so read its `mirror-edits` lines.
 - A track Tidal refused to add to a mirrored playlist is checked once each
   organize, one read per track on the plan's request line. When Tidal no
   longer has it or will not play it, its row is matched again by its ISRC:

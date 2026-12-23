@@ -107,6 +107,15 @@ old = '''removing=entry.removing'''
 new = '''removing=()'''
 
 [[rows]]
+id = "R13_earlier_word_lost"
+description = "a second removal on the playlist replaces the word of the first"
+file = "src/cratekit/modules/outbound/ledger_settle.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_removing.py", "tests/test_organize_mirror_unconfirmed.py"]
+old = '''[*_listed(entry, "removing"), *asked]'''
+new = '''[*asked]'''
+
+[[rows]]
 id = "R12_frozen_plan_loses_the_word"
 description = "the apply rebuilds the gate's plan without the word its gate read"
 file = "src/cratekit/organize/mirror_frozen.py"

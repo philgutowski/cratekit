@@ -138,6 +138,28 @@ def test_a_track_a_person_puts_back_after_the_removal_landed_is_theirs(machine, 
     assert machine.places("1") == {("Deep House", "Low")} and machine.held(LOW) == ["r1"]
 
 
+def test_a_second_removal_that_raises_on_the_playlist_keeps_the_first_ones_word(machine, monkeypatch):
+    machine.move_in_rekordbox("2", ("Deep House", "Low"), MOVED)
+    machine.run()
+    for content_id, left in (("1", ["r2"]), ("2", [])):
+        unfile(machine, content_id)
+        real = machine.account.remove_tracks
+
+        def landing(playlist_id, remote_ids, real=real):
+            real(playlist_id, remote_ids)
+            raise RuntimeError("the connection went once the removal had landed")
+
+        with monkeypatch.context() as patched:
+            patched.setattr(machine.account, "remove_tracks", landing)
+            with pytest.raises(RuntimeError):
+                machine.run()
+        assert machine.held(LOW) == left
+    assert entry(machine).removing == {"r1", "r2"}
+    file_back(machine)
+    _area, step = machine.run()
+    assert step.state == NOTHING and machine.places("1") == {("Deep House", "Low")}
+
+
 def test_a_removal_that_raised_and_never_landed_changes_nothing_agreed(machine, monkeypatch):
     unfile(machine)
     stop(machine, monkeypatch, "own", lands=False)
