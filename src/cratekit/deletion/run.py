@@ -881,7 +881,8 @@ def finish_removed(
     with its deletion recorded, finished business. NOTHING IS UNLINKED.
 
     ``noting``, given the row and its file, is what each move runs inside, the
-    undoing of one included: how ``swipe apply`` notes the file it takes (R-2987).
+    undoing of one included: how the caller notes the file it takes in its removal's
+    record (R-2987, R-3000).
     """
     wanted = {str(one) for one in content_ids}
     seams = {"identity_provider": identity_provider, "mount_enumerator": mount_enumerator}

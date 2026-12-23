@@ -693,9 +693,12 @@ continued after its own stopped write asks the same of what that write left
 about to call a track already off, and every removal before it takes its first track,
 ask once more and refuse (R-2979, R-2990). So does a reader about to remove a
 playlist on the list or on another's word for its tracks, or to say a person took a
-track off it (R-2991, R-2998). An old list short only by a withheld track at the
-playlist's end looks right past its end, so each of these but a removal, which refuses any short list, reads such a one on
-from its second place to its end, allowing for the places withheld tracks hold (R-3007).
+track off it (R-2991, R-2998), or that it holds nothing else: a row offered because no
+other synced playlist has its track, a set proven, a batch said to have had a track
+put in it (R-3008). An old list short only by a withheld track at the playlist's end
+looks right past its end, so each of these but a removal, which refuses any short list,
+reads such a one on from its second place to its end, allowing for the places withheld
+tracks hold (R-3007).
 
 *Avoid:* the review store's withhold (see Held release), or adoption's withheld
 (see Held elsewhere).

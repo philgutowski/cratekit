@@ -1255,14 +1255,19 @@ closes the library beside it changes nothing, and one that writes it, even
 where the write is still in the database's log, ends the rehearsal
 `rehearsal-library-moved`, saying the live database moved while the rehearsal ran and
 to plan again. A rehearsal that watches the music folders says the same of a
-folder whose only change is what a `crate swipe apply` pass did to its files
-meanwhile, run by the swipe service or at the terminal: a disliked track's file
-gone to the Trash (R-2971), in the pass that took its row out or a later one that
-finished it, and a file given a genre, an energy band or a Peak mark chosen on the
-phone (R-2987). The pass's own record notes each file as it was and as it left it,
-so a watched folder that moved in any other way, a file another verb wrote or a
-person moved, or the same file written by anything else too, is refused as a
-defect to report. A rehearsal that lists the library state reads the phones'
+folder whose only change is what another command did to its files meanwhile and
+noted. A `crate swipe apply` pass, run by the swipe service or at the terminal,
+notes a disliked track's file gone to the Trash (R-2971), in the pass that took
+its row out or a later one that finished it, and a file given a genre, an energy
+band or a Peak mark chosen on the phone (R-2987). `crate tag set`, `tag rows`,
+`tag suggest`, `tag peak`, `analyze adopt`, the account's edits taken into
+rekordbox by a sync pass, and `intake unland` note theirs too (R-3000), and so do
+the rows and suggest steps of `tag campaign`, its words step not.
+The command's own session record notes each file as it was and as it left it, so a
+watched folder that moved in any other way is refused as a defect to report: a
+file written by a command that keeps no session record, `crate delete review` or
+`crate tag second` for two, a file added or renamed, one a person moved, or the
+same file written by anything else too. A rehearsal that lists the library state reads the phones'
 answers store the same way (R-2961): a phone's request that only reads changes
 nothing, and one that writes it, an answer, a deal or a pairing, ends the
 rehearsal with the same refusal, saying the phones' answers store moved, with
@@ -1270,8 +1275,13 @@ the backup acknowledgment when that moved too, since the swipe service mints
 one before it applies answers. A backup acknowledgment minted by something else
 while the rehearsal ran, the menu bar app, a phone's landing approval or a
 session, ends it with the same refusal too (R-2973), saying the acknowledgment
-moved, to plan again, and to report it if nothing else was minting one. Any other library state file that
-changed, or an acknowledgment the rehearsal minted itself, is still refused as a
+moved, to plan again, and to report it if nothing else was minting one. So does
+what a `crate swipe apply` pass or `crate tag set` wrote there while the database
+stayed as it was, a genre marked by hand, or an energy level written, on a file alone
+(R-3001): its session record, the snapshot it took, an old snapshot its close pruned,
+and the state files it rewrote, each only where that record accounts for it.
+Any other library state file that changed, one of those written by anything else
+too, or an acknowledgment the rehearsal minted itself, is still refused as a
 defect to report. An adopt whose copy is
 short of an analysis folder the library holds is refused
 `rehearsal-copy-incomplete` rather than planned differently. The live gate
@@ -1720,10 +1730,11 @@ crate match run /path/to/tracklist.txt
   downloaded playlist that says one of its tracks is filed. `export set` and the set builder
   ask once more before they say you took a track off, and the account mirror before
   it reads one as your edit, or removes a batch that left INBOX or says you took a
-  track off it, though not yet before it says you put one in.
+  track off it or put one in.
   `sync removed` asks once more where a track a pass downloaded from the playlist is
-  missing, and `organize` and `export archive` where one `export set` added is, before
-  either calls it taken off. A track you moved off
+  missing, and of every synced playlist before it offers a row, and `organize` and
+  `export archive` where a track `export set` added is missing, and before either files
+  a set as taken because the library holds its tracks. A track you moved off
   another genre playlist, or off All Favorites, waits for the next run too.
   `organize` leaves out the whole label whose playlist it was, its other years
   and dated playlist with it. A `LIBRARY` debris playlist is not removed while
@@ -2796,7 +2807,12 @@ not been measured.
   with the track count and the last updated stamp the account listed just
   before the read, so running `crate sync removed` again, with or without a
   higher ceiling, reads only what is left, and the stop says how many are
-  held. A held read is used for six hours after it was made, and only while
+  held. **A run about to offer a row reads each synced playlist once more** and asks
+  Tidal whether that list is from before a change (R-3008), since an old one can lack a
+  track you put on it since: on an account of 717 synced playlists about 5,250 calls in
+  all, five hours at the default line, where a run that offers nothing makes about 2,270.
+  That is held as well, so a stop there goes on with the playlists still to ask, and the
+  stop says how many. A held read is used for six hours after it was made, and only while
   the account still lists the playlist with that count and stamp, so a
   playlist you or Cratekit wrote since is read again. `crate sync pair` keeps
   its own reads in the same file (U1115), and a read either makes keeps the
@@ -2804,11 +2820,11 @@ not been measured.
   when it holds as many tracks as the account counts and the stamp is at
   least half an hour old, since the service serves a playlist's old tracks for
   minutes after a change; a playlist changed lately is read on every run until
-  then. A playlist the account lists with no stamp, one it does not list,
+  then, twice where a row would be offered. A playlist the account lists with no stamp, one it does not list,
   one that holds a track twice (its count then differs from the tracks
   read), the hearts, and a playlist gone, unreadable, short or empty are read
   on every run. Runs that need more than the hour's line of 1,125 calls go on in the
-  next hour, and the one after, with nothing read twice, as long as the whole
+  next hour, and the ones after, with no held read made again but to ask about it, as long as the whole
   read and your answer at the gate come within the six hours. The plan, and
   the gate when it asks, say how many playlists were taken from held reads.
   `crate swipe unlist` reads and holds the same reads, each held with its

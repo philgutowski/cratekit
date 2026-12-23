@@ -131,11 +131,13 @@ def pin(patch):
 
     The returned callable takes the pins off again, the ``random`` seed
     included. The monotonic clocks stand still, so a wait never times out. File
-    times are set by ``Stage.settle``; the process id and inodes are the
-    capture's own, which ``compare`` knows by name.
+    times are set by ``Stage.settle``, and by :func:`pin_noted_times` where a
+    command reads back the time of its own write; the process id and inodes are
+    the capture's own, which ``compare`` knows by name.
     """
     if _PINS["on"]:
         raise RuntimeError("the pins are already on, and one scenario runs at a time")
+    pin_noted_times(patch)
     counted = Counted()
     stamp = INSTANT.timestamp()
 
@@ -219,6 +221,53 @@ def pin_binding_stamps(patch) -> None:
                         patch.setattr(default, "arg", lambda _context: PinnedDatetime.now())
                         # PinnedDatetime.now is the real clock once the pins are
                         # off, so this is right even before the patch is undone.
+
+
+def pin_noted_times(patch) -> None:
+    """Make a verb's note of a music file it wrote read times that are the same every run (R-3000).
+
+    The note reads the file's time back inside the command that wrote it, before
+    ``Stage.settle`` can set it. The nth time a scenario reads this way becomes
+    the instant and n nanoseconds, COUNTED and not one constant: a file written
+    twice must still read as changed the second time. Counted file by file, since
+    two files written within one tick of the clock hold one time.
+
+    What a note says a snapshot held is one digest over times nobody can settle or
+    count, so here it is taken over the names and sizes alone.
+    """
+    try:
+        from cratekit.intake import file_steps
+    except ImportError:
+        return  # a revision from before the notes were kept there
+    real = getattr(file_steps, "_stamp", None)
+    if real is None:
+        return
+    settled = int(INSTANT.timestamp()) * 1_000_000_000
+    seen = {}
+
+    def stamp(path):
+        found = real(path)
+        if not _PINS["on"] or not found:
+            return found
+        size, modified, inode = found
+        if modified != settled:
+            modified = seen.setdefault((str(path), modified), settled + len(seen) + 1)
+        return (size, modified, inode)
+
+    patch.setattr(file_steps, "_stamp", stamp)
+    digest = getattr(file_steps, "held_in", None)
+    if digest is None:
+        return  # a revision from before a note kept one
+
+    def held_in(folder):
+        found = digest(folder)
+        if not _PINS["on"] or not found:
+            return found
+        files = sorted(one for one in Path(folder).rglob("*") if not one.is_dir())
+        named = [f"{one.relative_to(folder)}\0{one.lstat().st_size}" for one in files]
+        return hashlib.sha256(os.fsencode("\0\0".join(named))).hexdigest()
+
+    patch.setattr(file_steps, "held_in", held_in)
 
 
 @dataclass(frozen=True)
