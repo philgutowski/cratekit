@@ -560,8 +560,8 @@ class MirrorPlaylist:
     #: The snapshot (U201): the account tracks both sides held when the mirror
     #: last finished this playlist, or ``None`` for one never agreed.
     agreed: frozenset[str] | None = None
-    #: Tracks the mirror asked for here and could not say had landed, each to when
-    #: (R-2986). Never in ``agreed``: the next plan reads one the account lists as
+    #: Tracks the mirror asked for here and has not agreed since, each to when: written
+    #: before the add is sent (R-2992), kept by one left unconfirmed (R-2986). Never in ``agreed``: the next plan reads one the account lists as
     #: agreed, and asks again for one it does not.
     unconfirmed: Mapping[str, str] = field(default_factory=dict)
     #: The rekordbox playlist it mirrors, by node id, or ``""`` before one is

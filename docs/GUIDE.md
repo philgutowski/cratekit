@@ -4520,14 +4520,18 @@ does not hold the batch: it is filed, and its playlist kept and named after.
   on Tidal since refuses as stale.
 - `--rematch` asks the provider again about rows the mirror remembers as
   unmatched.
-- A track the mirror added whose landing Tidal did not confirm is still the
+- A track the mirror added whose landing Tidal did not confirm, or whose folder
+  stopped on an error before the mirror finished it (R-2992), is still the
   mirror's own (R-2986). While rekordbox still files it there, the next organize
   agrees it when the playlist lists it and asks for it again when it does not, so a
   track you take off in between is put back once; once rekordbox does not, it is
   taken off, and one you put back after that is your edit. Until then it is never
   read as one you added, so nothing is filed or retagged for it, unless Tidal dates it more than an hour after the mirror asked: then you put it
   there, and it is taken as your edit. One you put there yourself within that hour,
-  where the mirror's own add never landed, cannot be told from the mirror's.
+  where the mirror's own add never landed, or where you had moved that add away and
+  put it back, cannot be told from the mirror's. This covers what the mirror adds: if
+  it stopped after taking a track off another playlist of the same folder, the next
+  organize can still read that removal as yours, so read its `mirror-edits` lines.
 - A track Tidal refused to add to a mirrored playlist is checked once each
   organize, one read per track on the plan's request line. When Tidal no
   longer has it or will not play it, its row is matched again by its ISRC:
