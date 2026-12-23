@@ -100,6 +100,7 @@ KEBAB_LITERALS = {
         'sync-pair-withdrawn',
         'sync-pair-withheld',
         'sync-pair-written',
+        'taken-off',  # 2026-12-23, R-2996.
         'unavailable-transient',
         'window-lags',
     ],

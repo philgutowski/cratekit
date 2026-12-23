@@ -55,6 +55,8 @@ PROTOCOL_METHODS = frozenset(
         # R-836. A read that names a playlist's tracks, and the one removal.
         "track_names",
         "remove_tracks",
+        # R-2996. Reads nothing: what the last removal took off though it raised.
+        "taken_off",
         # U201. The same read with each track's added time and the declared count.
         "playlist_listing",
         # U123. The one playlist removal, of a dated playlist heard.
@@ -393,6 +395,10 @@ class FakeAccount:
         members[:] = [one for one in members if one not in asked]
         self.taken.append((playlist_id, tuple(remote_ids)))
         return tuple(one for one in remote_ids if one not in members)
+
+    def taken_off(self, playlist_id: str) -> tuple[str, ...]:
+        """R-2996. Nothing: a removal here is one write, which lands whole or not at all."""
+        return ()
 
     def order_tracks(
         self,
