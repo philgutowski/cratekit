@@ -1250,9 +1250,11 @@ closes the library beside it changes nothing, and one that writes it, even
 where the write is still in the database's log, ends the rehearsal
 `rehearsal-library-moved`, saying the live database moved while the rehearsal ran and
 to plan again. A rehearsal that lists the library state reads the phones'
-answers the same way (R-2961): a phone's request beside it changes nothing, and
-an answer that arrives while it runs ends it with the same refusal, saying the
-phones' answers store moved. Any other library state file that changed is still
+answers store the same way (R-2961): a phone's request that only reads changes
+nothing, and one that writes it, an answer, a deal or a pairing, ends the
+rehearsal with the same refusal, saying the phones' answers store moved, with
+the backup acknowledgment the swipe service writes after an answer when
+`swipe.auto_apply` is on. Any other library state file that changed is still
 refused as a defect to report. An adopt whose copy is
 short of an analysis folder the library holds is refused
 `rehearsal-copy-incomplete` rather than planned differently. The live gate
