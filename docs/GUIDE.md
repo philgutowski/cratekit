@@ -4492,6 +4492,12 @@ does not hold the batch: it is filed, and its playlist kept and named after.
   on Tidal since refuses as stale.
 - `--rematch` asks the provider again about rows the mirror remembers as
   unmatched.
+- A track the mirror added whose landing Tidal did not confirm is still the
+  mirror's own (R-2986). The next organize agrees it when the playlist lists it,
+  and asks for it again when it does not, so a track you take off in between is put
+  back once. It is never read as one you added, so nothing is filed or retagged for
+  it, unless Tidal dates it more than an hour after the mirror asked: then you put it
+  there, and it is taken as your edit.
 - A track Tidal refused to add to a mirrored playlist is checked once each
   organize, one read per track on the plan's request line. When Tidal no
   longer has it or will not play it, its row is matched again by its ISRC:
