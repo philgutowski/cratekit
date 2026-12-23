@@ -1875,6 +1875,10 @@ dated playlist or year refuses every time, a debris copy is left, and the mirror
 person took a track off, each of which went through before. Still nothing is lost, and still unmeasured
 on Tidal.
 
+**Amended 2026-12-23, #1823.** Not only a first item. Driven at the review of R-3007 on the same stand in: a
+whole list over a hundred long with a video at its twentieth place is called stale where it is doubted, since
+the second hundred is asked by the list's own places. One short of its count is read on whatever its videos.
+
 **Closes when:** a playlist declaring a video is not asked, or is refused as the removal refuses it.
 Ledger only.
 
