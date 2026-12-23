@@ -30,6 +30,13 @@ a step as a music file is, and WHAT ITS SNAPSHOT HELD AT THE FIRST STEP, the
 next thing after it was taken, is kept as one digest, so a file added to it or
 altered in it since is nobody's.
 
+A LATER PASS THAT FINISHES A STOPPED REMOVAL'S FILES ADDS TO A RECORD THE LIBRARY
+HELD ALREADY (R-3015), so each step also keeps that record's size and time as it
+stood before the step was written into it, and the time the record was then given.
+A record cannot name its own size, so that time, set on it once written, is what
+says nothing has written it since (:func:`since`). The tombstones are noted with
+the file they are written for.
+
 A NOTE IS EVIDENCE AND NEVER A GATE: one that cannot be written is logged and
 the write goes on, and a rehearsal beside it reads the folder as it always did.
 """
@@ -41,9 +48,11 @@ import hashlib
 import json
 import logging
 import os
+import time
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import AbstractContextManager, contextmanager, nullcontext, suppress
 from datetime import datetime, timedelta, timezone
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
@@ -72,6 +81,10 @@ CAPTURE_KEY = "swipe_capture"
 #: ``core.session.PRUNED_KEY`` spells it, so this package names no more of the core.
 PRUNED_KEY = "pruned_captures"
 
+#: Two seconds in nanoseconds, the coarsest a volume keeps a file's time (FAT's), so the
+#: time a record is given reads back as it was given on any.
+_TICK = 2_000_000_000
+
 #: A file's size, time and inode; empty where it could not be read, which no
 #: listing holds.
 Stamp = tuple[int, ...]
@@ -89,7 +102,7 @@ def _stamp(path: Path | str) -> Stamp | None:
         found = os.lstat(path)
     except FileNotFoundError:
         return None
-    except OSError:
+    except (OSError, ValueError):  # the second for a path holding a null, which no file has
         return ()
     return (found.st_size, found.st_mtime_ns, found.st_ino)
 
@@ -107,6 +120,16 @@ def held_in(folder: Path | str) -> str:
     except OSError:
         return ""
     return hashlib.sha256(os.fsencode("\0\0".join(sorted(found)))).hexdigest() if found else ""
+
+
+def _written(cfg: config.Config, record: session.SessionRecord, steps: Iterable[dict[str, Any]]) -> None:
+    """Write ``steps`` into ``record``, each with the record as it stood and the time it is given."""
+    path = config.state_path("session_log", cfg) / f"{rehearsal.slug(record.session_id)}.json"
+    stood, given = _stamp(path), time.time_ns() // _TICK * _TICK
+    record.detail.setdefault(KEY, []).extend(
+        {**step, "record": list((stood or ())[:2]), "given": given} for step in steps
+    )
+    os.utime(session.write_record(record, cfg), ns=(given, given))
 
 
 @contextmanager
@@ -139,10 +162,9 @@ def noted(
                 if record is None:
                     _journalled(cfg, steps)
                 else:
-                    record.detail.setdefault(KEY, []).extend(steps)
-                    session.write_record(record, cfg)
+                    _written(cfg, record, steps)
             except Exception:  # noqa: BLE001 - evidence for a rehearsal, never the write's own error
-                logger.warning("the step on %s could not be noted", paths[0], exc_info=True)
+                logger.warning("the step on %s could not be noted", steps[0]["path"], exc_info=True)
 
 
 def noting(cfg: config.Config, record: session.SessionRecord | None = None) -> Noting:
@@ -213,7 +235,8 @@ def journal(cfg: config.Config) -> tuple[Step, ...] | None:
 def leaving(
     cfg: config.Config, sessions: Mapping[str, str]
 ) -> Callable[[str, str], AbstractContextManager[None]]:
-    """What notes each removed row's file leaving, given the row and the file.
+    """What notes each removed row's file leaving, given the row and the file, and the tombstone
+    written for it.
 
     ``sessions`` is each row's removal, by its session: the caller's own, or the
     stopped one's whose files it finishes. A record that cannot be read again
@@ -230,7 +253,9 @@ def leaving(
 
     def note(content_id: str, path: str) -> AbstractContextManager[None]:
         record = record_of(sessions.get(content_id, ""))
-        return nullcontext() if record is None else noted(cfg, record, path)
+        if record is None:
+            return nullcontext()
+        return noted(cfg, record, path, config.state_path("tombstones", cfg))
 
     return note
 
@@ -241,17 +266,38 @@ def _step(one: Mapping[str, Any]) -> Step:
     return locations.norm_for_compare(str(one["path"])), before, after
 
 
+def _followed(steps: Iterable[Mapping[str, Any]]) -> dict[str, dict[Stamp | None, Stamp | None]]:
+    found: dict[str, dict[Stamp | None, Stamp | None]] = {}
+    for path, before, after in map(_step, steps):
+        found.setdefault(path, {})[before] = after
+    return found
+
+
 def taken(records: Iterable[session.SessionRecord]) -> dict[str, dict[Stamp | None, Stamp | None]]:
     """Each file the records note a step on: what it was to what it became."""
-    found: dict[str, dict[Stamp | None, Stamp | None]] = {}
-    for record in records:
-        for one in record.detail.get(KEY) or ():
-            path, before, after = _step(one)
-            found.setdefault(path, {})[before] = after
-    return found
+    return _followed(one for record in records for one in record.detail.get(KEY) or ())
+
+
+def since(
+    record: session.SessionRecord, was: Stamp, now: Stamp
+) -> dict[str, dict[Stamp | None, Stamp | None]]:
+    """What the record notes since its file stood as ``was``, a size and a time, where it is now ``now``.
+
+    NOTHING UNLESS THE STEPS ACCOUNT FOR EVERY WRITE OF IT (R-3015): one kept it as it
+    was, each after found it with the time the one before gave it, and it holds now the
+    time the last gave it. So one written by anything else, before, between or after,
+    vouches for nothing, and neither does one whose steps an older build noted.
+    """
+    steps = record.detail.get(KEY) or ()
+    first = next((at for at, one in enumerate(steps) if tuple(one.get("record") or ()) == was), None)
+    if first is None:
+        return {}
+    writes = list(dict.fromkeys((tuple(one["record"]), one["given"]) for one in steps[first:]))
+    unbroken = all(stood[1] == given for (_, given), (stood, _) in pairwise(writes))
+    return _followed(steps[first:]) if unbroken and writes[-1][1] == now[1] else {}
 
 
 __all__ = [
     "CAPTURE_KEY", "KEPT_FOR", "KEY", "PRUNED_KEY", "STATE_KEY", "Noting", "Stamp", "Step", "brought",
-    "held_in", "journal", "leaving", "noted", "noting", "taken",
+    "held_in", "journal", "leaving", "noted", "noting", "since", "taken",
 ]

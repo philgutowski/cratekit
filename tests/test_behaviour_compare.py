@@ -1576,6 +1576,24 @@ def test_two_files_a_note_reads_in_one_tick_are_counted_apart(tmp_path):
     assert read((settled + 9, settled + 9)) == read((settled + 9, settled + 70)) == [1, 2]
 
 
+def test_a_session_records_size_is_left_out_and_then_read(tmp_path):
+    """It names the process that wrote it, whose id is no length two captures share."""
+    from cratekit.core import state_files
+    from cratekit.intake import file_steps
+
+    assert Path(state_files.state_file("session_log").relative).name == "sessions"
+    record = tmp_path / "sessions" / "made-up.json"
+    record.parent.mkdir()
+    with pytest.MonkeyPatch.context() as patch:
+        for held in (b"1", b"22"):
+            record.write_bytes(held)
+            unpin = behaviour.pin(patch)
+            assert file_steps._stamp(record)[0] == 0
+            unpin()
+            patch.undo()
+            assert file_steps._stamp(record)[0] == len(held)
+
+
 def test_a_snapshots_digest_leaves_its_times_out_and_then_reads_them(tmp_path):
     from cratekit.intake import file_steps
 
