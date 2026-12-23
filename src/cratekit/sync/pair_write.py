@@ -29,6 +29,7 @@ from cratekit.sync.pair_model import (
     STEP_ORDERING,
     STEP_QUEUED,
     STEP_REKORDBOX,
+    STEP_TAKEN_OFF,
     STEPS_UNWRITTEN,
     PairPlan,
 )
@@ -575,8 +576,8 @@ def apply_pair(
             )
         except Exception:
             if done.pending:
-                # R-2982. The add's read back failed: the pair keeps what one left
-                # pending does, and the run stops on that failure.
+                # R-2982, R-2996. Part of the write landed before this failure: the
+                # pair keeps what one left pending does, and the run stops on it.
                 _leave_pending(cfg, one, done, rekordbox_after)
             raise
         finally:
@@ -694,13 +695,33 @@ def _write_account(
         else None
     )
     asked = False
-    unread: Exception | None = None
+    stopped: Exception | None = None
+    # R-2996. WHAT AN EARLIER COMMAND OF THIS RUN TOOK OFF is not asked for again.
+    gone = set(steps.get(STEP_TAKEN_OFF, ()))
+    off = tuple(track for track in one.account_removes if track in gone)
+    wanted = tuple(track for track in one.account_removes if track not in gone)
     if held is not None and held.isdisjoint(one.account_removes):
         removed = one.account_removes
         done.account_removed = len(removed)
     elif one.account_removes:
-        asked = True
-        removed = tuple(remote.remove_tracks(playlist_id, one.account_removes))
+        if wanted:
+            asked = True
+            try:
+                removed = tuple(remote.remove_tracks(playlist_id, wanted))
+            except Exception:
+                removed = (*off, *remote.taken_off(playlist_id))
+                if removed:
+                    # R-2996. AN EARLIER REQUEST LANDED. Not one of the rest is said to
+                    # be there, or a list from between two requests would read as the
+                    # playlist as this write left it.
+                    done.pending, done.name = True, one.name
+                    done.account_removed = len(removed)
+                    done.left = pair_merge.appended(
+                        one.account_before or one.account_now, one.account_removes, ()
+                    )
+                    steps.mark(STEP_TAKEN_OFF, list(removed))
+                raise
+        removed = (*off, *removed)
         done.account_removed = len(removed)
     if held is not None and held.issuperset(one.account_adds):
         added = one.account_adds
@@ -709,13 +730,18 @@ def _write_account(
         asked = True
         came: list[adds.Added] = []
         try:
+            if removed:
+                steps.mark(STEP_TAKEN_OFF, list(removed))
             adds.add(remote, playlist_id, one.account_adds, came.append)
         except Exception as exc:
-            if not came:
+            if not came and not removed:
                 raise
-            # R-2982. THE READ BACK FAILED, raised below once what is known is kept.
-            unread = exc
-        added, done.unconfirmed = came[0].landed, came[0].unconfirmed
+            # R-2982, R-2996. THE READ BACK FAILED, or a request after one that landed,
+            # raised below once what is known is kept.
+            stopped = exc
+        # With no answer at all, not one of these is known.
+        what = came[0] if came else adds.Added(unconfirmed=tuple(one.account_adds))
+        added, done.unconfirmed = what.landed, what.unconfirmed
         done.account_added = len(set(added))
     start = pair_merge.appended(one.account_before or one.account_now, removed, added)
 
@@ -746,9 +772,9 @@ def _write_account(
             # The run's steps unreadable or gone, the carried record still says the moves went.
             moving = steps.carried(STEP_MOVING)
         if isinstance(moving, Mapping):
-            if unread is not None:
+            if stopped is not None:
                 # Those moves' own record says what this playlist holds.
-                raise unread
+                raise stopped
             # U231. AN EARLIER COMMAND BEGAN SENDING THESE MOVES, how many landed
             # unknown, and sent again a move lands on whatever stands at its position.
             # So none is sent; the order is read after the other pairs.
@@ -776,8 +802,8 @@ def _write_account(
         done.order_held = bool(one.account_order)
         if one.account_order and steps.steps is not None:
             begin_order(None)
-        if unread is not None:
-            raise unread
+        if stopped is not None:
+            raise stopped
         return None
     if one.account_order:
         if steps.steps is None:
@@ -906,7 +932,12 @@ def _write_account(
     elif account_listed is not None and not (one.account_removes or one.account_adds):
         account_after = tuple(account_listed)
     else:
-        account_after = tuple(remote.playlist_tracks(playlist_id))
+        # R-2996. A continue may be served the list from before its run's removals, and
+        # what they took off is never recorded as there: a later sync given that same
+        # old list would find it as recorded, and put its row back in rekordbox.
+        account_after = tuple(
+            track for track in remote.playlist_tracks(playlist_id) if track not in gone
+        )
     return account_after
 
 
