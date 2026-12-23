@@ -22,7 +22,7 @@ was held before R-2943 where the walk happened to join a tail, 17 of 2,500, whil
 measured live, two hours apart, never together.
 
 **Closes when:** a listing that does not match what the pair's last write left is
-asked for again however long ago that was, or the version tag is read live and told
+asked for again however long ago that was, as R-2964 waits on, or the version tag is read live and told
 to show the moment. A shorter answer for every refused proof was tried and holds 44
 of 2,500 right reads with a withheld track. Ledger only: a playlist served stale
 that long after a write was not seen.

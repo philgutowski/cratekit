@@ -9,7 +9,7 @@ start from before a change is caught wherever it differs but at the first place.
 When the window and the unpaged read both serve the old first track, and every
 other place stands as it did, no later offset shows it. Beside a right count and
 new tracks past the first page, the listing reads as whole. It is the front track of
-R-2940 without a withheld one beside it.
+R-2940 without a withheld one beside it, and of R-2964 past the first page.
 
 **Measured cost.** Driven on the stand in: 150 tracks, the first replaced and one
 put on the end, 151 declared, both reads from offset 0 stale. The listing is the old
