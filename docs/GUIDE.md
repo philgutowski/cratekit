@@ -1706,7 +1706,8 @@ crate match run /path/to/tracklist.txt
   playlists and the account mirror, its INBOX batches included, leave that
   playlist out, each naming the command to run again a few minutes later.
   Tracks Tidal truly withholds are said as before. The old list can also be as
-  long as the count, after a change that added as many as it took off: `label
+  long as the count, after a change that added as many as it took off, or short of it
+  only by a withheld track at the playlist's end, and is asked about the same way: `label
   prune` and `export prune` ask once more before they call a track already off,
   and every verb taking tracks off a playlist asks once more before it takes
   any, refusing with nothing more taken off that playlist or recorded for it: what

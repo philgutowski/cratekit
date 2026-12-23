@@ -1,0 +1,85 @@
+name = "r3007"
+pass_kind = "full"
+
+[[rows]]
+id = "L1_joined_not_compared_on_the_way"
+description = "short_start_is_stale: an answer that differs is told only by the whole length"
+file = "src/cratekit/acquire/listing.py"
+surface = "user"
+tests = ["tests/test_old_list_withheld_tail.py", "tests/test_old_list_vouchers.py"]
+old = '''    return beyond not in (rest, held)'''
+new = '''    return False'''
+
+[[rows]]
+id = "L2_first_place_never_withheld"
+description = "short_start_is_stale: a right list whose first place is the withheld one is called stale"
+file = "src/cratekit/acquire/listing.py"
+surface = "user"
+tests = ["tests/test_old_list_withheld_tail.py", "tests/test_old_list_vouchers.py"]
+old = '''    held, rest = list(listed), list(listed[1:])'''
+new = '''    held, rest = list(listed[1:]), list(listed[1:])'''
+
+[[rows]]
+id = "L3_first_hundred_alone"
+description = "short_start_is_stale: only the first hundred places are read"
+file = "src/cratekit/acquire/listing.py"
+surface = "user"
+tests = ["tests/test_old_list_withheld_tail.py", "tests/test_old_list_vouchers.py"]
+old = '''    for start in every_page(playlist.num_tracks):'''
+new = '''    for start in every_page(2):'''
+
+[[rows]]
+id = "L4_pages_by_the_list_not_the_count"
+description = "short_start_is_stale: the places are counted off the short list, so the last can be missed"
+file = "src/cratekit/acquire/listing.py"
+surface = "user"
+tests = ["tests/test_old_list_withheld_tail.py", "tests/test_old_list_vouchers.py"]
+old = '''    for start in every_page(playlist.num_tracks):'''
+new = '''    for start in every_page(len(held)):'''
+
+[[rows]]
+id = "C1_label_reader_short_not_asked"
+description = "_listed: a doubted list short of its count is not asked past its start"
+file = "src/cratekit/label/cli.py"
+surface = "user"
+tests = ["tests/test_old_list_withheld_tail.py", "tests/test_old_list_vouchers.py", "tests/test_sync_pair_stale_read.py"]
+old = '''old = differs is not None and listing.short_start_is_stale(playlist, ids)'''
+new = '''old = False'''
+
+[[rows]]
+id = "C2_label_reader_asks_undoubted"
+description = "_listed: a short list nobody doubts is asked past its start too"
+file = "src/cratekit/label/cli.py"
+surface = "user"
+tests = ["tests/test_old_list_withheld_tail.py", "tests/test_old_list_vouchers.py", "tests/test_sync_pair_stale_read.py"]
+old = '''old = differs is not None and listing.short_start_is_stale(playlist, ids)'''
+new = '''old = listing.short_start_is_stale(playlist, ids)'''
+
+[[rows]]
+id = "C3_label_reader_asks_a_stale_list_again"
+description = "_listed: a list already told stale is asked about again"
+file = "src/cratekit/label/cli.py"
+surface = "user"
+tests = ["tests/test_old_list_withheld_tail.py", "tests/test_old_list_vouchers.py", "tests/test_sync_pair_stale_read.py"]
+old = '''window not in (listing.WINDOW_LAGS, listing.WINDOW_STALE)'''
+new = '''window != listing.WINDOW_LAGS'''
+
+[[rows]]
+id = "A1_account_reader_short_not_asked"
+description = "playlist_listing: a doubted list short of its count is not asked past its start"
+file = "src/cratekit/modules/outbound/tidal_reads.py"
+surface = "user"
+tests = ["tests/test_old_list_withheld_tail.py", "tests/test_old_list_readers.py"]
+old = '''            stale = doubted and self._start_is_stale(playlist_id, playlist, ids, short=short)'''
+new = '''            stale = doubted and not short and self._start_is_stale(playlist_id, playlist, ids, short=short)'''
+
+[[rows]]
+id = "A2_account_reader_short_read_as_whole"
+description = "_start_is_stale: a short list is held to the answer a whole one is"
+file = "src/cratekit/modules/outbound/tidal_reads.py"
+surface = "user"
+tests = ["tests/test_old_list_withheld_tail.py", "tests/test_old_list_readers.py"]
+old = '''        if short:
+            return self._read(doing'''
+new = '''        if False:
+            return self._read(doing'''

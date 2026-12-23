@@ -361,6 +361,20 @@ def test_a_named_pair_served_its_old_list_as_long_as_the_count_refuses(world, mo
     assert cause["detail"] == {"account_id": account_id, "problem": "read-stale", "listed": 3}
 
 
+def test_an_old_list_short_by_its_withheld_last_track_plans_nothing(world, monkeypatch):
+    """R-3007. Nothing is served past its end, as past a right list ending there."""
+    rekordbox, account_id, old = _swapped(world)
+    now = {account_id: old}
+    _served_from_before(world, monkeypatch, now)
+    monkeypatch.setattr(LivePlaylist, "num_tracks", property(lambda self: 4))
+    said = _said(exited(sync()), pair_cli.LEFT_OUT)
+    assert "declares 4 track(s) and served 3, and a" in said and f"crate sync pair {account_id}" in said
+    assert world.held(rekordbox) == ["1", "3", "4"]
+    now.clear()
+    exited(sync())
+    assert world.held(rekordbox) == ["1", "3", "4"]
+
+
 @pytest.mark.parametrize(
     ("hours", "more"), [(1, [(100, 1)]), (5.9, [(100, 1)]), (6.1, [])], ids=["hour", "under", "old"]
 )

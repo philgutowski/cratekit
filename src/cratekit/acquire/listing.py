@@ -910,6 +910,34 @@ def every_page(count: int) -> range:
     return range(1, max(count, 2), PAGE_SIZES["playlist_tracks"])
 
 
+def short_start_is_stale(playlist: Any, listed: Sequence[str], **retry: Any) -> bool:
+    """Whether a listing SHORT of its count was served from before a change (R-3007).
+
+    :func:`read_is_stale` asks where a page ended, and a withheld track last on the
+    playlist leaves that place empty in an old list and a right one alike. This is
+    :func:`start_is_stale` for such a list, asked by a caller with a reason to doubt it.
+
+    A WITHHELD TRACK KEEPS ITS PLACE AND IS IN NO ANSWER, so no single answer says
+    which of the listing's tracks it should begin on. The playlist is read from its
+    second place to its end, one request each hundred places, and the answers joined
+    are the listing without its first track, or the whole of it where the first place
+    is the withheld one, whatever places the others hold.
+
+    A track put first in place of a withheld one reads the same, as a swap of the
+    first track alone does (R-2988). A yes or no, never the tracks, as
+    :func:`read_is_stale`.
+    """
+    ask, size = _paged_caller(playlist, "tracks"), PAGE_SIZES["playlist_tracks"]
+    held, rest = list(listed), list(listed[1:])
+    beyond: list[str] = []
+    for start in every_page(playlist.num_tracks):
+        page = fetch_with_retry(ask, limit=size, offset=start, **retry) or []
+        beyond.extend(row_id(row) for row in page)
+        if beyond not in (rest[: len(beyond)], held[: len(beyond)]):
+            return True
+    return beyond not in (rest, held)
+
+
 def lacking(expected: Collection[str]) -> Callable[[Sequence[str]], range | None]:
     """The doubt of a caller about to call ``expected`` tracks off where a listing lacks one (R-2998).
 

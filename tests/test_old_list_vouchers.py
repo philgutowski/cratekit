@@ -130,12 +130,12 @@ def test_an_old_list_over_a_hundred_long_is_told_wherever_it_differs(dropped):
     assert right.asked[3:] == [0, 100, 200, 1, 101, 201]
 
 
-def test_a_list_short_of_its_count_is_judged_as_before_where_it_is_doubted():
+def test_a_right_list_short_of_its_count_is_asked_past_its_end_and_its_start():
     served = OldList(_tracks("A", "B"))
     served.num_tracks = 3
     readable = _read(served, listing.lacking(["tid-C"]))
     assert readable.short is not None and readable.short.withheld == 1
-    assert served.asked == [0, 2], "past its end alone"
+    assert served.asked == [0, 2, 1]
 
 
 def test_an_empty_playlist_that_lacks_a_track_is_asked_once():

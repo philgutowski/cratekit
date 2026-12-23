@@ -2295,6 +2295,8 @@ current one, as R-2975 says. Ledger only: a wait on one pair, said, and nothing 
 
 ## R-3007. An old list one short of its count because the playlist's last track is withheld is not asked about, so it still retires a playlist, vouches for a debris copy and proves a set
 
+**Closed 2026-12-23, #1823.** A doubted list short of its count is read on from its second place to the playlist's end, and the answers joined must be the list without its first track, or the whole of it where the first place is the withheld one (`short_start_is_stale` in `src/cratekit/acquire/listing.py`, `docs/restart/r3007.md`). A track put first in place of a withheld one still reads the same, as a swap of the first track alone does (R-2988).
+
 **Found:** at the review of R-2998, #1817, 2026-12-23.
 
 **The mechanism.** Every reader that doubts a list asks past its start only where the list is not short
