@@ -11,6 +11,7 @@ import dataclasses
 import json
 import shlex
 import shutil
+import unicodedata
 from pathlib import Path
 
 import pytest
@@ -761,11 +762,22 @@ def test_a_row_whose_new_genre_the_library_has_no_entry_for_is_not_promised(ackn
     assert {_genre_of(cfg, one) for one in FOLLOWS} == {""}
 
 
-def test_one_file_named_in_two_unicode_forms_is_one_file(tmp_path):
-    """A link stands for the second name a Mac's disk answers to."""
+@pytest.mark.parametrize("folds", [False, True], ids=["this-disk", "a-disk-that-answers-to-both"])
+def test_one_file_named_in_two_unicode_forms_is_one_file(tmp_path, monkeypatch, folds):
+    """A Mac's disk answers to both spellings of one name, so nothing is linked there. A Linux
+    disk keeps them apart, so a hard link stands for the second name. The second case answers
+    as a Mac's disk does on any machine, and links nothing."""
     composed, decomposed = tmp_path / "caf\u00e9.flac", tmp_path / "cafe\u0301.flac"
     composed.write_bytes(b"x")
-    decomposed.hardlink_to(composed)
+    if folds:
+        stat = Path.stat
+        monkeypatch.setattr(Path, "stat", lambda path, **kwargs: stat(
+            path.with_name(unicodedata.normalize("NFC", path.name)), **kwargs))
+    if not decomposed.exists():
+        decomposed.hardlink_to(composed)
+    assert decomposed.exists()
+    if folds:
+        assert len(list(tmp_path.iterdir())) == 1
     assert tag_campaign._identity(composed) == tag_campaign._identity(decomposed)
     gone = tmp_path / "gone.flac"
     assert tag_campaign._identity(gone) == str(gone)
