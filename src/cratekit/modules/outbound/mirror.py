@@ -723,6 +723,15 @@ def _reused(
     )
 
 
+def served_stale(listing: PlaylistListing) -> str:
+    """Why a mirrored playlist whose listing is from before a recent change is left (R-2939)."""
+    return (
+        f"served stale: it declares {listing.declared} track(s) and served {listing.listed}, and "
+        f"a read from further on does not agree with them, so they are from before a recent "
+        f"change and it is left as it is; wait a few minutes, then run crate organize again"
+    )
+
+
 def departed(folder: Folder, recorded: ledger.MirrorFolder | None) -> tuple[tuple[str, Any], ...]:
     """Each recorded playlist whose batch left a retiring folder, ``(title, record)`` (U150)."""
     if recorded is None or not folder.retire:
@@ -767,6 +776,9 @@ def left_behind(
             return ""
         why = f"it could not be read, so whether it holds an edit is not known ({exc.cause.message})"
     else:
+        if listing.stale:
+            # R-2939. The tracks put on since are not in it, so it proves no edit absent.
+            return f"{name} ({entry.remote_id}): {served_stale(listing)}"
         why = untaken(entry, listing)
     if not why:
         return ""
@@ -854,13 +866,9 @@ def plan(
             if listing.stale:
                 # R-2939. Written from it, a track already there is added again
                 # and one put on since is never seen.
-                why = (
-                    f"served stale: it declares {listing.declared} track(s) and served "
-                    f"{listing.listed}, and a read from further on does not agree with them, so "
-                    f"they are from before a recent change and it is left as it is; wait a few "
-                    f"minutes, then run crate organize again"
+                steps.append(
+                    PlaylistPlan(source.name, UNREADABLE, mine.remote_id, why=served_stale(listing))
                 )
-                steps.append(PlaylistPlan(source.name, UNREADABLE, mine.remote_id, why=why))
                 continue
             hold = holds.get(source.name, Hold())
             steps.append(_reused(source, mine, listing, placed, hold, matcher))

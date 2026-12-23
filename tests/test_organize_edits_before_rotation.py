@@ -495,3 +495,13 @@ def test_the_refusal_of_a_waiting_step_names_both(world):
     found = held_back(second)
     assert isinstance(found, CratekitError)
     assert "'B' was planned to run after 'A', which did not land" in found.cause.message
+
+
+def test_a_playlist_whose_batch_left_is_not_removed_on_a_stale_listing():
+    """R-2939. What it lacks reads as withheld there, so a track put on since would go with it."""
+    entry = _entry(frozenset({"r1", "r2"}))
+    listing = PlaylistListing(names={"r1": ("Probe", "One")}, listed=1, declared=2)
+    assert mirror.left_behind("two", "INBOX", entry, lambda _one: listing) == ""
+    line = mirror.left_behind("two", "INBOX", entry, lambda _one: replace(listing, stale=True))
+    assert "declares 2 track(s) and served 1" in line and "run crate organize again" in line
+    assert "delete this playlist" not in line
