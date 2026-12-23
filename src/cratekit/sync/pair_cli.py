@@ -504,10 +504,13 @@ def _unordered(
     *,
     run_id: str,
     argv: Sequence[str] | None,
+    unconfirmed: Sequence[Done] = (),
 ) -> Any:
     """The stop a write ends in when a pair's account order did not finish (U220).
 
     Built on the first refusal's own cause, so its reason and remedy stand.
+    ``unconfirmed`` (R-2941) are the pairs left pending beside them, named here
+    since a stop carries no warning.
     """
     import dataclasses
 
@@ -516,17 +519,16 @@ def _unordered(
     named = "; ".join(
         f"{one.name or one.account_id} ({one.order_refused.message})" for one in unordered
     )
-    unknown = sum(len(one.unconfirmed) for one in unordered)
     said = (
         f"the account order of {len(unordered)} pair(s) did not finish, so their "
-        + (
-            f"tracks are not yet in rekordbox's order, and whether {unknown} of them were "
-            f"added on the account is not known"
-            if unknown
-            else "tracks are all on the account and not yet in rekordbox's order"
-        )
-        + f": {named}"
+        f"tracks are all on the account and not yet in rekordbox's order: {named}"
     )
+    if unconfirmed:
+        said += (
+            f"; and whether an added track landed is not known for {len(unconfirmed)} "
+            f"more pair(s), left pending until the provider serves the playlist as it "
+            f"stands: " + "; ".join(one.name or one.account_id for one in unconfirmed)
+        )
     detail: dict[str, Any] = {
         **dict(first.detail or {}),
         "unordered": [
@@ -982,8 +984,7 @@ def sync_pair(ctx) -> Envelope:
     # PROVEN ONLY BY A REKORDBOX WRITE THAT READ BACK (U1094, U1095).
     if on_rekordbox and any(d.rekordbox is not None for d in done):
         rehearsal_verbs.prove(verb, run_id, found, needed)
-    # An order sent was planned from a whole reading, which settled the add before it.
-    unconfirmed = [one for one in done if one.pending and one.unconfirmed and not one.account_ordered]
+    unconfirmed = [one for one in done if one.pending and one.unconfirmed]
     if unconfirmed:
         warnings.append(
             {
@@ -999,7 +1000,7 @@ def sync_pair(ctx) -> Envelope:
                 ),
             }
         )
-    pending = [one for one in done if one.pending and one not in unconfirmed]
+    pending = [one for one in done if one.pending and not one.unconfirmed]
     if pending:
         warnings.append(
             {
@@ -1019,7 +1020,10 @@ def sync_pair(ctx) -> Envelope:
         # U220. EVERY OTHER PAIR WAS WRITTEN; the run stops held, so a continue
         # orders the rest.
         raise CratekitError(
-            _unordered(unordered, planned, steps, run_id=run_id, argv=ctx.run.argv)
+            _unordered(
+                unordered, planned, steps, run_id=run_id, argv=ctx.run.argv,
+                unconfirmed=unconfirmed,
+            )
         )
     # U1133. A TWIN THAT LOST ITS ACCOUNT PLAYLIST IS RELEASED, NOT ONLY FORGOTTEN:
     # one in its home is an ordinary playlist to discovery, which would put it

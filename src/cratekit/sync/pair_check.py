@@ -825,8 +825,8 @@ def _as_planned(one: PairPlan, steps: PairSteps, held: Any) -> Any:
 
     if steps.has(STEP_ACCOUNT):
         written = steps.get(STEP_ACCOUNT)
-    elif held is not None and held.synced:
-        written = held.synced
+    elif held is not None and (held.left_at or held.synced):
+        written = held.left_at or held.synced
     else:
         return None
     if not pair_held.lately(pair_read.moment(written)):

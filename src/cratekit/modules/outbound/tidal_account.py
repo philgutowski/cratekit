@@ -273,6 +273,9 @@ class TidalAccount(Reads):
         self._left: dict[str, list[str]] = {}
         #: R-2941. What the last add to each playlist left unconfirmed (:meth:`unconfirmed`).
         self._unconfirmed: dict[str, tuple[str, ...]] = {}
+        #: R-2941. What was taken off each playlist since the last add there, which a
+        #: read back after the next add holds only when it is from before both.
+        self._off: dict[str, set[str]] = {}
         self._reasons: dict[str, str] = {}
         #: U208. The identities whose last match took one of a tie.
         self._ties: set[str] = set()
@@ -568,6 +571,7 @@ class TidalAccount(Reads):
         stale the rest are :meth:`unconfirmed`, not refused (R-2941).
         """
         self._unconfirmed.pop(playlist_id, None)
+        off = self._off.pop(playlist_id, set())
         wanted = [str(one) for one in dict.fromkeys(remote_ids) if str(one)]
         members = self._membership(playlist_id)
         held = set(members)
@@ -599,7 +603,7 @@ class TidalAccount(Reads):
                 members.extend(one for one in chunk if one in named)
                 said.update(one for one in chunk if one in named)
             if len(said) < len(lacking):
-                members = self._added_read_back(playlist_id, members, lacking, said)
+                members = self._added_read_back(playlist_id, members, lacking, said, off)
             held = set(members)
             # R-2941. A write not known whole proves nothing to an order.
             if base is not None and playlist_id not in self._unconfirmed:
@@ -607,16 +611,20 @@ class TidalAccount(Reads):
         return tuple(one for one in wanted if one in held)
 
     def _added_read_back(
-        self, playlist_id: str, members: list[str], lacking: list[str], said: set[str]
+        self, playlist_id: str, members: list[str], lacking: list[str], said: set[str],
+        off: set[str],
     ) -> list[str]:
         """The playlist after an add the answers named only ``said`` of ``lacking`` in (R-2941).
 
         ``members`` is what was known before it with what the answers named. The
         read back stands when it is right. SERVED FROM BEFORE THE ADD IT REFUSES
-        NOTHING: short of its count as :func:`listing.read_is_stale` tells, or
-        lacking a track an answer named, whatever its count. Then ``members``
-        stand, with each asked track it does show, and the rest are unconfirmed.
-        It is not remembered as the playlist, so nothing later is planned from it.
+        NOTHING: short of its count as :func:`listing.read_is_stale` tells, empty
+        under a count that is not, which leaves that nothing to ask past, or,
+        whatever its count, lacking a track an answer named or holding one of
+        ``off``, taken off just before. Then ``members`` stand, with each asked
+        track it does show, and the rest are unconfirmed. It is not remembered as
+        the playlist: this adapter goes on from ``members``, which may lack one of
+        those.
         """
         judged = playlist_id in self._judged
         opened = self._playlist(playlist_id)
@@ -624,7 +632,8 @@ class TidalAccount(Reads):
         pages: list[tuple[int, int]] = []
         shown = [_identifier(track) for track in self._listed(playlist_id, reading, pages)]
         held = set(shown)
-        if said <= held and not self._read(
+        old = not said <= held or bool(held & (off - set(lacking)))
+        if not old and (shown or not getattr(opened, "num_tracks", None)) and not self._read(
             f"read the playlist {playlist_id} past where its listing ended",
             lambda: listing.read_is_stale(reading, shown, pages),
         ):
@@ -1116,7 +1125,9 @@ class TidalAccount(Reads):
             expected = [one for i, one in enumerate(before) if i not in gone]
             playlist, before = self._removal_read_back(identifier, before, expected)
         held = set(self._members.get(identifier, ()))
-        return tuple(one for one in wanted if one not in held)
+        gone_now = tuple(one for one in wanted if one not in held)
+        self._off.setdefault(identifier, set()).update(gone_now)
+        return gone_now
 
     def _removal_read_back(
         self, identifier: str, before: list[str], expected: list[str]

@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import json
+from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
+
 import pytest
 
+from cratekit.core.cause import CratekitError
 from cratekit.modules.outbound import account as account_module
 from cratekit.modules.outbound import pairs
-from cratekit.sync import pair_cli, pair_merge, pair_model, pair_write
-from cratekit.write import playlist_pair
+from cratekit.sync import pair_held, pair_model, pair_write, unavailable
 from tests import outbound_fakes
 from tests._sync_builders import exited, failed
 from tests.test_outbound_unconfirmed_adds import ADAPTED, Answering, AnsweringClient
@@ -19,8 +23,8 @@ from tests.test_rebuild import library as library  # noqa: PLC0414
 from tests.test_sync_pair_discover import LivePlaylist, sync
 from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
 from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
-from tests.test_sync_pair_order import _reordered
-from tests.test_sync_pair_stale_count import WRITES, Real, _Asked, _Recorded, tidal_account
+from tests.test_sync_pair_order import _refusing, _reordered
+from tests.test_sync_pair_stale_count import WRITES, Real, tidal_account
 
 
 class Adapted(Real):
@@ -42,11 +46,27 @@ class Sitting:
         provider.members = world.account.playlists[self.account_id]
         monkeypatch.setattr(LivePlaylist, "num_tracks", property(lambda one: provider.declared))
         monkeypatch.setattr(pair_write, "SETTLE_SECONDS", 0.0)
+        whole = LivePlaylist.tracks
+
+        def tracks(one, limit=None, offset=0):
+            if provider.old is None or offset or one.playlist_id != self.account_id:
+                return whole(one, limit, offset)
+            with monkeypatch.context() as served:
+                served.setitem(world.account.playlists, self.account_id, provider.old)
+                return whole(one, limit, offset)
+
+        monkeypatch.setattr(LivePlaylist, "tracks", tracks)
+        self.another_process()
+
+    def another_process(self) -> None:
+        """An adapter that remembers nothing, as a later command's is."""
         adapter = tidal_account.TidalAccount(
-            AnsweringClient(provider), sleep=lambda seconds: None, cfg=world.cfg
+            AnsweringClient(self.provider), sleep=lambda seconds: None, cfg=self.world.cfg
         )
-        monkeypatch.setattr(
-            account_module, "resolve", outbound_fakes.account_factory(Adapted(world.account, adapter))
+        self.monkeypatch.setattr(
+            account_module,
+            "resolve",
+            outbound_fakes.account_factory(Adapted(self.world.account, adapter)),
         )
 
     def add(self, *rows: str) -> None:
@@ -54,7 +74,9 @@ class Sitting:
 
     def right(self) -> None:
         """The provider has caught up."""
-        self.provider.stale = False
+        self.provider.stale, self.provider.old = False, None
+        self.provider.old_once_added = None
+        self.another_process()
 
     def pair(self) -> pairs.Pair:
         return pairs.PairStore(self.world.cfg).get(self.account_id)
@@ -124,33 +146,84 @@ def test_a_right_read_back_records_the_pair_as_before(sitting):
     assert sitting.base() == ("t1", "t2", "t3")
 
 
-def test_an_order_owed_beside_an_unconfirmed_add_moves_nothing_and_records_nothing(sitting):
+@pytest.mark.parametrize("asked", (("3", "2", "1"), ("1", "3", "2")), ids=("moves", "no-moves"))
+def test_an_order_owed_beside_an_unconfirmed_add_waits_for_the_next_sync(sitting, asked):
+    """The person's order is sent once the account is read whole, over the track that landed."""
     sitting.provider.unsaid = {"t3"}
     sitting.add("3")
-    _reordered(sitting.world, sitting.rekordbox, "3", "2", "1")
-    stopped = failed(sync())
-    assert stopped["cause"]["detail"]["problem"] == "read-stale"
-    assert "whether 1 of them were added on the account is not known" in stopped["cause"]["message"]
-    assert sitting.provider.moves == [] and sitting.base() == ("t1", "t2")
+    _reordered(sitting.world, sitting.rekordbox, *asked)
+    # Every reading after the first has the old count as well, so it agrees with what is remembered.
+    real, opens = AnsweringClient.playlist, []
 
-
-def test_an_order_once_the_provider_catches_up_records_only_what_a_whole_reading_held(sitting):
-    """The track truly refused: the order's own reading says so, and the pair is synced without it."""
-    provider, real = sitting.provider, AnsweringClient.playlist
-    provider.wont = {"t3"}
-    sitting.add("3")
-    _reordered(sitting.world, sitting.rekordbox, "3", "2", "1")
-    opens: list[int] = []
-
-    def caught_up(client, playlist_id):
-        opens.append(1)
-        if provider.before is not None and len(opens) > 4:
-            provider.stale = False
+    def older(client, playlist_id):
+        if sitting.provider.before is not None:
+            opens.append(playlist_id)
+            sitting.provider.counted_before = len(opens) > 1
         return real(client, playlist_id)
 
-    sitting.monkeypatch.setattr(AnsweringClient, "playlist", caught_up)
+    sitting.monkeypatch.setattr(AnsweringClient, "playlist", older)
+    done = exited(sync())
+    assert done["data"]["totals"]["pending"] == [sitting.account_id] and _said(done)
+    assert sitting.provider.moves == [] and sitting.base() == ("t1", "t2")
+    sitting.monkeypatch.setattr(AnsweringClient, "playlist", real)
+    sitting.provider.counted_before = False
+    sitting.right()
     exited(sync())
-    assert provider.members == ["t2", "t1"] and sitting.base() == ("t2", "t1")
+    wanted = [f"t{one}" for one in asked]
+    assert sitting.provider.members == wanted and list(sitting.base()) == wanted
+    assert sitting.world.held(sitting.rekordbox) == list(asked)
+
+
+@pytest.mark.parametrize("fault", ("refused", "unsaid"))
+def test_an_old_list_as_long_as_its_count_is_not_planned_from_after_a_pending_pair(sitting, fault):
+    """R-2942's own state: the first swap planned again takes off whatever stands at its position."""
+    sitting.world.rekordbox_remove(sitting.rekordbox, "1")
+    if fault == "refused":
+        sitting.add("3", "4")
+        sitting.provider.wont = {"t4"}
+    else:
+        sitting.add("3")
+        sitting.provider.unsaid = {"t3"}
+    exited(sync())
+    assert sitting.provider.members == ["t2", "t3"] and sitting.base() == ("t1", "t2")
+    left = sitting.pair()
+    assert left.left == (("t2", "t3") if fault == "refused" else ("t2",)) and left.left_at
+    sitting.right()
+    sitting.provider.old = ["t1", "t2"]
+    code, answer = sync()
+    assert "sync-pair-left-out" in str(answer), (code, answer)
+    assert sitting.provider.members == ["t2", "t3"]
+    sitting.right()
+    exited(sync())
+    exited(sync())
+    assert sitting.provider.members == ["t2", "t3"] == list(sitting.base())
+    assert sitting.world.held(sitting.rekordbox)[:2] == ["2", "3"]
+    assert sitting.pair().left is None, "what the pending write left outlived the snapshot"
+
+
+def test_a_swap_read_back_from_before_all_of_it_leaves_the_pair_pending(sitting):
+    sitting.world.rekordbox_remove(sitting.rekordbox, "1")
+    sitting.add("3")
+    sitting.provider.unsaid = {"t3"}
+    sitting.provider.old_once_added = ["t1", "t2"]
+    done = exited(sync())
+    assert done["data"]["totals"]["pending"] == [sitting.account_id]
+    assert sitting.base() == ("t1", "t2") and sitting.pair().left == ("t2",)
+
+
+def test_a_pair_left_pending_is_named_beside_another_pairs_refused_order(world, monkeypatch):
+    gig = world.folder("GIG READY")
+    first = world.playlist("Opener", "1", "2", under=gig)
+    second = world.playlist("Closer", "4", "5", under=gig)
+    exited(sync())
+    world.rekordbox_add(first, "3")
+    _reordered(world, second, "5", "4")
+    world.account.unsaid = {"t3"}
+    _refusing(world, monkeypatch, {world.titled("GIG READY Closer")})
+    said = failed(sync())["cause"]["message"]
+    assert "the account order of 1 pair(s) did not finish" in said
+    assert "whether an added track landed is not known for 1 more pair(s)" in said
+    assert "GIG READY Opener" in said
 
 
 def test_a_playlist_just_made_and_not_known_whole_is_finished_by_the_next_sync(world):
@@ -169,28 +242,59 @@ def test_a_playlist_just_made_and_not_known_whole_is_finished_by_the_next_sync(w
     assert pairs.PairStore(world.cfg).get(account_id).account == ("t4", "t5")
 
 
-class _Unsure(_Asked):
-    """An account whose add is not known whole, and which may know another run's writes."""
-
-    def add_tracks(self, playlist_id, remote_ids):
-        return ()
-
-    def unconfirmed(self, playlist_id):
-        return ("t3",)
-
-
-def test_what_an_earlier_command_left_proves_no_order_beside_an_unconfirmed_add():
-    one = pair_cli.PairPlan(
-        target=pair_cli.Target(account_id="acct", rekordbox_id="7", marked=True),
-        name="Opener", rekordbox_name="Opener", first=False,
-        merged=pair_merge.Merged(order=(), leader="rekordbox", first=False),
-        account_now=("t1", "t2"), rekordbox_before=(),
-        change=playlist_pair.Change(playlist_id="7", before=()),
-        account_adds=("t3",), account_order=("t3", "t2", "t1"),
+def test_moves_an_earlier_command_sent_are_not_recorded_over_an_add_not_known(world, monkeypatch):
+    """The reading ends as the moves leave it, and still says nothing of the track."""
+    rekordbox = world.in_gig_ready("Opener", "1", "2")
+    exited(sync())
+    account_id = world.titled("GIG READY Opener")
+    one = SimpleNamespace(name="Opener", target=SimpleNamespace(account_id=account_id, key=account_id))
+    account = SimpleNamespace(
+        read_backs=lambda: (), settled_order=lambda playlist_id, wait: ("t2", "t1")
     )
-    account = _Unsure()
-    pair_write._write_account(
-        one, account, "acct", pair_cli.Done(account_id="acct"), _Recorded(["t1", "t2"]),
-        account_listed=("t1", "t2"),
-    )
-    assert account.proof is None
+    monkeypatch.setattr(account_module, "resolve", lambda cfg: account)
+    recorded = []
+    monkeypatch.setattr(pair_write, "_record", lambda *args, **kwargs: recorded.append(1) or True)
+    for unknown in (("t3",), ("t2",)):
+        done = pair_write.Done(account_id=account_id, unconfirmed=unknown)
+        done.settle = pair_write.Settle(
+            one=one, steps=pair_write.PairSteps(None, account_id), end=("t2", "t1"),
+            moved_at=datetime.now(UTC), rekordbox_after=None,
+        )
+        monkeypatch.setattr(pair_write, "SETTLE_SECONDS", 0.0)
+        pair_write._settle(world.cfg, [done])
+        assert (done.pending, len(recorded)) == ((True, 0) if unknown == ("t3",) else (False, 1))
+    assert world.held(rekordbox) == ["1", "2"]
+
+
+@pytest.mark.parametrize("left", ({"tracks": "t1", "at": "2026-12-01"}, {"tracks": ["t1"]}, ["t1"]))
+def test_a_record_of_what_a_write_left_that_does_not_read_is_refused(world, left):
+    world.in_gig_ready("Opener", "1", "2")
+    exited(sync())
+    store = pairs.PairStore(world.cfg)
+    document = json.loads(store.path.read_text())
+    document["pairs"][world.titled("GIG READY Opener")]["left"] = left
+    store.path.write_text(json.dumps(document))
+    with pytest.raises(CratekitError) as refused:
+        store.all()
+    assert "what a write left" in refused.value.cause.message
+
+
+def test_a_later_stopped_order_is_what_the_pair_left_and_an_old_one_is_not(monkeypatch):
+    """The latest of the two writes says what the account holds, and neither past six hours."""
+    now = datetime(2026, 12, 11, 20, tzinfo=UTC)
+    monkeypatch.setattr(unavailable, "now", lambda: now)
+
+    def left(pending: float, began: float | None):
+        write = None if began is None else SimpleNamespace(
+            at=now - timedelta(hours=began), moving_at=None, start=("a",), target=("a",)
+        )
+        held = SimpleNamespace(
+            account=("a", "b"), kept_off=(), synced=(now - timedelta(days=2)).isoformat(),
+            left=("b", "c"), left_at=(now - timedelta(hours=pending)).isoformat(),
+        )
+        reader = SimpleNamespace(stopped_write=lambda account_id, pair: write)
+        return pair_held.left_by(reader, SimpleNamespace(account_id="acct"), held)
+
+    assert left(2, None).account == left(2, 3).account == left(2, 2).account == ("b", "c")
+    assert left(2, None).write is None and left(2, 1).write is not None
+    assert left(7, None) is None

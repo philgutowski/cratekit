@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 
 from cratekit.core import jobs
@@ -32,6 +34,7 @@ class Answering(Behind):
     ``wont``: tracks it will not add. ``unsaid``: tracks it adds and leaves out of
     its answer. ``stale``: once an add is sent, reads from the start serve the
     playlist from before the first. ``counted_before``: so does its count.
+    ``old``: the list any read from the start serves; ``old_once_added``: from an add on.
     """
 
     def __init__(self, members=(), *, wont=(), unsaid=(), stale: bool = True) -> None:
@@ -39,6 +42,8 @@ class Answering(Behind):
         self.wont, self.unsaid = set(wont), set(unsaid)
         self.stale, self.counted_before = stale, False
         self.before: int | None = None
+        self.old: list[str] | None = None
+        self.old_once_added: list[str] | None = None
 
     @property
     def declared(self) -> int:
@@ -55,6 +60,8 @@ class Playlist(Opened):
     def tracks(self, limit: int | None = None, offset: int = 0):
         page = super().tracks(limit, offset)
         provider = self.provider
+        if provider.old is not None and not offset:
+            return [SimpleNamespace(id=one) for one in provider.old[:limit]]
         if not provider.stale or provider.before is None or offset:
             return page
         return page[: provider.before]
@@ -64,6 +71,8 @@ class Playlist(Opened):
         if provider.before is None:
             provider.before = len(provider.members)
         said = super().add([one for one in media_ids if one not in provider.wont], allow_duplicates)
+        if provider.old_once_added is not None:
+            provider.old = provider.old_once_added
         return [one for one in said if one not in provider.unsaid]
 
 
@@ -141,6 +150,58 @@ def test_a_stale_read_back_that_shows_an_unnamed_track_says_it_landed(cfg):
     assert remote.add_tracks("mine", ("t1", "t2")) == ("t1",)
     assert remote.unconfirmed("mine") == ("t2",)
     assert remote.playlist_tracks("mine") == (*HELD, "t1")
+
+
+def test_an_empty_read_back_under_a_count_is_stale(cfg):
+    """A playlist of one track has nothing to ask past, so nothing served there says it is right."""
+    provider = Answering(unsaid={"t1"})
+    remote = account(cfg, provider)
+    assert remote.add_tracks("mine", ("t1",)) == ()
+    assert remote.unconfirmed("mine") == ("t1",)
+
+
+def test_a_track_refused_by_an_empty_playlist_is_refused(cfg):
+    provider = Answering(wont={"t1"}, stale=False)
+    remote = account(cfg, provider)
+    assert remote.add_tracks("mine", ("t1",)) == ()
+    assert remote.unconfirmed("mine") == ()
+
+
+def _swapping(cfg, provider):
+    """An adapter that has just taken one track off, by position."""
+    remote = account(cfg, provider)
+    remote._vouched = lambda *args, **kwargs: None
+    assert remote.remove_tracks("mine", ("other-0",)) == ("other-0",)
+    return remote
+
+
+def test_a_read_back_holding_a_track_just_taken_off_is_from_before_both(cfg):
+    """One off and one on leave the old list as long as the count, so only what came off tells."""
+    provider = Answering(HELD, unsaid={"t1"})
+    provider.old_once_added = list(HELD)
+    remote = _swapping(cfg, provider)
+    assert remote.add_tracks("mine", ("t1",)) == ()
+    assert remote.unconfirmed("mine") == ("t1",)
+
+
+def test_a_track_taken_off_and_put_back_is_not_read_as_from_before(cfg):
+    provider = Answering(HELD, wont={"t2"}, stale=False)
+    remote = _swapping(cfg, provider)
+    assert remote.add_tracks("mine", ("other-0", "t2")) == ("other-0",)
+    assert remote.unconfirmed("mine") == ()
+    # And what came off before one add says nothing of the next.
+    provider.wont = {"t3"}
+    assert remote.add_tracks("mine", ("t3",)) == () and remote.unconfirmed("mine") == ()
+
+
+def test_a_right_read_back_over_a_judged_playlist_is_still_judged(cfg):
+    """R-2966. One track the provider will not add never refuses the next batch."""
+    provider = Answering(HELD, wont={"t2"}, stale=False)
+    remote = account(cfg, provider)
+    remote.playlist_listing("mine")
+    assert remote.remembers("mine")
+    remote.add_tracks("mine", ("t1", "t2"))
+    assert remote.remembers("mine")
 
 
 def test_a_later_add_there_answers_for_itself(cfg):

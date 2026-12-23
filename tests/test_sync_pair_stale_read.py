@@ -552,7 +552,7 @@ def test_a_listing_is_doubted_from_where_it_first_differs(monkeypatch):
     assert left.doubt(["a", "b", "d"]) == 2 and left.doubt(["a"]) == 1
 
 
-@pytest.mark.parametrize("wrote", [True, False], ids=["this-run", "the-sync-before"])
+@pytest.mark.parametrize("wrote", [True, False, None], ids=["this-run", "the-sync-before", "left-pending"])
 @pytest.mark.parametrize(("hours", "doubted"), [(1, True), (7, False)])
 def test_the_check_doubts_by_the_latest_write_and_leaves_unread_tracks_out(
     monkeypatch, wrote, hours, doubted
@@ -566,7 +566,9 @@ def test_the_check_doubts_by_the_latest_write_and_leaves_unread_tracks_out(
     marks = {"account": when} if wrote else {}
     steps = SimpleNamespace(has=lambda step: step in marks, get=marks.get)
     monkeypatch.setattr(pair_check, "STEP_ACCOUNT", "account")
-    held = SimpleNamespace(synced=_ago(48).isoformat() if wrote else when)
+    held = SimpleNamespace(
+        synced=when if wrote is False else _ago(48).isoformat(), left_at=when if wrote is None else ""
+    )
     doubt = pair_check._as_planned(one, steps, held)
     assert (doubt is not None) is doubted
     if doubt is not None:
