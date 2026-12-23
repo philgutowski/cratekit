@@ -953,6 +953,23 @@ def test_favorites_continues_by_any_spelling_of_its_frozen_source(cfg, library, 
     assert "favorites" in refused["cause"]["message"]
 
 
+@pytest.mark.parametrize("typed", [["pl-1"], []], ids=["named", "job-alone"])
+def test_a_set_job_is_refused_by_name_and_nothing_of_it_is_driven(cfg, monkeypatch, typed):
+    """R-2857: the shared worker would drive it, over a source nobody compared."""
+    bind_playlist(monkeypatch, "pl-1", [Track("101", "Aurora Bloom", "Sun Path")])
+    job = enqueue(
+        cfg, SET_KEY, {"source": "a set.mp3", "tracks": {"1": {"artist": "A", "title": "B"}}}, ("1",)
+    )
+    code, refused = drive(["intake", "playlist", *typed, "--job", job.job_id])
+    assert code == int(ExitCode.PRECONDITION), refused
+    assert refused["cause"]["reason"] == "job-unknown"
+    assert "was queued by crate intake set" in refused["cause"]["message"]
+    (step,) = refused["cause"]["remediation"]["steps"]
+    assert step.endswith(f"crate intake set 'a set.mp3' --job {job.job_id}")
+    assert states(job.job_id) == {"1": jobs.ItemState.PENDING}
+    assert job_of(job.job_id).state is jobs.JobState.QUEUED
+
+
 @pytest.mark.parametrize("argv", [[], [""], ["  "]], ids=["none", "empty", "blank"])
 def test_a_new_playlist_job_with_no_source_refuses_and_queues_nothing(cfg, argv):
     code, refused = drive(["intake", "playlist", *argv])

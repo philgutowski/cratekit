@@ -1,0 +1,138 @@
+name = "u1184"
+pass_kind = "light"
+
+# A medium card's small table: the refusals and the hand off `--as-pass` adds,
+# the pass a continued run says it is, read off the run that queued it, the landed holder's step, and the job
+# another intake verb queued.
+
+[[rows]]
+id = "M1_hearts_refused"
+description = "_one_or_refuse: let favorites through --as-pass"
+file = "src/cratekit/cli/verbs/intake_playlist.py"
+surface = "user"
+tests = ["tests/test_intake_playlist_as_pass.py"]
+old = '''    if any(intake_cli.is_favorites(one) for one in named):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M2_job_refused"
+description = "_one_or_refuse: let --job through beside --as-pass"
+file = "src/cratekit/cli/verbs/intake_playlist.py"
+surface = "user"
+tests = ["tests/test_intake_playlist_as_pass.py"]
+old = '''    if job_id:
+        raise _refused('''
+new = '''    if False:
+        raise _refused('''
+
+[[rows]]
+id = "M3_several_refused"
+description = "_one_or_refuse: take the first of several playlists named"
+file = "src/cratekit/cli/verbs/intake_playlist.py"
+surface = "user"
+tests = ["tests/test_intake_playlist_as_pass.py"]
+old = '''    if len(named) > 1:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M4_run_is_the_pass"
+description = "_as_pass: leave the run recorded as intake.playlist"
+file = "src/cratekit/cli/verbs/intake_playlist.py"
+surface = "user"
+tests = ["tests/test_intake_playlist_as_pass.py"]
+old = '''    ctx.run.verb = entry.name
+'''
+new = ''''''
+
+[[rows]]
+id = "M5_no_second_hand_job"
+description = "_by_hand: name the hand route for a playlist an open job holds"
+file = "src/cratekit/cli/verbs/intake_playlist.py"
+surface = "user"
+tests = ["tests/test_intake_playlist_as_pass.py"]
+old = '''        and identity not in held
+'''
+new = ''''''
+
+[[rows]]
+id = "M6_no_hand_route_over_a_pass"
+description = "_by_hand: name the hand route for a playlist an earlier pass took"
+file = "src/cratekit/cli/verbs/intake_playlist.py"
+surface = "user"
+tests = ["tests/test_intake_playlist_as_pass.py"]
+old = '''        and not (reason == Excluded.RECORDED and identity in by_a_pass)
+'''
+new = ''''''
+
+[[rows]]
+id = "M7_line_only_where_true"
+description = "_with_the_other_route: warn over a playlist something else keeps from a pass"
+file = "src/cratekit/cli/verbs/intake_playlist.py"
+surface = "user"
+tests = ["tests/test_intake_playlist_as_pass.py"]
+old = '''job, name=name) is not None:'''
+new = '''job, name=name) is False:'''
+
+[[rows]]
+id = "M9_unfiltered_pass_says_nothing"
+description = "_continued_only: read every continued pass as one --only filtered"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_intake_playlist_as_pass.py", "tests/test_sync_land_only.py"]
+old = '''    if not _filtered(run_id):
+        return tuple(only)
+'''
+new = ''''''
+
+[[rows]]
+id = "M10_landed_holder"
+description = "_holding_step: never ask whether the holding pass already landed"
+file = "src/cratekit/sync/playlists.py"
+surface = "user"
+tests = ["tests/test_intake_playlist_as_pass.py", "tests/test_sync_land_only.py"]
+old = '''_landed_step(cfg, named, run_id) if reason is Excluded.RECORDED else None'''
+new = '''None'''
+
+[[rows]]
+id = "M11_another_verbs_job"
+description = "_own_job_or_refuse: let intake playlist --job drive a set's job"
+file = "src/cratekit/intake/cli.py"
+surface = "user"
+tests = ["tests/intake/test_workers.py", "tests/test_intake_playlist_as_pass.py"]
+old = '''            _own_job_or_refuse(job, ctx.entry.handler_key)
+'''
+new = ''''''
+
+[[rows]]
+id = "M12_kept_reads_other_jobs"
+description = "kept_from_a_pass: read the job just queued as one that keeps its own playlist"
+file = "src/cratekit/sync/cli.py"
+surface = "user"
+tests = ["tests/test_intake_playlist_as_pass.py"]
+old = '''        if one.job_id != job.job_id
+'''
+new = ''''''
+
+[[rows]]
+id = "M13_refusal_answers_as_the_run"
+description = "_dispatched_in_scope: answer a refusal under the verb typed, not the run's"
+file = "src/cratekit/cli/__init__.py"
+surface = "user"
+tests = ["tests/test_intake_playlist_as_pass.py"]
+old = '''            verb=state.verb if state is not None else entry.name,
+            run_id=state.run_id if state is not None else output.new_run_id(),
+            started=started,
+            cause=cause,'''
+new = '''            verb=entry.name,
+            run_id=state.run_id if state is not None else output.new_run_id(),
+            started=started,
+            cause=cause,'''
+
+[[rows]]
+id = "M8_filtered_read"
+description = "_filtered: read no pass as one --only filtered"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_intake_playlist_as_pass.py", "tests/test_sync_land_only.py"]
+old = '''    return any(arg == ONLY_FLAG or arg.startswith(f"{ONLY_FLAG}=") for arg in argv)'''
+new = '''    return False'''

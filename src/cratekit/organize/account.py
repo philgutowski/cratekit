@@ -416,6 +416,8 @@ def _yours(
             # U198. A PAIRED PLAYLIST IS SYNC PAIR'S, not one of yours to home.
             | pairs.paired_ids(cfg)
         )
+        # U1211. Still listed, but no sync takes one whose pair was released.
+        released = pairs.released_account_ids(cfg)
         # U242. WHAT THE RECORD HOLDS AS TAKEN is still said to be marked by a sync.
         taken = playlists.taken_ids(cfg)
     except CratekitError as exc:
@@ -439,6 +441,8 @@ def _yours(
                 "sync": (
                     "swept and marked by a sync"
                     if playlists.is_taken(one.playlist_id, one.name, taken)
+                    else "no sync takes it, since its pair was released"
+                    if one.playlist_id in released
                     else "a sync sweeps it as intake"
                 ),
                 "suggested_home": own.account_home(one.name, labels),

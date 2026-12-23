@@ -709,7 +709,8 @@ def playlist_listing_or_refuse(
     nothing may be taken from them. ``again`` is the caller's own retry, the
     words after "wait a few minutes, then", said in the message because a caller
     that leaves one playlist out shows that alone. A whole listing asks nothing
-    more, a short one one or two requests for each short page.
+    more, a short one one or two requests for each short page and one for each full
+    page (R-2943).
 
     One of the two places ``label-playlist-unreadable`` is earned, with
     :func:`_label_verifier`: a bound provider was asked about this playlist and
@@ -753,7 +754,8 @@ def playlist_listing_judged(
     from either, nor their shortfall called withheld (R-2926).
 
     ``doubt`` is given by a caller that knows the playlist was written lately: where
-    a listing's track ids first are not what it expects, None when they are. One
+    past the first track a listing's ids are not what it expects, 0 for the first
+    alone, None when they are. One
     that is not short and is doubted may be the list from before that write, so
     :func:`cratekit.acquire.listing.start_is_stale` asks once more, and it is
     ``WINDOW_STALE`` too (R-2942). Not given, nothing more is asked.
@@ -785,7 +787,7 @@ def _listed(
         window = listing.WINDOW_AGREES
         if current:
             unpaged = listing.playlist_tracks_unpaged(
-                playlist, beside=len(rows), pages_read=pages
+                playlist, beside=len(rows), pages_read=pages, window=paged
             )
             window = listing.judge_window(
                 paged, [listing.row_id(row) for row in unpaged], declared

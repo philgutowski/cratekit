@@ -255,7 +255,10 @@ def plan(
     today: date | None = None,
 ) -> DatedPlan:
     """Decide each dated playlist against the record and the account; an empty
-    ``folder_id`` is a folder the year plan creates, so each is created."""
+    ``folder_id`` is a folder the year plan creates, so each is created. One
+    served stale refuses (R-2966)."""
+    from cratekit.modules.outbound import whole
+
     today = today or date.today()
     gone = heard(document, catalogue.label_id)
     took = taken_by_goes(document, catalogue.label_id)
@@ -291,7 +294,8 @@ def plan(
             )
             steps.append(step_of(action=AMBIGUOUS, why=why))
         elif matching:
-            have = set(account.playlist_tracks(matching[0]))
+            again = "run crate organize again"
+            have = set(whole.whole(account, matching[0], name, again, origin=_ORIGIN))
             add = tuple(one for one in tracks if one not in have)
             steps.append(step_of(action=REUSE, remote_id=matching[0], add=add))
         else:

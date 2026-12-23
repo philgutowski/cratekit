@@ -78,14 +78,15 @@ def listing_calls(count: int) -> int:
 def unpaged_calls(count: int) -> int:
     """The requests the client's unpaged read of ``count`` tracks makes (U226, R-1360).
 
-    One, and past a page more, each later request starting one track back.
+    One, and past a page more: one from the second track, to prove the first answer
+    still stands (R-2943), then each starting one track back.
     Counted as if the provider caps it at the window's page, as the listing
     seam records; unmeasured live, and a larger cap only spends less.
     """
     beyond = max(0, count) - PLAYLIST_PAGE
     if beyond <= 0:
         return UNPAGED_READ
-    return UNPAGED_READ + math.ceil(beyond / (PLAYLIST_PAGE - 1))
+    return UNPAGED_READ + 1 + math.ceil(beyond / (PLAYLIST_PAGE - 1))
 
 
 def judged_calls(count: int) -> int:
@@ -221,8 +222,11 @@ def check(pairs: Iterable[Any], *, create: str) -> int:
             declared = len(one.account_now) + hidden
             calls += judged_calls(declared)
             # R-2926. Each page that ended short is asked again from where it
-            # ended, and from its start when that serves only what it listed.
-            calls += 2 * min(hidden, pages(declared))
+            # ended, and from its start when that serves only what it listed, and each
+            # full one once from its second track (R-2943).
+            if hidden:
+                served = math.ceil(declared / PLAYLIST_PAGE)
+                calls += served + min(hidden, served)
             continue
         place = one.place
         if place is None:

@@ -6,9 +6,10 @@ queues it, plus the shared intake run (R29) and ``source_id``, by which this
 module finds its jobs again.
 
 **WHAT IS NEW, IN THE ORDER IT IS DECIDED.** A playlist is excluded when it is
-taken (:func:`is_taken`), is label batch debris (R-361), is in the cursor, is
-a favourites placeholder, has an open intake job, or lists no tracks. The rest
-are listed track by track and queued; an empty one is reported empty and an
+taken (:func:`is_taken`), is label batch debris (R-361), is one a verb of this
+product keeps or left (a label's, a set's, a pair's, a released pair's, a
+mirror's), is in the cursor, is a favourites placeholder, has an open intake
+job, or lists no tracks. The rest are listed track by track and queued; an empty one is reported empty and an
 unreadable one reported, never skipped in silence. A track with no title or
 artist is set aside and named while the rest queue (R-1289).
 
@@ -124,6 +125,8 @@ class Excluded(StrEnum):
     SET_PLAYLIST = "set-playlist"
     #: A playlist ``sync pair`` keeps, which would otherwise be queued twice (U130).
     PAIRED = "paired"
+    #: A playlist whose pair ``sync pair`` released, its rekordbox side gone (U1211).
+    RELEASED = "pair-released"
     #: A playlist ``crate organize`` mirrors from rekordbox, already owned (U147).
     MIRROR = "mirror"
     RECORDED = "recorded"
@@ -141,6 +144,10 @@ NOT_TAKEN_SAID: Mapping[str, str] = MappingProxyType(
         Excluded.LABEL_FOLDER: "it is a year playlist crate label playlists built",
         Excluded.SET_PLAYLIST: "it is a set playlist crate export set made",
         Excluded.PAIRED: "it is a playlist crate sync pair keeps",
+        Excluded.RELEASED: (
+            "crate sync pair released its pair, since the rekordbox playlist it was "
+            "paired with was deleted or moved where no pair is kept"
+        ),
         Excluded.MIRROR: "it is a playlist crate organize mirrors from rekordbox",
         Excluded.RECORDED: "an earlier pass already took it, its intake job succeeded",
         Excluded.PLACEHOLDER: "it is the favourites placeholder, not a playlist of tracks",
@@ -223,7 +230,14 @@ def named_ids(
                 "name each playlist by its URL, its id or its exact name on the account",
             ),
             origin=("sync.playlists",),
-            detail={"unknown": list(unknown), "shared": shared},
+            detail={
+                "unknown": list(unknown),
+                "shared": shared,
+                # Why the pass would not take each, empty for a new one.
+                "shared_reasons": {
+                    one: str((reasons or {}).get(one) or "") for ids in shared.values() for one in ids
+                },
+            },
         )
     return named
 
@@ -279,6 +293,7 @@ def exclusion(
     label_built: frozenset[str] | set[str] = frozenset(),
     set_built: frozenset[str] | set[str] = frozenset(),
     paired: frozenset[str] | set[str] = frozenset(),
+    released: frozenset[str] | set[str] = frozenset(),
     mirrored: frozenset[str] | set[str] = frozenset(),
     taken: frozenset[str] | set[str] = frozenset(),
 ) -> Excluded | None:
@@ -298,6 +313,8 @@ def exclusion(
         return Excluded.SET_PLAYLIST
     if playlist.playlist_id in paired:
         return Excluded.PAIRED
+    if playlist.playlist_id in released:
+        return Excluded.RELEASED
     if playlist.playlist_id in mirrored:
         return Excluded.MIRROR
     if playlist.playlist_id in recorded:
@@ -468,6 +485,7 @@ def plan(
     label_built: frozenset[str] = frozenset(),
     set_built: frozenset[str] = frozenset(),
     paired: frozenset[str] = frozenset(),
+    released: frozenset[str] = frozenset(),
     mirrored: frozenset[str] = frozenset(),
     only: Sequence[str] = (),
 ) -> Sweep:
@@ -475,8 +493,8 @@ def plan(
 
     Reconciled FIRST so a job finished since the last pass excludes its
     playlist rather than queueing it again. ``label_built``, ``set_built``,
-    ``paired`` and ``mirrored`` are HANDED IN, since a core module does not
-    import the packages that record them.
+    ``paired``, ``released`` and ``mirrored`` are HANDED IN, since a core module
+    does not import the packages that record them.
 
     U1167. ``only``, the playlists ``--only`` names, is the one filter: a named
     playlist this pass would not take refuses by name before any track is
@@ -505,6 +523,7 @@ def plan(
             label_built=label_built,
             set_built=set_built,
             paired=paired,
+            released=released,
             mirrored=mirrored,
             taken=taken,
         )
@@ -513,7 +532,7 @@ def plan(
     if only:
         sweep.named = named_ids(sweep.listed, only, reasons)
         holders = _holders(playlist_jobs(store, cfg, handler_key=handler_key))
-        _all_taken(sweep, reasons, holders)
+        _all_taken(cfg, sweep, reasons, holders)
     for playlist in sweep.listed:
         reason = reasons[playlist.playlist_id]
         if reason is not None:
@@ -558,7 +577,7 @@ def plan(
         sweep.ready[playlist.playlist_id] = tracks
     if sweep.named is not None:
         # LISTED EMPTY OR UNREADABLE is refused too, before anything is queued.
-        _all_taken(sweep, {**reasons, **sweep.excluded}, holders)
+        _all_taken(cfg, sweep, {**reasons, **sweep.excluded}, holders)
     return sweep
 
 
@@ -573,27 +592,108 @@ def _holders(found: Iterable[jobs.Job]) -> dict[str, tuple[jobs.Job, ...]]:
     return {identity: tuple(found_) for identity, found_ in held.items()}
 
 
-def _holding_step(named: str, reason: Excluded, found: Sequence[jobs.Job]) -> str | None:
+def _holder(reason: Excluded, found: Sequence[jobs.Job]) -> jobs.Job | None:
+    """The job that holds a named playlist, READ BY THE REASON: the newest succeeded
+    one for a playlist already taken, the newest open one for one held."""
+    if reason is Excluded.RECORDED:
+        return next((job for job in found if job.state is jobs.JobState.SUCCEEDED), None)
+    if reason is Excluded.IN_FLIGHT:
+        return next((job for job in found if job.is_open()), None)
+    return None
+
+
+def _run_of(job: jobs.Job | None) -> str:
+    """The pass that queued ``job``, or ``""`` for one queued by hand."""
+    return str(((job.payload if job is not None else None) or {}).get("run_id") or "")
+
+
+def jobs_over(
+    store, cfg: config.Config, *, handler_key: str
+) -> tuple[frozenset[str], frozenset[str]]:
+    """The playlists an open intake job holds, and those whose newest finished job a
+    pass queued, so a second job over either would take the same tracks again (U1184)."""
+    found = playlist_jobs(store, cfg, handler_key=handler_key)
+    return open_playlists(found), frozenset(
+        identity
+        for identity, over in _holders(found).items()
+        if _run_of(_holder(Excluded.RECORDED, over))
+    )
+
+
+def _landed_step(cfg: config.Config, named: str, run_id: str) -> str | None:
+    """The way on for a playlist whose pass already landed, or None while it has not (R-2859).
+
+    Continuing a landed pass lands nothing, so the mark is named instead. A
+    proof that cannot be read is said to be unread, never read as not landed.
+    """
+    from cratekit.intake import missing_cli  # noqa: PLC0415 - one module's name for a pass
+    from cratekit.sync import mark_cli  # noqa: PLC0415 - it imports this module
+
+    try:
+        command = mark_cli.mark_command(cfg, missing_cli.synced_name(run_id))
+    except (CratekitError, OSError) as exc:
+        why = exc.cause.message if isinstance(exc, CratekitError) else str(exc)
+        return (
+            f"{named} was taken by the pass under run {run_id}, and whether that pass "
+            f"already landed could not be read ({why}); once it can be, run this again, "
+            f"or continue that pass: crate sync land --pass-run {run_id}"
+        )
+    if command is None:
+        return None
+    return (
+        f"{named} was taken by the pass under run {run_id}, which already landed, so "
+        f"continuing that pass lands nothing; it waits for its mark: {command} (which "
+        f"leaves it alone while a track of it is still missing; the next pass lists that)"
+    )
+
+
+def _released_step(named: str, playlist_id: str, found: Sequence[jobs.Job]) -> str:
+    """Both ways to take a playlist whose pair was released (U1211).
+
+    The newest intake job that holds it open, or else the newest that finished
+    it, is named too, since this reason is told ahead of the two that name one
+    and a second job would list the same tracks again.
+    """
+    ways = (
+        f"to take {named}, pair it again by hand with crate sync pair {playlist_id} "
+        f"--rekordbox PLAYLIST_ID, or bring its tracks in with crate intake playlist "
+        f"{playlist_id}"
+    )
+    holder = next((job for job in found if job.is_open()), None)
+    if holder is None:
+        done = next((job for job in found if job.state is jobs.JobState.SUCCEEDED), None)
+        return ways if done is None else (
+            f"{ways}; intake job {done.job_id} already listed its tracks, so queue it again "
+            f"only for tracks added since (crate intake missing --job {done.job_id} names "
+            f"what that one lacked)"
+        )
+    run_id = str((holder.payload or {}).get("run_id") or "")
+    return f"{ways}; intake job {holder.job_id} already holds it, so finish that one first with " + (
+        f"crate sync land --pass-run {run_id}" if run_id else f"crate job resume {holder.job_id}"
+    )
+
+
+def _holding_step(
+    cfg: config.Config, named: str, reason: Excluded, found: Sequence[jobs.Job]
+) -> str | None:
     """The way on for a named playlist an earlier job took or holds (U1167), or None.
 
-    READ BY THE REASON, so the job named is the one that holds it: the newest
-    succeeded job for a playlist already taken, the newest open one for one
-    held. A pass's job names that pass's ``--pass-run``, which lands it as the
-    pass it is, never a pass without ``--only``. A job queued by hand is said
-    to be one: an open one is cancelled, so ``--only`` can take the playlist
-    as a pass; a succeeded one took it by the hand route, and no pass takes it
-    again, so no command is offered.
+    The job named is the one that holds it (:func:`_holder`). A pass's job
+    names that pass's ``--pass-run``, which lands it as the pass it is, never a
+    pass without ``--only``, or its mark when that pass already landed
+    (:func:`_landed_step`). A job queued by hand is said to be one: an open one
+    is cancelled, so ``--only`` can take the playlist as a pass; a succeeded one
+    took it by the hand route, and no pass takes it again, so no command is
+    offered.
     """
-    if reason is Excluded.RECORDED:
-        holder = next((job for job in found if job.state is jobs.JobState.SUCCEEDED), None)
-    elif reason is Excluded.IN_FLIGHT:
-        holder = next((job for job in found if job.is_open()), None)
-    else:
-        return None
+    holder = _holder(reason, found)
     if holder is None:
         return None
-    run_id = str((holder.payload or {}).get("run_id") or "")
+    run_id = _run_of(holder)
     if run_id:
+        landed = _landed_step(cfg, named, run_id) if reason is Excluded.RECORDED else None
+        if landed is not None:
+            return landed
         return f"{named} is held by the pass under run {run_id}; land it by continuing that pass: crate sync land --pass-run {run_id}"
     if holder.is_open():
         return (
@@ -608,6 +708,7 @@ def _holding_step(named: str, reason: Excluded, found: Sequence[jobs.Job]) -> st
 
 
 def _all_taken(
+    cfg: config.Config,
     sweep: Sweep,
     reasons: Mapping[str, Excluded | None],
     holders: Mapping[str, Sequence[jobs.Job]] | None = None,
@@ -629,7 +730,12 @@ def _all_taken(
             why += f" ({sweep.unreadable[playlist_id]})"
         named = names.get(playlist_id) or playlist_id
         said.append(f"{named} ({playlist_id}): {why}")
-        step = _holding_step(named, reason, (holders or {}).get(playlist_id, ()))
+        found = (holders or {}).get(playlist_id, ())
+        step = (
+            _released_step(named, playlist_id, found)
+            if reason is Excluded.RELEASED
+            else _holding_step(cfg, named, reason, found)
+        )
         if step:
             steps.append(step)
     # AN UNREADABLE ONE MAY BE READ LATER, so it is worth naming again (R-2939).

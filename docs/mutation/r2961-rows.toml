@@ -1,0 +1,302 @@
+name = "r2961"
+pass_kind = "light"
+
+[[rows]]
+id = "S1_listed_by_size"
+description = "state_listing: the answers store is listed by size and time, as before the card"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_rehearsal_scoped.py", "tests/test_rehearsal_content.py", "tests/test_swipe_auto_apply.py"]
+old = '''
+        held = committed_content(by_content[0])
+'''
+new = '''
+        held = None
+'''
+
+[[rows]]
+id = "S2_store_left_out"
+description = "state_listing: the answers store is left out whole, so an answer passes unseen"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_rehearsal_scoped.py", "tests/test_rehearsal_content.py", "tests/test_swipe_auto_apply.py"]
+old = '''
+                if path == by_content[0]:
+'''
+new = '''
+                if False:
+'''
+
+[[rows]]
+id = "S3_sidecars_listed"
+description = "state_listing: the log and shared memory files are listed as any other"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_rehearsal_scoped.py", "tests/test_rehearsal_content.py", "tests/test_swipe_auto_apply.py"]
+old = '''
+            if held is not None and path in by_content:
+'''
+new = '''
+            if held is not None and path == by_content[0]:
+'''
+
+[[rows]]
+id = "S4_unread_passed_over"
+description = "state_listing: a store that cannot be read is passed over with the two beside it"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_rehearsal_scoped.py", "tests/test_rehearsal_content.py", "tests/test_swipe_auto_apply.py"]
+old = '''
+            if held is not None and path in by_content:
+                if path == by_content[0]:
+'''
+new = '''
+            if path in by_content:
+                if held is not None and path == by_content[0]:
+'''
+
+[[rows]]
+id = "S5_unreadable_raises"
+description = "state_listing: a store that cannot be read ends the rehearsal on a raw error"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_rehearsal_scoped.py", "tests/test_rehearsal_content.py", "tests/test_swipe_auto_apply.py"]
+old = '''
+    except OSError:
+        held = None
+'''
+new = '''
+    except ZeroDivisionError:
+        held = None
+'''
+
+[[rows]]
+id = "S6_folder_left_out"
+description = "state_listing: every file in the store's folder is left out, not the store's own three"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_rehearsal_scoped.py", "tests/test_rehearsal_content.py", "tests/test_swipe_auto_apply.py"]
+old = '''
+            if held is not None and path in by_content:
+'''
+new = '''
+            if held is not None and path.parent == by_content[0].parent:
+'''
+
+[[rows]]
+id = "S7_log_not_named"
+description = "_answers_files: the log is not one of the store's files"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_rehearsal_scoped.py", "tests/test_rehearsal_content.py", "tests/test_swipe_auto_apply.py"]
+old = '''
+for suffix in (LOG_SUFFIX, "-shm"))'''
+new = '''
+for suffix in ("-shm",))'''
+
+[[rows]]
+id = "S8_shm_not_named"
+description = "_answers_files: the shared memory file is not one of the store's files"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_rehearsal_scoped.py", "tests/test_rehearsal_content.py", "tests/test_swipe_auto_apply.py"]
+old = '''
+for suffix in (LOG_SUFFIX, "-shm"))'''
+new = '''
+for suffix in (LOG_SUFFIX,))'''
+
+[[rows]]
+id = "A1_never_refused"
+description = "assert_state_untouched: a moved answers store is let pass"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_rehearsal_scoped.py", "tests/test_rehearsal_content.py", "tests/test_swipe_auto_apply.py"]
+old = '''
+    if wrote:
+        too'''
+new = '''
+    if not wrote:
+        return
+    if wrote:
+        too'''
+
+[[rows]]
+id = "A2_said_its_own"
+description = "assert_state_untouched: a moved answers store is said to be the rehearsal's own write"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_rehearsal_scoped.py", "tests/test_rehearsal_content.py", "tests/test_swipe_auto_apply.py"]
+old = '''
+    wrote = [name for name in moved if name not in requested]
+'''
+new = '''
+    wrote = list(moved)
+'''
+
+[[rows]]
+id = "A3_all_moved"
+description = "assert_state_untouched: another state file beside an answer is said only to have moved"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_rehearsal_scoped.py", "tests/test_rehearsal_content.py", "tests/test_swipe_auto_apply.py"]
+old = '''
+    if wrote:
+        too'''
+new = '''
+    if wrote and len(wrote) == len(moved):
+        too'''
+
+[[rows]]
+id = "A4_beside_unsaid"
+description = "assert_state_untouched: an answer beside a defect is not said"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_rehearsal_scoped.py", "tests/test_rehearsal_content.py", "tests/test_swipe_auto_apply.py"]
+old = '''
+if requested else ""
+        raise'''
+new = '''
+if not requested else ""
+        raise'''
+
+[[rows]]
+id = "A5_wrong_reason"
+description = "assert_state_untouched: the moved store carries the defect's reason"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_rehearsal_scoped.py", "tests/test_rehearsal_content.py", "tests/test_swipe_auto_apply.py"]
+old = '''
+        rehearsal.LIBRARY_MOVED,
+        f"{answers}, so'''
+new = '''
+        "internal-error",
+        f"{answers}, so'''
+
+[[rows]]
+id = "A6_wrong_remedy"
+description = "assert_state_untouched: the moved store's remedy is to report a defect"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_rehearsal_scoped.py", "tests/test_rehearsal_content.py", "tests/test_swipe_auto_apply.py"]
+old = '''
+        remedy=Remedy.PLAN_AGAIN,
+'''
+new = '''
+        remedy=Remedy.REPORT_DEFECT,
+'''
+
+[[rows]]
+id = "A7_area_unnamed"
+description = "_untouched: the area the verbs' home keeps is not named"
+file = "src/cratekit/intake/rehearsal_verbs.py"
+surface = "user"
+tests = ["tests/test_rehearsal_scoped.py", "tests/test_rehearsal_content.py", "tests/test_swipe_auto_apply.py"]
+old = '''
+state_before, kept=area.paths)'''
+new = '''
+state_before)'''
+
+[[rows]]
+id = "A8_scoped_area_unnamed"
+description = "_removed_unmoved: an area whose removal failed is not named by the refusal"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_rehearsal_scoped.py", "tests/test_rehearsal_content.py", "tests/test_swipe_auto_apply.py"]
+old = '''
+state_before, kept=left)'''
+new = '''
+state_before)'''
+
+[[rows]]
+id = "A9_database_area_unnamed"
+description = "_removed_unmoved: the live database's refusal does not name an area whose removal failed"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_rehearsal_scoped.py", "tests/test_rehearsal_content.py", "tests/test_swipe_auto_apply.py"]
+old = '''
+assert_untouched(before, kept=left)'''
+new = '''
+assert_untouched(before)'''
+
+[[rows]]
+id = "B1_mint_is_its_own"
+description = "_by_a_request: the acknowledgment minted after an answer is said to be the rehearsal's"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_rehearsal_scoped.py", "tests/test_rehearsal_content.py", "tests/test_swipe_auto_apply.py"]
+old = '''
+if found and root / name == session.ack_path(cfg)]'''
+new = '''
+if False]'''
+
+[[rows]]
+id = "B2_mint_alone_excused"
+description = "_by_a_request: an acknowledgment with no answer beside it is excused"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_rehearsal_scoped.py", "tests/test_rehearsal_content.py", "tests/test_swipe_auto_apply.py"]
+old = '''
+if found and root / name == session.ack_path(cfg)]'''
+new = '''
+if root / name == session.ack_path(cfg)]'''
+
+[[rows]]
+id = "B3_gone_store_excused"
+description = "_by_a_request: a store that is gone is said only to have moved"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_rehearsal_scoped.py", "tests/test_rehearsal_content.py", "tests/test_swipe_auto_apply.py"]
+old = '''
+    if not files[0].is_file():
+        return []
+'''
+new = '''
+'''
+
+[[rows]]
+id = "B4_journal_its_own"
+description = "_by_a_request: the journal of a store being made is said to be the rehearsal's"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_rehearsal_scoped.py", "tests/test_rehearsal_content.py", "tests/test_swipe_auto_apply.py"]
+old = '''
+    files += (files[0].with_name(files[0].name + "-journal"),)
+'''
+new = '''
+'''
+
+[[rows]]
+id = "B5_mint_unsaid"
+description = "assert_state_untouched: the acknowledgment that moved beside the store is not named"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_rehearsal_scoped.py", "tests/test_rehearsal_content.py", "tests/test_swipe_auto_apply.py"]
+old = '''
+if any(root / name == minted for name in requested) else'''
+new = '''
+if False else'''
+
+[[rows]]
+id = "O1_scoped_unwitnessed"
+description = "_removed_unmoved: the state is not read after a rehearsal (existing guard)"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_rehearsal_scoped.py", "tests/test_rehearsal_content.py", "tests/test_swipe_auto_apply.py"]
+old = '''
+    assert_state_untouched(cfg, state_before, kept=left)
+'''
+new = '''
+'''
+
+[[rows]]
+id = "O3_verbs_unwitnessed"
+description = "rehearsal_verbs._untouched: the state is never asked (existing guard)"
+file = "src/cratekit/intake/rehearsal_verbs.py"
+surface = "user"
+tests = ["tests/test_rehearsal_scoped.py", "tests/test_rehearsal_content.py", "tests/test_swipe_auto_apply.py"]
+old = '''
+    if state_before is not None:
+'''
+new = '''
+    if False:
+'''

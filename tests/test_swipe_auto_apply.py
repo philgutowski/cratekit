@@ -592,3 +592,35 @@ def test_a_refusal_with_no_cause_is_kept_as_a_refused_plan(switched):
     found = _once(switched, dispatch=lambda _argv: Bare())
     assert (found.outcome, found.reason) == (auto_apply.WAITED, auto_apply.PLAN)
     assert "without a reason it could read" in found.message
+
+
+@pytest.mark.parametrize("kind", ["like", "skip", "dislike"])
+def test_an_answer_the_service_applies_beside_a_rehearsal_is_never_said_to_be_its_write(
+        tree, db, switched, monkeypatch, kind):
+    """R-2961: the service's own mint beside the answer, driven through the real service."""
+    from cratekit.core.cause import CratekitError
+    from cratekit.intake import rehearsal
+    from tests.test_rehearsal_scoped import _scoped
+
+    _ready(tree, db, switched)
+    app = _app(switched)
+    phone, token = _pair(app)
+    session.record_acknowledgment(switched, decided_by="app")
+    opened = rehearsal.open_area
+    sent = []
+
+    def sending(*args, **kwargs):
+        area = opened(*args, **kwargs)
+        if not sent:
+            sent.append(kind)
+            # The service is another process: it acts outside the rehearsal's redirection.
+            _send(app, switched, phone, token, ("1", kind))
+            app.runner.join()
+        return area
+
+    monkeypatch.setattr(rehearsal, "open_area", sending)
+    with pytest.raises(CratekitError) as refused:
+        _scoped(switched, lambda: None)
+    cause = refused.value.cause
+    assert sent and cause.reason == "rehearsal-library-moved", cause.message
+    assert "a rehearsal changed" not in cause.message

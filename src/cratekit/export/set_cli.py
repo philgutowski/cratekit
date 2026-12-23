@@ -62,7 +62,7 @@ from cratekit.export.set_rename import (  # noqa: F401 - the verbs' public names
     plan_rename,
 )
 from cratekit.intake.cli import TRACKLIST_SUFFIX
-from cratekit.modules.outbound import ledger, prune, sets, shell
+from cratekit.modules.outbound import ledger, prune, sets, shell, whole
 
 #: What a row is in the plan, one word each.
 ADD = "add"
@@ -713,7 +713,9 @@ def _left_empty(cfg, names: Sequence[str]) -> tuple[list[str], list[dict[str, st
         if recorded is None or recorded.added or recorded.refused:
             continue
         try:
-            held = remote.playlist_tracks(recorded.remote_id)
+            held = whole.whole(
+                remote, recorded.remote_id, name, "run crate export set again with no tracklist", origin=_SET
+            )
         except CratekitError as exc:
             if isinstance(exc, Parked):
                 raise
