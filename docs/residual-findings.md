@@ -1504,3 +1504,5 @@ moving instead. How often any of them meets a rehearsal on the Mac is unmeasured
 **Closes when:** an acknowledgment that moved alone is still refused, in words
 that do not claim the rehearsal wrote it. It meets the board bar by (b),
 something false is said.
+
+**Closed 2026-12-23, #1789.** An acknowledgment that moved is still refused, as `rehearsal-library-moved`, saying it moved while the rehearsal ran, to plan again, and to report it if nothing else was minting one; one the rehearsal minted itself is still the defect (`docs/restart/r2973.md`).

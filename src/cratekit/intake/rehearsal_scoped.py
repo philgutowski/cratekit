@@ -321,7 +321,7 @@ def _minted_elsewhere(cfg: config.Config, moved: Iterable[str]) -> list[str]:
     """Of the names that moved, the backup acknowledgment, where another minted it (R-2973).
 
     The swipe service, the menu bar app, a session and a person at a terminal
-    each mint one at any time. One this rehearsal minted itself is not among
+    each mint one at any time. One this rehearsal's own thread minted is not among
     them (``Acknowledgment.minted_here``), nor one that is gone, which no mint
     does. One that cannot be read names nobody, so it is never called the rehearsal's.
     """
@@ -329,7 +329,7 @@ def _minted_elsewhere(cfg: config.Config, moved: Iterable[str]) -> list[str]:
     found = [name for name in moved if root / name == path]
     try:
         held = session.read_acknowledgment(cfg) if found else None
-    except (CratekitError, AttributeError, KeyError, TypeError, ValueError):
+    except (CratekitError, AttributeError, KeyError, RecursionError, TypeError, ValueError):
         return found
     return found if held is not None and not held.minted_here() else []
 
@@ -343,7 +343,7 @@ def assert_state_untouched(
     moved, never as the rehearsal's write (R-2961): a request comes at any
     time, and who wrote the store cannot be read here. An answer the rehearsal
     wrote itself moves it the same, so it is refused too. So is a backup
-    acknowledgment another process minted (:func:`_minted_elsewhere`, R-2973):
+    acknowledgment this thread did not mint (:func:`_minted_elsewhere`, R-2973):
     STILL REFUSED, since it lets a live write through, and never said to be the
     rehearsal's. Any other file, and one the rehearsal minted, is the defect it
     would be. ``kept`` is the area a caller leaves, named with either.
@@ -355,10 +355,7 @@ def assert_state_untouched(
     requested, minted = _by_a_request(cfg, moved), _minted_elsewhere(cfg, moved)
     wrote = [name for name in moved if name not in requested and name not in minted]
     if requested:
-        beside = (
-            " and the backup acknowledgment the swipe service writes before it applies answers"
-            if minted else ""
-        )
+        beside = " and the backup acknowledgment" if minted else ""
         elsewhere = f"the phones' answers store {_answers_files(cfg)[0]}{beside}"
         so = "what was rehearsed may no longer be what the library holds"
         unless = "no phone and no swipe command was using it"

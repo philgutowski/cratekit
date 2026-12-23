@@ -448,8 +448,8 @@ def test_the_acknowledgment_the_service_mints_after_an_answer_is_said_to_have_mo
     cause = _refused(rehearse, cfg, during)
     assert cause.reason == "rehearsal-library-moved"
     assert cause.remediation.remedy is Remedy.PLAN_AGAIN
-    assert (f"the phones' answers store {path} and the backup acknowledgment the swipe service "
-            f"writes before it applies answers moved while the rehearsal ran") in cause.message
+    assert (f"the phones' answers store {path} and the backup acknowledgment moved while the "
+            f"rehearsal ran") in cause.message
     assert "a rehearsal changed" not in cause.message
     assert cause.detail["changed"] == ["local/backup_ack.json", "local/swipe/answers.db"]
 
@@ -496,8 +496,8 @@ def _said_minted(cause, cfg) -> None:
     assert cause.reason == "rehearsal-library-moved"
     assert cause.code is ExitCode.EXTERNAL_WRITER
     assert cause.remediation.remedy is Remedy.PLAN_AGAIN
-    assert (f"the backup acknowledgment {session.ack_path(cfg)} moved while the rehearsal ran"
-            ) in cause.message
+    assert (f"the backup acknowledgment {session.ack_path(cfg)} moved while the rehearsal ran, "
+            f"so this rehearsal was not recorded; plan again") in cause.message
     assert "plan again, and report it if nothing else was minting one" in cause.message
     assert "a rehearsal changed" not in cause.message and "defect" not in cause.message
     assert "answers store" not in cause.message and "phone" not in cause.message
@@ -561,7 +561,7 @@ def test_an_answer_beside_an_acknowledgment_the_rehearsal_minted_does_not_hide_i
     assert cause.reason == "internal-error"
     assert f"a rehearsal changed the live library state ({ACK})" in cause.message
     assert f"; the phones' answers store {path} moved while the rehearsal ran too" in cause.message
-    assert "swipe service writes" not in cause.message
+    assert "and the backup acknowledgment" not in cause.message
 
 
 @BOTH
@@ -598,15 +598,15 @@ def test_another_state_file_beside_an_acknowledgment_minted_elsewhere_is_still_t
     cause = _refused(rehearse, cfg, during)
     assert cause.reason == "internal-error"
     assert "a rehearsal changed the live library state (written.json), which" in cause.message
-    said = (f"the phones' answers store {path} and the backup acknowledgment the swipe service "
-            f"writes before it applies answers" if answer
+    said = (f"the phones' answers store {path} and the backup acknowledgment" if answer
             else f"the backup acknowledgment {session.ack_path(cfg)}")
     assert f"report it; {said} moved while the rehearsal ran too" in cause.message
     assert ACK in cause.detail["changed"] and "written.json" in cause.detail["changed"]
 
 
 @BOTH
-@pytest.mark.parametrize("held", ["{", "[]", '{"schema_version": 1}', '{"schema_version": 99}'])
+@pytest.mark.parametrize("held", ["{", "[]", '{"schema_version": 1}', '{"schema_version": 99}', "[" * 200_000],
+                         ids=["cut", "a list", "no fields", "another schema", "too deep"])
 def test_an_acknowledgment_that_cannot_be_read_is_never_said_to_be_the_rehearsals_write(
         backed_up, rehearse, held):
     cfg, _path = backed_up
