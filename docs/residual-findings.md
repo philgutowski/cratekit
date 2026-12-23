@@ -1530,6 +1530,8 @@ something false is said.
 
 ## R-2974. label prune, export prune and organize's debris plan read a playlist served stale without saying so, so a prune's gate counts a track still there as already off
 
+**Closed 2026-12-23, #1793.** Both read through `src/cratekit/modules/outbound/whole.py`: the prunes refuse before the gate naming their own retry, and organize leaves that debris row said as served stale (`docs/restart/r2974.md`). The debris half was driven first and did say it. A stale read as long as its count is the residual that unit filed: there the removal's own read is stale too, so "nothing is lost" below holds only for a short one.
+
 **Found:** at the build of R-2966, #1783, 2026-12-23.
 
 **The mechanism.** `_step` in `src/cratekit/modules/outbound/prune.py`, which `label prune` and
