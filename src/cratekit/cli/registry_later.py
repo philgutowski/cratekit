@@ -942,12 +942,13 @@ LATER_VERBS: tuple[Entry, ...] = (
         summary=(
             "give every downloaded custom playlist on the account its permanent "
             "twin in rekordbox's Custom Playlists <year> folder, or in the folder its "
-            "account folder names, paired to stay one list, and move a twin there once it has one"
+            "account folder names or is mapped to, paired to stay one list, and move a twin "
+            "there once it has one"
         ),
         module="cratekit.sync.twins_cli", builder="build", handler_key="sync.twins",
         # No feature row: the source kept no rekordbox copy.
         emits=frozenset({"plan"}), output_schema="plan/1",
-        #: The tree only: year folders, twin playlists and memberships, and a
+        #: The tree only: the twins' folders, twin playlists and memberships, and a
         #: twin moved to its home (U1133). Not destructive: it removes nothing.
         writes=frozenset({"db_tree"}),
         doctor_checks=(
@@ -1005,6 +1006,20 @@ LATER_VERBS: tuple[Entry, ...] = (
         #: No gate, as ``tag.folder``: every guess is written (U172).
         writes=frozenset({"files"}), destructive=True, taxonomy_terms=("genre_energy",),
         doctor_checks=("library.mounted",),
+    ),
+    # ── How well a model of the library's own names a genre (U1203) ──────────
+    Entry(
+        name="tag.measure",
+        summary=(
+            "measure how well a small model trained on the library's own tracks names a "
+            "genre, against tag guess's rule; writes a report and no genre"
+        ),
+        module="cratekit.cli.verbs.tag_measure", builder="build", handler_key="tag.measure",
+        # No feature row or source script. The ``vocals`` extra's network listens.
+        module_id="vocals", extras="vocals", extras_modules=("torch", "panns_inference"),
+        emits=frozenset({"diagnostic"}), output_schema="diagnostic/1",
+        #: Library scoped state files need the library, but are not ``writes``.
+        doctor_checks=("library.mounted", "binary.ffmpeg"),
     ),
     # ── Tracks taken off a downloaded playlist (U287) ───────────────────────
     Entry(

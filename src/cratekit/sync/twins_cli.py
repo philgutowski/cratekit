@@ -28,6 +28,13 @@ named as a rekordbox top level folder (``twins.home_of``) is moved there, on
 the same gate, keeping its row, its pair, its rows and their order. With
 ``--job`` no move is planned, and the twin a job names is made in its home.
 
+``--moves`` PLANS THE MOVES ALONE (U1204), and makes no twin: the step a sync
+pass takes beside its pairs, so a twin whose account playlist changed folder
+follows it with no verb to remember. With no move owed it opens no gate. An
+account folder ``outbound.twin_homes`` names has its twins under the top
+folder it is mapped to, made in the same commit when absent; one the account
+does not hold is named, and its twins stay.
+
 ON THE REHEARSAL RULE (U1093): every item the backfill makes is new, a year
 folder, a twin playlist and its memberships, so a plan of those only adds, and goes
 straight to its gate, read ``skipped``, unless it is larger than
@@ -68,6 +75,8 @@ MISSING = "sync-twins-missing"
 MOVED = "sync-twins-moved"
 UNMOVED = "sync-twins-not-moved"
 SHORT = "sync-twins-listing-short"
+#: U1204. A folder ``outbound.twin_homes`` names is not on the account.
+ABSENT = "sync-twins-folder-absent"
 REHEARSED = "sync-twins-rehearsed"
 
 #: The verb on the rehearsal rule (U1093), as its records and refusals name it.
@@ -94,7 +103,16 @@ def build(parser, entry) -> None:
             "nothing is copied and the answer says skipped, adds only, and why; implies --rehearse"
         ),
     )
-    parser.add_argument(
+    only = parser.add_mutually_exclusive_group()
+    only.add_argument(
+        "--moves", action="store_true",
+        help=(
+            "plan only the moves: each twin in its Custom Playlists year folder, or in a "
+            "folder outbound.twin_homes maps, whose account folder now names another home; "
+            "no twin is made, and with no move owed no gate opens"
+        ),
+    )
+    only.add_argument(
         "--job", action="append", default=[], metavar="JOB_ID", dest="job",
         help=(
             "plan only the twin of the playlist this intake job took, by hand or in a "
@@ -109,16 +127,14 @@ def build(parser, entry) -> None:
 def classify(plan: twins.Backfill) -> rehearsal_rule.Classified:
     """The backfill's plan split into adds and changes, from its own twins (U1093).
 
-    A twin made is adds: a year folder made where none was, a twin playlist
+    A twin made is adds: a folder made where none was, a twin playlist
     made beside what the folder holds (made last, so no sibling is renumbered),
     and each membership of a twin. A twin moved to its home (U1133) is a
     change, one per move, so a plan holding one is rehearsed and its handle
     is not marked adds only. :func:`twins.assert_confined` reads from SQL
     that nothing else changed.
     """
-    made = plan.made
-    folders = {one.folder.year for one in made if not one.folder.folder_id}
-    adds = len(folders) + sum(1 + len(one.rows) for one in made)
+    adds = len(plan.new_folders) + sum(1 + len(one.rows) for one in plan.made)
     return rehearsal_rule.Classified(adds=adds, changes=len(plan.moved))
 
 
@@ -192,6 +208,22 @@ def kept(cfg: config.Config) -> frozenset[str]:
     )
 
 
+def _planned_moves(cfg: config.Config) -> twins.Backfill:
+    """``--moves``: the moves alone, reading the account's folders and no playlist's tracks (U1204)."""
+    from cratekit.modules.outbound import account, pairs
+
+    held = pairs.PairStore(cfg).all()
+    remote = account.resolve(cfg)
+    db = rb_writer.open_db(
+        rb_writer.live_db_path(cfg), require_closed=False, check_app_version=False, cfg=cfg
+    )
+    try:
+        moves, absent = _moves(cfg, db, remote, held)
+        return twins.Backfill(moves=moves, absent=absent)
+    finally:
+        rb_writer.close_db(db)
+
+
 def planned(cfg: config.Config, job_ids: Sequence[str] = ()) -> twins.Backfill:
     """Read the account, then plan over the library through a handle opened to read and closed.
 
@@ -223,20 +255,27 @@ def planned(cfg: config.Config, job_ids: Sequence[str] = ()) -> twins.Backfill:
             cfg, db, remote=remote, found=found, own=own, excluded=excluded, paired=paired,
             named=named, places=homed, shut=_shut(cfg) if homed is not None else None,
         )
-        return plan if remote is None else replace(plan, moves=_moves(cfg, db, remote, held))
+        if remote is None:
+            return plan
+        moves, absent = _moves(cfg, db, remote, held)
+        return replace(plan, moves=moves, absent=absent)
     finally:
         rb_writer.close_db(db)
 
 
-def _moves(cfg: config.Config, db: Any, remote: Any, held: Mapping[str, Any]):
-    """Every twin a pair marks that its account folder now homes elsewhere (U1133)."""
+def _moves(
+    cfg: config.Config, db: Any, remote: Any, held: Mapping[str, Any]
+) -> tuple[tuple[twins.Move, ...], tuple[str, ...]]:
+    """Every twin a pair marks that its account folder now homes elsewhere (U1133), and
+    each mapped folder the account does not hold (U1204)."""
     from cratekit.sync import removed
 
+    mapped = cfg.outbound.twin_homes
     twinned = {key: one for key, one in held.items() if one.twin}
-    if not twinned:
-        return ()
-    where = twins.places(remote, removed.root_keys(db), twinned)
-    return twins.plan_moves(db, twinned, where, _shut(cfg))
+    if not twinned and not mapped:
+        return (), ()
+    where = twins.places(remote, removed.root_keys(db), twinned, mapped)
+    return twins.plan_moves(db, twinned, where, _shut(cfg)), where.absent
 
 
 def _shut(cfg: config.Config) -> twins.Shut:
@@ -310,7 +349,8 @@ def _rehearse(ctx, cfg: config.Config, plan: twins.Backfill, data: dict[str, Any
 def _again(ctx) -> str:
     """The command that makes what a rehearsal wrote on its copy, its jobs named (U1116)."""
     jobs_named = [str(one) for one in getattr(ctx.args, "job", None) or ()]
-    return " ".join(["crate sync twins", *(f"--job {one}" for one in jobs_named)])
+    moves = ["--moves"] if getattr(ctx.args, "moves", False) else []
+    return " ".join(["crate sync twins", *moves, *(f"--job {one}" for one in jobs_named)])
 
 
 def _notes(plan: twins.Backfill) -> list[dict[str, str]]:
@@ -345,11 +385,19 @@ def _notes(plan: twins.Backfill) -> list[dict[str, str]]:
             {
                 "code": UNMOVED,
                 "message": (
-                    f"{len(plan.unmoved)} twin(s) stay in their year folder this run: "
+                    f"{len(plan.unmoved)} twin(s) stay "
+                    + (
+                        "where they are"
+                        if any(one.above for one in plan.unmoved)
+                        else "in their year folder"
+                    )
+                    + " this run: "
                     + "; ".join(f"{one.source} / {one.name}: {one.why}" for one in plan.unmoved)
                 ),
             }
         )
+    if plan.absent:
+        notes.append({"code": ABSENT, "message": twins.absent_said(plan.absent)})
     short = [one for one in plan.made if not one.whole]
     if short:
         notes.append(
@@ -374,7 +422,8 @@ def sync_twins(ctx) -> Envelope:
     # BEFORE THE PLAN IS BUILT AND BEFORE THE GATE (R-733).
     session.assert_backup_acknowledged(cfg)
     job_ids = [str(one) for one in getattr(ctx.args, "job", None) or ()]
-    plan = planned(cfg, job_ids)
+    moves_only = bool(getattr(ctx.args, "moves", False))
+    plan = _planned_moves(cfg) if moves_only else planned(cfg, job_ids)
     data = twins.payload(plan)
     notes = _notes(plan)
     if not plan.writes:
@@ -392,7 +441,9 @@ def sync_twins(ctx) -> Envelope:
                     "message": (
                         # U1172. A TWIN LEFT IS NO TWIN HAD: two folders of the
                         # year's name, or a name its folder holds, leave it unmade.
-                        (
+                        "no twin is to move to its home, so nothing was written"
+                        if moves_only
+                        else (
                             f"no twin can be made this run ({len(plan.left)} left, as "
                             f"{LEFT} says; {plan.paired} already paired), so nothing "
                             f"was written"

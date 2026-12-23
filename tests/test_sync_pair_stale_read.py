@@ -1,0 +1,305 @@
+"""R-2926: a pair whose account playlist is served stale and short is left for later, not called withheld. D1 applies."""
+
+from __future__ import annotations
+
+import pytest
+
+from cratekit.core.exit_codes import ExitCode
+from cratekit.modules.outbound import account as account_module
+from cratekit.modules.outbound import pairs, tidal_account
+from cratekit.sync import pair_check, pair_cli
+from tests import outbound_fakes
+from tests._sync_builders import exited, failed
+from tests.cli_drive import drive
+from tests.test_outbound_stale_count import SwappedClient
+from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
+from tests.test_rebuild import _release_process_locks as _release_process_locks  # noqa: PLC0414
+from tests.test_rebuild import cfg as cfg  # noqa: PLC0414
+from tests.test_rebuild import gates_pass as gates_pass  # noqa: PLC0414
+from tests.test_rebuild import library as library  # noqa: PLC0414
+from tests.test_sync_pair_discover import VERB, LivePlaylist, _codes, _said, sync
+from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
+from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
+from tests.test_sync_pair_stale_count import ORDERED, OddOpensPastTheCount, Real, Sitting
+
+
+def _served_from_before(world, monkeypatch, old: dict[str, list[str]]) -> list[tuple]:
+    """The count right, a read from the start serving ``old``, a later one the playlist as it is.
+
+    Answers every read of a playlist in ``old``, as ``(limit, offset)``; emptying
+    ``old`` makes the provider's reads right again.
+    """
+    real, asked = LivePlaylist.tracks, []
+
+    def tracks(self, limit=None, offset=0):
+        if self.playlist_id not in old:
+            return real(self, limit, offset)
+        asked.append((limit, offset))
+        if offset:
+            return real(self, limit, offset)
+        members = self.world.account.playlists[self.playlist_id]
+        self.world.account.playlists[self.playlist_id] = old[self.playlist_id]
+        try:
+            return real(self, limit, offset)
+        finally:
+            self.world.account.playlists[self.playlist_id] = members
+
+    monkeypatch.setattr(LivePlaylist, "tracks", tracks)
+    monkeypatch.setattr(
+        LivePlaylist, "num_tracks",
+        property(lambda self: len(self.world.account.playlists.get(self.playlist_id, []))),
+    )
+    return asked
+
+
+def _pair(world, name: str = "Opener", *tracks: str) -> tuple[str, str]:
+    rekordbox = world.in_gig_ready(name, *(tracks or ("1", "2")))
+    exited(sync())
+    return rekordbox, world.titled(f"GIG READY {name}")
+
+
+# ── the plan ────────────────────────────────────────────────────────────────
+
+
+def test_an_order_owed_before_a_stale_read_is_still_owed_after_it(world, cfg, monkeypatch):
+    """The card's sitting: three added, two still owed their order, and the start served as before."""
+    sitting = Sitting(world, monkeypatch)
+    provider = sitting.provider
+    provider.shuffled = OddOpensPastTheCount(provider)
+    failed(sync())
+    provider.shuffled = set()
+    assert provider.members == ["t4", "t5", "t7", "t6"] and provider.moves == []
+    held = pairs.PairStore(cfg).get(sitting.account_id)
+    provider.count, provider.served_first = 4, 2
+    old = {sitting.account_id: ["t4", "t5"]}
+    _served_from_before(world, monkeypatch, old)
+    adapter = tidal_account.TidalAccount(SwappedClient(provider), sleep=lambda s: None, cfg=cfg)
+    monkeypatch.setattr(
+        account_module, "resolve", outbound_fakes.account_factory(Real(world.account, adapter))
+    )
+    envelope = exited(sync())
+    said = _said(envelope, pair_cli.LEFT_OUT)
+    assert "declares 4 track(s) and served 2" in said
+    assert f"crate sync pair {sitting.account_id} tries it again" in said
+    assert pair_cli.WITHHELD not in _codes(envelope) and "withh" not in str(envelope)
+    assert pairs.PairStore(cfg).get(sitting.account_id) == held, "something was recorded"
+    assert provider.moves == [] and provider.members == ["t4", "t5", "t7", "t6"]
+    assert world.held(sitting.rekordbox) == ["7", "5", "6", "4"]
+    old.clear()
+    provider.served_first = None
+    sitting.fresh()
+    exited(sync())
+    assert provider.members == ORDERED
+    assert pairs.PairStore(cfg).get(sitting.account_id).account == tuple(ORDERED)
+
+
+def test_a_track_taken_off_since_is_not_brought_into_rekordbox_by_a_stale_read(
+    world, cfg, monkeypatch
+):
+    rekordbox, account_id = _pair(world)
+    held = pairs.PairStore(cfg).get(account_id)
+    world.account.playlists[account_id] = ["t1", "t2", "t4", "t5"]
+    asked = _served_from_before(world, monkeypatch, {account_id: ["t1", "t2", "t3"]})
+    envelope = exited(sync())
+    assert pair_cli.LEFT_OUT in _codes(envelope)
+    assert world.held(rekordbox) == ["1", "2"], "a track no longer on the account was added"
+    assert pairs.PairStore(cfg).get(account_id) == held
+    assert asked[-1] == (100, 3)
+
+
+def test_a_run_whose_one_pair_is_left_out_does_not_say_no_playlist_is_paired(world, monkeypatch):
+    _rekordbox, account_id = _pair(world)
+    world.account.playlists[account_id] = ["t1", "t2", "t3", "t4"]
+    _served_from_before(world, monkeypatch, {account_id: ["t1", "t2"]})
+    envelope = exited(sync())
+    assert _codes(envelope) == {pair_cli.LEFT_OUT}, envelope["warnings"]
+
+
+def test_the_other_pairs_are_still_synced(world, monkeypatch):
+    gig = world.folder("GIG READY")
+    opener = world.playlist("Opener", "1", "2", under=gig)
+    second = world.playlist("Second", "4", "5", under=gig)
+    exited(sync())
+    first_id, second_id = world.titled("GIG READY Opener"), world.titled("GIG READY Second")
+    world.account.playlists[first_id] = ["t1", "t2", "t3"]
+    _served_from_before(world, monkeypatch, {first_id: ["t1", "t2"]})
+    nothing = exited(sync())
+    assert "every other pair is already the same list" in _said(nothing, pair_cli.NOTHING)
+    world.rekordbox_add(second, "6")
+    envelope = exited(sync())
+    assert first_id in _said(envelope, pair_cli.LEFT_OUT)
+    assert world.account.playlists[second_id] == ["t4", "t5", "t6"]
+    assert world.held(opener) == ["1", "2"]
+
+
+@pytest.mark.parametrize("marked", [True, False], ids=["marked", "not-marked"])
+def test_a_named_pair_read_stale_refuses_and_names_the_command_that_retries_it(
+    world, cfg, monkeypatch, marked
+):
+    if marked:
+        rekordbox, account_id = _pair(world)
+        named = [account_id]
+    else:
+        rekordbox = world.playlist("Warmup", "1", "2", under=world.folder("WIP"))
+        account_id = world.account.create_playlist("Warmup")
+        named = [account_id, "--rekordbox", rekordbox]
+    world.account.playlists[account_id] = ["t1", "t2", "t3", "t4"]
+    _served_from_before(world, monkeypatch, {account_id: ["t1", "t2"]})
+    envelope = exited(sync([*VERB, *named]), ExitCode.UPSTREAM_UNAVAILABLE)
+    cause = envelope["cause"]
+    assert cause["reason"] == "sync-pair-account-lagging"
+    assert cause["detail"]["problem"] == "read-stale"
+    assert cause["remediation"]["steps"][-1].endswith(f"run crate sync pair {' '.join(named)}")
+    assert (pairs.PairStore(cfg).get(account_id) is not None) is marked
+
+
+@pytest.mark.parametrize("gone", ["t2", "t4"], ids=["middle", "end"])
+def test_tracks_truly_withheld_read_as_before(world, monkeypatch, gone):
+    rekordbox, account_id = _pair(world, "Opener", "1", "2", "3", "4")
+    real = LivePlaylist.tracks
+    monkeypatch.setattr(LivePlaylist, "num_tracks", property(lambda self: 4))
+    monkeypatch.setattr(
+        LivePlaylist, "tracks",
+        lambda self, limit=None, offset=0: [
+            one for one in real(self, limit, offset) if one.id != gone
+        ],
+    )
+    envelope = exited(sync())
+    assert pair_cli.WITHHELD in _codes(envelope) and pair_cli.LEFT_OUT not in _codes(envelope)
+    assert world.held(rekordbox) == ["1", "2", "3", "4"]
+    assert world.account.playlists[account_id] == ["t1", "t2", "t3", "t4"]
+
+
+def test_a_whole_pair_is_read_with_no_request_past_its_end(world, monkeypatch):
+    _rekordbox, account_id = _pair(world)
+    old = {account_id: world.account.playlists[account_id]}
+    asked = _served_from_before(world, monkeypatch, old)
+    exited(sync())
+    assert asked == [(100, 0), (None, 0)]
+
+
+# ── the check and the write ─────────────────────────────────────────────────
+
+
+def test_a_read_that_turns_stale_after_the_plan_stops_the_write_saying_so(world, cfg, monkeypatch):
+    rekordbox, account_id = _pair(world)
+    world.rekordbox_add(rekordbox, "6")
+    held = pairs.PairStore(cfg).get(account_id)
+    world.account.playlists[account_id] = ["t1", "t2", "t4"]
+    real = pair_cli.check
+
+    def check(*args, **kwargs):
+        _served_from_before(world, monkeypatch, {account_id: ["t1", "t2"]})
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(pair_cli, "check", check)
+    envelope = failed(sync())
+    assert envelope["cause"]["reason"] == "decision-stale"
+    (moved,) = envelope["cause"]["detail"]["moved"]
+    assert moved["playlist_id"] == account_id
+    assert "was served stale: it declares 3 track(s) and served 2" in moved["why"]
+    assert "were not served as they stand now" in envelope["cause"]["message"]
+    assert envelope["cause"]["remediation"]["steps"] == [
+        f"wait a few minutes for the provider to serve them as they stand, then continue "
+        f"the run: crate --run {envelope['run_id']} sync pair"
+    ]
+    assert envelope["cause"]["detail"]["let_go"] == []
+    assert world.account.playlists[account_id] == ["t1", "t2", "t4"]
+    assert world.held(rekordbox) == ["1", "2", "6"]
+    assert pairs.PairStore(cfg).get(account_id).account == held.account
+
+
+def test_the_continue_a_stale_check_names_writes_the_plan_once_the_read_is_right(
+    world, cfg, monkeypatch
+):
+    rekordbox, account_id = _pair(world)
+    world.rekordbox_add(rekordbox, "6")
+    world.account.playlists[account_id] = ["t1", "t2", "t4"]
+    old: dict[str, list[str]] = {}
+    _served_from_before(world, monkeypatch, old)
+    real = pair_cli.check
+
+    def check(*args, **kwargs):
+        old[account_id] = ["t1", "t2"]
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(pair_cli, "check", check)
+    stopped = failed(sync())
+    monkeypatch.setattr(pair_cli, "check", real)
+    old.clear()
+    named = stopped["cause"]["remediation"]["steps"][0].rpartition(": crate ")[2]
+    exited(drive(named.split()))
+    # The order the same two changes sync to with no stale read between.
+    assert world.account.playlists[account_id] == ["t1", "t2", "t6", "t4"]
+    assert world.held(rekordbox) == ["1", "2", "6", "4"]
+
+
+def test_the_continue_a_stale_check_names_leaves_out_the_runs_rehearsal_words():
+    """A run begun with ``--rehearse`` keeps it, and continued with it writes nothing."""
+    begun = ("sync", "pair", "pl-1", "--rehearse", "--if-required")
+    assert pair_cli._writing(begun) == ("sync", "pair", "pl-1")
+    assert pair_cli._writing(None) == ("sync", "pair")
+
+
+def test_a_run_begun_as_a_rehearsal_names_the_continue_that_writes(world, monkeypatch):
+    rekordbox, account_id = _pair(world)
+    world.rekordbox_add(rekordbox, "6")
+    world.account.playlists[account_id] = ["t1", "t2", "t4"]
+    run_id = exited(drive([*VERB, "--rehearse"]))["run_id"]
+    old: dict[str, list[str]] = {}
+    _served_from_before(world, monkeypatch, old)
+    real = pair_cli.check
+
+    def check(*args, **kwargs):
+        old[account_id] = ["t1", "t2"]
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(pair_cli, "check", check)
+    go = ["--run", run_id, "sync", "pair"]
+    for gate in (pair_cli.REKORDBOX_GATE, pair_cli.ACCOUNT_GATE):
+        exited(drive(go), ExitCode.DECISION_REQUIRED)
+        exited(drive(["run", "decide", run_id, gate, "apply", "--actor", "session"]))
+    stopped = failed(drive(go))
+    assert stopped["cause"]["remediation"]["steps"][0].endswith(f": crate --run {run_id} sync pair")
+
+
+def test_a_list_that_moved_beside_one_served_stale_asks_for_a_new_run(cfg):
+    moved = [
+        pair_check.Moved("account", "one", "One", "was served stale", lags=True),
+        pair_check.Moved("account", "two", "Two", "lists another track"),
+    ]
+    refused = pair_check._stale(cfg, moved, begun=False, unread="", continues="crate --run R")
+    assert refused.cause.remediation.steps == (pair_check.AGAIN,)
+    assert "2 list(s) moved since the plan" in refused.cause.message
+
+
+def test_an_order_refused_over_a_stale_read_names_the_command_that_continues_it(
+    world, cfg, monkeypatch
+):
+    """The run's own additions are what the start is served from before."""
+    sitting = Sitting(world, monkeypatch)
+    provider = sitting.provider
+    provider.right_from = 1
+    real = provider.wrote
+
+    def wrote(before):
+        real(before)
+        if len(provider.members) > len(before):
+            provider.served_first = len(before)
+
+    monkeypatch.setattr(provider, "wrote", wrote)
+    adapter = tidal_account.TidalAccount(SwappedClient(provider), sleep=lambda s: None, cfg=cfg)
+    monkeypatch.setattr(
+        account_module, "resolve", outbound_fakes.account_factory(Real(world.account, adapter))
+    )
+    stopped = failed(sync())
+    cause = stopped["cause"]
+    assert cause["detail"]["problem"] == "read-stale" and provider.moves == []
+    assert cause["remediation"]["steps"][-1] == (
+        f"continue the run: crate --run {stopped['run_id']} sync pair"
+    )
+    assert "cannot play" not in str(cause)
+    provider.served_first = None
+    monkeypatch.setattr(provider, "wrote", real)
+    sitting.continued(stopped["run_id"])
+    assert provider.members == ORDERED

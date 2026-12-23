@@ -105,6 +105,9 @@ def format_default(value: object) -> str:
         return f'"{value}"'
     if isinstance(value, tuple | list):
         return "[" + ", ".join(format_default(v) for v in value) + "]"
+    if isinstance(value, Mapping):
+        pairs = (f"{format_default(k)} = {format_default(v)}" for k, v in value.items())
+        return "{" + ", ".join(pairs) + "}"
     raise TypeError(f"no guide spelling for a default of type {type(value).__name__}")
 
 
@@ -369,8 +372,9 @@ def test_a_misspelt_dotted_key_is_stray() -> None:
 
 
 def test_the_default_spelling_is_toml() -> None:
-    assert [format_default(v) for v in (None, True, 7, 1.5, "x", ("A", "B"), ())] == [
-        "unset", "true", "7", "1.5", '"x"', '["A", "B"]', "[]"
+    values = (None, True, 7, 1.5, "x", ("A", "B"), (), {}, {"A": "B"})
+    assert [format_default(v) for v in values] == [
+        "unset", "true", "7", "1.5", '"x"', '["A", "B"]', "[]", "{}", '{"A" = "B"}'
     ]
 
 

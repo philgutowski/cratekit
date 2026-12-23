@@ -37,7 +37,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
-from cratekit.cli import gates, night_retry, registry, sync_pair_step, tail
+from cratekit.cli import gates, night_retry, registry, sync_owned_step, sync_pair_step, tail
 from cratekit.cli.output import Envelope, PendingHumanAction
 from cratekit.core import (
     config,
@@ -639,6 +639,7 @@ def _pass_fields(summary: Mapping[str, Any]) -> dict[str, Any]:
             for copy in one.get("aside") or ()
         ],
         **_pair_fields(summary),
+        **_move_fields(summary),
         # The tracks the pass left behind and the log that names them (U1088).
         "leftovers": leftovers if isinstance(leftovers, int) else None,
         "leftovers_log": summary.get("leftovers_log") or None,
@@ -666,6 +667,31 @@ def _pair_fields(summary: Mapping[str, Any]) -> dict[str, Any]:
         "pair_gate": pairs.get("gate") or None,
         "pair_state": pairs.get("state") or None,
     }
+
+
+def _move_fields(summary: Mapping[str, Any]) -> dict[str, Any]:
+    """The pass's twins to move as the record keeps them (U1204); no field while no folder is mapped."""
+    moves = summary.get(sync_owned_step.MOVES_KEY)
+    if not isinstance(moves, Mapping):
+        return {}
+    return {
+        "twin_moves_state": moves.get("state") or None,
+        "twin_moves_run": moves.get("run") or None,
+        "twin_moves_gate": moves.get("gate") or None,
+    }
+
+
+def _move_words(firing: _Firing) -> str:
+    """The line's clause for twins waiting to move, or a move not planned, else empty (U1204)."""
+    state = firing.fields.get("twin_moves_state")
+    if state == sync_owned_step.UNPLANNED:
+        return "; the twins to move were not planned, the pass's twin_moves row says why"
+    if state != sync_owned_step.WAITING:
+        return ""
+    return (
+        f"; twins whose folder changed wait to move at {firing.fields['twin_moves_gate']} "
+        f"under run {firing.fields['twin_moves_run']}, nothing answered"
+    )
 
 
 def _pairs_alone_unacknowledged(summary: Mapping[str, Any]) -> bool:
@@ -1025,7 +1051,7 @@ def _ended(
         )
     if aside := firing.fields.get("set_aside"):
         spend += f"; {len(aside)} second copy(s) of one recording set aside"
-    spend += _pair_words(firing)
+    spend += _pair_words(firing) + _move_words(firing)
     head = firing.head
     if continued:
         head += f", continuing pass {continued}"
@@ -1089,6 +1115,11 @@ def _ended(
             f"answer the pair run {pair_run}: the crate-sync skill's pair step, or Approve it "
             f"in the menu bar app's approval window"
             if pair_run
+            else (
+                f"answer the twins' move, run {firing.fields['twin_moves_run']}: the crate-sync "
+                f"skill's pair step, or Approve it in the menu bar app's approval window"
+            )
+            if firing.fields.get("twin_moves_state") == sync_owned_step.WAITING
             else None
         )
         record = firing.record(NOTHING, line, gate=None, next=then)

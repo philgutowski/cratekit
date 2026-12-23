@@ -419,6 +419,11 @@ DEFAULT_PAIR_SKIP_FOLDERS: tuple[str, ...] = ("ARCHIVE",)
 PAIR_SKIP_FOLDERS_KEY = "outbound.pair_skip_folders"
 
 
+#: U1204. The account root folders whose playlists' twins live in a folder of
+#: that name inside a rekordbox top level folder.
+TWIN_HOMES_KEY = "outbound.twin_homes"
+
+
 #: U231. Whether ``crate sync pair`` keeps the account's order for every pair
 #: rather than only those whose rekordbox playlist is under GIG READY.
 PAIR_ORDER_EVERY_PAIR_KEY = "outbound.pair_order_every_pair"
@@ -441,6 +446,10 @@ class OutboundConfig:
     #: rekordbox playlist is under GIG READY, since every move is a provider
     #: call. True orders every pair; tracks still sync both ways regardless.
     pair_order_every_pair: bool = False
+    #: U1204. An account root folder's name to the rekordbox top level folder its
+    #: twins live under, ``{"Guest Inbox" = "GUEST"}``: a twin of a playlist in
+    #: it goes in ``GUEST / Guest Inbox``. Empty, no folder is mapped.
+    twin_homes: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
 
 
 #: The recognition service's identify endpoint for the region most accounts are

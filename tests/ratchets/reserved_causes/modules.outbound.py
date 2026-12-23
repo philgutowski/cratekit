@@ -86,6 +86,7 @@ KEBAB_LITERALS = {
         'positions-unknown',
         'read-back-differs',
         'read-differs',
+        'read-stale',  # 2026-12-22, R-2926.
         'window-lags',  # 2026-11-06, U226.
     ],
 }
