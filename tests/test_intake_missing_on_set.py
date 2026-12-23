@@ -23,6 +23,7 @@ from tests.test_export_set import FIVE, NAME, ROWS, _built, _tracklist, _tracks
 from tests.test_export_set import account as account  # noqa: PLC0414 - fixture
 from tests.test_intake_missing_search import Hit
 from tests.test_label_workers import installed as installed  # noqa: PLC0414 - fixture
+from tests.test_outbound_stale_count import lagged, said_stale
 
 
 def _missing(path: Path, *extra: str) -> dict:
@@ -291,3 +292,14 @@ def test_a_list_that_cannot_be_written_closes_no_item(built, monkeypatch):
     code, _envelope = drive(["intake", "missing", "--list", str(path)])
     assert code != int(ExitCode.OK)
     assert _item(cfg, item_id).verdict is None
+
+
+def test_a_set_playlist_served_stale_offers_nothing_and_names_this_verb(built, monkeypatch):
+    """R-2966. A row the set holds is not offered again from a read that left it out."""
+    cfg, _fake, held, path = built
+    lagged(cfg, monkeypatch, held, "pl-1", before=58 - len(_playlist(held)))
+    code, refused = drive(["intake", "missing", "--list", str(path)])
+    assert code == int(ExitCode.UPSTREAM_UNAVAILABLE), refused
+    said_stale(refused["cause"], "run crate intake missing again")
+    with review.open_store(cfg) as items:
+        assert not list(review.list_items(items))

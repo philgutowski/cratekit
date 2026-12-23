@@ -12,6 +12,7 @@ from cratekit.organize import filing, root
 from cratekit.sync import mark_record
 from tests import outbound_fakes
 from tests.test_label_workers import installed as installed  # noqa: PLC0414 - fixture
+from tests.test_outbound_stale_count import lagged
 
 LABEL = "Colorize"
 LABEL_ID = "label-colorize"
@@ -644,3 +645,41 @@ def test_a_session_with_no_user_is_a_provider_failure_not_a_crash(installed):
     client.user = None
     with pytest.raises(CratekitError):
         _adapter(client, installed).remove_legacy_folder("f-1")
+
+
+# R-2966: the recheck before a removal reads the listing now, and a short one proves nothing
+
+
+@pytest.mark.parametrize(
+    ("served", "hidden", "said"),
+    [(2, (), "it was served stale: it listed 2 track(s) and declares 3"),
+     (None, ("t9",), "not every track on it could be read: it listed 2 track(s) and declares 3")],
+    ids=["stale", "withheld"],
+)
+def test_a_debris_copy_given_a_track_since_the_plan_and_not_served_it_is_kept(
+    installed, world, monkeypatch, served, hidden, said
+):
+    world.label_folder()
+    world.playlist("debris-1", DEBRIS, CATALOGUE[:2])
+    world.playlist("empty-1", "Untitled Playlist", ())
+    planned = world.kept(installed)
+    world.account.playlists["debris-1"].append("t9")
+    lagged(installed, monkeypatch, world.account, "debris-1", served=served, hidden=hidden)
+    done = root.apply(installed, world.account, planned)
+    assert world.account.root_removed == [("empty-1", kinds.EMPTY)]
+    ((kind, target, _name, why),) = done.kept
+    assert (kind, target) == (kinds.DEBRIS, "debris-1") and why.startswith(said)
+
+
+def test_the_recheck_reads_the_playlist_again_and_not_what_the_plan_remembered(
+    installed, world, monkeypatch
+):
+    world.label_folder()
+    world.playlist("debris-1", DEBRIS, CATALOGUE[:2])
+    provider = lagged(installed, monkeypatch, world.account, "debris-1", served=None)
+    planned = world.kept(installed)
+    provider.members.append("t9")
+    provider.count, provider.reads = 3, 0
+    done = root.apply(installed, world.account, planned)
+    assert world.account.root_removed == [] and len(done.kept) == 1
+    assert provider.reads == 1

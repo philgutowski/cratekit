@@ -127,6 +127,8 @@ LITERAL_HOLDERS = {
         'outbound-export-required',
     ],
     'modules/outbound/tidal_account.py': ['internal-error', 'outbound-remove-refused'],
+    # 2026-12-23, R-2966: the stale refusal came from label/heard.py, shared now.
+    'modules/outbound/whole.py': ['label-playlist-unreadable'],
 }
 
 LITERAL_HOLDERS_WITH_INTEGER = frozenset({

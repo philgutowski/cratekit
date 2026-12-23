@@ -14,8 +14,10 @@ from cratekit.modules.outbound import artifacts, export, ledger
 from tests import outbound_fakes
 from tests.cli_drive import approve_and_queue
 from tests.test_outbound_add_requests import Account, _adapter, _ids
+from tests.test_outbound_order import _adapter as _served_through
+from tests.test_outbound_stale_count import Behind, SwappedClient, lagged, said_stale
 from tests.test_outbound_workers import _less_work as _less_work  # noqa: PLC0414
-from tests.test_outbound_workers import _resume, bind
+from tests.test_outbound_workers import _resume, _retried, bind
 from tests.test_outbound_workers import installed as installed  # noqa: PLC0414
 
 KEY = "crate-one"
@@ -429,3 +431,41 @@ def test_a_created_playlist_is_said_once_for_the_batch(cfg, monkeypatch):
 
 def _catalog(count: int) -> list[tuple[str, str]]:
     return [(str(n), f"tid-{n}") for n in range(1, count + 1)]
+
+
+# R-2966: an export plans no add from a playlist served stale
+
+
+def test_an_export_onto_a_playlist_served_stale_fails_its_items_and_sends_nothing(cfg, monkeypatch):
+    """The resume, once the provider has caught up, says the track there as already there."""
+    account = outbound_fakes.FakeAccount(catalog=dict(_catalog(3)))
+    bind(monkeypatch, account)
+    ledger.reserve_playlist(cfg, outbound_fakes.CRATE, lambda: account.create_playlist("Crate One"))
+    account.playlists["pl-1"] = [account.catalog["2"]]
+    provider = lagged(cfg, monkeypatch, account, "pl-1", before=57)
+    job_id = _queue(_crate(cfg, 3))
+    code, _failed = _resume(job_id)
+    assert code != int(ExitCode.OK)
+    assert account.added == [] and _recorded(cfg)[outbound_fakes.CRATE]["added"] == []
+    with jobs.open_store() as store:
+        causes = [item.cause.to_json() for item in jobs.items(store, job_id)]
+    assert len(causes) == 3
+    for cause in causes:
+        said_stale(cause, "run crate job resume on this export's job")
+    provider.served_first = None
+    code, done = _retried(job_id)
+    assert code == int(ExitCode.OK), done
+    counts = done["data"]["progress"]["outbound"]["counts"]
+    assert counts == {"written": 2, "already": 1, "unmatched": 0}
+
+
+def test_a_later_batch_is_not_refused_over_a_read_from_before_the_batch_before_it(cfg):
+    """The account remembers its own additions, so the second batch lists nothing again."""
+    provider = Behind([f"other-{n}" for n in range(8)])
+    adapter = _served_through(cfg, provider, client=SwappedClient)
+    ledger.reserve_playlist(cfg, KEY, lambda: "mine")
+    assert export.apply(cfg, adapter, _plan(*_rows("t1", "t2"))).added == ("t1", "t2")
+    provider.count, provider.served_first, provider.reads = 10, 8, 0
+    report = export.apply(cfg, adapter, _plan(*_rows("t2", "t3")))
+    assert (report.added, report.already) == (("t3",), ("t2",))
+    assert provider.reads == 0

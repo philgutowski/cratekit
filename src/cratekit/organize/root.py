@@ -362,15 +362,23 @@ def _still_planned(remote: RemoteAccount, row: RootRow, in_folders: set[str]) ->
     """Why a planned playlist removal no longer holds, read now, or ``""``.
 
     The adapter checks the kind, not the place or the tracks, so both are read
-    again here.
+    again here, the tracks from the account and never from what the plan's read
+    remembered. A READ THAT LEAVES TRACKS OUT KEEPS THE PLAYLIST (R-2966), served
+    stale or short of its count: a track put on it since would be in neither.
     """
     from cratekit.modules.outbound import kinds
 
     if row.target in in_folders:
         return "it is in a folder now, and nothing in a folder is removed"
     if row.kind == kinds.DEBRIS:
-        now = {str(one) for one in remote.playlist_tracks(row.target)}
-        if not now <= set(row.tracks):
+        now = remote.playlist_listing(row.target)
+        if now.short:
+            why = "it was served stale" if now.stale else "not every track on it could be read"
+            return (
+                f"{why}: it listed {now.listed} track(s) and declares {now.declared}, so what "
+                f"was put on it since the gate was answered is not known"
+            )
+        if not set(now.names) <= set(row.tracks):
             return "it holds a track it did not hold when the gate was answered"
     return ""
 
