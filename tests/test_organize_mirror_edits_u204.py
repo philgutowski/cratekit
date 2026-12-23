@@ -16,7 +16,7 @@ from cratekit.modules.outbound import ledger
 from cratekit.modules.outbound import mirror_edits as edits
 from cratekit.organize import mirror_downloads, mirror_edits, rekordbox
 from cratekit.organize.steps import LISTED, NOTHING, PLANNED
-from tests.label_fakes import FakeCatalogue, catalogue_factory
+from tests.label_fakes import FakeCatalogue, StalePlaylist, catalogue_factory
 from tests.test_inbox_rotate import _record_landing
 from tests.test_organize_mirror_edits import Machine, latched, refused, silence, tree, without_fsync
 from tests.test_organize_mirror_edits import _field_policies as _field_policies  # noqa: PLC0414
@@ -709,3 +709,16 @@ def test_the_downloads_plan_reads_the_library_through_a_reports_one_handle(world
     assert opened == ["handle"]
     assert through.state == alone.state == PLANNED
     assert (through.digest, through.items) == (alone.digest, alone.items)
+
+
+def test_a_playlist_served_stale_queues_no_download_and_names_the_retry(world, monkeypatch):
+    """R-2939. The track was said to be one the provider did not list."""
+    world.put_in("Tech House Med", "r3")
+    rows = [SimpleNamespace(id=f"x{one}", name=f"Title {one}", artist="Probe", isrc="") for one in range(58)]
+    stale = FakeCatalogue(playlists={world.remote("Tech House Med"): StalePlaylist(rows)})
+    monkeypatch.setattr(catalogue, "resolve", catalogue_factory(stale))
+    _area, _step, queue, _shared = world.plan_all()
+    assert queue.state == NOTHING
+    (named,) = [one for one in queue.items if one.get("track") == "r3"]
+    assert named["outcome"] == "not queued"
+    assert "served 8" in named["why"] and "run crate organize again" in named["why"]

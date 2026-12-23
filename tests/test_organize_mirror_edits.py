@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import os
 import shutil
@@ -13,7 +14,7 @@ from types import SimpleNamespace
 import pytest
 
 from cratekit.core import active_taxonomy, config, rb_writer, tags, taxonomy, tree_registry
-from cratekit.core.cause import CratekitError
+from cratekit.core.cause import CratekitError, refuse
 from cratekit.modules.outbound import ledger, mirror
 from cratekit.modules.outbound import mirror_edits as edits
 from cratekit.organize import account_mirror, mirror_edits, rekordbox
@@ -719,3 +720,152 @@ def test_a_mirror_made_before_u201_is_agreed_by_its_first_run_and_an_edit_after_
     _area, step = machine.run()
     assert step.state == PLANNED
     assert machine.places("1") == {("Tech House", "Med")}
+
+
+# R-2939: a mirrored playlist served stale is left as it is
+
+
+def test_the_adapter_says_a_stale_listing_is_stale_and_keeps_nothing_of_it(installed):
+    from tests.test_outbound_order import _adapter
+    from tests.test_outbound_stale_count import Behind, BehindClient, SwappedClient, _names
+
+    provider = Behind(_names(0, 58))
+    provider.served_first = 8
+    account = _adapter(installed, provider, client=SwappedClient)
+    listing = account.playlist_listing("mine")
+    assert (listing.listed, listing.declared, listing.short, listing.stale) == (8, 58, True, True)
+    assert provider.reads == 2
+    provider.served_first = None
+    assert account.playlist_tracks("mine") == tuple(provider.members)
+    hidden = Behind(_names(0, 58))
+    hidden.hidden = {"t4"}
+    listing = _adapter(installed, hidden, client=BehindClient).playlist_listing("mine")
+    assert (listing.listed, listing.short, listing.stale) == (57, True, False)
+    # TWO MORE FOR A SHORT PAGE AND NONE FOR A WHOLE ONE, spent before organize's
+    # estimate reads what its plan spent.
+    assert hidden.reads == 3
+    whole = Behind(_names(0, 58))
+    assert not _adapter(installed, whole, client=BehindClient).playlist_listing("mine").stale
+    assert whole.reads == 1
+
+
+def test_a_mirrored_playlist_served_stale_is_left_and_the_next_run_carries_its_edit(
+    machine, monkeypatch
+):
+    low = machine.remote("Deep House Low")
+    machine.move_on_account()
+    real, stale = machine.account.playlist_listing, {low}
+
+    def listing(playlist_id):
+        read = real(playlist_id)
+        if playlist_id not in stale:
+            return read
+        # Served from before the change: a track since taken off, the others not there.
+        return dataclasses.replace(
+            read, names={"old": ("Probe", "Old")}, added={}, listed=1, declared=2, stale=True
+        )
+
+    monkeypatch.setattr(machine.account, "playlist_listing", listing)
+    before = ledger.mirror_folders(machine.cfg)["Deep House"].playlists["Deep House Low"].agreed
+    held = machine.held("Deep House Low")
+    area, _step = machine.run()
+    assert machine.held("Deep House Low") == held, "written from a stale listing"
+    after = ledger.mirror_folders(machine.cfg)["Deep House"].playlists["Deep House Low"].agreed
+    assert after == before, "a stale listing moved the snapshot"
+    (left,) = [
+        item for one in area.steps for item in one.items
+        if item.get("playlist") == "Deep House Low" and item.get("why")
+    ]
+    assert left["action"] == mirror.UNREADABLE
+    assert "declares 2 track(s) and served 1" in left["why"]
+    assert "run crate organize again" in left["why"]
+    stale.clear()
+    machine.run()
+    machine.plans_nothing()
+
+
+def _served(machine, monkeypatch, title: str, how: str, *, without: tuple[str, ...] = ()) -> dict:
+    """``title`` listed stale without ``without``, or not at all, while ``on`` holds."""
+    remote_id, real, state = machine.remote(title), machine.account.playlist_listing, {"on": True}
+
+    def listing(playlist_id):
+        read = real(playlist_id)
+        if playlist_id != remote_id or not state["on"]:
+            return read
+        if how == "failed once":
+            state["on"] = False
+        if how.startswith("failed"):
+            raise refuse("unavailable-transient", "the playlist could not be listed")
+        names = {one: name for one, name in read.names.items() if one not in without}
+        return dataclasses.replace(
+            read, names=names, listed=len(names), declared=len(read.names), stale=True
+        )
+
+    monkeypatch.setattr(machine.account, "playlist_listing", listing)
+    return state
+
+
+@pytest.mark.parametrize("how", ["stale", "failed", "failed once"])
+def test_a_track_moved_into_a_playlist_not_read_is_not_unfiled(machine, monkeypatch, how):
+    """R-2939. Its new playlist's silence read as a removal, clearing the genre and energy tags."""
+    places, genre = machine.places("1"), tags.read_genre_from_file(machine.files["1"])
+    machine.move_on_account()
+    state = _served(machine, monkeypatch, "Tech House Med", how, without=("r1",))
+    _area, step = machine.run()
+    (held,) = [one for one in step.items if one.get("outcome") == edits.HELD]
+    assert "Tech House Med" in held["why"] and "is not known until the next run" in held["why"]
+    assert machine.places("1") == places
+    assert tags.read_genre_from_file(machine.files["1"]) == genre
+    assert "r1" in machine.held("Tech House Med") and "r1" not in machine.held("Deep House Low")
+    state["on"] = False
+    _area, step = machine.run()
+    assert [one.get("edit") or one["outcome"] for one in step.items] == [edits.MOVE]
+    assert machine.places("1") == {("Tech House", "Med")}
+
+
+def test_no_edit_is_read_off_a_stale_listing(machine, monkeypatch):
+    """R-2939. Served from before the track left it, the playlist would move the track back."""
+    machine.move_in_rekordbox("1", ("Tech House", "Med"), "2026-11-05 10:00:00.000 +00:00")
+    assert tags.write_tags(machine.files["1"], {"genre": "Tech House", "energylevel": 4})
+    machine.run()
+    settled = machine.places("1")
+    remote_id, real = machine.remote("Deep House Low"), machine.account.playlist_listing
+    monkeypatch.setattr(
+        machine.account, "playlist_listing",
+        lambda one: dataclasses.replace(
+            real(one), names={"r1": ("Probe", "Track 1")}, listed=1, declared=2, stale=True
+        ) if one == remote_id else real(one),
+    )
+    _area, step = machine.run()
+    assert not [one for one in step.items if one.get("edit") in edits.CARRIED]
+    assert machine.places("1") == settled
+
+
+def _month_move(silent: str) -> edits.Decision:
+    """Track r2 taken off All Favorites, its month's account side as ``silent`` says."""
+    both = frozenset({"r2"})
+    source = edits.Place("All Favorites", "Favorites", "All", primary=True, tree=edits.FAVORITES)
+    month = edits.Place("May Favorites", "Favorites", "May", primary=False, tree=edits.FAVORITES)
+    (decision,) = edits.decide(
+        [
+            edits.Mirrored(place=source, agreed=both, rekordbox=both),
+            edits.Mirrored(place=month, agreed=frozenset(), short=bool(silent), silent=silent),
+        ],
+        {"r2": ["2"]},
+    ).decisions
+    return decision
+
+
+def test_a_favourite_taken_off_beside_a_month_served_stale_is_held():
+    held = _month_move(edits.SERVED_STALE)
+    assert held.outcome == edits.HELD and "May Favorites was served stale" in held.why
+    assert _month_move("").outcome == edits.UNFAVOURITE
+
+
+def test_a_playlist_deleted_on_the_account_holds_no_edit(machine):
+    """No track was put on a playlist that is gone, so none waits for it to be read."""
+    machine.account.playlists.pop(machine.remote("Tech House Med"))
+    machine.take_off("Deep House Low", "r1")
+    _area, step = machine.run()
+    assert [one.get("edit") or one["outcome"] for one in step.items] == [edits.UNFILE]
+    assert machine.places("1") == set()

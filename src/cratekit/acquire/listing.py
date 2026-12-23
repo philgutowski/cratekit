@@ -674,6 +674,8 @@ WINDOW_LAGS = "lags"
 #: do not hold: both were served stale, and nothing says any track is withheld.
 #: R-2942. Or not short, and the read from the second track on is not theirs.
 WINDOW_STALE = "stale"
+#: How a refusal's ``problem`` names a listing :func:`read_is_stale` found stale (R-2939).
+READ_STALE = "read-stale"
 
 
 def row_id(row: Any) -> str:
@@ -871,7 +873,7 @@ PAGINATION_KEYWORDS = frozenset({"limit", "offset"})
 __all__ = [
     "ACCOUNT_PLAYLISTS_ENDPOINT", "DEFAULT_BASE_DELAY_S", "DEFAULT_MAX_DELAY_S",
     "DEFAULT_MAX_RETRIES", "FOLDER_ENDPOINT", "FOLDER_ORDER", "FOLDER_WALK", "GUARDED_METHODS",
-    "PAGE_CAPS", "PAGE_SIZES", "PAGINATION_KEYWORDS", "RELEASE_METHODS", "STOP_RULES",
+    "PAGE_CAPS", "PAGE_SIZES", "PAGINATION_KEYWORDS", "READ_STALE", "RELEASE_METHODS", "STOP_RULES",
     "WINDOW_AGREES", "WINDOW_LAGS", "WINDOW_STALE", "WINDOW_UNPAGED", "WRAPPERS", "HeldReleases",
     "ListingNotPaginated", "ListingTruncated", "StopRule", "account_folders", "account_playlists",
     "artist_releases", "favorite_tracks", "favorite_tracks_declared", "fetch_with_retry",

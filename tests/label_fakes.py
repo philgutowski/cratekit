@@ -124,6 +124,24 @@ class FakePagedPlaylist:
         return self._tracks[offset : offset + size]
 
 
+class StalePlaylist(FakePagedPlaylist):
+    """Its count right and a read from the start served from before a change (R-2939).
+
+    ``served`` rows from offset 0, and the playlist as it is from any later one;
+    ``asked`` holds each read's offset.
+    """
+
+    def __init__(self, tracks: list[Any], *, served: int = 8) -> None:
+        super().__init__(tracks, declared=len(tracks))
+        self.served = served
+        self.asked: list[int] = []
+
+    def tracks(self, limit: int | None = None, offset: int = 0) -> list[Any]:
+        self.asked.append(offset)
+        page = super().tracks(limit, offset)
+        return page if offset else page[: self.served]
+
+
 class UnlistablePlaylist:
     """No ``tracks``, so ``listing._paged_caller`` raises ``ListingNotPaginated`` before
     the retry ladder and the test never sleeps through five real retries."""

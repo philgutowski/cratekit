@@ -783,6 +783,8 @@ length, a different finding.
 
 ## R-2939. The other readers of an account playlist still call a stale, short read withheld, so an intake or a harvest right after a change can take part of the list and say the provider withholds the rest
 
+**Closed 2026-12-23, #1770.** Every reader named here asks `listing.read_is_stale`, refuses or leaves out a playlist served stale, and names its own retry; the account mirror does too (`docs/restart/r2939.md`).
+
 **Found:** while building R-2926, #1749, 2026-12-22.
 
 **The mechanism.** R-2926 asks again past where a short listing ended, for the
@@ -963,6 +965,11 @@ the account and names it.
 
 **Measured cost.** One edit made again by hand per failed read, and one untrue line. Read in the
 code and by the reviewer's drive; how often one listing alone fails is not measured.
+
+**Since R-2939** (#1770, 2026-12-23) a playlist served stale is read the same way, and its mirror row
+says so beside the same untrue line. A track taken off another genre playlist waits while either kind
+is unread, so it is not unfiled, and a playlist whose listing failed is not written that run. A Favorites month whose listing fails, unlike a stale one, still lets
+an unfavourite through, so a track moved into that month in the same moment loses its favourite.
 
 **Closes when:** the step names each playlist it could not read, and a rotation that would move
 such a batch waits for the next run. Ledger only: the edit is kept and named on the next run.

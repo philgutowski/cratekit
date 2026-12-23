@@ -11,6 +11,7 @@ releases, and ``crate label import`` runs the sweep worker over one label.
 
 from __future__ import annotations
 
+import shlex
 from collections.abc import Callable, Container, Sequence
 from pathlib import Path
 from typing import Any
@@ -695,13 +696,20 @@ def playlist_tracks_or_refuse(found: catalogue.Catalogue, reference: str) -> lis
 
 
 def playlist_listing_or_refuse(
-    found: catalogue.Catalogue, reference: str
+    found: catalogue.Catalogue, reference: str, *, again: str = "read it again"
 ) -> tuple[list, catalogue.ListingShortfall | None]:
     """Resolve and list one playlist, translating a provider failure at the boundary.
 
     Returns the rows and, when fewer than the playlist's declared count, the
-    :class:`~cratekit.label.catalogue.ListingShortfall` (R-515); a short listing
-    is never refused.
+    :class:`~cratekit.label.catalogue.ListingShortfall` (R-515); a listing short
+    of tracks the provider withholds is never refused.
+
+    ONE SHORT BECAUSE IT WAS SERVED STALE IS REFUSED (R-2939), as
+    ``problem: read-stale``: its tracks are from before a recent change, so
+    nothing may be taken from them. ``again`` is the caller's own retry, the
+    words after "wait a few minutes, then", said in the message because a caller
+    that leaves one playlist out shows that alone. A whole listing asks nothing
+    more, a short one one or two requests for each short page.
 
     One of the two places ``label-playlist-unreadable`` is earned, with
     :func:`_label_verifier`: a bound provider was asked about this playlist and
@@ -709,7 +717,22 @@ def playlist_listing_or_refuse(
     type is the installed client's, and a ``CratekitError`` passes through so
     an adapter's own refusal keeps the act it names.
     """
-    return _listed(found, reference, current=False)[:2]
+    rows, short, window = _listed(found, reference, current=False)
+    if window == listing.WINDOW_STALE:
+        way_on = f"wait a few minutes, then {again}"
+        raise _refused(
+            "label-playlist-unreadable",
+            f"the playlist {reference!r} was served stale: it declares {short.declared} "
+            f"track(s) and served {short.listed}, and a read from further on does not agree "
+            f"with them, so they are from before a recent change and nothing is taken from "
+            f"them; {way_on}",
+            way_on,
+            detail={
+                "playlist": reference, "problem": listing.READ_STALE,
+                "declared": short.declared, "listed": short.listed,
+            },
+        )
+    return rows, short
 
 
 def playlist_listing_judged(
@@ -758,19 +781,19 @@ def _listed(
         pages: list[tuple[int, int]] = []
         rows = harvest.playlist_tracks(playlist, pages_read=pages)
         declared = getattr(playlist, "num_tracks", None)
+        paged = [listing.row_id(row) for row in rows]
         window = listing.WINDOW_AGREES
         if current:
             unpaged = listing.playlist_tracks_unpaged(
                 playlist, beside=len(rows), pages_read=pages
             )
-            paged = [listing.row_id(row) for row in rows]
             window = listing.judge_window(
                 paged, [listing.row_id(row) for row in unpaged], declared
             )
             if window == listing.WINDOW_UNPAGED:
                 rows = unpaged
-            elif window == listing.WINDOW_AGREES and listing.read_is_stale(playlist, paged, pages):
-                window = listing.WINDOW_STALE
+        if window == listing.WINDOW_AGREES and listing.read_is_stale(playlist, paged, pages):
+            window = listing.WINDOW_STALE
         short = catalogue.ListingShortfall.of(rows, declared)
         if doubt is not None and short is None and window != listing.WINDOW_LAGS:
             ids = [listing.row_id(row) for row in rows]
@@ -888,7 +911,8 @@ def harvest_playlist(ctx) -> Envelope:
     # Resolved before the playlist is touched, so an unbound build never lists.
     found = catalogue.resolve(cfg)
     reference = str(ctx.args.playlist)
-    tracks, short = playlist_listing_or_refuse(found, reference)
+    again = f"run {shlex.join(('crate', 'label', 'harvest', reference))} again"
+    tracks, short = playlist_listing_or_refuse(found, reference, again=again)
     with review.open_store(cfg) as store:
         report = harvest.from_tracks(
             tracks,

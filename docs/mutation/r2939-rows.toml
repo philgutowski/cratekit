@@ -1,0 +1,182 @@
+name = "r2939"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_reader_never_asks"
+description = "playlist_listing_or_refuse: a stale listing is handed on as a short one"
+file = "src/cratekit/label/cli.py"
+surface = "user"
+tests = ["tests/test_label_tidal_catalogue.py", "tests/intake/test_workers.py", "tests/test_label_workers.py", "tests/test_sync_twins.py", "tests/test_sync_all.py"]
+old = '''    if window == listing.WINDOW_STALE:
+        way_on'''
+new = '''    if window == listing.WINDOW_LAGS:
+        way_on'''
+
+[[rows]]
+id = "R2_only_the_pair_asks"
+description = "_listed: only the reading a pair is planned from asks past the end"
+file = "src/cratekit/label/cli.py"
+surface = "user"
+tests = ["tests/test_label_tidal_catalogue.py", "tests/intake/test_workers.py", "tests/test_label_workers.py", "tests/test_sync_twins.py", "tests/test_sync_all.py"]
+old = '''        if window == listing.WINDOW_AGREES and listing.read_is_stale('''
+new = '''        if current and window == listing.WINDOW_AGREES and listing.read_is_stale('''
+
+[[rows]]
+id = "R3_every_short_read_is_stale"
+description = "_listed: a playlist with a withheld track is refused as stale"
+file = "src/cratekit/label/cli.py"
+surface = "user"
+tests = ["tests/test_label_tidal_catalogue.py", "tests/intake/test_workers.py", "tests/test_label_workers.py", "tests/test_sync_twins.py", "tests/test_sync_all.py", "tests/test_sync_pair_stale_read.py"]
+old = '''        if window == listing.WINDOW_AGREES and listing.read_is_stale(playlist, paged, pages):'''
+new = '''        if window == listing.WINDOW_AGREES and len(paged) < (declared or 0):'''
+
+[[rows]]
+id = "R4_retry_unsaid"
+description = "playlist_listing_or_refuse: the retry is a bare one, not the caller's"
+file = "src/cratekit/label/cli.py"
+surface = "user"
+tests = ["tests/test_label_tidal_catalogue.py", "tests/intake/test_workers.py", "tests/test_label_workers.py", "tests/test_sync_twins.py", "tests/test_sync_all.py"]
+old = '''way_on = f"wait a few minutes, then {again}"'''
+new = '''way_on = "wait a few minutes, then read it again"'''
+
+[[rows]]
+id = "R5_stale_is_gone"
+description = "sync removed: an unlisted playlist served stale is read as gone"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_sync_removed.py", "tests/test_sync_removed_gone.py"]
+old = '''            or exc.cause.detail.get("problem") == provider_listing.READ_STALE'''
+new = '''            or exc.cause.detail.get("problem") == provider_listing.WINDOW_STALE'''
+
+[[rows]]
+id = "R6_adapter_never_stale"
+description = "playlist_listing: a stale listing is not marked"
+file = "src/cratekit/modules/outbound/tidal_reads.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_edits.py", "tests/test_organize_mirror_edits_u204.py", "tests/test_organize_edits_before_rotation.py"]
+old = '''            stale=stale,
+'''
+new = '''            stale=False,
+'''
+
+[[rows]]
+id = "R7_adapter_remembers_stale"
+description = "playlist_listing: a stale listing is remembered as the membership"
+file = "src/cratekit/modules/outbound/tidal_reads.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_edits.py", "tests/test_organize_mirror_edits_u204.py", "tests/test_organize_edits_before_rotation.py", "tests/test_outbound_tidal_account.py"]
+old = '''        if not stale:
+            self._members'''
+new = '''        if True:
+            self._members'''
+
+[[rows]]
+id = "R8_mirror_writes_from_stale"
+description = "mirror.plan: a playlist served stale is planned from"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_edits.py", "tests/test_organize_mirror_edits_u204.py", "tests/test_organize_edits_before_rotation.py"]
+old = '''            if listing.stale:
+                # R-2939. Written'''
+new = '''            if listing.stale and not listing.short:
+                # R-2939. Written'''
+
+[[rows]]
+id = "R9_left_behind_removed_on_stale"
+description = "left_behind: a stale listing proves no edit is absent"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_edits.py", "tests/test_organize_mirror_edits_u204.py", "tests/test_organize_edits_before_rotation.py"]
+old = '''        if listing.stale:
+            # R-2939. The tracks'''
+new = '''        if listing.stale and not listing.short:
+            # R-2939. The tracks'''
+
+[[rows]]
+id = "R10_edits_read_off_stale"
+description = "account mirror: edits are read off a stale listing"
+file = "src/cratekit/organize/account_mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_edits.py", "tests/test_organize_mirror_edits_u204.py", "tests/test_organize_edits_before_rotation.py"]
+old = '''                if listing.stale:
+'''
+new = '''                if listing.stale and not listing.short:
+'''
+
+[[rows]]
+id = "R11_sweep_hides_why"
+description = "sync: the playlists left out are counted with no reason"
+file = "src/cratekit/sync/cli.py"
+surface = "user"
+tests = ["tests/test_sync_all.py", "tests/test_sync_land.py"]
+old = '''                        f"{sweep.names().get(identity) or identity}: {why}"'''
+new = '''                        f"{sweep.names().get(identity) or identity}"'''
+
+[[rows]]
+id = "R12_heard_merges_stale"
+description = "label heard: a playlist served stale is merged and removed"
+file = "src/cratekit/label/heard.py"
+surface = "user"
+tests = ["tests/test_label_heard.py"]
+old = '''    if served.stale:
+'''
+new = '''    if served.stale and False:
+'''
+
+[[rows]]
+id = "R13_genre_unfiles_beside_unread"
+description = "genre edits: a removal beside an unread playlist is carried"
+file = "src/cratekit/modules/outbound/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_edits.py", "tests/test_organize_mirror_edits_u204.py", "tests/test_organize_edits_before_rotation.py"]
+old = '''        if silent and not now - was:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "R14_unfavourite_beside_stale_month"
+description = "favourites: an unfavourite beside a stale month is carried"
+file = "src/cratekit/modules/outbound/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_edits.py", "tests/test_organize_mirror_edits_u204.py", "tests/test_organize_edits_before_rotation.py", "tests/test_organize_mirror_edits_u236.py"]
+old = '''            if silent:
+                return say'''
+new = '''            if False:
+                return say'''
+
+[[rows]]
+id = "R15_failed_read_not_silent"
+description = "account mirror: a listing that failed is not told to the genre reader"
+file = "src/cratekit/organize/account_mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_edits.py", "tests/test_organize_mirror_edits_u204.py", "tests/test_organize_edits_before_rotation.py"]
+old = '''                    silent = edits.NOT_READ'''
+new = '''                    silent = ""'''
+
+[[rows]]
+id = "R16_only_says_nothing_to_run"
+description = "--only: an unreadable playlist is not offered again"
+file = "src/cratekit/sync/playlists.py"
+surface = "user"
+tests = ["tests/test_sync_all.py", "tests/test_sync_land_only.py"]
+old = '''        if refused.get(identity) is Excluded.UNREADABLE
+'''
+new = '''        if refused.get(identity) is Excluded.EMPTY
+'''
+
+[[rows]]
+id = "R17_failed_once_is_written"
+description = "mirror.plan: a playlist whose edits were not read is written"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_edits.py", "tests/test_organize_mirror_edits_u204.py", "tests/test_organize_edits_before_rotation.py"]
+old = '''            if mine.remote_id in unread:'''
+new = '''            if False:'''
+
+[[rows]]
+id = "R18_deleted_holds_for_ever"
+description = "account mirror: a playlist gone from the account holds every removal"
+file = "src/cratekit/organize/account_mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_edits.py", "tests/test_organize_mirror_edits_u204.py", "tests/test_organize_edits_before_rotation.py"]
+old = '''                if exc.cause.detail.get("problem") != ABSENT:'''
+new = '''                if True:'''
