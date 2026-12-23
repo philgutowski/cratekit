@@ -1,0 +1,235 @@
+name = "u1206"
+pass_kind = "full"
+
+[[rows]]
+id = "T1_files_never_asked"
+description = "Library.look: never ask the music files, the state before the unit"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_track_rows.py", "tests/test_owned_whole_twins.py", "tests/test_sync_twins.py"]
+old = '''        if found or self.files is None:'''
+new = '''        if True:'''
+
+[[rows]]
+id = "T2_files_asked_first"
+description = "Library.look: ask the music files though the database already named the row"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_track_rows.py", "tests/test_owned_whole_twins.py", "tests/test_sync_twins.py"]
+old = '''        if found or self.files is None:'''
+new = '''        if self.files is None:'''
+
+[[rows]]
+id = "T4_untitled_not_told"
+description = "matched: do not tell the files a track is untitled"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_track_rows.py", "tests/test_owned_whole_twins.py", "tests/test_sync_twins.py"]
+old = '''            account_id, remote_id, said, untitled=remote_id in unread, asked=asked.get(remote_id)'''
+new = '''            account_id, remote_id, said, asked=asked.get(remote_id)'''
+
+[[rows]]
+id = "T5_empty_twin_made"
+description = "_planned_twins: plan a twin that holds no row, as before"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_track_rows.py", "tests/test_owned_whole_twins.py", "tests/test_sync_twins.py"]
+old = '''        if rows:
+            folder, why'''
+new = '''        if True:
+            folder, why'''
+
+[[rows]]
+id = "T7_refusal_off"
+description = "planned: never refuse a job whose owned track has no row"
+file = "src/cratekit/sync/twins_cli.py"
+surface = "user"
+tests = ["tests/test_twin_track_rows.py", "tests/test_owned_whole_twins.py", "tests/test_sync_twins.py"]
+old = '''        refuse_unplaced(plan, jobs_read)'''
+new = '''        pass'''
+
+[[rows]]
+id = "T8_refuses_ambiguous"
+description = "refuse_unplaced: refuse a track two rows carry too"
+file = "src/cratekit/sync/twins_cli.py"
+surface = "user"
+tests = ["tests/test_twin_track_rows.py", "tests/test_owned_whole_twins.py", "tests/test_sync_twins.py"]
+old = '''not in (twins.AMBIGUOUS, track_rows.DELETED)'''
+new = '''not in (track_rows.DELETED,)'''
+
+[[rows]]
+id = "T9_refuses_deleted"
+description = "refuse_unplaced: refuse a track deleted on purpose too"
+file = "src/cratekit/sync/twins_cli.py"
+surface = "user"
+tests = ["tests/test_twin_track_rows.py", "tests/test_owned_whole_twins.py", "tests/test_sync_twins.py"]
+old = '''not in (twins.AMBIGUOUS, track_rows.DELETED)'''
+new = '''not in (twins.AMBIGUOUS,)'''
+
+[[rows]]
+id = "T10_refuses_any_miss"
+description = "refuse_unplaced: refuse a track the job never read as owned"
+file = "src/cratekit/sync/twins_cli.py"
+surface = "user"
+tests = ["tests/test_twin_track_rows.py", "tests/test_owned_whole_twins.py", "tests/test_sync_twins.py"]
+old = '''            if miss.remote_id in one.owned
+            and miss.why'''
+new = '''            if miss.why'''
+
+[[rows]]
+id = "T11_reports_not_owned"
+description = "twin_job: leave the job's own owned reports out of what its twin must hold"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_twin_track_rows.py", "tests/test_owned_whole_twins.py", "tests/test_sync_twins.py"]
+old = '''if str(one.get("state") or "") == _OWNED_STATE}'''
+new = '''if False}'''
+
+[[rows]]
+id = "T12_landed_not_owned"
+description = "twin_job: leave the tracks landed since out of what its twin must hold"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_twin_track_rows.py", "tests/test_owned_whole_twins.py", "tests/test_sync_twins.py"]
+old = '''        owned |= entry.held
+'''
+new = ''''''
+
+[[rows]]
+id = "T13_volume_unread"
+description = "TrackRows: read a music folder that is not there as an empty library"
+file = "src/cratekit/sync/track_rows.py"
+surface = "user"
+tests = ["tests/test_twin_track_rows.py", "tests/test_owned_whole_twins.py", "tests/test_sync_twins.py"]
+old = '''            mark_cli.music_or_refuse(self._cfg, UNREADABLE, nothing=mark_cli.NO_TWIN)
+'''
+new = ''''''
+
+[[rows]]
+id = "T16_no_row_unsaid"
+description = "TrackRows.find: a held file with no live row gives no reason"
+file = "src/cratekit/sync/track_rows.py"
+surface = "user"
+tests = ["tests/test_twin_track_rows.py", "tests/test_owned_whole_twins.py", "tests/test_sync_twins.py"]
+old = '''        return rows, "" if rows else NO_ROW'''
+new = '''        return rows, ""'''
+
+[[rows]]
+id = "T17_first_row_guessed"
+description = "every_row_on: answer the first of two rows on one path, a guess"
+file = "src/cratekit/intake/native_plan.py"
+surface = "user"
+tests = ["tests/test_twin_track_rows.py", "tests/test_owned_whole_twins.py", "tests/test_sync_twins.py"]
+old = '''        for held in match.content_ids or ((match.content_id,) if match.content_id else ()):'''
+new = '''        for held in match.content_ids[:1] or ((match.content_id,) if match.content_id else ()):'''
+
+[[rows]]
+id = "T18_first_path_only"
+description = "TrackRows.find: ask the rows of the first file alone, so a second copy's row is never seen"
+file = "src/cratekit/sync/track_rows.py"
+surface = "user"
+tests = ["tests/test_twin_track_rows.py", "tests/test_owned_whole_twins.py", "tests/test_sync_twins.py"]
+old = '''[Path(one) for one in paths])'''
+new = '''[Path(one) for one in paths[:1]])'''
+
+[[rows]]
+id = "T19_carrying_unfolded"
+description = "OwnedNow.carrying: answer no file for an untitled track"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_twin_track_rows.py", "tests/test_owned_whole_twins.py", "tests/test_sync_twins.py"]
+old = '''for one in self._index.held_by_isrc(match.isrc_token(isrc)))'''
+new = '''for one in ())'''
+
+[[rows]]
+id = "T20_other_jobs_playlist"
+description = "refuse_unplaced: read every twin's misses against every job named"
+file = "src/cratekit/sync/twins_cli.py"
+surface = "user"
+tests = ["tests/test_twin_track_rows.py", "tests/test_owned_whole_twins.py", "tests/test_sync_twins.py"]
+old = '''            if twin.account_id == one.identity
+'''
+new = ''''''
+
+[[rows]]
+id = "T21_first_job_alone"
+description = "refuse_unplaced: stop at the first job named that lost nothing"
+file = "src/cratekit/sync/twins_cli.py"
+surface = "user"
+tests = ["tests/test_twin_track_rows.py", "tests/test_owned_whole_twins.py", "tests/test_sync_twins.py"]
+old = '''        if not lost:
+            continue'''
+new = '''        if not lost:
+            return'''
+
+[[rows]]
+id = "T22_stale_offer_kept"
+description = "sync_twins: a refusal leaves the run's earlier offer waiting"
+file = "src/cratekit/sync/twins_cli.py"
+surface = "user"
+tests = ["tests/test_twin_track_rows.py", "tests/test_owned_whole_twins.py", "tests/test_sync_twins.py"]
+old = '''        if exc.cause.reason == marks.BLOCKED:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "T23_accent_as_spelled"
+description = "candidate_rows: ask the database only the spelling the disk gives"
+file = "src/cratekit/intake/native_plan.py"
+surface = "user"
+tests = ["tests/test_twin_track_rows.py", "tests/test_owned_whole_twins.py", "tests/test_sync_twins.py"]
+old = '''        for form in (name, unicodedata.normalize("NFC", name), unicodedata.normalize("NFD", name))'''
+new = '''        for form in (name,)'''
+
+[[rows]]
+id = "T26_withdrawal_unsaved"
+description = "the dispatcher: do not save a run whose offer the verb withdrew before refusing"
+file = "src/cratekit/cli/__init__.py"
+surface = "user"
+tests = ["tests/test_twin_track_rows.py", "tests/test_owned_whole_twins.py", "tests/test_sync_twins.py"]
+old = '''        if state is not None and (resumable or state.withdrew):'''
+new = '''        if state is not None and resumable:'''
+
+[[rows]]
+id = "T14_deleted_unsaid"
+description = "_files: read a track deleted on purpose as one nothing answers"
+file = "src/cratekit/sync/track_rows.py"
+surface = "user"
+tests = ["tests/test_twin_track_rows.py", "tests/test_owned_whole_twins.py", "tests/test_sync_twins.py"]
+old = '''            return (), DELETED, False'''
+new = '''            return (), "", False'''
+
+[[rows]]
+id = "T15_offered_taken"
+description = "_files: take a file of a question nobody answered"
+file = "src/cratekit/sync/track_rows.py"
+surface = "user"
+tests = ["tests/test_twin_track_rows.py", "tests/test_owned_whole_twins.py", "tests/test_sync_twins.py"]
+old = '''        return (), "", found.why == match.Why.VERDICT_REJECTED'''
+new = '''        return tuple(p for c in found.candidates for p in c.paths), "", False'''
+
+[[rows]]
+id = "T24_version_unread"
+description = "same_track: take the job's words though the account names another version"
+file = "src/cratekit/sync/track_rows.py"
+surface = "user"
+tests = ["tests/test_twin_track_rows.py", "tests/test_owned_whole_twins.py", "tests/test_sync_twins.py"]
+old = '''    return now.version_key == then.version_key and len(codes) < 2'''
+new = '''    return len(codes) < 2'''
+
+[[rows]]
+id = "T25_isrc_unread"
+description = "same_track: take the job's words though the account names another ISRC"
+file = "src/cratekit/sync/track_rows.py"
+surface = "user"
+tests = ["tests/test_twin_track_rows.py", "tests/test_owned_whole_twins.py", "tests/test_sync_twins.py"]
+old = '''    return now.version_key == then.version_key and len(codes) < 2'''
+new = '''    return now.version_key == then.version_key'''
+
+[[rows]]
+id = "T27_jobs_words_unread"
+description = "TrackRows.find: never try the words the job read"
+file = "src/cratekit/sync/track_rows.py"
+surface = "user"
+tests = ["tests/test_twin_track_rows.py", "tests/test_owned_whole_twins.py", "tests/test_sync_twins.py"]
+old = '''        if not paths and asked and not rejected and same_track(said, asked):'''
+new = '''        if False:'''

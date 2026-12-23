@@ -40,6 +40,8 @@ from cratekit.sync import run
 
 #: The review kind a release is filed under, the gate module's word.
 KIND = genre_gate.RELEASE_KIND
+#: What a review item filed for a label release records as its source. A word
+#: durable items already carry, not a job handler: no verb or worker has it.
 HANDLER_KEY = "sync.labels"
 
 

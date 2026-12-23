@@ -1070,8 +1070,8 @@ def _sample_arguments(entry: registry.Entry, monkeypatch=None) -> list[str]:
         # U25. Run and restamp queue, so they still emit a job_state envelope.
         "analyze.run": [music], "analyze.calibrate": [], "analyze.validate": [],
         "analyze.restamp": [music], "analyze.vocals": [music], "metadata.mytags-vocals": [],
-        # U26. An empty registry; ``sync labels`` is retired (U109); tests/test_label_workers.py.
-        "label.registry": [], "sync.labels": [],
+        # U26. An empty registry; tests/test_label_workers.py.
+        "label.registry": [],
         "label.import": ["no-such-label"], "label.harvest": ["https://example.invalid/playlist"],
         "label.approved": [],  # U75. An empty review queue accepts nothing.
         "label.held": [],  # R-798. It lists what the genre gate holds.

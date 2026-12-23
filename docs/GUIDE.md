@@ -946,7 +946,8 @@ more (R-2669): each run of exactly `sync mark --job JOB_ID` or `sync twins
 --job JOB_ID` still waiting with no answer that the pass did not plan is run
 again in place, and the verb, planning nothing now, withdraws its offer, so
 the entry reads `withdrawn` under that run and the approval window lists it
-no longer; one that still plans something shows its gate afresh. Either verb
+no longer; one that still plans something shows its gate afresh, and a
+`sync twins --job` that now refuses withdraws its offer too (U1206). Either verb
 run again under a run that showed its gate does the same by hand, and a run
 already answered is never rewritten. Their progress lines are said under
 the `pair` step. Without `--pairs` the pass only names the commands.
@@ -966,6 +967,13 @@ the same way, which the verb without `--if-writes` does not. A pass whose landin
 none, so a landing answered later never moves INBOX under its plan. Answer it
 in the approval window, or as the `crate-sync` skill says; it is never
 answered on rekordbox quit.
+
+While `outbound.twin_homes` maps a folder, the same pass first leaves `crate
+sync twins --moves` waiting at `sync.twins.approve` under a run of its own,
+rehearsed, when a twin's Tidal folder names another home (U1204), and
+`data.summary.twin_moves` and the `sync.land.twin_moves` row say what came of
+it as the rotation's do. The state reads `held`, nothing planned, while the
+twin of an owned whole playlist waits at the same gate; the next pass plans it.
 
 After the rotation the same pass leaves the set archive waiting (U1202):
 `crate organize --only sets --if-writes` under a run of its own at
@@ -1501,6 +1509,9 @@ unattended run needs, each a refusal before any provider call:
   already owned, after the pairs, as `sync land --pairs` does (R-2667), and
   stops at their gates answering neither; the pass's
   `data.summary.owned_gates` names each run that waits.
+- While `outbound.twin_homes` maps a folder it leaves the twins' moves waiting
+  as `sync land --pairs` does (U1204), answering nothing: the line and the
+  record (`twin_moves_state`, `twin_moves_run`, `twin_moves_gate`) name the run.
 - After the pass, its record written first, it cuts the phone's clips for
   live rows that have none, at most `swipe.night_clips` (500) a firing, by
   `swipe clips`'s own code, so new music reaches Sift with no hand run and a
@@ -1671,7 +1682,11 @@ crate match run /path/to/tracklist.txt
   symbols (width, spacing and an emoji's presentation aside), so the
   artist's `💧` beside a held `🔥` is offered for review rather than called
   owned, and an answer about one such title settles no other. It downloads
-  nothing and writes nothing to the account.
+  nothing and writes nothing to the account. The job records the name your
+  account gives the playlist, which `intake land --jobs` and `inbox split`
+  file its tracks by; a playlist that is not your account's own records none,
+  nor does `favorites`, and an account that would not list its playlists
+  queues the job with the warning `intake-playlist-unnamed` (U1205).
 - `intake playlist --job JOB` continues a job already queued from the
   source it froze, so the URL need not be typed again. Given with `--job`,
   a playlist other than the job's own is refused, naming both; the same
@@ -1920,7 +1935,13 @@ crate route pending
   which it was under `word_kind`, `style` or `genre` for Discogs and empty for
   every other source. A library set up before that table shipped gets it
   with `crate taxonomy upgrade`, which doctor names; until then nine of the
-  common dance styles, Nu-Disco and Techno among them, are declined. Traxsource and Bandcamp, which answer every search
+  common dance styles, Nu-Disco and Techno among them, are declined. A library
+  that has the table gets the six R&B, soul, jazz and drum and bass styles added
+  to it later (Contemporary R&B, Rhythm & Blues, RnB/Swing, Neo Soul, Soul-Jazz
+  and Drum n Bass) the same way: each row is added unless a row, an alias or a
+  tagging rule of your copy already answers for the word, or it lacks the folder, no row you hold is changed, and a later row you
+  delete is offered again, so edit its tag instead. Tribal House, Broken Beat,
+  Dub and Alt-Pop name no folder until you give them one. Traxsource and Bandcamp, which answer every search
   with a bot check, are no longer asked. A catalogue that refuses this
   machine, with a 403, a spent rate limit or Cloudflare's challenge page, is
   recorded `blocked` and never a miss, so the file stays untagged and is asked
@@ -2078,8 +2099,15 @@ library owns in the account playlist's order, the rows a job left named with
 why, and each recorded with its job beside the account, so `inbox refill`,
 `inbox rotate`, the account mirror and a rerun of the jobs read it as a pass's.
 Each job must be a succeeded intake playlist job on this library, queued by
-hand, as `crate job list` names it; any other, a hearts job among them,
-refuses by name and nothing moves. Not with `--pass` or `--set`, and on database native intake
+hand, as `crate job list` names it; any other, a hearts job, a pass's and
+one `sync pair` or `organize` queued among them,
+refuses by name and nothing moves. The playlist's name is the one the job
+recorded when it was queued, never read again. A job that recorded none, one
+queued before U1205 or with that warning, has its name read from the account by the playlist it
+froze, and the gate shows it under `names read from the account`; when the
+account does not answer, or no longer lists the playlist as its own, the job
+is refused `intake-jobs-unusable`, saying which and what to do. `inbox split`
+and `inbox refill --jobs` read a name the same way. Not with `--pass` or `--set`, and on database native intake
 trees only. A planned name an INBOX playlist made by hand already carries
 refuses the landing by name, since a landing only adds: land without
 `--jobs` and split the batch.
@@ -2829,9 +2857,6 @@ Other label verbs:
 | `label prune LABEL` | Takes held or no longer confirmed tracks, and tracks removed from the library on purpose (tombstoned by `delete review`, `swipe apply` or `intake unland`), off the year playlists it made; a playlist left empty is said and kept. |
 | `label heard LABEL YEAR DATE [--release ID]` | Moves a dated `<Label> <year> new <date>` playlist's tracks into the year playlist and removes the dated one. |
 
-`crate sync labels` is retired; it only resumes a labels sweep queued before
-`label sync`, with `--job JOB_ID`.
-
 ### Bandcamp
 
 ```bash
@@ -2959,6 +2984,7 @@ this version names a track that has since left the playlist by its number.
 ```bash
 crate sync twins
 crate sync twins --job JOB_ID    # a playlist taken owned whole, or by hand once what it lacked landed
+crate sync twins --moves         # only the twins whose Tidal folder names another home
 crate sync pair
 crate sync release ACCOUNT_ID    # or --all
 crate sync pair ACCOUNT_ID --rekordbox PLAYLIST_ID
@@ -2980,6 +3006,18 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   you answered rejected is left off the twin and named under its missing
   tracks; a track still missing refuses, naming it and the commands that
   land it, then `sync twins --job` again.
+- `sync twins` finds a track's row by the mirror's link, the ISRC in
+  rekordbox, or a landing's record, and else by the music files, as the job's
+  own check reads them (U1206): a landing leaves a row's ISRC empty in
+  rekordbox and only its file carries it. A track two rows carry is named and
+  neither is chosen. With `--job`, a track the account has retitled since is
+  still found by the words the job read, unless the account now names another
+  version or another ISRC. A track the job reads as owned that no row
+  is found for (its row removed from rekordbox, say) refuses, naming it, and
+  plans nothing. A twin that would hold no track is left, named with its
+  first missing tracks and why, and never reaches the gate. Looking in the files needs the library
+  volume mounted, and refuses without it; a plan rekordbox answers whole
+  opens no file.
 - **A twin lands in the rekordbox folder its Tidal folder names (U1133).** A
   Tidal playlist directly in a Tidal root folder named as one rekordbox top
   level folder, matched as `library.keep_folders` are (case and inner spaces
@@ -2998,8 +3036,46 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   under `not moved`. The twin keeps its name. A twin whose Tidal playlist you
   delete is unpaired and released, wherever it sits, so `sync pair` never
   puts it back on Tidal; pair it by hand to sync it again.
+- **A Tidal folder may have its twins under a rekordbox folder of another
+  name (U1204).** `outbound.twin_homes` names a Tidal root folder and the
+  rekordbox top level folder its twins sit under, one entry per folder:
+
+  ```toml
+  [outbound.twin_homes]
+  "Guest Inbox" = "GUEST"
+  "Guest Drafts" = "GUEST"
+  ```
+
+  A twin of a playlist directly in `Guest Inbox` then lives in
+  `GUEST / Guest Inbox`, and the mapping wins over the same name rule above. Both
+  folders are made once, in the same write as the first twin that needs
+  them; the gate names them under `folders to make`. A landing and
+  `sync twins --job` write a new twin straight there. `sync twins` moves a twin there out of
+  `Custom Playlists <year>`, and from one mapped folder to another when you
+  move its playlist between them on Tidal, keeping its row, its pair, its
+  tracks and their order; a twin you moved by hand to any other rekordbox
+  folder stays where you put it, and so does one whose playlist goes to a
+  Tidal folder no entry names. A top folder that is a Cratekit tree, a
+  twins' year folder, another app's folder, a keep folder or the one holding
+  the favourites is never a home, made yet or not; nor is a top or inner folder's name
+  rekordbox holds twice, or a home already holding the twin's name: each is said, both rows
+  named, and the twin stays in, or goes to, `Custom Playlists <year>`. A
+  Tidal folder an entry names that Tidal no longer holds is named under
+  `not on the account`, and its twins stay. `sync pair` keeps such a twin
+  one list both ways as any other, and never offers the account an unpaired playlist
+  under the mapped top folder: it is listed under `not paired`. Nor does it
+  make a new Tidal playlist of a mapped folder as an ordinary pair: it comes
+  as a twin, once downloaded or once its tracks are owned. Empty, the
+  default, the setting changes nothing.
+- **A sync plans those moves itself (U1204).** `sync twins --moves` plans
+  only the moves, makes no twin and opens no gate when none is owed. The
+  `crate-sync` skill runs it after the pairs while the setting names a folder. So do a night
+  pass and the app's Sync, once no landing and no owned playlist's twin waits
+  at its gate, since either may make the same folders: they leave it
+  waiting at `sync.twins.approve`, rehearsed, and answer nothing; the
+  pass's `twin_moves` row and the night's line say so.
 - `sync twins` is on the rehearsal rule (U1093): every item it makes is an
-  add (a year folder, a twin, each of its tracks), so a plan of those reads
+  add (a year folder or a mapped home, a twin, each of its tracks), so a plan of those reads
   `skipped` and applies with no copy, unless the plan holds more items
   than `gates.rehearsal_threshold` or the backfill is unproven or its write
   code changed since its last equal rehearsal; a move is a change (U1133), so
@@ -3076,7 +3152,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
 - Never found by a bare `sync pair`: Cratekit's own trees, Favorites, twins
   (a twin is paired with its account playlist when it is made), smart
   playlists, another app's folder, folders `outbound.pair_skip_folders`
-  names (`["ARCHIVE"]` by default), and a playlist under `WIP` that
+  names (`["ARCHIVE"]` by default), a top folder `outbound.twin_homes` maps to
+  (U1204), and a playlist under `WIP` that
   `crate organize`'s account mirror already copies, so the account never
   holds it twice. A WIP playlist a pair already keeps stays paired, and the
   mirror leaves it out.
@@ -3127,7 +3204,9 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   Tidal playlist it found moved is let go (U1144), so `crate sync pair` run
   again as a new run, without `--run`, reads those from Tidal and shows a plan
   the write accepts when nothing else moves; a continue of the refused run
-  refuses again. A write stopped by the call
+  refuses again. When the lists were only served stale or lagging, nothing says
+  they moved: the refusal then names the `crate --run RUN sync pair` to run a
+  few minutes later, which asks for a new run if one did move. A write stopped by the call
   ceiling names the `crate --calls N --run RUN sync pair` that finishes it, with
   `--calls-per-hour` beside it when N is above the hour's budget.
 - The gate's screen names, under `calls to continue`, the `--calls` (and
@@ -3242,10 +3321,18 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   saying the track count is stale, and the `crate --run RUN sync pair` it
   names tries the order again a few minutes later without repeating what
   already landed. Nothing is ever taken off a playlist while its count is
-  stale. The reverse happens too: the count is right and Tidal serves only the
-  tracks from before the additions. `sync pair` then says the missing ones are
-  withheld and removes or reorders nothing. If the number withheld is about
-  what a recent sync added, answer `skip` and run it again later.
+  stale.
+- The reverse happens too: the count is right and Tidal serves only the tracks
+  from before a recent change. When a playlist lists short of its count,
+  `sync pair` asks Tidal again from where the listing ended. Tracks it had not
+  listed mean the read is stale: that pair is left out with nothing written or
+  recorded, every other pair still syncs, and the message names the command
+  that tries it again a few minutes later (`crate sync pair PLAYLIST_ID` for a
+  pair already kept). An order still owed stays owed until then. If the read
+  turns stale after the plan, the write stops with nothing more written. Nothing new served there means Tidal
+  withholds the missing tracks, which `sync pair` says, removing and reordering
+  nothing on that playlist. One new track put at the very front can still read
+  as withheld: if you just added it, answer `skip` and run it again later.
 
 ### Publish a playlist
 
@@ -4216,13 +4303,16 @@ equal rehearsal is refused `rehearsal-required` before either side is written.
 `crate organize --rehearse`, with the same `--only` and `--as-of`, plans that
 side once and writes it step by step on a copy of the database and the library
 state. It never writes the account, queues no download and touches no file, so
-a queued download and any account edit but a peak move are named under `not
-written by a rehearsal`, there and on the gate. A step that another step of the
-same plan moves the ground from under (a rotation filing away the INBOX batch
-an account edit joined) is refused alone on the copy, as it is live. An edit to
-a batch the rotation has filed away is not taken by a later `organize`, so take
-the edits first with `--only mirror-edits`. A run of account kinds alone needs no
-rehearsal.
+a queued download and any account edit but a peak move or an INBOX batch joined
+or left are named under `not written by a rehearsal`, there and on the gate. A
+step that another step of the same plan moves the ground from under is refused
+alone on the copy, as it is live. A run of account kinds alone needs no rehearsal.
+
+An edit on Tidal to an INBOX batch the same run files into Archive is taken
+first (R-2917): `mirror-edits` then runs just before `rotate`, there and in the
+rehearsal, and if their write fails, or the step that takes them is refused before
+it, the batch stays in INBOX for the next run. An edit Tidal could not be read for
+does not hold the batch: it is filed, and its playlist kept and named after.
 
 | Side | Kind | Does |
 |---|---|---|
@@ -4290,7 +4380,8 @@ rehearsal.
   takes a name of its own, and a new folder given the old name of a folder
   whose rename has not reached Tidal yet waits for it. INBOX's batches are not
   renamed: a batch `playlist redate` renames is retired and made again as
-  before.
+  before, but for the old name's playlist when it may hold an edit no organize
+  took, which is left and named as below.
 - A track downloaded for your edit is filed where you put it, though its
   landing first filed it by its tags ("landed for the account's edit"), even
   when the mirror has no snapshot of the playlist you put it in yet; a
@@ -4299,6 +4390,14 @@ rehearsal.
   the month of its added time, and the account's month takes it at the next
   organize. Taking it off `All Favorites` again, even before that organize,
   unfavourites it; a month you add it to in rekordbox yourself still keeps it.
+- A batch that leaves INBOX has its Tidal playlist removed, unless that
+  playlist could not be read or holds an edit no organize took (R-2917): the batch was filed away by
+  `inbox rotate` or `--only rotate` first, or the edit could not be taken, a track
+  the library lacks, say. It is then left and named, with the tracks put in it, on
+  the INBOX mirror step and by `mirror-edits`, as is one Tidal does not list whole
+  or that the mirror holds no snapshot of. No organize writes a batch in Archive,
+  so make the change to the batch in rekordbox if you want it, then delete the
+  playlist on Tidal.
 - An answer given on a later run applies the plan you were shown; a change
   on Tidal since refuses as stale.
 - `--rematch` asks the provider again about rows the mirror remembers as
@@ -4566,7 +4665,7 @@ Electronica / Other.
 | `tag peak ROW... [--from-playlist PATH] [--clear] [--leave ID] [--rehearse]` | Marks chosen tracks Peak by hand, or clears the mark, on each file, and moves each track between its energy band and its genre's Peak playlist; writes file and tree, never an energy level. |
 | `taxonomy alias WORD GENRE [--folder]` | Saves an unplaced genre word as an alias of a genre folder and retags the files whose one genre is that word. |
 | `taxonomy folder WORD [--like GENRE]` | Makes the word a genre folder of its own with energy bands, copying family, tempo window and rating. |
-| `taxonomy upgrade` | Adds the classes, buckets, source vocabulary tables (`[vocabulary.discogs]`, `[vocabulary.deezer]`) and the Peak band (`[energy.peak]`) the shipped template has and your copy lacks, never changing one your copy holds. |
+| `taxonomy upgrade` | Adds the classes, buckets, source vocabulary tables (`[vocabulary.discogs]`, `[vocabulary.deezer]`) and the Peak band (`[energy.peak]`) the shipped template has and your copy lacks, never changing one your copy holds. A table you hold gains only the rows shipped after it, and only for a word no row, alias or tagging rule of your copy answers and a folder it has. |
 
 **Three genre writers are rehearsed first (U1179).** `tag rows`, `tag suggest`
 and `tag set` rewrite a genre in every item, so each gate shows `plan writes`,
@@ -6123,6 +6222,7 @@ wins over the profile's preset), `[taxonomy]`, `[naming]`, `[acquisition]`,
 | `gates.rehearsal_threshold` | 300 (a plan holding more items is rehearsed on a copy even when it only adds; 0 rehearses every plan) |
 | `outbound.export_stale_days` | 7 (past this age an export's plan says it is old; never a refusal) |
 | `outbound.pair_skip_folders` | `["ARCHIVE"]` |
+| `outbound.twin_homes` | `{}` (a table of Tidal root folder to the rekordbox top level folder its twins live under, U1204; a year folder is refused) |
 | `outbound.pair_order_every_pair` | false (only GIG READY pairs keep Tidal's order) |
 | `recognition.host` | `"identify-us-west-2.acrcloud.com"` |
 | `recognition.monthly_calls` | 1000 (a refusal past it, never a warning) |

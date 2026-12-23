@@ -824,8 +824,8 @@ LATER_VERBS: tuple[Entry, ...] = (
     Entry(
         name="taxonomy.upgrade",
         summary=(
-            "add the classes, buckets, vocabulary tables and Peak band the shipped taxonomy "
-            "template declares and this library's copy lacks, and state the shipped "
+            "add the classes, buckets, vocabulary tables and rows and Peak band the shipped "
+            "taxonomy template declares and this library's copy lacks, and state the shipped "
             "schema version"
         ),
         module="cratekit.cli.verbs.taxonomy", builder="build", handler_key="taxonomy.upgrade",
@@ -840,7 +840,7 @@ LATER_VERBS: tuple[Entry, ...] = (
             GateSpec(
                 name="taxonomy.upgrade.apply", options=("approve", "abort"),
                 prompt=(
-                    "Add these classes, buckets, vocabulary tables and the Peak band to this "
+                    "Add these classes, buckets, vocabulary tables and rows and the Peak band to this "
                     "library's taxonomy copy and state the shipped schema version?"
                 ),
                 #: Explicit (R34): every verb routes by the copy.
@@ -942,12 +942,13 @@ LATER_VERBS: tuple[Entry, ...] = (
         summary=(
             "give every downloaded custom playlist on the account its permanent "
             "twin in rekordbox's Custom Playlists <year> folder, or in the folder its "
-            "account folder names, paired to stay one list, and move a twin there once it has one"
+            "account folder names or is mapped to, paired to stay one list, and move a twin "
+            "there once it has one"
         ),
         module="cratekit.sync.twins_cli", builder="build", handler_key="sync.twins",
         # No feature row: the source kept no rekordbox copy.
         emits=frozenset({"plan"}), output_schema="plan/1",
-        #: The tree only: year folders, twin playlists and memberships, and a
+        #: The tree only: the twins' folders, twin playlists and memberships, and a
         #: twin moved to its home (U1133). Not destructive: it removes nothing.
         writes=frozenset({"db_tree"}),
         doctor_checks=(

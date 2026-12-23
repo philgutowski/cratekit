@@ -15,7 +15,7 @@ from tests.cli_drive import drive
 from tests.label_fakes import FakeCatalogue, FakePagedArtist, FakeRelease, catalogue_factory
 from tests.test_label_registry_verbs import install
 from tests.test_label_workers import one_parser as one_parser  # noqa: PLC0414 - fixture
-from tests.test_label_workers import queued_sweep
+from tests.test_label_workers import queued_sweep, sweep_argv
 
 LABEL = "Rawax"
 SLUG = "rawax"
@@ -116,7 +116,7 @@ def reverified(envelope: dict) -> str:
 
 def sweep_job() -> tuple[int, str]:
     job_id = queued_sweep()
-    code, _resumed = drive(["sync", "labels", "--job", job_id])
+    code, _resumed = drive(sweep_argv(job_id))
     return code, job_id
 
 

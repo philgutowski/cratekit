@@ -18,7 +18,7 @@ from tests.cli_drive import drive
 from tests.label_fakes import FakeCatalogue, FakePagedArtist, FakeRelease, catalogue_factory
 from tests.test_label_genre_gate import Provider, grouped, sweep_once
 from tests.test_label_registry_verbs import installed as installed  # noqa: PLC0414
-from tests.test_label_workers import item_causes, queued_sweep
+from tests.test_label_workers import item_causes, queued_sweep, sweep_argv
 from tests.test_label_workers import one_parser as one_parser  # noqa: PLC0414 - fixture
 
 LABEL = "Anjunadeep"
@@ -316,7 +316,7 @@ def test_a_dead_verifier_on_a_later_sweep_refuses_rather_than_reporting_nothing_
     releases = swept(monkeypatch, releases=catalogue_of(5))
     bind(monkeypatch, [FakeRelease("r2028", year="2028"), *releases], confirmed=set())
     job_id = queued_sweep()
-    code, resumed = drive(["sync", "labels", "--job", job_id])
+    code, resumed = drive(sweep_argv(job_id))
     assert code != int(ExitCode.OK), resumed
     assert item_causes(job_id) == {SLUG: "label-sweep-incomplete"}
     assert len(filed(installed)) == 5
@@ -368,7 +368,7 @@ def test_a_later_sweep_asks_the_provider_nothing_about_releases_it_already_holds
 
 
 def test_a_run_over_two_labels_counts_what_both_left_beyond(installed, monkeypatch):
-    """One ``sync labels`` job is one run, so its row sums every label's count."""
+    """One job over several labels is one run, so its row sums every label's count."""
     register()
     register(name="Kompakt")
     kompakt = [FakeRelease(f"k{n}", year=str(2000 + n)) for n in range(15)]

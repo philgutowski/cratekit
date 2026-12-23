@@ -44,6 +44,8 @@ KEBAB_LITERALS = {
     ],
     # 2026-12-22, U1194: the rekordbox side's rehearsal.
     'organize/rehearsed.py': ['decision-stale', 'internal-error'],
+    # 2026-12-22, R-2917: a step held back when the one it waits on did not land.
+    'organize/steps.py': ['decision-stale'],
 }
 
 LITERAL_HOLDERS = {
@@ -54,4 +56,5 @@ LITERAL_HOLDERS = {
     # 2026-11-05, U201: the mirror edits step's two write refusals joined.
     'organize/mirror_edits.py': ['decision-stale', 'session-committed-unverified'],
     'organize/rekordbox.py': ['tree-unconverged'],
+    'organize/steps.py': ['decision-stale'],  # 2026-12-22, R-2917
 }

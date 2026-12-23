@@ -502,11 +502,14 @@ def resume(ctx: "Context") -> Envelope:
         job = jobs.reconcile(store, ctx.args.job_id)
         # Checked here so the refusal is seen, not logged by a spawned child.
         jobs.assert_free(job.job_id)
+        # Before the retry, so a job whose verb this build no longer has is
+        # refused as it stands rather than re-armed for nothing to run (U1073).
+        argv = argv_for(job)
         if not job.is_open():
             # ``retry`` refuses a cause that is not retryable (R-390), in the
             # engine so every caller gets the check.
             job = jobs.retry(store, job.job_id)
-        pid = jobs.spawn(store, job, argv_for(job))
+        pid = jobs.spawn(store, job, argv)
         summary = _summary(store, job)
         summary["pid"] = pid
         drifted = _drift_warning(job)

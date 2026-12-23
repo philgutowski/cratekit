@@ -4,6 +4,7 @@ the log it shares; every name here is reached through :mod:`cratekit.intake.nati
 from __future__ import annotations
 
 import os
+import unicodedata
 from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Iterable, Mapping, Sequence
@@ -867,22 +868,30 @@ def candidate_rows(db: Any, names: Iterable[str]) -> list[trees.ContentRow]:
     A CANDIDATE SET, NOT THE ANSWER: found by the file name, the one part of a
     path the base drive and the mounted spelling share, then put through the
     plan's resolver, so a handful of rows is read instead of the collection.
+
+    ASKED UNDER BOTH SPELLINGS OF AN ACCENT (U1206): a landing stores the path
+    composed, and the file's name on disk may be decomposed, which the
+    resolver reads as one name and the database's own comparison does not.
     """
     from pyrekordbox.db6 import tables
 
-    found: list[trees.ContentRow] = []
-    for name in set(names):
+    # IN A FIXED ORDER, so a caller that takes the first of two rows takes one row every run.
+    spelled = dict.fromkeys(
+        form for name in names
+        for form in (name, unicodedata.normalize("NFC", name), unicodedata.normalize("NFD", name))
+    )
+    found: dict[str, trees.ContentRow] = {}
+    for name in spelled:
         query = db.session.query(tables.DjmdContent).filter(
             tables.DjmdContent.FolderPath.like(f"%{name}")
         )
         for row in query.all():
-            found.append(
-                trees.ContentRow(
-                    content_id=str(row.ID), recorded=str(getattr(row, "FolderPath", "") or ""),
-                    deleted=trees.soft_delete_marker(row),
-                )
+            # ONCE EACH: a row two names end in would read as two rows on one path.
+            found[str(row.ID)] = trees.ContentRow(
+                content_id=str(row.ID), recorded=str(getattr(row, "FolderPath", "") or ""),
+                deleted=trees.soft_delete_marker(row),
             )
-    return found
+    return list(found.values())
 
 
 def _matches(db: Any, cfg: config.Config, paths: Sequence[Path]) -> list[trees.RowMatch]:
@@ -918,6 +927,19 @@ def single_rows_for(db: Any, cfg: config.Config, paths: Sequence[Path]) -> dict[
         for path, match in zip(paths, _matches(db, cfg, paths))
         if match.outcome is trees.MatchOutcome.MATCHED and match.content_id
     }
+
+
+def every_row_on(db: Any, cfg: config.Config, paths: Sequence[Path]) -> tuple[str, ...]:
+    """Every active row holding any of ``paths``, each once, in the paths' order (U1206).
+
+    Two rows claiming one path are both answered, for a reader that chooses
+    between them nowhere: a twin names such a track and holds neither (U149).
+    """
+    found: dict[str, None] = {}
+    for match in _matches(db, cfg, paths):
+        for held in match.content_ids or ((match.content_id,) if match.content_id else ()):
+            found.setdefault(str(held), None)
+    return tuple(found)
 
 
 def dyn_marked(db: Any) -> frozenset[str]:
