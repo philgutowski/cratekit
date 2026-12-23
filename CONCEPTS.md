@@ -675,7 +675,8 @@ where it ended, and tracks it had not listed mean the read is from before a rece
 change (R-2926). A stale read can also be as long as the count, after a change that
 adds as many as it removes: `sync pair` asks once more where
 the pair was synced in the last six hours and the list is not the one that sync
-left (R-2942).
+left (R-2942), and leaves the pair out for those hours where only the first track
+differs, which no second read tells from a change made by hand (R-2964).
 
 *Avoid:* the review store's withhold (see Held release), or adoption's withheld
 (see Held elsewhere).

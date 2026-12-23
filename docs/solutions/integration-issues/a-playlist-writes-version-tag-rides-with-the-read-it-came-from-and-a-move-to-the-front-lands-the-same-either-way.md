@@ -224,6 +224,16 @@ hour. A count and its tracks are therefore not one fact:
   as well, and a stale read equal to what the last write left, which hides a person's
   later edit. The version tag might tell all three; A297 has not read one yet.
 
+## Changed by R-2964, a first track alone
+
+- **No later offset can tell it, so the record holds it.** For the same six hours a
+  listing that is what the last write left but for its first track leaves the pair
+  out, an old read and a person's own swap alike (`pair_held.opening_alone`). It is
+  judged on the listing, not on a read, so it costs nothing and holds beside a
+  withheld track too.
+- **A new track put at the front is not that shape:** without it the rest is the
+  whole list the write left, and a read from offset 1 already tells it.
+
 ## Still unmeasured
 
 How long the provider's reads lag its writes, so the pauses (1, 2 and 4

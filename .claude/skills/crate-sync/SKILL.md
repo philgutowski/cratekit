@@ -312,7 +312,9 @@ Otherwise it stops at `sync.pair.rekordbox`, whose screen is the whole plan:
 playlist with its adds, removes, queues and holds), `left out` (a pair the
 account read stale, its paged read lagging a write or its tracks served from
 before a recent change, short of the count or as long as it, is named there and left
-for the next sync, never merged over; and a pair holding Sift's Liked or
+for the next sync, never merged over, as is a pair synced in the last six hours whose
+list differs from that sync's in its first track alone, an old read or a change made
+on the account, R-2964; and a pair holding Sift's Liked or
 Disliked, named and never written, U1132), `not paired` (each playlist
 discovery left out, Sift's Liked and Disliked named with why, never offered
 to the account) and `calls to continue`, and, when any,

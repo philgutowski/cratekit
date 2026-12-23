@@ -123,7 +123,7 @@ def opening_alone(
     second track tells from an old list.
     """
     rest = list(ids[1:])
-    if not ids or doubt(ids) is None or (rest and doubt(rest) is None):
+    if not ids or doubt(ids) is None or doubt(rest) is None:
         return False
     # The one left out is the opening track, or the first where it is listed twice.
     there = set(rest)
