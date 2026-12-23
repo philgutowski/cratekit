@@ -1667,12 +1667,15 @@ crate match run /path/to/tracklist.txt
 ```
 
 - Right after a playlist changes, Tidal can serve only the tracks from before
-  the change. Every verb that reads an account playlist asks again when one
-  lists short of its count, and takes nothing from a stale read: `intake
-  playlist` and `label harvest` refuse, and a sync's new playlists, `sync
-  removed`, `sync twins`, `swipe unlist`, the inspiration playlists and the
-  account mirror leave that playlist out, each naming the command to run again
-  a few minutes later. Tracks Tidal truly withholds are said as before.
+  the change. These ask again when a playlist lists short of its count, and
+  take nothing from a stale read: `intake playlist`, `label harvest` and
+  `label heard` refuse, and a sync's new playlists, `sync removed`, `sync
+  twins`, `swipe unlist`, the inspiration playlists and the account mirror
+  leave that playlist out, each naming the command to run again a few minutes
+  later. Tracks Tidal truly withholds are said as before. A track you
+  moved off another genre playlist, or off All Favorites, waits for the next
+  run too. `export set` and the set builder do not ask yet, so right after a
+  change they can say a track was taken off that is still there.
 - `intake playlist` queues a job that sorts each track into owned, offered
   (another version is held, or a recording whose title resembles it: a review
   item) or missing. The title is judged on its own as well as with the

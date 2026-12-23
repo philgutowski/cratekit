@@ -964,6 +964,11 @@ the account and names it.
 **Measured cost.** One edit made again by hand per failed read, and one untrue line. Read in the
 code and by the reviewer's drive; how often one listing alone fails is not measured.
 
+**Since R-2939** (#1770, 2026-12-23) a playlist served stale is read the same way, and its mirror row
+says so beside the same untrue line. A track taken off another genre playlist waits while either kind
+is unread, so it is not unfiled. A Favorites month whose listing fails, unlike a stale one, still lets
+an unfavourite through, so a track moved into that month in the same moment loses its favourite.
+
 **Closes when:** the step names each playlist it could not read, and a rotation that would move
 such a batch waits for the next run. Ledger only: the edit is kept and named on the next run.
 

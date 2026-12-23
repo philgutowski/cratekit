@@ -632,10 +632,22 @@ def _all_taken(
         step = _holding_step(named, reason, (holders or {}).get(playlist_id, ()))
         if step:
             steps.append(step)
+    # AN UNREADABLE ONE MAY BE READ LATER, so it is worth naming again (R-2939).
+    later = [
+        typed for identity, typed in (sweep.named or {}).items()
+        if refused.get(identity) is Excluded.UNREADABLE
+    ]
+    if later:
+        steps.append(
+            "once each can be read, run this --only again for "
+            + ", ".join(repr(one) for one in later)
+        )
     rest = [typed for identity, typed in (sweep.named or {}).items() if identity not in refused]
     steps.append(
         "or run this --only again for the rest alone: " + ", ".join(repr(one) for one in rest)
         if rest
+        else "nothing else --only named is one this pass would take"
+        if later
         else "no playlist --only named is one this pass would take, so there is nothing "
         "to run again with these"
     )

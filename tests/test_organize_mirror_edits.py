@@ -14,7 +14,7 @@ from types import SimpleNamespace
 import pytest
 
 from cratekit.core import active_taxonomy, config, rb_writer, tags, taxonomy, tree_registry
-from cratekit.core.cause import CratekitError
+from cratekit.core.cause import CratekitError, refuse
 from cratekit.modules.outbound import ledger, mirror
 from cratekit.modules.outbound import mirror_edits as edits
 from cratekit.organize import account_mirror, mirror_edits, rekordbox
@@ -782,3 +782,79 @@ def test_a_mirrored_playlist_served_stale_is_left_and_the_next_run_carries_its_e
     stale.clear()
     machine.run()
     machine.plans_nothing()
+
+
+def _served(machine, monkeypatch, title: str, how: str, *, without: tuple[str, ...] = ()) -> dict:
+    """``title`` listed stale without ``without``, or not at all, while ``on`` holds."""
+    remote_id, real, state = machine.remote(title), machine.account.playlist_listing, {"on": True}
+
+    def listing(playlist_id):
+        read = real(playlist_id)
+        if playlist_id != remote_id or not state["on"]:
+            return read
+        if how == "failed":
+            raise refuse("unavailable-transient", "the playlist could not be listed")
+        names = {one: name for one, name in read.names.items() if one not in without}
+        return dataclasses.replace(
+            read, names=names, listed=len(names), declared=len(read.names), stale=True
+        )
+
+    monkeypatch.setattr(machine.account, "playlist_listing", listing)
+    return state
+
+
+@pytest.mark.parametrize("how", ["stale", "failed"])
+def test_a_track_moved_into_a_playlist_not_read_is_not_unfiled(machine, monkeypatch, how):
+    """R-2939. Its new playlist's silence read as a removal, clearing the genre and energy tags."""
+    places, genre = machine.places("1"), tags.read_genre_from_file(machine.files["1"])
+    machine.move_on_account()
+    state = _served(machine, monkeypatch, "Tech House Med", how, without=("r1",))
+    _area, step = machine.run()
+    (held,) = [one for one in step.items if one.get("outcome") == edits.HELD]
+    assert "Tech House Med" in held["why"] and "is not known until the next run" in held["why"]
+    assert machine.places("1") == places
+    assert tags.read_genre_from_file(machine.files["1"]) == genre
+    assert "r1" in machine.held("Tech House Med") and "r1" not in machine.held("Deep House Low")
+    state["on"] = False
+    _area, step = machine.run()
+    assert [one.get("edit") or one["outcome"] for one in step.items] == [edits.MOVE]
+    assert machine.places("1") == {("Tech House", "Med")}
+
+
+def test_no_edit_is_read_off_a_stale_listing(machine, monkeypatch):
+    """R-2939. Served from before the track left it, the playlist would move the track back."""
+    machine.move_in_rekordbox("1", ("Tech House", "Med"), "2026-11-05 10:00:00.000 +00:00")
+    assert tags.write_tags(machine.files["1"], {"genre": "Tech House", "energylevel": 4})
+    machine.run()
+    settled = machine.places("1")
+    remote_id, real = machine.remote("Deep House Low"), machine.account.playlist_listing
+    monkeypatch.setattr(
+        machine.account, "playlist_listing",
+        lambda one: dataclasses.replace(
+            real(one), names={"r1": ("Probe", "Track 1")}, listed=1, declared=2, stale=True
+        ) if one == remote_id else real(one),
+    )
+    _area, step = machine.run()
+    assert not [one for one in step.items if one.get("edit") in edits.CARRIED]
+    assert machine.places("1") == settled
+
+
+def _month_move(silent: str) -> edits.Decision:
+    """Track r2 taken off All Favorites, its month's account side as ``silent`` says."""
+    both = frozenset({"r2"})
+    source = edits.Place("All Favorites", "Favorites", "All", primary=True, tree=edits.FAVORITES)
+    month = edits.Place("May Favorites", "Favorites", "May", primary=False, tree=edits.FAVORITES)
+    (decision,) = edits.decide(
+        [
+            edits.Mirrored(place=source, agreed=both, rekordbox=both),
+            edits.Mirrored(place=month, agreed=frozenset(), short=bool(silent), silent=silent),
+        ],
+        {"r2": ["2"]},
+    ).decisions
+    return decision
+
+
+def test_a_favourite_taken_off_beside_a_month_served_stale_is_held():
+    held = _month_move(edits.SERVED_STALE)
+    assert held.outcome == edits.HELD and "May Favorites was served stale" in held.why
+    assert _month_move("").outcome == edits.UNFAVOURITE

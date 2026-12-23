@@ -1904,3 +1904,15 @@ def test_a_new_playlist_served_stale_is_not_queued_and_is_offered_again(slim, mo
     stale.served = 58
     exited(drive(["sync", "all"]))
     assert "pl-a" in [job.payload[intake_cli.SOURCE] for job in _playlist_jobs()]
+
+
+def test_only_naming_a_playlist_served_stale_says_to_run_it_again(slim, monkeypatch):
+    stale = StalePlaylist(_tracks(*(str(one) for one in range(100, 158))))
+    bind_hearts(monkeypatch, FakeCatalogue(
+        playlists={"pl-a": stale}, account=[_playlist("pl-a", "Warmup")],
+    ))
+    refused = failed(drive(["sync", "all", "--only", "Warmup"]))["cause"]
+    said = json.dumps(refused)
+    assert "run this --only again for 'Warmup'" in said
+    assert "nothing to run again" not in said
+    assert _playlist_jobs() == []

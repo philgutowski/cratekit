@@ -48,6 +48,7 @@ KEBAB_LITERALS = {
         'label-heard-no-year-playlist',
         'label-heard-not-in-playlist',
         'label-heard-not-product-made',
+        'label-playlist-unreadable',
     ],
     # 2026-11-22, U308: the literal left with the helper it moved to.
     'label/heard_cli.py': [
@@ -156,6 +157,7 @@ LITERAL_HOLDERS = {
         'label-heard-no-year-playlist',
         'label-heard-not-in-playlist',
         'label-heard-not-product-made',
+        'label-playlist-unreadable',
     ],
     'label/held_cli.py': ['review-item-unknown', 'review-selection-invalid'],
     'label/judge_cli.py': [
