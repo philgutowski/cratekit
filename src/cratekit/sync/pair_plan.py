@@ -446,8 +446,12 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     unread_moved = False
     moved_unread: frozenset[str] = frozenset()
     unread_unsent = False
+    ordered: pair_stopped.StoppedWrite | pair_stopped.Owed | None = None
     if stopped_write is not None:
         reading = tuple(listed_order or account_now)
+        # R-3020. The order a later stop owed while finishing this write, where one did.
+        # ITS ORDER ALONE: the moves, the readings and the fold are this write's.
+        ordered = stopped_write.ordered(reading)
         off_path = not pair_stopped.reached(
             stopped_write.start, _toward(stopped_write), reading
         )
@@ -476,10 +480,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             reordered_since_stop = False
             moved_nothing = False
             unread_moved = True
-    if stopped_write is not None and not reordered_since_stop:
-        # R-3020. The order a later stop owed while finishing this write, where one did.
-        # ITS ORDER ALONE: the moves, the readings and the fold are this write's.
-        ordered = stopped_write.ordered
+    if ordered is not None and not reordered_since_stop:
         holding = set(account_keys)
         finishing_keys = pair_merge.distinct(
             alias(one) for one in ordered.target if alias(one) in holding
@@ -641,15 +642,13 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                 [one for key in wanted_keys for one in after if alias(one) == key],
                 after,
                 (
-                    stopped_write.ordered.target
+                    ordered.target
                     if not unread_moved
-                    else tuple(
-                        one for one in stopped_write.ordered.target if one not in moved_unread
-                    )
+                    else tuple(one for one in ordered.target if one not in moved_unread)
                     if moved_unread
                     else ()
                 )
-                if stopped is not None and stopped_write is not None
+                if stopped is not None and ordered is not None
                 else (),
             )
             account_before = tuple(listed_order or account_now)

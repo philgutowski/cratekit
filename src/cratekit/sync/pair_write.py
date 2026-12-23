@@ -700,13 +700,8 @@ def _write_account(
         else None
     )
 
-    def begin_order(
-        left: Sequence[str] | None, *, add_failed: bool = False, moves: bool = False
-    ) -> None:
-        """Record what this order is doing, in the run's steps and past the run.
-
-        ``moves``: its moves are sent next, so this record is the one that says how far they got.
-        """
+    def begin_order(left: Sequence[str] | None, *, add_failed: bool = False) -> None:
+        """Record what this order is doing, in the run's steps and past the run."""
         start = pair_merge.appended(one.account_before or one.account_now, removed, added)
         steps.mark(
             STEP_ORDERING,
@@ -725,10 +720,17 @@ def _write_account(
                 left=left,
                 add_failed=add_failed,
                 finishes=one.finishing if one.finishing_order else "",
-                # R-3020. WHERE THE STOPPED WRITE COMMITTED REKORDBOX AND THIS ONE DID
-                # NOT, this order is read beside that write: a record that folds nothing
-                # would hide it, and a track taken off since would come back.
-                beside=not moves and one.finishing_folded and rekordbox_after is None,
+                # R-3020. WHERE THE STOPPED WRITE THIS ONE FINISHES COMMITTED REKORDBOX
+                # AND THIS ONE DID NOT, this order is read beside that write: a record that
+                # folds nothing would hide it, and a track taken off since would come back.
+                # ONLY WITH NOTHING OF THIS WRITE KNOWN TO HAVE LANDED, or a removal it
+                # made would read as one still owed.
+                beside=(
+                    add_failed
+                    and one.finishing_order
+                    and one.finishing_folded
+                    and rekordbox_after is None
+                ),
             ),
         )
         steps.carry()
@@ -859,7 +861,7 @@ def _write_account(
         # R-1372. AND KEPT PAST THE RUN: the run's steps are pruned, but a part
         # ordered pair stays so, and a later plan reads this whatever its age until
         # the pair's snapshot passes it.
-        begin_order(left, moves=True)
+        begin_order(left)
         # U220. AN ORDER THIS RUN SAW REFUSED moves nothing until the adapter's
         # reading agrees with the check's listing. R-1420: nor one an earlier
         # command began and stopped before any move, whatever stopped it; a

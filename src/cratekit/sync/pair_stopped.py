@@ -40,7 +40,8 @@ the account stands at one of the orders ``landed`` to ``sent`` moves leave
 agrees: moved again from it, the moves land on the wrong tracks.
 
 **TWO STOPS IN A ROW ARE READ TOGETHER (R-3020).** An earlier stop stands over a
-later one where only it says how far its moves got, or what it put in rekordbox. The
+later one where only it says how far its moves got, or where only it says what it put
+in rekordbox and nothing of the later one is known to have landed. The
 later one's order is then the one owed, with its own rows placed, so it is read beside
 the earlier write (:class:`Owed`) and for its order alone: the moves, the reading they
 are judged from, the fold and the links stay the earlier one's.
@@ -86,11 +87,12 @@ BESIDE = "beside"
 class Owed:
     """The order a later stop owed while it finished an earlier one that stands (R-3020).
 
-    ``target``, ``leader`` and ``rekordbox`` are the later write's, as a
+    ``start``, ``target``, ``leader`` and ``rekordbox`` are the later write's, as a
     :class:`StoppedWrite` holds them.
     """
 
     run_id: str
+    start: tuple[str, ...]
     target: tuple[str, ...]
     leader: str
     rekordbox: tuple[tuple[str, str], ...]
@@ -134,10 +136,24 @@ class StoppedWrite:
     beside: bool = False
     owed: Owed | None = None
 
-    @property
-    def ordered(self) -> StoppedWrite | Owed:
-        """What says the order owed on this pair now: a later stop's, or this write's own (R-3020)."""
-        return self.owed if self.owed is not None else self
+    def ordered(self, now: Sequence[str]) -> StoppedWrite | Owed:
+        """What says the order owed over the account's order ``now``: a later stop's, or this write's own (R-3020).
+
+        A LATER STOP'S ONLY WHILE EACH TRACK NEW SINCE THIS WRITE STANDS WHERE THAT STOP
+        LEFT IT, its own additions last: a move of one is a person's, and this write's
+        moves, which never named it, cannot show it.
+        """
+        if self.owed is None:
+            return self
+        left = dict.fromkeys((*self.owed.start, *self.owed.target))
+        shown = [one for one in dict.fromkeys(now) if one in left]
+        held = set(shown)
+        stood = [one for one in left if one in held]
+        earlier = set(self.start)
+        for one in held - earlier:
+            if set(shown[: shown.index(one)]) != set(stood[: stood.index(one)]):
+                return self
+        return self.owed
 
     @property
     def sent_nothing(self) -> bool:
@@ -393,9 +409,10 @@ def stopped_writes(
     that left the account where the pending moves did, and only their counts
     say how far, so a lagging reading would otherwise read as a reorder.
 
-    NOR IS ONE THAT WROTE REKORDBOX BY A LATER ONE THAT SKIPPED IT (R-3020), which
-    says so (``beside``). The order the latest stop owed while finishing the write
-    that stands goes with it (:class:`Owed`).
+    NOR IS ONE BY A LATER STOP THAT SAYS IT IS ONLY READ BESIDE IT (R-3020,
+    ``beside``): one that skipped the rekordbox it wrote, none of its own write known
+    to have landed. The order the latest stop owed while finishing the write that
+    stands goes with it (:class:`Owed`).
     """
     from cratekit.favorites import placeholders
     stopped: dict[str, tuple[datetime, StoppedWrite]] = {}
@@ -445,7 +462,7 @@ def _with_owed(write: StoppedWrite, finishing: Iterable[StoppedWrite]) -> Stoppe
     if not later:
         return write
     last = max(later, key=lambda one: one.at)
-    return replace(write, owed=Owed(last.run_id, last.target, last.leader, last.rekordbox))
+    return replace(write, owed=Owed(last.run_id, last.start, last.target, last.leader, last.rekordbox))
 
 
 def front_moves(before: Sequence[str], order: Iterable[str]) -> list[str]:

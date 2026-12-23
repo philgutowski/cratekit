@@ -6,7 +6,6 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from cratekit.modules.outbound import tidal_account
 from cratekit.sync import pair_plan, pair_stopped
 from tests import test_sync_pair_failed_add_request as one_stop
 from tests._sync_builders import exited, failed
@@ -139,28 +138,52 @@ def test_a_track_the_first_stop_brought_in_taken_off_after_the_second_stays_off(
     _settled_as(pair, "1", "4", "3", "2")
 
 
-@pytest.mark.parametrize("known", ("removal", "add"))
-@pytest.mark.parametrize("side", ("rekordbox", "account"))
-def test_nor_does_it_come_back_where_part_of_the_second_write_was_known_to_land(
-    pair, monkeypatch, known, side
-):
-    """That stop skipped rekordbox as well, so it never stands in place of the one that wrote it."""
-    monkeypatch.setattr(tidal_account, "ADD_CHUNK", 1)
+def test_a_track_the_second_stop_took_off_tidal_and_a_person_put_back_is_kept(pair):
+    """Its removal is known to have landed, so that stop's own record stands, as it did."""
     _first_wrote_rekordbox(pair)
-    if known == "removal":
-        pair.takes_off("rekordbox", "1")
-        pair.puts("4", "3", "2", "5", add=("4",))
-        pair.stopped_by(lands=True, rekordbox="skip", add=1)
-        left = ("4", "3", "2")
-    else:
-        pair.puts("6", "1", "4", "3", "2", "5", add=("4", "6"))
-        pair.stopped_by(lands=True, rekordbox="skip", add=2)
-        left = ("6", "1", "4", "3", "2")
-    pair.takes_off(side, "5")
+    pair.takes_off("rekordbox", "5")
+    pair.puts("1", "4", "3", "2", add=("4",))
+    pair.stopped_by(lands=True, rekordbox="skip", add=1)
+    pair.provider.members.append("t5")
     pair.right()
     exited(sync())
+    _settled_as(pair, "1", "4", "3", "2", "5")
+
+
+@pytest.mark.parametrize("between", ("a-whole-sync", "a-reorder-on-tidal"))
+def test_a_second_stop_that_finished_no_stopped_order_stands_on_its_own(pair, between):
+    """It read the account as moved on from the first stop, so only its own record says the order."""
+    if between == "a-whole-sync":
+        pair.puts("2", "3", "1", add=("3",))
+        pair.stopped_by(lands=True, add=1)
+        pair.puts("4", "2", "3", "1", add=("4",))
+        exited(gated(rekordbox="skip"))
+        pair.puts("4", "6", "2", "3", "1", add=("6",))
+        wanted = ("4", "6", "2", "3", "1")
+    else:
+        _first_wrote_rekordbox(pair)
+        pair.provider.members[:] = ["t2", "t1", "t5", "t3"]
+        pair.puts("1", "4", "3", "2", "5", add=("4",))
+        wanted = ("2", "1", "4", "5", "3")
+    pair.stopped_by(lands=True, rekordbox="skip", add=1)
+    pair.right()
     exited(sync())
-    _settled_as(pair, *left)
+    _settled_as(pair, *wanted)
+
+
+@pytest.mark.parametrize("rekordbox", ("apply", "skip"))
+@pytest.mark.parametrize("place", (0, 2))
+def test_the_row_put_between_stays_where_a_person_moved_it_on_tidal_since(pair, rekordbox, place):
+    """Tidal adds a track last, so 4 anywhere else is a person's move."""
+    _first_sent_moves(pair)
+    pair.puts("1", "4", "3", "2", add=("4",))
+    pair.stopped_by(lands=True, rekordbox=rekordbox, add=1)
+    pair.takes_off("account", "4")
+    pair.provider.members.insert(place, "t4")
+    wanted = [one[1:] for one in pair.provider.members]
+    pair.right()
+    exited(sync())
+    _settled_as(pair, *wanted)
 
 
 @pytest.mark.parametrize("second", ("apply", "skip"))
@@ -297,7 +320,13 @@ def test_only_the_order_of_a_later_stop_that_finished_this_one_is_read_beside_it
         write = _read(*records)
         assert (write.run_id, write.start, write.target, write.written) == ("one", ("a", "b"), ("b", "a"), True)
         assert write.rekordbox == (("1", "row-1"),) and write.leader == "account"
-        assert write.ordered == pair_stopped.Owed("two", ("c", "b", "a"), "rekordbox", (("3", "row-3"),))
+        owed = pair_stopped.Owed("two", ("b", "a"), ("c", "b", "a"), "rekordbox", (("3", "row-3"),))
+        assert write.owed == owed
+        for now in (("b", "a"), ("b", "a", "c"), ("a", "b", "c"), ("b", "a", "z", "c", "y")):
+            assert write.ordered(now) is write.owed, now
+        # c was added last, so before either of the others it was moved there since.
+        for now in (("c", "b", "a"), ("b", "c", "a"), ("a", "c", "b")):
+            assert write.ordered(now) is write, now
 
 
 @pytest.mark.parametrize(
@@ -312,7 +341,7 @@ def test_only_the_order_of_a_later_stop_that_finished_this_one_is_read_beside_it
 def test_a_stop_that_owed_nothing_beside_this_one_says_no_order_of_it(later):
     kept = {"minute": 1, "beside": True, "written": False, **later}
     write = _read(_Record("one", 0, moved=not later.get("moved")), _Record("two", **kept))
-    assert write.owed is None and write.ordered is write
+    assert write.owed is None and write.ordered(("a", "b")) is write
     assert write.run_id == ("two" if later.get("moved") else "one")
 
 
@@ -325,7 +354,7 @@ def test_the_latest_stop_beside_it_says_the_order():
         _Record(run, minute, finishes="one", beside=True, written=False, target=[run])
         for run, minute in (("three", 3), ("two", 2))
     ]
-    assert _read(_Record("one", 0), *later).ordered.target == ("three",)
+    assert _read(_Record("one", 0), *later).owed.target == ("three",)
 
 
 def test_a_record_an_earlier_version_kept_reads_as_it_did():
