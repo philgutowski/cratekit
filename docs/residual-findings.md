@@ -2443,6 +2443,8 @@ order. No track is lost.
 no move sent, as one beside an add not known is, driven through `sync pair`. An issue: the
 order a person made in rekordbox is undone.
 
+**Closed 2026-12-23, #1828.** The order owed is recorded as begun with no move sent and nothing else is kept, so the next new sync that is served the playlist as it stands leaves rekordbox's order as it is and sends it (`pair_write._write_account`, `docs/restart/r3011.md`). `tests/test_sync_pair_failed_add_request.py` drives it. An old list served then still loses it, and so can a second stop over an earlier one; both are filed apart.
+
 ---
 
 ## R-3012. After a mirror removal whose own call raised, what a person does to that track on the account before the next organize can be read as the mirror's
@@ -2621,3 +2623,90 @@ false and rehearses again.
 **Closes when:** each writer in `LEFT` and `RENAMES_LEFT` whose folder a rehearsal
 watches notes its files, driven beside one. Ledger only until a sitting meets it, since
 the verbs a sitting runs most are taken.
+
+---
+
+## R-3019. A sync pair of one track whose only add landed and raised is left out for up to six hours when a person then takes the other track off the account
+
+**Found:** round one's review of R-3011, #1828, 2026-12-23.
+
+**The mechanism.** The order kept beside a failed add gives the pair a write under six hours
+old, begun from its one track. If the added track is then alone on the account, the list
+reads as that one but for its first track, the shape of R-3009 by another producer.
+
+**Measured cost.** Driven on fakes through `sync pair`: 1 synced two days before, 3 added in
+front of it, the add landed and raised, then 1 taken off on the account. The next sync left
+the pair out with exit 0, where before R-3011 it synced; seven hours on it finished right.
+Before R-3011 it was held the same way when the last sync was under six hours old.
+
+**Closes when:** R-3009 does. Ledger only: nothing is lost and the pair finishes by itself.
+
+---
+
+## R-3020. A row put among a pair's tracks between two stopped syncs goes last when its add landed and raised and the first stop's record has to stand
+
+**Found:** both rounds of the review of R-3011, #1828, 2026-12-23.
+
+**The mechanism.** A plan reads one stopped write of a pair. Two kinds of earlier one are
+never hidden by a later run's record, so the order that run owes beside a failed add is not
+read: one whose moves were sent, since only it says how far they got (R-1394,
+`pair_stopped.stopped_writes`), and one that committed rekordbox where the later run skipped
+it, since only it says what it put there (`pair_write._said_by_the_stopped`).
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-3011. Order 1, 3, 2
+owed at a first stop, then 4 put second and the second sync, rekordbox skipped at its gate,
+stopped at an add that landed: the next sync said the pair synced and left both sides 1, 3, 2,
+4. The same for a row put second over a pending order the account led. An add that did not
+land keeps the order. Keeping the later record instead brings back a track a person took off,
+in 4 of 4 drives. No track is lost.
+
+**Closes when:** the two records are read together, the earlier one's moves and fold beside
+the later one's order, driven through `sync pair`. An issue: the pair is said to be synced
+and the order a person made is undone.
+
+---
+
+## R-3021. A sync pair, new or continued, planned from the list as it was before an add that landed and raised records the pair without that track and loses the order owed
+
+**Found:** a fuzz of the stopped write at the build of R-3011, #1828, 2026-12-23.
+
+**The mechanism.** Where a write's only add request raises, nothing is kept but the order
+owed, begun from the list as it was before the write. If the account then serves that
+same list with a count that agrees, `pair_held.Left` cannot doubt it, since an add that did
+not land leaves exactly it. The new sync asks for the add again, the provider names nothing
+because it holds the track, and the read back, as old and as long as its count, reads the
+track as refused. The order then has nothing to move, so the pair is recorded as synced
+without the track, and that snapshot passes the order R-3011 kept.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-3011. Three tracks
+in the order 1, 3, 2 in rekordbox, 3 newly added; the add landed and raised, then one sync
+was served the old list and said the pair synced with nothing to write. The next sync, served
+right, put rekordbox back to 1, 2, 3. No track is lost. It needs the failure and then an old
+list under an old count, for one sync.
+
+**Closes when:** a track asked for again after its add raised, which the provider's answer does
+not name, is left not known rather than refused while the stopped write is under six hours
+old, driven through `sync pair`. An issue: the pair is said to be synced and the order a
+person made is undone.
+
+---
+
+## R-3022. An order of newly added tracks alone, made in rekordbox after a sync pair whose only add landed and raised, is undone where no record places them
+
+**Found:** a fuzz of the stopped write at the build of R-3011, #1828, 2026-12-23.
+
+**The mechanism.** A first add request that fails with no order owed keeps nothing, as #1828
+asks, and a second stop whose rows stand last leaves the first one's record, which does not name
+them. A track of it that landed is then new on both sides, so where a person moves only such
+tracks in rekordbox before the next sync, the tracks both bases hold stand as they did and the
+account leads.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-3011: 6 added last
+beside 2, 4 and 1, the add landed and raised, 6 then moved to second in rekordbox, and the
+next sync put it back last. The same with 1, 3, 2 owed at a first stop, 4 added last at a
+second, and 4 then moved to second. Any other move of the playlist's tracks holds, and moving it again
+after a whole sync holds.
+
+**Closes when:** what a stopped write sent is kept whatever order it owes, so its tracks are
+read as that write's. Ledger only: it needs a request that landed and raised, and a person's
+move of those tracks alone before the next sync, and no track is lost.
