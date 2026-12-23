@@ -15,7 +15,7 @@ new = '''
 '''
 
 [[rows]]
-id = "R2_every_refusal_doubted"
+id = "R2b_every_refusal_doubted"
 description = "_write_account: every refused track is left not known, no earlier failed add asked for"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
@@ -110,7 +110,7 @@ new = '''
 '''
 
 [[rows]]
-id = "R9_answered_still_doubted"
+id = "R9b_answered_still_doubted"
 description = "add_tracks: a request answered on a retry is said to be unanswered"
 file = "src/cratekit/modules/outbound/tidal_account.py"
 surface = "user"
@@ -185,7 +185,7 @@ new = '''
 '''
 
 [[rows]]
-id = "R11_past_a_snapshot"
+id = "R11b_past_a_snapshot"
 description = "asked_lately: a failed add from before the pair's last snapshot is doubted"
 file = "src/cratekit/sync/pair_stopped.py"
 surface = "user"

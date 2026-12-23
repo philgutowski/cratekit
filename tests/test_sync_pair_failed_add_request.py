@@ -579,8 +579,14 @@ def test_a_refused_track_no_earlier_add_asked_for_is_read_as_refused(dropped):
     _pending(dropped, exited(sync()), "3", "4")
 
 
-def test_a_sync_that_finished_since_the_failed_add_ends_the_doubt(dropped):
-    """3 landed and was recorded; taken off and asked for again within the hour, it is refused as ever."""
+@pytest.mark.parametrize("left", (False, True), ids=("let-go", "not-let-go"))
+def test_a_sync_that_finished_since_the_failed_add_ends_the_doubt(dropped, monkeypatch, left):
+    """3 landed and was recorded; taken off and asked for again within the hour, it is refused as ever.
+
+    Also where what the failed add kept could not be let go of once the pair was done.
+    """
+    if left:
+        monkeypatch.setattr(held_plan, "let_go", lambda run_id, key: False)
     _owes(dropped, lost, True, "1", "3", "2")
     dropped.right()
     exited(sync())
@@ -645,6 +651,29 @@ def test_an_add_that_was_never_sent_leaves_nothing_in_doubt(dropped, monkeypatch
     assert not [one for one in done["warnings"] if one["code"] == UNCONFIRMED]
     exited(sync())
     assert dropped.provider.members == ["t2", "t1"] == list(dropped.base())
+
+
+def test_an_add_answered_when_it_was_sent_again_leaves_nothing_in_doubt(dropped, monkeypatch):
+    """3's request failed, then was answered without it; 4's was stopped by our own gate."""
+    monkeypatch.setattr(tidal_account, "ADD_CHUNK", 1)
+    dropped.add("3", "4")
+    dropped.provider.wont = {"t3"}
+    send, faults = dropped.provider.send, [lost, None]
+
+    def once(kind, request):
+        fault = faults.pop(0) if faults else ceiling
+        if fault is not None:
+            raise fault()
+        return send(kind, request)
+
+    with monkeypatch.context() as failing:
+        failing.setattr(dropped.provider, "send", once)
+        failed(sync())
+    assert faults == [] and dropped.provider.members == ["t1", "t2"]
+    dropped.right()
+    done = exited(sync())
+    assert not [one for one in done["warnings"] if one["code"] == UNCONFIRMED]
+    assert dropped.provider.members == ["t1", "t2", "t4"] == list(dropped.base())
 
 
 def _client(gate, *answers: tuple[str, int]):
