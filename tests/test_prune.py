@@ -801,10 +801,10 @@ def test_a_year_the_provider_did_not_answer_for_is_left_alone_and_the_rest_plann
     _hold(built.cfg, "r1", "r3")
     real = built.account.playlist_listing
 
-    def failing(playlist_id):
+    def failing(playlist_id, **asked):
         if playlist_id == "pl-3":
             raise refuse("unavailable-transient", "the provider did not answer")
-        return real(playlist_id)
+        return real(playlist_id, **asked)
 
     built.monkeypatch.setattr(built.account, "playlist_listing", failing)
     done = _prune("abort")[1]

@@ -109,7 +109,9 @@ def lagged(
         fake, real = getattr(account, name), getattr(adapter, name)
         monkeypatch.setattr(
             account, name,
-            lambda one, fake=fake, real=real: real("mine") if one == remote_id else fake(one),
+            lambda one, fake=fake, real=real, **asked: (
+                real("mine", **asked) if one == remote_id else fake(one, **asked)
+            ),
         )
     provider.reads = 0
     return provider

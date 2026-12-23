@@ -13,40 +13,58 @@ Layer: modules.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 
 from cratekit.acquire import listing
-from cratekit.core.cause import Scope, refuse
+from cratekit.core.cause import CratekitError, Scope, refuse
 from cratekit.core.exit_codes import Remedy
 from cratekit.modules.outbound.service import PlaylistListing, RemoteAccount
 
 
+def served_stale(
+    playlist_id: str, name: str, again: str, *,
+    declared: int | None, listed: int, origin: Sequence[str],
+) -> CratekitError:
+    """The refusal of a playlist served stale, naming ``again``, the caller's retry."""
+    way_on = f"wait a few minutes, then {again}"
+    return refuse(
+        "label-playlist-unreadable",
+        f"the playlist {name!r} was served stale: it declares {declared} track(s) "
+        f"and served {listed}, and a read from further on does not agree with "
+        f"them, so they are from before a recent change; no track is read as taken off it "
+        f"and nothing was written from that read; {way_on}",
+        # RETRYABLE, or a job whose items it failed could not be resumed as it says.
+        remedy=Remedy.RETRY_LATER,
+        steps=(way_on,),
+        retryable=True,
+        scope=Scope.RUN,
+        origin=origin,
+        detail={
+            "playlist": playlist_id, "problem": listing.READ_STALE,
+            "declared": declared, "listed": listed,
+        },
+    )
+
+
 def listed(
-    account: RemoteAccount, playlist_id: str, name: str, again: str, *, origin: Sequence[str]
+    account: RemoteAccount, playlist_id: str, name: str, again: str, *,
+    origin: Sequence[str], leaving: Collection[str] = (),
 ) -> PlaylistListing:
     """The playlist's listing, read now, or a refusal when it was served stale.
 
-    ``again`` is the caller's retry, as ``run crate label heard again``.
+    ``again`` is the caller's retry, as ``run crate label heard again``;
+    ``leaving`` the tracks it is about to call off where they are missing, so
+    that a list from before a change is refused though it is as long as the
+    count (R-2979).
     """
-    served = account.playlist_listing(playlist_id)
+    if leaving:
+        served = account.playlist_listing(playlist_id, leaving=leaving)
+    else:
+        served = account.playlist_listing(playlist_id)
     if served.stale:
-        way_on = f"wait a few minutes, then {again}"
-        raise refuse(
-            "label-playlist-unreadable",
-            f"the playlist {name!r} was served stale: it declares {served.declared} track(s) "
-            f"and served {served.listed}, and a read from further on does not agree with "
-            f"them, so they are from before a recent change; no track is read as taken off it "
-            f"and nothing was written from that read; {way_on}",
-            # RETRYABLE, or a job whose items it failed could not be resumed as it says.
-            remedy=Remedy.RETRY_LATER,
-            steps=(way_on,),
-            retryable=True,
-            scope=Scope.RUN,
-            origin=origin,
-            detail={
-                "playlist": playlist_id, "problem": listing.READ_STALE,
-                "declared": served.declared, "listed": served.listed,
-            },
+        raise served_stale(
+            playlist_id, name, again,
+            declared=served.declared, listed=served.listed, origin=origin,
         )
     return served
 
@@ -66,4 +84,4 @@ def whole(
     return tuple(account.playlist_tracks(playlist_id))
 
 
-__all__ = ["listed", "whole"]
+__all__ = ["listed", "served_stale", "whole"]
