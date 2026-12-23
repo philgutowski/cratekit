@@ -32,7 +32,7 @@ from typing import Any
 
 from cratekit.core import config
 from cratekit.core.cause import CratekitError, Scope, refuse
-from cratekit.modules.outbound import ledger, whole
+from cratekit.modules.outbound import adds, ledger, whole
 from cratekit.modules.outbound.service import RemoteAccount
 
 _ORIGIN = ("outbound", "folders")
@@ -154,6 +154,8 @@ class Applied:
     moved: list[str] = field(default_factory=list)
     added: dict[str, int] = field(default_factory=dict)
     refused: dict[str, int] = field(default_factory=dict)
+    #: Tracks that may or may not have landed, recorded as neither (R-2941).
+    unconfirmed: dict[str, int] = field(default_factory=dict)
 
 
 def _ambiguous_folder(name: str, found: Sequence[str]) -> CratekitError:
@@ -284,15 +286,11 @@ def apply(cfg: config.Config, account: RemoteAccount, planned: Plan, done: Appli
             done.moved.append(step.year)
         for start in range(0, len(step.add), CHUNK):
             chunk = step.add[start : start + CHUNK]
-            held = set(account.add_tracks(remote_id, chunk))
-            added = [one for one in chunk if one in held]
-            refused = [one for one in chunk if one not in held]
+            came = adds.add(account, remote_id, chunk)
             ledger.record_label_tracks(
-                cfg, catalogue.label_id, step.year, added=added, refused=refused
+                cfg, catalogue.label_id, step.year, added=came.landed, refused=came.refused
             )
-            done.added[step.year] = done.added.get(step.year, 0) + len(added)
-            if refused:
-                done.refused[step.year] = done.refused.get(step.year, 0) + len(refused)
+            adds.tally(done, step.year, came)
     return done
 
 

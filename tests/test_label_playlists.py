@@ -926,3 +926,17 @@ def test_an_add_answered_with_nothing_is_read_again_and_not_reported_refused():
     playlist.add = answers_nothing
     client.lists["p1"] = playlist
     assert _adapter(client).add_tracks("p1", ("c1", "c2")) == ("c1", "c2")
+
+
+def test_a_track_not_known_to_have_landed_is_not_recorded_refused_and_a_rerun_settles_it(kompakt):
+    """R-2941. The add landed, unsaid by the answer and by a read back from before it."""
+    cfg, fake, account = kompakt
+    account.unsaid = {"t5"}
+    done = _exits(ExitCode.OK, _build())
+    (said,) = done["warnings"]
+    assert said["code"] == "label-playlists-tracks-unconfirmed"
+    assert "whether 1 track(s) were added to 1 year playlist(s) is not known" in said["message"]
+    recorded = ledger.label_shape(cfg, LABEL_ID).years["2023"]
+    assert "t5" not in recorded.refused | recorded.added
+    assert "t5" in account.playlists[recorded.remote_id]
+    assert not _plan(cfg, fake, account).writes

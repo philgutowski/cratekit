@@ -86,6 +86,10 @@ SETTLING = "sync-pair-account-settling"
 #: U231. Pairs whose order this run sent and the provider does not yet serve.
 PENDING = "sync-pair-order-pending"
 
+#: R-2941. Pairs holding an added track the provider's answer did not name and its
+#: read back, served from before the add, does not say.
+UNCONFIRMED = "sync-pair-add-unconfirmed"
+
 WRITTEN = "sync-pair-written"
 
 #: U1145. A stop at the account gate with the rekordbox half approved: nothing

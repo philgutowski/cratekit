@@ -271,6 +271,8 @@ class TidalAccount(Reads):
         #: writes on such a reading left (:meth:`writes_left`).
         self._counted: dict[str, list[str]] = {}
         self._left: dict[str, list[str]] = {}
+        #: R-2941. What the last add to each playlist left unconfirmed (:meth:`unconfirmed`).
+        self._unconfirmed: dict[str, tuple[str, ...]] = {}
         self._reasons: dict[str, str] = {}
         #: U208. The identities whose last match took one of a tie.
         self._ties: set[str] = set()
@@ -411,14 +413,18 @@ class TidalAccount(Reads):
             # THROUGH A COPY, so the opened object keeps the tag and the length
             # its own open read together (U255, see :meth:`_held`).
             tracks = self._listed(playlist_id, copy.copy(opened))
-            members = self._members[playlist_id] = [_identifier(track) for track in tracks]
-            self._judged.discard(playlist_id)
-            self._opened[playlist_id] = opened
-            videos = getattr(opened, "num_videos", None)
-            self._counted.pop(playlist_id, None)
-            if getattr(opened, "num_tracks", None) == len(members) and _count(videos) and videos == 0:
-                self._counted[playlist_id] = list(members)
+            self._remember(playlist_id, opened, [_identifier(track) for track in tracks])
         return self._members[playlist_id]
+
+    def _remember(self, playlist_id: str, opened: Any, members: list[str]) -> None:
+        """Hold what one listing gave, and the object it was read through."""
+        self._members[playlist_id] = members
+        self._judged.discard(playlist_id)
+        self._opened[playlist_id] = opened
+        videos = getattr(opened, "num_videos", None)
+        self._counted.pop(playlist_id, None)
+        if getattr(opened, "num_tracks", None) == len(members) and _count(videos) and videos == 0:
+            self._counted[playlist_id] = list(members)
 
     def writes_left(self, playlist_id: str) -> tuple[str, ...] | None:
         """The tracks this adapter's own additions and removals left there, or None (U1201).
@@ -556,9 +562,12 @@ class TidalAccount(Reads):
         failed attempt drops the object and the retry opens afresh (U270), since
         an add whose POST landed and whose read after it failed leaves the tag
         stale. THE ANSWER IS READ, NOT TRUSTED: one that leaves out an asked
-        track has the playlist read again, and a track still absent is left out
-        of the return rather than raised.
+        track has the playlist read again (:meth:`_added_read_back`), and a track
+        still absent is left out of the return rather than raised. One the answer
+        named landed, whatever the read back holds, and where that was served
+        stale the rest are :meth:`unconfirmed`, not refused (R-2941).
         """
+        self._unconfirmed.pop(playlist_id, None)
         wanted = [str(one) for one in dict.fromkeys(remote_ids) if str(one)]
         members = self._membership(playlist_id)
         held = set(members)
@@ -569,7 +578,7 @@ class TidalAccount(Reads):
             base = self._left.pop(playlist_id, base)
             opened: list[Any] = [self._playlist(playlist_id)]
             doing = f"add {len(lacking)} tracks to the playlist {playlist_id}"
-            unconfirmed = False
+            said: set[str] = set()
 
             def attempt(chunk: list[str]) -> Any:
                 playlist = opened[0]
@@ -588,19 +597,52 @@ class TidalAccount(Reads):
                     raise _gone(playlist_id, doing)
                 named = {str(item) for item in added or ()}
                 members.extend(one for one in chunk if one in named)
-                unconfirmed = unconfirmed or any(one not in named for one in chunk)
-            if unconfirmed:
-                judged = playlist_id in self._judged
-                del self._members[playlist_id]
-                members = self._membership(playlist_id)
-                if judged:
-                    # R-2966. Judged before this account's own add, which the read just
-                    # made may be from before; asked again, it would refuse a later batch.
-                    self._judged.add(playlist_id)
+                said.update(one for one in chunk if one in named)
+            if len(said) < len(lacking):
+                members = self._added_read_back(playlist_id, members, lacking, said)
             held = set(members)
-            if base is not None:
+            # R-2941. A write not known whole proves nothing to an order.
+            if base is not None and playlist_id not in self._unconfirmed:
                 self._left[playlist_id] = [*base, *(one for one in lacking if one in held)]
         return tuple(one for one in wanted if one in held)
+
+    def _added_read_back(
+        self, playlist_id: str, members: list[str], lacking: list[str], said: set[str]
+    ) -> list[str]:
+        """The playlist after an add the answers named only ``said`` of ``lacking`` in (R-2941).
+
+        ``members`` is what was known before it with what the answers named. The
+        read back stands when it is right. SERVED FROM BEFORE THE ADD IT REFUSES
+        NOTHING: short of its count as :func:`listing.read_is_stale` tells, or
+        lacking a track an answer named, whatever its count. Then ``members``
+        stand, with each asked track it does show, and the rest are unconfirmed.
+        It is not remembered as the playlist, so nothing later is planned from it.
+        """
+        judged = playlist_id in self._judged
+        opened = self._playlist(playlist_id)
+        reading = copy.copy(opened)
+        pages: list[tuple[int, int]] = []
+        shown = [_identifier(track) for track in self._listed(playlist_id, reading, pages)]
+        held = set(shown)
+        if said <= held and not self._read(
+            f"read the playlist {playlist_id} past where its listing ended",
+            lambda: listing.read_is_stale(reading, shown, pages),
+        ):
+            self._remember(playlist_id, opened, shown)
+            if judged:
+                # R-2966. Judged before this account's own add, and now after it.
+                self._judged.add(playlist_id)
+            return shown
+        members.extend(one for one in lacking if one in held and one not in said)
+        self._counted.pop(playlist_id, None)
+        unknown = tuple(one for one in lacking if one not in held and one not in said)
+        if unknown:
+            self._unconfirmed[playlist_id] = unknown
+        return members
+
+    def unconfirmed(self, playlist_id: str) -> tuple[str, ...]:
+        """The tracks the last add there may or may not have landed (R-2941)."""
+        return self._unconfirmed.get(str(playlist_id), ())
 
     # ── folders (R-835) ─────────────────────────────────────────────────────
 

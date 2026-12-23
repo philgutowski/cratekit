@@ -81,13 +81,24 @@ def _tree_warning() -> dict[str, str]:
 
 def _applied_warnings(planned: heard.HeardPlan, done: heard.Heard) -> list[dict[str, str]]:
     warnings = [_tree_warning()]
-    if done.missing:
-        left = "the playlist was left on the account with them"
+    stay = (
+        "the playlist was left on the account with them" if done.kept else "they stay on the playlist"
+    )
+    if refused := len(done.missing) - len(done.unconfirmed):
         message = (
-            f"the provider would not add {len(done.missing)} track(s) of {planned.name!r} "
-            f"to the year, so {left if done.kept else 'they stay on the playlist'}"
+            f"the provider would not add {refused} track(s) of {planned.name!r} "
+            f"to the year, so {stay}"
         )
         warnings.append({"code": "label-heard-tracks-refused", "message": message})
+    if done.unconfirmed:
+        from cratekit.modules.outbound import adds
+
+        message = adds.said(
+            (len(done.unconfirmed),), f"the year from {planned.name!r}", "run crate label heard again"
+        )
+        warnings.append(
+            {"code": "label-heard-tracks-unconfirmed", "message": f"{message}; {stay}"}
+        )
     return warnings
 
 

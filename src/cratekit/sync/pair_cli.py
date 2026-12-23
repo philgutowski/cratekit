@@ -146,6 +146,7 @@ from cratekit.sync.pair_model import (
     STEPS_UNWRITTEN,
     STOPPED_UNREAD,
     TIME_UNKNOWN,
+    UNCONFIRMED,
     UNMATCHED,
     UNPAIRED,
     UNREAD,
@@ -515,9 +516,16 @@ def _unordered(
     named = "; ".join(
         f"{one.name or one.account_id} ({one.order_refused.message})" for one in unordered
     )
+    unknown = sum(len(one.unconfirmed) for one in unordered)
     said = (
         f"the account order of {len(unordered)} pair(s) did not finish, so their "
-        f"tracks are all on the account and not yet in rekordbox's order: {named}"
+        + (
+            f"tracks are not yet in rekordbox's order, and whether {unknown} of them were "
+            f"added on the account is not known"
+            if unknown
+            else "tracks are all on the account and not yet in rekordbox's order"
+        )
+        + f": {named}"
     )
     detail: dict[str, Any] = {
         **dict(first.detail or {}),
@@ -974,7 +982,24 @@ def sync_pair(ctx) -> Envelope:
     # PROVEN ONLY BY A REKORDBOX WRITE THAT READ BACK (U1094, U1095).
     if on_rekordbox and any(d.rekordbox is not None for d in done):
         rehearsal_verbs.prove(verb, run_id, found, needed)
-    pending = [one for one in done if one.pending]
+    # An order sent was planned from a whole reading, which settled the add before it.
+    unconfirmed = [one for one in done if one.pending and one.unconfirmed and not one.account_ordered]
+    if unconfirmed:
+        warnings.append(
+            {
+                "code": UNCONFIRMED,
+                "message": (
+                    f"whether {sum(len(one.unconfirmed) for one in unconfirmed)} track(s) were "
+                    f"added on the account is not known for {len(unconfirmed)} pair(s): the "
+                    f"provider's answer did not name them and it served the playlist from "
+                    f"before the add, so each pair is pending and nothing is recorded as "
+                    f"synced for it; wait a few minutes, then run crate sync pair again, "
+                    f"which adds only what is not there: "
+                    + "; ".join(one.name or one.account_id for one in unconfirmed)
+                ),
+            }
+        )
+    pending = [one for one in done if one.pending and one not in unconfirmed]
     if pending:
         warnings.append(
             {
@@ -1066,15 +1091,16 @@ def sync_pair(ctx) -> Envelope:
         # U226. Each reading the account's writes were judged by, so a sitting
         # sees how far the provider lagged.
         "read_backs": [record for d in done for record in d.read_backs],
-        # U231. The pairs whose order was sent and is pending.
+        # U231, R-2941. The pairs whose order, or an added track, is not yet shown.
         "pending": [d.account_id for d in done if d.pending],
     }
     answered = {"rekordbox": on_rekordbox, "the account": on_account}
     sides = [side for side, on in answered.items() if on]
     skipped = [side for side, on in answered.items() if not on]
+    waiting = len(totals["pending"])
     message = (
-        f"{len(done) - len(pending)} pair(s) synced on {' and '.join(sides)}"
-        + (f" and {len(pending)} pending" if pending else "")
+        f"{len(done) - waiting} pair(s) synced on {' and '.join(sides)}"
+        + (f" and {waiting} pending" if waiting else "")
         + (f" ({len(finished)} more finished earlier in this run)" if finished else "")
         + (
             f", {len(totals['created_playlists'])} account playlist(s) made"

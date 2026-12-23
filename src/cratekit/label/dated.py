@@ -223,6 +223,8 @@ class DatedApplied:
     unplaced: list[str] = field(default_factory=list)
     added: dict[str, int] = field(default_factory=dict)
     refused: dict[str, int] = field(default_factory=dict)
+    #: Tracks that may or may not have landed (R-2941).
+    unconfirmed: dict[str, int] = field(default_factory=dict)
 
 
 def _aged(label: str, inside: Mapping[str, str], today: date, limit: int) -> tuple[Aged, ...]:
@@ -397,7 +399,7 @@ def _failed_part_way(exc: Exception, done: DatedApplied, planned: DatedPlan) -> 
 
 def apply(cfg: config.Config, account, planned: DatedPlan) -> DatedApplied:
     """Make and fill what the plan names, or raise naming what was written first."""
-    from cratekit.modules.outbound import folders, ledger
+    from cratekit.modules.outbound import adds, folders, ledger
 
     done = DatedApplied()
     folder_id = planned.folder_id or ledger.label_shape(cfg, planned.label_id).folder_id
@@ -424,11 +426,7 @@ def apply(cfg: config.Config, account, planned: DatedPlan) -> DatedApplied:
                 done.unplaced = [one for one in done.unplaced if one != step.name]
             for start in range(0, len(step.add), folders.CHUNK):
                 chunk = step.add[start : start + folders.CHUNK]
-                held = set(account.add_tracks(remote_id, chunk))
-                added = sum(1 for one in chunk if one in held)
-                done.added[step.name] = done.added.get(step.name, 0) + added
-                if added < len(chunk):
-                    done.refused[step.name] = done.refused.get(step.name, 0) + len(chunk) - added
+                adds.tally(done, step.name, adds.add(account, remote_id, chunk))
     except Exception as exc:
         raise _failed_part_way(exc, done, planned) from exc
     return done
@@ -468,6 +466,8 @@ def add_step(cfg, area, entry, year_plan: folders.Plan, remote_of) -> None:
     )
     if planned.writes:
         def run() -> dict[str, Any]:
+            from cratekit.modules.outbound import adds
+
             done = apply(cfg, remote_of.get(), planned)
             if done.refused:
                 message = (
@@ -476,6 +476,15 @@ def add_step(cfg, area, entry, year_plan: folders.Plan, remote_of) -> None:
                 )
                 warning = {"code": "label-new-playlists-tracks-refused", "message": message}
                 step.warnings.append(warning)
+            if done.unconfirmed:
+                message = adds.said(
+                    done.unconfirmed.values(),
+                    f"{len(done.unconfirmed)} dated playlist(s)",
+                    "run crate organize again",
+                )
+                step.warnings.append(
+                    {"code": "label-new-playlists-tracks-unconfirmed", "message": message}
+                )
             # EVERY FIELD WRITTEN, copied, but the moves still owed.
             written = asdict(done)
             del written["unplaced"]

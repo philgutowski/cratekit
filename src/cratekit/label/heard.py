@@ -378,6 +378,9 @@ class Heard:
     added: int = 0
     #: Tracks of ``merging`` the year must hold and does not, once the adds are done.
     missing: list[str] = field(default_factory=list)
+    #: Those of ``missing`` that may be there: no answer named them and the year
+    #: was served from before the add (R-2941).
+    unconfirmed: list[str] = field(default_factory=list)
     taken_off: int = 0
     removed: bool = False
     #: True when a removal was planned and held back by ``missing``.
@@ -428,24 +431,25 @@ def record_heard(cfg: config.Config, label_id: str, releases: Sequence[str]) -> 
 
 def apply(cfg: config.Config, account, planned: HeardPlan) -> Heard:
     """Write what the plan names, the account first and the record last."""
-    from cratekit.modules.outbound import folders, ledger
+    from cratekit.modules.outbound import adds, folders, ledger
 
     done = Heard()
     try:
         held: set[str] = set(planned.merging) - set(planned.add)
         for start in range(0, len(planned.add), folders.CHUNK):
             chunk = planned.add[start : start + folders.CHUNK]
-            answered = set(account.add_tracks(planned.year_id, chunk))
-            done.added += sum(1 for one in chunk if one in answered)
-            held |= answered
+            came = adds.add(account, planned.year_id, chunk)
+            done.added += len(came.landed)
+            done.unconfirmed.extend(came.unconfirmed)
+            held.update(came.landed)
             # RECORDED ON THE YEAR as the year build's adds are.
             if planned.year_recorded:
                 ledger.record_label_tracks(
                     cfg,
                     planned.label_id,
                     planned.year,
-                    added=[one for one in chunk if one in answered],
-                    refused=[one for one in chunk if one not in answered],
+                    added=came.landed,
+                    refused=came.refused,
                 )
         done.missing = [one for one in planned.merging if one not in held]
         if planned.action == REMOVE:

@@ -62,6 +62,8 @@ class Done:
     settle: Settle | None = None
     #: U231. Whether its order read short of its moves, so it is pending for a later sync.
     pending: bool = False
+    #: R-2941. Tracks its add may or may not have landed; the pair is pending for them.
+    unconfirmed: tuple[str, ...] = ()
 
     @property
     def wrote(self) -> bool:
@@ -69,6 +71,7 @@ class Done:
         return bool(
             (written and (written.added or written.removed or written.renumbered))
             or self.account_added
+            or self.unconfirmed
             or self.account_removed
             or self.account_ordered
             or self.queued
@@ -573,6 +576,10 @@ def apply_pair(
                 done.settle.rekordbox_after = (
                     tuple(rekordbox_after) if rekordbox_after is not None else None
                 )
+            if done.pending:
+                # R-2941. THE LINKS AND NO SNAPSHOT, as a side skipped at its gate
+                # leaves them, so a row this write linked still reads as its track.
+                _record(cfg, one, rekordbox_after=rekordbox_after, account_after=None)
             return done
     done.snapshot = _record(
         cfg, one, rekordbox_after=rekordbox_after, account_after=account_after
@@ -671,6 +678,7 @@ def _write_account(
         asked = True
         added = tuple(remote.add_tracks(playlist_id, one.account_adds))
         done.account_added = len(set(added))
+        done.unconfirmed = tuple(remote.unconfirmed(playlist_id))
     if one.account_order:
         moving = steps.get(STEP_MOVING)
         if not isinstance(moving, Mapping):
@@ -718,7 +726,8 @@ def _write_account(
         # recorded: an adapter a long lived process keeps may know another run's.
         if asked:
             written = remote.writes_left(playlist_id)
-            left = written if written is not None else left
+            # R-2941. An add not known whole left nothing that proves a later reading.
+            left = None if done.unconfirmed else written if written is not None else left
         # BEFORE THE FIRST MOVE (U210), and what the order is doing (U225), so a
         # later plan that finds it stopped reads its moves as this write's. THE
         # START IS WHAT THE ADAPTER ANSWERED, not what was asked: a track the
@@ -831,6 +840,13 @@ def _write_account(
         done.settle = Settle(
             one=one, steps=steps, end=sent, moved_at=pair_model._now(), rekordbox_after=None
         )
+        return None
+    elif done.unconfirmed:
+        # R-2941. WHETHER THESE LANDED IS NOT KNOWN, so no list is recorded as the
+        # account's side: a base without a track that landed reads it, taken off
+        # there before the next sync, as one to put back.
+        done.pending = True
+        done.name = one.name
         return None
     elif account_listed is not None and not (one.account_removes or one.account_adds):
         account_after = tuple(account_listed)
