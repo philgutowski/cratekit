@@ -333,6 +333,9 @@ def _plan_playlists(spec: sources.SourceSpec, ctx) -> _Plan:
     from cratekit.modules.outbound import pairs
 
     paired = pairs.paired_ids(cfg)
+    # NOR IS THE SIDE A RELEASED PAIR LEFT ON THE ACCOUNT (U1211), read after the
+    # pairs, so one released between the two reads is still in the second.
+    released = pairs.released_account_ids(cfg)
     # NOR ARE THE PLAYLISTS ``crate organize`` MIRRORS (U147).
     mirrored = ledger.mirror_playlist_ids(cfg)
     with jobs.open_store() as store:
@@ -344,6 +347,7 @@ def _plan_playlists(spec: sources.SourceSpec, ctx) -> _Plan:
             label_built=label_built,
             set_built=set_built,
             paired=paired,
+            released=released,
             mirrored=mirrored,
             # U1167. HANDED ONLY WHEN GIVEN, so a full pass calls the sweep as it did.
             **({"only": _only(ctx)} if _only(ctx) else {}),

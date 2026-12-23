@@ -253,7 +253,7 @@ def test_the_sweep_never_reads_a_set_playlist_as_intake(account, monkeypatch):
     class Stop(Exception):
         pass
     def plan(store, cfg_, found, *, handler_key, label_built=frozenset(), set_built=frozenset(),
-             paired=frozenset(), mirrored=frozenset()):
+             paired=frozenset(), released=frozenset(), mirrored=frozenset()):
         handed.append(set_built)
         raise Stop
     monkeypatch.setattr(sync_playlists, "plan", plan)

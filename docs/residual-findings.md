@@ -251,6 +251,8 @@ does not trip it. Running the command again succeeds. No real phone was driven.
 another writer may have made the change and to run the rehearsal again. Ledger
 only: it fails safe and a second run clears it.
 
+**Closed 2026-12-23, #1780.** The answers store is read by its content, and an answer that arrives during a rehearsal ends it `rehearsal-library-moved`, saying the store moved and to plan again (`docs/restart/r2961.md`).
+
 ---
 
 ## R-2912. An approval given over a plan that only adds still applies after a rehearsal of the same digest that moves held rows
@@ -897,6 +899,8 @@ R-2940, which the same reading would settle.
 
 ## R-2943. Two halves of an account playlist served from before and after a change are still joined into one listing where only the unpaged read is stale, or where a stale first page is full
 
+**Closed 2026-12-23, #1772.** The unpaged read joins nothing until its first answer is proven from the second track, and each full page of a listing short of its count is asked again the same way (`listing.playlist_tracks_unpaged`, `listing.read_is_stale`, `docs/restart/r2943.md`). What is left is R-2968 and R-2970.
+
 **Found:** while building R-2926, #1749, by the review's round one, 2026-12-22.
 
 **The mechanism.** The unpaged read of `acquire/listing.py` walks on from the end
@@ -999,6 +1003,18 @@ over a baseline read as red.
 **Closes when:** a failing run names the file that differed, which the battery would keep if it
 printed the short failure of each newly failing test, and that difference is read past or cured.
 Ledger only. R-2816 is the earlier instance; R-1788 and R-1942 name the same test for its cost.
+
+**Amended 2026-12-23, U1212: one cause named.** The same test failed in U1212's battery at
+`ed6a1c2dc`, a branch that changes no file under `src`, and in one of three runs alone side by
+side. That run kept its output: in `adopt/revert_after_an_apply_that_wrote_tags` the two captures
+of `state/cratekit/tag_writes.jsonl` held the same lines in another order. A revert takes its
+records in the order of `_key` in `src/cratekit/adopt/revert_record.py`, whose first part is the
+text `dev-ino:<device>:<inode>`, so the order follows the inode numbers the disk gave out, as text:
+two records at inodes 998 and 999 sort first then second, at 999 and 1000 second then first,
+measured. The failing run's own inodes were not read, and twelve captures of that scenario alone on
+the base were equal. A person pays nothing, since every record is restored in any order. It also
+closes when a revert takes its records in an order the disk does not decide, such as by path, and
+no other file is seen to differ.
 
 ---
 
@@ -1227,6 +1243,8 @@ unseen, and the refusal for state another process wrote does not name the
 rehearsal as its writer. It meets the board bar by (b), something false is
 said.
 
+**Closed 2026-12-23, #1780.** A request that only opens and reads the store moves nothing; one that writes it ends the rehearsal as the store having moved, with plan again (`docs/restart/r2961.md`). What is left is in the residuals that record names.
+
 ---
 
 ## R-2962. An account list served as the last sync left it hides an edit made on the account since, and a sync that writes the pair puts back the track a person took off
@@ -1355,3 +1373,155 @@ withheld track is not measured.
 
 **Closes when:** a dated playlist listed short is kept, or the short count is said at the gate and
 in the report (`PlaylistListing.short` is already in hand in `_whole`).
+
+---
+
+## R-2968. An account playlist whose first track alone was replaced, both reads starting stale, is still joined to its current tail and planned from
+
+**Found:** at the review of R-2943, #1772, 2026-12-23.
+
+**The mechanism.** The walk now proves the first answer from its second track, so a
+start from before a change is caught wherever it differs but at the first place.
+When the window and the unpaged read both serve the old first track, and every
+other place stands as it did, no later offset shows it. Beside a right count and
+new tracks past the first page, the listing reads as whole. It is the front track of
+R-2940 without a withheld one beside it, and of R-2964 past the first page.
+
+**Measured cost.** Driven on the stand in: 150 tracks, the first replaced and one
+put on the end, 151 declared, both reads from offset 0 stale. The listing is the old
+first track and the current rest, and `crate sync pair` would plan from it: 140 of
+20,000 made up histories with both starts stale, the same before R-2943. Not seen
+live, and only a read from offset 0 could show it, which is the read served stale.
+
+**Closes when:** a sitting finds another read of the first place that is current
+while the listing is stale, as R-2940 waits on. Ledger only until then.
+
+---
+
+## R-2969. The call estimate of a sync pair falls short where a playlist's count is stale and low, and for a left out pair with withheld tracks
+
+**Found:** at the review of R-2943, #1772, 2026-12-23.
+
+**The mechanism.** `pair_calls.unpaged_calls` counts by the tracks declared, and a
+read that goes on past a low count takes more. `unread_pairs` is given each left out
+playlist's count alone, so the requests a withheld track costs are not in it, and
+since R-2943 those grow with the playlist, one for each full page.
+
+**Measured cost.** On made up playlists: 130 tracks at a count of 100 ask 7 calls
+with 6 expected (6 and 5 before R-2943), and 543 tracks with 3 withheld ask 21 with
+14 expected (15 and 13 before). A `--calls` ceiling named from the estimate may then
+stop a run part way, which its continue finishes. The check's own estimate of a
+playlist read right at a right count is never short.
+
+**Closes when:** `unread_pairs` is given what the last read of each playlist
+withheld. Ledger only: a forecast, and nothing is lost when it is short.
+
+---
+
+## R-2970. More than six hours after a sync, an account playlist's old start is still planned from beside a stale low count, where it carries its own old version tag or both reads are longer than the count
+
+**Found:** at the review of R-2943, #1772, round two, 2026-12-23.
+
+**The mechanism.** The unpaged read of `acquire/listing.py` proves its first answer
+by a request from the second track. Two refusals of that proof still leave the
+old list planned from, each only beside a count that is stale and low. One: a later
+page on another version tag refuses the proof, and the answer is kept whole, since
+the later page may be the old one, so an old start as long as the count reads as the
+playlist. Two: both reads serve the same old start, longer than the count, and the
+two agree. Both are the whole stale list of R-2942 rather than a join, and its
+`listing.start_is_stale` holds them for six hours after the pair's last write.
+
+**Measured cost.** Driven through `crate sync pair` on the stand in before R-2942
+landed: each took one track off the rekordbox playlist that the account still holds.
+With it merged in, both are left out as served stale. The first is the same
+as before R-2943, 770 of 9,000 made up histories with a tag per moment. The second
+was held before R-2943 where the walk happened to join a tail, 17 of 2,500, while
+581 that were planned from are now held. A low count and a stale start were each
+measured live, two hours apart, never together.
+
+**Closes when:** a listing that does not match what the pair's last write left is
+asked for again however long ago that was, as R-2964 waits on, or the version tag is read live and told
+to show the moment. A shorter answer for every refused proof was tried and holds 44
+of 2,500 right reads with a withheld track. Ledger only: a playlist served stale
+that long after a write was not seen.
+
+---
+
+## R-2971. A dislike the swipe service applies beside a rehearsal that watches the music folders is said to be the rehearsal's own write
+
+**Found:** at the review of #1780, R-2961, 2026-12-23.
+
+**The mechanism.** `rehearsal.assert_untouched` refuses a live folder that moved
+as `internal-error`, saying a rehearsal changed it. `rehearsal_verbs.rehearse`
+is given the music folders by the verbs that ask through
+`rehearsal_ask.music_folders`, `crate metadata mytags-vocals` and `crate repair
+numbers` among them. With `swipe.auto_apply` on, the service applies a phone's
+dislike by moving the track's file to the volume's Trash, so a watched folder
+moves with nothing done by the rehearsal.
+
+**Measured cost.** Driven at the review on a disposable library, the real
+service applying a dislike beside `rehearsal_verbs.rehearse` with a made up verb
+and one watched folder: "a rehearsal changed the live folder, which rehearsal
+code must never touch; this is a defect, report it; the live database moved
+while the rehearsal ran too". The person is told something false and rehearses
+again. Nothing is written or lost beyond the dislike itself. No shipped verb was
+driven over it, and how often it happens on the Mac is unmeasured.
+
+R-2911, closed by #1780, was this false alarm over the answers store; R-2755 is
+another gap of the same engine.
+
+**Closes when:** a watched folder that moved together with the live database is
+still refused, in words that do not claim the rehearsal moved it, and one that
+moved alone keeps the defect. It meets the board bar by (b), something false is
+said.
+
+---
+
+## R-2972. A rehearsal that fails for a reason of its own while the library or the answers store moves is refused for the move alone, and the reason is not said
+
+**Found:** at the review of #1780, R-2961, 2026-12-23.
+
+**The mechanism.** Both rehearsal homes prove the live library unmoved before
+they say why a rehearsal failed, and that refusal is raised in its place. The
+order is right for a rehearsal that wrote something live. Since U1209 and #1780
+the refusal can be another process's doing, and its message and detail do not
+carry the failure underneath.
+
+**Measured cost.** Driven at the review: `crate inbox analyzed --rehearse` with
+a phone's deal beside it and the clear made to fail on the copy ended
+`rehearsal-library-moved`, plan again, with the fault in neither the message nor
+the detail. The person rehearses once more and reads it then. Nothing is
+written or lost.
+
+**Closes when:** the refusal for a library that moved names the failure it
+stands in front of. Ledger only: it costs one more rehearsal.
+
+---
+
+## R-2973. A backup acknowledgment another process mints beside a rehearsal, with no answer from a phone, is still said to be the rehearsal's own write
+
+**Found:** at the review of #1780, R-2961, 2026-12-23.
+
+**The mechanism.** `rehearsal_scoped.assert_state_untouched` names the live
+library state a rehearsal changed. The backup acknowledgment is one file of it,
+and other processes write it: the swipe service before a phone's landing
+approval (`swipe/landing.py`, `_approve`), the menu bar app and a session at a
+terminal. #1780 says it moved, and never that the rehearsal wrote it, only
+where the phones' answers store moved too, since the service mints it before it
+applies answers. Alone it keeps the refusal it had, because the witness of a file that
+lets a live write through is not loosened by a card about the answers store.
+
+**Measured cost.** Driven at the review on disposable libraries, through the
+real service and both homes: a phone's `POST /land` over a landing that had
+changed since the phone read it was answered `landing-stale`, and the rehearsal
+beside it ended `internal-error`, "a rehearsal changed the live
+library state (local/backup_ack.json), which rehearsal code must never touch;
+this is a defect, report it". The person is told something false and rehearses
+again; nothing is written or lost. A run of the service's own still under way when the rehearsal ends says
+the same, since it mints first and writes the store last, driven with its timing
+held. A landing approval that goes on to write is said as the live database
+moving instead. How often any of them meets a rehearsal on the Mac is unmeasured.
+
+**Closes when:** an acknowledgment that moved alone is still refused, in words
+that do not claim the rehearsal wrote it. It meets the board bar by (b),
+something false is said.
