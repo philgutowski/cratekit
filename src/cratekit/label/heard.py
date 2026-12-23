@@ -492,9 +492,8 @@ def apply(cfg: config.Config, account, planned: HeardPlan) -> Heard:
     done = Heard(kept=planned.held_back)
     try:
         held: set[str] = set(planned.merging) - set(planned.add)
-        for start in range(0, len(planned.add), folders.CHUNK):
-            chunk = planned.add[start : start + folders.CHUNK]
-            came = adds.add(account, planned.year_id, chunk)
+
+        def keep(came: adds.Added) -> None:
             done.added += len(came.landed)
             done.unconfirmed.extend(came.unconfirmed)
             held.update(came.landed)
@@ -507,6 +506,9 @@ def apply(cfg: config.Config, account, planned: HeardPlan) -> Heard:
                     added=came.landed,
                     refused=came.refused,
                 )
+
+        for start in range(0, len(planned.add), folders.CHUNK):
+            adds.add(account, planned.year_id, planned.add[start : start + folders.CHUNK], keep)
         done.missing = [one for one in planned.merging if one not in held]
         if planned.action == REMOVE:
             if done.missing:

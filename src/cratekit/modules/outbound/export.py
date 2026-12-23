@@ -201,17 +201,23 @@ def apply(cfg: config.Config, account: RemoteAccount, planned: ExportPlan) -> Ex
                 noted[local] = remote
             continue
         lacking[local] = remote
+
+    def keep(came: adds.Added) -> None:
+        # ONE LEDGER WRITE FOR THE BATCH, AFTER THE ANSWER (U270, R-230), and before
+        # a read back that failed is raised (R-2982), so the resume asks for the rest.
+        landed = {local: remote for local, remote in lacking.items() if remote in came.landed}
+        if landed or noted:
+            ledger.record_playlist_tracks(cfg, reserved.key, landed=landed, rows=noted)
+
     came = adds.Added()
     if lacking:
         # ONE REQUEST FOR THE BATCH, through the mirror's add, which opens the
         # playlist afresh; a track is ADDED only when the answer, or for a
         # partial answer the adapter's read back, holds it.
-        came = adds.add(account, remote_id, tuple(dict.fromkeys(lacking.values())))
+        came = adds.add(account, remote_id, tuple(dict.fromkeys(lacking.values())), keep)
+    else:
+        keep(came)
     answered, unknown = set(came.landed), set(came.unconfirmed)
-    landed = {local: remote for local, remote in lacking.items() if remote in answered}
-    # ONE LEDGER WRITE FOR THE BATCH, AFTER THE ANSWER (U270, R-230).
-    if landed or noted:
-        ledger.record_playlist_tracks(cfg, reserved.key, landed=landed, rows=noted)
     added: list[str] = []
     by_outcome: dict[str, list[str]] = {ADDED: added, ALREADY: [], REFUSED: [], UNCONFIRMED: []}
     outcomes: list[tuple[str, str, str]] = []

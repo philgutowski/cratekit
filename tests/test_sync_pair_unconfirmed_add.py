@@ -36,13 +36,16 @@ class Adapted(Real):
 class Sitting:
     """One synced pair of two tracks, a third since put on its rekordbox side."""
 
+    #: The provider its account side is, for another fault's module to replace.
+    make = Answering
+
     def __init__(self, world, monkeypatch) -> None:
         gig = world.folder("GIG READY")
         self.world, self.monkeypatch = world, monkeypatch
         self.rekordbox = world.playlist("Opener", "1", "2", under=gig)
         exited(sync())
         self.account_id = world.titled("GIG READY Opener")
-        self.provider = provider = Answering()
+        self.provider = provider = self.make()
         # ONE LIST, so the catalogue the check reads and the adapter agree.
         provider.members = world.account.playlists[self.account_id]
         monkeypatch.setattr(LivePlaylist, "num_tracks", property(lambda one: provider.declared))
@@ -79,8 +82,8 @@ class Sitting:
         self.provider.old_once_added = None
         self.another_process()
 
-    def pair(self) -> pairs.Pair:
-        return pairs.PairStore(self.world.cfg).get(self.account_id)
+    def pair(self, account_id: str = "") -> pairs.Pair:
+        return pairs.PairStore(self.world.cfg).get(account_id or self.account_id)
 
     def base(self) -> tuple[str, ...]:
         return self.pair().account

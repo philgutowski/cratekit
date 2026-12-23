@@ -2,18 +2,24 @@
 
 ``add_tracks`` answers the asked tracks the playlist holds. One it leaves out was
 refused only when the playlist was read back right after the add; read back from
-before it, whether the track landed is not known. A track recorded as refused is
-never asked for again, so every caller that records one splits its answer here.
+before it, or not read at all, whether the track landed is not known. A track
+recorded as refused is never asked for again, so every caller that records one
+splits its answer here.
+
+A READ BACK THAT FAILS STILL STOPS THE CALLER (R-2982), once the caller has kept what
+the answer named: :func:`add` calls ``keep`` and only then raises, so no caller can
+lose the tracks that landed or go on over the failure.
 
 Layer: modules.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass, replace
 from typing import Any
 
+from cratekit.core import jobs
 from cratekit.core.cause import CratekitError, Scope, refuse
 from cratekit.core.exit_codes import Remedy
 from cratekit.modules.outbound.service import RemoteAccount
@@ -29,20 +35,55 @@ class Added:
     landed: tuple[str, ...] = ()
     #: The provider would not add it: neither its answer nor a right read back holds it.
     refused: tuple[str, ...] = ()
-    #: No answer named it and the read back was served stale, so it may be there.
+    #: No answer named it and the read back was served stale or failed, so it may be there.
     unconfirmed: tuple[str, ...] = ()
 
 
-def add(account: RemoteAccount, playlist_id: str, asked: Sequence[str]) -> Added:
-    """Add ``asked`` to the playlist and say what became of each."""
-    held = {str(one) for one in account.add_tracks(playlist_id, tuple(asked))}
+def add(
+    account: RemoteAccount, playlist_id: str, asked: Sequence[str], keep: Callable[[Added], None]
+) -> Added:
+    """Add ``asked`` to the playlist, have ``keep`` record what became of each, and answer it.
+
+    A read back that fails is raised after ``keep``, as itself but for one sentence
+    saying how many tracks are not known; a park is still a park. An add that itself
+    fails leaves nothing known of any track, so it is raised with nothing kept.
+    """
+    try:
+        held = {str(one) for one in account.add_tracks(playlist_id, tuple(asked))}
+    except Exception as exc:
+        unknown = set(account.unconfirmed(playlist_id))
+        if not unknown:
+            raise
+        came = Added(
+            landed=tuple(one for one in asked if one not in unknown),
+            unconfirmed=tuple(one for one in asked if one in unknown),
+        )
+        keep(came)
+        if not isinstance(exc, CratekitError):
+            raise
+        raise _read_failed(exc, len(came.unconfirmed)) from exc
     left = [one for one in asked if one not in held]
     unknown = set(account.unconfirmed(playlist_id)) if left else set()
-    return Added(
+    came = Added(
         landed=tuple(one for one in asked if one in held),
         refused=tuple(one for one in left if one not in unknown),
         unconfirmed=tuple(one for one in left if one in unknown),
     )
+    keep(came)
+    return came
+
+
+def _read_failed(exc: CratekitError, unknown: int) -> CratekitError:
+    """The read back's own failure, saying too how many tracks of the add are not known."""
+    cause = replace(
+        exc.cause,
+        message=(
+            f"{exc.cause.message}; whether {unknown} more track(s) were added is not known, "
+            f"so they are recorded neither as added nor as refused"
+        ),
+        detail={**dict(exc.cause.detail), UNCONFIRMED: unknown},
+    )
+    return jobs.Parked(cause) if isinstance(exc, jobs.Parked) else CratekitError(cause)
 
 
 def tally(done: Any, name: str, came: Added) -> None:

@@ -217,15 +217,17 @@ class RemoteAccount(Protocol):
         Returns every asked identifier the playlist holds once done. One the
         provider would not add is left out rather than raised: one withdrawn
         track is no reason to add none of a label's year. One left out was
-        refused only when :meth:`unconfirmed` does not name it.
+        refused only when :meth:`unconfirmed` does not name it. Where the read back
+        that would say so fails, its failure is raised, :meth:`unconfirmed` names
+        each track not known, and every other asked track landed (R-2982).
         """
 
     def unconfirmed(self, playlist_id: str) -> tuple[str, ...]:
         """The tracks the last :meth:`add_tracks` there may or may not have landed (R-2941).
 
         Asks the provider nothing. Each was named by no answer, and the playlist
-        read back after the add was served from before it, so none may be called
-        refused. The mirror's agreed list still lacks them (R-2941's residual).
+        read back after the add was served from before it or could not be read
+        (R-2982), so none may be called refused. The mirror's agreed list still lacks them (R-2941's residual).
         """
 
     def folders(self) -> dict[str, str]:
