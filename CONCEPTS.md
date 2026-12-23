@@ -348,8 +348,8 @@ shipped template `taxonomy.template` names is only its starting point and the
 fallback when no copy exists. `taxonomy.origin.toml` records the template
 name and the hash of what setup copied, so doctor tells a copy that fell behind
 (INFO) from one a person edited (OK). `crate taxonomy upgrade` adds the shipped
-buckets and sub classes the copy lacks and raises `schema_version`, gated, with
-a dated backup; an entry it cannot add cleanly is **held** and names the edit.
+buckets and sub classes the copy lacks, and the vocabulary rows shipped after a
+table it holds, and raises `schema_version`, gated, with a dated backup; an entry it cannot add cleanly is **held** and names the edit.
 
 ### Genre Favorites
 The `Favorites` playlist inside each genre folder: the folder's tracks that are
