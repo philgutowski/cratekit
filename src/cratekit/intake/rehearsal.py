@@ -369,6 +369,9 @@ class Witness:
     #: Each file a removal in that log named already, so a pass that adds to its
     #: record while the rehearsal runs names none of them anew (R-2987).
     removed: frozenset[str] = frozenset()
+    #: Each step the journal of verbs that keep no record held already, which says nothing of
+    #: what moved since (R-3013); ``None`` where it could not be read, so no step in it does.
+    noted: frozenset[Any] | None = frozenset()
 
 
 def _listed(folder: Path) -> Listing | None:
@@ -422,13 +425,13 @@ def _logged(cfg: config.Config) -> frozenset[tuple[str, int, int]] | None:
 def witness(cfg: config.Config, folders: Iterable[Path]) -> Witness:
     """The live database's content and each live folder's listing, now.
 
-    THE SESSION LOG IS READ FIRST, so a removal recorded as this reads is one
-    written while the rehearsal ran. It is read only where a folder is watched.
+    THE SESSION LOG AND THE JOURNAL ARE READ FIRST, so what is recorded as this reads
+    is written while the rehearsal ran. They are read only where a folder is watched.
     A folder is listed before the one above it, so a file that leaves between
     the two is one the listings still hold.
     """
     folders = tuple(str(folder) for folder in folders)
-    log = _logged(cfg) if folders else None
+    log, journal = (_logged(cfg), _journal(cfg)) if folders else (None, ())
     database = rb_writer.live_db_path(cfg)
     content = committed_content(database)
     listed: dict[str, Listing | None] = {}
@@ -444,27 +447,28 @@ def witness(cfg: config.Config, folders: Iterable[Path]) -> Witness:
         cfg=cfg,
         log=log,
         removed=_recorded(cfg, log or ()).removed,
+        noted=None if journal is None else frozenset(journal),
     )
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class _Swiped:
-    """What the session records written since a witness say other verbs did to the music files."""
+    """What the records written since a witness say other verbs did to the music files."""
 
     #: Each file a row ``swipe apply`` removed named: its record is written before the file leaves.
     removed: frozenset[str] = frozenset()
-    #: Each file any verb noted as it was rewritten or taken away, what it was to what it
-    #: became, each its size, time and inode, ``None`` for gone (R-2987, R-3000).
+    #: Each file any verb noted as it was rewritten, taken away or brought, what it was to what
+    #: it became, each its size, time and inode, ``None`` for not there (R-2987, R-3000, R-3013).
     steps: Mapping[str, Mapping[Any, Any]] = dataclasses.field(default_factory=dict)
 
-    def led(self, path: str, was: _Entry, now: _Entry | None) -> bool:
+    def led(self, path: str, was: _Entry | None, now: _Entry | None) -> bool:
         """Whether the noted steps lead ``path`` from exactly what it was to exactly what it is.
 
         SO A WRITE NO STEP NOTES BREAKS THE CHAIN, before a verb's or after it,
         and the rehearsal's own is never read as the verb's.
         """
         steps = dict(self.steps.get(locations.norm_for_compare(path), {}))
-        at, to = was[1:4], None if now is None else now[1:4]
+        at, to = (None if one is None else one[1:4] for one in (was, now))
         while at != to:
             if at not in steps:
                 return False
@@ -495,33 +499,45 @@ def _recorded(cfg: config.Config, logged: Iterable[tuple[str, int, int]]) -> _Sw
     return _Swiped(frozenset(removed), steps)
 
 
+def _journal(cfg: config.Config) -> tuple[Any, ...] | None:
+    """Each step the verbs that keep no session record noted, oldest first; ``None`` where unread."""
+    from cratekit.intake import file_steps  # noqa: PLC0415 - it imports this module
+
+    return file_steps.journal(cfg)
+
+
 def _swiped_since(before: Witness) -> _Swiped:
-    """What each session record written since ``before`` says was done to the music files.
+    """What each session record and each step written since ``before`` says was done to the music files.
 
     A rehearsal's own records go to its area, so one in the live log is another
     process's. Nothing where either reading of the log failed: what cannot be
     read vouches for nothing. A FILE ITS REMOVAL HAD NAMED ALREADY is vouched
     for by a step alone, since a pass finishing that removal's files adds to the
-    record and removes no row by it.
+    record and removes no row by it. A STEP THE JOURNAL HELD ALREADY vouches for
+    nothing either: it was taken before the folder was listed.
     """
     now = _logged(before.cfg) if before.log is not None else None
-    if now is None or now == before.log:
-        return _Swiped()
-    found = _recorded(before.cfg, now - before.log)
-    return dataclasses.replace(found, removed=found.removed - before.removed)
+    found = _Swiped() if now is None else _recorded(before.cfg, now - before.log)
+    steps = {path: dict(one) for path, one in found.steps.items()}
+    for step in (_journal(before.cfg) or ()) if before.noted is not None else ():
+        if step not in before.noted:
+            path, was, became = step
+            steps.setdefault(path, {})[was] = became
+    return _Swiped(found.removed - before.removed, steps)
 
 
 def _accounted(
     folder: str, name: str, was: Mapping[str, _Entry], now: Mapping[str, _Entry], swiped: _Swiped
 ) -> bool:
-    """Whether what became of ``name`` in ``folder`` is another verb's: a file it took away or
-    rewrote, or gone, the ``._`` file macOS keeps beside a file listed here that it took away, on
-    a volume with no extended attributes. An entry added is nobody's."""
-    if name not in was:
-        return False
+    """Whether what became of ``name`` in ``folder`` is another verb's: a file it took away,
+    rewrote or brought, or gone, the ``._`` file macOS keeps beside a file listed here that it
+    took away, on a volume with no extended attributes. An entry added is nobody's unless a step
+    leads from nothing to it (R-3013)."""
     path = str(Path(folder, name))
     if name in now:
-        return swiped.led(path, was[name], now[name])
+        return swiped.led(path, was.get(name), now[name])
+    if name not in was:
+        return False
     if locations.norm_for_compare(path) in swiped.removed or swiped.led(path, was[name], None):
         return True
     beside = name.removeprefix("._")
@@ -531,10 +547,11 @@ def _accounted(
 def _only_swiped(
     folder: str, before: Listing | None, after: Listing | None, swiped: _Swiped
 ) -> bool:
-    """Whether other verbs' files are all that moved in ``folder``: some gone, none other, none
-    added, none rewritten but by them. A folder in it is held to being the same one, its time its own."""
+    """Whether other verbs' files are all that moved in ``folder``: some gone or brought, none
+    of them, and none rewritten, but by a verb. A folder in it is held to being the same one, its
+    time its own."""
     was, now = ({one[0]: one for one in rows or ()} for rows in (before, after))
-    return bool(was.keys() - now.keys()) and all(
+    return bool(was.keys() ^ now.keys()) and all(
         (one := was.get(name)) == (new := now.get(name))
         or (one is not None and new is not None and one[4] and new[4] and one[3] == new[3])
         or _accounted(folder, name, was, now, swiped)
@@ -548,9 +565,9 @@ def _by_a_swipe(
 ) -> bool:
     """Whether everything that moved in ``folder`` is another verb's, in it or in a folder in it.
 
-    ANYTHING ELSE, an entry added, or rewritten or gone with no record saying
-    a verb did it, is not, and neither is a folder in it that anything else
-    moved too.
+    ANYTHING ELSE, an entry added, rewritten or gone with nothing saying a verb
+    did it, is not, and neither is a folder in it that anything else moved too. A
+    NEW FOLDER is another verb's where every file in it is one a verb brought.
     """
     if before is None or after is None:
         return False
@@ -559,7 +576,7 @@ def _by_a_swipe(
         path, one, new = str(Path(folder, name)), was.get(name), now.get(name)
         if _accounted(folder, name, was, now, swiped):
             continue
-        if one is None or new is None or one[3] != new[3]:
+        if new is None or not new[4] or (one is not None and one[3] != new[3]):
             return False
         if not _only_swiped(path, was_within.get(path), now_within.get(path), swiped):
             return False
@@ -576,7 +593,7 @@ def assert_untouched(before: Witness, *, kept: Iterable[Path] = ()) -> None:
     again. A live folder that moved is refused as the defect it would be, UNLESS
     what other verbs did meanwhile accounts for every difference in it: that
     folder moved, as the database did. Their session records say so two ways. A
-    file a verb noted as it rewrote it or took it away (R-2987, R-3000) is
+    file a verb noted as it rewrote it, took it away or brought it (R-2987, R-3000, R-3013) is
     followed from what the witness listed to what is there now, whether the
     database moved or not, since a hand mark is written to the file alone and a
     stopped pass's files are finished after their rows left. A file a row a swipe
