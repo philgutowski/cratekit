@@ -1044,3 +1044,51 @@ upgrade is respected: the row is then not added.
 
 **Closes when:** the verb names each source's row for the word, or refuses with
 the row to edit. Ledger only.
+
+---
+
+## R-2951. A job that recorded no name and has already landed is refilled only while the account lists its playlist
+
+**Found:** at round one of the review of #1751, U1205, 2026-12-23.
+
+**The mechanism.** `crate inbox refill --jobs` reads the name of a job that recorded none from the account, as the landing did, though the job's own landing record already names its INBOX playlist.
+
+**Measured cost.** Driven at the review: the playlist gone from the account, the refill is refused `intake-jobs-unusable` and writes nothing. Before U1205 every such job was refused. A job that recorded its name is not touched.
+
+**Closes when:** the refill takes an unnamed job's name from its standing landing record. Ledger only, since only a job that recorded no name meets it, one queued before U1205 or with the warning `intake-playlist-unnamed`.
+
+---
+
+## R-2952. One account playlist taken by hand in two jobs lands as two INBOX playlists of the same tracks
+
+**Found:** at round one of the review of #1751, U1205, 2026-12-23.
+
+**The mechanism.** Two jobs of one account playlist, named together or one after the other, are two claims, so the second is numbered past the first.
+
+**Measured cost.** Driven at the review: both jobs named, the gate shows both playlists and both are written, `Sunset Warmup oct 26` and `Sunset Warmup oct 26 2`, under one account identifier. Nothing is lost, and the person who named both sees both before answering.
+
+**Closes when:** a landing or a split refuses two named jobs of one account playlist, naming both. Ledger only.
+
+---
+
+## R-2953. On an xml bridge intake tree, a job with no recorded name is asked for before the landing says --jobs needs a native tree
+
+**Found:** at round one of the review of #1751, U1205, 2026-12-23.
+
+**The mechanism.** `intake land --jobs` judges its jobs, and so reads a missing name from the account, before it reads the intake tree's medium.
+
+**Measured cost.** Driven at the review on a bridge fixture with the playlist gone: the refusal names the missing playlist and not the bridge, after one listing of the account. Nothing moves either way.
+
+**Closes when:** the medium is judged before the jobs. Ledger only, since `--jobs` never lands on the bridge.
+
+---
+
+## R-2954. inbox refill reads a job's missing name from the account while its database handle is open to read
+
+**Found:** at round one of the review of #1751, U1205, 2026-12-23.
+
+**The mechanism.** The refill reads its jobs inside the plan, on the handle opened to read, where the landing and the split read theirs before any handle opens.
+
+**Measured cost.** Driven at the review with a spy on both calls: a read handle, never one opened to write, since the apply takes the names the plan read. A slow account holds that handle longer.
+
+**Closes when:** the refill reads its names before it opens the database. Ledger only.
