@@ -1,0 +1,102 @@
+name = "r3011"
+pass_kind = "light"
+
+[[rows]]
+id = "R1_order_not_kept"
+description = "_write_account: a first add request that fails keeps no order owed beside it"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+                if one.account_order and not ordering:
+'''
+new = '''
+                if False:
+'''
+
+[[rows]]
+id = "R2_kept_with_no_order_owed"
+description = "_write_account: a first add request that fails records an order where none is owed"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+                if one.account_order and not ordering:
+'''
+new = '''
+                if not ordering:
+'''
+
+[[rows]]
+id = "R3_earlier_record_replaced"
+description = "_write_account: an order an earlier command of the run recorded is recorded over"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+                if one.account_order and not ordering:
+'''
+new = '''
+                if one.account_order:
+'''
+
+[[rows]]
+id = "R4_said_to_have_landed"
+description = "_write_account: the tracks asked for are said to have landed in the order kept"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+                    begin_order(None)
+                raise
+'''
+new = '''
+                    added = tuple(one.account_adds)
+                    begin_order(None)
+                raise
+'''
+
+[[rows]]
+id = "R5_pair_left_pending"
+description = "_write_account: the pair is left pending with a list too, not the order alone"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+                    begin_order(None)
+                raise
+'''
+new = '''
+                    begin_order(None)
+                    done.pending = True
+                raise
+'''
+
+[[rows]]
+id = "R6_failure_swallowed"
+description = "_write_account: the first request's own failure is not raised once the order is kept"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+                    begin_order(None)
+                raise
+'''
+new = '''
+                    begin_order(None)
+                    return None
+                raise
+'''
+
+[[rows]]
+id = "R7_listing_a_track_short"
+description = "_write_account: a continue agrees with the check's listing without what it just added"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+            pair_merge.appended(account_listed, removed, added)
+'''
+new = '''
+            tuple(account_listed)
+'''

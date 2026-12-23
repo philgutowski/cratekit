@@ -7,6 +7,8 @@ import pytest
 from cratekit.core import provider_gate
 from cratekit.modules.outbound import account as account_module
 from cratekit.modules.outbound import tidal_account
+from cratekit.sync import held_plan, pair_stopped
+from cratekit.sync.pair_model import STEP_ORDERING
 from tests import outbound_fakes
 from tests._sync_builders import exited, failed
 from tests.cli_drive import drive
@@ -186,7 +188,7 @@ def test_a_first_request_that_fails_keeps_nothing_and_stops_as_it_was(dropped, f
     dropped.provider.fails(fault, lands=False, **{kind: 1})
     dropped.stops(fault)
     assert dropped.provider.members == ["t1", "t2"]
-    assert dropped.pair().left is None
+    assert dropped.pair().left is None and _kept_orders() == []
     dropped.right()
     exited(sync())
     assert dropped.held == [one[1:] for one in dropped.provider.members]
@@ -284,3 +286,126 @@ def test_a_first_removal_that_landed_and_raised_takes_nothing_right_off_from_the
     dropped.right()
     exited(sync())
     assert dropped.provider.members == ["t2", "t3"] == list(dropped.base()) and dropped.held == ["2", "3"]
+
+
+def _kept_orders() -> list[dict]:
+    """The order each stopped pair's steps record as begun, as a later plan reads them."""
+    records, problems = held_plan.carried()
+    assert not problems
+    return [steps[STEP_ORDERING] for one in records for steps in one.done.values() if STEP_ORDERING in steps]
+
+
+def _owes(dropped, fault, lands: bool, *order: str, add: tuple[str, ...] = ("3",)) -> str:
+    """The sync whose only add request fails with ``order`` owed beside it, its run."""
+    dropped.add(*add)
+    _reordered(dropped.world, dropped.rekordbox, *order)
+    dropped.provider.fails(fault, lands=lands, add=1)
+    run_id = dropped.stops(fault)
+    assert dropped.provider.members == ["t1", "t2", *(f"t{one}" for one in add if lands)]
+    assert dropped.provider.moves == [] and dropped.held == list(order)
+    return run_id
+
+
+def _settled_as(dropped, *order: str) -> None:
+    """Both sides and the record hold ``order``, each track once, and a further sync keeps it."""
+    wanted = [f"t{one}" for one in order]
+    for _ in range(2):
+        assert dropped.held == list(order)
+        assert dropped.provider.members == wanted == list(dropped.base())
+        exited(sync())
+    assert _kept_orders() == []
+
+
+@FAULTS
+@LANDS
+@WAYS
+@pytest.mark.parametrize("order", (("1", "3", "2"), ("3", "2", "1")), ids=("one-move", "all-move"))
+def test_an_order_owed_beside_the_only_add_is_sent_by_the_next_command(dropped, fault, lands, way, order):
+    """R-3011: the add that landed read as a person's, placed last, and rekordbox was put back to 1, 2, 3."""
+    run_id = _owes(dropped, fault, lands, *order)
+    dropped.right()
+    exited(dropped.again(way, run_id))
+    _settled_as(dropped, *order)
+
+
+@FAULTS
+@LANDS
+def test_only_the_order_is_kept_and_nothing_is_said_to_have_landed(dropped, fault, lands):
+    _owes(dropped, fault, lands, "1", "3", "2")
+    (step,) = _kept_orders()
+    assert step[pair_stopped.START] == ["t1", "t2"] and step[pair_stopped.TARGET] == ["t1", "t3", "t2"]
+    assert pair_stopped.LEFT not in step
+    held = dropped.pair()
+    assert held.left is None and not held.left_at and "t3" not in held.links
+
+
+@LANDS
+@WAYS
+def test_the_only_add_failing_twice_keeps_the_order_still(dropped, lands, way):
+    run_id = _owes(dropped, lost, False, "1", "3", "2")
+    dropped.right()
+    dropped.provider.fails(lost, lands=lands, add=1)
+    failed(dropped.again(way, run_id))
+    assert dropped.provider.moves == [] and dropped.held == ["1", "3", "2"]
+    dropped.right()
+    exited(sync())
+    _settled_as(dropped, "1", "3", "2")
+
+
+@LANDS
+def test_a_later_order_made_in_rekordbox_is_the_one_sent(dropped, lands):
+    _owes(dropped, lost, lands, "1", "3", "2")
+    _reordered(dropped.world, dropped.rekordbox, "2", "3", "1")
+    dropped.right()
+    exited(sync())
+    _settled_as(dropped, "2", "3", "1")
+
+
+@LANDS
+def test_a_track_taken_off_in_rekordbox_since_is_off_on_both(dropped, lands):
+    _owes(dropped, lost, lands, "1", "3", "2")
+    dropped.world.rekordbox_remove(dropped.rekordbox, "1")
+    dropped.right()
+    exited(sync())
+    _settled_as(dropped, "3", "2")
+
+
+@LANDS
+def test_an_order_made_on_the_account_since_leads(dropped, lands):
+    """No move was sent, so another order there is a person's, never the stopped write's."""
+    _owes(dropped, lost, lands, "1", "3", "2")
+    dropped.provider.members[:] = ["t2", "t1", *(["t3"] if lands else [])]
+    dropped.right()
+    exited(sync())
+    exited(sync())
+    assert dropped.provider.members.index("t2") < dropped.provider.members.index("t1")
+    assert sorted(dropped.provider.members) == ["t1", "t2", "t3"]
+    assert [f"t{one}" for one in dropped.held] == dropped.provider.members == list(dropped.base())
+
+
+def test_an_account_reordered_before_a_continue_is_not_written_over(dropped):
+    run_id = _owes(dropped, lost, False, "1", "3", "2")
+    dropped.provider.members[:] = ["t2", "t1"]
+    dropped.right()
+    failed(dropped.again("continued", run_id))
+    assert dropped.provider.members == ["t2", "t1"] and dropped.provider.moves == []
+
+
+@LANDS
+def test_what_an_earlier_command_knew_to_have_landed_is_not_forgotten(dropped, monkeypatch, lands):
+    """4 landed and 3 is not known; the continue's first request fails, and 4 is then a person's to take off."""
+    monkeypatch.setattr(tidal_account, "ADD_CHUNK", 1)
+    dropped.add("3", "4")
+    _reordered(dropped.world, dropped.rekordbox, "4", "3", "2", "1")
+    dropped.provider.fails(lost, lands=False, add=2)
+    run_id = dropped.stops(lost)
+    dropped.right()
+    dropped.provider.fails(lost, lands=lands, add=1)
+    failed(dropped.again("continued", run_id))
+    (step,) = _kept_orders()
+    assert step[pair_stopped.START] == ["t1", "t2", "t4"]
+    dropped.provider.members.remove("t4")
+    dropped.right()
+    exited(sync())
+    exited(sync())
+    _settled_as(dropped, "3", "2", "1")
