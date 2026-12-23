@@ -839,7 +839,8 @@ def start_is_stale(
 
     ONE REQUEST, so the caller asks only of a listing it has a reason to doubt. A
     swap of the first track alone is not seen, since every later offset agrees with
-    it, nor is a read stale from offset 1 as well. A yes or no, never the tracks,
+    it (R-2964, which ``sync pair`` holds by its record), nor is a read stale from
+    offset 1 as well. A yes or no, never the tracks,
     as :func:`read_is_stale`.
     """
     size = PAGE_SIZES["playlist_tracks"]

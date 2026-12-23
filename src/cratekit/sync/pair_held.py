@@ -37,12 +37,17 @@ what the record says it left (:class:`Left`) is asked about once more, and a hel
 read from before it is not taken. The record is why this costs so little: every
 pair of a run that writes is recorded again, and nearly all of them read as left.
 
+WHERE ONLY THE FIRST TRACK DIFFERS, ASKING ONCE MORE SAYS NOTHING (R-2964): every
+later offset serves the tracks the old list and the new one share. So for the same
+:data:`LATELY` that pair is left out (:func:`opening_alone`), an old read and a
+person's own swap of that one track alike, since nothing here tells them apart.
+
 Layer: modules.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
@@ -94,6 +99,11 @@ class Left:
             return None
         return next((at for at, one in enumerate(ids) if one not in there), 0)
 
+    def opening_alone(self, ids: Sequence[str]) -> bool:
+        """Whether a listing of ``ids`` is the playlist as that write left it but for its first track (R-2964)."""
+        members = self.account if self.write is None else self.write.start
+        return opening_alone(ids, self.doubt, members)
+
 
 def first_difference(ids: Sequence[str], expected: Sequence[str]) -> int | None:
     """The first place two lists differ, one ending counted, or None when they are the same."""
@@ -101,6 +111,24 @@ def first_difference(ids: Sequence[str], expected: Sequence[str]) -> int | None:
         return None
     pairs = enumerate(zip(ids, expected, strict=False))
     return next((at for at, (one, other) in pairs if one != other), min(len(ids), len(expected)))
+
+
+def opening_alone(
+    ids: Sequence[str], doubt: Callable[[Sequence[str]], int | None], members: Sequence[str]
+) -> bool:
+    """Whether ``doubt`` would take ``ids`` with one of ``members`` in place of its first track (R-2964).
+
+    A list it takes as it is, or takes without its first track, is not one: a new
+    track put at the front leaves every other a place later, which a read from the
+    second track tells from an old list.
+    """
+    rest = list(ids[1:])
+    if not ids or doubt(ids) is None or (rest and doubt(rest) is None):
+        return False
+    # The one left out is the opening track, or the first where it is listed twice.
+    there = set(rest)
+    absent = [one for one in members if one not in there]
+    return any(doubt([one, *rest]) is None for one in (absent or members[:1]))
 
 
 def lately(at: datetime | None, now: datetime | None = None) -> bool:
@@ -213,7 +241,7 @@ class PairReads:
         if left is not None and left.doubt(found.order) is not None:
             # THE FIELD'S OWN MOMENT: another verb's read renews the entry's (U1115).
             read_at = pair_read.moment(self.store.held(account_id, shown, PAIR_KEY).get(READ_AT))
-            if read_at is None or read_at < left.at:
+            if read_at is None or read_at < left.at or left.opening_alone(found.order):
                 return None
         self.taken[account_id] = None
         return found
@@ -334,5 +362,5 @@ def read(reader: Any, target: Any, held: Any) -> intake_cli.Readable:
 
 __all__ = [
     "FROM_HELD", "LATELY", "Left", "PAIR_KEY", "PAIR_READER", "PairReads", "UNKEPT", "UNREAD", "fresh_needed",
-    "lately", "left_by", "let_go", "read", "readable_of", "stored",
+    "lately", "left_by", "let_go", "opening_alone", "read", "readable_of", "stored",
 ]

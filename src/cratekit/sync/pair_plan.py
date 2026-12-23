@@ -12,7 +12,7 @@ from cratekit.acquire import match
 from cratekit.cli.output import timestamp
 from cratekit.core import config
 from cratekit.core.cause import refuse
-from cratekit.sync import pair_merge, pair_model, pair_read, pair_stopped
+from cratekit.sync import pair_held, pair_merge, pair_model, pair_read, pair_stopped
 from cratekit.sync.pair_model import (
     _ORIGIN,
     KEPT_BEFORE,
@@ -28,6 +28,7 @@ from cratekit.sync.pair_model import (
     Relinked,
     Target,
     _lagging,
+    _opening_unsure,
     _scope_account,
     _scope_rekordbox,
     _scope_sift,
@@ -91,6 +92,10 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             raise _lagging(target.account_id, name)
         if listing.window == provider_listing.WINDOW_STALE:
             raise _served_stale(target, name, listing.short, len(listing.order))
+        left = pair_held.left_by(reader, target, held)
+        if left is not None and left.opening_alone(listing.order):
+            # R-2964. An old list or a person's own swap, and nothing here says which.
+            raise _opening_unsure(target, name)
         tracks, short, dates, unread, listed_order = (
             listing.tracks,
             listing.short,
