@@ -2979,7 +2979,9 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   rekordbox, or a landing's record, and else by the music files, as the job's
   own check reads them (U1206): a landing leaves a row's ISRC empty in
   rekordbox and only its file carries it. A track two rows carry is named and
-  neither is chosen. With `--job`, a track the job reads as owned that no row
+  neither is chosen. With `--job`, a track the account has retitled since is
+  still found by the words the job read, unless the account now names another
+  version or another ISRC. A track the job reads as owned that no row
   is found for (its row removed from rekordbox, say) refuses, naming it, and
   plans nothing. A twin that would hold no track is left, named with its
   first missing tracks and why, and never reaches the gate. Looking in the files needs the library

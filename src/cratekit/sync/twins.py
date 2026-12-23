@@ -485,18 +485,13 @@ class Library:
     ) -> tuple[tuple[str, ...], str]:
         """The rows of one listed track by every way there is, and why the files answer none.
 
-        ``asked`` is the track as the job that owns it froze it, read when the
-        listing's own words find nothing, since the account may spell it
-        another way than it did when the job's check read it.
+        ``asked`` is the track as the job that owns it froze it
+        (:meth:`track_rows.TrackRows.find`).
         """
         found = self.find(account_id, remote_id, str(said.get("isrc") or ""))
         if found or self.files is None:
             return found, ""
-        rows, why = self.files.find(said, untitled=untitled)
-        if rows or not asked:
-            return rows, why
-        rows, also = self.files.find(asked)
-        return rows, "" if rows else why or also
+        return self.files.find(said, untitled=untitled, asked=asked)
 
     def close(self) -> None:
         if self.files is not None:
@@ -838,10 +833,13 @@ def plan_backfill(
     return Backfill(twins=twins, paired=len(listed) - len(wanted))
 
 
-def _empty(misses: Sequence[Miss]) -> str:
-    """Why a twin of no track is left: the account lists none, or its first misses with their reasons."""
+def _empty(misses: Sequence[Miss], *, short: bool) -> str:
+    """Why a twin of no track is left: its first misses with their reasons, or none
+    listed, a listing the account served short never read as an empty playlist."""
     if not misses:
-        return f"{EMPTY}, since the account lists none on the playlist"
+        return f"{EMPTY}, since the account " + (
+            "withheld the playlist's tracks this time" if short else "lists none on the playlist"
+        )
     named = "; ".join(one.said() for one in misses[:EMPTY_NAMED])
     more = len(misses) - EMPTY_NAMED
     return f"{EMPTY}: {named}" + (f"; and {more} more" if more > 0 else "")
@@ -919,7 +917,7 @@ def _planned_twins(
         if rows:
             folder, why, home_why = settle(name, home, home_why, the_year, taken)
         else:
-            folder, why = home or the_year(), _empty(misses)
+            folder, why = home or the_year(), _empty(misses, short=listing.short is not None)
         twins.append(
             Twin(
                 account_id=account_id,

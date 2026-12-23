@@ -81,10 +81,12 @@ def _row(world: World, content_id: str, path: Path) -> None:
 def _hand_job(world: World, monkeypatch, states: dict[str, str], tracks=None, run=None):
     """A job over Instrumental Tracks whose tracks are spelled as the account lists them."""
     world.playlist("acc-inst", INSTRUMENTAL, tracks or list(states), folder="")
+    # AS THE JOB FROZE THEM, whatever the account says afterwards.
+    codes = dict(world.codes)
     monkeypatch.setattr(
         owned, "_wanted",
         lambda ref: match.Wanted(
-            artist=f"Artist {ref}", title=f"Title {ref}", ref=ref, isrc=world.codes.get(ref),
+            artist=f"Artist {ref}", title=f"Title {ref}", ref=ref, isrc=codes.get(ref),
             origin=match.TIDAL,
         ),
     )
@@ -152,7 +154,8 @@ def test_a_row_two_file_names_end_in_is_one_row_not_two(world, cfg):
     longer, shorter = _music(cfg) / "Blue Dawn.flac", _music(cfg) / "Dawn.flac"
     _row(world, "43", longer)
     with world.opened() as handle:
-        assert native_plan.every_row_on(handle, cfg, [shorter, longer]) == ("43",)
+        # Read twice it would be two rows on one path, which this reader leaves out.
+        assert native_plan.single_rows_for(handle, cfg, [shorter, longer]) == {str(longer): "43"}
 
 
 @pytest.mark.parametrize("state", ["owned", "missing"])
@@ -164,6 +167,33 @@ def test_a_track_the_account_retitled_since_is_found_by_the_words_the_job_read(
     world.names["t1"] = "Another Name Entirely"
     exited(_by_twin_job(job.job_id))
     assert world.held(world.twin(INSTRUMENTAL, _year())) == ["3", "1"]
+
+
+@pytest.mark.parametrize(
+    "title, code",
+    [("Title t1 (Someone Remix)", isrc("1")), ("Title t1 (Live)", ""),
+     ("Another Name Entirely", "USZZZ2600077")],
+    ids=["remix", "live", "another-recording"],
+)
+def test_another_version_the_account_lists_now_is_never_the_row_the_job_read(
+    world, monkeypatch, title, code
+):
+    _native(world, "1", code=False)
+    job = _hand_job(world, monkeypatch, {"t3": "owned", "t1": "owned"})
+    world.names["t1"], world.codes["t1"] = title, code
+    refused = exited(_by_twin_job(job.job_id), ExitCode.PRECONDITION)
+    assert refused["cause"]["detail"]["unplaced"] == ["t1"]
+    assert world.folder(_year()) == []
+
+
+def test_two_jobs_of_one_playlist_each_give_the_words_they_read(world, monkeypatch):
+    _native(world, "1", "2")
+    first = _hand_job(world, monkeypatch, {"t3": "owned", "t1": "owned"}, tracks=["t3", "t1", "t2"])
+    second = owned._job(
+        world.cfg, "acc-inst", {"t3": "owned", "t2": "owned"}, monkeypatch, run=None)
+    world.names["t1"], world.names["t2"] = "Another Name Entirely", "Some Other Words"
+    exited(_by_twin_job(first.job_id, second.job_id))
+    assert world.held(world.twin(INSTRUMENTAL, _year())) == ["3", "1", "2"]
 
 
 def test_a_version_a_person_accepted_is_the_row_on_its_file(world, cfg, monkeypatch):
@@ -253,6 +283,24 @@ def test_a_run_left_waiting_that_now_refuses_offers_no_twin(world, monkeypatch):
     assert twins_cli.APPROVE_GATE not in gates.load(run).offers
 
 
+def test_a_run_waiting_while_the_volume_is_away_keeps_its_offer(world, cfg, monkeypatch):
+    """The volume comes back; a job that lost a row does not, so only that one is withdrawn."""
+    _native(world, "1")
+    job = _hand_job(
+        world, monkeypatch, {"t3": "owned", "t1": "owned"}, run=owned.PASS_RUN)
+    argv = ["sync", "twins", "--job", job.job_id]
+    run = exited(drive(argv), ExitCode.DECISION_REQUIRED)["run_id"]
+    _music(cfg).rename(_music(cfg).with_name("Away"))
+    exited(drive(["--run", run, *argv]), ExitCode.LIBRARY_UNAVAILABLE)
+    assert gates.waiting(gates.load(run)) is not None
+
+
+def test_a_fresh_run_refused_keeps_no_record(world, monkeypatch):
+    job = _hand_job(world, monkeypatch, {"t3": "owned", "t20": "owned"})
+    refused = exited(_by_twin_job(job.job_id), ExitCode.PRECONDITION)
+    assert not gates.run_path(refused["run_id"]).exists()
+
+
 def _two_jobs(world, monkeypatch, second: list[str]):
     """Two jobs, each over a playlist of its own: t3 and t20 owned, then ``second`` owned."""
     first = _hand_job(world, monkeypatch, {"t3": "owned", "t20": "owned"}, tracks=["t3"])
@@ -324,6 +372,14 @@ def test_an_empty_twin_says_the_account_lists_nothing_or_its_first_misses(world)
     assert "Title t22" in said and "Title t23" not in said and "; and 2 more" in said
 
 
+def test_an_empty_twin_of_a_withheld_listing_is_not_called_an_empty_playlist(world):
+    world.playlist("acc-a", "DOWNLOADED Bare", [])
+    world.short.add("acc-a")
+    (said,) = _warned(exited(drive(VERB)), twins_cli.LEFT)
+    assert "the account withheld the playlist's tracks this time" in said
+    assert "lists none" not in said
+
+
 def test_the_backfill_leaves_a_playlist_of_no_owned_track_and_makes_the_other(world, cfg):
     # OF ONE NAME: the one left takes no name from the one made after it.
     world.playlist("acc-a", PHIL_NAME, ["t20", "t21"])
@@ -346,7 +402,7 @@ def test_the_backfill_finds_native_rows_the_database_alone_finds_none_of(world, 
     world.playlist(PHIL, PHIL_NAME, ["t3", "t1", "t20", "t2"])
     world.playlist("acc-b", "DOWNLOADED Phil 10-7-26", ["t4", "t5", "t6", "t7", "t8"])
     with monkeypatch.context() as before:
-        before.setattr(track_rows.TrackRows, "find", lambda self, said, untitled=False: ((), ""))
+        before.setattr(track_rows.TrackRows, "find", lambda self, said, **_: ((), ""))
         code, envelope = drive(VERB)
         assert code == int(ExitCode.OK) and envelope["data"]["totals"]["twins"] == 0
         assert envelope["data"]["totals"]["left"] == 2

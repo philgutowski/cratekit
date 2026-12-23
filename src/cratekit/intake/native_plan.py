@@ -875,10 +875,11 @@ def candidate_rows(db: Any, names: Iterable[str]) -> list[trees.ContentRow]:
     """
     from pyrekordbox.db6 import tables
 
-    spelled = {
+    # IN A FIXED ORDER, so a caller that takes the first of two rows takes one row every run.
+    spelled = dict.fromkeys(
         form for name in names
         for form in (name, unicodedata.normalize("NFC", name), unicodedata.normalize("NFD", name))
-    }
+    )
     found: dict[str, trees.ContentRow] = {}
     for name in spelled:
         query = db.session.query(tables.DjmdContent).filter(
