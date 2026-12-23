@@ -3396,9 +3396,11 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   then serves the list from before that write, that new sync leaves the pair out
   rather than write it again. Where the playlist cannot be read back at all, the connection
   lost or the call ceiling met, the pair keeps the same and the whole run stops
-  there, saying what failed and how many tracks are not known. Continuing that run
-  does not check for a list from before its own write, so a few minutes later is
-  safer than at once.
+  there, saying what failed and how many tracks are not known. It is the same where
+  one request of a write fails after an earlier one landed, a removal or part of a
+  long add: the pair keeps what landed (R-2996). Continuing that run takes nothing
+  off that it already took off, but it does not check for a list from before its own
+  write, so a few minutes later is safer than at once.
 - Tidal can also keep declaring an old, lower track count for an hour or more
   after a sync takes tracks off a playlist and puts others on. `sync pair`
   asks for the count again on up to four readings. If it stays low, the order

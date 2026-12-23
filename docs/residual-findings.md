@@ -2006,6 +2006,8 @@ can leave both sides.
 
 ## R-2996. An account write whose add request fails after a removal or an earlier request landed keeps nothing of it, so a sync pair can take a right track off both sides
 
+**Closed 2026-12-23, #1812.** What a write of several requests landed before one raised, a removal, part of a removal or part of an add, is left on the pair with the rest not known and no snapshot, and the request's own failure is raised; a run records what it took off, so its continue never asks for it again (`docs/restart/r2996.md`). A removal whose own first request landed and raised is the residual that unit filed.
+
 **Found:** at the build of R-2982, #1802, 2026-12-23, and widened by its review.
 
 **The mechanism.** `_write_account` keeps what a write left only when some track of the add
