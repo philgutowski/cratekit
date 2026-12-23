@@ -204,6 +204,9 @@ class Moved:
     #: U1144. The account listing read now holds other tracks than the plan
     #: read, so the read the plan was made from no longer stands.
     listed: bool = False
+    #: R-2926. The provider served it out of step, so nothing says it moved and
+    #: the run goes on once it is served as it stands.
+    lags: bool = False
 
     def shown(self) -> dict[str, str]:
         return {
@@ -230,7 +233,8 @@ class Moved:
 
 
 def check(
-    cfg: config.Config, planned: Plan, steps: Any = None, *, store, unread: str = ""
+    cfg: config.Config, planned: Plan, steps: Any = None, *, store, unread: str = "",
+    continues: str = "",
 ) -> dict[str, tuple[str, ...]]:
     """Refuse a write whose lists moved since the plan the gates showed, before anything is written.
 
@@ -241,7 +245,8 @@ def check(
     applied, since each side's writes were merged from both. It never matches
     a track. Anything moved refuses ``decision-stale`` naming every list,
     and the held read of each account playlist read other than the plan read
-    it is let go (U1144), so the next plan is made from the account.
+    it is let go (U1144), so the next plan is made from the account. ``continues``
+    is the command that continues this run, named when only the provider is waited on.
 
     Answers each account listing as read, every unread track in its place
     (R-1264), so a pair with nothing to write there keeps it as its snapshot.
@@ -315,6 +320,21 @@ def check(
                         one.name,
                         "reads one way through its pages and another through the "
                         "provider's unpaged read, so it may lag a recent change",
+                        lags=True,
+                    )
+                )
+                continue
+            if listing.window == provider_listing.WINDOW_STALE:
+                # R-2926. Served from before a recent change, so never read as withheld.
+                moved.append(
+                    Moved(
+                        ACCOUNT_SIDE,
+                        account_id,
+                        one.name,
+                        f"was served stale: it declares {listing.short.declared} track(s) and "
+                        f"served {listing.short.listed}, and a read from further on does "
+                        f"not agree with them, so they are from before a recent change",
+                        lags=True,
                     )
                 )
                 continue
@@ -635,7 +655,7 @@ def check(
     finally:
         rb_writer.close_db(db)
     if moved:
-        raise _stale(cfg, moved, begun=begun, unread=unread)
+        raise _stale(cfg, moved, begun=begun, unread=unread, continues=continues)
     return listed
 
 
@@ -653,26 +673,42 @@ def refused_stale(exc: CratekitError) -> bool:
 
 
 
-def _stale(cfg: config.Config, moved: Sequence[Moved], *, begun: bool, unread: str) -> CratekitError:
+def _stale(
+    cfg: config.Config, moved: Sequence[Moved], *, begun: bool, unread: str, continues: str = ""
+) -> CratekitError:
     """The ``decision-stale`` refusal naming every moved list, their held reads let go (U1144).
 
     A LIST PROVED MOVED ON THE ACCOUNT loses its held read, so the next plan
     reads it from the account and digests to what the account holds now.
     When the store cannot be written that is said, and the remedy names the
     file to delete, since a plan made from the old read would refuse again.
+
+    LISTS THE PROVIDER SERVED OUT OF STEP ARE NOT KNOWN TO HAVE MOVED (R-2926), so
+    when nothing else refused, the remedy is a wait and a continue, which refuses
+    by the list's name and asks for a new run if one did. A new run now would
+    leave behind what this one recorded its own writes left, which an order over
+    a stale count needs (U1201).
     """
     from cratekit.sync import pair_held, removed_kept
 
     gone = list(dict.fromkeys(one.playlist_id for one in moved if one.listed and one.playlist_id))
     refused = pair_held.let_go(cfg, gone)
+    waits = all(one.lags for one in moved)
     message = (
-        f"{len(moved)} list(s) moved since the plan the gates showed, so nothing "
+        f"{len(moved)} list(s) "
+        + ("were not served as they stand now" if waits else "moved since the plan the gates showed")
+        + ", so nothing "
         f"{'more ' if begun else ''}was written: "
         + "; ".join(one.said() for one in moved)
         # U210. Unreadable steps are why every list was read as the plan read it.
         + (f"; {unread}, so every list was read as the plan read it" if unread else "")
     )
-    steps = [AGAIN]
+    steps = [
+        f"wait a few minutes for the provider to serve them as they stand, then continue "
+        f"the run{f': {continues}' if continues else ''}"
+        if waits
+        else AGAIN
+    ]
     if gone and refused:
         store = config.state_path(removed_kept.STATE_KEY, cfg)
         message += (

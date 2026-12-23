@@ -672,7 +672,9 @@ class TidalAccount(Reads):
         self._sleep(seconds)
         note["waited"] += seconds
 
-    def _reading(self, playlist_id: str, playlist: Any) -> tuple[list[str], Any, Any, str]:
+    def _reading(
+        self, playlist_id: str, playlist: Any, pages_read: list[tuple[int, int]] | None = None
+    ) -> tuple[list[str], Any, Any, str]:
         """One reading of an opened playlist: tracks by position, declared tracks and videos, and its window.
 
         TWO READS, THE WINDOW AND THEN THE UNPAGED ONE (U226): Sitting 84
@@ -681,14 +683,17 @@ class TidalAccount(Reads):
         the unpaged tracks when that read is the whole playlist, else the
         window's, agreeing or marked ``WINDOW_LAGS``. The unpaged read is LAST,
         so the version tag the client keeps is its own (R-1360). Each caller
-        judges the reading by its own rule.
+        judges the reading by its own rule. ``pages_read`` gains the window's pages.
         """
-        paged = [listing.row_id(track) for track in self._listed(playlist_id, playlist)]
+        pages = pages_read if pages_read is not None else []
+        paged = [listing.row_id(track) for track in self._listed(playlist_id, playlist, pages)]
         unpaged = [
             listing.row_id(track)
             for track in self._read(
                 f"read the playlist {playlist_id}",
-                lambda: listing.playlist_tracks_unpaged(playlist, beside=len(paged)),
+                lambda: listing.playlist_tracks_unpaged(
+                    playlist, beside=len(paged), pages_read=pages
+                ),
             )
         ]
         declared = getattr(playlist, "num_tracks", None)
@@ -707,16 +712,31 @@ class TidalAccount(Reads):
         removes by ITEM position, videos included, so any video, or no video
         count, refuses too. A window that lags (U226) refuses first. A read from
         the start can also be stale and short of a right count, both reads alike
-        (measured 2026-12-22); it refuses here the same way.
+        (measured 2026-12-22); it refuses here the same way, as ``read-stale`` and
+        never with the advice to take tracks off (R-2926).
 
         A READ LONGER THAN THE COUNT IS THE OTHER CASE (U1201): nothing hidden
         makes one, so the count is stale, and it is answered beside the tracks,
         None otherwise. The caller refuses it or proves the reading;
         nothing is remembered of it here.
         """
-        members, declared, videos, window = self._reading(playlist_id, playlist)
+        pages: list[tuple[int, int]] = []
+        members, declared, videos, window = self._reading(playlist_id, playlist, pages)
         if window == listing.WINDOW_LAGS:
             raise _window_lags(str(playlist_id), "nothing was sent on that reading")
+        if self._read(
+            f"read the playlist {playlist_id} past where its listing ended",
+            lambda: listing.read_is_stale(playlist, members, pages),
+        ):
+            raise _refused(
+                f"the playlist {playlist_id} declares {declared} track(s) and served "
+                f"{len(members)}, and a read from further on does not agree with them, "
+                f"so what it served is from before a recent change and which "
+                f"position holds which track is not known; nothing was sent on that reading",
+                "wait a few minutes for the provider to serve the playlist as it stands, "
+                "then run it again",
+                Scope.SOURCE, playlist_id=str(playlist_id), problem="read-stale",
+            )
         if not _count(declared) or declared > len(members) or not _count(videos) or videos != 0:
             raise _refused(
                 f"the playlist {playlist_id} declares {declared!r} track(s) and "
@@ -834,7 +854,7 @@ class TidalAccount(Reads):
                         identifier, kept, readings=note["readings"], waited=note["waited"]
                     )
                     continue
-                if known is None or problem != "positions-unknown":
+                if known is None or problem not in ("positions-unknown", "read-stale"):
                     raise
                 last = exc
                 continue

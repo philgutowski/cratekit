@@ -3171,7 +3171,9 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   Tidal playlist it found moved is let go (U1144), so `crate sync pair` run
   again as a new run, without `--run`, reads those from Tidal and shows a plan
   the write accepts when nothing else moves; a continue of the refused run
-  refuses again. A write stopped by the call
+  refuses again. When the lists were only served stale or lagging, nothing says
+  they moved: the refusal then names the `crate --run RUN sync pair` to run a
+  few minutes later, which asks for a new run if one did move. A write stopped by the call
   ceiling names the `crate --calls N --run RUN sync pair` that finishes it, with
   `--calls-per-hour` beside it when N is above the hour's budget.
 - The gate's screen names, under `calls to continue`, the `--calls` (and
@@ -3286,10 +3288,18 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   saying the track count is stale, and the `crate --run RUN sync pair` it
   names tries the order again a few minutes later without repeating what
   already landed. Nothing is ever taken off a playlist while its count is
-  stale. The reverse happens too: the count is right and Tidal serves only the
-  tracks from before the additions. `sync pair` then says the missing ones are
-  withheld and removes or reorders nothing. If the number withheld is about
-  what a recent sync added, answer `skip` and run it again later.
+  stale.
+- The reverse happens too: the count is right and Tidal serves only the tracks
+  from before a recent change. When a playlist lists short of its count,
+  `sync pair` asks Tidal again from where the listing ended. Tracks it had not
+  listed mean the read is stale: that pair is left out with nothing written or
+  recorded, every other pair still syncs, and the message names the command
+  that tries it again a few minutes later (`crate sync pair PLAYLIST_ID` for a
+  pair already kept). An order still owed stays owed until then. If the read
+  turns stale after the plan, the write stops with nothing more written. Nothing new served there means Tidal
+  withholds the missing tracks, which `sync pair` says, removing and reordering
+  nothing on that playlist. One new track put at the very front can still read
+  as withheld: if you just added it, answer `skip` and run it again later.
 
 ### Publish a playlist
 
