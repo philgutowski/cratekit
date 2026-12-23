@@ -838,6 +838,8 @@ only: nothing is lost, and no read known today tells the two apart.
 
 ## R-2941. An account add whose answer was lost and whose read back is served stale records the pair as synced without the added track
 
+**Closed 2026-12-23, #1794.** What the add's answers named stands beside the read back, and a read back from before the add leaves the other tracks unconfirmed, recorded neither as added nor as refused; the pair stays pending with no snapshot (`TidalAccount.unconfirmed`, `docs/restart/r2941.md`).
+
 **Found:** while building R-2926, #1749, 2026-12-22.
 
 **The mechanism.** `add_tracks` reads the playlist again when the provider's

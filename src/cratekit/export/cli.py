@@ -24,7 +24,7 @@ from cratekit.cli.output import Envelope, digest_of
 from cratekit.core import config, jobs
 from cratekit.core.cause import CratekitError, Outcome, refuse
 from cratekit.core.exit_codes import Remedy
-from cratekit.modules.outbound import account, artifacts, kinds, ledger, shell, source
+from cratekit.modules.outbound import account, adds, artifacts, kinds, ledger, shell, source
 from cratekit.modules.outbound import export as outbound_export
 
 #: The payload keys both outbound verbs freeze, spelled once in the shell,
@@ -484,11 +484,17 @@ def run_export_items(
         mine = [row for row in report.outcomes if row[0] in rows]
         said = {
             kind: [remote_track for _local, remote_track, how in mine if how == kind]
-            for kind in (outbound_export.REFUSED, outbound_export.ADDED, outbound_export.ALREADY)
+            for kind in (
+                outbound_export.REFUSED, outbound_export.UNCONFIRMED,
+                outbound_export.ADDED, outbound_export.ALREADY,
+            )
         }
         refused = said[outbound_export.REFUSED]
         if refused:
             answered[track_id] = _refused(refused[0], report.remote_id)
+            continue
+        if unknown := said[outbound_export.UNCONFIRMED]:
+            answered[track_id] = adds.not_known(unknown[0], report.remote_id, outbound_export.AGAIN)
             continue
         # WHAT THE APPLY DID ONCE IS SAID ONCE, on the first track reported.
         first_said = not reported

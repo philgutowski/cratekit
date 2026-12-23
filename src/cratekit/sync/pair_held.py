@@ -82,7 +82,8 @@ class Left:
     """What a pair's last write left on the account, written under :data:`LATELY` ago (R-2942)."""
 
     at: datetime
-    #: The account playlist as the last whole sync recorded it.
+    #: The account playlist as the last whole sync recorded it, or as a write
+    #: since that left its pair pending is known to have left it (R-2941).
     account: tuple[str, ...]
     #: A write since that stopped part way through its order, which that record is before.
     write: Any = None
@@ -146,12 +147,20 @@ def left_by(reader: Any, target: Any, held: Any) -> Left | None:
     """What this pair's last write left, or ``None`` when it has none on record or it is old."""
     from cratekit.sync import pair_read
 
-    if held is None or held.account is None:
+    if held is None:
         return None
     write = reader.stopped_write(target.account_id, held)
-    at = pair_read.moment(held.synced)
-    if write is not None:
-        at = max(write.at, write.moving_at or write.at)
+    began = None if write is None else max(write.at, write.moving_at or write.at)
+    if held.left is not None:
+        # R-2941. A WRITE LEFT PENDING, OR WITH REKORDBOX SKIPPED, MOVED NEITHER THE
+        # SNAPSHOT NOR ITS TIME, so the old list is what they say was left, and that
+        # write would be planned again.
+        at = pair_read.moment(held.left_at)
+        if began is None or at is None or at >= began:
+            return Left(at=at or unavailable.now(), account=held.left) if lately(at) else None
+    if held.account is None:
+        return None
+    at = began or pair_read.moment(held.synced)
     if not lately(at):
         return None
     kept_off = set(held.kept_off)
@@ -340,6 +349,8 @@ def fresh_needed(reader: Any, target: Any, held: Any, now: datetime | None = Non
         return "an order's reading is kept on it"
     if reader.first_stop(target.account_id) is not None:
         return "a write stopped part way through its order"
+    if held.left is not None:
+        return "its last write recorded no snapshot"
     if held.synced:
         synced = pair_read.moment(held.synced)
         moment = now or unavailable.now()

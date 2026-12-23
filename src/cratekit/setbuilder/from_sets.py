@@ -643,7 +643,7 @@ def _taken_warnings(cfg: config.Config, plan: Plan) -> list[dict[str, str]]:
 
 def apply(cfg: config.Config, account, plan: Plan) -> dict[str, Any]:
     """Make each playlist not recorded, file it in the folder, and add what the plan names."""
-    from cratekit.modules.outbound import kinds
+    from cratekit.modules.outbound import adds, kinds
 
     done: dict[str, Any] = {}
     folder_id = ""
@@ -659,17 +659,19 @@ def apply(cfg: config.Config, account, plan: Plan) -> dict[str, Any]:
             account.move_to_folder(remote_id, folder_id)
         added: list[str] = []
         refused: list[str] = []
+        unconfirmed: list[str] = []
         for start in range(0, len(one.add), CHUNK):
             chunk = one.add[start : start + CHUNK]
-            held = set(account.add_tracks(remote_id, chunk))
+            came = adds.add(account, remote_id, chunk)
             pairing_record.record_tracks(
-                cfg, plan.anchor.key, one.which,
-                added=[x for x in chunk if x in held], refused=[x for x in chunk if x not in held],
+                cfg, plan.anchor.key, one.which, added=came.landed, refused=came.refused
             )
-            added += [x for x in chunk if x in held]
-            refused += [x for x in chunk if x not in held]
+            added += came.landed
+            refused += came.refused
+            unconfirmed += came.unconfirmed
         done[one.which] = {
             "remote_id": remote_id, "created": made, "added": len(added), "refused": len(refused),
+            "unconfirmed": len(unconfirmed),
         }
     return done
 

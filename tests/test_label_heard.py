@@ -541,6 +541,20 @@ def test_a_playlist_served_stale_is_not_merged_and_nothing_is_written(
     assert provider.reads == 1, "a whole playlist asked for more than its own read"
 
 
+def test_a_track_not_known_to_be_in_the_year_keeps_the_dated_playlist_until_a_rerun(kompakt):
+    """R-2941. It is not called refused, and the rerun finds it there and removes the playlist."""
+    _cfg, _fake, account, folder_id = _on_dated(kompakt, "r3")
+    account.playlists[_ids(account, folder_id)[YEAR]].remove("t4")
+    account.unsaid.add("t4")
+    envelope = _exits(ExitCode.OK, _two_acts(VERB))
+    assert DATED in _ids(account, folder_id) and account.deleted == []
+    codes = _codes(envelope)
+    assert "label-heard-tracks-unconfirmed" in codes and "label-heard-tracks-refused" not in codes
+    again = _exits(ExitCode.OK, _two_acts(VERB))
+    assert again["data"]["totals"]["applied"]["added"] == 0
+    assert DATED not in _ids(account, folder_id)
+
+
 def _hides(monkeypatch, account, remote_id: str, *hidden: str) -> list[str]:
     """The provider counts ``hidden`` on the playlist and lists it nowhere. Returns each read asked."""
     account.hidden[remote_id] = hidden

@@ -486,12 +486,12 @@ class LeavesOneOutClient(Client):
 
 
 def test_a_track_the_provider_will_not_add_does_not_refuse_the_batch_after_it(cfg):
-    """The read back after a part answer, from before the add, is not judged again."""
+    """The read back after a part answer, from before the add, refuses neither it nor the next (R-2941)."""
     provider = Behind([f"other-{n}" for n in range(8)])
     provider.right_from, provider.served_first = 1, 8
     adapter = _served_through(cfg, provider, client=LeavesOneOutClient)
     ledger.reserve_playlist(cfg, KEY, lambda: "mine")
-    assert "t2" in export.apply(cfg, adapter, _plan(*_rows("t1", "t2"))).refused
+    assert export.apply(cfg, adapter, _plan(*_rows("t1", "t2"))).unconfirmed == ("t2",)
     report = export.apply(cfg, adapter, _plan(*_rows("t3")))
     assert report.added == ("t3",)
     assert provider.members[-2:] == ["t1", "t3"]

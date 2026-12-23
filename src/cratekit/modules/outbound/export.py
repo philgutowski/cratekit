@@ -14,7 +14,7 @@ from dataclasses import dataclass
 
 from cratekit.core import config
 from cratekit.core.cause import CratekitError
-from cratekit.modules.outbound import kinds, ledger, whole
+from cratekit.modules.outbound import adds, kinds, ledger, whole
 from cratekit.modules.outbound.service import RemoteAccount
 
 
@@ -78,6 +78,9 @@ ALREADY = "already"
 #: The provider would not add the track: its answer did not name it and the
 #: read back does not hold it.
 REFUSED = "refused"
+#: Its answer did not name the track and the read back was served stale, so it may
+#: be there (R-2941). Recorded as nothing; the resume settles it.
+UNCONFIRMED = adds.UNCONFIRMED
 
 #: How many items the driver hands the export worker at once (U270), the
 #: provider's limit on one add request.
@@ -103,6 +106,8 @@ class ExportReport:
     outcomes: tuple[tuple[str, str, str], ...] = ()
     #: Tracks the provider would not add, which ``added`` does not name (U270).
     refused: tuple[str, ...] = ()
+    #: Tracks that may or may not have landed, in neither of the two (R-2941).
+    unconfirmed: tuple[str, ...] = ()
 
 
 #: How an export whose playlist was served stale is run again; its items stay queued.
@@ -196,22 +201,24 @@ def apply(cfg: config.Config, account: RemoteAccount, planned: ExportPlan) -> Ex
                 noted[local] = remote
             continue
         lacking[local] = remote
-    answered: set[str] = set()
+    came = adds.Added()
     if lacking:
         # ONE REQUEST FOR THE BATCH, through the mirror's add, which opens the
         # playlist afresh; a track is ADDED only when the answer, or for a
         # partial answer the adapter's read back, holds it.
-        wanted = tuple(dict.fromkeys(lacking.values()))
-        answered = {str(one) for one in account.add_tracks(remote_id, wanted)}
+        came = adds.add(account, remote_id, tuple(dict.fromkeys(lacking.values())))
+    answered, unknown = set(came.landed), set(came.unconfirmed)
     landed = {local: remote for local, remote in lacking.items() if remote in answered}
     # ONE LEDGER WRITE FOR THE BATCH, AFTER THE ANSWER (U270, R-230).
     if landed or noted:
         ledger.record_playlist_tracks(cfg, reserved.key, landed=landed, rows=noted)
     added: list[str] = []
-    by_outcome: dict[str, list[str]] = {ADDED: added, ALREADY: [], REFUSED: []}
+    by_outcome: dict[str, list[str]] = {ADDED: added, ALREADY: [], REFUSED: [], UNCONFIRMED: []}
     outcomes: list[tuple[str, str, str]] = []
     for at, (local, remote) in enumerate(planned.matched):
-        said = outcome.get(at) or (ADDED if remote in answered else REFUSED)
+        said = outcome.get(at) or (
+            ADDED if remote in answered else UNCONFIRMED if remote in unknown else REFUSED
+        )
         # TWO ROWS MATCHED TO ONE TRACK are sent once; the second reads as
         # already there, as a per item run would read it.
         if said == ADDED and remote in added:
@@ -247,4 +254,5 @@ def apply(cfg: config.Config, account: RemoteAccount, planned: ExportPlan) -> Ex
         adopted_from=reserved.adopted_from,
         outcomes=tuple(outcomes),
         refused=tuple(by_outcome[REFUSED]),
+        unconfirmed=tuple(by_outcome[UNCONFIRMED]),
     )

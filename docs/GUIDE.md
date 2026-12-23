@@ -3376,6 +3376,14 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   that longer read cannot be taken whole while the paged read holds every
   track. The answer's
   `read_backs` say how many readings each write took and how long it waited.
+- Tidal can also add a track without naming it in its answer, and then serve
+  the playlist from before the add, so whether the track went on is not known.
+  `sync pair` counts only the tracks Tidal named, sends no new order, leaves the
+  pair pending with nothing recorded as synced for it, and names it
+  (`sync-pair-add-unconfirmed`). Run `crate sync pair` again a few minutes
+  later: it adds only what is not there and sends the order still owed. If Tidal
+  then serves the list from before that write, the pair is left out rather than
+  written again.
 - Tidal can also keep declaring an old, lower track count for an hour or more
   after a sync takes tracks off a playlist and puts others on. `sync pair`
   asks for the count again on up to four readings. If it stays low, the order
@@ -3394,7 +3402,7 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   that tries it again a few minutes later (`crate sync pair PLAYLIST_ID` for a
   pair already kept). A list from before a change that added as many tracks as it
   took off is as long as the count, so for six hours after a pair's sync a list
-  that is not the one that sync left is asked about once more, and one that turns
+  that is not the one its last write left is asked about once more, and one that turns
   out old is left out the same way, saying the pair `was synced lately and served`
   other tracks (R-2942). A change of your own on Tidal still syncs, though it can
   wait while Tidal serves the list two ways. Where only the first track differs
@@ -3425,6 +3433,12 @@ item, and a run stopped part way is resumed without adding a track twice.
 A stop asked for while a hundred is being matched writes none of it; one
 asked for during its add lets the add finish, and either way that hundred
 is settled again when the job is resumed.
+Every verb that adds to an account playlist says a track was refused only when
+nothing shows that the playlist read back after the add is from before it. Where
+something does, the tracks Tidal's answer named still count as added, and the rest are said as
+not known (`unconfirmed`), recorded as neither added nor refused: an export
+fails those items and names `crate job resume`, and any other verb settles them
+when it is run again.
 `export prune` takes off the remote playlist what the library playlist no
 longer holds.
 
