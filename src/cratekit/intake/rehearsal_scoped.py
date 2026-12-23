@@ -309,7 +309,7 @@ def _by_a_request(cfg: config.Config, moved: Iterable[str]) -> list[str]:
 
     The store's own files, the journal SQLite keeps while it first makes the
     store among them, and, ONLY BESIDE THOSE, the backup acknowledgment the
-    service mints before it applies an answer (``swipe.auto_apply``). None
+    service mints before it applies answers, on its own or at an Approve. None
     where the store is gone, which no request does.
     """
     root, files = config.library_state_dir(cfg), _answers_files(cfg)
@@ -339,7 +339,7 @@ def assert_state_untouched(
     wrote = [name for name in moved if name not in requested]
     root, minted = config.library_state_dir(cfg), session.ack_path(cfg)
     beside = (
-        " and the backup acknowledgment the swipe service writes after an answer"
+        " and the backup acknowledgment the swipe service writes before it applies answers"
         if any(root / name == minted for name in requested) else ""
     )
     answers = f"the phones' answers store {_answers_files(cfg)[0]}{beside} moved while the rehearsal ran"

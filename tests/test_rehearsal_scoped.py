@@ -446,7 +446,7 @@ def test_the_acknowledgment_the_service_mints_after_an_answer_is_said_to_have_mo
     assert cause.reason == "rehearsal-library-moved"
     assert cause.remediation.remedy is Remedy.PLAN_AGAIN
     assert (f"the phones' answers store {path} and the backup acknowledgment the swipe service "
-            f"writes after an answer moved while the rehearsal ran") in cause.message
+            f"writes before it applies answers moved while the rehearsal ran") in cause.message
     assert "a rehearsal changed" not in cause.message
     assert cause.detail["changed"] == ["local/backup_ack.json", "local/swipe/answers.db"]
 
