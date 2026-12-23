@@ -95,7 +95,7 @@ def export_prune(ctx) -> Envelope:
             **prune.shown(planned),
         },
     )
-    again = "run crate export prune again; what was taken off is recorded and never asked twice"
+    again = f"{prune.EXPORT_AGAIN}; what was taken off is recorded and never asked twice"
     return prune.settle(
         ctx, cfg, remote, payload, planned, option=option, origin=_ORIGIN, again=again
     )

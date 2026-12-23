@@ -39,7 +39,7 @@ from typing import Any
 
 from cratekit.core import config
 from cratekit.core.cause import CratekitError, Outcome, Scope, refuse
-from cratekit.modules.outbound import ledger
+from cratekit.modules.outbound import ledger, whole
 from cratekit.modules.outbound.folders import LabelCatalogue
 from cratekit.modules.outbound.service import RemoteAccount
 
@@ -50,6 +50,10 @@ LABEL = "label-prune"
 EXPORTED = "export-prune"
 #: U1151. A set playlist ``export set --prune`` corrects to its list.
 SET = "set-prune"
+
+#: Each verb's own retry, named by a refusal and after a failure part way.
+LABEL_AGAIN = "run crate label prune again"
+EXPORT_AGAIN = "run crate export prune again"
 
 #: How many tracks one removal carries, so each is recorded as it lands.
 CHUNK = 50
@@ -151,19 +155,20 @@ def _incomplete(subject: str, what: str) -> CratekitError:
 
 
 def _step(
-    account: RemoteAccount, key: str, name: str, remote_id: str, leaving: Iterable[str]
+    account: RemoteAccount, key: str, name: str, remote_id: str, leaving: Iterable[str], again: str
 ) -> PlaylistPrune | None:
     """One playlist's step from the tracks that should leave it, read against it.
 
     On it once is taken off, more than once left alone, no longer on it
     settled; None when there is nothing to say. One that could not be read is
-    left alone, said.
+    left alone, said. One served stale refuses the plan, naming ``again``: a
+    track missing from it is still there, never already off (R-2974).
     """
     wanted = sorted(set(leaving))
     if not wanted:
         return None
     try:
-        names = account.track_names(remote_id)
+        names = whole.listed(account, remote_id, name, again, origin=_ORIGIN).names
         order = account.playlist_tracks(remote_id)
     except CratekitError as exc:
         if exc.cause.reason != "unavailable-transient":
@@ -309,7 +314,7 @@ def plan_label(
             )
             steps.append(PlaylistPrune(year, name, recorded.remote_id, why=why, would=len(leaving)))
             continue
-        step = _step(account, year, name, recorded.remote_id, leaving)
+        step = _step(account, year, name, recorded.remote_id, leaving, LABEL_AGAIN)
         if step is not None and (step.take or step.settle or step.twice or step.why):
             steps.append(step)
     return Plan(kind=LABEL, subject=catalogue.label_id, playlists=tuple(steps), notes=tuple(notes))
@@ -376,7 +381,7 @@ def plan_export(
         why = why or "no account was opened to read the playlist"
         step = PlaylistPrune(playlist_key, name, record.remote_id, why=why, would=len(leaving))
     else:
-        step = _step(account, playlist_key, name, record.remote_id, leaving)
+        step = _step(account, playlist_key, name, record.remote_id, leaving, EXPORT_AGAIN)
     return Plan(kind=EXPORTED, subject=playlist_key, playlists=(step,) if step is not None else ())
 
 
@@ -614,7 +619,7 @@ def settle(
 
 
 __all__ = [
-    "CHUNK", "EXPORTED", "LABEL", "Plan", "PlaylistPrune", "Pruned", "Taken", "apply",
+    "CHUNK", "EXPORTED", "EXPORT_AGAIN", "LABEL", "LABEL_AGAIN", "Plan", "PlaylistPrune", "Pruned", "Taken", "apply",
     "failed_part_way", "finished", "settle", "payload", "plan_export", "plan_label", "report",
     "shown",
 ]
