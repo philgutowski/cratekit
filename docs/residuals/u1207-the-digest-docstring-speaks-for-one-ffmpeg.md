@@ -14,4 +14,5 @@ the source is told a rule that depends on the release. The card put the module
 out of scope, so the line was left.
 
 **Closes when:** the next unit that edits the module names the release in that
-line. Ledger only.
+line. Ledger only. R-2913, over the same function, is a header that declares no
+length, a different finding.
