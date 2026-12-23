@@ -1715,6 +1715,8 @@ and nothing kept of what the write left, so a new sync would trust a list from b
 rest unconfirmed, still raising a stop the caller must see, driven through
 `export set` and `sync pair`.
 
+**Closed 2026-12-23, #1802.** The tracks the answers named are recorded and the rest left unconfirmed before the read back's own failure is raised, by every verb that adds; a pair keeps its links, what its write left and the order it owes, and no snapshot (`adds.add`, `docs/restart/r2982.md`).
+
 ---
 
 ## R-2983. A track an unconfirmed add did land, taken off by a person before the next sync of its pair, is put back on both sides
@@ -1803,6 +1805,8 @@ that finds it on the account reads it as the product's, driven through organize.
 
 ## R-2987. A watched folder another process moved with no dislike's record naming the file is still said to be the rehearsal's own write
 
+**Closed 2026-12-23, #1805.** A swipe pass notes each file it rewrites or trashes as it stood just before and just after, in the write's own session record, and a watched folder those notes account for in full is refused as `rehearsal-library-moved`, saying to plan again (`docs/restart/r2987.md`). That covers a genre, an energy and the file of a dislike whose row left before the rehearsal began; any other movement is still the defect. A file another verb writes or a person moves is R-3000.
+
 **Found:** building #1788, R-2971, 2026-12-23.
 
 **The mechanism.** `rehearsal.assert_untouched` tells a folder another process
@@ -1865,12 +1869,20 @@ every later place, so the answer never matches.
 the plan says to wait a few minutes each time. Whether Tidal's track listing gives a video a place is
 unmeasured. The removal already refuses any playlist holding a video, so nothing that worked stops.
 
+**Amended 2026-12-23, #1807.** R-2991 asks the same question in readers no removal guarded, so nothing
+that worked stops is no longer so. Driven at its review on the same stand in: `label heard` over such a
+dated playlist or year refuses every time, a debris copy is left, and the mirror leaves a playlist a
+person took a track off, each of which went through before. Still nothing is lost, and still unmeasured
+on Tidal.
+
 **Closes when:** a playlist declaring a video is not asked, or is refused as the removal refuses it.
 Ledger only.
 
 ---
 
 ## R-2990. A removal planned on an old list that holds every asked track at other places takes the wrong tracks off, where the old list carries the playlist's current version tag
+
+**Closed 2026-12-23, #1806.** Every removal asks for the playlist from its second track on before it sends a place, whether or not an asked track is missing, of the unpaged read its places come from; a stale answer refuses as `read-stale` with nothing sent or recorded (`docs/restart/r2990.md`). A swap of the first track alone still shows on no later read.
 
 **Found:** at the review of #1801, R-2979, 2026-12-23.
 
@@ -1892,6 +1904,8 @@ tracks nobody named leave a playlist.
 ---
 
 ## R-2991. label heard, label playlists, export set and the other readers of an account playlist still take an old list as long as its count as whole, so label heard can remove a dated playlist holding a track it never saw
+
+**Closed 2026-12-23, #1807.** `label heard` asks once more before it removes a dated playlist, `organize` before it removes a debris playlist, and `export set`, the set builder and the mirror's edits before they say a person took a track off (`docs/restart/r2991.md`). `label playlists`, dated playlists and a collection export only add, and ask what they asked. What is left is a residual of that card.
 
 **Found:** while building R-2979, #1801, 2026-12-23.
 
@@ -1980,3 +1994,226 @@ an unconfirmed add, only one that failed.
 
 **Closes when:** an ask older than the window needs a known added time to be read as the
 mirror's. Ledger only.
+
+---
+
+## R-2995. A sync pair run continued over a list from before its own write, as long as its count, takes a right track off both sides, since the check never reads what the write left
+
+**Found:** round one's review of R-2982, #1802, 2026-12-23.
+
+**The mechanism.** A stopped write keeps on its pair what it left on the account
+(`PairStore.leave`), and a new plan holds a listing to it. The check a continue makes before
+it writes, `_as_planned` and `_beyond` in `src/cratekit/sync/pair_check.py`, takes a listing
+the plan itself read as the playlist not yet written, and never looks at that record.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-2982. One track off
+and two on, one of the two not addable, the read back lost: the account held t2 and t3 and
+the pair kept that. Continued while the provider served t1 and t2 under a count of two, the
+run took t1 off by position, which was t2, and stopped saying the read back differed. The
+next sync took row 2 out of the rekordbox playlist. A park on the call ceiling prints that
+continue command, so a person may give it within minutes. The old list as long as its count
+was set on the fake; R-2942 and R-2979 say that state was not seen live.
+
+**Closes when:** a continue whose listing is not what the pair's own stopped write left asks
+again or refuses, as a new plan does, driven through `sync pair`. An issue: a right track
+can leave both sides.
+
+---
+
+## R-2996. An account write whose add request fails after a removal or an earlier request landed keeps nothing of it, so a sync pair can take a right track off both sides
+
+**Found:** at the build of R-2982, #1802, 2026-12-23, and widened by its review.
+
+**The mechanism.** `_write_account` keeps what a write left only when some track of the add
+is `unconfirmed`. A request that itself raises leaves none, so the pair keeps nothing: not a
+removal that landed just before it, and not what an earlier request of the same add landed,
+a request carrying `ADD_CHUNK` tracks. R-2982 covers only the read back that fails after
+the last request. The callers other than `sync pair` ask for one request's worth at a time.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-2982. One track off
+and one on at the shipped request size: the removal landed, the add request landed and
+raised, and the pair kept no record. The provider then served the list from before the
+write, as long as its count: a fresh sync and a continue each took a right track off the
+account, and the sync after took its row out of the rekordbox playlist. The same with an
+add of several requests whose second failed. Through `adds.add`, 150 asked: 100 landed and
+none were kept. The old list as long as its count was set on the fake; R-2942 and R-2979
+say that state was not seen live.
+
+**Closes when:** whatever a pair's write is known to have landed before any request of it
+raised, removals included, is left on the pair, driven through `sync pair`. An issue:
+tracks can leave both sides.
+
+---
+
+## R-2997. An add whose read back listed the playlist and then failed asking whether it is stale calls a track it showed not known
+
+**Found:** round one's review of R-2982, #1802, 2026-12-23.
+
+**The mechanism.** `_added_read_back` lists the playlist and, where it is short of its count,
+asks past its end. When that question raises, `add_tracks` leaves every asked track no
+answer named unconfirmed, one the listing did show included.
+
+**Measured cost.** Driven through the adapter on fakes: a hidden track keeps the listing under
+its count, a track lands unnamed and is listed, and the question loses its connection. The
+track is unconfirmed, so it is never recorded as the product's own, which is R-2981's cost.
+Nothing is lost or added twice.
+
+**Closes when:** a track the listing showed counts as landed there too. Ledger only: it needs
+an unnamed track, a withheld one and a failure on the last request together.
+
+---
+
+## R-2998. An old list as long as its count still vouches for a debris playlist's tracks, lets the mirror retire or misname an INBOX batch, and has `sync removed` and the set proof say a person took a track off
+
+**Found:** while building R-2991, #1807, 2026-12-23, and at its review.
+
+**The mechanism.** After a change that adds as many tracks as it takes off, the provider can serve the
+old list, which reads as whole. R-2991 asks once more where `label heard` or `organize`'s debris step
+would remove a playlist on its own list, and where `export set`, the set builder and the mirror's edits
+say a person took a track off. These still ask nothing:
+
+- The debris step takes a track as filed from the downloaded playlists of its label's folder
+  (`_LabelFolders.downloaded` in `src/cratekit/organize/root.py`). Asking costs a request for each of
+  them, read before it is known whether anything goes.
+- The mirror's read of a batch that left INBOX (`_read_left_behind` in
+  `src/cratekit/organize/account_mirror.py`): one whose old list is what the last run agreed is retired,
+  and one whose old list is not is said to have been edited by a person.
+- `sync removed`, and the set proof (`src/cratekit/export/set_proof.py`), which read through
+  `intake.cli.list_playlist_readable` with no doubt given.
+
+**Measured cost.** Each driven at the review over a stand in for the provider. The year playlist lost a
+track and the old one was served: the debris copy holding that track was removed. A batch of two with one
+track swapped by hand, the old two served: its playlist was removed with the track put on by hand, and
+the other way round the step said one track was put in and one taken off, neither made, and told the
+person to delete the playlist. `sync removed` offered a track still on its playlist. The set proof said a
+track was taken off the playlist since it was made, and `export archive` recorded the set as taken though
+the library lacks that track. The provider serving this state was never seen live.
+
+**Closes when:** each asks once more from past the start before it relies on the list: the folder's
+playlists once every track of a debris copy reads as filed; the batch with `leaving` its agreed tracks
+and `removes` where every track listed is agreed, from `account_mirror.py` alone; and the last two where
+a recorded track is missing, for which `list_playlist_readable` must read `doubt` without `current`,
+which it does not today. It earns an issue because a playlist can leave the account with a track nobody
+was shown.
+
+R-2944 names the same reader, for a listing that failed and then answered, and is another finding.
+
+---
+
+## R-2999. A removal asked to take off what an old list holds first takes off whatever track stands first now, where the two differ in that track alone
+
+**Found:** while building R-2990, #1806, 2026-12-23.
+
+**The mechanism.** Before a removal sends places, `unpaged_start_is_stale` asks for the playlist from
+its second track on and refuses where the answer is not the rest of the list. Where the old list and
+the playlist differ in the first track alone, or each holds one track, every later place agrees, so
+the first place is sent. It is the shape R-2988 records of a prune calling a track off, with a
+removal's cost. A read from past the start as old as the first is the same.
+
+**Measured cost.** Driven on the adapter over a stand in for the provider, the old list carrying the
+current version tag: three tracks with the first swapped, and one track swapped for another. The
+other track came off, and the read back refused as `read-back-differs`, saying to check by hand. The
+product adds to the end of a playlist, so the first track is another one only where a person moved
+it there or the playlist holds one track. With the old list's own tag the provider refuses it and
+nothing is lost. Never seen live.
+
+**Closes when:** as R-2988, a live reading shows which tag a stale read carries, or something else
+that tells one. Ledger only: it closes at an attended sitting alone.
+
+---
+
+## R-3000. A music file another verb writes, or a person moves by hand, beside a rehearsal that watches its folder is still said to be the rehearsal's own write
+
+**Found:** building #1805, R-2987, 2026-12-23.
+
+**The mechanism.** What R-2987 left out of its scope. `rehearsal.assert_untouched` tells a folder a swipe pass
+moved from one the rehearsal moved by the notes the pass keeps in its session
+records, each file as it was and as it left it. Only `crate swipe apply` keeps
+them. Any other verb that writes a music file's tags or moves the file, run
+while a rehearsal watches the folder, and a file a person moves or renames in
+the Finder, leave no such note, so the folder is refused as the defect, as
+before R-2971.
+
+**Measured cost.** On a disposable library, `crate tag set` giving one track
+another genre beside a witness of the music folder: "a rehearsal changed the
+live folder, which rehearsal code must never touch; this is a defect, report
+it". Nothing is lost; the person is told something false and rehearses again. A
+move by hand reads the same, driven as a file taken away. How often either
+happens on the Mac is unmeasured, and a person or a session running two verbs
+at once is what it takes.
+
+**Closes when:** a verb that writes or moves music files notes them as the
+swipe pass does, through the same hook in its writer, and the check reads its
+notes; a move by hand may stay the defect, since nothing records it. It meets
+the board bar by (b), something false is said of what happened.
+
+---
+
+## R-3001. A file a swipe pass writes in a folder a rehearsal does not watch, the database unmoved, is still said to be the rehearsal's own write of the library state
+
+**Found:** at the review of #1805, R-2987, 2026-12-23.
+
+**The mechanism.** A rehearsal that lists the library state,
+`rehearsal_scoped.assert_state_untouched`, refuses any file of it that changed
+as the defect, the phones' answers store and the backup acknowledgment apart. A
+swipe pass writes others: its session record, the snapshot it takes, the tag
+write log. Where the pass moved the database, or a folder the rehearsal
+watches, that is said first and truthfully. Where it wrote a hand mark alone,
+so the database is as it was, on a file in a folder the rehearsal does not
+watch, only the state is left to speak.
+
+**Measured cost.** Driven at the review on a disposable library, `crate tag set
+--rehearse` on a row in one folder beside a hand mark the swipe pass wrote on a
+row in another: `internal-error`, "a rehearsal changed the live library state",
+naming the session's record. The base says the same. Nothing is lost; the
+person is told something false and rehearses again. How often it happens on the
+Mac is unmeasured.
+
+**Closes when:** a state file another process's recorded session accounts for is
+refused as having moved, never as the rehearsal's write, and any other keeps the
+defect. It meets the board bar by (b), something false is said of what happened.
+
+---
+
+## R-3002. A rehearsal that begins or ends in the instant between a swipe pass's save of a file and its note of it still calls the file its own write
+
+**Found:** building #1805, R-2987, 2026-12-23.
+
+**The mechanism.** A swipe pass reads a file, saves its tags and then notes the
+file as it was and as it is in its session record. A check that lists the
+folder while the file is half saved, or before the note is on disk, finds a
+file no note leads to, and a witness taken while it is half saved holds a file
+no note starts from. Either is refused as the defect.
+
+**Measured cost.** Driven by asking the check at the moment before the note is
+written: `internal-error`, the rehearsal's own write, and
+`rehearsal-library-moved` as soon as it is. On this container a save took 0.8
+milliseconds and a note 0.6 to 0.9, one of each for a file; on the Mac's
+library volume neither is measured. Nothing is lost: the refusal is the one the
+check gave before the notes, and the rehearsal is run again. Excusing a write
+still under way would excuse a rehearsal's own write to the same file, so it
+stays the defect.
+
+**Closes when:** the check can read that a pass is part way through a file and
+wait for its note, or it is decided the instant is not worth it. Ledger only: a
+false alarm for a moment too short to have been seen.
+
+---
+
+## R-3003. Each note of a file a swipe pass trashes rewrites the whole removal record, so the notes' cost grows with the square of the pass
+
+**Found:** at the review of #1805, R-2987, 2026-12-23.
+
+**The mechanism.** `file_steps.noted` writes the session record as soon as a file
+is done, so a rehearsal that ends part way through a pass can read it. A
+removal's record holds every row it took out, so a pass of many dislikes writes
+all of them again for each file.
+
+**Measured cost.** At the review, on this container, one removal record grown to
+as many rows as files noted: 50 files 0.08 seconds, 300 files 1.6, 1000 files
+15.5. No pass of that size was driven, and nothing is measured on the Mac, where
+each file's own checks and its move to the Trash are the larger part.
+
+**Closes when:** a pass of many hundred dislikes is slow enough to notice and the
+notes are kept apart from the removal's rows. Ledger only: a cost in time no
+measured pass pays.

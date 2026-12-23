@@ -1099,15 +1099,18 @@ def apply(
         if made or (step.move and step.name not in placed):
             account.move_to_folder(remote_id, folder_id)
             done.moved.append(step.name)
+
+        def keep(came: adds.Added, name: str = step.name) -> None:
+            added_to.setdefault(name, set()).update(came.landed)
+            ledger.record_mirror_refused(cfg, planned.name, name, came.refused)
+            adds.tally(done, name, came)
+
         for start in range(0, len(step.add), CHUNK):
             chunk = step.add[start : start + CHUNK]
             # ASKED FOR BEFORE IT IS SENT (R-2992), each by its own time, so an add that
             # landed before its call or a later write raised is still the mirror's own.
             ledger.record_mirror_unconfirmed(cfg, planned.name, step.name, chunk)
-            came = adds.add(account, remote_id, chunk)
-            added_to.setdefault(step.name, set()).update(came.landed)
-            ledger.record_mirror_refused(cfg, planned.name, step.name, came.refused)
-            adds.tally(done, step.name, came)
+            adds.add(account, remote_id, chunk, keep)
     landed: dict[str, set[str]] = {}
     for step in planned.playlists:
         if not step.remove or step.name not in remote_of:

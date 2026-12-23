@@ -8,9 +8,9 @@ file = "src/cratekit/modules/outbound/mirror.py"
 surface = "user"
 tests = ["tests/test_organize_mirror_unconfirmed.py"]
 old = '''step.name, chunk)
-            came'''
+            adds'''
 new = '''step.name, ())
-            came'''
+            adds'''
 
 [[rows]]
 id = "R2_ask_recorded_after_the_answer"
@@ -19,9 +19,9 @@ file = "src/cratekit/modules/outbound/mirror.py"
 surface = "user"
 tests = ["tests/test_organize_mirror_unconfirmed.py"]
 old = '''            ledger.record_mirror_unconfirmed(cfg, planned.name, step.name, chunk)
-            came = adds.add(account, remote_id, chunk)
+            adds.add(account, remote_id, chunk, keep)
 '''
-new = '''            came = adds.add(account, remote_id, chunk)
+new = '''            adds.add(account, remote_id, chunk, keep)
             ledger.record_mirror_unconfirmed(cfg, planned.name, step.name, chunk)
 '''
 
@@ -32,9 +32,9 @@ file = "src/cratekit/modules/outbound/mirror.py"
 surface = "user"
 tests = ["tests/test_organize_mirror_unconfirmed.py"]
 old = '''            ledger.record_mirror_unconfirmed(cfg, planned.name, step.name, chunk)
-            came = adds.add(account, remote_id, chunk)
+            adds.add(account, remote_id, chunk, keep)
 '''
-new = '''            came = adds.add(account, remote_id, chunk)
+new = '''            came = adds.add(account, remote_id, chunk, keep)
             ledger.record_mirror_unconfirmed(cfg, planned.name, step.name, came.unconfirmed)
 '''
 
@@ -45,9 +45,9 @@ file = "src/cratekit/modules/outbound/mirror.py"
 surface = "user"
 tests = ["tests/test_organize_mirror_unconfirmed.py"]
 old = '''step.name, chunk)
-            came'''
+            adds'''
 new = '''step.name, step.add)
-            came'''
+            adds'''
 
 [[rows]]
 id = "R5_older_ask_keeps_its_time"

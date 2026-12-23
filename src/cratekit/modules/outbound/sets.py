@@ -284,7 +284,8 @@ def plan_set(
     person and is not put back, nor one the provider refused before; a track
     two rows name is asked for once. With ``take_off`` (U1151), a track the set
     added that no matched row names is planned to leave. A playlist served stale
-    refuses, naming ``again`` (R-2966).
+    refuses, naming ``again`` (R-2966), and so does an old list as long as its
+    count that lacks a track this would say was taken off (R-2991).
     """
     wanted = tuple(dict.fromkeys(row.remote_id for row in rows if row.matched))
     recorded = ledger.set_playlist(cfg, name)
@@ -296,8 +297,12 @@ def plan_set(
     # READ EVERY TIME, so a track a person took off is said as taken off, and
     # never from a stale read, which would say it of a track still there.
     at = (account, recorded.remote_id, name, again)
-    names = whole.listed(*at, origin=_ORIGIN).names if take_off else {}
-    order = whole.whole(*at, origin=_ORIGIN)
+    names: Mapping[str, tuple[str, str]] = {}
+    if take_off:
+        names = whole.listed(*at, origin=_ORIGIN, leaving=recorded.added).names
+        order = whole.whole(*at, origin=_ORIGIN)
+    else:
+        order = whole.whole(*at, origin=_ORIGIN, leaving=recorded.added.intersection(wanted))
     held = set(order)
     pruning: prune.Plan | None = None
     left: tuple[tuple[prune.Taken, str], ...] = ()
@@ -344,13 +349,15 @@ def apply_set(
     ledger.record_set_names(
         cfg, planned.name, {one: called[one] for one in planned.add if one in called}
     )
-    for start in range(0, len(planned.add), CHUNK):
-        chunk = planned.add[start : start + CHUNK]
-        came = adds.add(account, remote_id, chunk)
+
+    def keep(came: adds.Added) -> None:
         ledger.record_set_tracks(cfg, planned.name, added=came.landed, refused=came.refused)
         done.added.extend(came.landed)
         done.refused.extend(came.refused)
         done.unconfirmed.extend(came.unconfirmed)
+
+    for start in range(0, len(planned.add), CHUNK):
+        adds.add(account, remote_id, planned.add[start : start + CHUNK], keep)
     if planned.pruning is not None and planned.prunes:
         if remote_id != planned.remote_id:
             raise prune.unsent(

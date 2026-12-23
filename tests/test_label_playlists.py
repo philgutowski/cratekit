@@ -16,6 +16,7 @@ from cratekit.label import catalogue, playlists_cli
 from cratekit.label import registry as labels
 from cratekit.label.catalogue import AccountPlaylist
 from cratekit.modules.outbound import folders, ledger, tidal_account
+from cratekit.modules.outbound.account import provider_failure
 from cratekit.sync import mark_record
 from cratekit.sync import playlists as sync_playlists
 from tests import outbound_fakes
@@ -939,4 +940,21 @@ def test_a_track_not_known_to_have_landed_is_not_recorded_refused_and_a_rerun_se
     recorded = ledger.label_shape(cfg, LABEL_ID).years["2023"]
     assert "t5" not in recorded.refused | recorded.added
     assert "t5" in account.playlists[recorded.remote_id]
+    assert not _plan(cfg, fake, account).writes
+
+
+def test_a_year_whose_read_back_fails_records_what_landed_and_stops(kompakt):
+    """R-2982. The failure is still the refusal, and the plan after it adds nothing twice."""
+    cfg, fake, account = kompakt
+    account.unsaid = {"t5"}
+    account.read_back_fails = provider_failure(ConnectionError("lost"), "open the playlist")
+    code, stopped = _build()
+    assert code != int(ExitCode.OK)
+    message = stopped["cause"]["message"]
+    assert "(lost)" in message and "whether 1 track(s) were added is not known" in message
+    assert "0 track(s) added" not in message
+    recorded = ledger.label_shape(cfg, LABEL_ID).years["2023"]
+    assert recorded.added and "t5" not in recorded.refused | recorded.added
+    account.read_back_fails = None
+    _exits(ExitCode.OK, _build())
     assert not _plan(cfg, fake, account).writes

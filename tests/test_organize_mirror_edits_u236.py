@@ -222,7 +222,7 @@ def test_a_month_whose_listing_fails_at_the_unfavourite_still_reads_its_placemen
     world.take_off(SOURCE, "r2")
     failing = world.remote(SHOWN)
     real = world.account.playlist_listing
-    def listing(playlist_id):
+    def listing(playlist_id, **_doubts):
         if playlist_id == failing:
             raise refuse("unavailable-transient", "the month could not be listed")
         return real(playlist_id)

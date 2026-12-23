@@ -405,7 +405,8 @@ def decide(cfg: config.Config, account, anchor: Anchor, which: str, name: str,
 
     ``elsewhere`` is every track the other playlist holds by its record or this
     plan, so a track is in one of the two, never both, run after run. A playlist
-    served stale refuses (R-2966), since a track it left out was not taken off.
+    served stale refuses (R-2966), since a track it left out was not taken off, and so
+    does an old list as long as its count that lacks one this would say was (R-2991).
     """
     from cratekit.modules.outbound import whole
 
@@ -414,7 +415,10 @@ def decide(cfg: config.Config, account, anchor: Anchor, which: str, name: str,
     if kept is None:
         return Playlist(which, name, CREATE, wanted=ids, add=ids)
     again = "run crate setbuild --from-sets again"
-    held = set(whole.whole(account, kept.remote_id, kept.name or name, again, origin=_ORIGIN))
+    held = set(whole.whole(
+        account, kept.remote_id, kept.name or name, again, origin=_ORIGIN,
+        leaving=kept.added.intersection(ids),
+    ))
     asked = kept.added | kept.refused
     return Playlist(
         which, kept.name or name, REUSE, kept.remote_id, ids,
@@ -657,21 +661,21 @@ def apply(cfg: config.Config, account, plan: Plan) -> dict[str, Any]:
         if made:
             folder_id = folder_id or kinds.reserve(cfg, account, plan.folder)
             account.move_to_folder(remote_id, folder_id)
-        added: list[str] = []
-        refused: list[str] = []
-        unconfirmed: list[str] = []
-        for start in range(0, len(one.add), CHUNK):
-            chunk = one.add[start : start + CHUNK]
-            came = adds.add(account, remote_id, chunk)
+
+        def keep(came: adds.Added, which: str = one.which) -> None:
             pairing_record.record_tracks(
-                cfg, plan.anchor.key, one.which, added=came.landed, refused=came.refused
+                cfg, plan.anchor.key, which, added=came.landed, refused=came.refused
             )
-            added += came.landed
-            refused += came.refused
-            unconfirmed += came.unconfirmed
+
+        came = [
+            adds.add(account, remote_id, one.add[start : start + CHUNK], keep)
+            for start in range(0, len(one.add), CHUNK)
+        ]
         done[one.which] = {
-            "remote_id": remote_id, "created": made, "added": len(added), "refused": len(refused),
-            "unconfirmed": len(unconfirmed),
+            "remote_id": remote_id, "created": made,
+            "added": sum(len(each.landed) for each in came),
+            "refused": sum(len(each.refused) for each in came),
+            "unconfirmed": sum(len(each.unconfirmed) for each in came),
         }
     return done
 

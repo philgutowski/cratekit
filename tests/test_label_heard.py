@@ -15,6 +15,7 @@ from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode
 from cratekit.label import dated, heard, heard_cli, playlists_cli, sync_cli
 from cratekit.modules.outbound import ledger, tidal_account
+from cratekit.modules.outbound.account import provider_failure
 from tests.cli_drive import drive
 from tests.label_fakes import FakeTrack
 from tests.test_label_dated import _answer, _built, _plan, _record
@@ -538,7 +539,9 @@ def test_a_playlist_served_stale_is_not_merged_and_nothing_is_written(
     provider.served_first, provider.reads = None, 0
     planned = _exits(ExitCode.DECISION_REQUIRED, drive(VERB))
     assert planned["cause"]["detail"]["gate"] == GATE
-    assert provider.reads == 1, "a whole playlist asked for more than its own read"
+    # One more than its own read, from past its start: the dated one goes on it, and
+    # the year is what says the tracks are kept (R-2991).
+    assert provider.reads == 2
 
 
 def test_a_track_not_known_to_be_in_the_year_keeps_the_dated_playlist_until_a_rerun(kompakt):
@@ -555,15 +558,44 @@ def test_a_track_not_known_to_be_in_the_year_keeps_the_dated_playlist_until_a_re
     assert DATED not in _ids(account, folder_id)
 
 
+@pytest.mark.parametrize("lacking", (("t4",), ("t4", "t5")), ids=("none-named", "one-named"))
+def test_a_year_whose_read_back_fails_keeps_the_dated_playlist_and_marks_nothing_heard(kompakt, lacking):
+    """R-2982. The refusal names the failure and what landed, and the rerun finds the rest there."""
+    cfg, _fake, account, folder_id = _on_dated(kompakt, "r3")
+    for one in lacking:
+        account.playlists[_ids(account, folder_id)[YEAR]].remove(one)
+    account.unsaid.add("t4")
+    account.read_back_fails = provider_failure(ConnectionError("lost"), "open the playlist")
+    recorded: list[tuple] = []
+    record = ledger.record_label_tracks
+
+    def recording(*args, added, refused):
+        recorded.append((tuple(added), tuple(refused)))
+        return record(*args, added=added, refused=refused)
+
+    with pytest.MonkeyPatch.context() as patched:
+        patched.setattr(ledger, "record_label_tracks", recording)
+        code, stopped = _two_acts(VERB)
+    message = stopped["cause"]["message"]
+    assert code != int(ExitCode.OK) and "(lost)" in message
+    assert f"before this failed {len(lacking) - 1} track(s) were added to the year" in message
+    assert "whether 1 track(s) were added is not known" in message
+    assert recorded == [(lacking[1:], ())]
+    assert DATED in _ids(account, folder_id) and account.deleted == []
+    account.read_back_fails = None
+    _exits(ExitCode.OK, _two_acts(VERB))
+    assert DATED not in _ids(account, folder_id)
+
+
 def _hides(monkeypatch, account, remote_id: str, *hidden: str) -> list[str]:
     """The provider counts ``hidden`` on the playlist and lists it nowhere. Returns each read asked."""
     account.hidden[remote_id] = hidden
     asked: list[str] = []
     listing, tracks = account.playlist_listing, account.playlist_tracks
 
-    def listed(one: str):
+    def listed(one: str, **doubts):
         asked.append(one)
-        return listing(one)
+        return listing(one, **doubts)
 
     monkeypatch.setattr(account, "playlist_listing", listed)
     monkeypatch.setattr(
@@ -700,7 +732,9 @@ def test_a_dated_playlist_whose_count_cannot_be_held_to_is_kept(kompakt, monkeyp
     dated_id, listing = _ids(account, folder_id)[DATED], account.playlist_listing
     monkeypatch.setattr(
         account, "playlist_listing",
-        lambda one: replace(listing(one), declared=declared) if one == dated_id else listing(one),
+        lambda one, **_doubts: (
+            replace(listing(one), declared=declared) if one == dated_id else listing(one)
+        ),
     )
     envelope = _exits(ExitCode.OK, _two_acts(VERB))
     assert account.deleted == []
@@ -732,7 +766,9 @@ def test_the_adapters_own_short_listing_keeps_the_playlist(kompakt, installed, m
     listing, tracks = account.playlist_listing, account.playlist_tracks
     monkeypatch.setattr(
         account, "playlist_listing",
-        lambda one: adapter.playlist_listing("mine") if one == dated_id else listing(one),
+        lambda one, **doubts: (
+            adapter.playlist_listing("mine", **doubts) if one == dated_id else listing(one)
+        ),
     )
     monkeypatch.setattr(
         account, "playlist_tracks",
