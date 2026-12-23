@@ -131,6 +131,19 @@ new = '''
 '''
 
 [[rows]]
+id = "B0_rewritten"
+description = "_only_left: a file rewritten in place beside the one that left is not read"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+{one[0]: one[3] if one[4] else one for one in rows or ()}
+'''
+new = '''
+{one[0]: one[3] for one in rows or ()}
+'''
+
+[[rows]]
 id = "B1_nothing_gone"
 description = "_only_left: a folder nothing left, its time moved, is a dislike's"
 file = "src/cratekit/intake/rehearsal.py"
@@ -164,7 +177,7 @@ file = "src/cratekit/intake/rehearsal.py"
 surface = "user"
 tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
 old = '''
-        and all(was.get(name) == inode for name, inode in now.items())
+        and all(was.get(name) == one for name, one in now.items())
 '''
 new = '''
         and True
@@ -299,16 +312,18 @@ new = '''
 '''
 
 [[rows]]
-id = "W2_within_unread"
-description = "witness: a folder nobody watches is not read, so none is excused"
+id = "W2_unreadable_raises"
+description = "_within: a folder nobody watches that cannot be read refuses the rehearsal"
 file = "src/cratekit/intake/rehearsal.py"
 surface = "user"
 tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
 old = '''
-        within=_within(listed),
+                with suppress(OSError):
+                    found[one]
 '''
 new = '''
-        within={},
+                if True:
+                    found[one]
 '''
 
 [[rows]]
