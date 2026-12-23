@@ -163,11 +163,25 @@ def _waited(seconds: float) -> str:
     return f"{seconds:g}"
 
 
-def _refused(message: str, step: str, scope: Scope, **detail: str) -> CratekitError:
+def _refused(message: str, step: str, scope: Scope, **detail: Any) -> CratekitError:
     """A write or a removal refused with nothing (more) sent, ``outbound-remove-refused``."""
     return refuse(
         "outbound-remove-refused", message, steps=(step,), scope=scope,
         origin=("outbound", "account"), detail=detail,
+    )
+
+
+def _read_stale(playlist_id: str, declared: Any, listed: int) -> CratekitError:
+    """A write refused because the playlist was served from before a change, nothing sent (R-2926)."""
+    return _refused(
+        f"the playlist {playlist_id} declares {declared} track(s) and served "
+        f"{listed}, and a read from further on does not agree with them, "
+        f"so what it served is from before a recent change and which "
+        f"position holds which track is not known; nothing was sent on that reading",
+        "wait a few minutes for the provider to serve the playlist as it stands, "
+        "then run it again",
+        Scope.SOURCE, playlist_id=str(playlist_id), problem=listing.READ_STALE,
+        declared=declared, listed=listed,
     )
 
 
@@ -568,7 +582,8 @@ class TidalAccount(Reads):
         track has the playlist read again (:meth:`_added_read_back`), and a track
         still absent is left out of the return rather than raised. One the answer
         named landed, whatever the read back holds, and where that was served
-        stale the rest are :meth:`unconfirmed`, not refused (R-2941).
+        stale the rest are :meth:`unconfirmed`, not refused (R-2941). So they are where
+        the read back fails, whose own failure is raised with that left (R-2982).
         """
         self._unconfirmed.pop(playlist_id, None)
         off = self._off.pop(playlist_id, set())
@@ -603,7 +618,15 @@ class TidalAccount(Reads):
                 members.extend(one for one in chunk if one in named)
                 said.update(one for one in chunk if one in named)
             if len(said) < len(lacking):
-                members = self._added_read_back(playlist_id, members, lacking, said, off)
+                try:
+                    members = self._added_read_back(playlist_id, members, lacking, said, off)
+                except Exception:
+                    # R-2982. NO WHOLE READ BACK, so what the answers named landed, which
+                    # ``members`` holds already, and the rest are not known.
+                    self._unconfirmed[playlist_id] = tuple(
+                        one for one in lacking if one not in said
+                    )
+                    raise
             held = set(members)
             # R-2941. A write not known whole proves nothing to an order.
             if base is not None and playlist_id not in self._unconfirmed:
@@ -803,15 +826,7 @@ class TidalAccount(Reads):
             f"read the playlist {playlist_id} past where its listing ended",
             lambda: listing.read_is_stale(playlist, members, pages),
         ):
-            raise _refused(
-                f"the playlist {playlist_id} declares {declared} track(s) and served "
-                f"{len(members)}, and a read from further on does not agree with them, "
-                f"so what it served is from before a recent change and which "
-                f"position holds which track is not known; nothing was sent on that reading",
-                "wait a few minutes for the provider to serve the playlist as it stands, "
-                "then run it again",
-                Scope.SOURCE, playlist_id=str(playlist_id), problem="read-stale",
-            )
+            raise _read_stale(playlist_id, declared, len(members))
         if not _count(declared) or declared > len(members) or not _count(videos) or videos != 0:
             raise _refused(
                 f"the playlist {playlist_id} declares {declared!r} track(s) and "
@@ -1099,6 +1114,13 @@ class TidalAccount(Reads):
         since a removal that landed and timed out, sent again, would take off
         whatever moved into those positions; read back by
         :meth:`_removal_read_back`, whose reading the next request is planned on.
+
+        THE FIRST READING IS ASKED ABOUT FROM PAST ITS START before any place is
+        sent: one from before a change can be as long as the count and carry the
+        current version tag, so its places would take off tracks nobody named
+        (R-2990), and a track it lacks would be said to be off (R-2979). Asked of the
+        unpaged read, which every reading that gets here is (:meth:`_reading`). A
+        later request goes on from the read back, and asks nothing more.
         """
         identifier = str(playlist_id)
         wanted = [str(one) for one in dict.fromkeys(remote_ids) if str(one)]
@@ -1112,6 +1134,14 @@ class TidalAccount(Reads):
             if wanted
             else (None, [], False)
         )
+        # THROUGH A COPY, so the removal is sent with the tag of the positions read.
+        if playlist is not None and self._read(
+            f"read the playlist {identifier} from past its start",
+            lambda again=copy.copy(playlist): listing.unpaged_start_is_stale(again, before),
+        ):
+            self._members.pop(identifier, None)
+            self._counted.pop(identifier, None)
+            raise _read_stale(identifier, playlist.num_tracks, len(before))
         while playlist is not None:
             at = sorted(i for i, one in enumerate(before) if one in asked)[:REMOVE_CHUNK]
             if not at:

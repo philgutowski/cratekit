@@ -44,6 +44,10 @@ is read as landed for the account's edit, which is carried. While that filing
 stands, a never agreed queuing playlist's base is read without the track, as it
 stood at the queue (U230); an agreed snapshot is never lifted.
 
+AN ADD LEFT UNCONFIRMED IS THE PRODUCT'S (R-2986): a track the mirror asked for on a
+playlist and could not say had landed is read as agreed there once the account lists
+it (:func:`agreed_with`), and one it does not list is in no snapshot.
+
 HELD IS NEITHER CARRIED NOR UNDONE: the library and the account are left as
 they are and the gate names it. A playlist never agreed reads its account side
 as its snapshot, so every difference is rekordbox's. A SHORT LISTING carries no
@@ -56,7 +60,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 #: What becomes of one track a person changed on the account.
@@ -253,6 +257,34 @@ def moment(text: str) -> datetime | None:
     except ValueError:
         return None
     return found if found.tzinfo is not None else None
+
+
+#: How far past the mirror's own ask an added time may be and still be that ask's: an
+#: add is dated as it lands, so this is only room for two clocks (R-2986).
+ASKED_WITHIN = timedelta(hours=1)
+#: How long after an ask a listing may still be from before it: three times the two
+#: hours a read was measured stale, as the pairs hold it (R-2942).
+UNCONFIRMED_FOR = timedelta(hours=6)
+
+
+def agreed_with(
+    agreed: frozenset[str] | None, unconfirmed: Mapping[str, str], listed: Iterable[str],
+    added: Mapping[str, str],
+) -> frozenset[str] | None:
+    """The snapshot, with each unconfirmed add the account lists now (R-2986).
+
+    ``unconfirmed`` is each track to when it was asked for, ``added`` the account's
+    own added times. One added there later than that ask can have landed is a
+    person's, and is left out; a time not known leaves it the product's.
+    """
+    if agreed is None:
+        return None
+    landed = set()
+    for track in set(unconfirmed) & set(listed):
+        asked, at = moment(unconfirmed[track]), moment(added.get(track, ""))
+        if asked is None or at is None or at <= asked + ASKED_WITHIN:
+            landed.add(track)
+    return agreed | landed
 
 
 def _titles(places: Iterable[Place]) -> tuple[str, ...]:
@@ -845,6 +877,25 @@ def placed_after(
     return {track: at for track, at in placed.items() if track in kept or track not in now}
 
 
+def unconfirmed_after(
+    unconfirmed: Mapping[str, str], after: Iterable[str], held: Iterable[str], now: datetime
+) -> dict[str, str]:
+    """The unconfirmed adds a playlist keeps once the mirror finished it (R-2986).
+
+    One ``held`` covers keeps its word, as its snapshot does. Any other the account
+    holds ``after`` the writes is agreed now and dropped, and one it does not hold is
+    dropped once no listing from before the ask can be the reason, so a person who
+    puts the track there later is not read as the product.
+    """
+    on, kept = frozenset(after), frozenset(held)
+    return {
+        track: at
+        for track, at in unconfirmed.items()
+        if track in kept
+        or (track not in on and (asked := moment(at)) is not None and now <= asked + UNCONFIRMED_FOR)
+    }
+
+
 def agreed_after(
     base: Iterable[str] | None, after: Iterable[str], held: Iterable[str]
 ) -> frozenset[str]:
@@ -863,7 +914,8 @@ def agreed_after(
 
 
 __all__ = [
-    "ADDITIONS", "AGREED", "CARRIED", "FAVORITES", "FAVOURITE", "FOLDER", "GENRE", "HELD",
+    "ADDITIONS", "AGREED", "ASKED_WITHIN", "CARRIED", "FAVORITES", "FAVOURITE", "FOLDER", "GENRE", "HELD",
     "INBOX", "JOIN", "LEAVE", "MOVE", "NOT_READ", "REKORDBOX", "SERVED_STALE", "TREES", "UNFAVOURITE",
-    "UNFILE", "WIP", "Decided", "Decision", "Hold", "Mirrored", "Place", "agreed_after", "decide", "moment", "placed_after",
+    "UNCONFIRMED_FOR", "UNFILE", "WIP", "Decided", "Decision", "Hold", "Mirrored", "Place", "agreed_after",
+    "agreed_with", "decide", "moment", "placed_after", "unconfirmed_after",
 ]

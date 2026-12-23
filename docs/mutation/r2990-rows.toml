@@ -1,0 +1,97 @@
+name = "r2990"
+pass_kind = "full"
+
+[[rows]]
+id = "A1_asked_only_of_a_missing_track"
+description = "remove_tracks: asked from past the start only where an asked track is missing, so places of an old list holding them all are sent"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_remove_stale_places.py", "tests/test_prune_stale_start.py"]
+old = '''if playlist is not None and self._read('''
+new = '''if set(wanted) - set(before) and self._read('''
+
+[[rows]]
+id = "A2_asked_only_when_all_are_there"
+description = "remove_tracks: asked only where every asked track is on the reading, so one it lacks is said to be off"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_remove_stale_places.py", "tests/test_prune_stale_start.py"]
+old = '''if playlist is not None and self._read('''
+new = '''if playlist is not None and asked <= set(before) and self._read('''
+
+[[rows]]
+id = "A3_nothing_asked_still_asks"
+description = "remove_tracks: a removal of nothing asks about a playlist it never opened"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_remove_stale_places.py", "tests/test_prune_stale_start.py"]
+old = '''if playlist is not None and self._read('''
+new = '''if self._read('''
+
+[[rows]]
+id = "A4_asked_through_the_object_sent"
+description = "remove_tracks: the question is asked through the object the removal is sent with, so older places go with a newer tag"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_remove_stale_places.py", "tests/test_prune_stale_start.py"]
+old = '''lambda again=copy.copy(playlist):'''
+new = '''lambda again=playlist:'''
+
+[[rows]]
+id = "A5_first_page_only"
+description = "unpaged_start_is_stale: a long playlist is asked from its second track alone"
+file = "src/cratekit/acquire/listing.py"
+surface = "user"
+tests = ["tests/test_remove_stale_places.py", "tests/test_prune_stale_start.py", "tests/test_sync_pair_calls.py", "tests/test_outbound_window_lag.py"]
+old = '''        if at >= len(held):
+            return False'''
+new = '''        return False'''
+
+[[rows]]
+id = "A6_nothing_served_reads_as_right"
+description = "unpaged_start_is_stale: an answer of nothing before the end is taken as agreeing"
+file = "src/cratekit/acquire/listing.py"
+surface = "user"
+tests = ["tests/test_remove_stale_places.py", "tests/test_prune_stale_start.py", "tests/test_sync_pair_calls.py", "tests/test_outbound_window_lag.py"]
+old = ''' or (not served and at < len(held)):
+            return True'''
+new = ''':
+            return True
+        if not served:
+            return False'''
+
+[[rows]]
+id = "A7_asked_through_the_window"
+description = "remove_tracks: asked through the paged window, which lags a move for minutes, so a right reading is refused"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_outbound_window_lag.py", "tests/test_remove_stale_places.py"]
+old = '''listing.unpaged_start_is_stale(again, before)'''
+new = '''listing.start_is_stale(again, before)'''
+
+[[rows]]
+id = "E1_estimate_leaves_the_question_out"
+description = "account_write: a removal's forecast leaves out the request that asks about its first reading"
+file = "src/cratekit/sync/pair_calls.py"
+surface = "user"
+tests = ["tests/test_sync_pair_calls.py"]
+old = '''calls += judged_calls(len(now)) + start_calls(len(now))'''
+new = '''calls += judged_calls(len(now))'''
+
+[[rows]]
+id = "E2_estimate_counts_one_for_any_length"
+description = "start_calls: one request whatever the length, short on a playlist past a hundred and one tracks"
+file = "src/cratekit/sync/pair_calls.py"
+surface = "user"
+tests = ["tests/test_sync_pair_calls.py"]
+old = '''return max(1, math.ceil((count - 1) / PLAYLIST_PAGE))'''
+new = '''return 1'''
+
+[[rows]]
+id = "E3_estimate_counts_from_the_first_track"
+description = "start_calls: counted from the first track, one too many at 101 and 201"
+file = "src/cratekit/sync/pair_calls.py"
+surface = "user"
+tests = ["tests/test_sync_pair_calls.py"]
+old = '''return max(1, math.ceil((count - 1) / PLAYLIST_PAGE))'''
+new = '''return max(1, math.ceil(count / PLAYLIST_PAGE))'''

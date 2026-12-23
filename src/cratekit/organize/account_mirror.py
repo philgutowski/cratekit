@@ -790,7 +790,11 @@ def _read_edits(cfg: config.Config, reading: Reading, links: dict[str, tuple[str
                 continue
             silent = ""
             try:
-                listing = reading.account.playlist_listing(mine.remote_id)
+                # AN AGREED TRACK IT LACKS IS READ AS TAKEN OFF BY A PERSON, so an old
+                # list as long as the count is asked about there (R-2991).
+                listing = reading.account.playlist_listing(
+                    mine.remote_id, leaving=mine.agreed or ()
+                )
             except CratekitError as exc:
                 listing = None
                 # ONE THE PROVIDER SAYS IT DOES NOT HAVE is gone on every run, and no
@@ -807,7 +811,10 @@ def _read_edits(cfg: config.Config, reading: Reading, links: dict[str, tuple[str
                 place=place,
                 account=(mine.agreed or frozenset()) if listing is None else frozenset(listing.names),
                 rekordbox=frozenset(wanted),
-                agreed=mine.agreed,
+                # THE MIRROR'S OWN ADD, LANDED UNCONFIRMED, IS NO PERSON'S (R-2986).
+                agreed=mine.agreed if listing is None else edits.agreed_with(
+                    mine.agreed, mine.unconfirmed, listing.names, listing.added
+                ),
                 short=True if listing is None else listing.short,
                 account_added={} if listing is None else dict(listing.added),
                 rekordbox_added=added,

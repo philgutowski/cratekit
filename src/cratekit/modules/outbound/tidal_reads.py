@@ -25,7 +25,7 @@ Layer: modules.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Collection, Iterable, Sequence
 from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import urlsplit
@@ -477,7 +477,25 @@ class Reads:
             if identifier
         }
 
-    def playlist_listing(self, playlist_id: str) -> service.PlaylistListing:
+    def _start_is_stale(self, playlist_id: str, playlist: Any, ids: Sequence[str]) -> bool:
+        """Whether a listing as long as its count was served from before a change (R-2979).
+
+        One request, and one more for each further hundred tracks, since a change
+        past the first page shows on no read of the first
+        (:func:`listing.start_is_stale`).
+        """
+        return any(
+            self._read(
+                f"read the playlist {playlist_id} from past its start",
+                lambda start=start: listing.start_is_stale(playlist, ids, start),
+            )
+            for start in range(1, max(len(ids), 2), listing.PAGE_SIZES["playlist_tracks"])
+        )
+
+    def playlist_listing(
+        self, playlist_id: str, *, leaving: Collection[str] = (),
+        removes: Callable[[Sequence[str]], bool] | None = None,
+    ) -> service.PlaylistListing:
         """Every track on the playlist with its added time and the declared count (U201).
 
         One read, remembered as :meth:`track_names` remembers it. The added time
@@ -485,7 +503,9 @@ class Reads:
         zone, or none, is left out rather than guessed, since the mirror reads
         an absent time as unknown. The declared count is ``num_tracks``. A read
         short of it is asked again past where it ended (R-2939), and one served
-        stale is said so and not remembered.
+        stale is said so and not remembered. One not short that lacks a track of
+        ``leaving`` is asked again from past its start (R-2979), and so is one the
+        caller would remove a playlist on, which ``removes`` says of its tracks (R-2991).
         """
         playlist = self._playlist(playlist_id)
         pages: list[tuple[int, int]] = []
@@ -495,6 +515,12 @@ class Reads:
             f"read the playlist {playlist_id} past where its listing ended",
             lambda: listing.read_is_stale(playlist, ids, pages),
         )
+        declared = getattr(playlist, "num_tracks", None)
+        if not isinstance(declared, int) or isinstance(declared, bool):
+            declared = None
+        if not stale and (declared is None or len(ids) >= declared):
+            doubted = bool(set(leaving) - set(ids)) or (removes is not None and removes(ids))
+            stale = doubted and self._start_is_stale(playlist_id, playlist, ids)
         if not stale:
             self._members[playlist_id] = ids
             self._judged.add(playlist_id)
@@ -506,11 +532,8 @@ class Reads:
             names[identifier] = (_shown_artist(track), _title(track))
             if moment := _added_at(track):
                 added[identifier] = moment
-        declared = getattr(playlist, "num_tracks", None)
         return service.PlaylistListing(
-            names=names, added=added, listed=len(ids),
-            declared=declared if isinstance(declared, int) and not isinstance(declared, bool) else None,
-            stale=stale,
+            names=names, added=added, listed=len(ids), declared=declared, stale=stale
         )
 
     # ── folders (R-835) ─────────────────────────────────────────────────────

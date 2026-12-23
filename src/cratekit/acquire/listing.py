@@ -690,6 +690,26 @@ def _is_count(declared: Any) -> bool:
     return isinstance(declared, int) and not isinstance(declared, bool) and declared >= 0
 
 
+def _unpaged_caller(playlist: Any) -> Callable[[int], Callable[[int, int], Any]]:
+    """The client's read of a playlist with no window from an offset, for :func:`fetch_with_retry`."""
+
+    def call(offset: int) -> Callable[[int, int], Any]:
+        def ask(_limit: int, _offset: int) -> Any:
+            try:
+                return playlist.tracks(offset=offset) if offset else playlist.tracks()
+            except TypeError as exc:
+                # A signature fault, not a wait: the ladder would only sleep on it.
+                raise ListingNotPaginated(
+                    f"{type(playlist).__name__}.tracks cannot be called with no "
+                    f"window, so the playlist cannot be read as the provider serves "
+                    f"it unpaged; the provider client changed shape"
+                ) from exc
+
+        return ask
+
+    return call
+
+
 def playlist_tracks_unpaged(
     playlist: Any, *, beside: int = 0, pages_read: Sequence[tuple[int, int]] = (),
     window: Sequence[str] = (), **retry: Any,
@@ -729,20 +749,7 @@ def playlist_tracks_unpaged(
     another version tag is kept whole, whatever its tracks, since the later page may
     be the old one.
     """
-    def call(offset: int) -> Callable[[int, int], Any]:
-        def ask(_limit: int, _offset: int) -> Any:
-            try:
-                return playlist.tracks(offset=offset) if offset else playlist.tracks()
-            except TypeError as exc:
-                # A signature fault, not a wait: the ladder would only sleep on it.
-                raise ListingNotPaginated(
-                    f"{type(playlist).__name__}.tracks cannot be called with no "
-                    f"window, so the playlist cannot be read as the provider serves "
-                    f"it unpaged; the provider client changed shape"
-                ) from exc
-
-        return ask
-
+    call = _unpaged_caller(playlist)
     rows = list(fetch_with_retry(call(0), limit=0, offset=0, **retry) or [])
     declared = getattr(playlist, "num_tracks", None)
     if not _is_count(declared) or len(rows) < 2:
@@ -894,6 +901,30 @@ def start_is_stale(
     return [row_id(row) for row in page or []] != list(listed[start : start + size])
 
 
+def unpaged_start_is_stale(playlist: Any, listed: Sequence[str], **retry: Any) -> bool:
+    """Whether an unpaged read NOT short of its count was served from before a change (R-2990).
+
+    :func:`start_is_stale` asked of the read a removal takes its places from: the
+    window can lag a move for minutes while the unpaged read is right (U226), so a
+    right reading asked about through the window would be called old.
+
+    Read from the second track to the end, each answer starting where the last
+    ended, since a change past the first page shows on no read of the first: one
+    request, and one more for each further page the client serves. A swap of the
+    first track alone is not seen (R-2988), nor a read as old from every offset.
+    """
+    call = _unpaged_caller(playlist)
+    held, at = list(listed), 1
+    while True:
+        page = fetch_with_retry(call(at), limit=0, offset=at, **retry) or []
+        served = [row_id(row) for row in page]
+        if served != held[at : at + len(served)] or (not served and at < len(held)):
+            return True
+        at += len(served)
+        if at >= len(held):
+            return False
+
+
 #: Every listing shape as name to wrapper. The test suite's guard reads it, so a new
 #: wrapper arms the guard for its methods (P3).
 WRAPPERS: dict[str, Callable[..., list[Any]]] = {
@@ -923,5 +954,5 @@ __all__ = [
     "artist_releases", "favorite_tracks", "favorite_tracks_declared", "fetch_with_retry",
     "folder_folders", "folder_playlists", "paginate", "paginate_cursor", "judge_window",
     "playlist_tracks", "playlist_tracks_unpaged", "read_is_stale", "row_id",
-    "start_is_stale",
+    "start_is_stale", "unpaged_start_is_stale",
 ]

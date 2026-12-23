@@ -46,7 +46,7 @@ a title back, and ``export set --rename``, which follows a rename in the library
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Protocol
@@ -217,15 +217,17 @@ class RemoteAccount(Protocol):
         Returns every asked identifier the playlist holds once done. One the
         provider would not add is left out rather than raised: one withdrawn
         track is no reason to add none of a label's year. One left out was
-        refused only when :meth:`unconfirmed` does not name it.
+        refused only when :meth:`unconfirmed` does not name it. Where the read back
+        that would say so fails, its failure is raised, :meth:`unconfirmed` names
+        each track not known, and every other asked track landed (R-2982).
         """
 
     def unconfirmed(self, playlist_id: str) -> tuple[str, ...]:
         """The tracks the last :meth:`add_tracks` there may or may not have landed (R-2941).
 
         Asks the provider nothing. Each was named by no answer, and the playlist
-        read back after the add was served from before it, so none may be called
-        refused. The mirror's agreed list still lacks them (R-2941's residual).
+        read back after the add was served from before it or could not be read
+        (R-2982), so none may be called refused. The mirror's agreed list still lacks them (R-2941's residual).
         """
 
     def folders(self) -> dict[str, str]:
@@ -270,11 +272,19 @@ class RemoteAccount(Protocol):
         A read, for the gate a person approves a removal at. It writes nothing.
         """
 
-    def playlist_listing(self, playlist_id: str) -> PlaylistListing:
+    def playlist_listing(
+        self, playlist_id: str, *, leaving: Collection[str] = (),
+        removes: Callable[[Sequence[str]], bool] | None = None,
+    ) -> PlaylistListing:
         """Every track on the playlist with its added time and the declared count (U201).
 
         A read, for the account mirror, which tells a person's edit on the
         account from a track the read could not see. It writes nothing.
+        ``leaving`` is the tracks the caller would call off were they missing: a
+        listing as long as its count that lacks one is asked for once more, and is
+        ``stale`` where it was served from before a change (R-2979). ``removes``
+        is asked of the tracks read whether the caller would remove a playlist on
+        them, and such a listing is asked for once more the same way (R-2991).
         """
 
     def remove_tracks(self, playlist_id: str, remote_ids: tuple[str, ...]) -> tuple[str, ...]:
@@ -284,7 +294,9 @@ class RemoteAccount(Protocol):
         REFUSED BEFORE ANY PROVIDER CALL for any other playlist (U130). Every
         occurrence of an asked track comes off; nothing else moves. Returns every
         asked identifier the playlist no longer holds, so a resume asking again
-        records one that came off before and takes nothing.
+        records one that came off before and takes nothing. Nothing is sent, and
+        none missing is said to be off, until a read from further on agrees with the
+        first reading, which refuses otherwise (R-2979, R-2990).
         """
 
     def order_tracks(

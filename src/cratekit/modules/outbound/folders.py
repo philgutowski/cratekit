@@ -284,13 +284,15 @@ def apply(cfg: config.Config, account: RemoteAccount, planned: Plan, done: Appli
         if step.move or made:
             account.move_to_folder(remote_id, folder_id)
             done.moved.append(step.year)
-        for start in range(0, len(step.add), CHUNK):
-            chunk = step.add[start : start + CHUNK]
-            came = adds.add(account, remote_id, chunk)
+
+        def keep(came: adds.Added, year: str = step.year) -> None:
             ledger.record_label_tracks(
-                cfg, catalogue.label_id, step.year, added=came.landed, refused=came.refused
+                cfg, catalogue.label_id, year, added=came.landed, refused=came.refused
             )
-            adds.tally(done, step.year, came)
+            adds.tally(done, year, came)
+
+        for start in range(0, len(step.add), CHUNK):
+            adds.add(account, remote_id, step.add[start : start + CHUNK], keep)
     return done
 
 

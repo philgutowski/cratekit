@@ -109,7 +109,9 @@ def lagged(
         fake, real = getattr(account, name), getattr(adapter, name)
         monkeypatch.setattr(
             account, name,
-            lambda one, fake=fake, real=real: real("mine") if one == remote_id else fake(one),
+            lambda one, fake=fake, real=real, **asked: (
+                real("mine", **asked) if one == remote_id else fake(one, **asked)
+            ),
         )
     provider.reads = 0
     return provider
@@ -441,14 +443,17 @@ def test_a_removal_over_a_stale_count_refuses_at_once_even_where_an_order_would_
     assert provider.opened == 1 and slept == []
 
 
-def test_a_removal_after_one_the_window_lags_carries_the_tag_its_positions_came_with(installed):
+def test_a_write_after_a_removal_the_window_lags_carries_the_tag_its_positions_came_with(installed):
     """The longer window sends the walk a page further, served old: its tag must not stay."""
     provider = Behind([f"t{number}" for number in range(6)], lag=99)
     provider.window_only = provider.walk_lags = True
     account = _account(installed, provider)
     assert account.remove_tracks("mine", ("t1",)) == ("t1",)
-    assert account.remove_tracks("mine", ("t2",)) == ("t2",)
-    assert provider.members == ["t0", "t3", "t4", "t5"]
+    # Another removal asks from past the start, served old here: nothing more is sent (R-2990).
+    refused = _refused(lambda: account.remove_tracks("mine", ("t2",)))
+    assert refused.detail["problem"] == "read-stale" and len(provider.removals) == 1
+    assert account.order_tracks("mine", ("t5", "t0", "t2", "t3", "t4"))
+    assert provider.members == ["t5", "t0", "t2", "t3", "t4"] and provider.refused == 0
 
 
 # ── the walks ───────────────────────────────────────────────────────────────

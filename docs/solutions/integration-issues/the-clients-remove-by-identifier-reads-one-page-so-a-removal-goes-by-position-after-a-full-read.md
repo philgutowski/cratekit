@@ -54,6 +54,14 @@ position. So the adapter supplies positions it can vouch for:
    before with exactly the asked positions gone. Anything else is refused as
    not retryable, with "check by hand" as the only step, because another
    removal by position would compound a wrong one.
+7. **Ask about the first reading from past its start before sending.** A read
+   can be from before a change, as long as the count, and hold every asked
+   track at another place. Whether such a read can carry the current tag was
+   never measured, so the tag is not trusted to refuse it (R-2990). Ask the
+   unpaged read, the one the places came from: the paged window was measured
+   serving an old order for minutes after a move, so asked through it a right
+   list is refused. Ask through a copy of the playlist object, so the removal
+   keeps the tag of the places it read.
 
 ## The planner's half
 
@@ -63,7 +71,9 @@ alone would say a track is gone that is still on the playlist. So a track the
 plan reads as already off is still sent through `remove_tracks`, with nothing
 at its position, and recorded only once the adapter's full read vouches for
 it. A playlist holding an unplayable track then refuses instead, which is
-R-894.
+R-894. That read can itself be from before a change and as long as the count,
+so a track it lacks is recorded only once a read from past its start agrees
+with it too (R-2979).
 
 ## The rule
 
