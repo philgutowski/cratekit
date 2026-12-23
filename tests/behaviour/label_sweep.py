@@ -1,7 +1,4 @@
-"""The label sweep's scenarios: the releases it offers for a label, through every verb that drives it (U308).
-
-A sweep queued before U109 still resumes through `crate sync labels`.
-"""
+"""The label sweep's scenarios: the releases it offers for a label, through every verb that drives it (U308)."""
 
 from __future__ import annotations
 
@@ -16,6 +13,7 @@ from tests.test_label_workers import (
     playlist_of,
     queued_sweep,
     readable,
+    sweep_argv,
 )
 from tests.test_label_workers import installed as installed  # noqa: PLC0414
 
@@ -26,13 +24,12 @@ QUEUE = ("review", "list", "--queue", "label-release", "--all")
 def test_a_sweep_offers_each_labels_releases(stage, installed, monkeypatch):
     for name in LABELS:
         assert stage.crate("label", "registry", "add", name).code == OK
-    assert stage.crate("sync", "labels").code != OK
     bury(installed, "hf-2")
     bind(monkeypatch, readable(*SLUGS[:2]))
     job_id = queued_sweep()
-    swept = stage.crate("sync", "labels", "--job", job_id)
+    swept = stage.crate(*sweep_argv(job_id))
     assert swept.code != OK, swept.stdout  # kompakt cannot be listed, so its item fails
-    assert stage.json("sync", "labels", "--job", job_id).code != OK
+    assert stage.json(*sweep_argv(job_id)).code != OK
     stage.json(*QUEUE)
     assert stage.crate("review", "list", "--queue", "label-release", "--group-by", "label").code == OK
 

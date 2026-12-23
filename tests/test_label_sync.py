@@ -23,7 +23,7 @@ from tests.cli_drive import drive, drive_human
 from tests.label_fakes import FakeCatalogue, FakePagedArtist, FakeRelease, catalogue_factory
 from tests.test_config import valid_data
 from tests.test_label_workers import one_parser as one_parser  # noqa: PLC0414 - fixture
-from tests.test_label_workers import queued_sweep
+from tests.test_label_workers import queued_sweep, sweep_argv
 
 SRC_ROOT = Path(__file__).resolve().parents[1] / "src"
 LABEL = "Tide Works"
@@ -338,7 +338,7 @@ def test_not_now_moves_the_marker_and_a_release_published_after_is_asked_next_ru
 
 
 def sweep_labels() -> None:
-    code, resumed = drive(["sync", "labels", "--job", queued_sweep()])
+    code, resumed = drive(sweep_argv(queued_sweep()))
     assert code == int(ExitCode.OK), resumed
 
 
@@ -380,7 +380,7 @@ def test_the_labels_sweep_refuses_an_unreadable_record_before_any_login(installe
     resolved: list[object] = []
     monkeypatch.setattr(catalogue, "resolve", lambda cfg: resolved.append(cfg))
     write_record(installed, "{not json")
-    code, refused = drive(["sync", "labels", "--job", queued_sweep()])
+    code, refused = drive(sweep_argv(queued_sweep()))
     assert "label-sync-unusable" in json.dumps(refused)
     assert resolved == []
     assert items(installed) == {}

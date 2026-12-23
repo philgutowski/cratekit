@@ -290,14 +290,6 @@ sync land` and the night pass, `crate sync night`, do, and refuses
 queues nothing for them, whatever the profile enables, and its report names
 `crate label sync` instead, so a routine sync can never start a label download.
 
-`crate sync labels` is retired. It queues nothing and names the guided verb. It
-still resumes a labels sweep queued before the guided verb replaced it, so a job
-already in the queue is never lost:
-
-```bash
-crate sync labels --job JOB_ID
-```
-
 ## When it refuses
 
 Read the refusal. A label verb refuses for a small number of specific reasons,

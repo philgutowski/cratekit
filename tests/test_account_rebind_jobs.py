@@ -274,7 +274,7 @@ OPEN_STATES = sorted(str(one) for one in set(jobs.JobState) - jobs.TERMINAL_STAT
 ACCOUNT_WORKERS = {
     "acquire.download", "acquire.fallback-fetch", "acquire.bandcamp-fetch", "export.playlist",
     "intake.playlist", "intake.set", "label.import", "label.judge", "sync.favorites",
-    "sync.labels", "tag.folder",
+    "tag.folder",
 }
 
 

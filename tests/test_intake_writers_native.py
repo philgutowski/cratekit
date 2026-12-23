@@ -37,7 +37,7 @@ from tests.test_intake_land_native import (
     _release_process_locks as _release_process_locks,  # noqa: PLC0414
 )
 from tests.test_intake_land_native import silence as silence  # noqa: PLC0414
-from tests.test_label_workers import LABELS, SLUGS, queued_sweep, readable, register
+from tests.test_label_workers import LABELS, SLUGS, queued_sweep, readable, register, sweep_argv
 from tests.test_label_workers import bind as bind_catalogue
 from tests.test_outbound_workers import _resume as resume_outbound
 from tests.test_outbound_workers import bind as bind_account
@@ -746,7 +746,7 @@ def test_the_label_batch_sweeps_on_either_medium(either, monkeypatch):
     register(*LABELS[:2])
     bind_catalogue(monkeypatch, readable(*SLUGS[:2]))
     job_id = queued_sweep()
-    code, resumed = drive(["sync", "labels", "--job", job_id])
+    code, resumed = drive(sweep_argv(job_id))
     assert code == int(ExitCode.OK), resumed
     assert resumed["data"]["state"] == str(jobs.JobState.SUCCEEDED)
     with jobs.open_store() as store:

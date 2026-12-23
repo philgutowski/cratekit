@@ -39,9 +39,16 @@ Reduce, do not delete. U109's shape: without `--job` the verb refuses
 `verb-retired` and names the replacement, with `--job` it resumes the old sweep.
 The cost is that the entry keeps its `long_running`, `destructive` and write
 declarations and its doctor checks, so a retired verb stays in `crate --help` and
-in doctor's readiness. That residual is filed as R-885. Remove the entry only
-after a check that no job is queued under its key, and pin both paths with tests
-(refusal without `--job`, resume with it).
+in doctor's readiness (R-885). Remove the entry only after a check that no job is
+queued under its key, and pin both paths with tests (refusal without `--job`,
+resume with it).
+
+U1073 (#1367) did that removal. The job store never expires a job, so the check is
+a reading of the machine's own store, and a job still resumable there is finished or
+dropped by the person who owns it. Remove the entry, its handler binding and its
+resume key together: `crate job resume` then refuses the old job as a handler this
+build does not register. It must look the handler up before it re-arms the job, or
+the refusal leaves a failed job queued with nothing to run it.
 
 Related: the refusal's text must also reach the raised-cause exit, see
 `a-queued-verb-has-two-exits-and-an-advisory-on-the-envelope-only-reaches-one.md`.

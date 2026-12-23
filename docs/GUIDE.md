@@ -2851,9 +2851,6 @@ Other label verbs:
 | `label prune LABEL` | Takes held or no longer confirmed tracks, and tracks removed from the library on purpose (tombstoned by `delete review`, `swipe apply` or `intake unland`), off the year playlists it made; a playlist left empty is said and kept. |
 | `label heard LABEL YEAR DATE [--release ID]` | Moves a dated `<Label> <year> new <date>` playlist's tracks into the year playlist and removes the dated one. |
 
-`crate sync labels` is retired; it only resumes a labels sweep queued before
-`label sync`, with `--job JOB_ID`.
-
 ### Bandcamp
 
 ```bash
