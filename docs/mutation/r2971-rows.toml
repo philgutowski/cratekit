@@ -10,13 +10,13 @@ tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
 old = '''
     if before is None or after is None:
         return False
-    was, now
+    was, now = {one[0]: one for one in before}, {one[0]: one for one in after}
 '''
 new = '''
     if before is None or after is None:
         return False
     return True
-    was, now
+    was, now = {one[0]: one for one in before}, {one[0]: one for one in after}
 '''
 
 [[rows]]
@@ -27,12 +27,12 @@ surface = "user"
 tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
 old = '''
         if name not in now:
-            if _named
+            if _named(folder, name, files):
 '''
 new = '''
         return False
         if name not in now:
-            if _named
+            if _named(folder, name, files):
 '''
 
 [[rows]]
@@ -122,12 +122,12 @@ tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
 old = '''
     if before is None or after is None:
         return False
-    was, now
+    was, now = {one[0]: one for one in before}, {one[0]: one for one in after}
 '''
 new = '''
     if before is None or after is None:
         return True
-    was, now
+    was, now = {one[0]: one for one in before}, {one[0]: one for one in after}
 '''
 
 [[rows]]
@@ -137,10 +137,10 @@ file = "src/cratekit/intake/rehearsal.py"
 surface = "user"
 tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
 old = '''
-{one[0]: one[3] if one[4] else one for one in rows or ()}
+{one[0]: one[3] if one[4] else one for one in rows or ()} for rows in (before, after)
 '''
 new = '''
-{one[0]: one[3] for one in rows or ()}
+{one[0]: one[3] for one in rows or ()} for rows in (before, after)
 '''
 
 [[rows]]
@@ -151,10 +151,10 @@ surface = "user"
 tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
 old = '''
         bool(gone)
-        and all(_named
+        and all(_named(folder, name, files) for name in gone)
 '''
 new = '''
-        all(_named
+        all(_named(folder, name, files) for name in gone)
 '''
 
 [[rows]]
@@ -190,10 +190,10 @@ file = "src/cratekit/intake/rehearsal.py"
 surface = "user"
 tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
 old = '''
-for name, _size, _time in now - before.log if
+for name, _size, _time in now - before.log if name.endswith(".json")}:
 '''
 new = '''
-for name, _size, _time in now if
+for name, _size, _time in now if name.endswith(".json")}:
 '''
 
 [[rows]]
@@ -220,10 +220,10 @@ file = "src/cratekit/intake/rehearsal.py"
 surface = "user"
 tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
 old = '''
-TypeError, AttributeError, CratekitError
+TypeError, AttributeError, CratekitError):
 '''
 new = '''
-TypeError, CratekitError
+TypeError, CratekitError):
 '''
 
 [[rows]]
@@ -261,11 +261,11 @@ surface = "user"
 tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
 old = '''
     if wrote:
-        too
+        too = f"; {_and(beside)} moved while the rehearsal ran too" if beside else ""
 '''
 new = '''
     if wrote and len(wrote) == len(changed):
-        too
+        too = f"; {_and(beside)} moved while the rehearsal ran too" if beside else ""
 '''
 
 [[rows]]
@@ -319,11 +319,11 @@ surface = "user"
 tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
 old = '''
                 with suppress(OSError):
-                    found[one]
+                    found[one] = _listed(Path(one))
 '''
 new = '''
                 if True:
-                    found[one]
+                    found[one] = _listed(Path(one))
 '''
 
 [[rows]]
@@ -336,12 +336,12 @@ old = '''
         if record.workflow == WORKFLOW
         for row in (record.detail.get(RECORDED_REMOVALS_KEY) or {}).get("rows") or ()
     )
-    return frozenset(locations
+    return frozenset(locations.norm_for_compare(path) for path in found if path)
 '''
 new = '''
         for row in (record.detail.get(RECORDED_REMOVALS_KEY) or {}).get("rows") or ()
     )
-    return frozenset(locations
+    return frozenset(locations.norm_for_compare(path) for path in found if path)
 '''
 
 [[rows]]
@@ -353,10 +353,10 @@ tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
 old = '''
             root=cfg.library.root, prefix_map=rules,
         ).path
-        for record
+        for record in records
 '''
 new = '''
             root="/", prefix_map=rules,
         ).path
-        for record
+        for record in records
 '''
