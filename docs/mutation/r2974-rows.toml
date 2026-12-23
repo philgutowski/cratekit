@@ -1,0 +1,88 @@
+name = "r2974"
+pass_kind = "full"
+
+[[rows]]
+id = "P1_prune_reads_plainly"
+description = "_step: the playlist is read with no question whether it is stale, so a track not served reads as already off"
+file = "src/cratekit/modules/outbound/prune.py"
+surface = "user"
+tests = ["tests/test_prune.py"]
+old = '''        names = whole.listed(account, remote_id, name, again, origin=_ORIGIN).names
+'''
+new = '''        names = account.track_names(remote_id)
+'''
+
+[[rows]]
+id = "P2_stale_left_alone"
+description = "_step: a stale refusal is caught with an unanswered read, so the gate still opens on the rest"
+file = "src/cratekit/modules/outbound/prune.py"
+surface = "user"
+tests = ["tests/test_prune.py"]
+old = '''        if exc.cause.reason != "unavailable-transient":
+            raise
+        why = f"the playlist could not be read'''
+new = '''        if not exc.cause.retryable:
+            raise
+        why = f"the playlist could not be read'''
+
+[[rows]]
+id = "P3_label_names_the_export_retry"
+description = "plan_label: the refusal names the export prune's retry"
+file = "src/cratekit/modules/outbound/prune.py"
+surface = "user"
+tests = ["tests/test_prune.py"]
+old = '''recorded.remote_id, leaving, LABEL_AGAIN)'''
+new = '''recorded.remote_id, leaving, EXPORT_AGAIN)'''
+
+[[rows]]
+id = "P4_export_names_the_label_retry"
+description = "plan_export: the refusal names the label prune's retry"
+file = "src/cratekit/modules/outbound/prune.py"
+surface = "user"
+tests = ["tests/test_prune.py"]
+old = '''record.remote_id, leaving, EXPORT_AGAIN)'''
+new = '''record.remote_id, leaving, LABEL_AGAIN)'''
+
+[[rows]]
+id = "D1_downloaded_reads_plainly"
+description = "downloaded: a label folder's playlist is read with no question whether it is stale"
+file = "src/cratekit/organize/root.py"
+surface = "user"
+tests = ["tests/test_organize_root.py"]
+old = '''                for one in whole.whole(self._remote, pid, name, AGAIN, origin=_ORIGIN)
+'''
+new = '''                for one in self._remote.playlist_tracks(pid)
+'''
+
+[[rows]]
+id = "D2_debris_reads_plainly"
+description = "_debris: the debris playlist is read with no question whether it is stale"
+file = "src/cratekit/organize/root.py"
+surface = "user"
+tests = ["tests/test_organize_root.py"]
+old = '''        read = whole.whole(remote, identity, name, AGAIN, origin=_ORIGIN)
+'''
+new = '''        read = remote.playlist_tracks(identity)
+'''
+
+[[rows]]
+id = "D3_debris_retry_unsaid"
+description = "root: the retry a debris row names is another verb's"
+file = "src/cratekit/organize/root.py"
+surface = "user"
+tests = ["tests/test_organize_root.py"]
+old = '''AGAIN = "run crate organize again"
+'''
+new = '''AGAIN = "run crate label heard again"
+'''
+
+[[rows]]
+id = "D4_the_reason_dropped"
+description = "_debris: the row left does not say why its read failed, so a stale read is not said"
+file = "src/cratekit/organize/root.py"
+surface = "user"
+tests = ["tests/test_organize_root.py"]
+old = '''            f"for it: {exc.cause.message}",
+'''
+new = '''            f"for it",
+'''
