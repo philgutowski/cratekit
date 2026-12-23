@@ -478,7 +478,7 @@ class PlaylistPlan:
     #: the snapshot then, the caller's hold, and whether the listing was short.
     held: frozenset[str] = frozenset()
     agreed: frozenset[str] | None = None
-    #: Tracks the mirror asked for before and could not say had landed (R-2986).
+    #: Tracks the mirror asked for before and never agreed there (R-2986, R-2992).
     unconfirmed: frozenset[str] = frozenset()
     hold: Hold = field(default_factory=Hold)
     short: bool = False
@@ -1101,10 +1101,12 @@ def apply(
             done.moved.append(step.name)
         for start in range(0, len(step.add), CHUNK):
             chunk = step.add[start : start + CHUNK]
+            # ASKED FOR BEFORE IT IS SENT (R-2992), each by its own time, so an add that
+            # landed before its call or a later write raised is still the mirror's own.
+            ledger.record_mirror_unconfirmed(cfg, planned.name, step.name, chunk)
             came = adds.add(account, remote_id, chunk)
             added_to.setdefault(step.name, set()).update(came.landed)
             ledger.record_mirror_refused(cfg, planned.name, step.name, came.refused)
-            ledger.record_mirror_unconfirmed(cfg, planned.name, step.name, came.unconfirmed)
             adds.tally(done, step.name, came)
     landed: dict[str, set[str]] = {}
     for step in planned.playlists:

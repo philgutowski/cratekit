@@ -316,13 +316,14 @@ def _ask(entry: dict[str, Any], tracks: Mapping[str, str]) -> None:
 
 
 def record_mirror_unconfirmed(
-    cfg: config.Config, folder: str, name: str, unconfirmed: Iterable[str]
+    cfg: config.Config, folder: str, name: str, asked: Iterable[str]
 ) -> None:
-    """Remember tracks asked for on one mirrored playlist and not known to have landed (R-2986).
+    """Remember tracks about to be asked for on one mirrored playlist, by the time now (R-2986).
 
-    Written as each add answers, so a stop part way still says they are the product's.
+    Written before each add is sent, so a stop anywhere after it still says they are the
+    product's (R-2992); a refusal, the mirror's removal or the folder's snapshot drops them.
     """
-    wanted = [str(one) for one in unconfirmed]
+    wanted = [str(one) for one in asked]
     if not wanted:
         return
     now = datetime.now(timezone.utc).isoformat()
