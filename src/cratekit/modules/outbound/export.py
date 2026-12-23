@@ -204,7 +204,7 @@ def apply(cfg: config.Config, account: RemoteAccount, planned: ExportPlan) -> Ex
 
     def keep(came: adds.Added) -> None:
         # ONE LEDGER WRITE FOR THE BATCH, AFTER THE ANSWER (U270, R-230), and before
-        # a read back that failed is raised (R-2982), so the resume asks for the rest.
+        # a read back that failed is raised (R-2982), so a rerun asks only for the rest.
         landed = {local: remote for local, remote in lacking.items() if remote in came.landed}
         if landed or noted:
             ledger.record_playlist_tracks(cfg, reserved.key, landed=landed, rows=noted)
