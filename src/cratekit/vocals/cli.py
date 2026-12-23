@@ -41,33 +41,18 @@ UNSCORED = "--unscored"
 def _require_extra() -> None:
     """Refuse when the model cannot load here and no fake loader is bound.
 
-    ``scoring.missing_requirement`` names the first missing piece, so a job
-    that could score nothing is refused before it is filed (R-370).
+    ``scoring.require_extra`` names the first missing piece, so a job that
+    could score nothing is refused before it is filed (R-370).
     """
     from cratekit.analysis import vocals as scoring
 
-    if scoring.loader_bound():
-        return
-    missing = scoring.missing_requirement()
-    if missing is None:
-        return
-    raise refuse(
-        "module-extras-missing",
-        f"scoring vocals cannot start in the process running this job: {missing}",
-        remedy=Remedy.INSTALL_MODULE_EXTRA,
-        origin=_ORIGIN,
-        detail={"extras": "vocals", "install": scoring.install(), "missing": missing},
-    )
+    scoring.require_extra("scoring vocals", origin=_ORIGIN)
 
 
 def _bind_defaults() -> None:
     from cratekit.analysis import vocals as scoring
 
-    if scoring.loader_bound():
-        return
-    from cratekit.analysis import vocal
-
-    scoring.bind_loader(vocal.default_loader)
+    scoring.bind_default()
 
 
 def _write_or_refuse(path: Path, fields: dict[str, Any]) -> None:

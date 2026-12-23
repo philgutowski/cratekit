@@ -22,6 +22,8 @@ from pathlib import Path
 from typing import Any, Callable, Mapping, MutableMapping
 
 from cratekit.core import pool
+from cratekit.core.cause import CratekitError, refuse
+from cratekit.core.exit_codes import Remedy
 from cratekit.modules import extras
 
 VOCAL_WORKER_BYTES = 1024 ** 3
@@ -168,6 +170,34 @@ def unavailable() -> str | None:
     the machine's.
     """
     return None if loader_bound() else missing_requirement()
+
+
+def unusable(doing: str, *, origin: tuple[str, ...]) -> CratekitError:
+    """The refusal of work the model cannot do here: what is missing, or how its load failed."""
+    missing = missing_requirement() or _VOCAL_FAILURE or "the loader reported no reason"
+    return refuse(
+        "module-extras-missing",
+        f"{doing} cannot start in the process running this job: {missing}",
+        remedy=Remedy.INSTALL_MODULE_EXTRA,
+        origin=origin,
+        detail={"extras": "vocals", "install": install(), "missing": missing},
+    )
+
+
+def require_extra(doing: str, *, origin: tuple[str, ...]) -> None:
+    """Refuse when the model cannot load here and no fake loader is bound (R-370),
+    so work that could score nothing is refused before it starts."""
+    if unavailable() is not None:
+        raise unusable(doing, origin=origin)
+
+
+def bind_default() -> None:
+    """Bind the shipped loader where none is bound."""
+    if loader_bound():
+        return
+    from cratekit.analysis import vocal
+
+    bind_loader(vocal.default_loader)
 
 
 def unscored_warning(summary: Mapping[str, Any], *, verb: str) -> dict[str, str] | None:

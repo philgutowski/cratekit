@@ -279,7 +279,8 @@ reason. A word already saved as an alias has one answer and is **settled**. A
 row whose file is not here is in no cause and counted as **unread**; a routed
 row `tag rows` would give a word no folder takes is **joining**. The report
 writes nothing; `crate tag campaign` (U294) applies it under one gate, each
-step through its own verb, writing only the rows the backlog showed.
+step through its own verb, writing only the rows the backlog showed, once its
+own `--rehearse` covered the plan (U1195).
 
 *Avoid:* adoption's **withheld**, which is a routed row the plan will not place.
 
@@ -1526,8 +1527,11 @@ The rekordbox copy of a downloaded custom playlist (`sync/twins.py`,
 `crate sync twins`): named as on the account less any old `DOWNLOADED `, in
 `Custom Playlists <year>` beside INBOX, paired with the account playlist, or in
 its **home**, the rekordbox top level folder named as the account folder that
-lists the playlist (U1133, `twins.home_of`), where `sync twins` also moves one
-already landed. Never rotated. A playlist taken with every track already owned lands nothing, so its
+lists the playlist (U1133, `twins.home_of`), or, for an account folder
+`outbound.twin_homes` maps, the folder of its name inside the rekordbox top
+folder it is mapped to, `GUEST / Guest Inbox` (a **mapped home**, U1204);
+`sync twins` also moves one already landed there, and from one mapped home to
+another when its account playlist changed folder. Never rotated. A playlist taken with every track already owned lands nothing, so its
 twin is made by its job, `crate sync twins --job` (U1116), which a night pass
 and the menu bar app's Sync plan at its gate for the app to answer (R-2667),
 unless a landing of the same pass claims it and makes its twin (U1139). A

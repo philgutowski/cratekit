@@ -16,6 +16,7 @@ from collections.abc import Mapping
 from dataclasses import fields, replace
 from datetime import date
 from pathlib import Path, PurePosixPath
+from types import MappingProxyType
 
 from cratekit.core import profiles
 from cratekit.core.config_base import (
@@ -50,6 +51,7 @@ from cratekit.core.config_schema import (
     RECOGNITION_HOST_DOMAIN,
     REHEARSAL_THRESHOLD_KEY,
     TOOLS_DIR_KEY,
+    TWIN_HOMES_KEY,
     AcquisitionConfig,
     BackupConfig,
     OutboundConfig,
@@ -275,6 +277,7 @@ def validate(data: Mapping) -> list[str]:
     problems += _validate_aging_thresholds(data)
     problems += _validate_export_staleness(data)
     problems += _validate_pair_skip_folders(data)
+    problems += _validate_twin_homes(data)
     problems += _validate_keep_folders(data)
     problems += _validate_tools_dir(data)
     problems += _validate_pair_order_every_pair(data)
@@ -554,6 +557,40 @@ def _validate_pair_skip_folders(data: Mapping) -> list[str]:
             f"playlists under it would be paired with the account."
         ]
     return []
+
+
+def _twin_home_name(name: object) -> str:
+    """A folder name of ``outbound.twin_homes`` as it is matched: NFC, no spaces around it."""
+    return unicodedata.normalize("NFC", str(name)).strip()
+
+
+def _validate_twin_homes(data: Mapping) -> list[str]:
+    """The account folders whose twins live under a rekordbox folder (U1204): names to names."""
+    value = _dig(data, TWIN_HOMES_KEY)
+    if value is None:
+        return []
+    if not isinstance(value, Mapping) or not all(
+        isinstance(one, str) and _twin_home_name(one) for pair in value.items() for one in pair
+    ):
+        return [
+            f"{TWIN_HOMES_KEY} must be a table of account folder names, each to the name of a "
+            f"rekordbox top level folder, as in {{ \"Guest Inbox\" = \"GUEST\" }}, found "
+            f"{value!r}. A folder that cannot be named is no home, and its twins would stay "
+            f"where they are unsaid."
+        ]
+    names = [_twin_home_name(one) for one in value]
+    problems = [
+        f"{TWIN_HOMES_KEY} names the account folder {name!r} more than once, the spaces "
+        f"around a name not counting, so which rekordbox folder it goes under is not said."
+        for name in sorted({one for one in names if names.count(one) > 1})
+    ]
+    problems += [
+        f"{TWIN_HOMES_KEY} names the account folder {name!r}, a year folder, where filing "
+        f"puts every downloaded playlist, so it is never a twin's home; name another folder."
+        for name in sorted(set(names))
+        if re.fullmatch(r"[0-9]{4}", name)
+    ]
+    return problems
 
 
 #: Characters rclone reads as a pattern in a filter, or as its escape, so a
@@ -1046,9 +1083,15 @@ def _build(cls, raw: Mapping, *, overrides: Mapping[str, object] | None = None):
 
 
 def _outbound(raw: Mapping) -> OutboundConfig:
-    """The outbound section, the skip list held as a tuple so the frozen config stays hashable."""
+    """The outbound section, the skip list held as a tuple and the twins' homes read only."""
     built = _build(OutboundConfig, raw)
-    return replace(built, pair_skip_folders=tuple(str(one) for one in built.pair_skip_folders))
+    return replace(
+        built,
+        pair_skip_folders=tuple(str(one) for one in built.pair_skip_folders),
+        twin_homes=MappingProxyType(
+            {_twin_home_name(key): _twin_home_name(top) for key, top in built.twin_homes.items()}
+        ),
+    )
 
 
 def _backup(data: Mapping) -> BackupConfig:

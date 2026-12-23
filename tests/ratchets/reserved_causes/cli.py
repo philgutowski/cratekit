@@ -3,6 +3,8 @@
 Read and explained by ``tests/_pinned_reserved_populations.py``."""
 
 KEBAB_LITERALS = {
+    # 2026-12-22, U1203.
+    'cli/verbs/tag_measure.py': ['library-volume-unmounted', 'source-missing', 'utf-8'],
     'cli/restore_prune.py': ['internal-error', 'restore-prune-session-open'],  # 2026-12-10, U1101
     # 2026-11-30, U976. 2026-11-30, R-2140: the rebind names open account work.
     'cli/verbs/account.py': [
@@ -260,7 +262,7 @@ KEBAB_LITERALS = {
     'cli/night_retry.py': ['library-volume-not-mounted', 'utf-8'],  # 2026-12-22, U1199: a drive away retries.
     # 2026-12-19, U1159: the pass's account mirror not planned beside a run of it waiting.
     # 2026-12-19, R-2817: a mirror its last plan's stop at its own ceiling holds back.
-    'cli/sync_owned_step.py': ['inbox-unread', 'mirror-night-too-small', 'mirror-run-waiting', 'mirror-stopped-at-ceiling', 'sync-twins-left'],  # 2026-12-22, U1172: the twin verb's left warning, read to say why no twin was made.
+    'cli/sync_owned_step.py': ['inbox-unread', 'mirror-night-too-small', 'mirror-run-waiting', 'mirror-stopped-at-ceiling', 'sync-twins-folder-absent', 'sync-twins-left', 'sync-twins-not-moved'],  # 2026-12-22, U1172: the twin verb's left warning, read to say why no twin was made; U1204: its two about a move.
     'cli/sync_mirror_stop.py': ['utf-8'],  # 2026-12-19, R-2817: the stop record's encoding.
     # 2026-12-09, U1089: the pass's pair step, its states and the pair downloads' source.
     'cli/sync_pair_step.py': ['answered-in-part', 'not-planned', 'playlist-pair'],
@@ -357,11 +359,14 @@ KEBAB_LITERALS = {
         'campaign-landed',
         'campaign-moved-since-plan',
         'campaign-nothing-to-write',
+        'campaign-rehearsed',  # 2026-12-22, U1195
         'campaign-remainder',
         'campaign-resort-next',
         'campaign-rows-left',
+        'campaign-rows-not-rehearsed',  # 2026-12-22, U1195
         'campaign-words-left',
         'config-unusable',
+        'decision-stale',  # 2026-12-22, U1195
         'file-carries-another-spelling',
         'internal-error',
         'not-run',
@@ -423,6 +428,8 @@ NAMED_WITH_OWN = {
 }
 
 LITERAL_HOLDERS = {
+    # 2026-12-22, U1203.
+    'cli/verbs/tag_measure.py': ['library-volume-unmounted', 'source-missing'],
     # 2026-12-22, U1199: the retry names the drive refusal it waits on, raised by core/config.py.
     'cli/night_retry.py': ['library-volume-not-mounted'],
     'cli/fork.py': ['fork-refused', 'rclone-missing', 'rekordbox-running'],  # 2026-11-30, U975
@@ -538,8 +545,10 @@ LITERAL_HOLDERS = {
     'cli/verbs/login.py': ['credential-missing'],
     # 2026-10-31, U168: a run with no command line to continue is refused.
     'cli/verbs/runs.py': ['decision-unknown-gate', 'run-not-continuable'],
-    # 2026-11-21, U294: a new module, crate tag campaign.
-    'cli/verbs/tag_campaign.py': ['config-unusable', 'internal-error', 'review-selection-invalid'],
+    # 2026-11-21, U294: a new module, crate tag campaign. decision-stale joined, U1195.
+    'cli/verbs/tag_campaign.py': [
+        'config-unusable', 'decision-stale', 'internal-error', 'review-selection-invalid',
+    ],
     # Re-pinned on the merge of main at e686759 (U125) into fable/300, 2026-10-10:
     # a new module, crate taxonomy upgrade (U132). Measured on the merged tree.
     # 2026-11-21, U298: the literal left with the helper it named, which has one home now.
@@ -556,6 +565,7 @@ LITERAL_HOLDERS = {
 
 # 2026-12-01, U1004: cli/doctor.py left the set when crate status moved out of it.
 LITERAL_HOLDERS_WITH_INTEGER = frozenset({
+    'cli/verbs/tag_measure.py',  # 2026-12-22, U1203: the fewest tracks a floor may be.
     'cli/verbs/adopt_backfill.py',  # 2026-12-12, U1117: how many entries did not read back.
     'cli/gates.py',  # 2026-11-01, U186: the sibling window's twelve hours.
     'cli/status.py',  # 2026-12-22, U1188: crate status's open runs and folded gates.
