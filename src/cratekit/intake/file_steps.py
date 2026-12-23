@@ -13,8 +13,9 @@ own, and for a file whose row a removal took out the record of that removal,
 which a later pass finishing a stopped one's files adds to. NO SESSION OF ITS
 OWN, which ``crate restore`` would list with nothing to restore, so a verb that
 keeps no record notes nothing, and its write stays the defect.
-``tests/test_music_file_writers.py`` names every writer of a music
-file, those that note and those that do not.
+``tests/test_music_file_writers.py`` names every module that
+writes a music file's tags or art or trashes one, those that note and those that
+do not; a rename or a file landed is noted by none.
 
 NOTHING IS NOTED WHILE A REHEARSAL'S OWN BODY RUNS in this process, and a
 rehearsal's own records go to its area, so no rehearsal can vouch for itself:

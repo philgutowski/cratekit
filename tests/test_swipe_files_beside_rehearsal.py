@@ -526,6 +526,18 @@ def test_a_step_is_noted_as_the_file_was_and_as_it_is(cfg, tmp_path):
     }}
 
 
+def test_a_write_interrupted_after_its_save_is_noted_and_the_interrupt_stands(cfg, tmp_path):
+    session.log_dir(cfg).mkdir(parents=True, exist_ok=True)
+    record = session.SessionRecord(session_id="made-up", workflow="tag-set", started="")
+    file = tmp_path / "one.flac"
+    file.write_bytes(b"one")
+    with pytest.raises(KeyboardInterrupt), file_steps.noting(cfg, record)(file):
+        file.write_bytes(b"three")
+        raise KeyboardInterrupt
+    (step,) = file_steps.taken([session.read_record("made-up", cfg)]).values()
+    assert [one[0] for one in step.values()] == [5]
+
+
 def test_a_rehearsals_own_body_notes_nothing(phone, offline):
     """Were one to write the live library as the pass does, no record would vouch for it."""
     cfg, sending = phone

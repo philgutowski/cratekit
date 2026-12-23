@@ -1504,6 +1504,13 @@ written or lost.
 **Closes when:** the refusal for a library that moved names the failure it
 stands in front of. Ledger only: it costs one more rehearsal.
 
+**Amended 2026-12-23, at the review of #1818, R-3000.** The same order stands in
+front of a state file the rehearsal's own body wrote: driven with such a write
+planted in `repair numbers --rehearse` and a `tag set` beside it, the refusal
+is `rehearsal-library-moved` and names no state file, where before R-3000 the
+music folder was called the defect. No shipped body writes one, and a move of
+the live database already hid it.
+
 ---
 
 ## R-2973. A backup acknowledgment another process mints beside a rehearsal, with no answer from a phone, is still said to be the rehearsal's own write

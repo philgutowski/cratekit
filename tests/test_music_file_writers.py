@@ -1,9 +1,10 @@
-"""R-3000: every module that writes a music file's tags or moves one to the Trash is named here,
+"""R-3000: every module that writes a music file's tags or art or trashes one is named here,
 as one that notes the file for a rehearsal beside it or one that does not, and why.
 
 A new writer fails this until it is listed. One that keeps a session record of its write notes
 through ``cratekit.intake.file_steps``; one listed as left keeps the refusal it always had, the
-rehearsal's own write, and nothing is lost by it.
+rehearsal's own write, and nothing is lost by it. A rename or a file landed is not read here:
+no verb notes one.
 """
 
 from __future__ import annotations
@@ -19,22 +20,22 @@ WRITES = frozenset({
     "write_front_cover", "move_to_trash",
 })
 
-#: Each writer whose every write is noted, and the function of its own the note is taken around
-#: where that is not the write itself.
+#: Each writer whose every write is noted, and its own functions that write, where the note is
+#: taken around the first of them rather than around the write itself.
 NOTED = {
     # tag set, and the swipe pass's genres.
-    "tagging/genre_set.py": "",
+    "tagging/genre_set.py": (),
     # tag rows, a hand row's word copied to its file.
-    "tagging/rows.py": "",
+    "tagging/rows.py": (),
     # tag suggest.
-    "tagging/suggest.py": "",
+    "tagging/suggest.py": (),
     # mirror-edits, tag peak and the swipe pass's bands.
-    "organize/mirror_edits.py": "_write_tags",
-    "analysis/head_adopt.py": "",
+    "organize/mirror_edits.py": ("_write_tags", "_write_peak"),
+    "analysis/head_adopt.py": (),
 }
 
 NO_RECORD = "keeps no session record of its file write"
-STAGING = "writes files in staging, before they land"
+STAGING = "tags files in staging, and keeps no session record; a landing's rehearsal watches there"
 
 #: Each writer whose write a rehearsal beside it still calls its own.
 LEFT = {
@@ -71,15 +72,18 @@ def _writers() -> set[str]:
     }
 
 
-def _unnoted(tree: ast.AST, writes: frozenset[str]) -> list[int]:
-    """The line of each call to one of ``writes`` that no ``with`` taking a note holds."""
+def _unnoted(tree: ast.AST, through: tuple[str, ...] = ()) -> list[int]:
+    """The line of each write, and each call to a function ``through``, that neither a ``with``
+    taking a note nor one of those functions holds."""
     held = {
         id(inner)
         for node in ast.walk(tree)
-        if isinstance(node, ast.With) and any(_called(one.context_expr) in ("noting", "noted") for one in node.items)
+        if (isinstance(node, ast.With)
+            and any(_called(one.context_expr) in ("noting", "noted") for one in node.items))
+        or (isinstance(node, ast.FunctionDef) and node.name in through)
         for inner in ast.walk(node)
     }
-    return [node.lineno for node in ast.walk(tree) if _called(node) in writes and id(node) not in held]
+    return [node.lineno for node in ast.walk(tree) if _called(node) in WRITES.union(through) and id(node) not in held]
 
 
 def test_every_writer_of_a_music_file_is_named_as_noting_it_or_as_left():
@@ -90,12 +94,14 @@ def test_every_writer_of_a_music_file_is_named_as_noting_it_or_as_left():
 def test_each_writer_named_as_noting_takes_every_write_inside_a_note():
     for named, through in NOTED.items():
         tree = ast.parse((SRC / named).read_text(encoding="utf-8"))
-        assert _unnoted(tree, frozenset({through}) if through else WRITES) == [], named
+        assert _unnoted(tree, through) == [], named
 
 
 def test_a_write_outside_a_note_is_found():
     source = "with noting(p):\n    tags.write_tags(p, {})\nwith other(p):\n    tags.write_tags(p, {})\n"
-    assert _unnoted(ast.parse(source), WRITES) == [4]
+    assert _unnoted(ast.parse(source)) == [4]
+    source = "def mine(p):\n    tags.write_tags(p, {})\nmine(p)\ntags.write_tags(p, {})\nwith noted(p):\n    mine(p)\n"
+    assert _unnoted(ast.parse(source), ("mine",)) == [3, 4]
 
 
 def test_the_notes_key_is_spelled_once_and_written_by_the_one_module_that_asks_who_is_running():

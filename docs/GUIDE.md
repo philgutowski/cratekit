@@ -1260,8 +1260,9 @@ noted. A `crate swipe apply` pass, run by the swipe service or at the terminal,
 notes a disliked track's file gone to the Trash (R-2971), in the pass that took
 its row out or a later one that finished it, and a file given a genre, an energy
 band or a Peak mark chosen on the phone (R-2987). `crate tag set`, `tag rows`,
-`tag suggest`, `tag campaign`, `tag peak`, `analyze adopt`, the account's edits
-taken into rekordbox by a sync pass, and `intake unland` note theirs too (R-3000).
+`tag suggest`, `tag peak`, `analyze adopt`, the account's edits taken into
+rekordbox by a sync pass, and `intake unland` note theirs too (R-3000), and so do
+the rows and suggest steps of `tag campaign`, its words step not.
 The command's own session record notes each file as it was and as it left it, so a
 watched folder that moved in any other way is refused as a defect to report: a
 file written by a command that keeps no session record, `crate delete review` or
