@@ -20,6 +20,9 @@ while the rehearsal ran too". The person is told something false and rehearses
 again. Nothing is written or lost beyond the dislike itself. No shipped verb was
 driven over it, and how often it happens on the Mac is unmeasured.
 
+R-2911, closed by #1780, was this false alarm over the answers store; R-2755 is
+another gap of the same engine.
+
 **Closes when:** a watched folder that moved together with the live database is
 still refused, in words that do not claim the rehearsal moved it, and one that
 moved alone keeps the defect. It meets the board bar by (b), something false is
