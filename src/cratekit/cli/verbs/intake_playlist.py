@@ -109,7 +109,7 @@ def _one_name(named: Sequence[str]) -> list[str]:
     return [f"or, if they are one name, quote it: {_typed(' '.join(named), AS_PASS_FLAG)}"]
 
 
-def _one_or_refuse(named: Sequence[str], job_id: str | None) -> str:
+def _one_or_refuse(named: Sequence[str], job_id: str | None, *, flagged: bool = False) -> str:
     """The one playlist ``--as-pass`` takes, or the refusal of what it does not."""
     if any(intake_cli.is_favorites(one) for one in named):
         raise _refused(
@@ -141,7 +141,8 @@ def _one_or_refuse(named: Sequence[str], job_id: str | None) -> str:
             f"{AS_PASS_FLAG} takes one playlist, and {len(named)} were named: "
             + ", ".join(repr(one) for one in named),
             f"take them together in one pass: {shlex.join(several)}",
-            *_one_name(named),
+            # A word given to the flag has lost its place, so no name is rebuilt.
+            *([] if flagged else _one_name(named)),
             named=list(named),
         )
     return named[0]
@@ -171,11 +172,15 @@ def _by_hand(detail: Mapping[str, Any]) -> list[str]:
             Excluded.EMPTY, Excluded.UNREADABLE, Excluded.PLACEHOLDER, Excluded.RELEASED,
         )
     }
-    held, by_a_pass = _jobs_over() if reasons else (frozenset(), frozenset())
+    # One the account does not list, where it was named by what that route reads.
+    theirs = [_identity(one) for one in detail.get("unknown") or () if _listable(str(one))]
+    held, by_a_pass = _jobs_over() if reasons or theirs else (frozenset(), frozenset())
     steps: list[str] = []
     if shared:
+        # The new ones, or every one, each to be told its own way on, when none is.
+        ways = [one for one in shared if not reasons[one]] or shared
         steps.append(
-            "name one by its id: " + ", or ".join(_typed(one, AS_PASS_FLAG) for one in shared)
+            "name one by its id: " + ", or ".join(_typed(one, AS_PASS_FLAG) for one in ways)
         )
     takes = [
         identity
@@ -184,8 +189,7 @@ def _by_hand(detail: Mapping[str, Any]) -> list[str]:
         and identity not in held
         and not (reason == Excluded.RECORDED and identity in by_a_pass)
     ]
-    # One the account does not list, where it was named by what that route reads.
-    takes += [_identity(one) for one in detail.get("unknown") or () if _listable(str(one))]
+    takes += [one for one in theirs if one not in held]
     if takes:
         steps.append(
             "or take its tracks by hand, with no INBOX playlist, twin or mark of a pass: "
@@ -302,7 +306,7 @@ def intake_playlist(ctx: Context) -> Envelope:
     if flag is not False:
         words = (str(given or ""), *more, "" if flag is True else str(flag))
         named = [one.strip() for one in words if one.strip()]
-        return _as_pass(ctx, _one_or_refuse(named, ctx.args.job))
+        return _as_pass(ctx, _one_or_refuse(named, ctx.args.job, flagged=flag is not True))
     if more:
         named = [str(given), *more]
         raise _refused(

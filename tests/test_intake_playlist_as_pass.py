@@ -19,7 +19,7 @@ import pytest
 from cratekit import cli
 from cratekit.cli import gates, registry, sync_land
 from cratekit.cli.verbs import intake_playlist
-from cratekit.core import jobs, provider_gate, rb_writer
+from cratekit.core import config, jobs, provider_gate, rb_writer
 from cratekit.core.cause import refuse
 from cratekit.core.exit_codes import ExitCode
 from cratekit.favorites import placeholders
@@ -287,6 +287,9 @@ def test_a_playlist_the_account_does_not_list_names_the_hand_route_for_its_url(
     assert "is not a playlist the account lists" in cause["message"]
     (hand,) = _hand_steps(cause)
     assert hand.endswith(f"crate intake playlist {catalogue.playlist_id(THEIRS)}")
+    # ONE A JOB ALREADY HOLDS is never offered a second.
+    _hand_job(machine[0], catalogue.playlist_id(THEIRS))
+    assert _hand_steps(_refuses(_as_pass(THEIRS))) == []
     # A NAME NOTHING LISTS is no reference the hand route can read either.
     assert _hand_steps(_refuses(_as_pass("Nowhere Mix"))) == []
 
@@ -321,8 +324,28 @@ def test_a_shared_name_offers_no_hand_job_over_one_a_job_holds_or_a_pass_took(
     exited(drive(["sync", "all", "--only", "pl-7"]))
     _drive_intake()
     _hand_job(cfg, "pl-6")
-    (hand,) = _hand_steps(_refuses(_as_pass("Twin Name")))
+    cause = _refuses(_as_pass("Twin Name"))
+    (hand,) = _hand_steps(cause)
     assert hand.endswith("mark of a pass: crate intake playlist pl-8")
+    assert "name one by its id: crate intake playlist pl-8 --as-pass" in _steps(cause)
+
+
+def test_a_marked_playlist_a_pass_took_can_still_be_taken_by_hand(machine, monkeypatch, tail):
+    """Marked, that pass is over, so only the hand route reads tracks added since."""
+    cfg, _script = machine
+    _account(monkeypatch, *FIVE)
+    exited(drive(["sync", "all", "--only", "pl-2"]))
+    _drive_intake()
+    _marked(cfg, "pl-2", "Basement Tools")
+    assert len(_hand_steps(_refuses(_as_pass("pl-2")))) == 1
+
+
+def test_words_split_by_the_flag_are_never_rebuilt_as_a_name(machine, monkeypatch, tail):
+    _account(monkeypatch, *FIVE)
+    for argv in (["--as-pass", "Basement", "Tools"], [*_as_pass("Basement Tools", "Grooves")[2:]]):
+        cause = _refuses(["intake", "playlist", *argv])
+        assert "2 were named" in cause["message"]
+        assert not any("quote it" in step for step in _steps(cause))
 
 
 def test_a_marked_playlist_a_hand_job_holds_offers_no_second_one(machine, monkeypatch, tail):
@@ -569,11 +592,22 @@ def test_a_playlist_something_else_keeps_from_a_pass_is_sent_to_none(slim, monke
     assert envelope["data"]["state"] == "queued" and _line(envelope) == []
 
 
-def test_a_record_that_cannot_be_read_still_queues_and_says_so(slim, monkeypatch):
+def test_a_label_batchs_playlist_is_sent_to_no_pass(slim, monkeypatch):
+    """The name decides it, so the name is what the rule is handed."""
+    _bound(monkeypatch, "Sunrise" + playlists.LIBRARY_PLAYLIST_SUFFIX)
+    assert _line(exited(drive(["intake", "playlist", "pl-1"]))) == []
+
+
+@pytest.mark.parametrize(
+    "error",
+    [OSError("the record is away"), refuse("job-unknown", "the record is torn", steps=("x",))],
+    ids=["os", "refused"],
+)
+def test_a_record_that_cannot_be_read_still_queues_and_says_so(slim, monkeypatch, error):
     _bound(monkeypatch, "Sunrise Edits")
 
     def fails(_cfg):
-        raise OSError("the record is away")
+        raise error
 
     monkeypatch.setattr(playlists, "taken_ids", fails)
     envelope = exited(drive(["intake", "playlist", "pl-1"]))
@@ -599,6 +633,26 @@ def test_a_stopped_or_refused_pass_of_one_answers_as_the_pass(machine, monkeypat
     events = [json.loads(one) for one in err.getvalue().splitlines() if one.startswith("{")]
     assert events[-1]["kind"] == "end"
     assert {(one["verb"], one["run_id"]) for one in events} == {("sync.land", envelope["run_id"])}
+
+
+@pytest.mark.parametrize(
+    "error", [config.ConfigError("no config"), SystemExit(3), RuntimeError("a defect")],
+    ids=["config", "exit", "crash"],
+)
+def test_whatever_ends_the_pass_it_is_answered_as_the_pass(machine, monkeypatch, error):
+    def fails(_ctx):
+        raise error
+
+    monkeypatch.setattr(sync_land, "sync_land", fails)
+    assert drive(_as_pass("pl-1"))[1]["verb"] == "sync.land"
+
+
+def test_a_pass_sync_all_only_queued_by_hand_is_a_filtered_one_too(machine, monkeypatch, tail):
+    _cfg, script = machine
+    _account(monkeypatch, *FIVE, script=script)
+    run_id = exited(drive(["sync", "all", "--only", "pl-1"]))["data"]["summary"]["run_id"]
+    ended = exited(drive(["sync", "land", "--pass-run", run_id]), ExitCode.PENDING_HUMAN)
+    assert _summary(ended)[sync_land.ONLY_KEY] == {"taken": ["Sunrise Edits"]}
 
 
 def test_only_beside_pass_run_never_makes_a_full_pass_a_filtered_one(machine, monkeypatch, tail):

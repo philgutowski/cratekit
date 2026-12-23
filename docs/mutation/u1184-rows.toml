@@ -2,7 +2,7 @@ name = "u1184"
 pass_kind = "light"
 
 # A medium card's small table: the refusals and the hand off `--as-pass` adds,
-# the pass a continued run says it is, the landed holder's step, and the job
+# the pass a continued run says it is, read off the run that queued it, the landed holder's step, and the job
 # another intake verb queued.
 
 [[rows]]
@@ -74,23 +74,12 @@ old = '''job, name=name) is not None:'''
 new = '''job, name=name) is False:'''
 
 [[rows]]
-id = "M8_only_role_recorded"
-description = "_remember: record no role for a pass --only filtered"
-file = "src/cratekit/cli/sync_land.py"
-surface = "user"
-tests = ["tests/test_intake_playlist_as_pass.py", "tests/test_sync_land_only.py"]
-old = '''    if ONLY_KEY in report.summary:
-        ctx.run.related_runs[ONLY_ROLE] = pass_run
-'''
-new = ''''''
-
-[[rows]]
 id = "M9_unfiltered_pass_says_nothing"
 description = "_continued_only: read every continued pass as one --only filtered"
 file = "src/cratekit/cli/sync_land.py"
 surface = "user"
 tests = ["tests/test_intake_playlist_as_pass.py", "tests/test_sync_land_only.py"]
-old = '''    if run_id not in _land_runs_of([run_id], ONLY_ROLE):
+old = '''    if not _filtered(run_id):
         return tuple(only)
 '''
 new = ''''''
@@ -138,3 +127,12 @@ new = '''            verb=entry.name,
             run_id=state.run_id if state is not None else output.new_run_id(),
             started=started,
             cause=cause,'''
+
+[[rows]]
+id = "M8_filtered_read"
+description = "_filtered: read no pass as one --only filtered"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_intake_playlist_as_pass.py", "tests/test_sync_land_only.py"]
+old = '''    return any(arg == ONLY_FLAG or arg.startswith(f"{ONLY_FLAG}=") for arg in argv)'''
+new = '''    return False'''

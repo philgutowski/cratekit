@@ -176,9 +176,6 @@ RECENT_PASSES = 5
 #: ``sync all`` as it came, and the summary key that names them and the rest.
 ONLY_FLAG = "--only"
 ONLY_KEY = "only"
-#: U1184. The role a land run records a pass ``--only`` filtered under, so a
-#: continued pass knows it is one and names the playlists it took (R-2858).
-ONLY_ROLE = "only_pass_run"
 
 #: The seam every step goes through, shared with the tail's other verb.
 Child = tail.Child
@@ -586,8 +583,6 @@ def _remember(ctx: Context, report: _Pass, pass_run: str) -> None:
         # U1113. A QUIET PASS HAS NO INTAKE JOB TO BE KNOWN BY, so its run is
         # recorded under a role of its own, which --pass-run accepts.
         ctx.run.related_runs[OWED_ROLE] = pass_run
-    if ONLY_KEY in report.summary:
-        ctx.run.related_runs[ONLY_ROLE] = pass_run
     gates.save(ctx.run)
     report.say(
         SYNC,
@@ -1233,6 +1228,20 @@ def _pass_playlists(cfg: config.Config, run_id: str) -> dict[str, str]:
         }
 
 
+def _filtered(run_id: str) -> bool:
+    """Whether the ``sync all`` run that queued pass ``run_id`` was given ``--only``.
+
+    READ OFF THAT RUN'S OWN COMMAND LINE, whichever verb started it, so a pass
+    begun by hand with ``sync all --only`` is one too. An unreadable record
+    says nothing, so nothing is claimed of it.
+    """
+    try:
+        argv = gates.load(run_id).argv or ()
+    except (CratekitError, AttributeError, KeyError, TypeError, ValueError, OSError):
+        return False
+    return any(arg == ONLY_FLAG or arg.startswith(f"{ONLY_FLAG}=") for arg in argv)
+
+
 def _continued_only(
     report: _Pass, cfg: config.Config, run_id: str, only: Sequence[str]
 ) -> tuple[str, ...]:
@@ -1244,7 +1253,7 @@ def _continued_only(
     than an empty one. Answers their identifiers, so a new pass a stop names keeps
     its ``--only`` though the command that continued this one gave none.
     """
-    if run_id not in _land_runs_of([run_id], ONLY_ROLE):
+    if not _filtered(run_id):
         return tuple(only)
     took = _pass_playlists(cfg, run_id)
     if not took:
@@ -2229,7 +2238,6 @@ __all__ = [
     "OWNED_LEFT",
     "ONLY_FLAG",
     "ONLY_KEY",
-    "ONLY_ROLE",
     "OPEN_TRACKS",
     "REKORDBOX",
     "REKORDBOX_KEY",
