@@ -57,7 +57,6 @@ from collections.abc import Mapping, Sequence, Set
 from dataclasses import replace
 from typing import Any
 
-from cratekit.cli import gates
 from cratekit.cli.output import Envelope, approving_actor, declared_gate
 from cratekit.core import analysis_store, config, rb_writer, session
 from cratekit.core.cause import CratekitError, Outcome
@@ -430,10 +429,9 @@ def sync_twins(ctx) -> Envelope:
     except CratekitError as exc:
         # U1206. A JOB THAT PLANS NO TWIN NOW OFFERS NONE: a run of it that
         # waits at the gate from an earlier reading is withdrawn, or a window
-        # would keep offering an Approve that can only be refused. Saved here,
-        # since a refused run's record is not.
-        if exc.cause.reason == marks.BLOCKED and ctx.run.withdraw(APPROVE_GATE):
-            gates.save(ctx.run)
+        # would keep offering an Approve that can only be refused.
+        if exc.cause.reason == marks.BLOCKED:
+            ctx.run.withdraw(APPROVE_GATE)
         raise
     data = twins.payload(plan)
     notes = _notes(plan)

@@ -197,7 +197,7 @@ description = "sync_twins: a refusal leaves the run's earlier offer waiting"
 file = "src/cratekit/sync/twins_cli.py"
 surface = "user"
 tests = ["tests/test_twin_track_rows.py", "tests/test_owned_whole_twins.py", "tests/test_sync_twins.py"]
-old = '''        if exc.cause.reason == marks.BLOCKED and ctx.run.withdraw(APPROVE_GATE):'''
+old = '''        if exc.cause.reason == marks.BLOCKED:'''
 new = '''        if False:'''
 
 [[rows]]
@@ -228,3 +228,12 @@ old = '''    if not misses:
 '''
 new = '''    if True:
 '''
+
+[[rows]]
+id = "T26_withdrawal_unsaved"
+description = "the dispatcher: do not save a run whose offer the verb withdrew before refusing"
+file = "src/cratekit/cli/__init__.py"
+surface = "user"
+tests = ["tests/test_twin_track_rows.py", "tests/test_owned_whole_twins.py", "tests/test_sync_twins.py"]
+old = '''        if state is not None and (resumable or state.withdrew):'''
+new = '''        if state is not None and resumable:'''
