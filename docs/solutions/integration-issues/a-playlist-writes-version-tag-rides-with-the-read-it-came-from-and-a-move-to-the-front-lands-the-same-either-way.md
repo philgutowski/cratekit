@@ -221,7 +221,8 @@ hour. A count and its tracks are therefore not one fact:
 - **A stale start can be exactly as long as a stale count**, and then a first
   answer refused reads as the whole playlist. One whose tracks do not lead into the
   next ones is handed back a track short, so the judge holds it as a lag; one
-  refused for the later page's tag alone is kept whole.
+  refused on another version tag is kept whole, whatever its tracks, since the
+  later page may be the old one.
 - **The walk keeps its own offsets**, one before each page's end, since a paged
   read of the same offset can be the one that lags.
 

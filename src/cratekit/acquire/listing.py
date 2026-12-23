@@ -720,10 +720,11 @@ def playlist_tracks_unpaged(
     first track alone, one of the two is from before a change and no later offset can
     tell which, so nothing is joined (R-2943).
 
-    AN ANSWER THE NEXT TRACKS DO NOT FOLLOW IS NEVER THE WHOLE PLAYLIST. Beside a count
-    that is stale too it can hold exactly that many, so it is then handed back one
-    track short, a first part that :func:`judge_window` holds as a lag. An answer
-    refused for its version tag alone is the later page's fault and is kept whole.
+    AN ANSWER THE NEXT TRACKS DO NOT FOLLOW can hold exactly the count where the count
+    is stale too, and would read as the whole playlist. It is then handed back one
+    track short, a first part that :func:`judge_window` holds as a lag. One refused on
+    another version tag is kept whole, whatever its tracks, since the later page may
+    be the old one.
     """
     def call(offset: int) -> Callable[[int, int], Any]:
         def ask(_limit: int, _offset: int) -> Any:
