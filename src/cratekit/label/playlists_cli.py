@@ -718,23 +718,34 @@ def _failed_part_way(exc: Exception, done: folders.Applied, planned: folders.Pla
 
 
 def plan_label(cfg, entry: labels.LabelEntry, found: catalogue.Catalogue, remote) -> folders.Plan:
-    """One followed label's plan against the account, or its refusal; public for
-    ``crate organize`` (U112), so a label is planned there as here."""
+    """One followed label's plan against the account, or its refusal; ``crate
+    organize``'s (U112), so a label is planned there as here."""
     from cratekit.modules.outbound import folders
 
-    return folders.plan(cfg, read_catalogue(cfg, entry, found), remote)
+    read = read_catalogue(cfg, entry, found)
+    return folders.plan(cfg, read, remote, again="run crate organize again")
 
 
 def refused_warnings(done: folders.Applied) -> list[dict[str, str]]:
-    """What an apply says about tracks the provider would not add."""
-    if not done.refused:
-        return []
-    message = (
-        f"the provider would not add {sum(done.refused.values())} track(s) "
-        f"to {len(done.refused)} year playlist(s); they are recorded and "
-        f"not asked for again"
-    )
-    return [{"code": "label-playlists-tracks-refused", "message": message}]
+    """What an apply says about tracks the provider would not add, and any not known to be there."""
+    from cratekit.modules.outbound import adds
+
+    warnings: list[dict[str, str]] = []
+    if done.refused:
+        message = (
+            f"the provider would not add {sum(done.refused.values())} track(s) "
+            f"to {len(done.refused)} year playlist(s); they are recorded and "
+            f"not asked for again"
+        )
+        warnings.append({"code": "label-playlists-tracks-refused", "message": message})
+    if done.unconfirmed:
+        message = adds.said(
+            done.unconfirmed.values(),
+            f"{len(done.unconfirmed)} year playlist(s)",
+            "run the same command again",
+        )
+        warnings.append({"code": "label-playlists-tracks-unconfirmed", "message": message})
+    return warnings
 
 
 def apply_plan(cfg, remote, planned: folders.Plan) -> folders.Applied:

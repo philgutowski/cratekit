@@ -29,6 +29,7 @@ from tests.label_fakes import FakeCatalogue, FakePagedArtist, FakeRelease, catal
 from tests.test_label_playlists import LABEL, LABEL_ID, RELEASES
 from tests.test_label_workers import register
 from tests.test_organize_mirror import persons_playlist
+from tests.test_outbound_stale_count import lagged, said_stale
 from tests.test_outbound_workers import bind as bind_account
 from tests.test_outbound_workers import installed as installed  # noqa: PLC0414 - fixture
 
@@ -746,3 +747,66 @@ def test_a_row_is_never_recorded_for_a_track_this_product_did_not_write(installe
     ledger.record_playlist_row(installed, "crate", "2", "by-hand")
     ledger.record_playlist_row(installed, "crate", "1", "tid-1")
     assert ledger.exported_playlist(installed, "crate").rows == {"1": "tid-1"}
+
+
+# 8. R-2974: a playlist served stale is refused, never read as tracks already off
+
+
+def test_a_label_prune_over_a_year_served_stale_refuses_and_writes_nothing(built):
+    """Declaring 58 and serving 8, with both tracks to take off among the fifty not served."""
+    _hold(built.cfg, "r1", "r3")
+    before = _shape(built.cfg)
+    provider = lagged(built.cfg, built.monkeypatch, built.account, "pl-3", before=54)
+    code, refused = drive(["label", "prune", LABEL])
+    assert code not in (OK, ASKED), refused
+    said_stale(refused["cause"], "run crate label prune again")
+    assert "'Kompakt 2023'" in refused["cause"]["message"]
+    assert built.account.taken == [] and _shape(built.cfg) == before
+    # The provider caught up: the same prune plans both, and nothing as already off.
+    provider.served_first = None
+    done = _prune("abort")[1]
+    assert _taken(done) == [("pl-1", "t1"), ("pl-1", "t2"), ("pl-3", "t4"), ("pl-3", "t5")]
+    assert _taken(done, "already-off") == []
+
+
+def test_an_export_prune_over_a_playlist_served_stale_refuses_and_writes_nothing(installed, monkeypatch):
+    account = _bound(monkeypatch)
+    _exported(installed, account)
+    before = ledger.exported_playlist(installed, outbound_fakes.CRATE)
+    now = _crate(installed, 1, 2)
+    lagged(installed, monkeypatch, account, "pl-1", before=55)
+    code, refused = drive(["export", "prune", outbound_fakes.CRATE, "--export", str(now)])
+    assert code not in (OK, ASKED), refused
+    said_stale(refused["cause"], "run crate export prune again")
+    assert account.taken == []
+    assert ledger.exported_playlist(installed, outbound_fakes.CRATE) == before
+
+
+def test_a_year_with_a_track_truly_withheld_is_pruned_as_before(built):
+    _hold(built.cfg, "r3")
+    lagged(built.cfg, built.monkeypatch, built.account, "pl-3", served=None, hidden=("t4",))
+    done = _prune("abort")[1]
+    assert _taken(done) == [("pl-3", "t5")]
+    assert _taken(done, "already-off") == [("pl-3", "t4")]
+
+
+def test_a_prune_plan_over_a_whole_playlist_asks_one_read(built):
+    _hold(built.cfg, "r3")
+    provider = lagged(built.cfg, built.monkeypatch, built.account, "pl-3", served=None)
+    _shown()
+    assert (provider.opened, provider.reads) == (1, 1)
+
+
+def test_a_year_the_provider_did_not_answer_for_is_left_alone_and_the_rest_planned(built):
+    _hold(built.cfg, "r1", "r3")
+    real = built.account.playlist_listing
+
+    def failing(playlist_id):
+        if playlist_id == "pl-3":
+            raise refuse("unavailable-transient", "the provider did not answer")
+        return real(playlist_id)
+
+    built.monkeypatch.setattr(built.account, "playlist_listing", failing)
+    done = _prune("abort")[1]
+    assert _taken(done) == [("pl-1", "t1"), ("pl-1", "t2")]
+    assert "the playlist could not be read, so nothing is taken off it" in str(done["data"])

@@ -28,6 +28,7 @@ KEBAB_LITERALS = {
         'label-new-playlists',
         'label-new-playlists-no-folder',
         'label-new-playlists-tracks-refused',
+        'label-new-playlists-tracks-unconfirmed',
     ],
     'label/gate.py': ['label-release'],
     'label/go.py': [
@@ -47,12 +48,14 @@ KEBAB_LITERALS = {
         'label-heard-no-year-playlist',
         'label-heard-not-in-playlist',
         'label-heard-not-product-made',
-        'label-playlist-unreadable',
     ],
     # 2026-11-22, U308: the literal left with the helper it moved to.
+    # 2026-12-23, R-2967: the warning for tracks counted and not listed joined.
     'label/heard_cli.py': [
         'label-heard',
+        'label-heard-tracks-not-listed',
         'label-heard-tracks-refused',
+        'label-heard-tracks-unconfirmed',
         'label-heard-tree-unchanged',
     ],
     'label/held_cli.py': ['review-item-unknown', 'review-selection-invalid'],
@@ -91,6 +94,7 @@ KEBAB_LITERALS = {
         'label-playlists-nothing-taken',
         'label-playlists-reads-unkept',
         'label-playlists-tracks-refused',
+        'label-playlists-tracks-unconfirmed',
         'refused-by-policy',
     ],
     'label/registry.py': [
@@ -155,7 +159,6 @@ LITERAL_HOLDERS = {
         'label-heard-no-year-playlist',
         'label-heard-not-in-playlist',
         'label-heard-not-product-made',
-        'label-playlist-unreadable',
     ],
     'label/held_cli.py': ['review-item-unknown', 'review-selection-invalid'],
     'label/judge_cli.py': [

@@ -12,6 +12,7 @@ from cratekit.organize import filing, root
 from cratekit.sync import mark_record
 from tests import outbound_fakes
 from tests.test_label_workers import installed as installed  # noqa: PLC0414 - fixture
+from tests.test_outbound_stale_count import lagged
 
 LABEL = "Colorize"
 LABEL_ID = "label-colorize"
@@ -644,3 +645,128 @@ def test_a_session_with_no_user_is_a_provider_failure_not_a_crash(installed):
     client.user = None
     with pytest.raises(CratekitError):
         _adapter(client, installed).remove_legacy_folder("f-1")
+
+
+# R-2966: the recheck before a removal reads the listing now, and a short one proves nothing
+
+
+@pytest.mark.parametrize(
+    ("served", "hidden", "said"),
+    [(2, (), "it was served stale: it listed 2 track(s) and declares 3"),
+     (None, ("t9",), "not every track on it could be read: it listed 2 track(s) and declares 3")],
+    ids=["stale", "withheld"],
+)
+def test_a_debris_copy_given_a_track_since_the_plan_and_not_served_it_is_kept(
+    installed, world, monkeypatch, served, hidden, said
+):
+    world.label_folder()
+    world.playlist("debris-1", DEBRIS, CATALOGUE[:2])
+    world.playlist("empty-1", "Untitled Playlist", ())
+    planned = world.kept(installed)
+    world.account.playlists["debris-1"].append("t9")
+    lagged(installed, monkeypatch, world.account, "debris-1", served=served, hidden=hidden)
+    done = root.apply(installed, world.account, planned)
+    assert world.account.root_removed == [("empty-1", kinds.EMPTY)]
+    ((kind, target, _name, why),) = done.kept
+    assert (kind, target) == (kinds.DEBRIS, "debris-1") and why.startswith(said)
+
+
+def test_the_recheck_reads_the_playlist_again_and_not_what_the_plan_remembered(
+    installed, world, monkeypatch
+):
+    world.label_folder()
+    world.playlist("debris-1", DEBRIS, CATALOGUE[:2])
+    provider = lagged(installed, monkeypatch, world.account, "debris-1", served=None)
+    planned = world.kept(installed)
+    provider.members.append("t9")
+    provider.count, provider.reads = 3, 0
+    done = root.apply(installed, world.account, planned)
+    assert world.account.root_removed == [] and len(done.kept) == 1
+    assert provider.reads == 1
+
+
+def test_a_debris_copy_deleted_since_the_plan_stops_no_other_removal(installed, world):
+    world.label_folder()
+    world.playlist("debris-1", DEBRIS, CATALOGUE[:2])
+    world.playlist("debris-2", DEBRIS, CATALOGUE[:2])
+    planned = world.kept(installed)
+    del world.account.playlists["debris-1"]
+    done = root.apply(installed, world.account, planned)
+    assert world.account.root_removed == [("debris-2", kinds.DEBRIS)]
+    ((_kind, target, _name, why),) = done.kept
+    assert target == "debris-1" and why.startswith("the account no longer has it")
+
+
+def test_a_rejected_session_at_the_recheck_fails_the_step_with_its_own_remedy(
+    installed, world, monkeypatch
+):
+    world.label_folder()
+    world.playlist("debris-1", DEBRIS, CATALOGUE[:2])
+    planned = world.kept(installed)
+
+    def rejected(_playlist_id):
+        raise refuse("credential-missing", "the session was rejected", origin=("test",))
+
+    monkeypatch.setattr(world.account, "playlist_listing", rejected)
+    with pytest.raises(CratekitError) as failed:
+        root.apply(installed, world.account, planned)
+    assert failed.value.cause.reason == "credential-missing"
+    assert world.account.root_removed == []
+
+
+# R-2974: the plan reads both sides of a debris row whole, and says one served stale
+
+
+def _said_stale(row: root.RootRow, name: str) -> None:
+    assert row.action == root.LEFT and "in no downloaded playlist" not in row.why
+    assert f"the playlist {name!r} was served stale: it declares 58 track(s) and served 8" in row.why
+    assert "then run crate organize again" in row.why
+
+
+def test_a_debris_copy_beside_a_downloaded_playlist_served_stale_is_left_saying_so(
+    installed, world, monkeypatch
+):
+    world.label_folder()
+    world.playlist("debris-1", DEBRIS, CATALOGUE[:2])
+    world.playlist("empty-1", "Untitled Playlist", ())
+    provider = lagged(installed, monkeypatch, world.account, "year-1", before=53)
+    planned = world.kept(installed)
+    rows = _rows(planned)
+    _said_stale(rows["debris-1"], f"DOWNLOADED {LABEL} {YEAR}")
+    root.apply(installed, world.account, planned)
+    assert world.account.root_removed == [("empty-1", kinds.EMPTY)]
+    provider.served_first = None
+    assert _rows(world.kept(installed))["debris-1"].action == root.REMOVE
+
+
+def test_a_debris_copy_itself_served_stale_is_left_saying_so(installed, world, monkeypatch):
+    world.label_folder()
+    world.playlist("debris-1", DEBRIS, CATALOGUE[:2], declared=58)
+    lagged(installed, monkeypatch, world.account, "debris-1", before=56)
+    _said_stale(_rows(world.kept(installed))["debris-1"], DEBRIS)
+
+
+@pytest.mark.parametrize(
+    ("playlist", "said"),
+    [("year-1", "1 of its tracks are in no downloaded playlist"),
+     ("debris-1", "1 of its 2 track(s) could be read")],
+)
+def test_a_debris_row_with_a_track_truly_withheld_reads_as_before(
+    installed, world, monkeypatch, playlist, said
+):
+    world.label_folder()
+    world.playlist("debris-1", DEBRIS, CATALOGUE[:2])
+    lagged(installed, monkeypatch, world.account, playlist, served=None, hidden=("t2",))
+    row = _rows(world.kept(installed))["debris-1"]
+    assert row.action == root.LEFT and said in row.why
+
+
+@pytest.mark.parametrize("playlist", ["year-1", "debris-1"])
+def test_a_debris_plan_over_whole_playlists_asks_one_read_of_each(
+    installed, world, monkeypatch, playlist
+):
+    world.label_folder()
+    world.playlist("debris-1", DEBRIS, CATALOGUE[:2])
+    provider = lagged(installed, monkeypatch, world.account, playlist, served=None)
+    assert _rows(world.kept(installed))["debris-1"].action == root.REMOVE
+    assert (provider.opened, provider.reads) == (1, 1)

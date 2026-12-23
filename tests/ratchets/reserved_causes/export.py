@@ -40,6 +40,7 @@ KEBAB_LITERALS = {
         'export-set-backfill-no-tracks',
         'export-set-backfill-unread',
         'export-set-tracks-refused',
+        'export-set-tracks-unconfirmed',
         'intake-list-unusable',
         'internal-error',
         'left-alone',

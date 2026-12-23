@@ -4,7 +4,8 @@ The other half of :mod:`cratekit.label.dated`. Its releases are the dated
 plan's own rule, so the two never disagree. The record's ``heard`` list is
 written LAST, under its lock, so a run that fails part way finishes on the
 next. The merge adds before it removes, and a track the provider would not add
-keeps the playlist. A track the year must not hold (U243), removed from the
+keeps the playlist, and so does one the provider counts and does not list
+(R-2967), since nothing names it. A track the year must not hold (U243), removed from the
 library or pruned off the year, is never merged. With ``--release`` the named
 releases' tracks come off while another is unheard. A removal is asked only of
 a playlist the outbound ledger vouches for. The Record Labels tree in
@@ -21,7 +22,6 @@ from dataclasses import dataclass, field, replace
 from datetime import date
 from typing import TYPE_CHECKING, Any
 
-from cratekit.acquire import listing
 from cratekit.cli.output import digest_of
 from cratekit.core import config
 from cratekit.core.cause import CratekitError, Scope, refuse
@@ -32,6 +32,9 @@ if TYPE_CHECKING:
     from cratekit.modules.outbound import folders
 
 _ORIGIN = ("label.heard",)
+
+#: How a run whose playlist was served stale is run again.
+AGAIN = "run crate label heard again"
 
 #: The per label key in ``label_sync.json``, the dated plan's own.
 HEARD = dated.HEARD
@@ -115,9 +118,13 @@ class HeardPlan:
     action: str = ABSENT
     dated_id: str = ""
     year_id: str = ""
-    #: Every track the dated playlist holds.
+    #: Every track the dated playlist lists.
     tracks: tuple[str, ...] = ()
-    #: The tracks this run puts in the year, all on a removal.
+    #: How many tracks the provider counts on the dated playlist and does not list,
+    #: None when it gives no count, or one below what it lists, so the listing
+    #: cannot be called whole (R-2967).
+    unlisted: int | None = 0
+    #: The tracks this run puts in the year, all of them when none is left unheard.
     merging: tuple[str, ...] = ()
     #: Those of ``merging`` the year does not hold yet, less ``tombstoned``.
     add: tuple[str, ...] = ()
@@ -132,6 +139,26 @@ class HeardPlan:
     def writes(self) -> bool:
         return bool(self.newly or self.add or self.action in (REMOVE, TAKE_OFF))
 
+    @property
+    def held_back(self) -> bool:
+        """Every release is heard, and the playlist stays for a track not listed (R-2967)."""
+        return self.action == KEEP and not self.unheard and self.unlisted != 0
+
+    @property
+    def unlisted_said(self) -> str:
+        """What the provider counts on the playlist and does not list, empty for none."""
+        if self.unlisted == 0:
+            return ""
+        if self.unlisted is None:
+            return (
+                f"the provider gives no track count for {self.name!r}, or one below the "
+                f"{len(self.tracks)} it lists, and whether those are all of them is not known"
+            )
+        return (
+            f"the provider counts {self.unlisted} track(s) on {self.name!r} that it "
+            f"does not list, and does not say which"
+        )
+
     def identity(self) -> dict[str, Any]:
         """What the digest is taken over: every write, and the playlists it lands on."""
         return {
@@ -142,6 +169,8 @@ class HeardPlan:
             "heard": list(self.newly),
             "add": list(self.add),
             "merging": list(self.merging),
+            # THE COUNT A PERSON APPROVED (R-2967), absent from a whole listing's.
+            **({"not listed": self.unlisted} if self.unlisted != 0 else {}),
         }
 
     def items(self) -> list[dict[str, Any]]:
@@ -167,6 +196,7 @@ class HeardPlan:
                 "name": self.name,
                 "action": self.action,
                 "tracks": len(self.tracks),
+                **({"not listed": self.unlisted} if self.unlisted else {}),
                 **({"why": why} if (why := _why(self)) else {}),
             }
         )
@@ -209,10 +239,15 @@ def _why(planned: HeardPlan) -> str:
         )
     if planned.action == ABSENT:
         return "the label's folder on the account holds no playlist by this name"
+    if planned.held_back:
+        return (
+            f"every release of it is heard, but {planned.unlisted_said}: the tracks it "
+            f"lists go in the year, less any the year must not hold, and it is kept"
+        )
     if planned.action == KEEP:
         return (
             f"{len(planned.unheard)} release(s) of it are still unheard and none of "
-            f"its tracks belongs to the releases named"
+            f"the tracks it lists belongs to the releases named"
         )
     if planned.action == TAKE_OFF:
         return (
@@ -235,26 +270,19 @@ def _refused(reason: str, message: str, *steps: str, **detail: Any) -> CratekitE
     return refuse(reason, message, steps=steps, scope=Scope.RUN, origin=_ORIGIN, detail=detail)
 
 
-def _whole(account, playlist_id: str, name: str) -> tuple[str, ...]:
-    """The playlist's tracks, or a refusal when it was served stale (R-2939).
+def _read(account, playlist_id: str, name: str) -> tuple[tuple[str, ...], int | None]:
+    """The dated playlist's tracks and how many more the provider counts, None for no usable count.
 
-    THE DATED PLAYLIST IS REMOVED ONCE ITS TRACKS ARE IN THE YEAR, so a track a
-    stale read left out would be lost. The tracks are read from what the listing
-    remembered, so a whole playlist asks nothing more.
+    Refused when it was served stale (R-2939). The tracks are read from what the
+    listing remembered, so a whole playlist asks nothing more. A COUNT BELOW WHAT IS
+    LISTED IS STALE (U1201) and could hide a track not listed, so it is no count.
     """
-    served = account.playlist_listing(playlist_id)
-    if served.stale:
-        way_on = "wait a few minutes, then run crate label heard again"
-        raise _refused(
-            "label-playlist-unreadable",
-            f"the playlist {name!r} was served stale: it declares {served.declared} track(s) "
-            f"and served {served.listed}, and a read from further on does not agree with "
-            f"them, so they are from before a recent change and nothing was written; {way_on}",
-            way_on,
-            playlist=playlist_id, problem=listing.READ_STALE,
-            declared=served.declared, listed=served.listed,
-        )
-    return tuple(account.playlist_tracks(playlist_id))
+    from cratekit.modules.outbound import whole
+
+    served = whole.listed(account, playlist_id, name, AGAIN, origin=_ORIGIN)
+    counted = served.declared is not None and served.declared >= served.listed
+    unlisted = served.declared - served.listed if counted else None
+    return tuple(account.playlist_tracks(playlist_id)), unlisted
 
 
 def _one_named(inside: Mapping[str, str], name: str, *also: str) -> str:
@@ -283,8 +311,13 @@ def plan(
     day: str,
     named: Sequence[str] = (),
 ) -> HeardPlan:
-    """Decide what hearing one dated playlist writes, or refuse before anything is."""
-    from cratekit.modules.outbound import folders, ledger
+    """Decide what hearing one dated playlist writes, or refuse before anything is.
+
+    A dated or a year playlist served stale refuses (R-2939): the dated one is
+    removed once its tracks are in the year, so a track a stale read left out
+    would be lost.
+    """
+    from cratekit.modules.outbound import folders, ledger, whole
 
     name = dated.dated_name(catalogue.name, year, day)
     releases = releases_of(document, catalogue, year, day)
@@ -325,7 +358,7 @@ def plan(
     if not dated_id:
         # ONE THE LEDGER RECORDS OUTSIDE THE FOLDER is said; the releases are heard.
         return replace(base, stray_id=shape.dated.get(name, ""))
-    tracks = _whole(account, dated_id, name)
+    tracks, unlisted = _read(account, dated_id, name)
     if unheard:
         # A TRACK AN UNHEARD RELEASE ALSO CARRIES STAYS.
         def tracks_of(releases: Sequence[str]) -> set[str]:
@@ -352,7 +385,14 @@ def plan(
             playlist_id=dated_id,
             name=name,
         )
-    planned = replace(base, action=action, dated_id=dated_id, tracks=tracks, merging=merging)
+    if action == REMOVE and unlisted != 0:
+        # A TRACK COUNTED AND NOT LISTED IS IN NO YEAR AND HAS NO NAME (R-2967), so
+        # the one playlist holding it is never removed. Below the ledger's refusal,
+        # which reads the same however the playlist lists.
+        action = KEEP
+    planned = replace(
+        base, action=action, dated_id=dated_id, tracks=tracks, unlisted=unlisted, merging=merging
+    )
     if not merging:
         return planned
     recorded = shape.years.get(year)
@@ -375,7 +415,7 @@ def plan(
             f"label heard again",
             name=year_name,
         )
-    have = set(_whole(account, year_id, year_name))
+    have = set(whole.whole(account, year_id, year_name, AGAIN, origin=_ORIGIN))
     # A TRACK THE LIBRARY REMOVED IS NEVER ADDED (U243), but counted held.
     return replace(
         planned,
@@ -393,9 +433,13 @@ class Heard:
     added: int = 0
     #: Tracks of ``merging`` the year must hold and does not, once the adds are done.
     missing: list[str] = field(default_factory=list)
+    #: Those of ``missing`` that may be there: no answer named them and the year
+    #: was served from before the add (R-2941).
+    unconfirmed: list[str] = field(default_factory=list)
     taken_off: int = 0
     removed: bool = False
-    #: True when a removal was planned and held back by ``missing``.
+    #: True when every release is heard and the playlist stays all the same, for
+    #: ``missing`` or for a track the provider counts and does not list.
     kept: bool = False
     recorded: int = 0
 
@@ -443,24 +487,25 @@ def record_heard(cfg: config.Config, label_id: str, releases: Sequence[str]) -> 
 
 def apply(cfg: config.Config, account, planned: HeardPlan) -> Heard:
     """Write what the plan names, the account first and the record last."""
-    from cratekit.modules.outbound import folders, ledger
+    from cratekit.modules.outbound import adds, folders, ledger
 
-    done = Heard()
+    done = Heard(kept=planned.held_back)
     try:
         held: set[str] = set(planned.merging) - set(planned.add)
         for start in range(0, len(planned.add), folders.CHUNK):
             chunk = planned.add[start : start + folders.CHUNK]
-            answered = set(account.add_tracks(planned.year_id, chunk))
-            done.added += sum(1 for one in chunk if one in answered)
-            held |= answered
+            came = adds.add(account, planned.year_id, chunk)
+            done.added += len(came.landed)
+            done.unconfirmed.extend(came.unconfirmed)
+            held.update(came.landed)
             # RECORDED ON THE YEAR as the year build's adds are.
             if planned.year_recorded:
                 ledger.record_label_tracks(
                     cfg,
                     planned.label_id,
                     planned.year,
-                    added=[one for one in chunk if one in answered],
-                    refused=[one for one in chunk if one not in answered],
+                    added=came.landed,
+                    refused=came.refused,
                 )
         done.missing = [one for one in planned.merging if one not in held]
         if planned.action == REMOVE:

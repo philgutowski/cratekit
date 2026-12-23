@@ -32,7 +32,7 @@ from typing import Any
 
 from cratekit.core import config
 from cratekit.core.cause import CratekitError, Scope, refuse
-from cratekit.modules.outbound import ledger
+from cratekit.modules.outbound import adds, ledger, whole
 from cratekit.modules.outbound.service import RemoteAccount
 
 _ORIGIN = ("outbound", "folders")
@@ -154,6 +154,8 @@ class Applied:
     moved: list[str] = field(default_factory=list)
     added: dict[str, int] = field(default_factory=dict)
     refused: dict[str, int] = field(default_factory=dict)
+    #: Tracks that may or may not have landed, recorded as neither (R-2941).
+    unconfirmed: dict[str, int] = field(default_factory=dict)
 
 
 def _ambiguous_folder(name: str, found: Sequence[str]) -> CratekitError:
@@ -172,8 +174,14 @@ def _ambiguous_folder(name: str, found: Sequence[str]) -> CratekitError:
     )
 
 
-def plan(cfg: config.Config, catalogue: LabelCatalogue, account: RemoteAccount) -> Plan:
-    """Decide the folder and every year against the ledger and the account."""
+def plan(
+    cfg: config.Config, catalogue: LabelCatalogue, account: RemoteAccount, *,
+    again: str = "run crate label playlists again",
+) -> Plan:
+    """Decide the folder and every year against the ledger and the account.
+
+    A year's playlist served stale refuses, naming ``again`` (R-2966).
+    """
     shape = ledger.label_shape(cfg, catalogue.label_id)
     root = account.folders()
     stale = ""
@@ -206,7 +214,9 @@ def plan(cfg: config.Config, catalogue: LabelCatalogue, account: RemoteAccount) 
                 held: set[str] = set()
             else:
                 try:
-                    held = set(account.playlist_tracks(recorded.remote_id))
+                    held = set(whole.whole(
+                        account, recorded.remote_id, recorded.name or name, again, origin=_ORIGIN
+                    ))
                 except CratekitError as exc:
                     if placed or exc.cause.reason != "unavailable-transient":
                         raise
@@ -239,7 +249,7 @@ def plan(cfg: config.Config, catalogue: LabelCatalogue, account: RemoteAccount) 
                 f"so which one is the year's is not something a name decides"
             )))
         elif matching:
-            held = set(account.playlist_tracks(matching[0]))
+            held = set(whole.whole(account, matching[0], name, again, origin=_ORIGIN))
             steps.append(
                 step(name, ADOPT, matching[0], add=tuple(one for one in wanted if one not in held))
             )
@@ -276,15 +286,11 @@ def apply(cfg: config.Config, account: RemoteAccount, planned: Plan, done: Appli
             done.moved.append(step.year)
         for start in range(0, len(step.add), CHUNK):
             chunk = step.add[start : start + CHUNK]
-            held = set(account.add_tracks(remote_id, chunk))
-            added = [one for one in chunk if one in held]
-            refused = [one for one in chunk if one not in held]
+            came = adds.add(account, remote_id, chunk)
             ledger.record_label_tracks(
-                cfg, catalogue.label_id, step.year, added=added, refused=refused
+                cfg, catalogue.label_id, step.year, added=came.landed, refused=came.refused
             )
-            done.added[step.year] = done.added.get(step.year, 0) + len(added)
-            if refused:
-                done.refused[step.year] = done.refused.get(step.year, 0) + len(refused)
+            adds.tally(done, step.year, came)
     return done
 
 

@@ -799,7 +799,7 @@ LATER_VERBS: tuple[Entry, ...] = (
         name="label.heard",
         summary=(
             "mark a label's dated playlist heard: its tracks go in the year "
-            "playlist and the dated playlist is removed from the account"
+            "playlist and the dated playlist, once listed whole, is removed from the account"
         ),
         module="cratekit.label.heard_cli", builder="build_heard", handler_key="label.heard",
         feature_rows=(23,), module_id="labels", emits=frozenset({"plan"}), output_schema="plan/1",
@@ -812,7 +812,7 @@ LATER_VERBS: tuple[Entry, ...] = (
                 prompt=(
                     "Mark these releases heard, put the dated playlist's tracks in "
                     "the year, less any removed or pruned, and remove it from the "
-                    "streaming account?"
+                    "streaming account where the plan says remove?"
                 ),
                 #: Explicit, as every account write is (R34).
                 explicit=True, digest_source="plan",

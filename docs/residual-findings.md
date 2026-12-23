@@ -838,6 +838,8 @@ only: nothing is lost, and no read known today tells the two apart.
 
 ## R-2941. An account add whose answer was lost and whose read back is served stale records the pair as synced without the added track
 
+**Closed 2026-12-23, #1794.** What the add's answers named stands beside the read back, and a read back from before the add leaves the other tracks unconfirmed, recorded neither as added nor as refused; the pair stays pending with no snapshot (`TidalAccount.unconfirmed`, `docs/restart/r2941.md`).
+
 **Found:** while building R-2926, #1749, 2026-12-22.
 
 **The mechanism.** `add_tracks` reads the playlist again when the provider's
@@ -857,6 +859,13 @@ Beside R-2939, the readers that do not ask at all.
 **Closes when:** the read back after an unconfirmed add is held to the declared
 count, by `listing.read_is_stale`, and a stale one leaves the pair pending. Ledger
 only: both faults must fall on the same request.
+
+**Since R-2966** (#1783, 2026-12-23) it is known to need no lost answer. One track the provider will
+not add makes `add_tracks` read the playlist back, and a read back from before the add calls every
+track of that request refused, those the answer named included. Driven on fakes: `export set` asked
+for three, two landed, and it said all three were refused and recorded none as added, so a later
+`--prune` never takes them off. A collection export of 250 failed 99 that had landed. Holding what the answers
+named beside the read back would close both.
 
 ---
 
@@ -996,6 +1005,18 @@ over a baseline read as red.
 **Closes when:** a failing run names the file that differed, which the battery would keep if it
 printed the short failure of each newly failing test, and that difference is read past or cured.
 Ledger only. R-2816 is the earlier instance; R-1788 and R-1942 name the same test for its cost.
+
+**Amended 2026-12-23, U1212: one cause named.** The same test failed in U1212's battery at
+`ed6a1c2dc`, a branch that changes no file under `src`, and in one of three runs alone side by
+side. That run kept its output: in `adopt/revert_after_an_apply_that_wrote_tags` the two captures
+of `state/cratekit/tag_writes.jsonl` held the same lines in another order. A revert takes its
+records in the order of `_key` in `src/cratekit/adopt/revert_record.py`, whose first part is the
+text `dev-ino:<device>:<inode>`, so the order follows the inode numbers the disk gave out, as text:
+two records at inodes 998 and 999 sort first then second, at 999 and 1000 second then first,
+measured. The failing run's own inodes were not read, and twelve captures of that scenario alone on
+the base were equal. A person pays nothing, since every record is restored in any order. It also
+closes when a revert takes its records in an order the disk does not decide, such as by path, and
+no other file is seen to differ.
 
 ---
 
@@ -1275,6 +1296,8 @@ Ledger only: an edit syncs some minutes later than it could.
 
 ## R-2964. An old account list as long as its count is still planned from where only its first track was swapped, where the read from its second track is old too, or more than six hours after the pair's last sync
 
+**Closed 2026-12-23, #1781.** For six hours after a pair's sync, `crate sync pair` leaves the pair out where the account list is what that sync left but for its first track (`pair_held.Left.opening_alone`), says it cannot tell an old read from a change made by hand, and names the retry (`docs/restart/r2964.md`). What is left is R-2975.
+
 **Found:** while building R-2942, #1771, 2026-12-23.
 
 **The mechanism.** `listing.start_is_stale` asks one read from offset 1, or
@@ -1334,9 +1357,13 @@ not served can be sent again, and the client asks the provider to skip one it ho
 **Closes when:** each reads through a listing that says it is stale, as `label heard` does
 (`_whole` in `src/cratekit/label/heard.py`), and refuses naming its own retry.
 
+**Closed 2026-12-23, #1783.** Each reads through `src/cratekit/modules/outbound/whole.py`, where `_whole` moved, and refuses a playlist served stale naming its own retry; the debris recheck keeps a playlist that lists short. An INBOX batch was already left by R-2939 (`docs/restart/r2966.md`).
+
 ---
 
 ## R-2967. label heard removes a dated playlist that holds a track the provider withholds, and names no track it left behind
+
+**Closed 2026-12-23, #1784.** A dated playlist the provider does not list whole has its listed tracks merged and is kept, and the gate and the report say how many it counts and does not list (`docs/restart/r2967.md`).
 
 **Found:** at the second review of R-2939, #1770, 2026-12-23.
 
@@ -1506,3 +1533,262 @@ that do not claim the rehearsal wrote it. It meets the board bar by (b),
 something false is said.
 
 **Closed 2026-12-23, #1789.** An acknowledgment that moved is still refused, as `rehearsal-library-moved`, saying it moved while the rehearsal ran, to plan again, and to report it if nothing else was minting one; one the rehearsal minted itself is still the defect (`docs/restart/r2973.md`).
+
+---
+
+## R-2974. label prune, export prune and organize's debris plan read a playlist served stale without saying so, so a prune's gate counts a track still there as already off
+
+**Closed 2026-12-23, #1793.** Both read through `src/cratekit/modules/outbound/whole.py`: the prunes refuse before the gate naming their own retry, and organize leaves that debris row said as served stale (`docs/restart/r2974.md`). The debris half was driven first and did say it. A stale read as long as its count is the residual that unit filed: there the removal's own read is stale too, so "nothing is lost" below holds only for a short one.
+
+**Found:** at the build of R-2966, #1783, 2026-12-23.
+
+**The mechanism.** `_step` in `src/cratekit/modules/outbound/prune.py`, which `label prune` and
+`export prune` plan through, reads `track_names` and `playlist_tracks` and never asks whether the
+read is stale, so right after a change a track it should take off and was not served reads as already
+off. `downloaded` in `src/cratekit/organize/root.py` reads a label folder's downloaded playlists the
+same way, so a debris playlist can be left as holding tracks "in no downloaded playlist" that are in
+one.
+
+**Measured cost.** The prune was driven over a playlist declaring 58 and serving 8, two tracks to take
+off: the one served was planned to come off and the other, still there, read as already off. Nothing
+is lost, since the removal reads the positions again and refuses a stale read before it sends or
+records anything. The debris half was read in the code, not driven; that playlist is kept.
+
+R-2788 is the same line said of a track truly withheld, for `export set --prune`.
+
+**Closes when:** both read through `src/cratekit/modules/outbound/whole.py`, the prune naming its own
+retry and organize leaving that debris row said as served stale. It earns an issue because a gate
+says something false.
+
+---
+
+## R-2975. An old account list is still planned from where the read asked past its first track is as old, where a track is withheld since beside a swapped first one, or more than six hours after the pair's last sync
+
+**Found:** while building R-2964, #1781, 2026-12-23.
+
+**The mechanism.** R-2964 holds a pair for six hours after its sync where the
+listing is what that sync left but for its first track. What still
+passes: where more than the first track differs, `listing.start_is_stale` asks one
+read from offset 1 or later, and one as old as the read from the start agrees with
+it. Where a track that sync left is withheld since, the old list is one short, so it
+is not that sync's list but for its first track. A track the account lists twice is
+recorded once, so an opening track listed again further on is not looked for there,
+and a repeat before a change past the first page is taken for the change. And past `LATELY` nothing is asked or held; the longest
+old read measured was two hours. No version tag is compared, since A297 (#1748)
+closed at Sitting 136 with none recorded.
+
+**Measured cost.** Driven at the review on the stand in: with a track withheld since,
+the old first track came back into rekordbox beside the new one, and the next sync
+put it back on the account. With the opening track, or a track before the change,
+listed twice, the next sync undid the last one on the rekordbox side and the account
+kept it. The other two were not driven and would do the same. The gate shows each change.
+None was seen live.
+
+**What the hold costs instead.** Driven: a person's own swap of the first track
+on the account within six hours of a sync waits until they are over, and so does
+a first track the service relinked, and a pair of one track whose own write to the
+account landed and could not be read back, so was not recorded. Sitting 136 saw one
+track asked for under one id and served under another, though not whether it was a
+first one. The message says when the wait ends.
+
+**Closes when:** a sitting's readings show whether an old read carries another version
+tag than the playlist's current one. If it does, comparing the tags tells both,
+and lets a person's own swap of the first track sync at once. Ledger only until
+then: nothing in the container can settle it.
+
+---
+
+## R-2976. A one word account playlist name that starts with a dash cannot be given to sync land --only
+
+**Found:** at the review of #1686, U1184, 2026-12-23.
+
+**The mechanism.** `crate sync land --only=-Minus` hands its `sync all` step the two words `--only` and `-Minus`, which argparse reads as an option, so the step ends at status 2 and the pass stops saying the step's answer is unknown. A name with a space in it is read as a value and lands. `crate intake playlist --as-pass` runs the same pass, so it stops the same way.
+
+**Measured cost.** Driven by the round two review: nothing is queued, and the playlist's URL or id works.
+
+**Closes when:** the step and every way on a pass prints write `--only=NAME` for a name that starts with a dash. Ledger only.
+
+---
+
+## R-2977. intake set --job drives a job crate intake playlist queued
+
+**Found:** at the build of #1686, U1184, 2026-12-23.
+
+**The mechanism.** The two verbs share one worker. `crate intake playlist --job` now refuses another intake verb's job by name (R-2857), and `intake_set` in `src/cratekit/intake/cli.py` still hands any intake job to `_resume` with no such check, so `crate intake set --job PLAYLISTJOB` drives the playlist's job.
+
+**Measured cost.** Read in the source, not driven. The job is driven as its own source, so its result is the one its own verb gives; only the verb recorded on the run differs. No person was found typing it.
+
+**Closes when:** `intake set --job` takes the same check, `_own_job_or_refuse`, naming the verb it is told to compare. Ledger only.
+
+---
+
+## R-2978. A playlist typed both before and twice after --as-pass, or after --job, ends at the parser's usage error
+
+**Found:** at the review of #1686, U1184, 2026-12-23.
+
+**The mechanism.** `crate intake playlist REF --as-pass SECOND` is refused by name, since the flag reads one word after it. `REF --as-pass SECOND THIRD` and `REF --job JOB SECOND` leave a word no argument takes once the first positional is read, so argparse ends at status 2 with `unrecognized arguments`.
+
+**Measured cost.** Driven by the round two review: nothing is queued. The words say what was not read and not what to run instead.
+
+**Closes when:** the verb parses its positionals after its options (`parse_intermixed_args`), for this verb alone or the whole tree. Ledger only.
+
+---
+
+## R-2979. label prune and export prune read a stale playlist as long as its count as whole, so an approved prune records a track still on it as taken off and never plans it again
+
+**Found:** at the review of #1793, R-2974, 2026-12-23.
+
+**The mechanism.** R-2974 made both prunes refuse a playlist served stale, judged by
+`listing.read_is_stale`, which asks again only where a listing is short of its count. After a
+change that adds as many tracks as it removes, the old tracks are as many as the new count, so the
+listing reads as whole. A track to take off that is missing from it is planned as already off, and
+the removal's own read, stale the same way, vouches for it. This is the shape R-2942 closed for
+`crate sync pair` alone; R-2964 and R-2970 are what is left of it there, never of a prune.
+
+**Measured cost.** Driven through both acts of `label prune` on the adapter over a fake provider,
+two tracks swapped and four declared: the gate said two tracks were already off, the approval ended
+clean, both stayed on the playlist, and the record moved them to pruned, so the next prune planned
+nothing. The branch and its base do the same. The provider serving this state was set on the fake,
+never seen live.
+
+**Closes when:** a prune about to call a track already off asks once more from past the start
+(`listing.start_is_stale`) and refuses a stale answer, a plan with nothing already off asking
+nothing more. It earns an issue because the record then says a removal that never happened.
+
+---
+
+## R-2980. crate organize --report in text counts the rows the root step leaves and gives no reason for any, so a debris row left over a stale read is not said there
+
+**Found:** at the review of #1793, R-2974, 2026-12-23.
+
+**The mechanism.** The text report of `crate organize --only root --report` prints "leave 1, each
+with its reason" and no reason. The gate's screen and the JSON carry each row's sentence, a stale
+read's included.
+
+**Measured cost.** Driven at the review over a debris playlist beside a stale one: the text report
+does not say why the row was left. Every left row of the step has read this way since before R-2974.
+
+**Closes when:** the text report prints each left row's reason, or stops saying it does. Ledger
+only: nothing is removed, and the gate says it.
+
+---
+
+## R-2981. A track an unconfirmed add did land is found on the playlist by the rerun and never recorded as one the verb added, so a prune leaves it
+
+**Found:** while building R-2941, #1794, 2026-12-23.
+
+**The mechanism.** An unconfirmed track is recorded neither as added nor as refused.
+The rerun reads it on the playlist and has nothing to add, and nothing says who put
+it there, so `export set` and `export playlist` leave it unrecorded, as they leave
+one a person added by hand.
+
+**Measured cost.** Driven through `export set` on the stand in: the rerun writes
+nothing, the set holds all three tracks and its record names two. A later
+`--prune` never takes the third off; it is named as left, to be taken off by hand.
+Before R-2941 the same track was recorded as refused, with the same end.
+
+**Closes when:** the ledger keeps what an add left unconfirmed, and the next read of
+that playlist that shows it records it as the verb's own. Ledger only.
+
+---
+
+## R-2982. An add whose read back fails, rather than being served stale, still drops the tracks the provider's answer named
+
+**Found:** round one's review of R-2941, #1794, 2026-12-23.
+
+**The mechanism.** `TidalAccount.add_tracks` reads the playlist back when an answer
+left a track out. A read back that raises, a connection lost or a budget spent, ends
+the call, and with it what the answers had named, which no caller then records.
+
+**Measured cost.** Driven by the reviewer through `export set` on the stand in: three
+asked, two landed and named, the third not addable, the read back refused by a
+connection error. The verb says no track was added and its ledger holds nothing. The
+rerun records the third refused and never records the other two as added, so a prune
+leaves them. By reading, not driven: `sync pair` stops there with no snapshot moved
+and nothing kept of what the write left, so a new sync would trust a list from before it.
+
+**Closes when:** a read back that fails leaves what the answers named landed and the
+rest unconfirmed, still raising a stop the caller must see, driven through
+`export set` and `sync pair`.
+
+---
+
+## R-2983. A track an unconfirmed add did land, taken off by a person before the next sync of its pair, is put back on both sides
+
+**Found:** round two's review of R-2941, #1794, 2026-12-23.
+
+**The mechanism.** A pair left pending records no snapshot, so the next sync reads an
+unconfirmed track as added since the last one, on whichever side still holds it. A
+person's removal from the other side has no time the merge knows, and an addition
+beside a removal of unknown time is kept (U202).
+
+**Measured cost.** Driven by the reviewer on the stand in, with and without an order
+owed: the track landed with no name, then was taken out of rekordbox, or off the
+account, before the next sync, which put it back. The person takes it off once more.
+It was so before R-2941. A removal made after the next sync is kept.
+
+**Closes when:** the pair keeps its unconfirmed tracks beside what the write left, and
+the next plan reads one missing from a side as taken off there where it is known to
+have landed. Ledger only: it needs a lost answer, a stale read and an edit in minutes.
+
+---
+
+## R-2984. An add the provider lands and does not name is still called refused when both the count and the tracks it reads back are from before the add
+
+**Found:** while building R-2941, #1794, 2026-12-23.
+
+**The mechanism.** A read back is judged by its length against its declared count,
+by whether it holds what the answers named, and by whether it still holds a track
+this run took off just before. When nothing was named, nothing taken off, and the
+count is as old as the tracks, all three say the read back is right, so each asked
+track reads as refused.
+
+**Measured cost.** Driven on the stand in: eight tracks held, one added and landed
+with nothing named, eight declared and the old eight served. The add answers it
+refused, so a set or a label year records it as one never to ask for again, though
+it is on the playlist. Never seen live. It needs a lost answer beside a count that
+has not moved; one named track in the same call is enough to show the staleness.
+
+**Closes when:** a read back after an add that named nothing is asked once more from
+one track past its start, as `listing.start_is_stale` asks for a pair. Ledger only:
+both faults must fall on the same call. Beside R-2964, the same old list as long as
+its count.
+
+---
+
+## R-2985. A second write of one process to a playlist with an unconfirmed track goes on from a list that may lack it
+
+**Found:** round one's review of R-2941, #1794, 2026-12-23.
+
+**The mechanism.** After a stale read back the adapter goes on from what it knows
+landed, so the later requests of one export are not refused over its own adds. A
+track that landed with no name is not in that list, and a later `sync pair` in the
+same process records what the adapter remembers as the account's side.
+
+**Measured cost.** Driven on the stand in, two syncs on one adapter: the pair left
+pending, then a fourth track added. The snapshot lacks the third track, and that
+track taken off on the account is put back. No producer: a command is a process, and
+neither `sync land` nor the phone's service applies the pair write twice in one.
+
+**Closes when:** `sync pair` records its account side from a reading made in its own
+run, or a process is found that writes one playlist twice. Ledger only.
+
+---
+
+## R-2986. The account mirror records what a playlist agreed on without a track its add left unconfirmed, so the product's own add later reads as a person's
+
+**Found:** round one's review of R-2941, #1794, 2026-12-23.
+
+**The mechanism.** `mirror.apply` hands `ledger.record_mirror_agreed` the tracks known
+to have landed and nothing about the rest. The next plan reads the account against
+that record, and a track the product put there which the record lacks is one a person
+put there on the account. It was so before R-2941, which called the track refused.
+
+**Measured cost.** Driven by the reviewer on the stand in: a row moved to another
+genre in rekordbox, its add landed with no name and the read back stale, the row then
+unfiled in rekordbox. The next `crate organize` plans a move, says the person put it
+there on the account, writes the genre back and refiles the track. Filed elsewhere
+instead, rekordbox wins and the step still says so.
+
+**Closes when:** the agreed record keeps an unconfirmed track apart, so the next plan
+that finds it on the account reads it as the product's, driven through organize.

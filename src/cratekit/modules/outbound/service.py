@@ -189,6 +189,13 @@ class RemoteAccount(Protocol):
     def playlist_tracks(self, playlist_id: str) -> tuple[str, ...]:
         """Remote track identifiers currently on the playlist, in order."""
 
+    def remembers(self, playlist_id: str) -> bool:
+        """Whether :meth:`playlist_tracks` answers from a listing told not stale, with no read (R-2966).
+
+        True after :meth:`playlist_listing` of a playlist not served stale, or a
+        create, with this account's own additions since. It asks nothing.
+        """
+
     def rename_playlist(self, playlist_id: str, name: str) -> None:
         """Retitle one playlist the account owns, keyed by its identifier.
 
@@ -209,7 +216,16 @@ class RemoteAccount(Protocol):
 
         Returns every asked identifier the playlist holds once done. One the
         provider would not add is left out rather than raised: one withdrawn
-        track is no reason to add none of a label's year.
+        track is no reason to add none of a label's year. One left out was
+        refused only when :meth:`unconfirmed` does not name it.
+        """
+
+    def unconfirmed(self, playlist_id: str) -> tuple[str, ...]:
+        """The tracks the last :meth:`add_tracks` there may or may not have landed (R-2941).
+
+        Asks the provider nothing. Each was named by no answer, and the playlist
+        read back after the add was served from before it, so none may be called
+        refused. The mirror's agreed list still lacks them (R-2941's residual).
         """
 
     def folders(self) -> dict[str, str]:

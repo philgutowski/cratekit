@@ -12,13 +12,14 @@ import pytest
 from cratekit.core import config
 from cratekit.core.cause import CratekitError, refuse
 from cratekit.label import dated, playlists_cli, sync_cli
-from cratekit.modules.outbound import folders
+from cratekit.modules.outbound import folders, ledger
 from cratekit.organize import account as organize_account
 from cratekit.organize.steps import NOTHING, PLANNED, REFUSED, Area
 from tests.label_fakes import FakeTrack
 from tests.test_label_playlists import LABEL, LABEL_ID, _entry, _held
 from tests.test_label_playlists import kompakt as kompakt  # noqa: PLC0414 - fixture
 from tests.test_label_workers import installed as installed  # noqa: PLC0414 - fixture
+from tests.test_outbound_stale_count import lagged, said_stale
 
 TODAY = date(2026, 10, 9)
 
@@ -348,3 +349,38 @@ def test_a_write_that_failed_part_way_keeps_a_refusals_reason_and_adds_its_step_
                                    **where)
     assert other.cause.reason == "internal-error"
     assert other.cause.remediation.steps == ("run it again",)
+
+
+@pytest.mark.parametrize("which", ["label-new", "label"])
+def test_organize_refuses_a_label_playlist_served_stale_and_names_itself(built, monkeypatch, which):
+    """R-2966. That step alone is refused, with nothing planned from the short read."""
+    cfg, fake, account = built
+    _record(cfg, [_answer(["r3"], "2026-10-09")])
+    dated.apply(cfg, account, _plan(cfg, fake, account))
+    if which == "label-new":
+        (remote_id,) = [one for one, name in account.titles.items() if " new " in name]
+    else:
+        remote_id = ledger.label_shape(cfg, LABEL_ID).years["2023"].remote_id
+        fake.releases["r3"] = ([FakeTrack("t4"), FakeTrack("t5"), FakeTrack("t55")], 2023)
+    lagged(cfg, monkeypatch, account, remote_id, before=58 - len(account.playlists[remote_id]))
+    (step,) = [one for one in _organize(cfg).steps if one.key == f"{which}:{LABEL_ID}"]
+    assert step.apply is None
+    said_stale(step.cause.to_json(), "run crate organize again")
+
+
+def test_a_dated_track_not_known_to_have_landed_is_said_apart_from_a_refused_one(kompakt):
+    """R-2941. Organize's step names it, and the next plan adds nothing twice."""
+    cfg, _fake, account = kompakt
+    _record(cfg, [_answer(["r3"], "2026-10-09")])
+    account.unsaid = {"t4"}
+    area = _organize(cfg)
+    for one in area.steps:
+        if one.apply is not None and one.key.startswith("label"):
+            one.applied = one.apply()
+    step = _step(area)
+    (said,) = step.warnings
+    assert said["code"] == "label-new-playlists-tracks-unconfirmed"
+    assert "crate organize" in said["message"]
+    assert list(step.applied["unconfirmed"].values()) == [1] and step.applied["refused"] == {}
+    assert _held(account)["Kompakt 2023 new 2026-10-09"] == ["t4", "t5"]
+    assert _step(_organize(cfg)).state == NOTHING

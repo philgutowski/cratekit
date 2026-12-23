@@ -1212,6 +1212,63 @@ def _leave_downloads(report: _Pass, cfg: config.Config) -> None:
         )
 
 
+def _pass_playlists(cfg: config.Config, run_id: str) -> dict[str, str]:
+    """The account playlists pass ``run_id`` queued, identifier to the name each job
+    carries, in the order they were queued."""
+    from cratekit.intake import cli as intake_cli  # noqa: PLC0415 - one module's keys
+    from cratekit.sync import playlists  # noqa: PLC0415 - one module's keys
+
+    with jobs.open_store() as store:
+        return {
+            playlists.playlist_of(job): str((job.payload or {}).get(intake_cli.PLAYLIST_NAME) or "")
+            # ``list_jobs`` is newest first; named in the order they were queued.
+            for job in reversed(_pass_jobs(store, run_id, cfg))
+            if (job.payload or {}).get("source_id") == playlists.SOURCE_ID
+            and playlists.playlist_of(job)
+        }
+
+
+def _filtered(run_id: str) -> bool:
+    """Whether the ``sync all`` run that queued pass ``run_id`` was given ``--only``.
+
+    READ OFF THAT RUN'S OWN COMMAND LINE, whichever verb started it, so a pass
+    begun by hand with ``sync all --only`` is one too. An unreadable record
+    says nothing, so nothing is claimed of it.
+    """
+    try:
+        argv = gates.load(run_id).argv or ()
+    except (CratekitError, AttributeError, KeyError, TypeError, ValueError, OSError):
+        return False
+    return any(arg == ONLY_FLAG or arg.startswith(f"{ONLY_FLAG}=") for arg in argv)
+
+
+def _continued_only(
+    report: _Pass, cfg: config.Config, run_id: str, only: Sequence[str]
+) -> tuple[str, ...]:
+    """The playlists a continued pass ``--only`` filtered took, said as its first run
+    said them, or ``only`` as given for a pass nothing filtered (R-2858).
+
+    REBUILT FROM THE PASS'S OWN JOBS, the account not asked, so what it left is
+    named by the run that started it alone, and no ``left`` key is carried rather
+    than an empty one. Answers their identifiers, so a new pass a stop names keeps
+    its ``--only`` though the command that continued this one gave none.
+    """
+    if not _filtered(run_id):
+        return tuple(only)
+    took = _pass_playlists(cfg, run_id)
+    if not took:
+        return tuple(only)
+    names = [name or identity for identity, name in took.items()]
+    report.summary[ONLY_KEY] = {"taken": names}
+    report.check(
+        SYNC,
+        "info",
+        f"{ONLY_FLAG} took {len(names)} account playlist(s) into this pass: "
+        f"{', '.join(names)}; the run that started it names the ones it left",
+    )
+    return tuple(only) or tuple(took)
+
+
 def _only_continues(report: _Pass, cfg: config.Config, run_id: str, only: Sequence[str]) -> None:
     """Refuse an ``--only`` given beside ``--pass-run`` unless it names that pass's playlists.
 
@@ -1221,7 +1278,6 @@ def _only_continues(report: _Pass, cfg: config.Config, run_id: str, only: Sequen
     playlist jobs, by identifier, by the identifier in a URL, or by the account
     name the job carries, and the account is not asked.
     """
-    from cratekit.intake import cli as intake_cli  # noqa: PLC0415 - one module's keys
     from cratekit.label.catalogue import (  # noqa: PLC0415 - one module's reading
         PlaylistReferenceInvalid,
     )
@@ -1230,14 +1286,7 @@ def _only_continues(report: _Pass, cfg: config.Config, run_id: str, only: Sequen
     )
     from cratekit.sync import playlists  # noqa: PLC0415 - one module's keys
 
-    with jobs.open_store() as store:
-        held = {
-            playlists.playlist_of(job): str((job.payload or {}).get(intake_cli.PLAYLIST_NAME) or "")
-            # ``list_jobs`` is newest first; named in the order they were queued.
-            for job in reversed(_pass_jobs(store, run_id, cfg))
-            if (job.payload or {}).get("source_id") == playlists.SOURCE_ID
-            and playlists.playlist_of(job)
-        }
+    held = _pass_playlists(cfg, run_id)
     named: set[str] = set()
     for reference in only:
         text = str(reference or "").strip()
@@ -2021,6 +2070,8 @@ def _sync_land(ctx: Context) -> Envelope:
     taken = _resolve(report, cfg, ctx.args.pass_run, only) if ctx.args.pass_run else None
     if taken and only:
         _only_continues(report, cfg, taken, only)
+    if taken:
+        only = _continued_only(report, cfg, taken, only)
     try:
         with report.timed(PREFLIGHT):
             preflight(report, cfg)

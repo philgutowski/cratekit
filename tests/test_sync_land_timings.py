@@ -218,6 +218,7 @@ def test_a_verb_the_pass_itself_dispatched_is_timed_by_its_step_alone(machine, m
 #: timed or listed here with its reason.
 NOT_TIMED = {
     "sync.land": "the pass itself, which keeps its own steps",
+    "intake.playlist": "named with --as-pass, which is the pass itself",
     "sync.night": "the pass run unattended, whose record keeps the pass's steps",
     "backup.run": "run before the pass; its own outcome says where its time went",
     "run.decide": "answers a gate; the verb it continues is timed",

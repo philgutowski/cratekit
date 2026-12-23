@@ -64,6 +64,7 @@ KEBAB_LITERALS = {
         'label-playlist-unreadable',
         'landing-unread',
         'on-hold',
+        'opening-track-unsure',  # 2026-12-23, R-2964.
         'order-pending',
         'order-refused',
         'outbound-remove-refused',
@@ -71,6 +72,7 @@ KEBAB_LITERALS = {
         'read-stale',  # 2026-12-22, R-2926.
         'sync-pair-account-lagging',
         'sync-pair-account-settling',
+        'sync-pair-add-unconfirmed',  # 2026-12-23, R-2941.
         'sync-pair-ambiguous',
         'sync-pair-awaiting',
         'sync-pair-finishing',

@@ -37,6 +37,9 @@ if TYPE_CHECKING:
 
 _ORIGIN = ("organize.root",)
 
+#: The retry a debris row left over a stale read names.
+AGAIN = "run crate organize again"
+
 #: What becomes of one row.
 REMOVE = "remove"
 MOVE = "move"
@@ -199,18 +202,23 @@ class _LabelFolders:
         """How many taken playlists the folder holds, and every track on them.
 
         TAKEN BY THE RECORD OR BY THE OLD PREFIX (U242). The record is read
-        once, the first time a folder is asked about.
+        once, the first time a folder is asked about. One served stale refuses
+        (R-2974): a track it leaves out may be downloaded all the same.
         """
+        from cratekit.modules.outbound import whole
+
         if folder_id not in self._held:
             if self._taken is None:
                 self._taken = taken_ids(self._cfg)
-            playlists = [
-                playlist_id
+            playlists = {
+                playlist_id: name
                 for playlist_id, name in self._remote.folder_playlists(folder_id).items()
                 if is_taken(playlist_id, name, self._taken)
-            ]
+            }
             tracks = {
-                str(one) for pid in playlists for one in self._remote.playlist_tracks(pid)
+                str(one)
+                for pid, name in playlists.items()
+                for one in whole.whole(self._remote, pid, name, AGAIN, origin=_ORIGIN)
             }
             self._held[folder_id] = (len(playlists), frozenset(tracks))
         return self._held[folder_id]
@@ -229,7 +237,7 @@ def _debris(
     remote: RemoteAccount, folders: _LabelFolders, placed: filing.Placement, declared: int | None
 ) -> RootRow:
     """One debris playlist, removed only when every track it holds is in its label's folder."""
-    from cratekit.modules.outbound import kinds
+    from cratekit.modules.outbound import kinds, whole
 
     identity, name = placed.playlist_id, placed.name
     label = name[: -len(LIBRARY_PLAYLIST_SUFFIX)]
@@ -245,7 +253,8 @@ def _debris(
     folder_id, why = folders.find(label)
     if why:
         return left(why)
-    # A READ THAT FAILS LEAVES THIS ROW ALONE, refusing no other row of the step.
+    # A READ THAT FAILS, OR IS SERVED STALE, LEAVES THIS ROW ALONE, refusing no
+    # other row of the step.
     try:
         count, held = folders.downloaded(folder_id)
         if not count:
@@ -254,7 +263,8 @@ def _debris(
                 f"is shown as downloaded",
                 folder_id,
             )
-        tracks = [str(one) for one in remote.playlist_tracks(identity)]
+        read = whole.whole(remote, identity, name, AGAIN, origin=_ORIGIN)
+        tracks = [str(one) for one in read]
         # UNREAD IS NOT NONE: a track the account cannot play is left out of the
         # read and still counted, so a short read cannot say every track is filed.
         if len(tracks) != declared:
@@ -362,15 +372,30 @@ def _still_planned(remote: RemoteAccount, row: RootRow, in_folders: set[str]) ->
     """Why a planned playlist removal no longer holds, read now, or ``""``.
 
     The adapter checks the kind, not the place or the tracks, so both are read
-    again here.
+    again here, the tracks from the account and never from what the plan's read
+    remembered. A READ THAT LEAVES TRACKS OUT KEEPS THE PLAYLIST (R-2966), served
+    stale or short of its count: a track put on it since would be in neither.
     """
     from cratekit.modules.outbound import kinds
+    from cratekit.modules.outbound.service import ABSENT
 
     if row.target in in_folders:
         return "it is in a folder now, and nothing in a folder is removed"
     if row.kind == kinds.DEBRIS:
-        now = {str(one) for one in remote.playlist_tracks(row.target)}
-        if not now <= set(row.tracks):
+        try:
+            now = remote.playlist_listing(row.target)
+        except CratekitError as exc:
+            # GONE SINCE THE PLAN STOPS NO OTHER REMOVAL; a session or an outage does.
+            if exc.cause.detail.get("problem") != ABSENT:
+                raise
+            return "the account no longer has it, so there was nothing to remove"
+        if now.short:
+            why = "it was served stale" if now.stale else "not every track on it could be read"
+            return (
+                f"{why}: it listed {now.listed} track(s) and declares {now.declared}, so what "
+                f"was put on it since the gate was answered is not known"
+            )
+        if not set(now.names) <= set(row.tracks):
             return "it holds a track it did not hold when the gate was answered"
     return ""
 
@@ -421,7 +446,7 @@ def apply(cfg: config.Config, remote: RemoteAccount, planned: RootPlan) -> Kept:
             )
         else:
             wrote = "nothing was moved or removed before this failed"
-        again = "run crate organize again; what was removed is not asked for twice"
+        again = f"{AGAIN}; what was removed is not asked for twice"
         raise filing.failed_part_way(exc, wrote, done, again, _ORIGIN) from exc
     return done
 

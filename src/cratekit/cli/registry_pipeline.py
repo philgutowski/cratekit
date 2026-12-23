@@ -55,9 +55,11 @@ PIPELINE_VERBS: tuple[Entry, ...] = (
     ),
     Entry(
         name="intake.playlist", summary="import a streaming playlist's tracks into the library",
-        module="cratekit.intake.cli", builder="build_playlist", handler_key="intake.playlist",
+        module="cratekit.cli.verbs.intake_playlist", builder="build",
+        handler_key="intake.playlist",
         feature_rows=(3, 35), argv_builder="playlist_argv", long_running=True,
-        emits=frozenset({"job_state"}), output_schema="job_state/1",
+        # ``--as-pass`` answers with ``sync land``'s own diagnostic envelope (U1184).
+        emits=frozenset({"job_state", "diagnostic"}), output_schema="job_state/1",
         writes=frozenset({"xml", "files"}), adjudicates=True, destructive=True,
         doctor_checks=("library.mounted", "credential.provider"),
     ),
