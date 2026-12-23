@@ -858,6 +858,13 @@ Beside R-2939, the readers that do not ask at all.
 count, by `listing.read_is_stale`, and a stale one leaves the pair pending. Ledger
 only: both faults must fall on the same request.
 
+**Since R-2966** (#1783, 2026-12-23) it is known to need no lost answer. One track the provider will
+not add makes `add_tracks` read the playlist back, and a read back from before the add calls every
+track of that request refused, those the answer named included. Driven on fakes: `export set` asked
+for three, two landed, and it said all three were refused and recorded none as added, so a later
+`--prune` never takes them off. A collection export of 250 failed 99 that had landed. Holding what the answers
+named beside the read back would close both.
+
 ---
 
 ## R-2942. A stale start as long as the declared count, or longer, is still planned from, so a sync pair can take a track off both sides that was only just added
@@ -996,6 +1003,18 @@ over a baseline read as red.
 **Closes when:** a failing run names the file that differed, which the battery would keep if it
 printed the short failure of each newly failing test, and that difference is read past or cured.
 Ledger only. R-2816 is the earlier instance; R-1788 and R-1942 name the same test for its cost.
+
+**Amended 2026-12-23, U1212: one cause named.** The same test failed in U1212's battery at
+`ed6a1c2dc`, a branch that changes no file under `src`, and in one of three runs alone side by
+side. That run kept its output: in `adopt/revert_after_an_apply_that_wrote_tags` the two captures
+of `state/cratekit/tag_writes.jsonl` held the same lines in another order. A revert takes its
+records in the order of `_key` in `src/cratekit/adopt/revert_record.py`, whose first part is the
+text `dev-ino:<device>:<inode>`, so the order follows the inode numbers the disk gave out, as text:
+two records at inodes 998 and 999 sort first then second, at 999 and 1000 second then first,
+measured. The failing run's own inodes were not read, and twelve captures of that scenario alone on
+the base were equal. A person pays nothing, since every record is restored in any order. It also
+closes when a revert takes its records in an order the disk does not decide, such as by path, and
+no other file is seen to differ.
 
 ---
 
@@ -1275,6 +1294,8 @@ Ledger only: an edit syncs some minutes later than it could.
 
 ## R-2964. An old account list as long as its count is still planned from where only its first track was swapped, where the read from its second track is old too, or more than six hours after the pair's last sync
 
+**Closed 2026-12-23, #1781.** For six hours after a pair's sync, `crate sync pair` leaves the pair out where the account list is what that sync left but for its first track (`pair_held.Left.opening_alone`), says it cannot tell an old read from a change made by hand, and names the retry (`docs/restart/r2964.md`). What is left is R-2975.
+
 **Found:** while building R-2942, #1771, 2026-12-23.
 
 **The mechanism.** `listing.start_is_stale` asks one read from offset 1, or
@@ -1333,6 +1354,8 @@ not served can be sent again, and the client asks the provider to skip one it ho
 
 **Closes when:** each reads through a listing that says it is stale, as `label heard` does
 (`_whole` in `src/cratekit/label/heard.py`), and refuses naming its own retry.
+
+**Closed 2026-12-23, #1783.** Each reads through `src/cratekit/modules/outbound/whole.py`, where `_whole` moved, and refuses a playlist served stale naming its own retry; the debris recheck keeps a playlist that lists short. An INBOX batch was already left by R-2939 (`docs/restart/r2966.md`).
 
 ---
 
@@ -1504,3 +1527,63 @@ moving instead. How often any of them meets a rehearsal on the Mac is unmeasured
 **Closes when:** an acknowledgment that moved alone is still refused, in words
 that do not claim the rehearsal wrote it. It meets the board bar by (b),
 something false is said.
+
+---
+
+## R-2974. label prune, export prune and organize's debris plan read a playlist served stale without saying so, so a prune's gate counts a track still there as already off
+
+**Found:** at the build of R-2966, #1783, 2026-12-23.
+
+**The mechanism.** `_step` in `src/cratekit/modules/outbound/prune.py`, which `label prune` and
+`export prune` plan through, reads `track_names` and `playlist_tracks` and never asks whether the
+read is stale, so right after a change a track it should take off and was not served reads as already
+off. `downloaded` in `src/cratekit/organize/root.py` reads a label folder's downloaded playlists the
+same way, so a debris playlist can be left as holding tracks "in no downloaded playlist" that are in
+one.
+
+**Measured cost.** The prune was driven over a playlist declaring 58 and serving 8, two tracks to take
+off: the one served was planned to come off and the other, still there, read as already off. Nothing
+is lost, since the removal reads the positions again and refuses a stale read before it sends or
+records anything. The debris half was read in the code, not driven; that playlist is kept.
+
+R-2788 is the same line said of a track truly withheld, for `export set --prune`.
+
+**Closes when:** both read through `src/cratekit/modules/outbound/whole.py`, the prune naming its own
+retry and organize leaving that debris row said as served stale. It earns an issue because a gate
+says something false.
+
+---
+
+## R-2975. An old account list is still planned from where the read asked past its first track is as old, where a track is withheld since beside a swapped first one, or more than six hours after the pair's last sync
+
+**Found:** while building R-2964, #1781, 2026-12-23.
+
+**The mechanism.** R-2964 holds a pair for six hours after its sync where the
+listing is what that sync left but for its first track. What still
+passes: where more than the first track differs, `listing.start_is_stale` asks one
+read from offset 1 or later, and one as old as the read from the start agrees with
+it. Where a track that sync left is withheld since, the old list is one short, so it
+is not that sync's list but for its first track. A track the account lists twice is
+recorded once, so an opening track listed again further on is not looked for there,
+and a repeat before a change past the first page is taken for the change. And past `LATELY` nothing is asked or held; the longest
+old read measured was two hours. No version tag is compared, since A297 (#1748)
+closed at Sitting 136 with none recorded.
+
+**Measured cost.** Driven at the review on the stand in: with a track withheld since,
+the old first track came back into rekordbox beside the new one, and the next sync
+put it back on the account. With the opening track, or a track before the change,
+listed twice, the next sync undid the last one on the rekordbox side and the account
+kept it. The other two were not driven and would do the same. The gate shows each change.
+None was seen live.
+
+**What the hold costs instead.** Driven: a person's own swap of the first track
+on the account within six hours of a sync waits until they are over, and so does
+a first track the service relinked, and a pair of one track whose own write to the
+account landed and could not be read back, so was not recorded. Sitting 136 saw one
+track asked for under one id and served under another, though not whether it was a
+first one. The message says when the wait ends.
+
+**Closes when:** a sitting's readings show whether an old read carries another version
+tag than the playlist's current one. If it does, comparing the tags tells both,
+and lets a person's own swap of the first track sync at once. Ledger only until
+then: nothing in the container can settle it.

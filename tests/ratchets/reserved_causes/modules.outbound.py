@@ -89,6 +89,8 @@ KEBAB_LITERALS = {
         'read-stale',  # 2026-12-22, R-2926.
         'window-lags',  # 2026-11-06, U226.
     ],
+    # 2026-12-23, R-2966: the stale refusal came from label/heard.py, shared now.
+    'modules/outbound/whole.py': ['label-playlist-unreadable'],
 }
 
 NAMED_WITHOUT_OWN = {
@@ -127,6 +129,8 @@ LITERAL_HOLDERS = {
         'outbound-export-required',
     ],
     'modules/outbound/tidal_account.py': ['internal-error', 'outbound-remove-refused'],
+    # 2026-12-23, R-2966: the stale refusal came from label/heard.py, shared now.
+    'modules/outbound/whole.py': ['label-playlist-unreadable'],
 }
 
 LITERAL_HOLDERS_WITH_INTEGER = frozenset({

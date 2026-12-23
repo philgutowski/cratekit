@@ -1686,15 +1686,18 @@ crate match run /path/to/tracklist.txt
 
 - Right after a playlist changes, Tidal can serve only the tracks from before
   the change. These ask again when a playlist lists short of its count, and
-  take nothing from a stale read: `intake playlist`, `label harvest` and
-  `label heard` refuse, and a sync's new playlists, `sync removed`, `sync
-  twins`, `swipe unlist`, the inspiration playlists and the account mirror
-  leave that playlist out, each naming the command to run again a few minutes
-  later. Tracks Tidal truly withholds are said as before. A track you
-  moved off another genre playlist, or off All Favorites, waits for
-  the next run too. `export set`, the set builder, `label playlists`, a
-  collection export and an INBOX batch do not ask yet, and right after a change
-  the first two can say a track was taken off that is still there.
+  take nothing from a stale read: `intake playlist`, `label harvest`, `label
+  heard`, `label playlists`, `export set` and the set builder refuse, a
+  collection export fails those tracks for its job's resume, and a sync's new
+  playlists, `sync removed`, `sync twins`, `swipe unlist`, the inspiration
+  playlists and the account mirror, its INBOX batches included, leave that
+  playlist out, each naming the command to run again a few minutes later.
+  Tracks Tidal truly withholds are said as before. A track you moved off
+  another genre playlist, or off All Favorites, waits for the next run too.
+  `organize` leaves out the whole label whose playlist it was, its other years
+  and dated playlist with it. A `LIBRARY` debris playlist is not removed while
+  it lists short of its count. `label prune` and `export prune` do not ask
+  yet.
 - `intake playlist` queues a job that sorts each track into owned, offered
   (another version is held, or a recording whose title resembles it: a review
   item) or missing. The title is judged on its own as well as with the
@@ -3281,7 +3284,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   time, and one whose kept read is from before a sync in the last six hours and
   is not the list that sync left (R-2942). Tidal keeps the count and the time when it relinks a track to a new
   release, so such a swap is found only by the check before the write, which
-  refuses and lets that playlist's read go, as above.
+  refuses and lets that playlist's read go, as above, saying so where only the
+  first track differs and the pair was synced lately.
 - With no argument, a plan the call ceiling or the hour's budget stops part
   way plans and gates the pairs it read whole, names the rest under `left
   out`, says where it stopped under `plan stopped`, and adds `left_out` and
@@ -3392,7 +3396,14 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   that is not the one that sync left is asked about once more, and one that turns
   out old is left out the same way, saying the pair `was synced lately and served`
   other tracks (R-2942). A change of your own on Tidal still syncs, though it can
-  wait while Tidal serves the list two ways. An order still owed stays owed until then. If the read
+  wait while Tidal serves the list two ways. Where only the first track differs
+  from what that sync left, no second read tells an old list from a change made on
+  Tidal, so the pair waits either way (R-2964): the message says it `served
+  another first track`, and names the command that tries it again. An old list
+  passes once Tidal serves the new one, minutes later or as long as two hours; if
+  you swapped the first track on Tidal yourself, or Tidal
+  relinked it to a new release, it syncs once six hours have passed since the
+  pair's last sync. An order still owed stays owed until then. If the read
   turns stale after the plan, the write stops with nothing more written. Nothing new served there means Tidal
   withholds the missing tracks, which `sync pair` says, removing and reordering
   nothing on that playlist. One new track put at the very front can still read

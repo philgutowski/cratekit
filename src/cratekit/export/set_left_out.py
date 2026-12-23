@@ -38,6 +38,9 @@ from cratekit.modules.outbound import ledger, sets
 #: The actor an item closed here carries.
 ACTOR = "intake missing"
 
+#: How a listing whose set playlist was served stale is run again (R-2966).
+AGAIN = "run crate intake missing again"
+
 
 @dataclass(frozen=True, slots=True)
 class OnSet:
@@ -112,7 +115,7 @@ def on_set(cfg: config.Config, given: str, missing: Sequence[match.Wanted]) -> O
     # AS THE RERUN MATCHES, preferring the release the set already added (U1163).
     rows = match_rows(cfg, missing, account, prefer=recorded.added, open_items_block=False)
     try:
-        planned = sets.plan_set(cfg, name, rows, account, year=recorded.year)
+        planned = sets.plan_set(cfg, name, rows, account, year=recorded.year, again=AGAIN)
     except CratekitError:
         raise
     except Exception as exc:  # noqa: BLE001 - refused whole, never swallowed

@@ -718,11 +718,12 @@ def _failed_part_way(exc: Exception, done: folders.Applied, planned: folders.Pla
 
 
 def plan_label(cfg, entry: labels.LabelEntry, found: catalogue.Catalogue, remote) -> folders.Plan:
-    """One followed label's plan against the account, or its refusal; public for
-    ``crate organize`` (U112), so a label is planned there as here."""
+    """One followed label's plan against the account, or its refusal; ``crate
+    organize``'s (U112), so a label is planned there as here."""
     from cratekit.modules.outbound import folders
 
-    return folders.plan(cfg, read_catalogue(cfg, entry, found), remote)
+    read = read_catalogue(cfg, entry, found)
+    return folders.plan(cfg, read, remote, again="run crate organize again")
 
 
 def refused_warnings(done: folders.Applied) -> list[dict[str, str]]:
