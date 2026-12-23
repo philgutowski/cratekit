@@ -685,8 +685,7 @@ def test_the_recheck_reads_the_playlist_again_and_not_what_the_plan_remembered(
     assert provider.reads == 1
 
 
-def test_a_debris_copy_that_cannot_be_read_again_is_kept_and_the_rest_removed(installed, world):
-    """Deleted by hand since the plan, it stops no other removal."""
+def test_a_debris_copy_deleted_since_the_plan_stops_no_other_removal(installed, world):
     world.label_folder()
     world.playlist("debris-1", DEBRIS, CATALOGUE[:2])
     world.playlist("debris-2", DEBRIS, CATALOGUE[:2])
@@ -695,4 +694,21 @@ def test_a_debris_copy_that_cannot_be_read_again_is_kept_and_the_rest_removed(in
     done = root.apply(installed, world.account, planned)
     assert world.account.root_removed == [("debris-2", kinds.DEBRIS)]
     ((_kind, target, _name, why),) = done.kept
-    assert target == "debris-1" and why.startswith("it could not be read again before its removal")
+    assert target == "debris-1" and why.startswith("the account no longer has it")
+
+
+def test_a_rejected_session_at_the_recheck_fails_the_step_with_its_own_remedy(
+    installed, world, monkeypatch
+):
+    world.label_folder()
+    world.playlist("debris-1", DEBRIS, CATALOGUE[:2])
+    planned = world.kept(installed)
+
+    def rejected(_playlist_id):
+        raise refuse("credential-missing", "the session was rejected", origin=("test",))
+
+    monkeypatch.setattr(world.account, "playlist_listing", rejected)
+    with pytest.raises(CratekitError) as failed:
+        root.apply(installed, world.account, planned)
+    assert failed.value.cause.reason == "credential-missing"
+    assert world.account.root_removed == []
