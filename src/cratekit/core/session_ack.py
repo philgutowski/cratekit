@@ -87,11 +87,6 @@ RECOVERY_INTENT = "recovery"
 RULE_TERMINAL = "terminal"
 RULE_SESSION_AGES = "session-ages"
 
-#: The bytes of the acknowledgment this thread last minted (R-2973). A rehearsal
-#: shares the account, the machine and the actor the record names with whoever ran
-#: it, so the record cannot say which of them minted it. No gate reads this.
-_MINTED: ContextVar[bytes | None] = ContextVar("cratekit_backup_ack_minted", default=None)
-
 
 @dataclass(frozen=True, slots=True)
 class ShownAge:
@@ -133,6 +128,12 @@ class Acknowledgment:
     def valid_at(self, moment: datetime) -> bool:
         return moment < self.expires_at
 
+    def minted_here(self) -> bool:
+        """Whether this thread minted this very record (R-2973), so one another process,
+        or a request the swipe service answers on its own thread, minted is not.
+        It words a rehearsal's refusal and never lets a write through."""
+        return _MINTED.get() == self
+
     def to_json(self) -> dict[str, Any]:
         # No version bump for the two U138 keys, so older builds still read it.
         return {
@@ -164,6 +165,12 @@ class Acknowledgment:
                 str(data["decided_by"]) if data.get("decided_by") is not None else None
             ),
         )
+
+
+#: The acknowledgment this thread last minted (R-2973). A rehearsal shares the
+#: account, the machine and the actor the record names with whoever ran it, so
+#: those cannot say which of them minted it. No gate reads this.
+_MINTED: ContextVar[Acknowledgment | None] = ContextVar("cratekit_ack_minted", default=None)
 
 
 def has_controlling_terminal() -> bool:
@@ -558,26 +565,12 @@ def record_acknowledgment(
         rule=rule,
         decided_by=decided_by,
     )
-    written = json.dumps(acknowledgment.to_json(), indent=2, sort_keys=True).encode("utf-8") + b"\n"
-    _MINTED.set(written)
-    config.atomic_write_bytes(written, ack_path(cfg))
+    _MINTED.set(acknowledgment)
+    config.atomic_write_bytes(
+        json.dumps(acknowledgment.to_json(), indent=2, sort_keys=True).encode("utf-8") + b"\n",
+        ack_path(cfg),
+    )
     return acknowledgment
-
-
-def minted_here(cfg: config.Config) -> bool:
-    """Whether the acknowledgment on record is the one this thread minted (R-2973).
-
-    True only when the file holds the bytes this thread wrote, so one another
-    process, or another thread as a request to the swipe service is, minted over
-    it is not. It words a rehearsal's refusal and never lets a write through.
-    """
-    written = _MINTED.get()
-    if written is None:
-        return False
-    try:
-        return ack_path(cfg).read_bytes() == written
-    except OSError:
-        return False
 
 
 def read_acknowledgment(cfg: config.Config) -> Acknowledgment | None:

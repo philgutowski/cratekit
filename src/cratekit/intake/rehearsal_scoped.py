@@ -322,12 +322,16 @@ def _minted_elsewhere(cfg: config.Config, moved: Iterable[str]) -> list[str]:
 
     The swipe service, the menu bar app, a session and a person at a terminal
     each mint one at any time. One this rehearsal minted itself is not among
-    them (:func:`session.minted_here`), nor one that is gone, which no mint does.
+    them (``Acknowledgment.minted_here``), nor one that is gone, which no mint
+    does. One that cannot be read names nobody, so it is never called the rehearsal's.
     """
     root, path = config.library_state_dir(cfg), session.ack_path(cfg)
-    if not path.is_file() or session.minted_here(cfg):
-        return []
-    return [name for name in moved if root / name == path]
+    found = [name for name in moved if root / name == path]
+    try:
+        held = session.read_acknowledgment(cfg) if found else None
+    except (CratekitError, AttributeError, KeyError, TypeError, ValueError):
+        return found
+    return found if held is not None and not held.minted_here() else []
 
 
 def assert_state_untouched(

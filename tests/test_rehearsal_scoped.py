@@ -568,9 +568,9 @@ def test_an_answer_beside_an_acknowledgment_the_rehearsal_minted_does_not_hide_i
 def test_an_acknowledgment_a_rehearsal_minted_before_another_did_is_the_others(backed_up, rehearse):
     """The body's own mint before the rehearsal never claims the one minted during it."""
     cfg, _path = backed_up
-    assert session.minted_here(cfg)
+    assert session.read_acknowledgment(cfg).minted_here()
     _said_minted(_refused(rehearse, cfg, lambda: _elsewhere(lambda: _mint(cfg))), cfg)
-    assert not session.minted_here(cfg)
+    assert not session.read_acknowledgment(cfg).minted_here()
 
 
 @BOTH
@@ -605,15 +605,20 @@ def test_another_state_file_beside_an_acknowledgment_minted_elsewhere_is_still_t
     assert ACK in cause.detail["changed"] and "written.json" in cause.detail["changed"]
 
 
-def test_an_acknowledgment_this_thread_did_not_mint_or_cannot_read_is_never_called_its_own(
-        backed_up):
+@BOTH
+@pytest.mark.parametrize("held", ["{", "[]", '{"schema_version": 1}', '{"schema_version": 99}'])
+def test_an_acknowledgment_that_cannot_be_read_is_never_said_to_be_the_rehearsals_write(
+        backed_up, rehearse, held):
     cfg, _path = backed_up
-    assert session.minted_here(cfg)
+    _said_minted(_refused(rehearse, cfg, lambda: session.ack_path(cfg).write_text(held)), cfg)
+
+
+def test_an_acknowledgment_is_the_minters_own_thread_alone(backed_up):
+    cfg, _path = backed_up
+    assert session.read_acknowledgment(cfg).minted_here()
     seen: list[bool] = []
-    _elsewhere(lambda: seen.append(session.minted_here(cfg)))
+    _elsewhere(lambda: seen.append(session.read_acknowledgment(cfg).minted_here()))
     assert seen == [False]
-    session.ack_path(cfg).unlink()
-    assert not session.minted_here(cfg)
 
 
 @BOTH
