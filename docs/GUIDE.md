@@ -4435,7 +4435,8 @@ does not hold the batch: it is filed, and its playlist kept and named after.
 - A dated label playlist older than `labels.new_playlist_age_days` (30) is
   listed; `label heard` merges it, and removes it unless Tidal counts tracks on
   it that it does not list: those have no name to merge by, so the playlist
-  stays, and running it again adds nothing twice.
+  stays, as it does while Tidal gives no count or one below what it lists, and
+  running it again adds nothing twice.
 
 ### Keep the library tidy
 
