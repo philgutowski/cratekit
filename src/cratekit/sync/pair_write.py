@@ -660,6 +660,19 @@ def rekordbox_half(cfg: config.Config, db: Any, pairs: Sequence[PairPlan]) -> di
     return said
 
 
+def _said_by_the_stopped(one: PairPlan, rekordbox_after: Sequence[playlist_pair.Row] | None) -> bool:
+    """Whether the stopped order this plan finishes is left as the record of the order owed (R-3011).
+
+    Where the plan's additions stand last, that write's record already leaves them there.
+    AND WHERE IT COMMITTED REKORDBOX AND THIS ONE DID NOT, or a record that folds nothing
+    would hide it, and a track taken off since would come back.
+    """
+    if not one.finishing_order:
+        return False
+    last = tuple(one.account_order or ())[-len(one.account_adds) :]
+    return last == tuple(one.account_adds) or (one.finishing_folded and rekordbox_after is None)
+
+
 def _write_account(
     one: PairPlan,
     remote: Any,
@@ -748,11 +761,10 @@ def _write_account(
             adds.add(remote, playlist_id, one.account_adds, came.append)
         except Exception as exc:
             if not came and not removed:
-                if one.account_order and not ordering and not one.finishing_order:
+                if one.account_order and not ordering and not _said_by_the_stopped(one, rekordbox_after):
                     # R-3011. THE ORDER OWED IS KEPT, AND NOTHING ELSE: the request may have
                     # landed all the same, and a new plan would read its track as placed last
-                    # by a person. The list is said to be as it was before the write. ONE
-                    # THAT FINISHES A STOPPED ORDER leaves that write's own record to say it.
+                    # by a person. The list is said to be as it was before the write.
                     begin_order(None, add_failed=True)
                 raise
             # R-2982, R-2996. THE READ BACK FAILED, or a request after one that landed,

@@ -20,8 +20,9 @@ reading shows nothing, nor two that differ, since the provider serves older
 orders for minutes (``sync/pair_plan``).
 
 **AND ITS ADDITIONS AND REMOVALS, WHEN IT WROTE BOTH SIDES.** The order begins
-only once those returned, so where it also committed rekordbox the plan
-merges against what it left. Where it skipped rekordbox neither base moves,
+only once those returned, or once an add failed with the order still owed, its
+start then holding what is known to be there (R-3011), so where it also committed
+rekordbox the plan merges against what it left. Where it skipped rekordbox neither base moves,
 since a base moved for one side alone reads the other side's removals as
 never made (``docs/solutions``, the two sided snapshot).
 

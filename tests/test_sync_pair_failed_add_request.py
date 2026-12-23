@@ -19,6 +19,7 @@ from tests.test_rebuild import _release_process_locks as _release_process_locks 
 from tests.test_rebuild import cfg as cfg  # noqa: PLC0414
 from tests.test_rebuild import gates_pass as gates_pass  # noqa: PLC0414
 from tests.test_rebuild import library as library  # noqa: PLC0414
+from tests.test_sync_pair import sync as gated
 from tests.test_sync_pair_discover import VERB, sync
 from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
 from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
@@ -409,3 +410,57 @@ def test_what_an_earlier_command_knew_to_have_landed_is_not_forgotten(dropped, m
     exited(sync())
     exited(sync())
     _settled_as(dropped, "3", "2", "1")
+
+
+@LANDS
+@pytest.mark.parametrize("before", (True, False), ids=("first-landed", "first-not-landed"))
+def test_a_row_put_in_between_two_stops_keeps_its_place(dropped, before, lands):
+    """The first stop's record never held 4, so the second says the order it owed as well."""
+    _owes(dropped, lost, before, "1", "3", "2")
+    dropped.right()
+    dropped.add("4")
+    _reordered(dropped.world, dropped.rekordbox, "1", "4", "3", "2")
+    dropped.provider.fails(lost, lands=lands, add=1)
+    dropped.stops(lost)
+    dropped.right()
+    exited(sync())
+    _settled_as(dropped, "1", "4", "3", "2")
+
+
+@pytest.mark.parametrize("side", ("rekordbox", "account"))
+def test_a_track_the_stopped_write_put_in_rekordbox_and_a_person_took_off_stays_off(dropped, side):
+    """That write committed rekordbox, so what it put there is no person's addition."""
+    dropped.provider.members.append("t4")
+    _reordered(dropped.world, dropped.rekordbox, "1", "2")
+    dropped.add("3")
+    _reordered(dropped.world, dropped.rekordbox, "3", "1", "2")
+    dropped.provider.fails(lost, lands=True, add=1)
+    dropped.stops(lost)
+    assert "4" in dropped.held
+    if side == "rekordbox":
+        dropped.world.rekordbox_remove(dropped.rekordbox, "4")
+    else:
+        dropped.provider.members.remove("t4")
+    dropped.right()
+    exited(sync())
+    _settled_as(dropped, "3", "1", "2")
+
+
+def test_a_stop_with_rekordbox_skipped_hides_no_earlier_one_that_wrote_it(dropped):
+    """A track off the account since the first stop is not put back by the second's record."""
+    dropped.provider.members.append("t5")
+    dropped.add("3")
+    _reordered(dropped.world, dropped.rekordbox, "1", "3", "2")
+    dropped.provider.fails(lost, lands=True, add=1)
+    dropped.stops(lost)
+    assert "5" in dropped.held
+    dropped.provider.members.remove("t5")
+    dropped.right()
+    dropped.add("4")
+    _reordered(dropped.world, dropped.rekordbox, "4", "1", "3", "2", "5")
+    dropped.provider.fails(lost, lands=False, add=1)
+    failed(gated(rekordbox="skip"))
+    dropped.right()
+    exited(sync())
+    exited(sync())
+    assert "5" not in dropped.held and "t5" not in dropped.provider.members
