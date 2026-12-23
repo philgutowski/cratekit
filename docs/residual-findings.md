@@ -983,3 +983,64 @@ over a baseline read as red.
 **Closes when:** a failing run names the file that differed, which the battery would keep if it
 printed the short failure of each newly failing test, and that difference is read past or cured.
 Ledger only. R-2816 is the earlier instance; R-1788 and R-1942 name the same test for its cost.
+
+---
+
+## R-2948. A copy's own keyword rule for a style does not hold back the later Discogs row for it
+
+**Found:** at the review of #1754, U1208, 2026-12-23.
+
+**The mechanism.** `crate taxonomy upgrade` leaves a later row out when a row,
+an alias or a tagging rule of the copy answers the word. A keyword rule,
+`[[fuzzy]]`, is routing's and never tagging's, so it is not asked, and the
+shipped ones already match three of the six words.
+
+**Measured cost.** Driven with a hand written rule sending "neo soul" to R&B: a
+file tagged Neo Soul routes to R&B, and after the upgrade Discogs writes Soul.
+Before it Discogs wrote nothing for the word. The gate lists the row first.
+
+**Closes when:** the planner compares a copy's keyword rule with the shipped
+one for the word and leaves the row out where a person changed it. Ledger only.
+
+---
+
+## R-2949. A later vocabulary row a person deletes is offered again at every upgrade, and doctor names it until then
+
+**Found:** at the build of #1754, U1208, 2026-12-22.
+
+**The mechanism.** `crate taxonomy upgrade` adds the rows named in
+`LATER_ROWS` to a `[vocabulary.discogs]` table a copy already holds. A copy
+that never had such a row and a copy whose person deleted it read alike, so
+the deleted row is planned again, and doctor names it. R-980 is the same cost for
+a whole class or bucket.
+
+**Measured cost.** Driven by the planner: a row deleted after the upgrade is
+back in the next plan. Nothing is written without the gate's answer, and
+editing the row's tag to another folder keeps it for good, which
+`docs/GUIDE.md` says. What a person cannot say is that the word is to stay
+unmapped. A first row deleted from the table is not affected, and neither is
+an emptied table.
+
+**Closes when:** a row can say its word is left unmapped on purpose, a change
+to the loader's rule that every tag names a folder. Ledger only.
+
+---
+
+## R-2950. crate taxonomy alias accepts a word a Discogs row answers, and Discogs goes on writing the row's folder
+
+**Found:** at the review of #1754, U1208, 2026-12-23.
+
+**The mechanism.** `taxonomy_word.off_taxonomy` asks the resolver with no
+source, so it cannot see a source's vocabulary table, and a table is asked
+before the aliases. A word with a `[vocabulary.discogs]` row reads as unplaced,
+the alias is saved, and a Discogs style of that word still files by the row.
+True of the table's first rows since U244; U1208 adds six more words.
+
+**Measured cost.** Driven through the planner, not the whole verb: with the
+row Neo Soul to Soul in the copy, an alias of Neo Soul to R&B is accepted and
+Discogs writes Soul. The files already carrying the word are retagged as asked.
+Editing the row's tag is what moves the style. An alias saved before the
+upgrade is respected: the row is then not added.
+
+**Closes when:** the verb names each source's row for the word, or refuses with
+the row to edit. Ledger only.
