@@ -657,21 +657,21 @@ def apply(cfg: config.Config, account, plan: Plan) -> dict[str, Any]:
         if made:
             folder_id = folder_id or kinds.reserve(cfg, account, plan.folder)
             account.move_to_folder(remote_id, folder_id)
-        added: list[str] = []
-        refused: list[str] = []
-        unconfirmed: list[str] = []
-        for start in range(0, len(one.add), CHUNK):
-            chunk = one.add[start : start + CHUNK]
-            came = adds.add(account, remote_id, chunk)
+
+        def keep(came: adds.Added, which: str = one.which) -> None:
             pairing_record.record_tracks(
-                cfg, plan.anchor.key, one.which, added=came.landed, refused=came.refused
+                cfg, plan.anchor.key, which, added=came.landed, refused=came.refused
             )
-            added += came.landed
-            refused += came.refused
-            unconfirmed += came.unconfirmed
+
+        came = [
+            adds.add(account, remote_id, one.add[start : start + CHUNK], keep)
+            for start in range(0, len(one.add), CHUNK)
+        ]
         done[one.which] = {
-            "remote_id": remote_id, "created": made, "added": len(added), "refused": len(refused),
-            "unconfirmed": len(unconfirmed),
+            "remote_id": remote_id, "created": made,
+            "added": sum(len(each.landed) for each in came),
+            "refused": sum(len(each.refused) for each in came),
+            "unconfirmed": sum(len(each.unconfirmed) for each in came),
         }
     return done
 

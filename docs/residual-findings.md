@@ -1715,6 +1715,8 @@ and nothing kept of what the write left, so a new sync would trust a list from b
 rest unconfirmed, still raising a stop the caller must see, driven through
 `export set` and `sync pair`.
 
+**Closed 2026-12-23, #1802.** The tracks the answers named are recorded and the rest left unconfirmed before the read back's own failure is raised, by every verb that adds; a pair keeps its links, what its write left and the order it owes, and no snapshot (`adds.add`, `docs/restart/r2982.md`).
+
 ---
 
 ## R-2983. A track an unconfirmed add did land, taken off by a person before the next sync of its pair, is put back on both sides

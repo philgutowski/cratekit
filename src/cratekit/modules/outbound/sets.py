@@ -344,13 +344,15 @@ def apply_set(
     ledger.record_set_names(
         cfg, planned.name, {one: called[one] for one in planned.add if one in called}
     )
-    for start in range(0, len(planned.add), CHUNK):
-        chunk = planned.add[start : start + CHUNK]
-        came = adds.add(account, remote_id, chunk)
+
+    def keep(came: adds.Added) -> None:
         ledger.record_set_tracks(cfg, planned.name, added=came.landed, refused=came.refused)
         done.added.extend(came.landed)
         done.refused.extend(came.refused)
         done.unconfirmed.extend(came.unconfirmed)
+
+    for start in range(0, len(planned.add), CHUNK):
+        adds.add(account, remote_id, planned.add[start : start + CHUNK], keep)
     if planned.pruning is not None and planned.prunes:
         if remote_id != planned.remote_id:
             raise prune.unsent(

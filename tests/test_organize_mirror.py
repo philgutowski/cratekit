@@ -11,6 +11,7 @@ from cratekit.core import config
 from cratekit.core.cause import CratekitError, Scope, refuse
 from cratekit.label.catalogue import AccountPlaylist
 from cratekit.modules.outbound import ledger, mirror
+from cratekit.modules.outbound.account import provider_failure
 from cratekit.organize import account_mirror
 from cratekit.organize.steps import LISTED, NOTHING, PLANNED, REFUSED, Area
 from cratekit.sync import playlists
@@ -402,6 +403,21 @@ def test_a_track_not_known_to_have_landed_is_counted_apart_and_the_refresh_agree
     assert world.held("Techno Low") == ["r1", "r2"]
     step = world.plan().steps[0]
     assert step.state == NOTHING and "refused before" not in step.items[1]
+
+
+def test_a_mirrored_playlist_whose_read_back_fails_records_none_refused_and_stops(world, installed):
+    """R-2982. No agreed list is recorded, and the next run adds nothing twice."""
+    world.account.unsaid.add("r2")
+    world.account.read_back_fails = provider_failure(ConnectionError("lost"), "open the playlist")
+    world.mirror(folder("Techno", Low=(1, 2)))
+    with pytest.raises(CratekitError) as stopped:
+        world.apply(world.plan())
+    assert "whether 1 track(s) were added is not known" in stopped.value.cause.message
+    kept = ledger.mirror_folders(installed)["Techno"].playlists["Techno Low"]
+    assert (kept.refused, set(kept.unconfirmed)) == (frozenset(), {"r2"}), "R-2986: the mirror's own"
+    world.account.read_back_fails = None
+    world.apply(world.plan())
+    assert world.held("Techno Low") == ["r1", "r2"] and world.plan().steps[0].state == NOTHING
 
 
 def test_an_account_that_cannot_be_resolved_refuses_the_kind_with_its_reason(world, installed):
