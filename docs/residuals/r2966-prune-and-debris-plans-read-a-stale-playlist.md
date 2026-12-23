@@ -16,6 +16,8 @@ off: the one served was planned to come off and the other, still there, read as 
 is lost, since the removal reads the positions again and refuses a stale read before it sends or
 records anything. The debris half was read in the code, not driven; that playlist is kept.
 
+R-2788 is the same line said of a track truly withheld, for `export set --prune`.
+
 **Closes when:** both read through `src/cratekit/modules/outbound/whole.py`, the prune naming its own
 retry and organize leaving that debris row said as served stale. It earns an issue because a gate
 says something false.
