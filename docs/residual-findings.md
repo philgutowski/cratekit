@@ -1328,6 +1328,8 @@ not served can be sent again, and the client asks the provider to skip one it ho
 **Closes when:** each reads through a listing that says it is stale, as `label heard` does
 (`_whole` in `src/cratekit/label/heard.py`), and refuses naming its own retry.
 
+**Closed 2026-12-23, #1783.** Each reads through `src/cratekit/modules/outbound/whole.py`, where `_whole` moved, and refuses a playlist served stale naming its own retry; the debris recheck keeps a playlist that lists short. An INBOX batch was already left by R-2939 (`docs/restart/r2966.md`).
+
 ---
 
 ## R-2967. label heard removes a dated playlist that holds a track the provider withholds, and names no track it left behind
