@@ -697,7 +697,7 @@ def rehearse_removed(ctx, cfg: config.Config) -> Envelope:
     NO ACCOUNT CALL AND NO LIVE RECORD: nothing is read from the account and
     neither the not found record, the held reads nor the kept releases are
     written, since the rows are the ones the run froze when its gate showed
-    them. The live database file set, the live library state folder and each
+    them. The live database's content, the live library state folder and each
     offered row's music folder are witnessed before and after.
     """
     # BEFORE ANYTHING IS COPIED (R-733), as the apply asks it.

@@ -16,7 +16,7 @@ that says less (:func:`rehearsal_digest`): a playlist's gap opened since moves r
 the rehearsal never moved, though no item of the plan did, so it is no rehearsal of
 this plan. The gate's own digest is unchanged.
 
-THE WITNESS IS THE WHOLE LIBRARY: the live database hashed, the live library
+THE WITNESS IS THE WHOLE LIBRARY: the live database's content, the live library
 state folder listed to the file, and every folder under the music folder
 listed, before and after, Cratekit's own state folder left to the state listing. None of these verbs writes a file, so there is no
 file half to switch off, and the witness is what holds that.

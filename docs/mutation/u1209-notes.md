@@ -1,0 +1,6 @@
+# Mutation table u1209: notes
+
+- **R6, the area a refusal kept is not named, read zero.** `tests/test_intake_land_rehearse.py::test_the_witness_refuses_a_live_change` asked for the test's own temporary folder in the message, and the live database's path, named in the same message, is under it. The test now keeps a path of its own. The row was replayed once more by hand after that, in a copy of the tree over the same three test files: 71 passed unmutated, 1 failed and 70 passed mutated. The table keeps the driver's zero, since it was measured before the correction.
+- **An earlier batch was void.** Its null control killed `tests/test_behaviour_compare.py::test_two_captures_of_one_commit_are_equal`, the intermittent `docs/mutation/u1150-notes.md` records. The test passed alone 1 of 1, in 172 seconds, and in every other full run of this unit, and the whole table was measured again.
+- **The run before that was cut by a container restart** at row 20 of 20. The mutation it left in `src/cratekit/intake/rehearsal.py` was read against `HEAD`, found to be R6 and nothing else, and restored from it.
+- **Not a row.** The big endian form of the log's checksums is read by the same code and no machine Cratekit runs on writes it.

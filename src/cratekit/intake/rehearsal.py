@@ -3,13 +3,13 @@
 Each :class:`Area` is per run and never shared, its moved files CLONED and never
 linked, so no live ledger or file is reached; the ISRC cache (U206) and provider
 gate (U278) stay live, and the rekordbox version record is carried in as a copy
-(U1099). :func:`assert_untouched` proves the live library unmoved.
+(U1099). :func:`assert_untouched` proves the live library unmoved, the database by
+its content and never by its files (U1209, :mod:`cratekit.intake.rehearsal_content`).
 """
 
 from __future__ import annotations
 
 import dataclasses
-import hashlib
 import json
 import logging
 import os
@@ -26,8 +26,13 @@ from typing import Any
 from cratekit.core import config, rb_writer
 from cratekit.core.cause import refuse
 from cratekit.core.exit_codes import Remedy
+from cratekit.intake.rehearsal_content import committed_content
 
 _ORIGIN = ("core", "rehearsal")
+
+#: The live database moved while a rehearsal ran (U1209): not a gate's code, so a
+#: chain that rehearses stops on it and says why rather than wait for an answer.
+LIBRARY_MOVED = "rehearsal-library-moved"
 
 logger = logging.getLogger(__name__)
 
@@ -336,23 +341,9 @@ class Witness:
     """What the live library looked like before a rehearsal, to be asked again after."""
 
     database: Path
-    hashes: tuple[tuple[str, str], ...]
+    #: What the database holds, by :func:`committed_content`; ``None`` where there is no file.
+    content: str | None
     folders: tuple[tuple[str, tuple[tuple[str, int, int, int], ...] | None], ...]
-
-
-def _hashes(database: Path) -> tuple[tuple[str, str], ...]:
-    found = []
-    for path in (
-        database,
-        *(database.with_name(database.name + s) for s in rb_writer.db_sidecar_suffixes()),
-    ):
-        if path.is_file():
-            digest = hashlib.sha256()
-            with path.open("rb") as handle:
-                for block in iter(lambda: handle.read(1 << 20), b""):
-                    digest.update(block)
-            found.append((path.name, digest.hexdigest()))
-    return tuple(found)
 
 
 def _listed(folder: Path) -> tuple[tuple[str, int, int, int], ...] | None:
@@ -366,32 +357,57 @@ def _listed(folder: Path) -> tuple[tuple[str, int, int, int], ...] | None:
 
 
 def witness(cfg: config.Config, folders: Iterable[Path]) -> Witness:
-    """The live database file set's hashes and each live folder's listing, now."""
+    """The live database's content and each live folder's listing, now."""
     database = rb_writer.live_db_path(cfg)
     return Witness(
         database=database,
-        hashes=_hashes(database),
+        content=committed_content(database),
         folders=tuple((str(folder), _listed(folder)) for folder in folders),
     )
 
 
 def assert_untouched(before: Witness, *, kept: Iterable[Path] = ()) -> None:
-    """Refuse, as the defect it would be, when the live library moved under a rehearsal."""
-    moved = []
-    if _hashes(before.database) != before.hashes:
-        moved.append(f"the live database {before.database}")
-    for folder, listing in before.folders:
-        if _listed(Path(folder)) != listing:
-            moved.append(f"the live folder {folder}")
-    if moved:
+    """Refuse when the live library moved under a rehearsal.
+
+    THE DATABASE IS JUDGED BY ITS CONTENT (U1209), so a reader opening or closing
+    beside the rehearsal never fails it and a commit still held in the log does.
+    Who wrote it cannot be read here, and rehearsal code opens only its copy, so
+    the refusal says it moved, never that the rehearsal did it, and to plan
+    again. A live folder that moved is refused as the defect it would be.
+    """
+    database = f"the live database {before.database}"
+    moved = committed_content(before.database) != before.content
+    folders = [
+        f"the live folder {folder}"
+        for folder, listing in before.folders
+        if _listed(Path(folder)) != listing
+    ]
+    if not moved and not folders:
+        return
+    kept = tuple(kept)
+    area = f"; the rehearsal area is kept at {', '.join(map(str, kept))}" if kept else ""
+    detail = {
+        "changed": [*([database] if moved else []), *folders],
+        "kept": [str(path) for path in kept],
+    }
+    if folders:
+        beside = f"; {database} moved while the rehearsal ran too" if moved else ""
         raise refuse(
             "internal-error",
-            f"a rehearsal changed {', '.join(moved)}, which rehearsal code must never "
-            f"touch; this is a defect, report it"
-            + (f"; the rehearsal area is kept at {', '.join(map(str, kept))}" if kept else ""),
+            f"a rehearsal changed {', '.join(folders)}, which rehearsal code must never "
+            f"touch; this is a defect, report it{beside}{area}",
             origin=_ORIGIN,
-            detail={"changed": moved, "kept": [str(path) for path in kept]},
+            detail=detail,
         )
+    raise refuse(
+        LIBRARY_MOVED,
+        f"{database} moved while the rehearsal ran, so what was rehearsed may no longer be "
+        f"what the library holds; plan again, and report it if nothing else was writing "
+        f"the library{area}",
+        remedy=Remedy.PLAN_AGAIN,
+        origin=_ORIGIN,
+        detail=detail,
+    )
 
 
 # The record a live run compares against
