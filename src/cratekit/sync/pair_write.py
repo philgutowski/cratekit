@@ -589,6 +589,9 @@ def apply_pair(
     done.snapshot = _record(
         cfg, one, rekordbox_after=rekordbox_after, account_after=account_after
     )
+    if account_after is not None and not done.snapshot and (done.account_added or done.account_removed):
+        # R-2941. NOR DOES A SIDE SKIPPED AT ITS GATE move the snapshot over this write.
+        pairs.PairStore(cfg).leave(one.target.account_id, account_after, at=timestamp())
     steps.mark(STEP_DONE, done.account_id or one.target.key)
     steps.let_go()
     return done

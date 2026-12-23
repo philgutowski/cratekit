@@ -118,8 +118,9 @@ def left_by(reader: Any, target: Any, held: Any) -> Left | None:
     write = reader.stopped_write(target.account_id, held)
     began = None if write is None else max(write.at, write.moving_at or write.at)
     if held.left is not None:
-        # R-2941. A PAIR LEFT PENDING MOVED NEITHER ITS SNAPSHOT NOR ITS TIME, so the
-        # old list is what they say was left, and that write would be planned again.
+        # R-2941. A WRITE LEFT PENDING, OR WITH REKORDBOX SKIPPED, MOVED NEITHER THE
+        # SNAPSHOT NOR ITS TIME, so the old list is what they say was left, and that
+        # write would be planned again.
         at = pair_read.moment(held.left_at)
         if began is None or at is None or at >= began:
             return Left(at=at or unavailable.now(), account=held.left) if lately(at) else None
@@ -315,7 +316,7 @@ def fresh_needed(reader: Any, target: Any, held: Any, now: datetime | None = Non
     if reader.first_stop(target.account_id) is not None:
         return "a write stopped part way through its order"
     if held.left is not None:
-        return "its last write is not known whole"
+        return "its last write recorded no snapshot"
     if held.synced:
         synced = pair_read.moment(held.synced)
         moment = now or unavailable.now()

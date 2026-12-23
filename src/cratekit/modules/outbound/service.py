@@ -225,7 +225,7 @@ class RemoteAccount(Protocol):
 
         Asks the provider nothing. Each was named by no answer, and the playlist
         read back after the add was served from before it, so none may be called
-        refused, nor the playlist recorded as holding them or as lacking them.
+        refused. The mirror's agreed list still lacks them (R-2941's residual).
         """
 
     def folders(self) -> dict[str, str]:

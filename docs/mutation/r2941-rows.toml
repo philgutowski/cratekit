@@ -314,12 +314,21 @@ new = '''            if judged and held < said:
                 # R-2966. Judged before'''
 
 [[rows]]
+id = "R32_skipped_side_not_kept"
+description = "apply_pair: a write with rekordbox skipped says nothing of what it left on the account"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unconfirmed_add.py"]
+old = '''    if account_after is not None and not done.snapshot and ('''
+new = '''    if account_after is None and not done.snapshot and ('''
+
+[[rows]]
 id = "R31_held_read_taken"
 description = "fresh_needed: a pair left pending is planned from a kept read"
 file = "src/cratekit/sync/pair_held.py"
 surface = "user"
 tests = ["tests/test_sync_pair_held.py"]
 old = '''    if held.left is not None:
-        return "its last write is not known whole"
+        return "its last write recorded no snapshot"
 '''
 new = ''''''

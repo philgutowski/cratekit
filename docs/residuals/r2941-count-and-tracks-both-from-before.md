@@ -4,10 +4,11 @@ found: while building R-2941, #1794, 2026-12-23.
 issue: no
 ---
 
-**The mechanism.** An add is judged by the read back's length against its declared
-count, and by whether it holds what the answers named. When no asked track was
-named, and the count is as old as the tracks, both say the read back is whole, so
-each asked track reads as refused.
+**The mechanism.** A read back is judged by its length against its declared count,
+by whether it holds what the answers named, and by whether it still holds a track
+this run took off just before. When nothing was named, nothing taken off, and the
+count is as old as the tracks, all three say the read back is right, so each asked
+track reads as refused.
 
 **Measured cost.** Driven on the stand in: eight tracks held, one added and landed
 with nothing named, eight declared and the old eight served. The add answers it
