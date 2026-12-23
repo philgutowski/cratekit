@@ -153,8 +153,9 @@ def _by_hand(detail: Mapping[str, Any]) -> list[str]:
     THE HAND ROUTE LISTS ANY PLAYLIST THE PROVIDER ANSWERS FOR, so it is named
     except where it would take nothing or take the same tracks twice: one that
     lists nothing or could not be read, the hearts' placeholder, one an open
-    job holds whatever else refused it, and one a pass took, whose way on the
-    refusal names. By identifier, since that route reads no account name.
+    job holds whatever else refused it, one a pass took, whose way on the
+    refusal names, and one whose pair was released, whose own step names this
+    route already (U1211). By identifier, since that route reads no account name.
     """
     from cratekit.sync.playlists import Excluded  # noqa: PLC0415 - one module's reasons
 
@@ -165,7 +166,10 @@ def _by_hand(detail: Mapping[str, Any]) -> list[str]:
     shared = [str(one) for ids in (detail.get("shared") or {}).values() for one in ids]
     reasons = {**refused, **{one: "" for one in shared}, **(detail.get("shared_reasons") or {})}
     never = {
-        str(one) for one in (Excluded.EMPTY, Excluded.UNREADABLE, Excluded.PLACEHOLDER)
+        str(one)
+        for one in (
+            Excluded.EMPTY, Excluded.UNREADABLE, Excluded.PLACEHOLDER, Excluded.RELEASED,
+        )
     }
     held, by_a_pass = _jobs_over() if reasons else (frozenset(), frozenset())
     steps: list[str] = []

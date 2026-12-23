@@ -354,6 +354,15 @@ def test_a_marked_playlist_is_refused_with_the_hand_route_by_its_id(machine, mon
     )
 
 
+def test_one_whose_pair_was_released_names_the_hand_route_once(machine, monkeypatch, tail):
+    from cratekit.modules.outbound import pairs
+
+    _account(monkeypatch, *FIVE)
+    monkeypatch.setattr(pairs, "released_account_ids", lambda _cfg: frozenset({"pl-1"}))
+    steps = _steps(_refuses(_as_pass("pl-1")))
+    assert sum("crate intake playlist pl-1" in step for step in steps) == 1, steps
+
+
 def test_an_empty_playlist_is_refused_with_no_hand_route(machine, monkeypatch, tail):
     _account(monkeypatch, *FIVE, ("pl-8", "Hollow Set", ()))
     cause = _refuses(_as_pass("Hollow Set"))
@@ -539,8 +548,8 @@ def _excluded_by(monkeypatch, cfg, how: str) -> None:
         _hand_job(cfg, "pl-1")
         if how == "taken-by-hand":
             _drive_intake()
-    elif how == "paired":
-        monkeypatch.setattr(pairs, "paired_ids", held)
+    elif how in {"paired_ids", "released_account_ids"}:
+        monkeypatch.setattr(pairs, how, held)
     else:
         monkeypatch.setattr(ledger, how, held)
 
@@ -548,7 +557,7 @@ def _excluded_by(monkeypatch, cfg, how: str) -> None:
 @pytest.mark.parametrize(
     "how",
     [
-        "marked", "taken-by-hand", "held-by-another", "paired", "label_playlist_ids",
+        "marked", "taken-by-hand", "held-by-another", "paired_ids", "released_account_ids", "label_playlist_ids",
         "set_playlist_ids", "mirror_playlist_ids",
     ],
 )

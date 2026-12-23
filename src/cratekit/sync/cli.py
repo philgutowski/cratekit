@@ -321,6 +321,9 @@ def _kept_by_a_verb(cfg: config.Config) -> dict[str, frozenset[str]]:
         "set_built": ledger.set_playlist_ids(cfg),
         # NOR ARE THE PLAYLISTS ``sync pair`` KEEPS (U130).
         "paired": pairs.paired_ids(cfg),
+        # NOR IS THE SIDE A RELEASED PAIR LEFT ON THE ACCOUNT (U1211), read after the
+        # pairs, so one released between the two reads is still in the second.
+        "released": pairs.released_account_ids(cfg),
         # NOR ARE THE PLAYLISTS ``crate organize`` MIRRORS (U147).
         "mirrored": ledger.mirror_playlist_ids(cfg),
     }

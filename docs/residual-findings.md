@@ -890,6 +890,8 @@ R-2940, which the same reading would settle.
 
 ## R-2943. Two halves of an account playlist served from before and after a change are still joined into one listing where only the unpaged read is stale, or where a stale first page is full
 
+**Closed 2026-12-23, #1772.** The unpaged read joins nothing until its first answer is proven from the second track, and each full page of a listing short of its count is asked again the same way (`listing.playlist_tracks_unpaged`, `listing.read_is_stale`, `docs/restart/r2943.md`). What is left is R-2968 and R-2970.
+
 **Found:** while building R-2926, #1749, by the review's round one, 2026-12-22.
 
 **The mechanism.** The unpaged read of `acquire/listing.py` walks on from the end
@@ -1346,3 +1348,74 @@ withheld track is not measured.
 
 **Closes when:** a dated playlist listed short is kept, or the short count is said at the gate and
 in the report (`PlaylistListing.short` is already in hand in `_whole`).
+
+---
+
+## R-2968. An account playlist whose first track alone was replaced, both reads starting stale, is still joined to its current tail and planned from
+
+**Found:** at the review of R-2943, #1772, 2026-12-23.
+
+**The mechanism.** The walk now proves the first answer from its second track, so a
+start from before a change is caught wherever it differs but at the first place.
+When the window and the unpaged read both serve the old first track, and every
+other place stands as it did, no later offset shows it. Beside a right count and
+new tracks past the first page, the listing reads as whole. It is the front track of
+R-2940 without a withheld one beside it, and of R-2964 past the first page.
+
+**Measured cost.** Driven on the stand in: 150 tracks, the first replaced and one
+put on the end, 151 declared, both reads from offset 0 stale. The listing is the old
+first track and the current rest, and `crate sync pair` would plan from it: 140 of
+20,000 made up histories with both starts stale, the same before R-2943. Not seen
+live, and only a read from offset 0 could show it, which is the read served stale.
+
+**Closes when:** a sitting finds another read of the first place that is current
+while the listing is stale, as R-2940 waits on. Ledger only until then.
+
+---
+
+## R-2969. The call estimate of a sync pair falls short where a playlist's count is stale and low, and for a left out pair with withheld tracks
+
+**Found:** at the review of R-2943, #1772, 2026-12-23.
+
+**The mechanism.** `pair_calls.unpaged_calls` counts by the tracks declared, and a
+read that goes on past a low count takes more. `unread_pairs` is given each left out
+playlist's count alone, so the requests a withheld track costs are not in it, and
+since R-2943 those grow with the playlist, one for each full page.
+
+**Measured cost.** On made up playlists: 130 tracks at a count of 100 ask 7 calls
+with 6 expected (6 and 5 before R-2943), and 543 tracks with 3 withheld ask 21 with
+14 expected (15 and 13 before). A `--calls` ceiling named from the estimate may then
+stop a run part way, which its continue finishes. The check's own estimate of a
+playlist read right at a right count is never short.
+
+**Closes when:** `unread_pairs` is given what the last read of each playlist
+withheld. Ledger only: a forecast, and nothing is lost when it is short.
+
+---
+
+## R-2970. More than six hours after a sync, an account playlist's old start is still planned from beside a stale low count, where it carries its own old version tag or both reads are longer than the count
+
+**Found:** at the review of R-2943, #1772, round two, 2026-12-23.
+
+**The mechanism.** The unpaged read of `acquire/listing.py` proves its first answer
+by a request from the second track. Two refusals of that proof still leave the
+old list planned from, each only beside a count that is stale and low. One: a later
+page on another version tag refuses the proof, and the answer is kept whole, since
+the later page may be the old one, so an old start as long as the count reads as the
+playlist. Two: both reads serve the same old start, longer than the count, and the
+two agree. Both are the whole stale list of R-2942 rather than a join, and its
+`listing.start_is_stale` holds them for six hours after the pair's last write.
+
+**Measured cost.** Driven through `crate sync pair` on the stand in before R-2942
+landed: each took one track off the rekordbox playlist that the account still holds.
+With it merged in, both are left out as served stale. The first is the same
+as before R-2943, 770 of 9,000 made up histories with a tag per moment. The second
+was held before R-2943 where the walk happened to join a tail, 17 of 2,500, while
+581 that were planned from are now held. A low count and a stale start were each
+measured live, two hours apart, never together.
+
+**Closes when:** a listing that does not match what the pair's last write left is
+asked for again however long ago that was, as R-2964 waits on, or the version tag is read live and told
+to show the moment. A shorter answer for every refused proof was tried and holds 44
+of 2,500 right reads with a withheld track. Ledger only: a playlist served stale
+that long after a write was not seen.
