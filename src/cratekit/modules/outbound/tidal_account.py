@@ -607,8 +607,8 @@ class TidalAccount(Reads):
                 try:
                     members = self._added_read_back(playlist_id, members, lacking, said, off)
                 except Exception:
-                    # R-2982. NOTHING WAS READ, so what the answers named landed, which
-                    # ``members`` holds already, and of the rest nothing is known.
+                    # R-2982. NO WHOLE READ BACK, so what the answers named landed, which
+                    # ``members`` holds already, and the rest are not known.
                     self._unconfirmed[playlist_id] = tuple(
                         one for one in lacking if one not in said
                     )

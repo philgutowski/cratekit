@@ -951,7 +951,7 @@ def test_a_year_whose_read_back_fails_records_what_landed_and_stops(kompakt):
     code, stopped = _build()
     assert code != int(ExitCode.OK)
     message = stopped["cause"]["message"]
-    assert "(lost)" in message and "whether 1 more track(s) were added is not known" in message
+    assert "(lost)" in message and "whether 1 track(s) were added is not known" in message
     assert "0 track(s) added" not in message
     recorded = ledger.label_shape(cfg, LABEL_ID).years["2023"]
     assert recorded.added and "t5" not in recorded.refused | recorded.added

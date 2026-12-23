@@ -45,8 +45,8 @@ def add(
     """Add ``asked`` to the playlist, have ``keep`` record what became of each, and answer it.
 
     A read back that fails is raised after ``keep``, as itself but for one sentence
-    saying how many tracks are not known; a park is still a park. An add that itself
-    fails leaves nothing known of any track, so it is raised with nothing kept.
+    saying how many tracks are not known; a park is still a park. An add whose own
+    request fails is raised with nothing kept, whatever an earlier request landed.
     """
     try:
         held = {str(one) for one in account.add_tracks(playlist_id, tuple(asked))}
@@ -78,7 +78,7 @@ def _read_failed(exc: CratekitError, unknown: int) -> CratekitError:
     cause = replace(
         exc.cause,
         message=(
-            f"{exc.cause.message}; whether {unknown} more track(s) were added is not known, "
+            f"{exc.cause.message}; whether {unknown} track(s) were added is not known, "
             f"so they are recorded neither as added nor as refused"
         ),
         detail={**dict(exc.cause.detail), UNCONFIRMED: unknown},

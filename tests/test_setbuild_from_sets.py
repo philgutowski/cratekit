@@ -846,7 +846,7 @@ def test_a_playlist_whose_read_back_fails_records_none_refused_and_the_rerun_add
     world.account.read_back_fails = provider_failure(ConnectionError("lost"), "open the playlist")
     code, stopped = two_acts()
     assert code != int(ExitCode.OK)
-    assert "whether 1 more track(s) were added is not known" in stopped["cause"]["message"]
+    assert "whether 1 track(s) were added is not known" in stopped["cause"]["message"]
     world.account.read_back_fails = None
     code, done = two_acts()
     assert code == int(ExitCode.OK), done

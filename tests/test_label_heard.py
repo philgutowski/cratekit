@@ -556,16 +556,29 @@ def test_a_track_not_known_to_be_in_the_year_keeps_the_dated_playlist_until_a_re
     assert DATED not in _ids(account, folder_id)
 
 
-def test_a_year_whose_read_back_fails_keeps_the_dated_playlist_and_marks_nothing_heard(kompakt):
-    """R-2982. The refusal names the failure, and the rerun finds the track there."""
-    _cfg, _fake, account, folder_id = _on_dated(kompakt, "r3")
-    account.playlists[_ids(account, folder_id)[YEAR]].remove("t4")
+@pytest.mark.parametrize("lacking", (("t4",), ("t4", "t5")), ids=("none-named", "one-named"))
+def test_a_year_whose_read_back_fails_keeps_the_dated_playlist_and_marks_nothing_heard(kompakt, lacking):
+    """R-2982. The refusal names the failure and what landed, and the rerun finds the rest there."""
+    cfg, _fake, account, folder_id = _on_dated(kompakt, "r3")
+    for one in lacking:
+        account.playlists[_ids(account, folder_id)[YEAR]].remove(one)
     account.unsaid.add("t4")
     account.read_back_fails = provider_failure(ConnectionError("lost"), "open the playlist")
-    code, stopped = _two_acts(VERB)
+    recorded: list[tuple] = []
+    record = ledger.record_label_tracks
+
+    def recording(*args, added, refused):
+        recorded.append((tuple(added), tuple(refused)))
+        return record(*args, added=added, refused=refused)
+
+    with pytest.MonkeyPatch.context() as patched:
+        patched.setattr(ledger, "record_label_tracks", recording)
+        code, stopped = _two_acts(VERB)
     message = stopped["cause"]["message"]
     assert code != int(ExitCode.OK) and "(lost)" in message
-    assert "whether 1 more track(s) were added is not known" in message
+    assert f"before this failed {len(lacking) - 1} track(s) were added to the year" in message
+    assert "whether 1 track(s) were added is not known" in message
+    assert recorded == [(lacking[1:], ())]
     assert DATED in _ids(account, folder_id) and account.deleted == []
     account.read_back_fails = None
     _exits(ExitCode.OK, _two_acts(VERB))

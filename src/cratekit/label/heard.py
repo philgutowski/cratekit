@@ -451,7 +451,7 @@ def _failed_part_way(exc: Exception, done: Heard, planned: HeardPlan) -> Crateki
         f"{done.taken_off} taken off {planned.name!r}"
         + (f", and {planned.name!r} was removed" if done.removed else "")
         + "; no release was marked heard"
-        if done.added or done.taken_off or done.removed
+        if done.added or done.unconfirmed or done.taken_off or done.removed
         else "nothing was written before this failed"
     )
     again = (

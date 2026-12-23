@@ -3382,10 +3382,12 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   pair pending with nothing recorded as synced for it, and names it
   (`sync-pair-add-unconfirmed`). Run `crate sync pair` again a few minutes
   later: it adds only what is not there and sends the order still owed. If Tidal
-  then serves the list from before that write, the pair is left out rather than
-  written again. Where the playlist cannot be read back at all, the connection
+  then serves the list from before that write, that new sync leaves the pair out
+  rather than write it again. Where the playlist cannot be read back at all, the connection
   lost or the call ceiling met, the pair keeps the same and the whole run stops
-  there, saying what failed and how many tracks are not known.
+  there, saying what failed and how many tracks are not known. Continuing that run
+  does not check for a list from before its own write, so a few minutes later is
+  safer than at once.
 - Tidal can also keep declaring an old, lower track count for an hour or more
   after a sync takes tracks off a playlist and puts others on. `sync pair`
   asks for the count again on up to four readings. If it stays low, the order
@@ -3442,7 +3444,7 @@ not known (`unconfirmed`), recorded as neither added nor refused: an export
 fails those items and names `crate job resume`, and any other verb settles them
 when it is run again. Where the playlist could not be read back at all, the
 tracks named are recorded the same, and the verb stops on what failed, saying how
-many more are not known; running it again adds only what is not there.
+many are not known; running it again adds only what is not there.
 `export prune` takes off the remote playlist what the library playlist no
 longer holds.
 

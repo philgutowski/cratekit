@@ -112,7 +112,7 @@ def test_the_split_is_kept_before_the_same_failure_is_raised(cfg, fault, reason)
     assert kept == [adds.Added(landed=("t0", "t1"), unconfirmed=("t2",))]
     cause = stopped.value.cause
     assert (type(stopped.value), cause.reason) == (jobs.Parked if fault is ceiling else CratekitError, reason)
-    assert "whether 1 more track(s) were added is not known" in cause.message
+    assert "whether 1 track(s) were added is not known" in cause.message
     assert cause.detail["unconfirmed"] == 1
 
 
@@ -134,6 +134,16 @@ def test_an_add_that_itself_fails_keeps_nothing_and_raises_as_it_was(cfg, monkey
     assert kept == [] and "is not known" not in stopped.value.cause.message
 
 
+def test_a_failure_of_no_known_kind_is_raised_as_it_is_once_the_split_is_kept():
+    fake = outbound_fakes.FakeAccount()
+    playlist = fake.create_playlist("Mine")
+    fake.unsaid, fake.read_back_fails = {"t2"}, RuntimeError("odd")
+    kept: list[adds.Added] = []
+    with pytest.raises(RuntimeError, match="^odd$"):
+        adds.add(fake, playlist, ("t1", "t2"), kept.append)
+    assert kept == [adds.Added(landed=("t1",), unconfirmed=("t2",))]
+
+
 # ── a collection export ─────────────────────────────────────────────────────
 
 
@@ -145,6 +155,18 @@ def test_an_export_records_the_two_that_landed_and_stops(cfg, fault, reason):
         export.apply(cfg, account(cfg, provider), _plan(*_rows("t1", "t2", "t3")))
     assert stopped.value.cause.reason == reason
     assert set(_recorded(cfg)[KEY]["added"]) == {"t1", "t3"}
+
+
+def test_an_export_that_stops_records_the_row_a_track_already_there_came_from(cfg):
+    """R-836. Whatever became of the batch's other tracks."""
+    provider = Failing(HELD, wont={"t2"}, fault=None)
+    ledger.reserve_playlist(cfg, KEY, lambda: "mine")
+    remote = account(cfg, provider)
+    export.apply(cfg, remote, _plan(("old", "t1")))
+    provider.fault, provider.sent = lost, False
+    with pytest.raises(CratekitError):
+        export.apply(cfg, remote, _plan(("new", "t1"), ("other", "t2")))
+    assert _recorded(cfg)[KEY]["rows"]["new"] == "t1"
 
 
 @FAULTS
@@ -201,7 +223,7 @@ def test_a_set_of_three_records_the_two_that_landed_refuses_none_and_names_the_c
     cause = failed(_set(cfg))["cause"]
     assert cause["reason"] == "unavailable-transient" and LOST in cause["message"]
     assert "2 track(s) added" in cause["message"]
-    assert "whether 1 more track(s) were added is not known" in cause["message"]
+    assert "whether 1 track(s) were added is not known" in cause["message"]
     assert len(cause["detail"]["added"]) == 2
     recorded = ledger.set_playlist(cfg, NAME)
     assert (recorded.added, recorded.refused) == ({"tid-1", "tid-3"}, frozenset())

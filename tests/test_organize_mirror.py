@@ -412,7 +412,7 @@ def test_a_mirrored_playlist_whose_read_back_fails_records_none_refused_and_stop
     world.mirror(folder("Techno", Low=(1, 2)))
     with pytest.raises(CratekitError) as stopped:
         world.apply(world.plan())
-    assert "whether 1 more track(s) were added is not known" in stopped.value.cause.message
+    assert "whether 1 track(s) were added is not known" in stopped.value.cause.message
     assert ledger.mirror_folders(installed)["Techno"].playlists["Techno Low"].refused == frozenset()
     world.account.read_back_fails = None
     world.apply(world.plan())

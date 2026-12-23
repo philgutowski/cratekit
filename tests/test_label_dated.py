@@ -399,5 +399,5 @@ def test_a_dated_playlist_whose_read_back_fails_names_what_landed_and_stops(komp
         dated.apply()
     message = stopped.value.cause.message
     assert "1 dated playlist(s) were created and 1 track(s) added" in message and "(lost)" in message
-    assert "whether 1 more track(s) were added is not known" in message
+    assert "whether 1 track(s) were added is not known" in message
     assert _held(account)["Kompakt 2023 new 2026-10-09"] == ["t4", "t5"]

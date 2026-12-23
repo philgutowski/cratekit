@@ -72,7 +72,7 @@ def _stopped(stopping, fault) -> dict:
         assert cause["code"] == int(ExitCode.REFUSED_BY_POLICY)
     else:
         assert cause["reason"] == "unavailable-transient" and LOST in cause["message"]
-    assert "whether 1 more track(s) were added is not known" in cause["message"]
+    assert "whether 1 track(s) were added is not known" in cause["message"]
     assert stopping.base() == before, "a snapshot was recorded over an add not known whole"
     return envelope
 
@@ -179,6 +179,6 @@ def test_moves_an_earlier_command_began_still_say_what_the_playlist_holds(stoppi
     provider.fault, provider.sent = fault, False
     stopping.another_process()
     stopped = failed(drive(["--run", run_id, *VERB]))
-    assert "whether 1 more track(s) were added is not known" in stopped["cause"]["message"]
+    assert "whether 1 track(s) were added is not known" in stopped["cause"]["message"]
     assert (provider.members, len(provider.moves)) == (there, sent)
     assert stopping.base() == ("t1", "t2") and stopping.pair().left is None
