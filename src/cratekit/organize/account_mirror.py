@@ -696,8 +696,8 @@ def _read_left_behind(reading: Reading) -> None:
     """Read each playlist whose batch left its folder, once, and name what may hold an edit (R-2917).
 
     An old list as long as the count could retire it with a track put on by hand, or
-    call it edited where it is not, so it is asked about where either would be said
-    (R-2998).
+    say one was taken off it that is there, so it is asked about before either
+    (R-2998). One holding every agreed track and another is said to be edited unasked.
     """
     from cratekit.modules.outbound import mirror
 

@@ -1707,10 +1707,11 @@ crate match run /path/to/tracklist.txt
   it, refusing with nothing taken off that playlist or recorded for it. `label heard`
   asks once more before it removes a dated playlist, and of the year where the year
   is what says a track is kept, and `organize` before it removes a `LIBRARY` debris
-  playlist, when it plans and again as it removes, and of each downloaded playlist
-  that says one of its tracks is filed. `export set` and the set builder
+  playlist, when it plans and again as it removes, and, when it plans, of each
+  downloaded playlist that says one of its tracks is filed. `export set` and the set builder
   ask once more before they say you took a track off, and the account mirror before
-  it reads one as your edit, or removes or calls edited a batch that left INBOX.
+  it reads one as your edit, or removes a batch that left INBOX or says you took a
+  track off it, though not yet before it says you put one in.
   `sync removed` asks once more where a track a pass downloaded from the playlist is
   missing, and `organize` and `export archive` where one `export set` added is, before
   either calls it taken off. A track you moved off

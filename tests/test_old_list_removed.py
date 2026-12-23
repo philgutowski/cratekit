@@ -6,6 +6,10 @@ provider. D1 applies.
 
 from __future__ import annotations
 
+from dataclasses import replace
+from types import SimpleNamespace
+
+from cratekit.acquire import match
 from cratekit.core.exit_codes import ExitCode
 from cratekit.intake import cli as intake_cli
 from cratekit.sync import removed, removed_cli, removed_kept
@@ -105,3 +109,28 @@ def test_a_held_read_asked_about_its_missing_track_is_used_again(land, monkeypat
         code, out = drive(removed_of.VERB)
         assert code == int(ExitCode.DECISION_REQUIRED), out
         assert served.asked == [0, 1], "one read asked past its start, held for the next run"
+
+
+def test_a_playlist_two_passes_downloaded_is_expected_to_hold_what_either_recorded():
+    def by(pass_name: str, *refs: str) -> removed.Downloaded:
+        rows = tuple(
+            SimpleNamespace(wanted=match.Wanted(artist="Probe", title="A", ref=ref)) for ref in refs
+        )
+        return removed.Downloaded("pl-a", "A List", pass_name, f"job-{pass_name}", rows)
+
+    found = [by("one", "a", "b"), by("two", "b", "c"), replace(by("one", "z"), account="pl-b")]
+    assert removed.recorded_refs(found) == {"pl-a": {"a", "b", "c"}, "pl-b": {"z"}}
+
+
+def test_a_held_read_answers_only_for_the_track_it_was_asked_about(native_library, monkeypatch):
+    """And another verb's later read, doubted by nobody, answers for none of them."""
+    cfg, _root = native_library
+    kept_of.Clock(monkeypatch)
+    store = removed_kept.SyncedReads(cfg)
+    listing, shown = kept_of._listing(), kept_of._shown()
+    store.keep("acc-x", shown, listing, asked={"off-1"})
+    assert store.get("acc-x", shown, {"off-1"}) is not None
+    assert store.get("acc-x", shown, {"off-1", "off-2"}) is None
+    store.keep("acc-x", shown, listing)
+    assert store.get("acc-x", shown) is not None
+    assert store.get("acc-x", shown, {"off-1"}) is None
