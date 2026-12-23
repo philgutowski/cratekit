@@ -287,6 +287,43 @@ def _lagging(account_id: str, name: str) -> CratekitError:
 
 
 
+def _retry(target: Target) -> str:
+    """The command that tries a pair left out again."""
+    retry = ["crate", "sync", "pair"]
+    if target.rekordbox_id:
+        retry.append(target.account_id)
+        if not target.marked:
+            retry += ["--rekordbox", target.rekordbox_id]
+    return shlex.join(retry)
+
+
+
+def _opening_unsure(target: Target, name: str) -> CratekitError:
+    """The pair held whole for this run, its account list its last sync's but for the first track (R-2964).
+
+    Held as :func:`_served_stale` holds a pair, NEVER SAID TO BE OLD: a person's own
+    swap of that track reads the same.
+    """
+    command = _retry(target)
+    return refuse(
+        LAGGING,
+        f"the account playlist {name or target.account_id} was synced lately and served "
+        f"another first track than that sync left, every other track the same, which is "
+        f"either an old read or a change made on the account since, and nothing it serves "
+        f"tells which; the pair was not synced this run and nothing was recorded for it, "
+        f"and {command} tries it again in a few minutes. A change made on the account "
+        f"syncs once six hours have passed since that sync",
+        steps=(
+            f"wait a few minutes for the provider to serve the playlist as it stands, "
+            f"then run {command}; if you changed its first track on the account "
+            f"yourself, run it once six hours have passed since its last sync",
+        ),
+        origin=_ORIGIN,
+        detail={"account_id": target.account_id, "problem": "opening-track-unsure"},
+    )
+
+
+
 def _served_stale(target: Target, name: str, short: Any, listed: int = 0) -> CratekitError:
     """The pair held whole for this run, its account side served from before a change (R-2926).
 
@@ -297,12 +334,7 @@ def _served_stale(target: Target, name: str, short: Any, listed: int = 0) -> Cra
     stays owed. The message names the retry, since a sync of every pair shows
     the message alone.
     """
-    retry = ["crate", "sync", "pair"]
-    if target.rekordbox_id:
-        retry.append(target.account_id)
-        if not target.marked:
-            retry += ["--rekordbox", target.rekordbox_id]
-    command = shlex.join(retry)
+    command = _retry(target)
     served = (
         f"declares {short.declared} track(s) and served {short.listed}"
         if short is not None

@@ -79,6 +79,7 @@ import the CLI registry (KTD23).
 
 from __future__ import annotations
 
+import shlex
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -678,6 +679,23 @@ def _landed_passes(cfg: config.Config, wanted: Collection[str]) -> frozenset[str
     if set(wanted) - landed:
         landed.update(native_passes(cfg))
     return frozenset(landed)
+
+
+def mark_command(cfg: config.Config, name: str) -> str | None:
+    """The command that marks the pass ``name``, or None while nothing proves it landed (R-2859).
+
+    By the proof the mark itself takes: the intake file a landing on the xml
+    bridge wrote, or a landing the database native tree committed. A root or a
+    log that cannot be read refuses, never read as not landed.
+    """
+    from cratekit.organize import account  # noqa: PLC0415 - organize's one rule for a pass's file
+
+    written = account.intake_by_pass(cfg).get(name)
+    if written is not None:
+        return shlex.join(["crate", "sync", "mark", "--xml", str(written)])
+    if name in native_passes(cfg):
+        return shlex.join(["crate", "sync", "mark", "--pass", name])
+    return None
 
 
 def _sentence(text: str) -> str:

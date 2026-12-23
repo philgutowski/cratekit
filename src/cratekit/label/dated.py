@@ -4,7 +4,7 @@ For each followed label, a dated playlist ``<Label> <year> new <date>`` in the
 label's folder holds the tracks of the releases a go took (``all`` or ``pick``
 answers it settled, dated by the local day of the settling) that the record's
 ``heard`` list does not name. It is reused by its exact name and only added to;
-``label heard`` merges and removes it (U123), and one past
+``label heard`` merges it and removes it once it lists whole (U123), and one past
 ``labels.new_playlist_age_days`` is reported. One this plan creates is recorded
 in the outbound ledger, which vouches for it before any removal. A write
 refused part way names what was written first.
@@ -190,7 +190,8 @@ class DatedPlan:
                 "why": (
                     f"{one.days} day(s) old, past the {one.limit} day(s) "
                     f"labels.new_playlist_age_days allows; reported and never merged on its "
-                    f"own, crate label heard merges it once its releases are heard"
+                    f"own, crate label heard merges it once its releases are heard, "
+                    f"and keeps one the provider does not list whole"
                 ),
             }
             for one in self.aged

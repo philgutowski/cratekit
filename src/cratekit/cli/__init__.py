@@ -1122,7 +1122,11 @@ def _dispatched_in_scope(
     *,
     progress: Writer | None,
 ) -> Envelope:
-    """Run one parsed verb and answer its envelope; every refusal is converted here."""
+    """Run one parsed verb and answer its envelope; every refusal is converted here.
+
+    A refusal is answered under the RUN's verb, as an answer is, since a verb
+    may hand its whole run to another (``intake playlist --as-pass``, U1184).
+    """
     started = output.timestamp()
     state: gates.RunState | None = None
 
@@ -1201,7 +1205,7 @@ def _dispatched_in_scope(
         else:
             outcome = Outcome.FAILED
         envelope = output.from_cause(
-            verb=entry.name,
+            verb=state.verb if state is not None else entry.name,
             run_id=state.run_id if state is not None else output.new_run_id(),
             started=started,
             cause=cause,
@@ -1220,7 +1224,7 @@ def _dispatched_in_scope(
         # right code and remedy. Through the classification, because a config
         # this account cannot read is an access problem, not a file to repair.
         envelope = output.from_cause(
-            verb=entry.name,
+            verb=state.verb if state is not None else entry.name,
             run_id=state.run_id if state is not None else output.new_run_id(),
             started=started,
             cause=classified(
@@ -1237,7 +1241,7 @@ def _dispatched_in_scope(
     except SystemExit as exc:
         # A verb tried to exit the process; converted so status 2 keeps one meaning.
         envelope = output.from_cause(
-            verb=entry.name,
+            verb=state.verb if state is not None else entry.name,
             run_id=state.run_id if state is not None else output.new_run_id(),
             started=started,
             cause=Cause(
@@ -1249,7 +1253,7 @@ def _dispatched_in_scope(
         )
     except Exception as exc:  # noqa: BLE001 - the boundary converts everything
         envelope = output.from_cause(
-            verb=entry.name,
+            verb=state.verb if state is not None else entry.name,
             run_id=state.run_id if state is not None else output.new_run_id(),
             started=started,
             cause=_unhandled_cause(exc),

@@ -64,6 +64,7 @@ KEBAB_LITERALS = {
         'label-playlist-unreadable',
         'landing-unread',
         'on-hold',
+        'opening-track-unsure',  # 2026-12-23, R-2964.
         'order-pending',
         'order-refused',
         'outbound-remove-refused',
