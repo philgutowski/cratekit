@@ -46,7 +46,7 @@ a title back, and ``export set --rename``, which follows a rename in the library
 
 from __future__ import annotations
 
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Protocol
@@ -273,7 +273,8 @@ class RemoteAccount(Protocol):
         """
 
     def playlist_listing(
-        self, playlist_id: str, *, leaving: Collection[str] = ()
+        self, playlist_id: str, *, leaving: Collection[str] = (),
+        removes: Callable[[Sequence[str]], bool] | None = None,
     ) -> PlaylistListing:
         """Every track on the playlist with its added time and the declared count (U201).
 
@@ -281,7 +282,9 @@ class RemoteAccount(Protocol):
         account from a track the read could not see. It writes nothing.
         ``leaving`` is the tracks the caller would call off were they missing: a
         listing as long as its count that lacks one is asked for once more, and is
-        ``stale`` where it was served from before a change (R-2979).
+        ``stale`` where it was served from before a change (R-2979). ``removes``
+        is asked of the tracks read whether the caller would remove a playlist on
+        them, and such a listing is asked for once more the same way (R-2991).
         """
 
     def remove_tracks(self, playlist_id: str, remote_ids: tuple[str, ...]) -> tuple[str, ...]:
@@ -291,9 +294,9 @@ class RemoteAccount(Protocol):
         REFUSED BEFORE ANY PROVIDER CALL for any other playlist (U130). Every
         occurrence of an asked track comes off; nothing else moves. Returns every
         asked identifier the playlist no longer holds, so a resume asking again
-        records one that came off before and takes nothing. One missing from the
-        reading before anything was sent is said only once a read from further on
-        agrees with that reading, which refuses otherwise (R-2979).
+        records one that came off before and takes nothing. Nothing is sent, and
+        none missing is said to be off, until a read from further on agrees with the
+        first reading, which refuses otherwise (R-2979, R-2990).
         """
 
     def order_tracks(

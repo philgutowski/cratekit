@@ -789,9 +789,13 @@ def test_a_dislike_applied_before_the_rehearsal_vouches_for_nothing_in_it(
     _said_as_the_defect(_judged(before), cfg, _file(cfg, "1").parent)
 
 
-def test_a_file_gone_with_the_database_unmoved_is_the_defect_whatever_the_log_names(
-        tree, db, switched, tmp_path, offline):
+def test_a_file_gone_with_the_database_unmoved_is_the_defect_whatever_removal_the_log_names(
+        tree, db, switched, tmp_path, offline, monkeypatch):
+    """The removal's record alone, with no step noted on the file (R-2987)."""
+    from cratekit.swipe import file_steps
+
     cfg = switched
+    monkeypatch.setattr(file_steps, "leaving", lambda *_args: None)
     sending = _phone(tree, db, cfg)
     before = _watched(cfg)
     sending(("1", "dislike"))
@@ -1041,8 +1045,9 @@ def test_a_name_a_disk_lists_decomposed_is_the_name_recorded():
     from cratekit.intake import rehearsal
 
     listed = (("Caf\u0065\u0301.flac", 1, 1, 1, False),)
-    assert rehearsal._by_a_dislike(
-        "/made up", listed, (), frozenset({"/made up/Caf\u00e9.flac"}), {}, {})
+    named = "/made up/Caf\u00e9.flac"
+    for swiped in (rehearsal._Swiped(frozenset({named})), rehearsal._Swiped(steps={named: {(1, 1, 1): None}})):
+        assert rehearsal._by_a_swipe("/made up", listed, (), swiped, {}, {})
 
 
 def test_a_record_renamed_away_as_the_log_is_read_hides_none_of_the_rest(cfg, monkeypatch):

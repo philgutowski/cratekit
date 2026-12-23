@@ -43,6 +43,7 @@ import functools
 import logging
 import os
 import sys
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -860,6 +861,7 @@ def finish_removed(
     stat: candidate_rules.Stat = os.stat,
     home: Path | None = None,
     now: datetime | None = None,
+    noting: Callable[[str, str], AbstractContextManager[None]] | None = None,
 ) -> Finished:
     """Trash the files of rows a gated removal took out of the collection, as if confirmed, and tombstone each version.
 
@@ -877,6 +879,9 @@ def finish_removed(
     is settled as a confirmed absence. No review item, decline or watermark
     advance is written, so ``delete review`` later reads a trashed row as gone
     with its deletion recorded, finished business. NOTHING IS UNLINKED.
+
+    ``noting``, given the row and its file, is what each move runs inside, the
+    undoing of one included: how ``swipe apply`` notes the file it takes (R-2987).
     """
     wanted = {str(one) for one in content_ids}
     seams = {"identity_provider": identity_provider, "mount_enumerator": mount_enumerator}
@@ -906,9 +911,13 @@ def finish_removed(
             )
             _assert_the_volume_this_file_is_on(cfg, fresh, rules, **seams)
             if fresh.deletable and fresh.resolved is not None:
-                target = _moved_to_trash(fresh.resolved, home=home)
+                with (
+                    nullcontext() if noting is None else noting(fresh.row.content_id, fresh.resolved)
+                ):
+                    target = _moved_to_trash(fresh.resolved, home=home)
+                    if isinstance(target, Path):
+                        record = _record_or_put_it_back(cfg, fresh, target, actor=actor)
                 if isinstance(target, Path):
-                    record = _record_or_put_it_back(cfg, fresh, target, actor=actor)
                     trashed.append(
                         Trashed(candidate=fresh, target=str(target), suppression_id=record.suppression_id)
                     )

@@ -1255,9 +1255,14 @@ closes the library beside it changes nothing, and one that writes it, even
 where the write is still in the database's log, ends the rehearsal
 `rehearsal-library-moved`, saying the live database moved while the rehearsal ran and
 to plan again. A rehearsal that watches the music folders says the same of a
-folder a disliked track's file left meanwhile (R-2971), since the removal the
-swipe service records names that file; a watched folder that moved in any other
-way, or alone, is refused as a defect to report. A rehearsal that lists the library state reads the phones'
+folder whose only change is what a `crate swipe apply` pass did to its files
+meanwhile, run by the swipe service or at the terminal: a disliked track's file
+gone to the Trash (R-2971), in the pass that took its row out or a later one that
+finished it, and a file given a genre, an energy band or a Peak mark chosen on the
+phone (R-2987). The pass's own record notes each file as it was and as it left it,
+so a watched folder that moved in any other way, a file another verb wrote or a
+person moved, or the same file written by anything else too, is refused as a
+defect to report. A rehearsal that lists the library state reads the phones'
 answers store the same way (R-2961): a phone's request that only reads changes
 nothing, and one that writes it, an answer, a deal or a pairing, ends the
 rehearsal with the same refusal, saying the phones' answers store moved, with
@@ -1703,13 +1708,19 @@ crate match run /path/to/tracklist.txt
   Tracks Tidal truly withholds are said as before. The old list can also be as
   long as the count, after a change that added as many as it took off: `label
   prune` and `export prune` ask once more before they call a track already off,
-  and so does any verb taking tracks off a playlist when one of them is not on
-  it, refusing with nothing taken off that playlist or recorded for it. A track you moved off
+  and every verb taking tracks off a playlist asks once more before it takes
+  any, refusing with nothing more taken off that playlist or recorded for it: what
+  an earlier part of the same run took off stays off and recorded. `label heard`
+  asks once more before it removes a dated playlist, and of the year where the year
+  is what says a track is kept, and `organize` before it removes a `LIBRARY` debris
+  playlist, when it plans and again as it removes. `export set` and the set builder
+  ask once more before they say you took a track off, and the account mirror before
+  it reads one as your edit, though not yet for a batch that left INBOX. A track you moved off
   another genre playlist, or off All Favorites, waits for the next run too.
   `organize` leaves out the whole label whose playlist it was, its other years
   and dated playlist with it. A `LIBRARY` debris playlist is not removed while
-  it lists short of its count, and is left, said as served stale, when it or a
-  playlist of its label's folder was.
+  it lists short of its count, and is left, said as served stale, when it was,
+  or when a playlist of its label's folder was served short of its count.
 - `intake playlist` queues a job that sorts each track into owned, offered
   (another version is held, or a recording whose title resembles it: a review
   item) or missing. The title is judged on its own as well as with the
@@ -4514,14 +4525,18 @@ does not hold the batch: it is filed, and its playlist kept and named after.
   on Tidal since refuses as stale.
 - `--rematch` asks the provider again about rows the mirror remembers as
   unmatched.
-- A track the mirror added whose landing Tidal did not confirm is still the
+- A track the mirror added whose landing Tidal did not confirm, or whose folder
+  stopped on an error before the mirror finished it (R-2992), is still the
   mirror's own (R-2986). While rekordbox still files it there, the next organize
   agrees it when the playlist lists it and asks for it again when it does not, so a
   track you take off in between is put back once; once rekordbox does not, it is
   taken off, and one you put back after that is your edit. Until then it is never
   read as one you added, so nothing is filed or retagged for it, unless Tidal dates it more than an hour after the mirror asked: then you put it
   there, and it is taken as your edit. One you put there yourself within that hour,
-  where the mirror's own add never landed, cannot be told from the mirror's.
+  where the mirror's own add never landed, or where you had moved that add away and
+  put it back, cannot be told from the mirror's. This covers what the mirror adds: if
+  it stopped after taking a track off another playlist of the same folder, the next
+  organize can still read that removal as yours, so read its `mirror-edits` lines.
 - A track Tidal refused to add to a mirrored playlist is checked once each
   organize, one read per track on the plan's request line. When Tidal no
   longer has it or will not play it, its row is matched again by its ISRC:

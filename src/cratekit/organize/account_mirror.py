@@ -790,7 +790,11 @@ def _read_edits(cfg: config.Config, reading: Reading, links: dict[str, tuple[str
                 continue
             silent = ""
             try:
-                listing = reading.account.playlist_listing(mine.remote_id)
+                # AN AGREED TRACK IT LACKS IS READ AS TAKEN OFF BY A PERSON, so an old
+                # list as long as the count is asked about there (R-2991).
+                listing = reading.account.playlist_listing(
+                    mine.remote_id, leaving=mine.agreed or ()
+                )
             except CratekitError as exc:
                 listing = None
                 # ONE THE PROVIDER SAYS IT DOES NOT HAVE is gone on every run, and no

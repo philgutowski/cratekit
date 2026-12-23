@@ -1115,9 +1115,12 @@ class TidalAccount(Reads):
         whatever moved into those positions; read back by
         :meth:`_removal_read_back`, whose reading the next request is planned on.
 
-        A TRACK THE FIRST READING LACKS IS SAID TO BE OFF by that reading alone, and
-        one from before a change can be as long as the count, so it is asked again
-        from past its start before anything is sent (R-2979).
+        THE FIRST READING IS ASKED ABOUT FROM PAST ITS START before any place is
+        sent: one from before a change can be as long as the count and carry the
+        current version tag, so its places would take off tracks nobody named
+        (R-2990), and a track it lacks would be said to be off (R-2979). Asked of the
+        unpaged read, which every reading that gets here is (:meth:`_reading`). A
+        later request goes on from the read back, and asks nothing more.
         """
         identifier = str(playlist_id)
         wanted = [str(one) for one in dict.fromkeys(remote_ids) if str(one)]
@@ -1132,7 +1135,10 @@ class TidalAccount(Reads):
             else (None, [], False)
         )
         # THROUGH A COPY, so the removal is sent with the tag of the positions read.
-        if asked - set(before) and self._start_is_stale(identifier, copy.copy(playlist), before):
+        if playlist is not None and self._read(
+            f"read the playlist {identifier} from past its start",
+            lambda again=copy.copy(playlist): listing.unpaged_start_is_stale(again, before),
+        ):
             self._members.pop(identifier, None)
             self._counted.pop(identifier, None)
             raise _read_stale(identifier, playlist.num_tracks, len(before))

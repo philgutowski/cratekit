@@ -263,7 +263,12 @@ def _debris(
                 f"is shown as downloaded",
                 folder_id,
             )
-        read = whole.whole(remote, identity, name, AGAIN, origin=_ORIGIN)
+        # ONE ABOUT TO GO IS HELD TO MORE THAN ITS LENGTH: an old list as long as the
+        # count could leave out a track that is on it (R-2991).
+        read = whole.whole(
+            remote, identity, name, AGAIN, origin=_ORIGIN,
+            removes=lambda listed: len(listed) == declared and held.issuperset(listed),
+        )
         tracks = [str(one) for one in read]
         # UNREAD IS NOT NONE: a track the account cannot play is left out of the
         # read and still counted, so a short read cannot say every track is filed.
@@ -374,7 +379,8 @@ def _still_planned(remote: RemoteAccount, row: RootRow, in_folders: set[str]) ->
     The adapter checks the kind, not the place or the tracks, so both are read
     again here, the tracks from the account and never from what the plan's read
     remembered. A READ THAT LEAVES TRACKS OUT KEEPS THE PLAYLIST (R-2966), served
-    stale or short of its count: a track put on it since would be in neither.
+    stale or short of its count: a track put on it since would be in neither. An old
+    list as long as the count is stale too (R-2991).
     """
     from cratekit.modules.outbound import kinds
     from cratekit.modules.outbound.service import ABSENT
@@ -383,13 +389,16 @@ def _still_planned(remote: RemoteAccount, row: RootRow, in_folders: set[str]) ->
         return "it is in a folder now, and nothing in a folder is removed"
     if row.kind == kinds.DEBRIS:
         try:
-            now = remote.playlist_listing(row.target)
+            now = remote.playlist_listing(
+                row.target,
+                removes=lambda listed: {one for one in listed if one} <= set(row.tracks),
+            )
         except CratekitError as exc:
             # GONE SINCE THE PLAN STOPS NO OTHER REMOVAL; a session or an outage does.
             if exc.cause.detail.get("problem") != ABSENT:
                 raise
             return "the account no longer has it, so there was nothing to remove"
-        if now.short:
+        if now.stale or now.short:
             why = "it was served stale" if now.stale else "not every track on it could be read"
             return (
                 f"{why}: it listed {now.listed} track(s) and declares {now.declared}, so what "

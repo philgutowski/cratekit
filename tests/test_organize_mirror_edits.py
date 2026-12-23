@@ -756,7 +756,7 @@ def test_a_mirrored_playlist_served_stale_is_left_and_the_next_run_carries_its_e
     machine.move_on_account()
     real, stale = machine.account.playlist_listing, {low}
 
-    def listing(playlist_id):
+    def listing(playlist_id, **_doubts):
         read = real(playlist_id)
         if playlist_id not in stale:
             return read
@@ -788,7 +788,7 @@ def _served(machine, monkeypatch, title: str, how: str, *, without: tuple[str, .
     """``title`` listed stale without ``without``, or not at all, while ``on`` holds."""
     remote_id, real, state = machine.remote(title), machine.account.playlist_listing, {"on": True}
 
-    def listing(playlist_id):
+    def listing(playlist_id, **_doubts):
         read = real(playlist_id)
         if playlist_id != remote_id or not state["on"]:
             return read
@@ -832,13 +832,39 @@ def test_no_edit_is_read_off_a_stale_listing(machine, monkeypatch):
     remote_id, real = machine.remote("Deep House Low"), machine.account.playlist_listing
     monkeypatch.setattr(
         machine.account, "playlist_listing",
-        lambda one: dataclasses.replace(
+        lambda one, **_doubts: dataclasses.replace(
             real(one), names={"r1": ("Probe", "Track 1")}, listed=1, declared=2, stale=True
         ) if one == remote_id else real(one),
     )
     _area, step = machine.run()
     assert not [one for one in step.items if one.get("edit") in edits.CARRIED]
     assert machine.places("1") == settled
+
+
+def test_the_mirror_reads_no_edit_off_an_old_list_as_long_as_the_count(machine, monkeypatch):
+    """R-2991. The old list lacks the track the mirror put there last, which would be unfiled as taken off."""
+    from tests.test_prune_stale_start import _behind
+
+    title = "Deep House Low"
+    machine.take_off("Deep House Med", "r2")
+    machine.put_in(title, "r2")
+    machine.run()
+    now, filed = machine.held(title), machine.places("2")
+    assert now == ["r1", "r2"] and filed == {("Deep House", "Low")}
+    provider = _behind(
+        machine.cfg, monkeypatch, machine.account, machine.remote(title), now,
+        ["gone-1", "r1"],
+    )
+    area, _step = machine.run()
+    assert machine.places("2") == filed, "unfiled as a track a person took off"
+    (left,) = [
+        item for one in area.steps for item in one.items
+        if item.get("playlist") == title and item.get("why")
+    ]
+    assert left["action"] == mirror.UNREADABLE and "served stale" in left["why"]
+    provider.old, provider.reads = None, 0
+    machine.plans_nothing()
+    assert provider.reads == 1, "a playlist lacking nothing agreed was asked for once more"
 
 
 def _month_move(silent: str) -> edits.Decision:

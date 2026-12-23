@@ -13,7 +13,8 @@ Layer: modules.
 
 from __future__ import annotations
 
-from collections.abc import Collection, Sequence
+from collections.abc import Callable, Collection, Sequence
+from typing import Any
 
 from cratekit.acquire import listing
 from cratekit.core.cause import CratekitError, Scope, refuse
@@ -49,18 +50,22 @@ def served_stale(
 def listed(
     account: RemoteAccount, playlist_id: str, name: str, again: str, *,
     origin: Sequence[str], leaving: Collection[str] = (),
+    removes: Callable[[Sequence[str]], bool] | None = None,
 ) -> PlaylistListing:
     """The playlist's listing, read now, or a refusal when it was served stale.
 
     ``again`` is the caller's retry, as ``run crate label heard again``;
     ``leaving`` the tracks it is about to call off where they are missing, so
     that a list from before a change is refused though it is as long as the
-    count (R-2979).
+    count (R-2979). ``removes`` says of the tracks read whether the caller would
+    remove a playlist on them, which is held to the same (R-2991).
     """
+    doubts: dict[str, Any] = {}
     if leaving:
-        served = account.playlist_listing(playlist_id, leaving=leaving)
-    else:
-        served = account.playlist_listing(playlist_id)
+        doubts["leaving"] = leaving
+    if removes is not None:
+        doubts["removes"] = removes
+    served = account.playlist_listing(playlist_id, **doubts)
     if served.stale:
         raise served_stale(
             playlist_id, name, again,
@@ -70,17 +75,20 @@ def listed(
 
 
 def whole(
-    account: RemoteAccount, playlist_id: str, name: str, again: str, *, origin: Sequence[str]
+    account: RemoteAccount, playlist_id: str, name: str, again: str, *,
+    origin: Sequence[str], leaving: Collection[str] = (),
+    removes: Callable[[Sequence[str]], bool] | None = None,
 ) -> tuple[str, ...]:
     """The playlist's tracks in order, or :func:`listed`'s refusal.
 
     The tracks are the ones the listing remembered, so a whole playlist asks
     nothing more, and one the account already remembers from such a listing, or
     made itself, is not listed again: a second read could be served from before
-    this run's own additions.
+    this run's own additions. With ``leaving`` or ``removes`` it is always listed,
+    since what is remembered was not asked :func:`listed`'s question of either.
     """
-    if not account.remembers(playlist_id):
-        listed(account, playlist_id, name, again, origin=origin)
+    if leaving or removes is not None or not account.remembers(playlist_id):
+        listed(account, playlist_id, name, again, origin=origin, leaving=leaving, removes=removes)
     return tuple(account.playlist_tracks(playlist_id))
 
 
