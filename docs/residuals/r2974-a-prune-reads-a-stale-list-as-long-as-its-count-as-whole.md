@@ -9,7 +9,7 @@ issue: yes
 change that adds as many tracks as it removes, the old tracks are as many as the new count, so the
 listing reads as whole. A track to take off that is missing from it is planned as already off, and
 the removal's own read, stale the same way, vouches for it. This is the shape R-2942 closed for
-`crate sync pair` alone.
+`crate sync pair` alone; R-2964 and R-2970 are what is left of it there, never of a prune.
 
 **Measured cost.** Driven through both acts of `label prune` on the adapter over a fake provider,
 two tracks swapped and four declared: the gate said two tracks were already off, the approval ended
