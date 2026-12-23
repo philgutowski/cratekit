@@ -783,6 +783,8 @@ length, a different finding.
 
 ## R-2939. The other readers of an account playlist still call a stale, short read withheld, so an intake or a harvest right after a change can take part of the list and say the provider withholds the rest
 
+**Closed 2026-12-23, #1770.** Every reader named here asks `listing.read_is_stale`, refuses or leaves out a playlist served stale, and names its own retry; the account mirror does too (`docs/restart/r2939.md`).
+
 **Found:** while building R-2926, #1749, 2026-12-22.
 
 **The mechanism.** R-2926 asks again past where a short listing ended, for the
@@ -888,6 +890,8 @@ R-2940, which the same reading would settle.
 
 ## R-2943. Two halves of an account playlist served from before and after a change are still joined into one listing where only the unpaged read is stale, or where a stale first page is full
 
+**Closed 2026-12-23, #1772.** The unpaged read joins nothing until its first answer is proven from the second track, and each full page of a listing short of its count is asked again the same way (`listing.playlist_tracks_unpaged`, `listing.read_is_stale`, `docs/restart/r2943.md`). What is left is R-2968 and R-2970.
+
 **Found:** while building R-2926, #1749, by the review's round one, 2026-12-22.
 
 **The mechanism.** The unpaged read of `acquire/listing.py` walks on from the end
@@ -963,6 +967,11 @@ the account and names it.
 
 **Measured cost.** One edit made again by hand per failed read, and one untrue line. Read in the
 code and by the reviewer's drive; how often one listing alone fails is not measured.
+
+**Since R-2939** (#1770, 2026-12-23) a playlist served stale is read the same way, and its mirror row
+says so beside the same untrue line. A track taken off another genre playlist waits while either kind
+is unread, so it is not unfiled, and a playlist whose listing failed is not written that run. A Favorites month whose listing fails, unlike a stale one, still lets
+an unfavourite through, so a track moved into that month in the same moment loses its favourite.
 
 **Closes when:** the step names each playlist it could not read, and a rotation that would move
 such a batch waits for the next run. Ledger only: the edit is kept and named on the next run.
@@ -1284,3 +1293,129 @@ the first closes by holding a pair whose list differs from what its last sync le
 in the first track alone, for the same six hours, which also holds a person's own
 swap of that one track on the account until then. Earns an issue: a playlist loses
 a track nobody removed.
+
+---
+
+## R-2965. A set79 row whose mix name holds a spaced dash is split inside its bracket, so its artist and title are both garbled
+
+**Found:** at sitting 136's run of A277, #1603, 2026-12-23.
+
+**The mechanism.** `setbuilder/set79.py` `named` hands a row's name to `tracklists.played`, which divides it at the first spaced dash. In `Chase the Sun (Makebo Remix - Extended Mix) - Planet Funk & Makebo` that dash sits inside the open bracket, so the row reads as the artist `Extended Mix) - Planet Funk & Makebo` and the title `Chase the Sun (Makebo Remix`.
+
+**Measured cost.** Read live: 2 of 96 neighbours of one anchor, the other being Three 'N One, Reflect (Three 'N One Re - Edit). Neither was found on the account, so each was named on the gate as left out and no wrong track was picked. Driven again on the two names alone, with the same answer.
+
+**Closes when:** a dash inside an open bracket is never the divider, `acquire/brackets.py` telling which are open. Ledger only.
+
+---
+
+## R-2966. export set, the set builder and label playlists read a playlist's tracks without asking whether the read is stale, so right after a change export set says a person took off tracks that are still there
+
+**Found:** at the review of R-2939, #1770, 2026-12-23.
+
+**The mechanism.** The adapter's `playlist_tracks` compares nothing with the declared count, so a
+playlist served from before a recent change reads as holding fewer tracks. `export set`
+(`src/cratekit/modules/outbound/sets.py`) and the set builder
+(`src/cratekit/setbuilder/from_sets.py`) call a track they added and do not see there one a person
+took off. `label playlists` (a year or a dated playlist), a collection export and an INBOX batch
+plan their adds from the same read. `label heard` read the same way and removed a dated playlist
+with tracks it had not seen; R-2939 fixed that one, since it lost tracks. `organize`'s root step
+checks a debris playlist against the declared count when it plans, and its recheck before the
+removal (`_still_planned` in `src/cratekit/organize/root.py`) does not, so a track put on it between
+the gate and the removal is missed when that read is stale.
+
+**Measured cost.** `export set` driven by the reviewer over a stale read: it reported tracks taken
+off that were on the playlist, and wrote nothing wrong. The others are read in the code: a track
+not served can be sent again, and the client asks the provider to skip one it holds.
+
+**Closes when:** each reads through a listing that says it is stale, as `label heard` does
+(`_whole` in `src/cratekit/label/heard.py`), and refuses naming its own retry.
+
+---
+
+## R-2967. label heard removes a dated playlist that holds a track the provider withholds, and names no track it left behind
+
+**Found:** at the second review of R-2939, #1770, 2026-12-23.
+
+**The mechanism.** `label heard` (`src/cratekit/label/heard.py`) merges the tracks the dated playlist
+lists into the year and removes the playlist. A track the provider counts and does not list is in
+neither, and nothing says so. It read this way before R-2939, whose card leaves a playlist with
+tracks truly withheld as it was. A different finding from the one filed beside it on `export set`,
+which is about a stale read.
+
+**Measured cost.** Driven over the adapter's listing: a playlist that counts 5 and lists 4 was
+removed, the verb ended ok, and the fifth track was not named. How often a dated playlist holds a
+withheld track is not measured.
+
+**Closes when:** a dated playlist listed short is kept, or the short count is said at the gate and
+in the report (`PlaylistListing.short` is already in hand in `_whole`).
+
+---
+
+## R-2968. An account playlist whose first track alone was replaced, both reads starting stale, is still joined to its current tail and planned from
+
+**Found:** at the review of R-2943, #1772, 2026-12-23.
+
+**The mechanism.** The walk now proves the first answer from its second track, so a
+start from before a change is caught wherever it differs but at the first place.
+When the window and the unpaged read both serve the old first track, and every
+other place stands as it did, no later offset shows it. Beside a right count and
+new tracks past the first page, the listing reads as whole. It is the front track of
+R-2940 without a withheld one beside it, and of R-2964 past the first page.
+
+**Measured cost.** Driven on the stand in: 150 tracks, the first replaced and one
+put on the end, 151 declared, both reads from offset 0 stale. The listing is the old
+first track and the current rest, and `crate sync pair` would plan from it: 140 of
+20,000 made up histories with both starts stale, the same before R-2943. Not seen
+live, and only a read from offset 0 could show it, which is the read served stale.
+
+**Closes when:** a sitting finds another read of the first place that is current
+while the listing is stale, as R-2940 waits on. Ledger only until then.
+
+---
+
+## R-2969. The call estimate of a sync pair falls short where a playlist's count is stale and low, and for a left out pair with withheld tracks
+
+**Found:** at the review of R-2943, #1772, 2026-12-23.
+
+**The mechanism.** `pair_calls.unpaged_calls` counts by the tracks declared, and a
+read that goes on past a low count takes more. `unread_pairs` is given each left out
+playlist's count alone, so the requests a withheld track costs are not in it, and
+since R-2943 those grow with the playlist, one for each full page.
+
+**Measured cost.** On made up playlists: 130 tracks at a count of 100 ask 7 calls
+with 6 expected (6 and 5 before R-2943), and 543 tracks with 3 withheld ask 21 with
+14 expected (15 and 13 before). A `--calls` ceiling named from the estimate may then
+stop a run part way, which its continue finishes. The check's own estimate of a
+playlist read right at a right count is never short.
+
+**Closes when:** `unread_pairs` is given what the last read of each playlist
+withheld. Ledger only: a forecast, and nothing is lost when it is short.
+
+---
+
+## R-2970. More than six hours after a sync, an account playlist's old start is still planned from beside a stale low count, where it carries its own old version tag or both reads are longer than the count
+
+**Found:** at the review of R-2943, #1772, round two, 2026-12-23.
+
+**The mechanism.** The unpaged read of `acquire/listing.py` proves its first answer
+by a request from the second track. Two refusals of that proof still leave the
+old list planned from, each only beside a count that is stale and low. One: a later
+page on another version tag refuses the proof, and the answer is kept whole, since
+the later page may be the old one, so an old start as long as the count reads as the
+playlist. Two: both reads serve the same old start, longer than the count, and the
+two agree. Both are the whole stale list of R-2942 rather than a join, and its
+`listing.start_is_stale` holds them for six hours after the pair's last write.
+
+**Measured cost.** Driven through `crate sync pair` on the stand in before R-2942
+landed: each took one track off the rekordbox playlist that the account still holds.
+With it merged in, both are left out as served stale. The first is the same
+as before R-2943, 770 of 9,000 made up histories with a tag per moment. The second
+was held before R-2943 where the walk happened to join a tail, 17 of 2,500, while
+581 that were planned from are now held. A low count and a stale start were each
+measured live, two hours apart, never together.
+
+**Closes when:** a listing that does not match what the pair's last write left is
+asked for again however long ago that was, as R-2964 waits on, or the version tag is read live and told
+to show the moment. A shorter answer for every refused proof was tried and holds 44
+of 2,500 right reads with a withheld track. Ledger only: a playlist served stale
+that long after a write was not seen.

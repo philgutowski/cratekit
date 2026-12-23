@@ -153,7 +153,7 @@ NOT_TAKEN_SAID: Mapping[str, str] = MappingProxyType(
         Excluded.PLACEHOLDER: "it is the favourites placeholder, not a playlist of tracks",
         Excluded.IN_FLIGHT: "an open intake job already holds it",
         Excluded.EMPTY: "it lists no tracks",
-        Excluded.UNREADABLE: "it could not be listed",
+        Excluded.UNREADABLE: "it could not be read",
     }
 )
 
@@ -538,7 +538,9 @@ def plan(
         try:
             # ROW BY ROW (R-1289). A track with no title or artist is set aside;
             # a row with no provider id still refuses the listing.
-            listing = intake_cli.list_playlist_readable(found, playlist.playlist_id)
+            listing = intake_cli.list_playlist_readable(
+                found, playlist.playlist_id, again="run the sync again"
+            )
         except CratekitError as exc:
             if exc.cause.reason not in PER_PLAYLIST_REASONS:
                 raise
@@ -673,10 +675,22 @@ def _all_taken(
         )
         if step:
             steps.append(step)
+    # AN UNREADABLE ONE MAY BE READ LATER, so it is worth naming again (R-2939).
+    later = [
+        typed for identity, typed in (sweep.named or {}).items()
+        if refused.get(identity) is Excluded.UNREADABLE
+    ]
+    if later:
+        steps.append(
+            "once each can be read, run this --only again for "
+            + ", ".join(repr(one) for one in later)
+        )
     rest = [typed for identity, typed in (sweep.named or {}).items() if identity not in refused]
     steps.append(
         "or run this --only again for the rest alone: " + ", ".join(repr(one) for one in rest)
         if rest
+        else "nothing else --only named is one this pass would take"
+        if later
         else "no playlist --only named is one this pass would take, so there is nothing "
         "to run again with these"
     )

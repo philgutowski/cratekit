@@ -364,7 +364,11 @@ def _plan_playlists(spec: sources.SourceSpec, ctx) -> _Plan:
                 "code": "sync-playlists-unreadable",
                 "message": (
                     f"{len(sweep.unreadable)} account playlist(s) could not be "
-                    f"listed and were not queued; the next sync offers them again"
+                    f"read and were not queued; the next sync offers them again: "
+                    + "; ".join(
+                        f"{sweep.names().get(identity) or identity}: {why}"
+                        for identity, why in sweep.unreadable.items()
+                    )
                 ),
             }
         )

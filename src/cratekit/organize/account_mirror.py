@@ -622,6 +622,8 @@ class Reading:
     unfrozen: str = ""
     #: Every edited playlist's listing read for the edit rule, by remote id.
     listings: dict[str, Any] = field(default_factory=dict)
+    #: Each recorded playlist whose edits could not be read this run (R-2939).
+    failed: set[str] = field(default_factory=set)
     #: The edit rule's answer.
     decided: Any = None
     #: Each edited playlist's place, by account title.
@@ -711,10 +713,12 @@ def _read_edits(cfg: config.Config, reading: Reading, links: dict[str, tuple[str
     """Read every edited playlist three ways and decide what a person changed on the account.
 
     A taxonomy that cannot be read reads no edit and says so. A playlist whose
-    listing cannot be read is read as its snapshot and short, carrying no edit.
+    listing cannot be read is read as its snapshot and short, carrying no edit, and
+    a removal whose track may be on it waits (R-2939).
     """
     from cratekit.core import active_taxonomy
     from cratekit.modules.outbound import mirror_edits as edits
+    from cratekit.modules.outbound.service import ABSENT
     from cratekit.organize import mirror_downloads
     from cratekit.organize import mirror_edits as carry
 
@@ -784,12 +788,21 @@ def _read_edits(cfg: config.Config, reading: Reading, links: dict[str, tuple[str
             if mine is None:
                 read.append(edits.Mirrored(place=place, rekordbox=frozenset(wanted), placed=ours))
                 continue
+            silent = ""
             try:
                 listing = reading.account.playlist_listing(mine.remote_id)
-            except CratekitError:
+            except CratekitError as exc:
                 listing = None
+                # ONE THE PROVIDER SAYS IT DOES NOT HAVE is gone on every run, and no
+                # track was put on it, so nothing waits for it.
+                if exc.cause.detail.get("problem") != ABSENT:
+                    silent = edits.NOT_READ
+                    reading.failed.add(mine.remote_id)
             else:
                 reading.listings[mine.remote_id] = listing
+                if listing.stale:
+                    # R-2939. NO EDIT IS READ OFF A STALE LISTING, as off a failed one.
+                    listing, silent = None, edits.SERVED_STALE
             read.append(edits.Mirrored(
                 place=place,
                 account=(mine.agreed or frozenset()) if listing is None else frozenset(listing.names),
@@ -799,6 +812,7 @@ def _read_edits(cfg: config.Config, reading: Reading, links: dict[str, tuple[str
                 account_added={} if listing is None else dict(listing.added),
                 rekordbox_added=added,
                 placed=ours,
+                silent=silent,
             ))
     # AND WHERE EACH QUEUED TRACK'S LANDING FILED ITS ROW BY ITS TAGS (U227), read
     # as the landing's filing so the edit it was queued for is carried.
@@ -935,6 +949,7 @@ def add_steps(
             planned = mirror.plan(
                 folder, account, recorded=recorded.get(folder.name), root=reading.root,
                 matcher=matcher, holds=holds_for(reading, folder), listings=reading.listings,
+                unread=reading.failed,
                 tie=tied.ties.get(folder.name),
                 held=frozenset(
                     one.folder_id for name, one in recorded.items() if name != folder.name and one.folder_id

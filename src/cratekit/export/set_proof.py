@@ -197,7 +197,9 @@ class Proofs:
         # THE MUSIC FOLDER FIRST, so an unmounted library asks the account nothing.
         _mounted(self._cfg)
         found = self._once("catalogue", lambda: catalogue.resolve(self._cfg))
-        listing = intake_cli.list_playlist_readable(found, recorded.remote_id)
+        listing = intake_cli.list_playlist_readable(
+            found, recorded.remote_id, again="run crate organize again"
+        )
         if not listing.order:
             said = f"{lead}, and its playlist lists no track, so nothing says it was downloaded"
             return Proof(name, WAITING, f"{said}; {_way_on(name)}")

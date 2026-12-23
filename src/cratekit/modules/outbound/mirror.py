@@ -40,7 +40,7 @@ Layer: modules.
 from __future__ import annotations
 
 import time
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -723,6 +723,15 @@ def _reused(
     )
 
 
+def served_stale(listing: PlaylistListing) -> str:
+    """Why a mirrored playlist whose listing is from before a recent change is left (R-2939)."""
+    return (
+        f"served stale: it declares {listing.declared} track(s) and served {listing.listed}, and "
+        f"a read from further on does not agree with them, so they are from before a recent "
+        f"change and it is left as it is; wait a few minutes, then run crate organize again"
+    )
+
+
 def departed(folder: Folder, recorded: ledger.MirrorFolder | None) -> tuple[tuple[str, Any], ...]:
     """Each recorded playlist whose batch left a retiring folder, ``(title, record)`` (U150)."""
     if recorded is None or not folder.retire:
@@ -767,6 +776,9 @@ def left_behind(
             return ""
         why = f"it could not be read, so whether it holds an edit is not known ({exc.cause.message})"
     else:
+        if listing.stale:
+            # R-2939. The tracks put on since are not in it, so it proves no edit absent.
+            return f"{name} ({entry.remote_id}): {served_stale(listing)}"
         why = untaken(entry, listing)
     if not why:
         return ""
@@ -787,6 +799,7 @@ def plan(
     matcher: Matcher,
     holds: Mapping[str, Hold] | None = None,
     listings: Mapping[str, PlaylistListing] | None = None,
+    unread: Collection[str] = (),
     tie: Any = None,
     held: frozenset[str] = frozenset(),
 ) -> FolderPlan:
@@ -795,7 +808,8 @@ def plan(
     ``root`` is the account's root folders, identifier to name, read once for
     every folder; two of the name raise :func:`ambiguous`. ``holds`` is each
     playlist's hold by title (U201), ``listings`` each recorded playlist's
-    listing already read, by remote identifier. ``recorded`` is keyed by
+    listing already read, by remote identifier, and ``unread`` those whose edits
+    could not be read, never written this run (R-2939). ``recorded`` is keyed by
     rekordbox's names (U1160), and a name the account still carries is renamed;
     ``tie`` is what the apply records first; ``held`` every root folder another
     record holds, which is never adopted by its name.
@@ -850,6 +864,22 @@ def plan(
                     "it may have been deleted on the account; nothing is made in its place"
                 )
                 steps.append(PlaylistPlan(source.name, UNREADABLE, mine.remote_id, why=why))
+                continue
+            if mine.remote_id in unread:
+                # R-2939. ITS EDITS WERE NOT READ THIS RUN, so a track put on it
+                # would be taken off again as one rekordbox does not hold.
+                why = (
+                    "it could not be read when the account's edits were, so it is left as "
+                    "it is and the next run reads it"
+                )
+                steps.append(PlaylistPlan(source.name, UNREADABLE, mine.remote_id, why=why))
+                continue
+            if listing.stale:
+                # R-2939. Written from it, a track already there is added again
+                # and one put on since is never seen.
+                steps.append(
+                    PlaylistPlan(source.name, UNREADABLE, mine.remote_id, why=served_stale(listing))
+                )
                 continue
             hold = holds.get(source.name, Hold())
             steps.append(_reused(source, mine, listing, placed, hold, matcher))

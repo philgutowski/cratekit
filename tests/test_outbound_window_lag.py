@@ -322,7 +322,8 @@ def _unpaged(playlist: Capped, **kwargs) -> list[str]:
 def test_the_unpaged_read_walks_past_a_capped_first_page_one_track_back():
     playlist = Capped(_long(250))
     assert _unpaged(playlist) == _long(250)
-    assert playlist.asked == [{}, {"offset": CAP - 1}, {"offset": 2 * CAP - 2}]
+    # R-2943: the second request proves the first answer still stands.
+    assert playlist.asked == [{}, {"offset": 1}, {"offset": CAP - 1}, {"offset": 2 * CAP - 2}]
 
 
 @pytest.mark.parametrize("count", [0, 1, CAP - 1, CAP])
@@ -346,26 +347,26 @@ def test_a_cap_of_one_track_is_read_once_rather_than_walked_forever():
 
 
 @pytest.mark.parametrize(
-    ("playlist", "read"),
+    ("playlist", "read", "asks"),
     [
-        pytest.param(lambda: Shifted(_long(250)), CAP, id="a-page-not-starting-where-the-last-ended"),
-        pytest.param(lambda: StaleTag(_long(250)), CAP, id="a-page-carrying-another-version-tag"),
-        pytest.param(lambda: Growing(_long(250)), CAP, id="a-page-longer-than-the-first"),
-        pytest.param(lambda: Ends(_long(250)), CAP, id="an-empty-later-page"),
+        pytest.param(lambda: Shifted(_long(250)), CAP, 2, id="a-page-not-starting-where-the-last-ended"),
+        pytest.param(lambda: StaleTag(_long(250)), CAP, 2, id="a-page-carrying-another-version-tag"),
+        pytest.param(lambda: Growing(_long(250)), CAP, 3, id="a-page-longer-than-the-first"),
+        pytest.param(lambda: Ends(_long(250)), CAP, 2, id="an-empty-later-page"),
         # A count declaring more than the provider serves stops at the first short page.
-        pytest.param(lambda: Capped(_long(150), declared=400), 150, id="a-short-later-page"),
+        pytest.param(lambda: Capped(_long(150), declared=400), 150, 3, id="a-short-later-page"),
     ],
 )
-def test_the_walk_ends_at_the_page_that_cannot_follow_the_last(playlist, read):
+def test_the_walk_ends_at_the_page_that_cannot_follow_the_last(playlist, read, asks):
     walked = playlist()
     assert _unpaged(walked) == _long(read)
-    assert len(walked.asked) == 2
+    assert len(walked.asked) == asks
 
 
 def test_the_walk_stops_once_it_holds_the_declared_count():
     playlist = Capped(_long(400), declared=150)
     assert len(listing.playlist_tracks_unpaged(playlist)) == 2 * CAP - 1
-    assert len(playlist.asked) == 2
+    assert len(playlist.asked) == 3
 
 
 def test_each_later_page_goes_through_the_retry_ladder():
