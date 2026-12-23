@@ -946,7 +946,8 @@ more (R-2669): each run of exactly `sync mark --job JOB_ID` or `sync twins
 --job JOB_ID` still waiting with no answer that the pass did not plan is run
 again in place, and the verb, planning nothing now, withdraws its offer, so
 the entry reads `withdrawn` under that run and the approval window lists it
-no longer; one that still plans something shows its gate afresh. Either verb
+no longer; one that still plans something shows its gate afresh, and a
+`sync twins --job` that now refuses withdraws its offer too (U1206). Either verb
 run again under a run that showed its gate does the same by hand, and a run
 already answered is never rewritten. Their progress lines are said under
 the `pair` step. Without `--pairs` the pass only names the commands.
@@ -3002,6 +3003,18 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   you answered rejected is left off the twin and named under its missing
   tracks; a track still missing refuses, naming it and the commands that
   land it, then `sync twins --job` again.
+- `sync twins` finds a track's row by the mirror's link, the ISRC in
+  rekordbox, or a landing's record, and else by the music files, as the job's
+  own check reads them (U1206): a landing leaves a row's ISRC empty in
+  rekordbox and only its file carries it. A track two rows carry is named and
+  neither is chosen. With `--job`, a track the account has retitled since is
+  still found by the words the job read, unless the account now names another
+  version or another ISRC. A track the job reads as owned that no row
+  is found for (its row removed from rekordbox, say) refuses, naming it, and
+  plans nothing. A twin that would hold no track is left, named with its
+  first missing tracks and why, and never reaches the gate. Looking in the files needs the library
+  volume mounted, and refuses without it; a plan rekordbox answers whole
+  opens no file.
 - **A twin lands in the rekordbox folder its Tidal folder names (U1133).** A
   Tidal playlist directly in a Tidal root folder named as one rekordbox top
   level folder, matched as `library.keep_folders` are (case and inner spaces

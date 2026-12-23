@@ -27,6 +27,10 @@ class PendingMark:
     kind: str
 
 
+#: The reason :func:`blocked` refuses with, for a caller that settles its run first (U1206).
+BLOCKED = "sync-marks-blocked"
+
+
 def blocked(origin: Sequence[str], message: str, /, *steps: str, **detail: Any) -> CratekitError:
     """The refusal a verb over the account's marks ends on, with the verb's own origin."""
     return refuse(
