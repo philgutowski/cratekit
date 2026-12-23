@@ -2407,3 +2407,5 @@ order. No track is lost.
 **Closes when:** an order owed beside an add whose request failed is recorded as begun with
 no move sent, as one beside an add not known is, driven through `sync pair`. An issue: the
 order a person made in rekordbox is undone.
+
+**Closed 2026-12-23, #1828.** The order owed is recorded as begun with no move sent and nothing else is kept, so the next new sync that is served the playlist as it stands leaves rekordbox's order as it is and sends it (`pair_write._write_account`, `docs/restart/r3011.md`). `tests/test_sync_pair_failed_add_request.py` drives it. An old list served then still loses it, and is filed apart.

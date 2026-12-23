@@ -3416,8 +3416,9 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   request of a write fails after an earlier one landed, a removal or part of a long
   add, the run stops the same way, saying that request's failure, and the pair keeps
   what landed (R-2996). Where its first add request fails with nothing known to have
-  landed, nothing is said to have, and an order you made in rekordbox is still sent by
-  the next sync, whether or not that add landed (R-3011). Continuing that run,
+  landed, nothing is said to have, and an order you made in rekordbox with it is kept: once
+  Tidal serves the playlist as it stands, the next sync sends that order, whether or not
+  the add landed (R-3011). Continuing that run,
   or one the call ceiling stopped among its order's moves, holds the list Tidal
   serves to what the stopped write left there, or a later sync if one finished the
   pair, for six hours after it (R-2995): one from before that write is asked about once more, and the

@@ -1,5 +1,5 @@
 ---
-title: A new sync pair planned from the list as it was before an add that landed and raised records the pair without that track and loses the order owed
+title: A sync pair, new or continued, planned from the list as it was before an add that landed and raised records the pair without that track and loses the order owed
 found: a fuzz of the stopped write at the build of R-3011, #1828, 2026-12-23.
 issue: yes
 ---
