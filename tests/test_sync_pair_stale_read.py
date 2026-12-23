@@ -518,6 +518,23 @@ def test_a_change_past_the_first_page_is_asked_about_though_the_first_track_diff
     assert world.held(rekordbox) == ["6", "2", "3", "4", "7"]
 
 
+def test_a_far_change_after_a_stopped_order_is_asked_about_though_the_first_differs_too(
+    world, monkeypatch
+):
+    monkeypatch.setitem(listing.PAGE_SIZES, "playlist_tracks", 2)
+    rekordbox, account_id = _pair(world, "Opener", "1", "2", "3", "4", "5")
+    old = list(world.account.playlists[account_id])
+    world.rekordbox_remove(rekordbox, "1", "5")
+    world.rekordbox_add(rekordbox, "6", "7")
+    _reordered(world, rekordbox, "6", "2", "3", "4", "7")
+    _stopping(world, monkeypatch, account_id, 1)
+    failed(sync())
+    assert world.account.playlists[account_id] == ["t6", "t2", "t3", "t4", "t7"]
+    _served_from_before(world, monkeypatch, {account_id: old})
+    assert _codes(exited(sync())) == {pair_cli.LEFT_OUT}
+    assert world.held(rekordbox) == ["6", "2", "3", "4", "7"]
+
+
 # ── what the record says the last write left ────────────────────────────────
 
 NOW = datetime(2026, 1, 2, tzinfo=UTC)
@@ -557,6 +574,7 @@ def test_a_stopped_write_is_as_old_as_its_last_move_not_the_sync_before_it(
         assert left.doubt(["a", "c", "d"]) is None and left.doubt(["d", "a", "c"]) is None
         assert left.doubt(["a", "b", "c"]) == 1
         assert left.doubt(["d", "c", "a"]) == 0
+        assert left.doubt(["x", "c", "y"]) == 2 and left.doubt(["x", "c", "d"]) == 0
 
 
 def test_a_listing_is_doubted_from_where_it_first_differs(monkeypatch):

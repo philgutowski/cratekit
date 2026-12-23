@@ -9,14 +9,16 @@ listing is what that sync left but for its first track. What still
 passes: where more than the first track differs, `listing.start_is_stale` asks one
 read from offset 1 or later, and one as old as the read from the start agrees with
 it. Where a track that sync left is withheld since, the old list is one short, so it
-is not that sync's list but for its first track. An opening track the account lists
-twice is not looked for further on either. And past `LATELY` nothing is asked or held; the longest old read measured was
+is not that sync's list but for its first track. A track the account lists twice is
+recorded once, so an opening track listed again further on is not looked for there,
+and a repeat before a change past the first page is taken for the change. And past `LATELY` nothing is asked or held; the longest old read measured was
 two hours. No version tag is compared, since A297 (#1748) has not read one.
 
-**Measured cost.** The withheld one was driven at the review on the stand in: the old
-first track came back into rekordbox beside the new one, and the next sync put it
-back on the account. The others were not driven; the next sync would undo the last
-one on the rekordbox side, as R-2964's own sequence did. The gate shows each change.
+**Measured cost.** Driven at the review on the stand in: with a track withheld since,
+the old first track came back into rekordbox beside the new one, and the next sync
+put it back on the account. With the opening track, or a track before the change,
+listed twice, the next sync undid the last one on the rekordbox side and the account
+kept it. The other two were not driven and would do the same. The gate shows each change.
 None was seen live.
 
 **What the hold costs instead.** Driven: a person's own swap of the first track

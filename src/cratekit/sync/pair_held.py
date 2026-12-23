@@ -88,7 +88,7 @@ class Left:
     write: Any = None
 
     def doubt(self, ids: Sequence[str]) -> int | None:
-        """Where a listing of ``ids`` first is not the playlist as that write left it, else None."""
+        """Where past its first track a listing of ``ids`` is not the playlist as that write left it, 0 for that track alone, else None."""
         if self.write is None:
             # A track listed twice is recorded once.
             same = tuple(dict.fromkeys(ids)) == self.account
@@ -97,7 +97,7 @@ class Left:
         if set(ids) == there and pair_stopped.reached(self.write.start, self.write.target, ids):
             # Its moves may still be landing, which the plan judges by itself (U231).
             return None
-        return next((at for at, one in enumerate(ids) if one not in there), 0)
+        return next((at for at, one in enumerate(ids) if at and one not in there), 0)
 
     def opening_alone(self, ids: Sequence[str]) -> bool:
         """Whether a listing of ``ids`` is the playlist as that write left it but for its first track (R-2964)."""

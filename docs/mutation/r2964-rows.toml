@@ -96,3 +96,12 @@ surface = "user"
 tests = ["tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair_let_go.py", "tests/test_sync_pair_resume.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_discover.py"]
 old = '''if at and one != other)'''
 new = '''if one != other)'''
+
+[[rows]]
+id = "D2_first_track_asked_about_after_a_stop"
+description = "Left.doubt: after a stopped write a differing first track hides a later one from the read asked"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair_let_go.py", "tests/test_sync_pair_resume.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_discover.py"]
+old = '''if at and one not in there)'''
+new = '''if one not in there)'''

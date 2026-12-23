@@ -833,7 +833,8 @@ def start_is_stale(
     one from the start, and offset 1 is taken to be the same. A right listing is
     answered its own rows from there on, and anything else is of another moment.
 
-    ``differs`` is where the listing first is not what the caller expected. Past the
+    ``differs`` is where, past the first track, the listing is not what the caller
+    expected, 0 when only that track is not (R-2964). Past the
     page from offset 1, that is where the page is asked from instead, since an
     addition goes to the end of a long playlist and the page would not reach it.
 
