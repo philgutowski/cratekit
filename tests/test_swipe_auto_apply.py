@@ -771,15 +771,20 @@ def test_a_dislike_that_removed_no_file_leaves_a_folder_that_moved_the_defect(
     _said_as_the_defect(_judged(before), cfg, _file(cfg, "2").parent)
 
 
+@pytest.mark.parametrize("beside", ["another process", "another dislike"])
 def test_a_dislike_applied_before_the_rehearsal_vouches_for_nothing_in_it(
-        tree, db, switched, tmp_path, offline):
+        tree, db, switched, tmp_path, offline, beside):
     """Its record names the path, and the same name landed again is another file."""
     cfg = switched
     sending = _phone(tree, db, cfg)
     sending(("1", "dislike"))
     _file(cfg, "1").write_bytes(b"landed again")
     before = _watched(cfg)
-    _commit(cfg)
+    if beside == "another dislike":
+        sending(("4", "dislike"))
+        assert not _file(cfg, "4").exists(), _last(cfg)
+    else:
+        _commit(cfg)
     _file(cfg, "1").unlink()
     _said_as_the_defect(_judged(before), cfg, _file(cfg, "1").parent)
 
@@ -915,6 +920,33 @@ def test_a_folder_that_cannot_be_read_stops_no_rehearsal_and_vouches_for_nothing
         _said_as_the_defect(_judged(before), cfg, shut.parent)
     finally:
         shut.chmod(0o755)
+
+
+def test_a_folder_that_cannot_be_read_hides_none_listed_after_it(
+        tree, db, switched, tmp_path, offline):
+    """Eight beside the one the file left, so whatever order the disk lists them in, one comes first."""
+    from cratekit.intake import rehearsal
+
+    cfg = switched
+    sending = _phone(tree, db, cfg)
+    music = _file(cfg, "1").parent
+    shut, held = [music / f"shut {one}" for one in range(8)], music / "Made Up"
+    for one in (*shut, held):
+        one.mkdir()
+    _file(cfg, "1").rename(held / "track 1.flac")
+    with closing(sqlite3.connect(cfg.library.db_path)) as conn:
+        conn.execute("UPDATE djmdContent SET FolderPath = ? WHERE ID = '1'", (str(held / "track 1.flac"),))
+        conn.commit()
+    try:
+        for one in shut:
+            one.chmod(0)
+        before = rehearsal.witness(cfg, (music,))
+        sending(("1", "dislike"), folder="Music/Made Up")
+        assert not (held / "track 1.flac").exists(), _last(cfg)
+        _said_as_moved(_judged(before), cfg, music)
+    finally:
+        for one in shut:
+            one.chmod(0o755)
 
 
 @pytest.mark.parametrize("watched", ["all", "the folder above"])

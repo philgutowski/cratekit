@@ -312,8 +312,8 @@ new = '''
 '''
 
 [[rows]]
-id = "W2_unreadable_raises"
-description = "_within: a folder nobody watches that cannot be read refuses the rehearsal"
+id = "W2_unreadable_hides"
+description = "_within: a folder nobody watches that cannot be read hides those listed after it"
 file = "src/cratekit/intake/rehearsal.py"
 surface = "user"
 tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
@@ -324,6 +324,27 @@ old = '''
 new = '''
                 if True:
                     found[one] = _listed(Path(one))
+'''
+
+[[rows]]
+id = "W3_unreadable_raises"
+description = "_within: a folder nobody watches that cannot be read refuses the rehearsal"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+    with suppress(OSError):
+        for one in [one.path for one in os.scandir(folder) if one.is_dir(follow_symlinks=False)]:
+            found[one] = listed.get(one)
+            if one not in listed:
+                with suppress(OSError):
+'''
+new = '''
+    if True:
+        for one in [one.path for one in os.scandir(folder) if one.is_dir(follow_symlinks=False)]:
+            found[one] = listed.get(one)
+            if one not in listed:
+                if True:
 '''
 
 [[rows]]
