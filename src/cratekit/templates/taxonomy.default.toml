@@ -1310,7 +1310,8 @@ kind = "kids"
 # skipped. Delete a
 # table and that source's words are filed by the aliases too, as before R-799,
 # until `crate taxonomy upgrade` adds the shipped table back: it adds any table
-# this template declares and a copy lacks, and never changes one a copy holds.
+# this template declares and a copy lacks, and never changes a row a copy holds.
+# Inside a table a copy holds it adds only the rows shipped after that table.
 #
 # MEASURED on 2026-10-01: the general catalogue's 27 top level words. The 11
 # below have a folder. Electro and Dance are too coarse for a dance track and
@@ -1358,8 +1359,8 @@ words = [
 #
 # THE LAST SIX CAME LATER (U1208), R&B, soul, jazz and drum and bass styles
 # whose folder was already here. `crate taxonomy upgrade` adds each to a copy
-# that holds this table, unless the copy already files the word some way of its
-# own, or lacks the folder: there the word stays unmapped until it has one.
+# that holds this table, unless a row, an alias or a tagging rule of the copy
+# already answers for the word, or it lacks the folder: there the word stays unmapped until it has one.
 # Tribal House, Broken Beat, Dub and Alt-Pop have no row on purpose: which
 # folder each belongs in is the author's to say.
 #

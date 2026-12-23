@@ -797,9 +797,11 @@ def test_a_discogs_table_the_copy_declares_is_never_touched():
 
 
 def test_an_empty_discogs_table_the_copy_declares_is_its_choice():
-    copy = without_discogs(_shipped()) + "\n[vocabulary.discogs]\nwords = []\n"
-    found = _plan(copy)
-    assert found.vocabularies == () and not found.writes
+    for empty in ("words = []", "words = [\n]"):
+        copy = without_discogs(_shipped()) + f"\n[vocabulary.discogs]\n{empty}\n"
+        found = _plan(copy)
+        assert found.vocabularies == () and not found.writes
+        assert found.held == () and not found.behind, "nor is it offered the later rows (U1208)"
 
 
 def before_r799() -> str:
@@ -984,7 +986,27 @@ def test_a_table_in_a_shape_the_verb_does_not_edit_is_held_with_the_rows_to_writ
     by_hand = _swap(copy, "[vocabulary.discogs]\nwords = [", OPENING + "".join(map(_row, LATER)))
     assert not _plan(by_hand).behind
     assert "what [vocabulary.discogs] gained since is held" in upgrade.remedy(found)
+    assert "it lacks what [vocabulary.discogs] gained since" in upgrade.gap(found)
+    (said,) = upgrade_cli._held(found)
+    assert said["message"].startswith("what [vocabulary.discogs] gained since from the shipped")
     assert "[vocabulary.discogs] is written in a shape" in upgrade.remedy(found)
+
+
+def test_rows_never_land_in_the_next_sources_table():
+    """The Discogs table on one line above Deezer's, whose rows do open on a line of their own."""
+    deezer = "[vocabulary.deezer]\nwords = [\n"
+    one_line = '[vocabulary.discogs]\nwords = [{ word = "Boogie", tag = "Nu Disco / Indie Dance" }]\n\n'
+    copy = _swap(without_discogs(_shipped()), deezer, one_line + deezer)
+    found = _plan(copy)
+    assert [held.kind for held in found.held] == [upgrade.VOCABULARY_ROW]
+    assert not found.writes
+
+
+def test_a_mistyped_rule_of_the_copys_own_for_a_later_word_does_not_stop_the_upgrade():
+    copy = before_u1208(_shipped())
+    copy += '\n[[suggest]]\nequals = ["neo soul"]\ndecline = "skip"\n'
+    found = _plan(copy)
+    assert [word for _, word in found.rows] == [word for word in LATER if word != "Neo Soul"]
 
 
 def test_the_verb_asks_then_adds_the_later_rows(configured):

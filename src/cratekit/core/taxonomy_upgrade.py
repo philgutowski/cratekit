@@ -9,7 +9,7 @@ table (U244) the copy lacks, and the Peak band's ``[energy.peak]`` table
 ``schema_version`` is raised. Nothing the copy declares is changed, since a
 person's edit and a stale entry cannot be told apart. The one addition inside
 a table the copy holds is a row of :data:`LATER_ROWS` (U1208), and only for a
-word the copy files nowhere.
+word no row, alias or tagging rule of the copy answers.
 
 An addition the copy cannot take is held with the hand edit that would let it
 in: when the copy would not load, when anything else would move, or, for a
@@ -571,7 +571,12 @@ def _later_rows(
     for row in (shipped.vocabulary(source) or {}).values():
         if row.word not in later:
             continue
-        unanswered = routing.suggest_tag(copy, row.word, source=source).off_taxonomy
+        try:
+            unanswered = routing.suggest_tag(copy, row.word, source=source).off_taxonomy
+        except ValueError:
+            # A rule of the copy's own names this word and is mistyped: still the
+            # person's answer, and never the shipped template's fault.
+            unanswered = False
         same_folder = copy.named_folder(row.tag) == (row.bucket, row.sub)
         (take if unanswered and same_folder else leave).append(row)
     return take, leave
@@ -619,7 +624,8 @@ def _rows_added(
             id=source,
             reasons=(
                 f"the copy's [{VOCABULARY}.{source}] is written in a shape this verb does not "
-                f"edit; add {' '.join(_row_line(row).strip() for row in rows)} to its words by hand",
+                f"edit; write these rows into it by hand, each in the shape the table's own "
+                f"rows have: {' '.join(_row_line(row).strip() for row in rows)}",
             ),
         )
     )
