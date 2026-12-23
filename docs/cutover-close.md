@@ -4,7 +4,8 @@ What closing U29 (#29) still takes, one line per Feature Inventory row the
 records still owe, sorted by what closes it: Phillip's word, a run on a
 throwaway at an ordinary sitting, or something only Phillip or new hardware
 can supply. U1190 wrote it as a reading, not a build: no row ran, no
-disposition changed, and nothing was posted on #29 or A5 (#178). Whatever it
+disposition changed, and nothing was posted on #29 or A5 (#178). Sitting 136
+then proved four of its rows, and they are taken out of the lists below. Whatever it
 proposes is proven only by the sittings and Phillip's answers that follow.
 
 **Read on** `e7d68eb723002acb7e96de4809cd81655fb0dce2` (`main`, 2026-12-22),
@@ -26,6 +27,8 @@ from these records, each cited below by the short name in brackets:
 - [parity] `tests/test_cutover_parity.py`: `dispositions()` from
   `registry.FEATURES`, `OWED` (`core`, `module`, `reshaped`) and
   `covering_verbs()`.
+- [s136] `docs/cutover.md`, sitting 136, 2026-12-22: rows 4 and 17 run live on
+  throwaways, and rows 18 and 30 recorded late, each from its own run record.
 - [CUT] `CUT.md`, the cut and deferred workflows.
 - [A5] A5 (#178), whose one open line is line 9.
 
@@ -36,13 +39,13 @@ from these records, each cited below by the short name in brackets:
 | Feature Inventory | 37 | [parity], `test_the_inventory_is_complete_and_contiguous` |
 | Owed by disposition (`core`, `module`, `reshaped`) | 34 | [parity], `dispositions()` |
 | Owed rows with a landed verb | 34 of 34 | [parity], `backlog()` is empty |
-| Proven live | 24 | [s134], [#29] |
-| In part | 7: rows 12, 18, 22, 23, 30, 33, 36 | [s134], [#29] |
-| Never run live | 3: rows 4, 7, 17 | [s134], [#29] |
+| Proven live | 28 | [s134], [#29], and rows 4, 17, 18 and 30 by [s136] |
+| In part | 5: rows 12, 22, 23, 33, 36 | [s134], [#29], [s136] |
+| Never run live | 1: row 7 | [s134], [#29], [s136] |
 | Cut or deferred | 3: rows 16, 19, 32 | [s134]; [parity] reads 16 and 19 `cut`, 32 `defer` |
 
 So the cutover is mechanically possible, every owed row having a landed verb
-[parity], and what is left is live proof or Phillip's word on the 10 rows
+[parity], and what is left is live proof or Phillip's word on the 6 rows
 below.
 
 ## Every row still owed
@@ -53,14 +56,10 @@ row closes when every part of it has.
 
 | Row | Workflow | Covering verbs [parity] | Still unproven | Group |
 |---|---|---|---|---|
-| 4 | single file ingest | `intake file` | never run live [s134], [#29] | throwaway |
 | 7 | fallback lossy acquisition | `acquire fallback`, `acquire fallback-fetch`, `acquire audit`, `acquire download` | never run live, off by Phillip's lossless policy [s101] | Phillip's word |
 | 12 | guarded database writes, per surface | `rebuild`, `restore run`, `restore bare-metal`, `tree revert`, `session release`, and others | in part: `rebuild`, `tree revert`, `session release`, `restore run` and the bare metal restore not live; `restore prune` live at sitting 126 [s126], [#29/126]; the rest owed [#29] | split: `tree revert` and `session release` Phillip's word, `rebuild` a throwaway, the bare metal restore hardware, `restore run` not sorted by the records |
-| 17 | filename and path repair | `repair paths` | never run live [s134], [#29] | throwaway |
-| 18 | genre correction for a tag already too coarse | `tag retag` | in part: it ran live and correctly wrote nothing [s101]; a retag that writes is owed [#29] | throwaway |
 | 22 | label import and label harvest | `label harvest`, `label import`, `label approved` | in part: `label harvest` in no live row [s101], [#29] | throwaway |
 | 23 | label to streaming playlist folders | `label heard`, `label mark`, `label playlists`, `label prune` | in part: waits only on `label heard`, the created playlist prune having run live at sitting 121 [s134] | Phillip or hardware |
-| 30 | set recording mastering | `master` | in part: one job on a 60 second click track at sitting 104; a real set recording owed [s104] | Phillip or hardware |
 | 33 | operator skill layer | `skills install` | in part: 12 installed into a scratch folder at sitting 104; the install into the home skills directory owed [s104] | Phillip's word |
 | 36 | playlist export to a streaming service | `export archive`, `export playlist`, `export prune`, `export set` | in part: `export archive` could not fire after a native landing, R-995 [s101], [#29]; since U1202 the library's own holding proves a set, so a run is owed | Phillip's word, or a run at a sitting |
 
@@ -104,43 +103,6 @@ throwaway or a disposable copy, as [#29/126] lists. Each run proves its row
 only if its plan finds work, so each line says how to give it work. Every step
 below is for an attended card to carry; none ran here.
 
-- **Row 4, `intake file`.**
-  1. Make a throwaway click track of 60 s, as sitting 134's six were, at a
-     rate rekordbox exports as [#29/126] puts it (the records name no rate,
-     so the card names one), and put it inside the library, since a native
-     `intake file` plans the file where it sits and it must be inside the
-     library (`docs/GUIDE.md`).
-  2. `crate intake file LIBRARY/THROWAWAY.aiff`, read its plan (one
-     collection row and one INBOX playlist). `intake file` is not among the
-     verbs CLAUDE.md lets take an adds only plan straight to its gate, and it
-     has never applied live, so rehearse it first on a disposable copy with
-     library state redirected (`docs/METHOD-local.md`), both backups under
-     five days, and answer `intake.file.native` as the session when the
-     digests match.
-  3. Read the row back, then remove the throwaway from the collection and
-     its file by hand, a database copy reading none left, as sitting 134 did
-     for its throwaways.
-- **Row 17, `repair paths`.** Its plan finds work only for a file over
-  `naming.path_budget_bytes` (250) or repeating its title, and it never
-  renames a file the collection references (`docs/GUIDE.md`).
-  1. Make a scratch folder inside the library, outside the collection, and
-     put a throwaway click track in it under a name over the path budget.
-  2. `crate repair paths --root SCRATCH_FOLDER`, read the proposal, accept
-     it with `crate review resolve`, then `crate repair paths --apply --root
-     SCRATCH_FOLDER` under its gate. Without `--root` the scan covers the
-     whole library root and `--apply` renames every accepted proposal
-     (`crate repair paths --help`), so the root is never left out.
-  3. Read the new name back and delete the throwaway.
-- **Row 18, a `tag retag` that writes.** It replaces a genre too coarse to be
-  final, never one set by hand, and asks the catalogue for the new one
-  (`docs/GUIDE.md`). The records do not say whether a throwaway gives it
-  work: a click track has no catalogue entry, so its plan may find nothing.
-  1. Copy two library files whose genre reads a word too coarse to be a genre
-     into a scratch folder outside the library.
-  2. `crate tag retag SCRATCH_FOLDER`, read the plan, and apply only if it
-     offers a genre for a copy.
-  3. Read the tag back on the copy, reject any review item the copies
-     raised, and delete the copies. If the plan finds nothing, the row stays in part and the sitting records why.
 - **Row 22, `label harvest`.** It offers the labels behind a playlist as
   review items, and `label registry adopt` adds each accepted one not already
   held (`docs/GUIDE.md`), so it finds work only on a playlist holding a label
@@ -178,8 +140,6 @@ below is for an attended card to carry; none ran here.
 - **Row 23, `label heard`.** It moves a dated playlist's tracks into the year
   playlist and removes the dated one (`docs/GUIDE.md`), so it needs a dated
   label playlist Phillip has heard [#29/126].
-- **Row 30, `master` on a real set recording.** Only Phillip's own set
-  recording proves it; the click track run proved the job [s104].
 
 ### The bare metal restore onto a spare drive
 
@@ -196,7 +156,8 @@ drive and on Phillip.
   author) and `label heard`; [s134] reads it waiting only on `label heard`,
   the prune having run live at sitting 121. The later reading is taken.
 - **Rows 30 and 33.** Sitting 101 listed both as never run live; [s104] moved
-  each to in part. The later reading is taken.
+  each to in part, and [s136] moved row 30 to proven live. The later reading
+  is taken.
 - **Row 12's `restore run`.** [s101] says `restore` was only rehearsed to
   scratch; [#29] owes it; [#29/126] places it in no group. Left unsorted
   above rather than guessed.
@@ -213,7 +174,7 @@ that he has lived a full cycle on Cratekit alone [#29], [s101]. #29's own
 body asks more: its Approach cuts over one workflow at a time, "each after
 its replacement runs correctly on the live library at least once", and its
 Verification is "every inventory row maps to a verb; a full sync cycle runs
-on Cratekit alone". Read by the body, the 10 rows above are owed as well, or
+on Cratekit alone". Read by the body, the 6 rows above are owed as well, or
 Phillip's word on each. Today A5 line 9 is open [A5], so DJ_tools is not
 retired on either reading.
 
