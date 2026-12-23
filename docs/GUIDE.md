@@ -1700,7 +1700,11 @@ crate match run /path/to/tracklist.txt
   playlists, `sync removed`, `sync twins`, `swipe unlist`, the inspiration
   playlists and the account mirror, its INBOX batches included, leave that
   playlist out, each naming the command to run again a few minutes later.
-  Tracks Tidal truly withholds are said as before. A track you moved off
+  Tracks Tidal truly withholds are said as before. The old list can also be as
+  long as the count, after a change that added as many as it took off: `label
+  prune` and `export prune` ask once more before they call a track already off,
+  and so does any verb taking tracks off a playlist when one of them is not on
+  it, refusing with nothing taken off that playlist or recorded for it. A track you moved off
   another genre playlist, or off All Favorites, waits for the next run too.
   `organize` leaves out the whole label whose playlist it was, its other years
   and dated playlist with it. A `LIBRARY` debris playlist is not removed while

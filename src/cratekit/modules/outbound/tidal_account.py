@@ -163,11 +163,25 @@ def _waited(seconds: float) -> str:
     return f"{seconds:g}"
 
 
-def _refused(message: str, step: str, scope: Scope, **detail: str) -> CratekitError:
+def _refused(message: str, step: str, scope: Scope, **detail: Any) -> CratekitError:
     """A write or a removal refused with nothing (more) sent, ``outbound-remove-refused``."""
     return refuse(
         "outbound-remove-refused", message, steps=(step,), scope=scope,
         origin=("outbound", "account"), detail=detail,
+    )
+
+
+def _read_stale(playlist_id: str, declared: Any, listed: int) -> CratekitError:
+    """A write refused because the playlist was served from before a change, nothing sent (R-2926)."""
+    return _refused(
+        f"the playlist {playlist_id} declares {declared} track(s) and served "
+        f"{listed}, and a read from further on does not agree with them, "
+        f"so what it served is from before a recent change and which "
+        f"position holds which track is not known; nothing was sent on that reading",
+        "wait a few minutes for the provider to serve the playlist as it stands, "
+        "then run it again",
+        Scope.SOURCE, playlist_id=str(playlist_id), problem=listing.READ_STALE,
+        declared=declared, listed=listed,
     )
 
 
@@ -803,15 +817,7 @@ class TidalAccount(Reads):
             f"read the playlist {playlist_id} past where its listing ended",
             lambda: listing.read_is_stale(playlist, members, pages),
         ):
-            raise _refused(
-                f"the playlist {playlist_id} declares {declared} track(s) and served "
-                f"{len(members)}, and a read from further on does not agree with them, "
-                f"so what it served is from before a recent change and which "
-                f"position holds which track is not known; nothing was sent on that reading",
-                "wait a few minutes for the provider to serve the playlist as it stands, "
-                "then run it again",
-                Scope.SOURCE, playlist_id=str(playlist_id), problem="read-stale",
-            )
+            raise _read_stale(playlist_id, declared, len(members))
         if not _count(declared) or declared > len(members) or not _count(videos) or videos != 0:
             raise _refused(
                 f"the playlist {playlist_id} declares {declared!r} track(s) and "
@@ -1099,6 +1105,10 @@ class TidalAccount(Reads):
         since a removal that landed and timed out, sent again, would take off
         whatever moved into those positions; read back by
         :meth:`_removal_read_back`, whose reading the next request is planned on.
+
+        A TRACK THE FIRST READING LACKS IS SAID TO BE OFF by that reading alone, and
+        one from before a change can be as long as the count, so it is asked again
+        from past its start before anything is sent (R-2979).
         """
         identifier = str(playlist_id)
         wanted = [str(one) for one in dict.fromkeys(remote_ids) if str(one)]
@@ -1112,6 +1122,11 @@ class TidalAccount(Reads):
             if wanted
             else (None, [], False)
         )
+        # THROUGH A COPY, so the removal is sent with the tag of the positions read.
+        if asked - set(before) and self._start_is_stale(identifier, copy.copy(playlist), before):
+            self._members.pop(identifier, None)
+            self._counted.pop(identifier, None)
+            raise _read_stale(identifier, playlist.num_tracks, len(before))
         while playlist is not None:
             at = sorted(i for i, one in enumerate(before) if one in asked)[:REMOVE_CHUNK]
             if not at:
