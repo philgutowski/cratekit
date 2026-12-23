@@ -2347,3 +2347,5 @@ The provider serving this state was never seen live.
 **Closes when:** each is asked where the claim is about to be used: the other playlists only once a row
 would be offered, the set only once it is proven, and the batch wherever a snapshot says what was agreed on it. It earns an issue because a
 collection row can go at a gate that says no other synced playlist holds it.
+
+**Closed 2026-12-23, #1824.** Each is asked as written above, every synced playlist where a row would be offered: 5,248 requests in place of 2,269 on a stand in of 717 playlists (`docs/restart/r3008.md`).
