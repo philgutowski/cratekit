@@ -124,15 +124,15 @@ def opening_alone(
 ) -> bool:
     """Whether ``doubt`` would take ``ids`` with one of ``members`` in place of its first track (R-2964).
 
-    A list it takes as it is, or takes without its first track, is not one: a new
-    track put at the front leaves every other a place later, which a read from the
-    second track tells from an old list.
+    A list it takes as it is is not one, nor is one a new track was put in front of:
+    that leaves every other a place later, which a read from the second track tells
+    from an old list.
     """
     rest = list(ids[1:])
-    if not ids or doubt(ids) is None or doubt(rest) is None:
+    if not ids or doubt(ids) is None:
         return False
-    # NEVER ONE LISTED FURTHER ON: a new first track beside the old one moved down
-    # is a person's change, which a read from the second track tells.
+    # NEVER ONE LISTED FURTHER ON: a new first track beside the old one moved down,
+    # or put in front of it, is a person's change, which a read from the second track tells.
     there = set(rest)
     return any(doubt([one, *rest]) is None for one in members if one not in there)
 
