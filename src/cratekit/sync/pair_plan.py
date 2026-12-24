@@ -540,7 +540,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             and stopped_write.sent_nothing
             and (
                 not finishing_still
-                or as_left(order_left).account_changed(account_keys)
+                or pair_merge.order_changed(account_keys, as_left(order_left).account)
             )
         )
         moved_nothing = stop_passed or (off_path and stopped_write.sent_nothing)
@@ -1115,7 +1115,7 @@ def _stands_as_synced(
     return (
         stopped is not None
         and stopped_write.sent_nothing
-        and not stopped.account_changed(account_keys)
+        and not pair_merge.order_changed(account_keys, stopped.account)
         and not pair_merge.order_changed(rekordbox_keys, stopped.rekordbox)
     )
 

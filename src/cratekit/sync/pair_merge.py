@@ -151,10 +151,6 @@ class Stopped:
         object.__setattr__(self, "account", distinct(self.account))
         object.__setattr__(self, "rekordbox", distinct(self.rekordbox))
 
-    def account_changed(self, now: Sequence[str]) -> bool:
-        """Whether the account, standing as ``now``, was reordered since."""
-        return self.unseen_moved or order_changed(now, self.account)
-
 
 @dataclass(frozen=True, slots=True)
 class Call:
@@ -363,7 +359,7 @@ def merge(
     leader = ACCOUNT
     if stopped is not None:
         # U225. CHANGED SINCE THE STOPPED WRITE, NOT SINCE THE BASE.
-        account_moved = stopped.account_changed(account.keys)
+        account_moved = stopped.unseen_moved or order_changed(account.keys, stopped.account)
         if order_changed(rekordbox.keys, stopped.rekordbox) and not account_moved:
             leader = REKORDBOX
         elif not account_moved and stopped.leader == REKORDBOX:

@@ -595,11 +595,18 @@ def test_of_two_tracks_not_read_only_the_one_moved_is_a_change_of_tidals(four):
     assert four.held == ["4", "2", "1", "3"], "4 reads again where it stood, so rekordbox's order leads"
 
 
-def test_a_track_moved_unread_and_then_moved_elsewhere_leads(four):
+@pytest.mark.parametrize("read_between", (False, True))
+def test_a_track_moved_unread_and_then_moved_elsewhere_leads(four, read_between):
+    """2, 3, 1, 4 is 1 moved past 3 as much as 3 moved, but that sync put 2 before 1 itself."""
     _moved_unread_at_a_skip(four)
     assert [one[1:] for one in four.provider.members] == ["3", "2", "1", "4"]
     four.puts("4", "2", "1", "3")
     _on(four, "2314")
+    if read_between:
+        _skipping("account")
+        four.right()
+        assert _said_moved(four) == [("1234", "3", "3")]
+        four.puts("4", "1", "2", "3")
     four.world.unreadable = set()
     exited(sync())
     _settled_as(four, "2", "3", "1", "4")
@@ -661,7 +668,8 @@ def test_a_pair_with_a_track_withheld_and_nothing_else_to_do_is_asked_nothing(fo
     assert not said.startswith("0 pair(s) synced on rekordbox"), said
 
 
-def test_two_tracks_not_read_that_changed_places_lead_once_both_read(four):
+@pytest.mark.parametrize("one_reads_first", (False, True))
+def test_two_tracks_not_read_that_changed_places_lead_once_both_read(four, one_reads_first):
     """Which of them moved is not known, and one that reads alone stands as it did."""
     four.world.unreadable = {"t2", "t3"}
     four.puts("4", "1", "2", "3")
@@ -669,9 +677,10 @@ def test_two_tracks_not_read_that_changed_places_lead_once_both_read(four):
     _skipping("account")
     four.right()
     assert _said_moved(four) == [("1234", "23", "")]
-    four.world.unreadable = {"t3"}
-    _skipping("account")
-    four.right()
+    if one_reads_first:
+        four.world.unreadable = {"t3"}
+        _skipping("account")
+        four.right()
     four.world.unreadable = set()
     exited(sync())
     _settled_as(four, "1", "3", "2", "4")
@@ -703,3 +712,58 @@ def test_two_tracks_not_read_that_changed_places_lead_once_both_read(four):
 def test_a_track_moved_is_told_from_one_others_were_moved_past(was, now, tracks, beside, moved, in_doubt):
     assert pair_merge.moved_among(was, now, tracks, beside) == set(moved)
     assert pair_merge.moved_among(was, now, tracks, beside, in_doubt=True) == set(in_doubt)
+
+
+def test_a_track_put_back_after_a_stop_since_the_skipped_sync_does_not_undo_an_order_made_after(four):
+    """That stop knows where it found 3 and not that a person had moved it there."""
+    _moved_unread_at_a_skip(four)
+    four.puts("4", "2", "1", "3")
+    _stops_before_a_move(four, rekordbox="apply")
+    four.right()
+    _on(four, "2134")
+    four.world.unreadable = set()
+    four.puts("1", "2", "4", "3")
+    exited(sync())
+    _settled_as(four, "1", "2", "4", "3")
+
+
+def test_a_track_moved_unread_before_a_stop_a_skipped_sync_was_finishing_leads(four):
+    _served_short(four, "unread")
+    four.puts("2", "1", "3", "4")
+    _on_tidal(four, "3124")
+    _stops_before_a_move(four, rekordbox="apply")
+    four.right()
+    _skipping("account")
+    kept = four.pair().order_left
+    assert kept.finishing and _said_moved(four) == [("1234", "3", "3")]
+    four.right()
+    four.world.unreadable = set()
+    four.puts("4", "2", "1", "3")
+    exited(sync())
+    _settled_as(four, "3", "2", "1", "4")
+
+
+def test_a_track_taken_off_at_the_skipped_sync_and_added_since_is_no_move(four):
+    """The list was served whole, so 3 was taken off, not left out."""
+    four.takes_off("account", "3")
+    _skipping("rekordbox")
+    assert _said_moved(four) == []
+    four.right()
+    four.puts("4", "2", "1", "3")
+    four.provider.members.append("t3")
+    exited(sync())
+    _settled_as(four, "4", "2", "1", "3")
+
+
+def test_a_pair_with_a_track_withheld_that_needs_no_write_still_keeps_the_order_both_sides_took(four):
+    _served_short(four, "withheld")
+    _on(four, "214")
+    _skipping("account")
+    four.right()
+    four.puts("4", "1", "2", "3")
+    _on(four, "412")
+    exited(sync())
+    assert _left(four)[1] == "4123"
+    four.puts("1", "2", "3", "4")
+    exited(sync())
+    assert four.held == ["1", "2", "3", "4"]
