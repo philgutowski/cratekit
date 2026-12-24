@@ -225,27 +225,6 @@ old = '''judged_keys = readable_keys | followed.keys()'''
 new = '''judged_keys = readable_keys'''
 
 [[rows]]
-id = "R20_short_places"
-description = "plan_pair: a short listing places one"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
-old = '''
-        if short is not None:
-            followed = {}
-'''
-new = ''''''
-
-[[rows]]
-id = "R21_beside_a_stop"
-description = "plan_pair: beside a stopped write one is placed and what is owed is said"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
-old = '''if judging and stopped_write is None:'''
-new = '''if judging:'''
-
-[[rows]]
 id = "R22_asked_again"
 description = "_said_again: what is owed said otherwise asks for an approval though nothing else changed"
 file = "src/cratekit/sync/pair_screen.py"
@@ -255,10 +234,35 @@ old = ''', owed=said.owed) == said'''
 new = ''') == said'''
 
 [[rows]]
-id = "R23_still_without_the_kept_word"
-description = "_unread_followed: a row the kept order says is not owed is said to be owed again"
+id = "R20_a_guess_kept"
+description = "_unread_followed: with no kept order the one guessed to have moved is all that is said to be owed"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
-old = '''still = (keys if kept is not None else owed) - settled'''
-new = '''still = keys if kept is not None else owed'''
+old = '''still = (keys if kept is not None else keys & pair_merge.crossed(account, rekordbox)) - settled'''
+new = '''still = (keys if kept is not None else pair_merge.out_of_run(account, rekordbox, keys)) - settled'''
+
+[[rows]]
+id = "R21_guess_over_the_word"
+description = "_unread_followed: a guess the kept order contradicts stands"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
+old = '''
+        if owed & settled:
+            owed = still
+'''
+new = ''''''
+
+[[rows]]
+id = "R23_word_over_every_guess"
+description = "_unread_followed: the kept order is taken over a guess it does not contradict"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
+old = '''
+        if owed & settled:
+'''
+new = '''
+        if owed and kept is not None:
+'''
