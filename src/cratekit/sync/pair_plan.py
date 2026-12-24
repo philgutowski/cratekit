@@ -1058,15 +1058,18 @@ def _unread_followed(
     the account or listed further on since: the row then stands elsewhere there though
     nobody moved it. NOR ONE WHOSE PLACE IN REKORDBOX THE ACCOUNT IS STILL OWED: moved there while it did
     not read, it was left where it was on the account, so the sides stood apart on it at
-    the last sync, or at one since that rekordbox led and that skipped a side (``kept``).
-    Unless it was moved on the account since, which is then the later change.
+    the last sync, or at one since that skipped a side (``kept``) if rekordbox's order had
+    changed by then. WHICHEVER SIDE LED THAT ONE: it says how the sides stood, never whose
+    place it was, so where they stood apart at all no row is followed. Unless the track was
+    moved on the account since, the later change, KNOWN ONLY WHERE THE OTHERS KEPT THEIR
+    ORDER there: among others that moved, which one was put where is a guess.
     """
-    if kept is not None and kept.leader == pair_merge.REKORDBOX:
+    # What the service withdrew stands last in the record, where no list held it.
+    was = tuple(one for one in held.account or () if one not in held.kept_off)
+    rows = tuple(member.content_id for member in held.rekordbox or ())
+    skipped = kept is not None and pair_merge.order_changed(kept.rekordbox, rows)
+    if skipped:
         was, rows = kept.account, kept.rekordbox
-    else:
-        # What the service withdrew stands last in the record, where no list held it.
-        was = tuple(one for one in held.account or () if one not in held.kept_off)
-        rows = tuple(member.content_id for member in held.rekordbox or ())
 
     def placing(ids: Sequence[str]) -> dict[str, str]:
         """The release that places each key, its first."""
@@ -1075,8 +1078,13 @@ def _unread_followed(
     account, now = tuple(alias(one) for one in was), tuple(alias(one) for one in listed)
     before, here = placing(was), placing(listed)
     keys = frozenset(key for key in unread if before.get(key, here[key]) == here[key])
-    owed = pair_merge.moved_among(account, tuple(as_key(row) for row in rows), keys)
-    followed = keys - (owed - pair_merge.moved_among(account, now, keys))
+    rekordbox = tuple(as_key(row) for row in rows)
+    if not skipped:
+        owed = pair_merge.moved_among(account, rekordbox, keys)
+    else:
+        owed = keys if pair_merge.order_changed(rekordbox, account) else frozenset()
+    others_moved = pair_merge.order_changed([key for key in now if key not in keys], account)
+    followed = keys - owed if others_moved else keys - (owed - pair_merge.moved_among(account, now, keys))
     return {key: here[key] for key in followed}
 
 
