@@ -186,10 +186,10 @@ file = "src/cratekit/modules/outbound/tidal_account.py"
 surface = "user"
 tests = ["tests/test_sync_pair_answered_add.py", "tests/test_sync_pair_failed_add_request.py"]
 old = '''
-                    unsettled.clear()
+                unsettled = kept if len(left) == len(chunk) else set()
 '''
 new = '''
-                    pass
+                unsettled = kept
 '''
 
 [[rows]]

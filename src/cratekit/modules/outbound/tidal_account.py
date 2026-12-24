@@ -619,7 +619,8 @@ class TidalAccount(Reads):
         self._unanswered.pop(playlist_id, None)
         self._named[playlist_id] = frozenset()
         unnamed = self._unnamed[playlist_id] = {}
-        unsettled = self._unsettled[playlist_id] = set()
+        unsettled: set[str] = set()
+        self._unsettled[playlist_id] = unsettled
         off = self._off.pop(playlist_id, set())
         wanted = [str(one) for one in dict.fromkeys(remote_ids) if str(one)]
         members = self._membership(playlist_id)
@@ -673,9 +674,9 @@ class TidalAccount(Reads):
                 # sending landed names nothing, in the words it refuses a track in.
                 # A right read back shows what an answer named, so is from after that request
                 # and each before it, and settles what they left out.
-                unsettled.update(left if raised else ())
-                if len(left) < len(chunk):
-                    unsettled.clear()
+                kept = unsettled | set(left if raised else ())
+                unsettled = kept if len(left) == len(chunk) else set()
+                self._unsettled[playlist_id] = unsettled
             if len(said) < len(lacking):
                 try:
                     members = self._added_read_back(playlist_id, members, lacking, said, off)
