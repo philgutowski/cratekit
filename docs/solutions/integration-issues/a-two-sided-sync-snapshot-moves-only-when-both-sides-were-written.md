@@ -142,8 +142,7 @@ last order kept, which every skipped sync moves on, so a pair synced hourly woul
 not a sync that only found the order there: after a second stop, an old list shows the first one's order
 finished while Tidal stands half way through the second's moves, and six hours later that half done order
 would lead. So the hours count from a write that moved the account and read it back, or from a list in
-an order the account had never stood in before the last move sent (`OrderLeft.finished_at`), and a stop
-since that sent moves voids them.
+an order on those moves' way the account is not known to have stood in before (`OrderLeft.finished_at`).
 
 ## A place not read is not a place unmoved (R-3042, 2026-12-24)
 

@@ -62,31 +62,9 @@ description = "_old_until: one hour, not six"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''    return finished_at + pair_held.LATELY
+old = '''else finished_at + pair_held.LATELY
 '''
-new = '''    return finished_at + pair_held.LATELY / 6
-'''
-
-[[rows]]
-id = "P7_later_stop"
-description = "_old_until: a later stop's moves do not void the time"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''    if finished_at is None or any(one.moving_at is not None and one.moving_at > finished_at for one in write.stops):
-'''
-new = '''    if finished_at is None:
-'''
-
-[[rows]]
-id = "P8_this_stop_alone"
-description = "_old_until: only the first stop's moves are asked about"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''one.moving_at > finished_at for one in write.stops):
-'''
-new = '''one.moving_at > finished_at for one in (write,)):
+new = '''else finished_at + pair_held.LATELY / 6
 '''
 
 [[rows]]
@@ -101,7 +79,7 @@ new = '''parse_hearted(kept.finished_at or kept.at)
 '''
 
 [[rows]]
-id = "P10_known_before"
+id = "P7_known_before"
 description = "_moves_shown: an order Tidal had stood in before shows the moves landed"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
@@ -111,7 +89,7 @@ old = '''        and not any(pair_stopped.reached(start, end, reading) for start
 new = ''''''
 
 [[rows]]
-id = "P11_other_stops"
+id = "P8_other_stops"
 description = "_moves_shown: another stop's way is not asked about"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
@@ -122,36 +100,25 @@ new = '''for start, end in _ways_known(held, ()))
 '''
 
 [[rows]]
-id = "P12_short_of_the_end"
-description = "_moves_shown: a place on the way before the last move shows them landed"
+id = "P10_off_the_way"
+description = "_moves_shown: an order off the moves' way shows them landed"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''        and pair_stopped.positions(last.start, last.end, reading) == (moves,)
+old = '''        and pair_stopped.reached(write.start, write.target, reading)
 '''
-new = '''        and pair_stopped.reached(last.start, last.end, reading)
-'''
+new = ''''''
 
 [[rows]]
-id = "P13_first_stop"
-description = "_moves_shown: the first stop's moves, not the last's"
+id = "P11_first_stop_known"
+description = "_moves_shown: its own way is known, so nothing shows them landed"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''    last = max(sent, key=lambda one: one.moving_at)
+old = '''    others = [one for one in write.stops if one.run_id != write.run_id]
 '''
-new = '''    last = min(sent, key=lambda one: one.moving_at)
+new = '''    others = write.stops
 '''
-
-[[rows]]
-id = "P14_a_track_gone"
-description = "_moves_shown: a list without one of the tracks shows the order"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''        set(last.end) <= set(reading)
-        and pair_stopped'''
-new = '''        pair_stopped'''
 
 [[rows]]
 id = "W1_found_says_a_time"

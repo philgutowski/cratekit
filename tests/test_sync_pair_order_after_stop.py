@@ -926,23 +926,27 @@ def test_an_order_every_move_had_landed_in_says_when_it_was_found_there(four, sk
     _settled_as(four, *"1234")
 
 
-@pytest.mark.parametrize("move", (1, 2))
-@pytest.mark.parametrize("second", ("apply", "skip"))
-def test_where_a_later_stops_moves_left_tidal_never_leads_though_an_old_list_showed_the_order_finished(four, second, move):
-    """The finished 4, 3, 2, 1 served again after a stop on the way to 1, 4, 2, 3, and rekordbox put back to it."""
-    _finished(four)
+@pytest.mark.parametrize(
+    "orders, moves, served",
+    ((("4321", "3214"), (3, 2), "3214"), (("4321",), (3,), "1423")),
+    ids=("another-stop-passed-it", "off-the-moves-way"),
+)
+def test_where_the_last_stops_moves_left_tidal_never_leads_over_an_order_an_old_list_showed(four, orders, moves, served):
+    """Rekordbox stands in the order served, so that sync asks nothing and reads the stop as finished."""
+    for order, move in zip(orders, moves, strict=True):
+        four.puts(*order)
+        four.stopped_by(lands=True, move=move)
+    there = _tidal(four)
+    four.puts(*served)
+    _on_tidal(four, served)
+    for _ in range(2):
+        four.right()
+        _skipping("rekordbox")
+    assert _over(four) and there != served and four.pair().order_left.finished_at == ""
     _hours_on(four, 7)
-    four.puts(*"1423")
-    four.stopped_by(lands=True, move=move, rekordbox=second)
-    half = _tidal(four)
-    four.puts(*"4321")
-    _on_tidal(four, "4321")
-    _skipping("rekordbox")
-    assert _over(four) and half != "4321"
-    _hours_on(four, 14)
-    _on_tidal(four, half)
+    _on_tidal(four, there)
     _twice(four)
-    _settled_as(four, *"4321")
+    _settled_as(four, *served)
 
 
 def test_six_hours_past_an_order_a_skipped_sync_took_an_older_one_leads(four):

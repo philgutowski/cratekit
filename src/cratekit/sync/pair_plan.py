@@ -1094,7 +1094,7 @@ def _since_finished(
         here <= {*start, *end} and pair_stopped.reached(start, end, reading)
         for start, end in _ways_known(held, write.stops)
     )
-    old_until = _old_until(write, kept)
+    old_until = _old_until(kept)
     if known and (old_until is None or pair_model._now() < old_until):
         return False
     seen_at = placeholders.parse_hearted(held.seen_at)
@@ -1117,35 +1117,24 @@ def _ways_known(held: Any, stops: Iterable[pair_stopped.StoppedWrite]) -> list[t
 def _moves_shown(held: Any, write: pair_stopped.StoppedWrite, reading: Sequence[str]) -> bool:
     """Whether ``reading`` can only be from after the last move any stop sent (R-3061).
 
-    It holds every track in the order those moves end in, and in none the account is known
-    to have stood in before, which an old list could show with those moves half done.
+    ``write`` is the latest that sent any. It stands on the way those moves went, and in no
+    order the account is known to have stood in before, which an old list could show while
+    those moves stand half done. :func:`_pending` has held one from before the last of them.
     """
-    sent = [one for one in write.stops if one.moving_at is not None]
-    if not sent:
-        return False
-    last = max(sent, key=lambda one: one.moving_at)
-    others = [one for one in write.stops if one is not last]
-    moves = len(pair_stopped.front_moves(last.start, last.end))
+    others = [one for one in write.stops if one.run_id != write.run_id]
     return (
-        set(last.end) <= set(reading)
-        and pair_stopped.positions(last.start, last.end, reading) == (moves,)
+        write.pending
+        and pair_stopped.reached(write.start, write.target, reading)
         and not any(pair_stopped.reached(start, end, reading) for start, end in _ways_known(held, others))
     )
 
 
-def _old_until(write: pair_stopped.StoppedWrite, kept: Any) -> datetime | None:
-    """Until when the provider may serve an order from before the sync that left ``kept``, or None where no time says (R-3061).
-
-    :data:`pair_held.LATELY` past ``finished_at``. NONE WHERE A STOP SINCE SENT MOVES OF ITS
-    OWN that no write finished: a list from before them can show that order again, and where
-    they left the account is no person's however long it stands there.
-    """
+def _old_until(kept: Any) -> datetime | None:
+    """Until when the provider may serve an order from before the sync that left ``kept``, or None where no time says (R-3061)."""
     from cratekit.favorites import placeholders
 
     finished_at = placeholders.parse_hearted(kept.finished_at)
-    if finished_at is None or any(one.moving_at is not None and one.moving_at > finished_at for one in write.stops):
-        return None
-    return finished_at + pair_held.LATELY
+    return None if finished_at is None else finished_at + pair_held.LATELY
 
 
 def _order_stopped(held: Any, write: pair_stopped.StoppedWrite | None) -> Any:
