@@ -3036,6 +3036,8 @@ taken off in rekordbox alone.
 **Closes when:** the date is read over one stop's bases as it is over several. Earns an issue by the
 board bar's (a): a track a person added is taken off their playlist.
 
+**Closed 2026-12-24, #1848.** A write that begins an order keeps the date Tidal gave each track it read, and over a stop's bases a later one is a person's, one stop alone as over several; a sync forgets the date kept of each track it asks Tidal for itself (`pair_stopped.with_dates`, `pair_write._forget_dates`, `docs/restart/r3037.md`). `tests/test_sync_pair_hidden_stop.py` drives it. The write's own add put back is filed apart.
+
 ---
 
 ## R-3038. An order a person made is undone by the next sync pair where a sync or a stop since the snapshot skipped rekordbox

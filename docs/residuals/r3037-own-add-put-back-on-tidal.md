@@ -19,7 +19,8 @@ could not read, and for one a later sync asked for, whose date that sync forgets
 **Measured cost.** Driven on fakes through `sync pair`, the same before R-3037. A stop whose add of 3 landed, 3 taken off
 both sides and put back on Tidal nine minutes later: the next sync took it off Tidal. Added once more
 after that sync, it stays. A second stop that added 4, dated 30 seconds ahead of this clock, 4 then taken off in
-rekordbox alone: the next sync put it back there. How far Tidal's clock runs from a Mac's was not measured.
+rekordbox alone: the next sync put it back there. A track the stop had read, then asked for
+by a later sync and put back on Tidal after that: taken off, that request landed or not. How far Tidal's clock runs from a Mac's was not measured.
 
 **Closes when:** the date Tidal gives a write's own add is kept too, read back after it where that costs
 no request, and both cases are held to it. Earns an issue by the
