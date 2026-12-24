@@ -645,8 +645,8 @@ class PairStore:
         """Keep what a write that recorded no snapshot left on the account, as :meth:`see` (R-2941)."""
         return self._replace(account_id, left=tuple(str(one) for one in tracks), left_at=str(at))
 
-    def leave_order(self, account_id: str, order: OrderLeft) -> Pair | None:
-        """Keep the order a write that recorded no snapshot left on each side, as :meth:`see` (R-3038)."""
+    def leave_order(self, account_id: str, order: OrderLeft | None) -> Pair | None:
+        """Keep the order a write that recorded no snapshot left on each side, or None, as :meth:`see` (R-3038)."""
         return self._replace(account_id, order_left=order)
 
     def unmark(self, account_id: str, rekordbox_id: str) -> Pair | None:

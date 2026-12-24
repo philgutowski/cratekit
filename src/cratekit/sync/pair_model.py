@@ -595,6 +595,8 @@ class PairPlan:
     account_dates: dict[str, str] = field(default_factory=dict)
     #: U225. Every id the account listed, in order, which the write starts from.
     account_before: tuple[str, ...] = ()
+    #: R-3038. The same whether or not anything is written there.
+    account_listed: tuple[str, ...] = ()
     #: U225. The run whose stopped order this plan finishes, or empty; and
     #: whether the account stood where its moves left it, so the order was finished.
     finishing: str = ""

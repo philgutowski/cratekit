@@ -904,7 +904,8 @@ def _said_again(one: PairPlan, kept: Any) -> bool:
 
     from cratekit.sync import pair_write
 
-    return replace(pair_write.order_left(one, kept), at=kept.order_left.at) == kept.order_left
+    again = pair_write.order_left(one, kept)
+    return again is not None and replace(again, at=kept.order_left.at) == kept.order_left
 
 
 def per_pair(planned: Plan, unsettled: frozenset[str] = frozenset()) -> list[dict[str, Any]]:
@@ -1410,8 +1411,7 @@ def _warnings(planned: Plan) -> list[dict[str, str]]:
                             "order is read against the one that sync left it in; order "
                             f"follows {'the account' if one.merged.leader == pair_merge.ACCOUNT else 'rekordbox'})"
                             if one.stop_passed
-                            else "the account was reordered since, and rekordbox after a later "
-                            "stop; order follows rekordbox)"
+                            else "the account was reordered since; order follows rekordbox)"
                             if one.merged.leader == pair_merge.REKORDBOX
                             else "none of its moves was sent, so the account's order "
                             "leads)"

@@ -338,6 +338,81 @@ def test_a_track_withheld_at_the_skipped_sync_and_moved_since_leads(three, monke
     _settled_as(three, "3", "1", "2", "4")
 
 
+@pytest.fixture
+def four(pair) -> Twice:
+    """The pair synced whole as 1, 2, 3, 4."""
+    pair.puts("1", "2", "3", "4", add=("3", "4"))
+    exited(sync())
+    return pair
+
+
+def _served_short(pair: Twice, hidden: str, track: str = "3"):
+    """Track 3 listed with no title and artist, or not listed though counted, until undone."""
+    if hidden == "unread":
+        pair.world.unreadable = {f"t{track}"}
+    else:
+        pair.provider.members.remove(f"t{track}")
+        pair.monkeypatch.setattr(
+            LivePlaylist, "num_tracks", property(lambda one: len(pair.provider.members) + 1)
+        )
+
+
+def _served_whole(pair: Twice, order: str) -> None:
+    pair.world.unreadable = set()
+    pair.monkeypatch.setattr(LivePlaylist, "num_tracks", property(lambda one: pair.provider.declared))
+    pair.provider.members[:] = [f"t{one}" for one in order]
+
+
+@pytest.mark.parametrize("track, moved, ends", (("3", "3124", "3214"), ("4", "4123", "4213"), ("3", "1243", "2143")))
+def test_a_move_of_a_track_unread_at_the_skipped_sync_leads_once_it_reads(four, track, moved, ends):
+    """Made before that sync, whose own order went to Tidal around it."""
+    _served_short(four, "unread", track)
+    four.puts("2", "1", "3", "4")
+    _on_tidal(four, moved)
+    _skipping("rekordbox")
+    assert _left(four) is None
+    four.world.unreadable = set()
+    exited(sync())
+    _settled_as(four, *ends)
+
+
+@pytest.mark.parametrize("hidden", ("unread", "withheld"))
+def test_a_move_of_a_track_not_read_at_two_skipped_syncs_leads(four, hidden):
+    _served_short(four, hidden)
+    four.provider.members[:] = ["t2", "t1", "t3", "t4"] if hidden == "unread" else ["t2", "t1", "t4"]
+    _skipping("account")
+    assert (_left(four) or [None])[0] == ("2134" if hidden == "unread" else None)
+    four.puts("4", "1", "2", "3")
+    _skipping("account")
+    _served_whole(four, "3214")
+    exited(sync())
+    _settled_as(four, "3", "2", "1", "4")
+
+
+def test_a_track_unread_and_never_moved_is_no_change_of_tidals_once_it_reads(four):
+    _served_short(four, "unread")
+    _on_tidal(four, "2134")
+    _skipping("account")
+    four.puts("4", "1", "2", "3")
+    _skipping("account")
+    four.world.unreadable = set()
+    exited(sync())
+    _settled_as(four, "4", "1", "2", "3")
+
+
+def test_a_kept_order_goes_where_an_unread_track_moved_before_the_next_skipped_sync(four):
+    four.puts("2", "1", "3", "4")
+    _skipping("rekordbox")
+    assert _left(four)[0] == "2134"
+    _served_short(four, "unread")
+    _on_tidal(four, "3214")
+    _skipping("rekordbox")
+    assert _left(four) is None
+    four.world.unreadable = set()
+    exited(sync())
+    _settled_as(four, "3", "2", "1", "4")
+
+
 def test_the_order_from_before_a_skipped_sync_served_again_is_not_brought_into_rekordbox(three):
     three.puts("1", "3", "2")
     _skipping("rekordbox")

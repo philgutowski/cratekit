@@ -3369,7 +3369,9 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   Where neither side was reordered since, the order still owed to the skipped side is written there,
   and where both were, Tidal's leads. The same holds after a stopped sync that skipped rekordbox
   where an earlier one, stopped too, had written it (R-3038). It does not hold after a sync stopped
-  among the moves it sent to Tidal, whose own rules are below.
+  among the moves it sent to Tidal, whose own rules are below, nor where a track Tidal did not name
+  or list at the skipped sync may have been moved by then: that pair is held against the last sync
+  that wrote both sides.
 - An order is sent in one go, then read once, about 30 seconds later or
   after the other pairs are written. Not served yet, the pair is pending: the
   run ends ok and names it, every track is on Tidal and rekordbox is

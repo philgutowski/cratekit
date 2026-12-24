@@ -773,6 +773,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         home=home,
         account_dates=dict(dates),
         account_before=account_before,
+        account_listed=tuple(listed_order or account_now),
         finishing=(
             stopped_write.run_id
             if (folded or stopped is not None or reordered_since_stop)

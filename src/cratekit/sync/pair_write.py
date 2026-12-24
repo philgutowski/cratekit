@@ -150,6 +150,15 @@ def _record(
 
 
 
+def _stands_among(track: str, now: Sequence[str], was: Sequence[str]) -> bool:
+    """Whether ``track`` stands after the same tracks in both, of those both hold; one new to ``now`` does."""
+    if track not in now or track not in was:
+        return track in now
+    both = set(now) & set(was)
+    return both.intersection(now[: now.index(track)]) == both.intersection(was[: was.index(track)])
+
+
+
 def order_left(
     one: PairPlan,
     held: Any,
@@ -157,19 +166,26 @@ def order_left(
     rekordbox_after: Sequence[playlist_pair.Row] | None = None,
     account_after: Sequence[str] | None = None,
 ) -> Any:
-    """The ``pairs.OrderLeft`` a write of ``one`` leaves, a side passed None standing as the plan read it (R-3038)."""
+    """The ``pairs.OrderLeft`` a write of ``one`` leaves, a side passed None standing as the plan read it (R-3038).
+
+    None where a track the plan could not read MAY HAVE MOVED: kept where it stands, a
+    move nobody took would never lead. The snapshot judges the pair then, as if no side
+    had been skipped.
+    """
     from cratekit.modules.outbound import pairs
 
-    now = tuple(account_after if account_after is not None else one.account_before or one.account_now)
-    if one.unread or one.withheld:
-        # A TRACK THE PLAN COULD NOT READ KEEPS THE PLACE IT WAS KNOWN IN, or one moved
-        # once it reads again would show no change. Not where the others were reordered
-        # too, since where it went among them is not known.
-        unread = {named.remote_id for named in one.unread}
-        was = held.order_left.account if held.order_left is not None else held.account or ()
-        read = tuple(track for track in now if track not in unread)
-        if not pair_merge.order_changed(read, was):
-            now = pair_merge.placed(read, was)
+    was = held.order_left.account if held.order_left is not None else held.account or ()
+    now = tuple(account_after if account_after is not None else one.account_listed)
+    if not all(
+        named.remote_id in now and _stands_among(named.remote_id, one.account_listed, was)
+        for named in one.unread
+    ):
+        return None
+    if one.withheld:
+        # Which are not listed is not known, nor where they stand if another moved.
+        if pair_merge.order_changed(one.account_listed, was):
+            return None
+        now = pair_merge.placed(now, was)
     return pairs.OrderLeft(
         account=now,
         rekordbox=(
