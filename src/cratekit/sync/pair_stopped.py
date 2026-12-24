@@ -51,7 +51,8 @@ Where the later one stands, for its moves and what it left on the account, the b
 still those of the latest stop that wrote rekordbox, moved on by each stop since
 (:func:`left_on_both`) only for a track both sides held, or neither, as it began. They say
 what each side held and no order: who changed the order since is judged against the last
-stop's own record, or a later sync's (R-3038, ``sync/pair_plan``).
+stop's own record, or a later sync's (R-3038, ``sync/pair_plan``), which one that sent moves
+gives way to only once that sync finished them and read them back (R-3041).
 
 **A TRACK PUT BACK ON THE ACCOUNT SINCE IS TOLD BY ITS DATE (R-3037).** Each write keeps the
 dates it read there (:func:`with_dates`), and a later one is a person's, both being the account's
@@ -179,6 +180,9 @@ class StoppedWrite:
     #: R-3025. The latest stopped write no later than this one that wrote rekordbox,
     #: then each stop since not read beside another, in turn; empty where none wrote it.
     bases: tuple[StoppedWrite, ...] = ()
+    #: R-3041. Every stopped write since the snapshot, this one among them, whichever is
+    #: read: the account stood where each began and on the way its moves went.
+    stops: tuple[StoppedWrite, ...] = ()
     #: R-3037. What the account dated each track this write read there (:func:`with_dates`).
     dates: Mapping[str, str] = field(default_factory=dict)
 
@@ -397,6 +401,26 @@ def asked_rows(
         for track, at, said in kept
         if row_of(said)
     )
+
+
+def asked_beside(kept: Mapping[str, Mapping[str, str]]) -> tuple[Asked, ...]:
+    """What a pair keeps beside its snapshot of what a write before it asked for, read as :func:`asked_rows` (R-3040)."""
+    from cratekit.favorites import placeholders
+
+    return tuple(
+        Asked(track, row_of(said), at, placeholders.parse_hearted(said.get(OFF)))
+        for track, said in kept.items()
+        if row_of(said) and (at := placeholders.parse_hearted(said.get(AT))) is not None
+    )
+
+
+def kept_beside(asked: Iterable[Asked], tracks: Collection[str]) -> dict[str, dict[str, str]]:
+    """What a pair keeps beside a snapshot of ``tracks``, each as the latest write that asked for it said (R-3040)."""
+    return {
+        one.track: asked_row(one.row, one.at.isoformat())
+        for one in sorted(asked, key=lambda one: one.at)
+        if one.track in tracks
+    }
 
 
 def known_off(asked: Iterable[Asked]) -> frozenset[str]:
@@ -673,6 +697,7 @@ def stopped_writes(
     stopped: dict[str, tuple[datetime, StoppedWrite]] = {}
     finishing: dict[str, list[StoppedWrite]] = {}
     every: dict[str, list[tuple[datetime, StoppedWrite]]] = {}
+    stops: dict[str, list[StoppedWrite]] = {}
     finished: dict[str, datetime] = {}
     for record in records:
         for key, steps in record.done.items():
@@ -698,6 +723,7 @@ def stopped_writes(
             )
             if write is None:
                 continue
+            stops.setdefault(account_id, []).append(write)
             if write.finishes:
                 finishing.setdefault(account_id, []).append(write)
             if write.beside:
@@ -712,6 +738,7 @@ def stopped_writes(
             replace(
                 _with_owed(write, finishing.get(account_id, ())),
                 bases=_bases(write, every[account_id], finished.get(account_id)),
+                stops=tuple(stops[account_id]),
             ),
         )
         for account_id, (began, write) in stopped.items()

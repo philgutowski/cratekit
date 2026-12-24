@@ -3207,7 +3207,14 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   the pair at the next `sync pair` once any crate landing since brings it
   in, found by its file's ISRC, so a job driven by hand with `intake land
   --manifest` and no `--pass` is enough; leave the job open until then. When one side added and the other removed between syncs, the later change
-  wins; with either time unknown the track stays and is named.
+  wins; with either time unknown the track stays and is named. A track both sides held at the last whole
+  sync, taken off both and put back in rekordbox, is put on Tidal by the next one, and where that sync skipped rekordbox
+  or stopped, its add is no change of yours: taken off in rekordbox since, the track stays off both
+  sides (R-3046). Where Tidal had dated it by the last whole sync, a date more than ten minutes after the later sync asked is
+  yours, so one you put on Tidal then is kept; sooner, or with no date to compare, it is taken off there, and added once more
+  after that, it stays. A track new
+  since the last whole sync, put on Tidal by a sync that skipped rekordbox and taken off in rekordbox alone, comes back;
+  taking it off once more after that holds.
 - **A track Tidal swaps or withdraws stays in its twin (U1112).** A track
   gone from the Tidal playlist since the last sync leaves its twin only when
   Tidal still offers it, so a person took it off. When Tidal puts another
@@ -3369,10 +3376,16 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   side of: each side is held against the order that sync left it in, not the one from before it.
   Where neither side was reordered since, the order still owed to the skipped side is written there,
   and where both were, Tidal's leads. The same holds after a stopped sync that skipped rekordbox
-  where an earlier one, stopped too, had written it (R-3038). It does not hold after a sync stopped
-  among the moves it sent to Tidal, whose own rules are below, nor where a track Tidal did not name
-  or list at the skipped sync may have been moved by then: that pair is held against the last sync
-  that wrote both sides.
+  where an earlier one, stopped too, had written it (R-3038), and after a sync stopped among the
+  moves it sent to Tidal once a later one that skipped a side finished them (R-3041). It does not
+  hold after such a stop that nothing finished, whose own rules are below.
+- A track Tidal did not name or list at the sync you answered `skip` on does not change which order
+  leads until Tidal names it again, and a track you moved it past. If you had moved it on Tidal by
+  then and have not put it back, Tidal's order leads then, over one made in rekordbox since too, as
+  where both sides were reordered. A track you only moved others past is not read as moved. Where
+  more than one move could explain where it stands, the fewest are assumed, so a move beside another
+  can be read as that other alone, a track not listed most of all, whose place was never seen
+  (R-3042).
 - An order is sent in one go, then read once, about 30 seconds later or
   after the other pairs are written. Not served yet, the pair is pending: the
   run ends ok and names it, every track is on Tidal and rekordbox is
@@ -3407,7 +3420,13 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   its first move), any order but the one it began from is yours and leads
   at once, even one its first moves would have left. Once a later sync, one side of it skipped, has
   taken another order than the stopped one's, the stopped one's is over, and each side is held
-  against what that later sync left. A move you make on Tidal leads only
+  against what that later sync left. So is one whose moves were sent, once a later sync that skipped
+  a side finished them and read Tidal in that order: another order there is then yours, once two
+  readings at least 5 minutes apart agree on it, the pair left out until they do. Except one Tidal
+  is known to have stood in since the last whole sync, or on the way between two of those: Tidal can
+  serve that again, so it is never read as yours. The order that later sync left stands, or the one
+  you put rekordbox in since. Until such a sync, a move
+  you make on Tidal leads only
   when syncs that wrote nothing to the pair (its Tidal side skipped, or the
   pair left out pending) have read the stopped playlist off those moves'
   path in one order at least 5 minutes apart: a later sync that reads
@@ -3426,7 +3445,19 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   into the new rekordbox playlist.
 - A track Tidal lists with no title or no artist cannot be read, and the pair
   still syncs: the track is never added to rekordbox nor read as taken off,
-  and the gate names it. An order written on Tidal keeps it behind the track
+  and the gate names it. Where Tidal's order leads, a row a past sync linked to
+  it goes in rekordbox where Tidal lists it, so once it reads the place you gave
+  it on Tidal stands. Not where Tidal served the playlist short, where the sync
+  finishes a stopped order, where the release of it Tidal listed first has gone
+  since the last sync, or for a pair whose Tidal order `sync pair` never writes:
+  there the row stays behind the one before it in rekordbox. Where rekordbox's
+  order leads, rekordbox keeps its own place for it and Tidal takes that once it
+  reads, unless a sync before then finds only such tracks moved on Tidal and
+  rekordbox as it was: Tidal's order then leads. After you reorder rekordbox and
+  a sync skips a side, rekordbox's place is kept too where the two sides differ,
+  unless that sync saw the track moved on Tidal. Moving one on Tidal while a
+  plan that places it waits at its gate stops the write as moved. An order
+  written on Tidal keeps it behind the track
   it follows there, except that a sync finishing a stopped order puts it
   where that order was taking it, not where the stopped move left it. Moving
   only such tracks on Tidal after a stop is not read as reordering the
@@ -3481,14 +3512,15 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   rekordbox before the next sync, stays off: that sync takes it off Tidal where the add
   did land (R-3026). It goes only where Tidal dates it no later than that write. With a
   later date, or none, you may have added it there since, so it is kept on both sides, unless
-  an earlier stopped sync had left it on both, and
+  an earlier stopped sync had left it on both, or the last whole sync had and Tidal gives it no date, gave it
+  none then, or dates it within ten minutes of that write asking (R-3046), and
   taking it off once more after that sync holds. Where Tidal does not list it, the list may
   be from before that write, so for six hours after it the pair is left pending with nothing
   recorded as synced, and named as above. That holds only while the pair is otherwise as its
   last sync left it: with any other change to write or to record, on either side, the pair is
-  synced as usual, and the track may then come back once Tidal lists it; taking it off once
-  more holds. The sync after takes the track off Tidal once it is listed, or, those six hours past, records
-  the pair as synced without it (R-3035). One you add on Tidal
+  synced as usual and keeps beside what it recorded that the track may still be on Tidal (R-3040).
+  Either way the sync after takes the track off Tidal once it is listed, or, where the first sync past
+  those six hours still does not list it, takes it as not there (R-3035). One you add on Tidal
   yourself since is not moved to where that write wanted it. It is kept too where the pair had never
   synced whole, since a first sync only adds. Taken off on Tidal instead, it comes
   back, since nothing tells that from an add that did not land. Continuing that run,

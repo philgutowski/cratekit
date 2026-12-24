@@ -616,6 +616,9 @@ class PairPlan:
     #: R-3038. Whether a sync since, one side of it skipped, took an order other than that
     #: write's, so each side is read against what that sync left.
     stop_passed: bool = False
+    #: R-3041. Whether that is because a sync since finished that write's moves and read
+    #: them back, so its order is over though it stands until the snapshot passes it.
+    stop_finished: bool = False
     #: R-1446. Whether only unread tracks moved since the stop, so the order
     #: was finished with each moved one kept where the person put it.
     stop_unread_moved: bool = False
@@ -627,6 +630,8 @@ class PairPlan:
     #: U231. Whether a new account order goes unkept, its rekordbox playlist
     #: being outside GIG READY.
     order_unkept: bool = False
+    #: R-3043. The unread account tracks whose rows go where the account lists them, its order leading.
+    unread_placed: tuple[str, ...] = ()
     #: U1112. Rows kept for a release the service swapped in for the one held.
     relinked: tuple[Relinked, ...] = ()
     #: U1112. Rows kept for an account track gone from the playlist that the
@@ -640,6 +645,9 @@ class PairPlan:
     #: R-3035. Tracks a write asked for under six hours ago and never knew to have landed,
     #: taken off in rekordbox since and not listed, so this list may be from before that add.
     own_adds_awaited: tuple[str, ...] = ()
+    #: R-3040. The same tracks where the pair does not wait, by remote id, each as the write
+    #: kept it, which the snapshot keeps beside it.
+    own_adds_kept: dict[str, dict[str, str]] = field(default_factory=dict)
     #: U1095. Each membership the rekordbox playlist held that the write moves,
     #: ``(membership id, place now, place after)``, read with the plan
     #: (:func:`cratekit.write.playlist_pair.held_moves`), so a later command
@@ -666,6 +674,11 @@ class PairPlan:
     def newly_withdrawn(self) -> tuple[Named, ...]:
         """The withdrawn rows this sync found, not those an earlier sync kept (U1112)."""
         return tuple(named for named in self.withdrawn if named.reason != KEPT_BEFORE)
+
+    @property
+    def over_sent_moves(self) -> bool:
+        """Whether a stopped write's order still stands behind this plan, whose moves an old list may be from before (R-3041)."""
+        return self.finishing_order or self.stop_finished
 
     @property
     def account_writes(self) -> bool:
