@@ -101,3 +101,16 @@ So such a sync keeps the order it left on each side, and the side that led it, b
 Two traps. The leader is part of it: the sides stand apart after a skip, and with neither changed
 since, nothing else says which order is still owed. And every later write on that pair says it again
 as soon as rekordbox is written, or an order that write put there reads as a person's at the next.
+
+## A track the merge cannot read still has a place (R-3043, 2026-12-24)
+
+A track the account lists with no title is left out of the merge and does not hold the snapshot
+back, so what the merge does with its row is recorded as if both sides agreed on it. Left behind its
+neighbour in rekordbox while the account's order led, it stood in two places, and the next sync that
+could read it took rekordbox's. So where the account leads, its listed place is handed to the merge
+(`pair_merge.Side.listed`), to place a row and nothing else.
+
+The trap is that the account leads by default when neither side changed. A person's move of it in
+rekordbox is never sent while it does not read, so the sides stand apart on it at the snapshot, and
+taking the account's place then undoes that move at the very next sync. A disagreement at the
+snapshot is a place still owed to the account, and only a move on the account since outranks it.
