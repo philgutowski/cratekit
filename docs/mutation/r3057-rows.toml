@@ -6,7 +6,7 @@ id = "R1_not_kept"
 description = "_write_account: no answered add is kept"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
-tests = ["tests/test_sync_pair_own_add_new_skipped.py", "tests/test_sync_pair_own_add_skipped.py", "tests/test_sync_pair_own_add_taken_off.py", "tests/test_sync_pair_own_add_beside_a_change.py", "tests/test_sync_pair_hidden_stop.py"]
+tests = ["tests/test_sync_pair_own_add_new_skipped.py"]
 old = '''        keep_landed(added)
 '''
 new = ''''''
@@ -16,7 +16,7 @@ id = "R2_first_alone"
 description = "_write_account: the first answered track alone"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
-tests = ["tests/test_sync_pair_own_add_new_skipped.py", "tests/test_sync_pair_own_add_skipped.py", "tests/test_sync_pair_own_add_taken_off.py", "tests/test_sync_pair_own_add_beside_a_change.py", "tests/test_sync_pair_hidden_stop.py"]
+tests = ["tests/test_sync_pair_own_add_new_skipped.py"]
 old = '''keep_landed(added)
 '''
 new = '''keep_landed(added[:1])
@@ -27,7 +27,7 @@ id = "R3_all_asked"
 description = "_write_account: every track asked for, answered or not"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
-tests = ["tests/test_sync_pair_own_add_new_skipped.py", "tests/test_sync_pair_own_add_skipped.py", "tests/test_sync_pair_own_add_taken_off.py", "tests/test_sync_pair_own_add_beside_a_change.py", "tests/test_sync_pair_hidden_stop.py"]
+tests = ["tests/test_sync_pair_own_add_new_skipped.py"]
 old = '''keep_landed(added)
 '''
 new = '''keep_landed(one.account_adds)
@@ -38,7 +38,7 @@ id = "R4_skipped_alone"
 description = "_write_account: only where rekordbox was skipped, not where an add of both sides stopped"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
-tests = ["tests/test_sync_pair_own_add_new_skipped.py", "tests/test_sync_pair_own_add_skipped.py", "tests/test_sync_pair_own_add_taken_off.py", "tests/test_sync_pair_own_add_beside_a_change.py", "tests/test_sync_pair_hidden_stop.py"]
+tests = ["tests/test_sync_pair_own_add_new_skipped.py"]
 old = '''        keep_landed(added)
 '''
 new = '''        if rekordbox_after is None:
@@ -50,7 +50,7 @@ id = "R5_not_where_it_stopped"
 description = "_write_account: not where a later request of the add failed"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
-tests = ["tests/test_sync_pair_own_add_new_skipped.py", "tests/test_sync_pair_own_add_skipped.py", "tests/test_sync_pair_own_add_taken_off.py", "tests/test_sync_pair_own_add_beside_a_change.py", "tests/test_sync_pair_hidden_stop.py"]
+tests = ["tests/test_sync_pair_own_add_new_skipped.py"]
 old = '''        keep_landed(added)
 '''
 new = '''        if stopped is None:
@@ -62,7 +62,7 @@ id = "R6_as_not_known"
 description = "keep_landed: kept as one not known to have landed"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
-tests = ["tests/test_sync_pair_own_add_new_skipped.py", "tests/test_sync_pair_own_add_skipped.py", "tests/test_sync_pair_own_add_taken_off.py", "tests/test_sync_pair_own_add_beside_a_change.py", "tests/test_sync_pair_hidden_stop.py"]
+tests = ["tests/test_sync_pair_own_add_new_skipped.py"]
 old = '''kept = rows_of(tracks, landed=True)'''
 new = '''kept = rows_of(tracks)'''
 
@@ -71,7 +71,7 @@ id = "R7_forgets_the_earlier"
 description = "keep_landed: in place of what an earlier sync kept, not beside it"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
-tests = ["tests/test_sync_pair_own_add_new_skipped.py", "tests/test_sync_pair_own_add_skipped.py", "tests/test_sync_pair_own_add_taken_off.py", "tests/test_sync_pair_own_add_beside_a_change.py", "tests/test_sync_pair_hidden_stop.py"]
+tests = ["tests/test_sync_pair_own_add_new_skipped.py"]
 old = '''store.ask(playlist_id, {**held_pair.asked, **kept})'''
 new = '''store.ask(playlist_id, kept)'''
 
@@ -80,7 +80,7 @@ id = "R8_failure_raised"
 description = "keep_landed: one that cannot be kept stops the write"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
-tests = ["tests/test_sync_pair_own_add_new_skipped.py", "tests/test_sync_pair_own_add_skipped.py", "tests/test_sync_pair_own_add_taken_off.py", "tests/test_sync_pair_own_add_beside_a_change.py", "tests/test_sync_pair_hidden_stop.py"]
+tests = ["tests/test_sync_pair_own_add_new_skipped.py"]
 old = '''                store.ask(playlist_id, {**held_pair.asked, **kept})
         except (CratekitError, OSError):
             return
@@ -95,7 +95,7 @@ id = "R9_minutes_over_it"
 description = "rows_of: the answer's moment with ten minutes over it"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
-tests = ["tests/test_sync_pair_own_add_new_skipped.py", "tests/test_sync_pair_own_add_skipped.py", "tests/test_sync_pair_own_add_taken_off.py", "tests/test_sync_pair_own_add_beside_a_change.py", "tests/test_sync_pair_hidden_stop.py"]
+tests = ["tests/test_sync_pair_own_add_new_skipped.py"]
 old = '''        at = timestamp()
         rows = {track: one'''
 new = '''        at = timestamp(pair_model._now() + OWN_ADD_WITHIN)
@@ -106,7 +106,7 @@ id = "R10_waited_for"
 description = "_own_adds_awaited: one known to have landed is waited for"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_own_add_new_skipped.py", "tests/test_sync_pair_own_add_skipped.py", "tests/test_sync_pair_own_add_taken_off.py", "tests/test_sync_pair_own_add_beside_a_change.py", "tests/test_sync_pair_hidden_stop.py"]
+tests = ["tests/test_sync_pair_own_add_new_skipped.py"]
 old = '''            if not one.landed
             and one.row not in rows
 '''
@@ -118,7 +118,7 @@ id = "R11_never_waited_for"
 description = "_own_adds_awaited: one not known to have landed is not waited for"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_own_add_new_skipped.py", "tests/test_sync_pair_own_add_skipped.py", "tests/test_sync_pair_own_add_taken_off.py", "tests/test_sync_pair_own_add_beside_a_change.py", "tests/test_sync_pair_hidden_stop.py"]
+tests = ["tests/test_sync_pair_own_add_new_skipped.py"]
 old = '''            if not one.landed
             and one.row not in rows
 '''
@@ -131,7 +131,7 @@ id = "R12_placed_as_a_persons"
 description = "plan_pair: an answered add left where it stands, not where the stopped order has it"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_own_add_new_skipped.py", "tests/test_sync_pair_own_add_skipped.py", "tests/test_sync_pair_own_add_taken_off.py", "tests/test_sync_pair_own_add_beside_a_change.py", "tests/test_sync_pair_hidden_stop.py"]
+tests = ["tests/test_sync_pair_own_add_new_skipped.py", "tests/test_sync_pair_hidden_stop.py"]
 old = '''                if not one.landed
                 and one.row not in rows
 '''
@@ -143,7 +143,7 @@ id = "R13_not_written"
 description = "asked_row: never says it landed"
 file = "src/cratekit/sync/pair_stopped.py"
 surface = "user"
-tests = ["tests/test_sync_pair_own_add_new_skipped.py", "tests/test_sync_pair_own_add_skipped.py", "tests/test_sync_pair_own_add_taken_off.py", "tests/test_sync_pair_own_add_beside_a_change.py", "tests/test_sync_pair_hidden_stop.py"]
+tests = ["tests/test_sync_pair_own_add_new_skipped.py"]
 old = '''**({LANDED: str(at)} if landed else {})'''
 new = '''**({} if landed else {})'''
 
@@ -152,7 +152,7 @@ id = "R14_not_read"
 description = "asked_beside: never reads that it landed"
 file = "src/cratekit/sync/pair_stopped.py"
 surface = "user"
-tests = ["tests/test_sync_pair_own_add_new_skipped.py", "tests/test_sync_pair_own_add_skipped.py", "tests/test_sync_pair_own_add_taken_off.py", "tests/test_sync_pair_own_add_beside_a_change.py", "tests/test_sync_pair_hidden_stop.py"]
+tests = ["tests/test_sync_pair_own_add_new_skipped.py"]
 old = '''landed=LANDED in said'''
 new = '''landed=False'''
 
@@ -161,7 +161,7 @@ id = "R15_before_alone"
 description = "_own_adds_taken_off: a date of that very moment is a person's (R-3026's rule, the fixed sample)"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_own_add_new_skipped.py", "tests/test_sync_pair_own_add_skipped.py", "tests/test_sync_pair_own_add_taken_off.py", "tests/test_sync_pair_own_add_beside_a_change.py", "tests/test_sync_pair_hidden_stop.py"]
+tests = ["tests/test_sync_pair_own_add_new_skipped.py", "tests/test_sync_pair_own_add_taken_off.py"]
 old = '''moment <= one.at for moment in moments'''
 new = '''moment < one.at for moment in moments'''
 
@@ -170,7 +170,7 @@ id = "R16_undated_goes"
 description = "_own_adds_taken_off: one Tidal does not date is taken off (R-3026's rule, the fixed sample)"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_own_add_new_skipped.py", "tests/test_sync_pair_own_add_skipped.py", "tests/test_sync_pair_own_add_taken_off.py", "tests/test_sync_pair_own_add_beside_a_change.py", "tests/test_sync_pair_hidden_stop.py"]
+tests = ["tests/test_sync_pair_own_add_new_skipped.py", "tests/test_sync_pair_own_add_taken_off.py"]
 old = '''moment is not None and moment <= one.at'''
 new = '''moment is None or moment <= one.at'''
 
@@ -179,7 +179,7 @@ id = "R17_row_still_there"
 description = "_own_adds_taken_off: its row still there or not (R-3026's rule, the fixed sample)"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_own_add_new_skipped.py", "tests/test_sync_pair_own_add_skipped.py", "tests/test_sync_pair_own_add_taken_off.py", "tests/test_sync_pair_own_add_beside_a_change.py", "tests/test_sync_pair_hidden_stop.py"]
+tests = ["tests/test_sync_pair_own_add_new_skipped.py", "tests/test_sync_pair_own_add_taken_off.py"]
 old = '''        if one.row in rows or key in holding:
             continue
 '''
@@ -190,7 +190,7 @@ id = "R18_past_the_snapshot"
 description = "PairStore.record: what was asked outlives the snapshot (R-3040, the fixed sample)"
 file = "src/cratekit/modules/outbound/pairs.py"
 surface = "user"
-tests = ["tests/test_sync_pair_own_add_new_skipped.py", "tests/test_sync_pair_own_add_skipped.py", "tests/test_sync_pair_own_add_taken_off.py", "tests/test_sync_pair_own_add_beside_a_change.py", "tests/test_sync_pair_hidden_stop.py"]
+tests = ["tests/test_sync_pair_own_add_new_skipped.py", "tests/test_sync_pair_own_add_beside_a_change.py"]
 old = '''asked=MappingProxyType(dict(asked or {})) if moved else held.asked,'''
 new = '''asked=MappingProxyType({**held.asked, **(asked or {})}),'''
 
@@ -199,7 +199,7 @@ id = "R19_earlier_answer_stands"
 description = "keep_landed: a later answer does not take the place of an earlier one"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
-tests = ["tests/test_sync_pair_own_add_new_skipped.py", "tests/test_sync_pair_own_add_skipped.py", "tests/test_sync_pair_own_add_taken_off.py", "tests/test_sync_pair_own_add_beside_a_change.py", "tests/test_sync_pair_hidden_stop.py"]
+tests = ["tests/test_sync_pair_own_add_new_skipped.py"]
 old = '''{**held_pair.asked, **kept}'''
 new = '''{**kept, **held_pair.asked}'''
 
@@ -208,7 +208,7 @@ id = "R20_put_back_not_checked"
 description = "check: one put back on Tidal since the plan is not looked for"
 file = "src/cratekit/sync/pair_check.py"
 surface = "user"
-tests = ["tests/test_sync_pair_own_add_new_skipped.py", "tests/test_sync_pair_own_add_skipped.py", "tests/test_sync_pair_own_add_taken_off.py", "tests/test_sync_pair_own_add_beside_a_change.py", "tests/test_sync_pair_hidden_stop.py"]
+tests = ["tests/test_sync_pair_own_add_new_skipped.py"]
 old = '''            if again:
                 moved.append(
                     Moved(
@@ -229,6 +229,6 @@ id = "R21_any_listed"
 description = "check: any such track still listed, its date not asked"
 file = "src/cratekit/sync/pair_check.py"
 surface = "user"
-tests = ["tests/test_sync_pair_own_add_new_skipped.py", "tests/test_sync_pair_own_add_skipped.py", "tests/test_sync_pair_own_add_taken_off.py", "tests/test_sync_pair_own_add_beside_a_change.py", "tests/test_sync_pair_hidden_stop.py"]
+tests = ["tests/test_sync_pair_own_add_new_skipped.py"]
 old = '''if track in listing.tracks and listing.dates.get(track) != one.account_dates.get(track)'''
 new = '''if track in listing.tracks'''
