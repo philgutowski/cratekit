@@ -141,28 +141,15 @@ file = "src/cratekit/sync/pair_read.py"
 surface = "user"
 tests = ["tests/test_sync_pair_own_add_taken_off.py"]
 old = '''
-            since=lambda at: since_snapshot(held, at),
-            new=NEW,
-            made=STEP_MADE,
-            asked=STEP_ASKED_ROWS,'''
+        since=lambda at: since_snapshot(held, at),
+        new=NEW,
+        made=STEP_MADE,
+        asked=STEP_ASKED_ROWS,'''
 new = '''
-            since=lambda at: True,
-            new=NEW,
-            made=STEP_MADE,
-            asked=STEP_ASKED_ROWS,'''
-
-[[rows]]
-id = "R13_since_not_asked"
-description = "asked_rows: a record's moment is never held against the snapshot"
-file = "src/cratekit/sync/pair_stopped.py"
-surface = "user"
-tests = ["tests/test_sync_pair_own_add_taken_off.py"]
-old = '''
-            if at is not None and since(at):
-                found.append('''
-new = '''
-            if at is not None:
-                found.append('''
+        since=lambda at: True,
+        new=NEW,
+        made=STEP_MADE,
+        asked=STEP_ASKED_ROWS,'''
 
 [[rows]]
 id = "R14_another_pairs"
@@ -175,19 +162,6 @@ old = '''
 '''
 new = '''
             if isinstance(steps, Mapping):
-'''
-
-[[rows]]
-id = "R15_empty_row"
-description = "asked_rows: a record with no row is read"
-file = "src/cratekit/sync/pair_stopped.py"
-surface = "user"
-tests = ["tests/test_sync_pair_own_add_taken_off.py"]
-old = '''
-            at = placeholders.parse_hearted(said.get(AT)) if row else None
-'''
-new = '''
-            at = placeholders.parse_hearted(said.get(AT)) if isinstance(said, Mapping) else None
 '''
 
 [[rows]]
@@ -286,27 +260,69 @@ new = '''
 '''
 
 [[rows]]
-id = "R23_every_ask_forgotten"
-description = "_forget_asked: a removal forgets every track asked for, whichever row it was"
-file = "src/cratekit/sync/pair_write.py"
-surface = "user"
-tests = ["tests/test_sync_pair_own_add_taken_off.py"]
-old = '''
-if pair_stopped.row_of(said) not in going}'''
-new = '''
-if not going}'''
-
-[[rows]]
-id = "R24_another_pairs_forgotten"
-description = "_forget_asked: another pair's record is written over too"
+id = "R24_another_pairs_rewritten"
+description = "_rewrite_asked: another pair's record is written over too"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_own_add_taken_off.py"]
 old = '''
             ) != playlist_id:
                 continue
-            kept ='''
+            said ='''
 new = '''
             ) == "":
                 continue
-            kept ='''
+            said ='''
+
+[[rows]]
+id = "R25_known_off_still_own"
+description = "_left_there: a track a later write is known to have taken off is still read as one it may have added"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+        own -= pair_stopped.known_off('''
+new = '''
+        own - pair_stopped.known_off('''
+
+[[rows]]
+id = "R26_old_list_of_it_planned"
+description = "left_by: a list of that one track alone is planned from"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+            before = pair_stopped.known_off(reader.asked_rows(target.account_id, held)).union(
+'''
+new = '''
+            before = frozenset().union(
+'''
+
+[[rows]]
+id = "R27_removal_not_said"
+description = "_write_account: a removal of the write's own add that landed is not said"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+            raise
+        _say_taken_off(playlist_id, set(removed).intersection(one.own_adds_off))
+'''
+new = '''
+            raise
+'''
+
+[[rows]]
+id = "R28_asked_again_still_off"
+description = "known_off: a track asked for again since is still read as off"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+        if one.track not in latest or one.at > latest[one.track].at:
+            latest[one.track] = one
+'''
+new = '''
+        if one.off is not None or one.track not in latest:
+            latest[one.track] = one
+'''
