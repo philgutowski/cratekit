@@ -98,6 +98,18 @@ A later date is a person's only where no write of ours made it: a sync that then
 track itself, and records no snapshot, forgets the date kept for it before it asks. The first
 build did not, and a track a person had taken off came back.
 
+The snapshot's own dates have the same trap with no stop at all (R-3046, 2026-12-24). A sync that skips
+one side moves no snapshot, so the date it holds of a track that sync then adds itself is older than the
+add's, and the add reads as a person's. So does one of a sync of both sides that raised. The date is
+moved just before the request, and only the date: what each side held stays, or the removal still owed
+on the other side is lost.
+
+The first build forgot the date, and the review showed what that costs: with none to hold a later one to, a
+track a person then put back on Tidal was taken off, which had been kept. Failing by keeping had become
+failing by deleting. The date is replaced instead by the latest moment the add can be dated, this
+machine's clock and ten minutes. That clock is no stand in for the date, and it does for a bound: an own
+add dated past it comes back, as before, and a person's inside it is still taken off, as is one the snapshot never had a date for.
+
 ## The order has a later base of its own (R-3038, 2026-12-24)
 
 Leaving the snapshot where it was is right for what each side held and wrong for who changed the
@@ -152,3 +164,16 @@ track as soon as it read itself, and the move was lost where the one it had pass
 read. So a track newly not read is judged by where the moved ones were last known to stand, not where
 they were left. The other way about, a moved track that reads while none it passed does has changed nothing
 among the tracks that read, and leading for it then undid an order made in rekordbox for no gain.
+
+## A track the merge cannot read still has a place (R-3043, 2026-12-24)
+
+A track the account lists with no title is left out of the merge and does not hold the snapshot
+back, so what the merge does with its row is recorded as if both sides agreed on it. Left behind its
+neighbour in rekordbox while the account's order led, it stood in two places, and the next sync that
+could read it took rekordbox's. So where the account leads, its listed place is handed to the merge
+(`pair_merge.Side.listed`), to place a row and nothing else.
+
+The trap is that the account leads by default when neither side changed. A person's move of it in
+rekordbox is never sent while it does not read, so the sides stand apart on it at the snapshot, and
+taking the account's place then undoes that move at the very next sync. A disagreement at the
+snapshot is a place still owed to the account, and only a move on the account since outranks it.
