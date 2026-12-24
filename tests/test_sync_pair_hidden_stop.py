@@ -20,7 +20,7 @@ from tests.test_sync_pair import sync as gated
 from tests.test_sync_pair_discover import VERB, sync
 from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
 from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
-from tests.test_sync_pair_failed_add_request import _settled_as
+from tests.test_sync_pair_failed_add_request import _kept_orders, _settled_as
 from tests.test_sync_pair_settle import _listed_unread
 from tests.test_sync_pair_stopped_order import _line
 from tests.test_sync_pair_two_stops import (
@@ -238,6 +238,111 @@ def test_the_gate_names_the_earlier_stop_whose_rekordbox_write_is_read(pair):
     assert f"what run {first} left in rekordbox, stopped too, is read" in _line(VERB, pair.account_id)
 
 
+def _first_brought(pair: Twice, dated: timedelta | None = timedelta(hours=-2)) -> None:
+    """The first stop brought 5 into rekordbox, Tidal dating a person's add of it ``dated`` from now."""
+    if dated is not None:
+        pair.world.dates["t5"] = datetime.now(UTC) + dated
+    _first_wrote_rekordbox(pair)
+
+
+def _nothing_landed(pair: Twice) -> None:
+    """A second stop with rekordbox skipped, its only add known not to have landed."""
+    pair.puts("1", "4", "3", "2", *(["5"] if "5" in pair.held else []), add=("4",))
+    pair.stopped_by(lands=False, rekordbox="skip", add=1)
+
+
+def _put_back(pair: Twice, row: str, dated: datetime | None) -> None:
+    """A track off both sides, put back on Tidal by a person."""
+    pair.takes_off("rekordbox", row)
+    pair.takes_off("account", row)
+    pair.provider.members.append(f"t{row}")
+    pair.world.dates.pop(f"t{row}", None)
+    if dated is not None:
+        pair.world.dates[f"t{row}"] = dated
+
+
+@pytest.mark.parametrize("dated", (timedelta(hours=-2), None), ids=("dated-then", "undated-then"))
+@pytest.mark.parametrize("second", ("none", "before", "after"))
+def test_a_track_one_stop_brought_in_off_both_sides_and_put_back_on_tidal_is_kept(pair, dated, second):
+    """The card: that stop alone is read for what each side held, whatever a second that landed nothing did."""
+    _first_brought(pair, dated)
+    if second == "before":
+        _nothing_landed(pair)
+    _put_back(pair, "5", datetime.now(UTC))
+    if second == "after":
+        _nothing_landed(pair)
+    pair.right()
+    for _ in range(3):
+        exited(sync())
+    _settled_as(pair, *(("1", "3", "2", "5") if second == "none" else ("1", "4", "3", "2", "5")))
+
+
+@pytest.mark.parametrize("ahead", (-7200, 0, 60), ids=("long-before", "just-before", "clock-ahead"))
+@pytest.mark.parametrize("second", ("none", "nothing-landed", "part-landed"))
+def test_a_track_a_stop_brought_in_taken_off_in_rekordbox_alone_stays_off(pair, ahead, second):
+    """Nobody touched 5 on Tidal since, so its date there is the one the stop read, however late it reads."""
+    _first_brought(pair, timedelta(seconds=ahead))
+    if second != "none":
+        (_nothing_landed if second == "nothing-landed" else _before_a_move)(pair)
+    pair.takes_off("rekordbox", "5")
+    pair.right()
+    for _ in range(3):
+        exited(sync())
+    _settled_as(pair, *("132" if second == "none" else "1432"))
+
+
+def test_a_track_tidal_lists_as_two_releases_taken_off_in_rekordbox_alone_stays_off(pair):
+    """The later release's date is one the stop read too, so it is no change of the other's."""
+    pair.world.codes["t9"] = pair.world.codes["t2"]
+    pair.world.dates.update({"t2": datetime.now(UTC) - timedelta(hours=2), "t9": datetime.now(UTC)})
+    pair.provider.members.append("t9")
+    exited(sync())
+    assert pair.held == ["1", "2"] and pair.pair().account_added["t9"]
+    pair.world.dates["t9"] = datetime.now(UTC) + timedelta(seconds=60)
+    _first_wrote_rekordbox(pair)
+    pair.takes_off("rekordbox", "2")
+    pair.right()
+    for _ in range(3):
+        exited(sync())
+    _settled_as(pair, "1", "3", "5")
+
+
+def test_a_stop_keeps_the_date_of_each_track_it_read_on_tidal_and_none_for_its_own_add(pair):
+    pair.world.dates.update({"t1": datetime.now(UTC), "t3": datetime.now(UTC)})
+    _first_wrote_rekordbox(pair)
+    (step,) = _kept_orders()
+    assert step["dates"] == {"t1": pair.world.dates["t1"].isoformat(), "t2": "", "t5": ""}
+
+
+def test_a_track_put_back_on_tidal_and_then_taken_off_in_rekordbox_stays_off(pair):
+    """Both are changes since the stop, and the later one stands."""
+    _first_brought(pair)
+    pair.world.dates["t5"] = datetime.now(UTC)
+    pair.takes_off("rekordbox", "5")
+    pair.world.sql(
+        "UPDATE djmdSongPlaylist SET updated_at = ? WHERE PlaylistID = ? AND ContentID = '5'",
+        (datetime.now(UTC) + timedelta(minutes=5)).strftime("%Y-%m-%d %H:%M:%S.%f +00:00"), pair.rekordbox,
+    )
+    pair.right()
+    exited(sync())
+    _settled_as(pair, "1", "3", "2")
+
+
+@pytest.mark.parametrize("how", ("undated", "an-older-list", "an-earlier-version"))
+def test_a_track_put_back_that_no_date_shows_is_taken_off_as_it_was(pair, how):
+    """With no later date from Tidal, or none kept to hold it to, it reads as taken off in rekordbox alone."""
+    kept = pair_stopped.ordering_step
+    with pair.monkeypatch.context() as earlier:
+        if how == "an-earlier-version":
+            earlier.setattr(pair_stopped, "ordering_step", lambda **step: kept(**{**step, "dates": None}))
+        _first_brought(pair)
+    was = pair.world.dates["t5"]
+    _put_back(pair, "5", {"undated": None, "an-older-list": was}.get(how, datetime.now(UTC)))
+    pair.right()
+    exited(sync())
+    _settled_as(pair, "1", "3", "2")
+
+
 def test_one_stop_alone_dates_nothing_it_added_as_put_back(pair):
     """Tidal's clock can run ahead of this one's, so its date for the stop's own add can be later."""
     pair.puts("1", "3", "2", add=("3",))
@@ -362,6 +467,28 @@ def test_a_later_stop_moves_only_a_track_both_sides_held_or_neither():
     assert sorted(last.account) == ["both", "unlanded"]
     assert dict(last.rekordbox) == {"both": "9", "unlanded": "5"}
     assert last.agreed["unlanded"] == NOON + timedelta(minutes=2)
+
+
+def test_a_tracks_date_is_from_the_stop_its_place_is_read_from():
+    first = {
+        "start": ["both", "owed", "alone"], "target": ["both", "owed", "alone"],
+        "rekordbox": [("both", "1"), ("owed", "2"), ("alone", "3")],
+        "dates": {"both": "one", "owed": "one", "alone": "one"},
+    }
+    # "owed" was off rekordbox as the second began, so its date there says nothing of the base.
+    second = {
+        "start": ["both", "owed", "new"], "target": ["both", "owed", "new"],
+        "rekordbox": [("both", "1"), ("new", "4")], "dates": {"both": "two", "owed": "two", "new": "two"},
+    }
+    assert dict(_left(first).dates) == first["dates"]
+    assert dict(_left(first, second).dates) == {"both": "two", "owed": "one", "alone": "one", "new": "two"}
+
+
+@pytest.mark.parametrize("said, read", ((None, {}), ("t1", {}), ({"t1": 7, "t2": "", "t3": "x"}, {"t2": "", "t3": "x"})))
+def test_a_date_that_does_not_read_is_as_one_never_kept(said, read):
+    record = _Record("one", 0)
+    record.done["pair"]["ordering"]["dates"] = said
+    assert dict(_read(record).dates) == read
 
 
 @pytest.mark.parametrize("passed", (False, True))

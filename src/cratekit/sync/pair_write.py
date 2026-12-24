@@ -905,6 +905,9 @@ def _write_account(
                 left=left,
                 add_failed=add_failed,
                 finishes=one.finishing if one.finishing_order else "",
+                # R-3037. What Tidal dated each track this plan read there, so one put back
+                # since is told by a later date from the same clock.
+                dates={track: one.account_dates.get(track, "") for track in one.account_now},
                 # R-3020. WHERE THE STOPPED WRITE THIS ONE FINISHES COMMITTED REKORDBOX
                 # AND THIS ONE DID NOT, this order is read beside that write, which stays the
                 # one read for its moves and for what each side held.

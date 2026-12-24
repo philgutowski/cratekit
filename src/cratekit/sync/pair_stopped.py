@@ -63,7 +63,7 @@ Pure: it reads and writes nothing. Layer: modules.
 from __future__ import annotations
 
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Any
 
@@ -101,6 +101,9 @@ OFF = "off"
 #: which is from after that add, and when its doubt began, which may be an earlier add's.
 WITH = "with"
 SINCE = "since"
+#: R-3037. The date the account gave each track in the listing the write was planned from,
+#: ``""`` where it gave none. A track not here was not listed, so its add is the write's own.
+DATES = "dates"
 
 
 @dataclass(frozen=True, slots=True)
@@ -172,6 +175,8 @@ class StoppedWrite:
     #: R-3025. The latest stopped write no later than this one that wrote rekordbox,
     #: then each stop since not read beside another, in turn; empty where none wrote it.
     bases: tuple[StoppedWrite, ...] = ()
+    #: R-3037. :data:`DATES`, empty where an earlier version kept none.
+    dates: Mapping[str, str] = field(default_factory=dict)
 
     def ordered(self, now: Sequence[str]) -> StoppedWrite | Owed:
         """What says the order owed over the account's order ``now``: a later stop's, or this write's own (R-3020).
@@ -266,12 +271,14 @@ def ordering_step(
     add_failed: bool = False,
     finishes: str = "",
     beside: bool = False,
+    dates: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """What a write records as it begins an account order, for a later plan to read.
 
     ``left`` (U1201) and ``add_failed`` (R-3011) are for a continue of the same run
     alone (:func:`left_by`, :func:`begun`). ``finishes`` and ``beside`` (R-3020) say
     which stopped write it was finishing, and that it never stands in that one's place.
+    ``dates`` (R-3037) is :data:`DATES`.
     """
     return {
         **({FINISHES: str(finishes)} if finishes else {}),
@@ -286,6 +293,7 @@ def ordering_step(
         REKORDBOX: [[str(content_id), str(row_id)] for content_id, row_id in rekordbox],
         WRITTEN: bool(written),
         LINKS: {str(remote): str(row) for remote, row in sorted(links.items())},
+        **({DATES: {str(one): str(said) for one, said in dates.items()}} if dates is not None else {}),
     }
 
 
@@ -513,7 +521,15 @@ def _read(
         ),
         finishes=str(value.get(FINISHES) or ""),
         beside=value.get(BESIDE) is True,
+        dates=_dates(value.get(DATES)),
     )
+
+
+def _dates(value: Any) -> dict[str, str]:
+    """:data:`DATES` read back; one that does not read is left out, so its track reads as never listed."""
+    if not isinstance(value, Mapping):
+        return {}
+    return {one: said for one, said in value.items() if isinstance(one, str) and isinstance(said, str)}
 
 
 @dataclass(frozen=True, slots=True)
@@ -523,12 +539,14 @@ class LeftOnBoth:
     ``account`` is ids and ``rekordbox`` memberships. WHAT EACH SIDE HELD, NEVER ITS
     ORDER, where more than one stop is read: a change of order is measured as it is
     without them (``pair_merge.Base.order``). ``agreed`` is when a later stop last found
-    a track on both sides, by key.
+    a track on both sides, by key. ``dates`` is what the account said of each id when the
+    stop its place here is read from listed it (R-3037, :data:`DATES`).
     """
 
     account: tuple[str, ...]
     rekordbox: tuple[tuple[str, str], ...]
     agreed: Mapping[str, datetime]
+    dates: Mapping[str, str]
 
 
 def left_on_both(
@@ -549,6 +567,7 @@ def left_on_both(
     """
     account, rekordbox = _account_left(writes[0]), writes[0].rekordbox
     agreed: dict[str, datetime] = {}
+    dates = dict(writes[0].dates)
     for write in writes[1:]:
         now = _account_left(write)
         there = {track(one) for one in now}
@@ -563,7 +582,8 @@ def left_on_both(
             *(one for one in rekordbox if row(one[0]) in owed),
         )
         agreed.update(dict.fromkeys(both, write.at))
-    return LeftOnBoth(account, rekordbox, agreed)
+        dates.update((one, said) for one, said in write.dates.items() if track(one) in both)
+    return LeftOnBoth(account, rekordbox, agreed, dates)
 
 
 def _account_left(write: StoppedWrite) -> tuple[str, ...]:
