@@ -16,8 +16,8 @@ from tests.test_rebuild import cfg as cfg  # noqa: PLC0414
 from tests.test_rebuild import gates_pass as gates_pass  # noqa: PLC0414
 from tests.test_rebuild import library as library  # noqa: PLC0414
 from tests.test_sync_pair import sync as gated
+from tests.test_sync_pair_discover import LivePlaylist, sync
 from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
-from tests.test_sync_pair_discover import sync
 from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
 from tests.test_sync_pair_failed_add_request import _settled_as
 from tests.test_sync_pair_hidden_stop import _drops
@@ -101,11 +101,11 @@ def test_with_no_skip_the_order_made_last_leads(three, side):
     _settled_as(three, "3", "2", "1")
 
 
-def _stops_before_a_move(pair: Twice) -> None:
-    """Rekordbox skipped, and the connection dropped as its order began, its add landed."""
+def _stops_before_a_move(pair: Twice, *, rekordbox: str = "skip") -> None:
+    """The connection dropped as its order began, its add landed, rekordbox skipped unless said."""
     with pair.monkeypatch.context() as dropped:
         dropped.setattr(tidal_account.TidalAccount, "order_tracks", _drops)
-        failed(gated(rekordbox="skip"))
+        failed(gated(rekordbox=rekordbox))
 
 
 def _the_first_wrote_a_new_order(pair: Twice) -> None:
@@ -252,6 +252,92 @@ def test_a_sync_that_skipped_tidal_after_a_stop_is_what_a_later_order_is_judged_
     _settled_as(pair, *last)
 
 
+@pytest.mark.parametrize("skipped", SIDES)
+def test_a_whole_sync_over_two_sides_put_back_ends_what_a_skipped_one_kept(three, skipped):
+    """Both stand as the snapshot says again, so nothing but the kept order is left to record."""
+    _on_tidal(three, "132")
+    _skipping(skipped)
+    _on_tidal(three, "123")
+    three.puts("1", "2", "3")
+    exited(sync())
+    assert _left(three) is None
+    three.puts("3", "2", "1")
+    exited(sync())
+    _settled_as(three, "3", "2", "1")
+
+
+def _a_stop_then_a_tidal_order_a_skipped_sync_took(pair: Twice, *, skipped: str = "account") -> None:
+    pair.puts("1", "2", "3", "4", add=("3", "4"))
+    exited(sync())
+    pair.puts("1", "2", "4", "3")
+    _stops_before_a_move(pair, rekordbox="apply")
+    _on_tidal(pair, "2134")
+    _skipping(skipped)
+    pair.right()
+
+
+@pytest.mark.parametrize("skipped", SIDES)
+@pytest.mark.parametrize("off", SIDES)
+def test_a_stopped_order_a_later_sync_moved_past_never_comes_back(pair, skipped, off):
+    """2 taken off leaves the rest standing on Tidal as the stopped write began."""
+    _a_stop_then_a_tidal_order_a_skipped_sync_took(pair, skipped=skipped)
+    pair.takes_off(off, "2")
+    if off == "rekordbox":
+        _skipping("rekordbox")
+        pair.right()
+    exited(sync())
+    _settled_as(pair, "1", "3", "4")
+
+
+def test_tidal_put_back_to_where_a_stopped_order_began_leads(pair):
+    _a_stop_then_a_tidal_order_a_skipped_sync_took(pair)
+    _on_tidal(pair, "1234")
+    _skipping("account")
+    pair.right()
+    exited(sync())
+    _settled_as(pair, "1", "2", "3", "4")
+
+
+def test_the_warning_of_a_stop_a_later_sync_moved_past_says_the_side_that_leads(pair):
+    _a_stop_then_a_tidal_order_a_skipped_sync_took(pair)
+    pair.puts("4", "3", "2", "1")
+    said = " ".join(one["message"] for one in exited(sync())["warnings"])
+    assert pair.held == ["4", "3", "2", "1"]
+    assert "each side's order is read against the one that sync left it in; order follows rekordbox" in said
+    assert "so the account's order leads" not in said
+
+
+@pytest.mark.parametrize("skipped", SIDES)
+def test_a_track_unread_at_the_skipped_sync_and_moved_since_leads(three, skipped):
+    three.puts("1", "3", "2")
+    three.world.unreadable = {"t3"}
+    _skipping(skipped)
+    three.world.unreadable = set()
+    assert _left(three)[0] == "123"
+    _on_tidal(three, "312")
+    exited(sync())
+    _settled_as(three, "3", "1", "2")
+
+
+@pytest.mark.parametrize("skipped", SIDES)
+def test_a_track_withheld_at_the_skipped_sync_and_moved_since_leads(three, monkeypatch, skipped):
+    """An add beside it is what that sync has to write, no order going to a list served short."""
+    if skipped == "rekordbox":
+        three.puts("1", "3", "2", "4", add=("4",))
+    else:
+        three.puts("1", "3", "2")
+        three.provider.members.append("t4")
+    three.provider.members.remove("t3")
+    with monkeypatch.context() as patched:
+        patched.setattr(LivePlaylist, "num_tracks", property(lambda one: len(three.provider.members) + 1))
+        _skipping(skipped)
+    assert _left(three)[0] == "1234"
+    assert three.provider.members == ["t1", "t2", "t4"]
+    three.provider.members[:] = ["t3", "t1", "t2", "t4"]
+    exited(sync())
+    _settled_as(three, "3", "1", "2", "4")
+
+
 def test_the_order_from_before_a_skipped_sync_served_again_is_not_brought_into_rekordbox(three):
     three.puts("1", "3", "2")
     _skipping("rekordbox")
@@ -289,7 +375,7 @@ def test_a_kept_order_reads_back_and_one_that_is_not_one_refuses(three):
     document = json.loads(store.path.read_text())
     held = document["pairs"][three.account_id]
     assert kept is not None and held["order_left"] == kept.to_json()
-    for field, wrong in (("account", ["t1", ""]), ("rekordbox", "132"), ("leader", "both"), ("at", "")):
+    for field, wrong in (("account", ["t1", ""]), ("rekordbox", "132"), ("leader", "both"), ("at", ""), ("finishing", 1)):
         said = {**held, "order_left": {**kept.to_json(), field: wrong}}
         store.path.write_text(json.dumps({**document, "pairs": {three.account_id: said}}))
         with pytest.raises(CratekitError) as refused:

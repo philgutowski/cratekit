@@ -96,7 +96,7 @@ description = "plan_pair: a Tidal order made after a skipped sync, on an earlier
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''        moved_nothing = moved_since_left or (off_path and stopped_write.sent_nothing)
+old = '''        moved_nothing = stop_passed or (off_path and stopped_write.sent_nothing)
 '''
 new = '''        moved_nothing = off_path and stopped_write.sent_nothing
 '''
@@ -107,10 +107,10 @@ description = "plan_pair: with a stop to finish, rekordbox is judged by that sto
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''        if order_left is not None:
-            # R-3038. A SYNC SINCE'''
+old = '''        if finishing_still:
+            # R-3038. The sync since'''
 new = '''        if False:
-            # R-3038. A SYNC SINCE'''
+            # R-3038. The sync since'''
 
 [[rows]]
 id = "R12_leader_account"
@@ -118,15 +118,11 @@ description = "OrderLeft: the side that led is not kept"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''            leader=one.merged.leader,
-            at=timestamp(),
-        ),
-    )
+old = '''        leader=one.merged.leader,
+        at=timestamp(),
 '''
-new = '''            leader=pair_merge.ACCOUNT,
-            at=timestamp(),
-        ),
-    )
+new = '''        leader=pair_merge.ACCOUNT,
+        at=timestamp(),
 '''
 
 [[rows]]
@@ -135,15 +131,11 @@ description = "OrderLeft: rekordbox is said to have led"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''            leader=one.merged.leader,
-            at=timestamp(),
-        ),
-    )
+old = '''        leader=one.merged.leader,
+        at=timestamp(),
 '''
-new = '''            leader=pair_merge.REKORDBOX,
-            at=timestamp(),
-        ),
-    )
+new = '''        leader=pair_merge.REKORDBOX,
+        at=timestamp(),
 '''
 
 [[rows]]
@@ -152,8 +144,8 @@ description = "_keep_order: Tidal's order is kept as the plan read it, not as wr
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''account_after if account_after is not None else one.account_before or one.account_now'''
-new = '''one.account_before or one.account_now'''
+old = '''tuple(account_after if account_after is not None else one.account_before or one.account_now)'''
+new = '''tuple(one.account_before or one.account_now)'''
 
 [[rows]]
 id = "R15_rekordbox_before"
@@ -161,11 +153,11 @@ description = "_keep_order: rekordbox's order is kept as the plan read it, not a
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''                if rekordbox_after is not None
-                else tuple(content_id for content_id, _row in one.rekordbox_before)
+old = '''            if rekordbox_after is not None
+            else tuple(content_id for content_id, _row in one.rekordbox_before)
 '''
-new = '''                if False
-                else tuple(content_id for content_id, _row in one.rekordbox_before)
+new = '''            if False
+            else tuple(content_id for content_id, _row in one.rekordbox_before)
 '''
 
 [[rows]]

@@ -611,6 +611,9 @@ class PairPlan:
     finishing_over: str = ""
     #: U234. Whether that write sent no move, so an order off its path is the person's.
     stop_moved_nothing: bool = False
+    #: R-3038. Whether a sync since, one side of it skipped, took an order other than that
+    #: write's, so each side is read against what that sync left.
+    stop_passed: bool = False
     #: R-1446. Whether only unread tracks moved since the stop, so the order
     #: was finished with each moved one kept where the person put it.
     stop_unread_moved: bool = False

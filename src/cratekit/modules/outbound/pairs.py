@@ -102,17 +102,21 @@ class OrderLeft:
 
     ``account`` is track ids, ``rekordbox`` content ids, and ``leader`` the side whose
     order that write followed. ITS ORDER ALONE: what each side held stays the snapshot's.
+    ``finishing`` is the run whose stopped order that write was finishing, or empty where
+    it took another since, which ends that stop's.
     """
 
     account: tuple[str, ...]
     rekordbox: tuple[str, ...]
     leader: str
     at: str
+    finishing: str = ""
 
     def to_json(self) -> dict[str, Any]:
         return {
             "account": list(self.account), "rekordbox": list(self.rekordbox),
             "leader": self.leader, "at": self.at,
+            **({"finishing": self.finishing} if self.finishing else {}),
         }
 
 
@@ -428,6 +432,7 @@ class PairStore:
             and _ids(ordered.get("rekordbox"))
             and ordered.get("leader") in (ACCOUNT_SIDE, REKORDBOX_SIDE)
             and _moment(ordered.get("at"))
+            and isinstance(ordered.get("finishing", ""), str)
         ):
             raise refused("says the order a write left as something that is not one")
         return Pair(
@@ -451,7 +456,8 @@ class PairStore:
             left=None if left is None else tuple(left["tracks"]),
             left_at="" if left is None else left["at"],
             order_left=None if ordered is None else OrderLeft(
-                tuple(ordered["account"]), tuple(ordered["rekordbox"]), ordered["leader"], ordered["at"]
+                tuple(ordered["account"]), tuple(ordered["rekordbox"]), ordered["leader"],
+                ordered["at"], ordered.get("finishing", ""),
             ),
         )
 

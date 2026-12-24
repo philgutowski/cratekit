@@ -491,6 +491,8 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     off_path = False
     reordered_since_stop = False
     moved_nothing = False
+    stop_passed = False
+    finishing_still = False
     unread_moved = False
     moved_unread: frozenset[str] = frozenset()
     unread_unsent = False
@@ -505,13 +507,19 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         )
         # A write that sent no move left no partial state, so an order off its
         # path is a person's (R-1420).
-        # R-3038. Nor is one it was not in when a sync since finished with a side skipped.
-        moved_since_left = (
+        # R-3038. AND ITS ORDER IS OVER ONCE A SYNC SINCE TOOK ANOTHER, or a person did
+        # after one that was finishing it, a side of each skipped: a track taken off can
+        # leave the rest standing as that write began.
+        finishing_still = order_left is not None and order_left.finishing == stopped_write.run_id
+        stop_passed = (
             order_left is not None
             and stopped_write.sent_nothing
-            and pair_merge.order_changed(account_keys, as_left(order_left).account)
+            and (
+                not finishing_still
+                or pair_merge.order_changed(account_keys, as_left(order_left).account)
+            )
         )
-        moved_nothing = moved_since_left or (off_path and stopped_write.sent_nothing)
+        moved_nothing = stop_passed or (off_path and stopped_write.sent_nothing)
         reordered_since_stop = moved_nothing or _moved_since_stop(
             reader, target, name, held, stopped_write, reading, off_path=off_path, unread=unread
         )
@@ -521,7 +529,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         kept_after = _kept_after(held, stopped_write)
         if (
             reordered_since_stop
-            and not moved_since_left
+            and not stop_passed
             and unread
             and not _readable_moved(
                 stopped_write, kept_after, reading, unread, moved_nothing=moved_nothing
@@ -558,8 +566,8 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             ),
             leader=ordered.leader,
         )
-        if order_left is not None:
-            # R-3038. A SYNC SINCE GAVE REKORDBOX AN ORDER of its own, or was led by the other side.
+        if finishing_still:
+            # R-3038. The sync since that was finishing it may have put that order in rekordbox.
             stopped = replace(
                 stopped, rekordbox=as_left(order_left).rekordbox, leader=order_left.leader
             )
@@ -778,6 +786,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             stopped_write.bases[0].run_id if left is not None and not folded and not first_sync else ""
         ),
         stop_moved_nothing=moved_nothing,
+        stop_passed=stop_passed,
         stop_unread_moved=unread_moved,
         stop_unread_others=bool(moved_unread) and bool(set(unread) - moved_unread),
         stop_unread_unsent=unread_unsent,

@@ -3368,7 +3368,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   side of: each side is held against the order that sync left it in, not the one from before it.
   Where neither side was reordered since, the order still owed to the skipped side is written there,
   and where both were, Tidal's leads. The same holds after a stopped sync that skipped rekordbox
-  where an earlier one, stopped too, had written it (R-3038).
+  where an earlier one, stopped too, had written it (R-3038). It does not hold after a sync stopped
+  among the moves it sent to Tidal, whose own rules are below.
 - An order is sent in one go, then read once, about 30 seconds later or
   after the other pairs are written. Not served yet, the pair is pending: the
   run ends ok and names it, every track is on Tidal and rekordbox is
@@ -3401,7 +3402,9 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   Tidal playlist in rekordbox's order. Where the stopped write is known to
   have sent none of its moves (a write by this version that stopped before
   its first move), any order but the one it began from is yours and leads
-  at once, even one its first moves would have left. A move you make on Tidal leads only
+  at once, even one its first moves would have left. Once a later sync, one side of it skipped, has
+  taken another order than the stopped one's, the stopped one's is over, and each side is held
+  against what that later sync left. A move you make on Tidal leads only
   when syncs that wrote nothing to the pair (its Tidal side skipped, or the
   pair left out pending) have read the stopped playlist off those moves'
   path in one order at least 5 minutes apart: a later sync that reads

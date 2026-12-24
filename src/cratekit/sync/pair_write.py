@@ -150,6 +150,40 @@ def _record(
 
 
 
+def order_left(
+    one: PairPlan,
+    held: Any,
+    *,
+    rekordbox_after: Sequence[playlist_pair.Row] | None = None,
+    account_after: Sequence[str] | None = None,
+) -> Any:
+    """The ``pairs.OrderLeft`` a write of ``one`` leaves, a side passed None standing as the plan read it (R-3038)."""
+    from cratekit.modules.outbound import pairs
+
+    now = tuple(account_after if account_after is not None else one.account_before or one.account_now)
+    if one.unread or one.withheld:
+        # A TRACK THE PLAN COULD NOT READ KEEPS THE PLACE IT WAS KNOWN IN, or one moved
+        # once it reads again would show no change. Not where the others were reordered
+        # too, since where it went among them is not known.
+        unread = {named.remote_id for named in one.unread}
+        was = held.order_left.account if held.order_left is not None else held.account or ()
+        read = tuple(track for track in now if track not in unread)
+        if not pair_merge.order_changed(read, was):
+            now = pair_merge.placed(read, was)
+    return pairs.OrderLeft(
+        account=now,
+        rekordbox=(
+            tuple(row.content_id for row in rekordbox_after)
+            if rekordbox_after is not None
+            else tuple(content_id for content_id, _row in one.rekordbox_before)
+        ),
+        leader=one.merged.leader,
+        at=timestamp(),
+        finishing=one.finishing if one.finishing_order else "",
+    )
+
+
+
 def _keep_order(
     cfg: config.Config,
     one: PairPlan,
@@ -160,9 +194,9 @@ def _keep_order(
 ) -> None:
     """Keep the order this write leaves on each side, for the next plan to tell a person's by (R-3038).
 
-    A side passed None stands as the plan read it. ONLY FOR A SYNC THAT SKIPPED A SIDE, or
-    where one did since the snapshot: what it kept would otherwise be from before this
-    write, and an order this one put in rekordbox would read as a person's.
+    ONLY FOR A SYNC THAT SKIPPED A SIDE, or where one did since the snapshot: what it
+    kept would otherwise be from before this write, and an order this one put in
+    rekordbox would read as a person's.
     """
     from cratekit.modules.outbound import pairs
 
@@ -172,18 +206,7 @@ def _keep_order(
         return
     store.leave_order(
         one.target.account_id,
-        pairs.OrderLeft(
-            account=tuple(
-                account_after if account_after is not None else one.account_before or one.account_now
-            ),
-            rekordbox=(
-                tuple(row.content_id for row in rekordbox_after)
-                if rekordbox_after is not None
-                else tuple(content_id for content_id, _row in one.rekordbox_before)
-            ),
-            leader=one.merged.leader,
-            at=timestamp(),
-        ),
+        order_left(one, held, rekordbox_after=rekordbox_after, account_after=account_after),
     )
 
 
