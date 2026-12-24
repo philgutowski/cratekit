@@ -606,6 +606,9 @@ class PairPlan:
     finishing_off_path: bool = False
     reordered_since_stop: bool = False
     finishing_folded: bool = False
+    #: R-3025. The earlier stopped run that wrote rekordbox where that one skipped it,
+    #: so what it left there is what the plan merged against, or empty.
+    finishing_over: str = ""
     #: U234. Whether that write sent no move, so an order off its path is the person's.
     stop_moved_nothing: bool = False
     #: R-1446. Whether only unread tracks moved since the stop, so the order

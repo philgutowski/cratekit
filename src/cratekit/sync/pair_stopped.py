@@ -22,9 +22,9 @@ orders for minutes (``sync/pair_plan``).
 **AND ITS ADDITIONS AND REMOVALS, WHEN IT WROTE BOTH SIDES.** The order begins
 only once those returned, or once an add failed with the order still owed, its
 start then holding what is known to be there (R-3011), so where it also committed
-rekordbox the plan merges against what it left. Where it skipped rekordbox neither base moves,
-since a base moved for one side alone reads the other side's removals as
-never made (``docs/solutions``, the two sided snapshot).
+rekordbox the plan merges against what it left. Where it skipped rekordbox its own record moves
+neither base, unless an earlier stop wrote it (R-3025, below), since a base moved for one side
+alone reads the other side's removals as never made (``docs/solutions``, the two sided snapshot).
 
 **SENT BLIND, A WRITE IS PENDING UNTIL IT CAN BE READ (U231).** Moves go with
 no read back between them, recorded first (:func:`moving_step`). The next
@@ -44,7 +44,13 @@ later one where only it says how far its moves got, or where only it says what i
 in rekordbox and nothing of the later one is known to have landed. The
 later one's order is then the one owed, with its own rows placed, so it is read beside
 the earlier write (:class:`Owed`) and for its order alone: the moves, the reading they
-are judged from, the fold and the links stay the earlier one's.
+are judged from, the bases and the links are read without it.
+
+**AND ONE THAT SKIPPED REKORDBOX NEVER HIDES WHAT AN EARLIER ONE PUT THERE (R-3025).**
+Where the later one stands, for its moves and what it left on the account, the bases are
+still those of the latest stop that wrote rekordbox, moved on by each stop since
+(:func:`left_on_both`) only for a track both sides held, or neither, as it began. They say
+what each side held and no order: who changed the order is judged as it is without them.
 
 **A TRACK A WRITE ASKED FOR AND NEVER KNEW TO HAVE LANDED IS ITS OWN (R-3026).** The
 account may hold it, where it would read as a person's addition, so the write keeps
@@ -62,6 +68,7 @@ from datetime import datetime
 from typing import Any
 
 from cratekit.cli.output import count_of
+from cratekit.sync import pair_merge
 
 #: The fields an ordering step records, by name.
 AT = "at"
@@ -162,6 +169,9 @@ class StoppedWrite:
     finishes: str = ""
     beside: bool = False
     owed: Owed | None = None
+    #: R-3025. The latest stopped write no later than this one that wrote rekordbox,
+    #: then each stop since not read beside another, in turn; empty where none wrote it.
+    bases: tuple[StoppedWrite, ...] = ()
 
     def ordered(self, now: Sequence[str]) -> StoppedWrite | Owed:
         """What says the order owed over the account's order ``now``: a later stop's, or this write's own (R-3020).
@@ -506,6 +516,62 @@ def _read(
     )
 
 
+@dataclass(frozen=True, slots=True)
+class LeftOnBoth:
+    """What stopped writes left on each side, for a plan to merge against (R-3025).
+
+    ``account`` is ids and ``rekordbox`` memberships. WHAT EACH SIDE HELD, NEVER ITS
+    ORDER, where more than one stop is read: a change of order is measured as it is
+    without them (``pair_merge.Base.order``). ``agreed`` is when a later stop last found
+    a track on both sides, by key.
+    """
+
+    account: tuple[str, ...]
+    rekordbox: tuple[tuple[str, str], ...]
+    agreed: Mapping[str, datetime]
+
+
+def left_on_both(
+    writes: Sequence[StoppedWrite],
+    *,
+    track: Callable[[str], str],
+    row: Callable[[str], str],
+) -> LeftOnBoth:
+    """What the first of ``writes`` left on each side, moved on by each after it (R-3025).
+
+    ``track`` and ``row`` name the one key of an account id and of a content id.
+
+    A LATER STOP SKIPPED REKORDBOX, SO IT MOVES THE BASES ONLY WHERE THE SIDES AGREED AS
+    IT BEGAN ITS ORDER: a track both held, its own additions known to have landed among
+    them, is on both, and one neither held, its own removals among them, is on neither.
+    One that a single side held is a change still owed to the other, which its record
+    would read as never made, so that track stays as the write before left it.
+    """
+    account, rekordbox = _account_left(writes[0]), writes[0].rekordbox
+    agreed: dict[str, datetime] = {}
+    for write in writes[1:]:
+        now = _account_left(write)
+        there = {track(one) for one in now}
+        here = {row(content_id) for content_id, _row in write.rekordbox}
+        both, owed = there & here, there ^ here
+        account = (
+            *(one for one in now if track(one) in both),
+            *(one for one in account if track(one) in owed),
+        )
+        rekordbox = (
+            *(one for one in write.rekordbox if row(one[0]) in both),
+            *(one for one in rekordbox if row(one[0]) in owed),
+        )
+        agreed.update(dict.fromkeys(both, write.at))
+    return LeftOnBoth(account, rekordbox, agreed)
+
+
+def _account_left(write: StoppedWrite) -> tuple[str, ...]:
+    """The account as ``write`` left it, in the order it asked: a track that never landed is not there."""
+    there = set(write.start)
+    return tuple(one for one in pair_merge.placed(write.target, write.start) if one in there)
+
+
 def account_of(key: str, steps: Mapping[str, Any], *, new: str, made: str) -> str:
     """The account playlist one pair's steps are about: its key, or what a new pair was made as."""
     if key.startswith(new):
@@ -570,10 +636,13 @@ def stopped_writes(
     ``beside``): one that skipped the rekordbox it wrote, none of its own write known
     to have landed. The order the latest stop owed while finishing the write that
     stands goes with it (:class:`Owed`).
+
+    AND WITH IT THE WRITES ITS BASES ARE READ FROM (R-3025, ``bases``).
     """
     from cratekit.favorites import placeholders
     stopped: dict[str, tuple[datetime, StoppedWrite]] = {}
     finishing: dict[str, list[StoppedWrite]] = {}
+    every: dict[str, list[tuple[datetime, StoppedWrite]]] = {}
     finished: dict[str, datetime] = {}
     for record in records:
         for key, steps in record.done.items():
@@ -603,14 +672,33 @@ def stopped_writes(
                 finishing.setdefault(account_id, []).append(write)
             if write.beside:
                 continue
+            every.setdefault(account_id, []).append((began, write))
             held = stopped.get(account_id)
             if held is None or (write.pending, write.at) > (held[1].pending, held[1].at):
                 stopped[account_id] = (began, write)
     return {
-        account_id: (began, _with_owed(write, finishing.get(account_id, ())))
+        account_id: (
+            began,
+            replace(
+                _with_owed(write, finishing.get(account_id, ())),
+                bases=_bases(write, every[account_id], finished.get(account_id)),
+            ),
+        )
         for account_id, (began, write) in stopped.items()
         if account_id not in finished or not finished[account_id] > began
     }
+
+
+def _bases(
+    write: StoppedWrite, every: Iterable[tuple[datetime, StoppedWrite]], finished: datetime | None
+) -> tuple[StoppedWrite, ...]:
+    """The stops the bases beside ``write`` are read from, the one that wrote rekordbox first (R-3025)."""
+    since = sorted(
+        (one for began, one in every if finished is None or not finished > began),
+        key=lambda one: one.at,
+    )
+    wrote = [at for at, one in enumerate(since) if one.written and not one.at > write.at]
+    return tuple(since[wrote[-1] :]) if wrote else ()
 
 
 def _with_owed(write: StoppedWrite, finishing: Iterable[StoppedWrite]) -> StoppedWrite:
@@ -722,7 +810,7 @@ def reordered(kept: Sequence[str], now: Sequence[str]) -> bool:
 
 
 __all__ = [
-    "Asked", "Owed", "StoppedWrite", "account_of", "asked_lately", "asked_row", "asked_rows", "doubted_since",
-    "finished", "front_moves", "known_off", "left_out", "moving_step", "row_of", "shows", "ordering_step",
-    "passed", "passed_by", "positions", "reached", "reordered", "stopped_writes"
+    "Asked", "LeftOnBoth", "Owed", "StoppedWrite", "account_of", "asked_lately", "asked_row", "asked_rows",
+    "doubted_since", "finished", "front_moves", "known_off", "left_on_both", "left_out", "moving_step", "row_of",
+    "shows", "ordering_step", "passed", "passed_by", "positions", "reached", "reordered", "stopped_writes"
 ]

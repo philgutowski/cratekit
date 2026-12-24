@@ -10,6 +10,7 @@ import itertools
 import json
 import os
 import time
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
@@ -135,7 +136,10 @@ def _read(*records, moving: bool = False):
 def test_a_write_begun_ordered_and_not_finished_is_read_back_whole():
     at, write = _read(_begun(at=_WHEN.replace(second=40).isoformat()))["pl-1"]
     assert at == _WHEN.replace(second=40)
-    assert write == pair_stopped.StoppedWrite(
+    # R-3025. It wrote rekordbox, so the bases are read from it alone.
+    (alone,) = write.bases
+    assert alone == replace(write, bases=())
+    assert alone == pair_stopped.StoppedWrite(
         run_id="run-1",
         account_id="pl-1",
         at=_WHEN,

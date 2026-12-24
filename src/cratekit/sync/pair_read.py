@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from functools import cached_property
 from pathlib import Path
@@ -223,6 +223,9 @@ class _Reader:
         began, write = self.stopped[0].get(account_id, (None, None))
         if write is None or began is None or not since_snapshot(held, began):
             return None
+        if write.bases and not since_snapshot(held, write.bases[0].at):
+            # R-3025. THE SNAPSHOT HAS PASSED WHAT THAT ONE LEFT, and is the base.
+            return replace(write, bases=())
         return write
 
     def first_stop(self, account_id: str) -> Any:
