@@ -404,6 +404,11 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         # R-990. Re-added on the account: dated later than both the base's own
         # date for it and the base's sync. One the base never dated is not.
         if synced is not None:
+            stood: dict[str, Any] = {}
+            for remote_id, said in left.dates.items() if left is not None else ():
+                key, moment = alias(remote_id), placeholders.parse_hearted(said)
+                if moment is not None and (key not in stood or moment > stood[key]):
+                    stood[key] = moment
             for remote_id in account_now:
                 key = alias(remote_id)
                 was = placeholders.parse_hearted(held.account_added.get(remote_id))
@@ -415,6 +420,11 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                     # the snapshot recorded is still no change, whatever Tidal's clock says.
                     since = left.agreed.get(key, synced)
                     was = was or since
+                if left is not None and remote_id in left.dates:
+                    # R-3037. HELD TO THE DATE A STOP READ, one alone too: both are Tidal's, so
+                    # its clock ahead of this one shows no change. A STOP'S OWN ADD HAS NONE, and
+                    # over one stop is no change, since Tidal may date it later than that stop.
+                    was = stood.get(key, since)
                 if (
                     key in base_account
                     and was is not None

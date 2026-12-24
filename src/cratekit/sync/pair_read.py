@@ -23,6 +23,7 @@ from cratekit.sync.pair_model import (
     PAIR_SOURCE,
     STEP_ACCOUNT,
     STEP_ASKED_ROWS,
+    STEP_DATES,
     STEP_DONE,
     STEP_MADE,
     STEP_MOVED,
@@ -226,7 +227,7 @@ class _Reader:
         if write.bases and not since_snapshot(held, write.bases[0].at):
             # R-3025. THE SNAPSHOT HAS PASSED WHAT THAT ONE LEFT, and is the base.
             return replace(write, bases=())
-        return write
+        return pair_stopped.with_dates(write, self.carried, new=NEW, made=STEP_MADE, dates=STEP_DATES)
 
     def first_stop(self, account_id: str) -> Any:
         """The write that stopped part way through ordering this account playlist, for a first sync, or None (R-1376).

@@ -22,6 +22,7 @@ from cratekit.sync.pair_model import (
     STEP_ACCOUNT,
     STEP_ASKED,
     STEP_ASKED_ROWS,
+    STEP_DATES,
     STEP_DONE,
     STEP_MADE,
     STEP_MAKING,
@@ -791,14 +792,17 @@ def rekordbox_half(cfg: config.Config, db: Any, pairs: Sequence[PairPlan]) -> di
 
 
 def _rewrite_asked(
-    playlist_id: str, now: Callable[[Mapping[str, Any]], Mapping[str, Any]]
+    playlist_id: str,
+    now: Callable[[Mapping[str, Any]], Mapping[str, Any]],
+    *,
+    step: str = STEP_ASKED_ROWS,
 ) -> None:
-    """Say anew what each unfinished write on this pair asked for, all else it kept left as it is (R-3026)."""
+    """Say anew what each unfinished write on this pair asked for, or kept as ``step``, all else left as it is (R-3026)."""
     from cratekit.sync import held_plan
 
     for record in held_plan.carried()[0]:
         for key, steps in record.done.items():
-            asked = steps.get(STEP_ASKED_ROWS) if isinstance(steps, Mapping) else None
+            asked = steps.get(step) if isinstance(steps, Mapping) else None
             if not isinstance(asked, Mapping) or pair_stopped.account_of(
                 key, steps, new=NEW, made=STEP_MADE
             ) != playlist_id:
@@ -806,7 +810,7 @@ def _rewrite_asked(
             said = dict(now(asked))
             if said == asked:
                 continue
-            left = held_plan.Steps(record.run_id, record.digest, {key: {**steps, STEP_ASKED_ROWS: said}})
+            left = held_plan.Steps(record.run_id, record.digest, {key: {**steps, step: said}})
             try:
                 held_plan.carry(left, key)
             except OSError as exc:
@@ -827,6 +831,21 @@ def _forget_asked(playlist_id: str, rows: Sequence[str]) -> None:
             lambda asked: {
                 track: said for track, said in asked.items() if pair_stopped.row_of(said) not in going
             },
+        )
+
+
+def _forget_dates(playlist_id: str, tracks: Sequence[str]) -> None:
+    """Forget what the account dated each of these as an earlier write stopped, this one about to ask for them (R-3037).
+
+    BEFORE THE REQUEST, which may land and say nothing: its date is later than the one kept,
+    and a later plan would read this write's own add as a person's.
+    """
+    asked = set(tracks)
+    if asked:
+        _rewrite_asked(
+            playlist_id,
+            lambda kept: {track: said for track, said in kept.items() if track not in asked},
+            step=STEP_DATES,
         )
 
 
@@ -993,6 +1012,9 @@ def _write_account(
     def begin_order(left: Sequence[str] | None, *, add_failed: bool = False) -> None:
         """Record what this order is doing, in the run's steps and past the run."""
         start = pair_merge.appended(one.account_before or one.account_now, removed, added)
+        # R-3037. What the account dated each track this plan read there, so one put back
+        # since is told by a later date from the same clock.
+        steps.mark(STEP_DATES, {track: one.account_dates.get(track, "") for track in one.account_now})
         steps.mark(
             STEP_ORDERING,
             pair_stopped.ordering_step(
@@ -1033,6 +1055,7 @@ def _write_account(
         if kept:
             steps.mark_asked(kept, step=STEP_ASKED_ROWS)
 
+    _forget_dates(playlist_id, one.account_adds)
     asked = False
     stopped: Exception | None = None
     if held is not None and held.isdisjoint(one.account_removes):
