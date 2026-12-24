@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
-from cratekit.modules.outbound import tidal_account
+from cratekit.core.cause import CratekitError
+from cratekit.modules.outbound import pairs, tidal_account
+from cratekit.sync import pair_cli
 from tests._sync_builders import exited, failed
 from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_rebuild import _release_process_locks as _release_process_locks  # noqa: PLC0414
@@ -17,6 +21,7 @@ from tests.test_sync_pair_discover import sync
 from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
 from tests.test_sync_pair_failed_add_request import _settled_as
 from tests.test_sync_pair_hidden_stop import _drops
+from tests.test_sync_pair_order import _reordered
 from tests.test_sync_pair_two_stops import Twice
 from tests.test_sync_pair_two_stops import pair as pair  # noqa: PLC0414
 
@@ -125,3 +130,134 @@ def test_one_stop_alone_and_a_tidal_order_since_leads(pair):
     exited(sync())
     exited(sync())
     _settled_as(pair, *"5123")
+
+
+# ── what is kept, and when it is not ─────────────────────────────────────────
+
+
+def _left(pair: Twice) -> tuple[str, str, str] | None:
+    kept = pair.pair().order_left
+    return kept and ("".join(one[1:] for one in kept.account), "".join(kept.rekordbox), kept.leader)
+
+
+def test_what_each_side_was_left_in_is_kept_until_a_whole_sync(three):
+    three.puts("1", "3", "2")
+    _skipping("account")
+    assert _left(three) == ("123", "132", "rekordbox")
+    three.right()
+    _skipping("rekordbox")
+    assert _left(three) == ("132", "132", "rekordbox")
+    _on_tidal(three, "321")
+    _skipping("rekordbox")
+    assert _left(three) == ("321", "132", "account")
+    base = three.pair()
+    assert [one[1:] for one in base.account] == ["1", "2", "3"], "a skipped sync moved the bases"
+    assert [one.content_id for one in base.rekordbox] == ["1", "2", "3"]
+    exited(sync())
+    assert _left(three) is None
+    _settled_as(three, "3", "2", "1")
+
+
+def test_no_skip_keeps_no_order(pair):
+    pair.puts("1", "3", "2", add=("3",))
+    pair.stopped_by(lands=True, add=1)
+    pair.right()
+    exited(sync())
+    assert _left(pair) is None
+
+
+def test_an_order_a_stopped_write_put_in_rekordbox_is_not_read_as_a_persons(three):
+    """It wrote Tidal's order there and stopped at its add, no order owed, so its own record says none."""
+    three.puts("1", "3", "2")
+    _skipping("rekordbox")
+    _on_tidal(three, "213")
+    three.puts("1", "3", "4", "2", add=("4",))
+    three.stopped_by(lands=False, add=1)
+    assert three.held == ["2", "1", "3", "4"]
+    _on_tidal(three, "132")
+    exited(sync())
+    _settled_as(three, "1", "3", "4", "2")
+
+
+@pytest.mark.parametrize("lands", (True, False))
+def test_a_stop_after_the_skipped_sync_is_what_a_later_tidal_order_is_judged_by(three, lands):
+    """4, which that stop asked for, is all the person moved, so what the skipped sync left says nothing of it."""
+    three.puts("1", "3", "2")
+    _skipping("rekordbox")
+    three.provider.members.append("t5")
+    three.puts("2", "4", "3", "1", add=("4",))
+    three.stopped_by(lands=lands, add=1)
+    _on_tidal(three, "51432" if lands else "5132")
+    exited(sync())
+    exited(sync())
+    assert [one for one in three.held if one != "4"] == ["5", "1", "3", "2"]
+    assert three.provider.members == [f"t{one}" for one in three.held]
+
+
+@pytest.mark.parametrize("side, last", (("account", "13524"), ("rekordbox", "34251"), ("both", "13524")))
+def test_a_sync_that_skipped_tidal_after_a_stop_is_what_a_later_order_is_judged_by(pair, side, last):
+    """That sync ends no stop, and 1, 3, 5, 2, 4 is an order the stopped one's moves would have passed."""
+    pair.puts("1", "2", "3", "4", add=("3", "4"))
+    exited(sync())
+    _on_tidal(pair, "1324")
+    pair.puts("3", "4", "2", "5", "1", add=("5",))
+    pair.stopped_by(lands=True, rekordbox="skip", add=1)
+    _on_tidal(pair, "25143")
+    _skipping("account")
+    assert pair.held == list("25143")
+    if side != "account":
+        pair.puts(*(last if side == "rekordbox" else "35241"))
+    if side != "rekordbox":
+        _on_tidal(pair, last)
+    pair.right()
+    exited(sync())
+    _settled_as(pair, *last)
+
+
+def test_the_order_from_before_a_skipped_sync_served_again_is_not_brought_into_rekordbox(three):
+    three.puts("1", "3", "2")
+    _skipping("rekordbox")
+    three.provider.old = ["t1", "t2", "t3"]
+    assert pair_cli.LEFT_OUT in {one["code"] for one in exited(sync())["warnings"]}
+    assert three.held == ["1", "3", "2"]
+    three.right()
+    exited(sync())
+    _settled_as(three, "1", "3", "2")
+
+
+def test_a_pair_whose_tidal_order_is_never_written_is_read_as_it_was(world, monkeypatch):
+    """R-1414 and R-1415 are its own: after a Tidal reorder, Tidal still leads over a later one in rekordbox."""
+    rekordbox, account_id = _paired_at_the_root(world)
+    world.account.playlists[account_id][:] = ["t1", "t3", "t2"]
+    exited(gated(rekordbox="skip"))
+    _reordered(world, rekordbox, "3", "2", "1")
+    exited(sync())
+    assert world.held(rekordbox) == ["1", "3", "2"]
+
+
+def _paired_at_the_root(world) -> tuple[str, str]:
+    rekordbox = world.playlist("Opener", "1", "2", "3")
+    exited(sync())
+    account_id = world.titled("Playlists Opener")
+    assert world.account.playlists[account_id] == ["t1", "t2", "t3"]
+    return rekordbox, account_id
+
+
+def test_a_kept_order_reads_back_and_one_that_is_not_one_refuses(three):
+    three.puts("1", "3", "2")
+    _skipping("rekordbox")
+    kept = three.pair().order_left
+    store = pairs.PairStore(three.world.cfg)
+    document = json.loads(store.path.read_text())
+    held = document["pairs"][three.account_id]
+    assert kept is not None and held["order_left"] == kept.to_json()
+    for field, wrong in (("account", ["t1", ""]), ("rekordbox", "132"), ("leader", "both"), ("at", "")):
+        said = {**held, "order_left": {**kept.to_json(), field: wrong}}
+        store.path.write_text(json.dumps({**document, "pairs": {three.account_id: said}}))
+        with pytest.raises(CratekitError) as refused:
+            store.get(three.account_id)
+        assert refused.value.cause.reason == "sync-pair-store-unusable"
+    # ONE FROM BEFORE THIS WAS KEPT is judged by the snapshot, as it was.
+    del held["order_left"]
+    store.path.write_text(json.dumps(document))
+    assert three.pair().order_left is None
