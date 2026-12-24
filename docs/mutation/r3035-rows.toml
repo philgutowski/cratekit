@@ -194,11 +194,9 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_own_add_taken_off.py"]
 old = '''
-    if tuple(held.account) != pair_merge.distinct((*listed, *plan.kept_off)):
-'''
+    if tuple(held.account) != pair_merge.distinct((*listed, *plan.kept_off)) or set(held.kept_off)'''
 new = '''
-    if False:
-'''
+    if set(held.kept_off)'''
 
 [[rows]]
 id = "R16_rekordbox_side"
@@ -283,17 +281,17 @@ new = '''
 '''
 
 [[rows]]
-id = "R23_no_write_not_pending"
-description = "sync_pair: a waiting pair with nothing to write is not in the totals' pending"
-file = "src/cratekit/sync/pair_cli.py"
+id = "R23_placed_as_its_own"
+description = "plan_pair: a track a person put on the account since goes where the stopped write placed its own add"
+file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_own_add_taken_off.py"]
 old = '''
-"pending": [one.target.account_id for one in waits],
-'''
+        if stopped_write.sent_nothing:
+            # R-3035.'''
 new = '''
-"pending": [],
-'''
+        if False:
+            # R-3035.'''
 
 [[rows]]
 id = "R24_orders_since"
@@ -306,4 +304,15 @@ old = '''
         and not pair_merge.order_changed(rekordbox_keys, stopped.rekordbox)
 '''
 new = '''
+'''
+
+[[rows]]
+id = "R25_kept_off_moved"
+description = "_stands_as_synced: a track moved between listed and kept off reads as the same snapshot"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_taken_off.py"]
+old = ''' or set(held.kept_off) != set(plan.kept_off):
+'''
+new = ''':
 '''

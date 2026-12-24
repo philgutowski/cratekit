@@ -179,6 +179,87 @@ def test_one_a_person_adds_on_tidal_after_the_old_list_is_kept(pair, lands):
     assert sorted(pair.base()) == ["t1", "t2", "t3"]
 
 
+@pytest.mark.parametrize("placed", ("312", "132", "123"))
+@pytest.mark.parametrize("dated", (True, False), ids=("dated", "undated"))
+@pytest.mark.parametrize("waited", (True, False), ids=("waited", "no-sync-between"))
+def test_one_a_person_adds_on_tidal_since_stays_where_they_put_it(pair, placed, dated, waited):
+    """The stopped write placed its own add, which this is not."""
+    for owed in (("3", "1", "2"), ("1", "3", "2")):
+        _asked_for_3_in(pair, owed, lands=False)
+        pair.takes_off("rekordbox", "3")
+        pair.right()
+        if waited:
+            _waiting(pair, exited(sync()), "3")
+        pair.provider.members[:] = [f"t{one}" for one in placed]
+        if dated:
+            _dated(pair, "3", SECOND)
+        pair.right()
+        exited(sync())
+        _settled_as(pair, *placed)
+        # AND BACK TO WHERE IT BEGAN, for the other order.
+        pair.takes_off("rekordbox", "3")
+        pair.right()
+        exited(sync())
+        _settled_as(pair, "1", "2")
+        pair.world.dates.pop("t3", None)
+
+
+def _withdrawn(pair, row: str) -> None:
+    pair.provider.members.remove(f"t{row}")
+    pair.world.account.withdrawn.add(f"t{row}")
+
+
+@ORDERS
+def test_a_track_the_service_withdraws_beside_it_is_recorded_as_kept_and_stays(pair, order):
+    _asked_for_3_in(pair, order, lands=False)
+    pair.takes_off("rekordbox", "3")
+    _withdrawn(pair, "2")
+    pair.right()
+    for _ in range(2):
+        exited(sync())
+        assert pairs.PairStore(pair.world.cfg).get(pair.account_id).kept_off == ("t2",)
+    assert exited(sync())["outcome"] == "no_op"
+    pair.world.account.withdrawn.clear()
+    exited(sync())
+    assert pair.held == ["1", "2"] and pair.provider.members == ["t1"]
+
+
+@ORDERS
+def test_a_withdrawn_track_tidal_lists_again_beside_it_is_a_persons_to_take_off(pair, order):
+    _withdrawn(pair, "2")
+    pair.right()
+    exited(sync())
+    _asked_for_3_in(pair, order, lands=False)
+    pair.takes_off("rekordbox", "3")
+    pair.world.account.withdrawn.clear()
+    pair.provider.members.append("t2")
+    pair.right()
+    exited(sync())
+    pair.takes_off("account", "2")
+    pair.right()
+    exited(sync())
+    _settled_as(pair, "1")
+
+
+def test_an_unread_track_its_snapshot_holds_does_not_keep_the_pair_from_waiting(pair):
+    pair.provider.members.append("t5")
+    pair.world.unreadable.add("t5")
+    pair.puts("1", "2", "4", add=("4",))
+    pair.right()
+    exited(sync())
+    listed = list(pair.provider.members)
+    assert set(pair.base()) == {"t1", "t2", "t4", "t5"} and pair.held == ["1", "2", "4"]
+    _asked_for_3_in(pair, ("1", "2", "4", "3"))
+    _dated(pair, "3")
+    pair.takes_off("rekordbox", "3")
+    pair.serves(*listed)
+    done = exited(sync())
+    assert _said(done) and done["data"]["totals"]["pending"] == [pair.account_id]
+    pair.right()
+    exited(sync())
+    assert pair.held == ["1", "2", "4"] and pair.provider.members == listed
+
+
 def test_what_the_write_said_ends_with_the_snapshot_taken_without_it_whatever_the_date_reads(pair):
     """Six hours past, a track put on Tidal is a person's, though Tidal gives an old date."""
     _asked_for_3(pair, lands=False)
@@ -751,7 +832,7 @@ def _stands(**over) -> bool:
         "rekordbox_before": (("1", "r1"), ("2", "r2")), "account_dates": {"t1": NOW.isoformat()},
     }
     kept = {
-        "left": None, "account": ("t1", "t2", "t8"), "synced": NOW.isoformat(),
+        "left": None, "account": ("t1", "t2", "t8"), "kept_off_then": ("t8",), "synced": NOW.isoformat(),
         "rekordbox": (pairs.Membership("1", "r1"), pairs.Membership("2", "r2")),
     }
     said = {
@@ -762,6 +843,7 @@ def _stands(**over) -> bool:
     for given in (plan, kept, said):
         given.update({key: over.pop(key) for key in list(over) if key in given})
     assert not over
+    kept["kept_off"] = kept.pop("kept_off_then")
     return pair_plan._stands_as_synced(SimpleNamespace(**plan), SimpleNamespace(**kept), **said)
 
 
@@ -784,6 +866,7 @@ def test_a_pair_its_snapshot_still_describes_may_wait():
         {"rekordbox": None},
         {"account": ("t1", "t2")},
         {"account": ("t2", "t1", "t8")},
+        {"kept_off_then": ()},
         {"rekordbox": (pairs.Membership("1", "r1"), pairs.Membership("2", "r9"))},
         {"rekordbox": (pairs.Membership("2", "r2"), pairs.Membership("1", "r1"))},
         {"base": pair_merge.Base(("k1", "k2", "k5"), ("k1", "k2"))},
@@ -797,7 +880,7 @@ def test_a_pair_its_snapshot_still_describes_may_wait():
     ),
     ids=(
         "short-list", "account-write", "rekordbox-write", "put-back", "left-by-a-pending-write", "no-account-side",
-        "no-rekordbox-side", "kept-off-since", "account-order", "another-row", "rekordbox-order", "left-on-tidal",
+        "no-rekordbox-side", "kept-off-since", "account-order", "another-kept-off", "another-row", "rekordbox-order", "left-on-tidal",
         "left-in-rekordbox", "dated-since", "undated-snapshot", "order-given-up", "moves-sent", "account-reordered",
         "rekordbox-reordered",
     ),

@@ -434,6 +434,16 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                 )
         base = pair_merge.Base(account=base_account, rekordbox=base_rekordbox, synced=synced)
 
+    asked_rows = reader.asked_rows(target.account_id, held)
+    taken_off = _own_adds_taken_off(
+        asked_rows,
+        rows=frozenset(rows),
+        holding=frozenset(rekordbox_keys),
+        listed=account_now,
+        dates=dates,
+        alias=alias,
+    )
+
     # U225. The account's order is read as the stopped write's target, each
     # side's change of order against what the write left.
     # U234. Also when it stands off the moves' path, unless settled readings
@@ -452,6 +462,17 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         # R-3020. The order a later stop owed while finishing this write, where one did.
         # ITS ORDER ALONE: the moves, the readings and the fold are this write's.
         ordered = stopped_write.ordered(reading)
+        if stopped_write.sent_nothing:
+            # R-3035. IT PLACED ITS OWN ADDS ALONE. One whose row is gone since, listed and kept,
+            # may be a person's, so it stays where it stands.
+            theirs = {
+                one.track
+                for one in asked_rows
+                if one.row not in rows
+                and alias(one.track) not in rekordbox_keys
+                and alias(one.track) not in taken_off
+            }
+            ordered = replace(ordered, target=tuple(one for one in ordered.target if one not in theirs))
         off_path = not pair_stopped.reached(
             stopped_write.start, _toward(stopped_write), reading
         )
@@ -506,15 +527,6 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     # U231, R-1416. Read once, before the merge, so the merge and the account
     # write agree; a first sync whose order is not kept is led by rekordbox.
     order_kept = _keeps_order(cfg, rekordbox, home)
-    asked_rows = reader.asked_rows(target.account_id, held)
-    taken_off = _own_adds_taken_off(
-        asked_rows,
-        rows=frozenset(rows),
-        holding=frozenset(rekordbox_keys),
-        listed=account_now,
-        dates=dates,
-        alias=alias,
-    )
     merged = pair_merge.merge(
         base,
         pair_merge.Side(
@@ -950,7 +962,8 @@ def _stands_as_synced(
         return False
     if held.left is not None or held.account is None or held.rekordbox is None:
         return False
-    if tuple(held.account) != pair_merge.distinct((*listed, *plan.kept_off)):
+    # WHICH ONES THE SERVICE WITHDREW TOO, or a track moved between the two sets reads as the same.
+    if tuple(held.account) != pair_merge.distinct((*listed, *plan.kept_off)) or set(held.kept_off) != set(plan.kept_off):
         return False
     if [(one.content_id, one.row_id) for one in held.rekordbox] != [tuple(one) for one in plan.rekordbox_before]:
         return False
