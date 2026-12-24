@@ -3433,10 +3433,12 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   still syncs: the track is never added to rekordbox nor read as taken off,
   and the gate names it. Where Tidal's order leads, a row a past sync linked to
   it goes in rekordbox where Tidal lists it, so once it reads the place you gave
-  it on Tidal stands. Not where Tidal served the playlist short, where the sync
-  finishes a stopped order, where the release of it Tidal listed first has gone
-  since the last sync, or for a pair whose Tidal order `sync pair` never writes:
-  there the row stays behind the one before it in rekordbox. Where rekordbox's
+  it on Tidal stands. A sync that finishes the order of a stop that skipped
+  rekordbox puts it where that order has it, if Tidal's order led that stop too.
+  Not where Tidal served the playlist short, where the release of it Tidal
+  listed first has gone since the last sync or that stop, or for a pair whose
+  Tidal order `sync pair` never writes: there the row stays behind the one
+  before it in rekordbox. Where rekordbox's
   order leads, rekordbox keeps its own place for it and Tidal takes that once it
   reads, unless a sync before then finds only such tracks moved on Tidal and
   rekordbox as it was: Tidal's order then leads. After you reorder rekordbox and
@@ -3448,8 +3450,9 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   where that order was taking it, not where the stopped move left it. Moving
   only such tracks on Tidal after a stop is not read as reordering the
   playlist: the sync still finishes the stopped order, so rekordbox keeps
-  your order, and each track you moved stays where you put it while one you
-  did not move goes where the stopped order was taking it.
+  your order, and each track you moved stays where you put it on Tidal, its row
+  in rekordbox following if the stop skipped rekordbox and Tidal's order led,
+  while one you did not move goes where the stopped order was taking it.
 - Tidal can serve a playlist's old order or tracks to a paged read for
   minutes after a change, while the plain read is current. Where it plans an
   order or checks a write, `sync pair` reads both and takes the plain read
