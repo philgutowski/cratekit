@@ -1048,6 +1048,8 @@ def _told(four: Twice, *steps: str) -> None:
         (("unread 4", "rekordbox 2134", "skips account", "rekordbox 3124", "move 2", "rekordbox 3214", "before skip", "rekordbox 1324"), "1324"),
         (("unread 2", "rekordbox 2314", "skips account", "rekordbox 3421", "move 2", "rekordbox 4321", "before apply"), "4321"),
         (("unread 2", "rekordbox 2314", "skips account", "rekordbox 3421", "move 2", "rekordbox 4321", "skips account", "rekordbox 3241"), "3241"),
+        # Another track not read by the second skipped sync, which kept its order after the stop.
+        (("unread 1", "rekordbox 4123", "move 2", "rekordbox 1234", "skips account", "unread 4", "skips rekordbox", "rekordbox 3214"), "3214"),
     ],
 )
 def test_what_two_writes_moved_themselves_is_no_move_of_a_track_not_read(four, steps, last):
@@ -1065,9 +1067,33 @@ def test_what_two_writes_moved_themselves_is_no_move_of_a_track_not_read(four, s
         (("unread 1", "account 2134", "rekordbox 3142", "skips account", "rekordbox 2413", "move 2", "rekordbox 4213"), "2143"),
         # Put last, where the skipped sync's own order had it before the stop's moves landed.
         (("unread 4", "account 1423", "rekordbox 2341", "skips rekordbox", "rekordbox 2143", "move 2", "account 1234", "rekordbox 4312"), "4312"),
+        # Put back, or past, with the track it stood beside moved too.
+        (("unread 3", "account 1243", "rekordbox 4123", "skips rekordbox", "rekordbox 1243", "move 2", "account 4123", "rekordbox 1234"), "1234"),
+        # Moved again, not back: the order finished is not where it was put, so it does not lead.
+        (("unread 1", "account 2341", "rekordbox 4123", "skips account", "rekordbox 2413", "move 2", "account 4312", "rekordbox 1243"), "1243"),
+        # Put back over a move known to have landed.
+        (("unread 2", "account 1324", "rekordbox 3124", "skips account", "rekordbox 3214", "move 2", "account 3124", "rekordbox 3412"), "3412"),
+        # Put back, and carried past the same track again by a second stop's own move.
+        (("unread 1", "account 2134", "rekordbox 3124", "skips rekordbox", "rekordbox 2314", "move 2", "account 1234", "rekordbox 2341", "skips rekordbox", "rekordbox 3241", "move 1"), "3241"),
     ],
 )
 def test_a_track_put_back_after_the_stop_is_told_from_one_its_moves_put_there(four, steps, last):
+    _told(four, *steps, "unread", "syncs", "syncs", "syncs")
+    _settled_as(four, *last)
+
+
+@pytest.mark.parametrize(
+    "steps, last",
+    [
+        # Neither of two not read that traded places is known to be the one moved.
+        (("unread 12", "account 2134", "rekordbox 4123", "skips rekordbox", "rekordbox 1234", "move 2", "rekordbox 1432"), "2134"),
+        # Another track was moved since the stop, which took this one nowhere.
+        (("unread 2", "account 1324", "rekordbox 1243", "skips account", "rekordbox 1432", "move 1", "account 4312", "rekordbox 4312"), "1432"),
+        # Two orders in a row left it back where it began, by the moves of the first alone.
+        (("unread 4", "account 1423", "rekordbox 2314", "skips rekordbox", "rekordbox 1432", "pending", "rekordbox 2143", "move 1", "rekordbox 1243"), "2143"),
+    ],
+)
+def test_a_move_still_there_leads_over_the_order_the_stop_was_making(four, steps, last):
     _told(four, *steps, "unread", "syncs", "syncs", "syncs")
     _settled_as(four, *last)
 
