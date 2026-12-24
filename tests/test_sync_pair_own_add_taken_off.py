@@ -1,0 +1,321 @@
+"""R-3026: a track whose own add landed and raised, taken off in rekordbox since, stays off both sides. D1 applies."""
+
+from __future__ import annotations
+
+import sqlite3
+from contextlib import closing
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from cratekit.modules.outbound import tidal_account
+from cratekit.sync import held_plan, pair_merge, pair_plan, pair_stopped
+from cratekit.sync.pair_model import STEP_ASKED_ROWS
+from tests._sync_builders import exited, failed
+from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
+from tests.test_rebuild import _release_process_locks as _release_process_locks  # noqa: PLC0414
+from tests.test_rebuild import cfg as cfg  # noqa: PLC0414
+from tests.test_rebuild import gates_pass as gates_pass  # noqa: PLC0414
+from tests.test_rebuild import library as library  # noqa: PLC0414
+from tests.test_sync_pair import sync as gated
+from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
+from tests.test_sync_pair_discover import sync
+from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
+from tests.test_sync_pair_failed_add_request import _settled_as
+from tests.test_sync_pair_two_stops import _first_wrote_rekordbox
+from tests.test_sync_pair_two_stops import pair as pair  # noqa: PLC0414
+
+SECOND = timedelta(seconds=1)
+REKORDBOX = pytest.mark.parametrize("rekordbox", ("apply", "skip"))
+
+
+def _asked_at(row: str) -> datetime:
+    """When the latest write that asked for ``row``'s track, and never knew it landed, said so."""
+    records, problems = held_plan.carried()
+    assert not problems
+    kept = [steps[STEP_ASKED_ROWS] for one in records for steps in one.done.values() if STEP_ASKED_ROWS in steps]
+    said = [rows[f"t{row}"] for rows in kept if f"t{row}" in rows]
+    assert said and {one[pair_stopped.ROW] for one in said} == {row}
+    return max(datetime.fromisoformat(one[pair_stopped.AT]) for one in said)
+
+
+def _dated(pair, row: str, after: timedelta = timedelta(0)) -> None:
+    """Tidal dates ``row``'s track this long after the write that asked for it learned no more."""
+    pair.world.dates[f"t{row}"] = _asked_at(row) + after
+
+
+def _asked_for_3(pair, *, lands: bool = True, rekordbox: str = "apply") -> str:
+    """The card's stop: 1, 3, 2 made in rekordbox with 3 newly added, its add raised."""
+    pair.puts("1", "3", "2", add=("3",))
+    run_id = pair.stopped_by(lands=lands, rekordbox=rekordbox, add=1)
+    assert pair.provider.members == ["t1", "t2", *(["t3"] if lands else [])]
+    return run_id
+
+
+@REKORDBOX
+@pytest.mark.parametrize("before", (timedelta(0), SECOND), ids=("same-moment", "earlier"))
+def test_a_track_whose_own_add_landed_and_raised_taken_off_since_stays_off(pair, rekordbox, before):
+    """The card: it read as added on Tidal by a person, and both sides ended 1, 3, 2."""
+    _asked_for_3(pair, rekordbox=rekordbox)
+    _dated(pair, "3", -before)
+    pair.takes_off("rekordbox", "3")
+    pair.right()
+    exited(sync())
+    _settled_as(pair, "1", "2")
+
+
+@pytest.mark.parametrize("dated", ("later", "never"))
+def test_a_track_tidal_dates_after_that_write_or_not_at_all_is_kept(pair, dated):
+    """A person may have put it there."""
+    _asked_for_3(pair)
+    if dated == "later":
+        _dated(pair, "3", SECOND)
+    pair.takes_off("rekordbox", "3")
+    pair.right()
+    exited(sync())
+    assert sorted(pair.held) == ["1", "2", "3"] and sorted(pair.provider.members) == ["t1", "t2", "t3"]
+
+
+@REKORDBOX
+def test_an_add_that_did_not_land_stays_off_at_once(pair, rekordbox):
+    _asked_for_3(pair, lands=False, rekordbox=rekordbox)
+    pair.takes_off("rekordbox", "3")
+    pair.right()
+    exited(sync())
+    _settled_as(pair, "1", "2")
+
+
+@REKORDBOX
+def test_a_track_still_in_rekordbox_or_put_back_there_is_kept(pair, rekordbox):
+    _asked_for_3(pair, rekordbox=rekordbox)
+    _dated(pair, "3")
+    pair.takes_off("rekordbox", "3")
+    pair.puts("1", "3", "2", add=("3",))
+    exited(sync())
+    _settled_as(pair, "1", "3", "2")
+
+
+@REKORDBOX
+def test_a_track_a_second_stop_asked_for_over_an_earlier_one_stays_off(pair, rekordbox):
+    """Its row and its time are the second stop's own, the first never having held it."""
+    _first_wrote_rekordbox(pair)
+    pair.puts("1", "4", "3", "2", "5", add=("4",))
+    pair.stopped_by(lands=True, rekordbox=rekordbox, add=1)
+    _dated(pair, "4")
+    pair.takes_off("rekordbox", "4")
+    pair.right()
+    exited(sync())
+    _settled_as(pair, "1", "3", "2", "5")
+
+
+@REKORDBOX
+def test_a_track_dated_after_the_second_stop_that_asked_for_it_is_kept(pair, rekordbox):
+    _first_wrote_rekordbox(pair)
+    pair.puts("1", "4", "3", "2", "5", add=("4",))
+    pair.stopped_by(lands=True, rekordbox=rekordbox, add=1)
+    _dated(pair, "4", SECOND)
+    pair.takes_off("rekordbox", "4")
+    pair.right()
+    exited(sync())
+    exited(sync())
+    assert "4" in pair.held and "t4" in pair.provider.members
+
+
+@pytest.mark.parametrize("row", ("3", "4", "6"))
+def test_each_of_three_stops_answers_for_what_it_asked_for(pair, row):
+    _first_wrote_rekordbox(pair)
+    pair.puts("1", "4", "3", "2", "5", add=("4",))
+    pair.stopped_by(lands=True, rekordbox="skip", add=1)
+    pair.puts("1", "4", "6", "3", "2", "5", add=("6",))
+    pair.stopped_by(lands=True, rekordbox="skip", add=1)
+    _dated(pair, row)
+    pair.takes_off("rekordbox", row)
+    pair.right()
+    exited(sync())
+    _settled_as(pair, *(one for one in ("1", "4", "6", "3", "2", "5") if one != row))
+
+
+def test_a_track_put_on_tidal_by_a_person_beside_the_stopped_write_is_kept(pair):
+    """Dated before it, but never one that write asked for."""
+    pair.puts("1", "3", "2", add=("3",))
+    pair.stopped_by(lands=False, rekordbox="skip", add=1)
+    pair.provider.members.append("t5")
+    pair.world.dates["t5"] = _asked_at("3") - SECOND
+    pair.right()
+    exited(sync())
+    assert "5" in pair.held and "t5" in pair.provider.members
+
+
+def test_a_person_who_moved_the_rest_on_tidal_since_leads_and_it_still_stays_off(pair):
+    _asked_for_3(pair)
+    _dated(pair, "3")
+    pair.takes_off("rekordbox", "3")
+    pair.provider.members[:] = ["t2", "t1", "t3"]
+    pair.right()
+    exited(sync())
+    exited(sync())
+    _settled_as(pair, "2", "1")
+
+
+def test_with_tidal_skipped_it_is_asked_off_again_by_the_next_sync(pair):
+    _asked_for_3(pair)
+    _dated(pair, "3")
+    pair.takes_off("rekordbox", "3")
+    pair.right()
+    gated(account="skip")
+    assert pair.held == ["1", "2"] and "t3" in pair.provider.members
+    exited(sync())
+    _settled_as(pair, "1", "2")
+
+
+@REKORDBOX
+@pytest.mark.parametrize("lands", (True, False), ids=("landed", "not-landed"))
+def test_a_track_added_last_with_no_order_owed_stays_off_too(pair, rekordbox, lands):
+    """That write keeps no order, only what it asked for."""
+    pair.puts("1", "2", "3", add=("3",))
+    pair.stopped_by(lands=lands, rekordbox=rekordbox, add=1)
+    _dated(pair, "3")
+    pair.takes_off("rekordbox", "3")
+    pair.right()
+    exited(sync())
+    _settled_as(pair, "1", "2")
+
+
+@pytest.mark.parametrize("order", (("1", "3", "2"), ("1", "2", "3")), ids=("order-owed", "no-order"))
+def test_a_track_whose_add_was_answered_and_left_not_known_stays_off(pair, order):
+    """No failure stopped that write, which leaves the pair pending (R-2941)."""
+    pair.puts(*order, add=("3",))
+    pair.provider.stale, pair.provider.unsaid = True, {"t3"}
+    exited(sync())
+    assert "t3" in pair.provider.members and pair.base() == ("t1", "t2")
+    _dated(pair, "3")
+    pair.takes_off("rekordbox", "3")
+    pair.right()
+    exited(sync())
+    _settled_as(pair, "1", "2")
+
+
+def test_a_second_request_that_failed_answers_for_its_own_track(pair, monkeypatch):
+    """3 is known to have landed and 4 is not."""
+    monkeypatch.setattr(tidal_account, "ADD_CHUNK", 1)
+    pair.puts("1", "2", "3", "4", add=("3", "4"))
+    pair.stopped_by(lands=True, add=2)
+    assert pair.provider.members == ["t1", "t2", "t3", "t4"]
+    _dated(pair, "4")
+    pair.takes_off("rekordbox", "4")
+    pair.right()
+    exited(sync())
+    _settled_as(pair, "1", "2", "3")
+
+
+def test_a_continue_of_that_write_stops_as_moved_and_the_next_sync_takes_it_off(pair):
+    run_id = _asked_for_3(pair)
+    _dated(pair, "3")
+    pair.takes_off("rekordbox", "3")
+    pair.right()
+    assert failed(pair.again("continued", run_id))["cause"]["reason"] == "decision-stale"
+    assert pair.held == ["1", "2"] and pair.provider.members == ["t1", "t2", "t3"]
+    exited(sync())
+    _settled_as(pair, "1", "2")
+
+
+def test_a_row_whose_code_reads_no_more_is_still_held_and_takes_nothing_off(pair):
+    """It is no match of its track any more, and is still in the playlist."""
+    _asked_for_3(pair)
+    _dated(pair, "3")
+    with closing(sqlite3.connect(pair.world.cfg.library.db_path)) as conn, conn:
+        conn.execute("UPDATE djmdContent SET ISRC = '' WHERE ID = '3'")
+    pair.right()
+    exited(sync())
+    assert "3" in pair.held and "t3" in pair.provider.members
+
+
+def test_a_track_put_back_on_tidal_after_a_whole_sync_is_a_persons(pair):
+    """That sync's snapshot ends what the stopped write said, whatever the date reads."""
+    _asked_for_3(pair)
+    _dated(pair, "3")
+    pair.takes_off("rekordbox", "3")
+    pair.right()
+    exited(sync())
+    _settled_as(pair, "1", "2")
+    pair.provider.members.append("t3")
+    exited(sync())
+    _settled_as(pair, "1", "2", "3")
+
+
+# ── the rule, and the records it reads ──────────────────────────────────────
+
+NOON = datetime(2026, 12, 1, 12, tzinfo=UTC)
+
+
+def _gone(**over) -> frozenset[str]:
+    said = {
+        "asked": (pair_stopped.Asked("t3", "3", NOON),), "rows": frozenset({"1"}),
+        "holding": frozenset({"k1"}), "listed": ("t1", "t3"), "dates": {"t3": NOON.isoformat()},
+        "alias": lambda one: {"t1": "k1", "t3": "k3", "t33": "k3"}[one], **over,
+    }
+    return pair_plan._own_adds_taken_off(said.pop("asked"), **said)
+
+
+def test_the_writes_own_track_is_read_as_taken_off():
+    assert _gone() == {"k3"}
+    earlier = pair_stopped.Asked("t3", "3", NOON - SECOND)
+    assert _gone(asked=(earlier, pair_stopped.Asked("t3", "3", NOON))) == {"k3"}
+
+
+@pytest.mark.parametrize(
+    "over",
+    (
+        {"asked": ()},
+        {"rows": frozenset({"1", "3"})},
+        {"holding": frozenset({"k1", "k3"})},
+        {"listed": ("t1",)},
+        {"dates": {}},
+        {"dates": {"t3": (NOON + SECOND).isoformat()}},
+        {"listed": ("t1", "t3", "t33")},
+        {
+            "listed": ("t1", "t3", "t33"),
+            "dates": {"t3": NOON.isoformat(), "t33": (NOON + SECOND).isoformat()},
+        },
+    ),
+    ids=(
+        "never-asked", "row-there", "track-there", "off-tidal", "no-date", "later",
+        "release-undated", "release-later",
+    ),
+)
+def test_anything_less_than_certain_takes_nothing_off(over):
+    assert _gone(**over) == frozenset()
+
+
+def _recorded(said, *, since=lambda at: True) -> tuple[pair_stopped.Asked, ...]:
+    class Record:
+        done = {"mine": {"rows": said}, "other": {"rows": {"t9": pair_stopped.asked_row("9", NOON.isoformat())}}}
+
+    return pair_stopped.asked_rows(
+        [Record()], account_id="mine", since=since, new="new:", made="made", asked="rows"
+    )
+
+
+def test_a_record_is_read_for_its_own_pair_and_since_its_snapshot():
+    said = {"t3": pair_stopped.asked_row("3", NOON.isoformat())}
+    assert _recorded(said) == (pair_stopped.Asked("t3", "3", NOON),)
+    assert _recorded(said, since=lambda at: at > NOON) == ()
+
+
+@pytest.mark.parametrize(
+    "said",
+    (None, ["t3"], {"t3": NOON.isoformat()}, {"t3": {"row": "3"}}, {"t3": {"row": "3", "at": "noon"}},
+     {"t3": {"row": 3, "at": NOON.isoformat()}}, {"t3": {"row": "", "at": NOON.isoformat()}}),
+)
+def test_a_record_that_does_not_read_says_nothing(said):
+    assert _recorded(said) == ()
+
+
+def test_the_merge_takes_off_what_it_is_told_was_and_a_first_sync_nothing():
+    account, rekordbox = pair_merge.Side(("a", "c", "b")), pair_merge.Side(("a", "b"))
+    base = pair_merge.Base(("a", "b"), ("a", "b"))
+    merged = pair_merge.merge(base, account, rekordbox, taken_off=frozenset({"c"}))
+    assert (merged.order, merged.remove_account, merged.add_rekordbox) == (("a", "b"), ("c",), ())
+    assert merged.calls == () and merged.leader == pair_merge.merge(base, account, rekordbox).leader
+    first = pair_merge.merge(None, account, rekordbox, taken_off=frozenset({"c"}))
+    assert first.remove_account == () and first.add_rekordbox == ("c",)

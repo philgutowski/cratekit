@@ -22,6 +22,7 @@ from cratekit.sync.pair_model import (
     OWNED_STATE,
     PAIR_SOURCE,
     STEP_ACCOUNT,
+    STEP_ASKED_ROWS,
     STEP_DONE,
     STEP_MADE,
     STEP_MOVED,
@@ -152,8 +153,8 @@ class _Reader:
         return self.landings[0]
 
     @cached_property
-    def stopped(self) -> tuple[dict[str, tuple[Any, Any]], tuple[str, ...]]:
-        """Each pair's write stopped part way through its order, and the runs' steps unread (U225).
+    def recorded(self) -> tuple[list[Any], tuple[str, ...]]:
+        """Every write's steps, and the runs' steps unread.
 
         Read from every run's kept steps and every pair's carried steps
         (R-1372), so a stop is never forgotten while its pair is unfinished. A
@@ -166,7 +167,12 @@ class _Reader:
         kept, unread = held_plan.carried()
         current = {(one.run_id, one.digest) for one in records}
         records = [*records, *(one for one in kept if (one.run_id, one.digest) not in current)]
-        problems = [*problems, *unread]
+        return records, (*problems, *unread)
+
+    @cached_property
+    def stopped(self) -> tuple[dict[str, tuple[Any, Any]], tuple[str, ...]]:
+        """Each pair's write stopped part way through its order, and the runs' steps unread (U225)."""
+        records, problems = self.recorded
         return (
             pair_stopped.stopped_writes(
                 records,
@@ -178,7 +184,20 @@ class _Reader:
                 moving=STEP_MOVING,
                 moved=STEP_MOVED,
             ),
-            tuple(problems),
+            problems,
+        )
+
+    def asked_rows(self, account_id: str, held: Any) -> tuple[pair_stopped.Asked, ...]:
+        """The tracks this pair's writes asked for since its snapshot and never knew to have landed (R-3026)."""
+        if not account_id or held is None:
+            return ()
+        return pair_stopped.asked_rows(
+            self.recorded[0],
+            account_id=account_id,
+            since=lambda at: since_snapshot(held, at),
+            new=NEW,
+            made=STEP_MADE,
+            asked=STEP_ASKED_ROWS,
         )
 
     def stopped_write(self, account_id: str, held: Any) -> Any:

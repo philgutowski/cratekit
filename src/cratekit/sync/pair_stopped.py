@@ -46,12 +46,17 @@ later one's order is then the one owed, with its own rows placed, so it is read 
 the earlier write (:class:`Owed`) and for its order alone: the moves, the reading they
 are judged from, the fold and the links stay the earlier one's.
 
+**A TRACK A WRITE ASKED FOR AND NEVER KNEW TO HAVE LANDED IS ITS OWN (R-3026).** The
+account may hold it, where it would read as a person's addition, so the write keeps
+which row it was and when (:func:`asked_row`), an order owed or not, and the next plan
+reads every such record (:func:`asked_rows`), the latest alone never standing for the rest.
+
 Pure: it reads and writes nothing. Layer: modules.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any
@@ -81,6 +86,21 @@ ADD_FAILED = "add_failed"
 #: skipped the rekordbox that run wrote, is only ever read beside it.
 FINISHES = "finishes"
 BESIDE = "beside"
+#: R-3026. The rekordbox row a track asked for was, beside :data:`AT`.
+ROW = "row"
+
+
+@dataclass(frozen=True, slots=True)
+class Asked:
+    """One track a write asked the account for and never knew to have landed (R-3026).
+
+    ``row`` is the rekordbox row it was, which its playlist held, and ``at`` when the
+    write learned no more.
+    """
+
+    track: str
+    row: str
+    at: datetime
 
 
 @dataclass(frozen=True, slots=True)
@@ -276,6 +296,48 @@ def began_from(step: Any) -> tuple[datetime | None, tuple[str, ...]] | None:
     return None if start is None else (placeholders.parse_hearted(step.get(AT)), start)
 
 
+def _steps_about(
+    records: Iterable[Any], account_id: str, *, new: str, made: str
+) -> Iterator[Mapping[str, Any]]:
+    """Each record's steps about one account playlist."""
+    for record in records:
+        for key, steps in record.done.items():
+            if isinstance(steps, Mapping) and _account_of(key, steps, new=new, made=made) == account_id:
+                yield steps
+
+
+def asked_row(row: str, at: str) -> dict[str, str]:
+    """What a write keeps of one track it asked for and never knew to have landed (R-3026)."""
+    return {ROW: str(row), AT: str(at)}
+
+
+def asked_rows(
+    records: Iterable[Any],
+    *,
+    account_id: str,
+    since: Callable[[datetime], bool],
+    new: str,
+    made: str,
+    asked: str,
+) -> tuple[Asked, ...]:
+    """Every track a write on this account playlist asked for and never knew to have landed (R-3026).
+
+    ``since`` is :func:`asked_lately`'s. One whose row or moment does not read says nothing.
+    """
+    from cratekit.favorites import placeholders
+
+    found: list[Asked] = []
+    for steps in _steps_about(records, account_id, new=new, made=made):
+        tracks = steps.get(asked)
+        for track, said in tracks.items() if isinstance(tracks, Mapping) else ():
+            if not isinstance(said, Mapping):
+                continue
+            row, at = said.get(ROW), placeholders.parse_hearted(said.get(AT))
+            if isinstance(row, str) and row and at is not None and since(at):
+                found.append(Asked(str(track), row, at))
+    return tuple(found)
+
+
 def asked_lately(
     records: Iterable[Any],
     *,
@@ -297,15 +359,12 @@ def asked_lately(
     from cratekit.favorites import placeholders
 
     found: set[str] = set()
-    for record in records:
-        for key, steps in record.done.items():
-            if not isinstance(steps, Mapping) or _account_of(key, steps, new=new, made=made) != account_id:
-                continue
-            tracks = steps.get(asked)
-            for track, at in tracks.items() if isinstance(tracks, Mapping) else ():
-                moment = placeholders.parse_hearted(at)
-                if moment is not None and since(moment) and lately(moment):
-                    found.add(str(track))
+    for steps in _steps_about(records, account_id, new=new, made=made):
+        tracks = steps.get(asked)
+        for track, at in tracks.items() if isinstance(tracks, Mapping) else ():
+            moment = placeholders.parse_hearted(at)
+            if moment is not None and since(moment) and lately(moment):
+                found.add(str(track))
     return frozenset(found)
 
 
@@ -598,6 +657,7 @@ def reordered(kept: Sequence[str], now: Sequence[str]) -> bool:
 
 
 __all__ = [
-    "Owed", "StoppedWrite", "asked_lately", "finished", "front_moves", "moving_step", "shows", "ordering_step",
+    "Asked", "Owed", "StoppedWrite", "asked_lately", "asked_row", "asked_rows", "finished", "front_moves",
+    "moving_step", "shows", "ordering_step",
     "passed", "passed_by", "positions", "reached", "reordered", "stopped_writes"
 ]

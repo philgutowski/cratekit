@@ -21,6 +21,7 @@ from cratekit.sync.pair_model import (
     PAIR_SOURCE,
     STEP_ACCOUNT,
     STEP_ASKED,
+    STEP_ASKED_ROWS,
     STEP_DONE,
     STEP_MADE,
     STEP_MAKING,
@@ -356,8 +357,8 @@ class PairSteps:
         except OSError as exc:
             raise steps_unwritten(self.steps.run_id, exc) from None
 
-    def mark_asked(self, asked: Mapping[str, str]) -> None:
-        """Record and carry what an add that failed asked for (R-3021).
+    def mark_asked(self, asked: Mapping[str, Any], *, step: str = STEP_ASKED) -> None:
+        """Record and carry what an add that failed asked for (R-3021), as ``step``.
 
         ONE THAT CANNOT BE KEPT IS LEFT, since the add's own failure is what the run
         stops on, a park with how to continue it among them.
@@ -368,10 +369,10 @@ class PairSteps:
 
         try:
             # BESIDE WHAT AN EARLIER COMMAND ASKED FOR, or a later request's failure forgets it.
-            before = self.get(STEP_ASKED) or self.carried(STEP_ASKED)
+            before = self.get(step) or self.carried(step)
             earlier = before if isinstance(before, Mapping) else {}
-            self.steps.mark(self.key, STEP_ASKED, {**earlier, **asked})
-            held_plan.carry_step(self.steps, self.key, STEP_ASKED)
+            self.steps.mark(self.key, step, {**earlier, **asked})
+            held_plan.carry_step(self.steps, self.key, step)
         except OSError:
             return
 
@@ -783,6 +784,14 @@ def _write_account(
         )
         steps.carry()
 
+    def keep_rows(tracks: Sequence[str]) -> None:
+        """Keep which row each of these was, asked for and not known to have landed (R-3026)."""
+        at = timestamp()
+        rows = {track: one.content_of.get(pair_model.remote_key(track), "") for track in tracks}
+        kept = {track: pair_stopped.asked_row(row, at) for track, row in rows.items() if row}
+        if kept:
+            steps.mark_asked(kept, step=STEP_ASKED_ROWS)
+
     asked = False
     stopped: Exception | None = None
     if held is not None and held.isdisjoint(one.account_removes):
@@ -823,6 +832,7 @@ def _write_account(
                 # as its count, then reads it as refused. NOT ONE THAT WAS ANSWERED, nor
                 # one never sent, which the next right reading refuses as before.
                 steps.mark_asked(dict.fromkeys(unanswered, timestamp()))
+                keep_rows(unanswered)
             if not came and not removed:
                 if one.account_order and not ordering and not _said_by_the_stopped(one):
                     # R-3011. THE ORDER OWED IS KEPT, AND NOTHING ELSE: the request may have
@@ -842,6 +852,7 @@ def _write_account(
             before = tuple(track for track in what.refused if track in maybe)
             done.unconfirmed, done.asked_before = (*done.unconfirmed, *before), len(before)
         done.account_added = len(set(added))
+        keep_rows(done.unconfirmed)
 
     if one.account_order:
         moving = steps.get(STEP_MOVING)

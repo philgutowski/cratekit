@@ -947,6 +947,9 @@ STEP_ACCOUNT = "account"
 #: R-3021. The tracks an add request that failed may have landed, each with when; kept apart from the order, which may not be owed.
 STEP_ASKED = "asked"
 
+#: R-3026. Each track an add asked for and never knew to have landed, with its row and when.
+STEP_ASKED_ROWS = "asked_rows"
+
 STEP_ORDERING = "ordering"
 
 
