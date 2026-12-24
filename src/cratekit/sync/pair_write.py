@@ -177,7 +177,7 @@ def _unseen(
 
     NOR IS ONE A STOPPED WRITE'S OWN MOVES CARRIED (R-3060): beside the tracks that read it
     stands where they leave it, and where they began it had not been moved. Off that way, or
-    where the ones that read are off it too, it is judged as if there were none.
+    where another carried or the ones that read are off it too, it is judged as if there were none.
     """
     from cratekit.modules.outbound import pairs
 
@@ -211,8 +211,11 @@ def _unseen(
         return bool(pair_merge.moved_among(order, stood, (track,), readable, in_doubt=moved))
 
     carried = {track: before for track in unread.intersection(listed) if (before := before_moves((track,)))}
-    # Of two not read, neither passed the other where those moves put both there.
+    # ONLY WHERE THOSE MOVES PUT THEM ALL THERE TOGETHER: each alone can stand on their way
+    # though a person put one past another.
     together = before_moves(carried)
+    if not together:
+        carried = {}
     for track in last:
         if track not in absent and track not in unread:
             continue
@@ -223,7 +226,7 @@ def _unseen(
         if track in unread:
             ends = (listed, carried[track]) if track in carried else (listed,)
             moved = all(gone(track, order, stood, moved) for stood in ends)
-        beside = (listed, together) if track in carried and together else (listed,)
+        beside = (listed, together) if track in carried else (listed,)
         if moved or track in absent or all(pair_merge.moved_among(order, stood, (track,), unread) for stood in beside):
             known.setdefault(order, {})[track] = moved
     return tuple(

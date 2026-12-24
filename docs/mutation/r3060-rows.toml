@@ -154,9 +154,33 @@ description = "_unseen: two not read are judged by the list alone"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''        beside = (listed, together) if track in carried and together else (listed,)
+old = '''        beside = (listed, together) if track in carried else (listed,)
 '''
 new = '''        beside = (listed,)
+'''
+
+[[rows]]
+id = "N3_apart"
+description = "_unseen: each carried alone, though those moves do not put them all there together"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''    if not together:
+        carried = {}
+'''
+new = ''''''
+
+[[rows]]
+id = "N19_part_way"
+description = "began_before: an earlier stop that does not account for the next one's start is passed over"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''default=sent + 1) > sent:
+            return ()
+'''
+new = '''default=sent + 1) > sent:
+            break
 '''
 
 [[rows]]
