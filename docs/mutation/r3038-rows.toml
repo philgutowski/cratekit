@@ -1,0 +1,235 @@
+name = "r3038"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_never_judged"
+description = "plan_pair: the order a side was left in is never read, the snapshot says it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''        since = order_left or _order_stopped(held, stopped_write)
+'''
+new = '''        since = None
+'''
+
+[[rows]]
+id = "R2_no_kept"
+description = "plan_pair: only a stop's record is read, never what a skipped sync kept"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''        since = order_left or _order_stopped(held, stopped_write)
+'''
+new = '''        since = _order_stopped(held, stopped_write)
+'''
+
+[[rows]]
+id = "R3_no_stop"
+description = "plan_pair: only what a skipped sync kept is read, never a stop's record"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''        since = order_left or _order_stopped(held, stopped_write)
+'''
+new = '''        since = order_left
+'''
+
+[[rows]]
+id = "R4_unkept_order"
+description = "plan_pair: a pair whose Tidal order is never written is judged by it too"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''_kept_order(held, stopped_write) if order_kept and not first_sync else None'''
+new = '''_kept_order(held, stopped_write) if not first_sync else None'''
+
+[[rows]]
+id = "R5_kept_over_stop"
+description = "_kept_order: what a skipped sync kept is read though a stop is later"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''return kept if at is not None and at >= _last_stop(write).at else None'''
+new = '''return kept'''
+
+[[rows]]
+id = "R6_stop_over_kept"
+description = "_kept_order: a stop is read though a sync that skipped a side is later"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''return kept if at is not None and at >= _last_stop(write).at else None'''
+new = '''return None'''
+
+[[rows]]
+id = "R7_first_stop"
+description = "_last_stop: the first stop's order is read, not the last's"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''return write.bases[-1] if write.bases else write'''
+new = '''return write.bases[0] if write.bases else write'''
+
+[[rows]]
+id = "R8_one_alone"
+description = "_order_stopped: one stop alone is judged by its own record"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''if write is None or (held.order_left is None and all(one.written for one in write.bases)):'''
+new = '''if write is None:'''
+
+[[rows]]
+id = "R9_after_skip_only"
+description = "_order_stopped: a stop after a skipped sync is judged as one stop alone"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''(held.order_left is None and all(one.written for one in write.bases))'''
+new = '''all(one.written for one in write.bases)'''
+
+[[rows]]
+id = "R10_moved_since"
+description = "plan_pair: a Tidal order made after a skipped sync, on an earlier stop's path, is finished"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''        moved_nothing = moved_since_left or (off_path and stopped_write.sent_nothing)
+'''
+new = '''        moved_nothing = off_path and stopped_write.sent_nothing
+'''
+
+[[rows]]
+id = "R11_stop_rekordbox"
+description = "plan_pair: with a stop to finish, rekordbox is judged by that stop though a sync since wrote it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''        if order_left is not None:
+            # R-3038. A SYNC SINCE'''
+new = '''        if False:
+            # R-3038. A SYNC SINCE'''
+
+[[rows]]
+id = "R12_leader_account"
+description = "OrderLeft: the side that led is not kept"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''            leader=one.merged.leader,
+            at=timestamp(),
+        ),
+    )
+'''
+new = '''            leader=pair_merge.ACCOUNT,
+            at=timestamp(),
+        ),
+    )
+'''
+
+[[rows]]
+id = "R13_leader_rekordbox"
+description = "OrderLeft: rekordbox is said to have led"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''            leader=one.merged.leader,
+            at=timestamp(),
+        ),
+    )
+'''
+new = '''            leader=pair_merge.REKORDBOX,
+            at=timestamp(),
+        ),
+    )
+'''
+
+[[rows]]
+id = "R14_account_before"
+description = "_keep_order: Tidal's order is kept as the plan read it, not as written"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''account_after if account_after is not None else one.account_before or one.account_now'''
+new = '''one.account_before or one.account_now'''
+
+[[rows]]
+id = "R15_rekordbox_before"
+description = "_keep_order: rekordbox's order is kept as the plan read it, not as written"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''                if rekordbox_after is not None
+                else tuple(content_id for content_id, _row in one.rekordbox_before)
+'''
+new = '''                if False
+                else tuple(content_id for content_id, _row in one.rekordbox_before)
+'''
+
+[[rows]]
+id = "R16_always_kept"
+description = "_keep_order: a stop with no side ever skipped keeps an order"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''if held is None or not (skipped or held.order_left is not None):'''
+new = '''if held is None:'''
+
+[[rows]]
+id = "R17_not_said_again"
+description = "apply_pair: a later write does not say the order again before its account half"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''        _keep_order(cfg, one, rekordbox_after=rekordbox_after)
+'''
+new = ''''''
+
+[[rows]]
+id = "R18_settled_not_kept"
+description = "_settle: a sync whose order was sent and read keeps no order"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''                    skipped=settle.rekordbox_after is None,'''
+new = '''                    skipped=False,'''
+
+[[rows]]
+id = "R19_skipped_not_kept"
+description = "apply_pair: a sync that skipped a side and sent no order keeps none"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''            skipped=not (rekordbox_after is not None and account_after is not None),'''
+new = '''            skipped=False,'''
+
+[[rows]]
+id = "R20_never_cleared"
+description = "PairStore.record: a whole sync leaves the kept order standing"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''                order_left=None if moved else held.order_left,
+'''
+new = ''''''
+
+[[rows]]
+id = "R21_not_written"
+description = "Pair.to_json: the kept order is not written"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''            record["order_left"] = self.order_left.to_json()
+'''
+new = '''            pass
+'''
+
+[[rows]]
+id = "R22_leader_unread"
+description = "PairStore: a leader that is no side is read"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''            and ordered.get("leader") in (ACCOUNT_SIDE, REKORDBOX_SIDE)
+'''
+new = ''''''
