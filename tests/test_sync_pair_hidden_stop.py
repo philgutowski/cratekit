@@ -9,6 +9,7 @@ import pytest
 
 from cratekit.modules.outbound import tidal_account
 from cratekit.sync import held_plan, pair_read, pair_stopped
+from cratekit.sync.pair_model import STEP_DATES
 from tests._sync_builders import exited, failed
 from tests.test_outbound_failed_add_read_back import lost
 from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
@@ -20,7 +21,7 @@ from tests.test_sync_pair import sync as gated
 from tests.test_sync_pair_discover import VERB, sync
 from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
 from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
-from tests.test_sync_pair_failed_add_request import _kept_orders, _settled_as
+from tests.test_sync_pair_failed_add_request import _settled_as
 from tests.test_sync_pair_settle import _listed_unread
 from tests.test_sync_pair_stopped_order import _line
 from tests.test_sync_pair_two_stops import (
@@ -310,8 +311,8 @@ def test_a_track_tidal_lists_as_two_releases_taken_off_in_rekordbox_alone_stays_
 def test_a_stop_keeps_the_date_of_each_track_it_read_on_tidal_and_none_for_its_own_add(pair):
     pair.world.dates.update({"t1": datetime.now(UTC), "t3": datetime.now(UTC)})
     _first_wrote_rekordbox(pair)
-    (step,) = _kept_orders()
-    assert step["dates"] == {"t1": pair.world.dates["t1"].isoformat(), "t2": "", "t5": ""}
+    assert "t3" in pair.provider.members
+    assert _kept_dates() == {"t1": pair.world.dates["t1"].isoformat(), "t2": "", "t5": ""}
 
 
 def test_a_date_from_before_the_stop_that_its_older_list_did_not_show_is_no_change_since(pair):
@@ -341,6 +342,43 @@ def test_a_second_stops_own_add_dated_as_it_landed_is_told_from_one_put_back(pai
     _settled_as(pair, *("14325" if back else "1325"))
 
 
+def _kept_dates() -> dict:
+    """What the one stopped write kept of Tidal's dates."""
+    (record,), _problems = held_plan.carried()
+    ((_key, steps),) = record.done.items()
+    return steps[STEP_DATES]
+
+
+@pytest.mark.parametrize("ahead", (0, 60), ids=("clocks-level", "clock-ahead"))
+@pytest.mark.parametrize("outright", (False, True), ids=("flagged", "row-gone"))
+@pytest.mark.parametrize("lands", (None, True, False), ids=("answered", "landed-and-raised", "raised"))
+def test_a_track_a_later_sync_put_on_tidal_itself_taken_off_in_rekordbox_since_stays_off(
+    pair, ahead, outright, lands
+):
+    """Off both sides and back in rekordbox since the stop, so the add is that sync's own and its date no person's."""
+    _first_brought(pair)
+    assert set(_kept_dates()) == {"t1", "t2", "t5"}
+    pair.takes_off("rekordbox", "5")
+    pair.takes_off("account", "5")
+    pair.right()
+    pair.add("5")
+    if lands is None:
+        exited(gated(rekordbox="skip"))
+    else:
+        pair.stopped_by(lands=lands, rekordbox="skip", add=1)
+    assert ("t5" in pair.provider.members) is (lands is not False)
+    assert all("t5" not in steps.get(STEP_DATES, {}) for one in held_plan.carried()[0] for steps in one.done.values())
+    pair.world.dates["t5"] = datetime.now(UTC) + timedelta(seconds=ahead)
+    if outright:
+        pair.world.sql("DELETE FROM djmdSongPlaylist WHERE PlaylistID = ? AND ContentID = '5'", pair.rekordbox)
+    else:
+        pair.takes_off("rekordbox", "5")
+    pair.right()
+    for _ in range(3):
+        exited(sync())
+    _settled_as(pair, "1", "3", "2")
+
+
 def test_a_track_put_back_on_tidal_and_then_taken_off_in_rekordbox_stays_off(pair):
     """Both are changes since the stop, and the later one stands."""
     _first_brought(pair)
@@ -358,11 +396,11 @@ def test_a_track_put_back_on_tidal_and_then_taken_off_in_rekordbox_stays_off(pai
 @pytest.mark.parametrize("how", ("undated", "an-older-list", "an-earlier-version"))
 def test_a_track_put_back_that_no_date_shows_is_taken_off_as_it_was(pair, how):
     """With no later date from Tidal, or none kept to hold it to, it reads as taken off in rekordbox alone."""
-    kept = pair_stopped.ordering_step
-    with pair.monkeypatch.context() as earlier:
-        if how == "an-earlier-version":
-            earlier.setattr(pair_stopped, "ordering_step", lambda **step: kept(**{**step, "dates": None}))
-        _first_brought(pair)
+    _first_brought(pair)
+    if how == "an-earlier-version":
+        (record,), _problems = held_plan.carried()
+        ((key, steps),) = record.done.items()
+        held_plan.carry(held_plan.Steps(record.run_id, record.digest, {key: {**steps, STEP_DATES: None}}), key)
     was = pair.world.dates["t5"]
     _put_back(pair, "5", {"undated": None, "an-older-list": was}.get(how, datetime.now(UTC)))
     pair.right()
@@ -461,10 +499,16 @@ def test_a_stop_a_later_run_finished_gives_no_base():
     assert _bases(_Record("one", 0), finished, _Record("three", 2, written=False)) == []
 
 
-def _left(*writes: dict) -> pair_stopped.LeftOnBoth:
+def _dated(records: list[_Record]) -> pair_stopped.StoppedWrite:
+    return pair_stopped.with_dates(_read(*records), records, new="new:", made="made", dates="dates")
+
+
+def _left(*writes: dict, dates: tuple[dict, ...] = ()) -> pair_stopped.LeftOnBoth:
     """What these stops left, a track ``a`` on the account being the row ``a`` in rekordbox."""
-    records = (_Record(f"run-{at}", at, written=not at, **one) for at, one in enumerate(writes))
-    return pair_stopped.left_on_both(_read(*records).bases, track=str, row=str)
+    records = [_Record(f"run-{at}", at, written=not at, **one) for at, one in enumerate(writes)]
+    for record, said in zip(records, dates, strict=False):
+        record.done["pair"]["dates"] = said
+    return pair_stopped.left_on_both(_dated(records).bases, track=str, row=str)
 
 
 def test_a_later_stop_moves_only_a_track_both_sides_held_or_neither():
@@ -500,29 +544,34 @@ def test_a_tracks_date_is_from_the_stop_its_place_is_read_from():
     first = {
         "start": ["both", "owed", "alone"], "target": ["both", "owed", "alone"],
         "rekordbox": [("both", "1"), ("owed", "2"), ("alone", "3")],
-        "dates": {"both": "one", "owed": "one", "alone": "one"},
     }
     # "owed" was off rekordbox as the second began, so its date there says nothing of the base.
     second = {
         "start": ["both", "owed", "new"], "target": ["both", "owed", "new"],
-        "rekordbox": [("both", "1"), ("new", "4")], "dates": {"both": "two", "owed": "two", "new": "two"},
+        "rekordbox": [("both", "1"), ("new", "4")],
     }
-    assert dict(_left(first).dates) == first["dates"]
-    assert dict(_left(first, second).dates) == {"both": "two", "owed": "one", "alone": "one", "new": "two"}
+    dates = ({"both": "one", "owed": "one", "alone": "one"}, {"both": "two", "owed": "two", "new": "two"})
+    assert dict(_left(first, dates=dates).dates) == dates[0]
+    assert dict(_left(first, second, dates=dates).dates) == {"both": "two", "owed": "one", "alone": "one", "new": "two"}
 
 
 @pytest.mark.parametrize("said, read", ((None, {}), ("t1", {}), ({"t1": 7, "t2": "", "t3": "x"}, {"t2": "", "t3": "x"})))
 def test_a_date_that_does_not_read_is_as_one_never_kept(said, read):
-    record = _Record("one", 0)
-    record.done["pair"]["ordering"]["dates"] = said
-    assert dict(_read(record).dates) == read
+    record, other = _Record("one", 0), _Record("one", 0)
+    record.done["pair"]["dates"] = said
+    other.done = {"another": {"dates": {"t9": "x"}}}
+    (base,) = _dated([record]).bases
+    assert dict(base.dates) == read
+    # What the same run kept of another pair is not this one's.
+    beside = pair_stopped.with_dates(_read(record), [record, other], new="new:", made="made", dates="dates")
+    assert dict(beside.bases[0].dates) == read
 
 
 @pytest.mark.parametrize("passed", (False, True))
 def test_a_stop_the_pairs_snapshot_has_passed_gives_no_base(passed):
     """Its own steps can outlive the snapshot that let its carried record go."""
     write = _read(_Record("one", 0), _Record("two", 2, written=False))
-    reader = SimpleNamespace(stopped=({"pair": (NOON + timedelta(minutes=2), write)}, ()))
+    reader = SimpleNamespace(stopped=({"pair": (NOON + timedelta(minutes=2), write)}, ()), carried=())
     held = SimpleNamespace(marked="", synced=(NOON + timedelta(minutes=1 if passed else -1)).isoformat())
     found = pair_read._Reader.stopped_write(reader, "pair", held)
     assert found.run_id == "two" and bool(found.bases) is not passed
