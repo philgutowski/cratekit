@@ -18,4 +18,5 @@ once more after that, it stays.
 
 **Closes when:** the date Tidal gives such an add is kept in place of the one forgotten, from the first
 later listing that shows the track there while rekordbox still holds it, or from a read back R-3045 keeps.
+The time this machine asked is no stand in for it, as R-3045 says, though a put back hours later than that would show as one.
 Earns an issue by the board bar's (a): a track a person added is taken off their playlist.

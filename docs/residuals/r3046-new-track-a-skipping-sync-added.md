@@ -6,7 +6,7 @@ issue: yes
 
 **The mechanism.** The snapshot never held the track, so no date of it decides anything (R-3046). With
 rekordbox skipped no snapshot is recorded, and the next plan reads a track Tidal lists, neither base holds
-and rekordbox lacks as one added on Tidal since (`pair_merge.merge`). An add that raised, or was left not known, is
+and rekordbox lacks as one added on Tidal since. An add that raised, or was left not known, is
 told by the row it asked for (R-3026); one that was answered keeps no such row. The gate lists it as
 an addition to rekordbox and names no conflict, so it does not say who added it.
 
