@@ -43,6 +43,8 @@ PROTOCOL_METHODS = frozenset(
         "add_tracks",
         # R-2941. What the last add there may or may not have landed.
         "unconfirmed",
+        # R-3021. What the last add there asked for in a request never answered.
+        "unanswered",
         "folders",
         "folder_playlists",
         # U216. The same read with when the account says each playlist was made.
@@ -173,6 +175,7 @@ class FakeAccount:
         #: R-2982. What the read back of an add that left some unsaid raises, once it landed.
         self.read_back_fails: Exception | None = None
         self._unconfirmed: dict[str, tuple[str, ...]] = {}
+        self._unanswered: dict[str, tuple[str, ...]] = {}
         #: Every playlist created private, which is what the adapter does.
         self.private: set[str] = set()
         #: R-836. What each remote track is called, ``(artist, title)``, and
@@ -272,6 +275,7 @@ class FakeAccount:
         """Chunked add, one write per call; ``fail_on`` naming a track fails its chunk (U270)."""
         self._bump(playlist_id)
         failing = [one for one in remote_ids if one in self.fail_on]
+        self._unanswered[playlist_id] = tuple(remote_ids) if failing else ()
         if failing:
             self._fail(f"interrupted outbound write for {failing[0]}")
         members = self.playlists.setdefault(playlist_id, [])
@@ -293,6 +297,10 @@ class FakeAccount:
     def unconfirmed(self, playlist_id: str) -> tuple[str, ...]:
         """R-2941. The tracks the last add there left unsaid."""
         return self._unconfirmed.get(playlist_id, ())
+
+    def unanswered(self, playlist_id: str) -> tuple[str, ...]:
+        """R-3021. The tracks of the last add there that failed on its request."""
+        return self._unanswered.get(playlist_id, ())
 
     def folders(self) -> dict[str, str]:
         return {

@@ -53,7 +53,8 @@ from typing import Any
 import tidalapi  # noqa: F401
 
 from cratekit.acquire import isrc_cache, listing, provider_session
-from cratekit.core.cause import CratekitError, Scope, answered_not_found, refuse
+from cratekit.core import provider_gate
+from cratekit.core.cause import CratekitError, Scope, answered_not_found, failure_links, refuse
 from cratekit.modules.outbound import account, kinds, ledger, pairs, service
 
 # The reads' names the suite and other modules read off this module stay here.
@@ -126,6 +127,24 @@ def _stale_tag(exc: BaseException) -> bool:
             return True
         seen.extend(link for link in (one.__cause__, one.__context__) if link is not None)
     return False
+
+
+def _landed_nothing(exc: BaseException, calls: int, limited: int) -> bool:
+    """Whether an add's failure says for certain that it put no track there (R-3021).
+
+    Our own gate let no call through, or none but one answered 429, the add being the
+    first; ``calls`` were let through and ``limited`` of them answered 429. Or the provider
+    answered the add itself with a refusal. THE CLIENT READS THE PLAYLIST AGAIN INSIDE THE
+    SAME CALL, so a refusal of that read follows an add that landed, and a server error may
+    follow one as well.
+    """
+    if calls == limited and (calls or isinstance(exc, CratekitError)):
+        return True
+    answers = (getattr(link, "response", None) for link, _declared in failure_links(exc))
+    answer = next((one for one in answers if one is not None), None)
+    status = getattr(answer, "status_code", None)
+    method = getattr(getattr(answer, "request", None), "method", None)
+    return isinstance(status, int) and 400 <= status < 500 and method == "POST"
 
 
 def _to_the_front(before: list[str], remote_ids: Iterable[str]) -> list[str]:
@@ -287,6 +306,8 @@ class TidalAccount(Reads):
         self._left: dict[str, list[str]] = {}
         #: R-2941. What the last add to each playlist left unconfirmed (:meth:`unconfirmed`).
         self._unconfirmed: dict[str, tuple[str, ...]] = {}
+        #: R-3021. What the request the last add there failed on may have landed.
+        self._unanswered: dict[str, tuple[str, ...]] = {}
         #: R-2996. What the last removal from each playlist took off (:meth:`taken_off`).
         self._taken_off: dict[str, tuple[str, ...]] = {}
         #: R-2941. What was taken off each playlist since the last add there, which a
@@ -589,6 +610,7 @@ class TidalAccount(Reads):
         where a request fails after an earlier one was answered (R-2996).
         """
         self._unconfirmed.pop(playlist_id, None)
+        self._unanswered.pop(playlist_id, None)
         off = self._off.pop(playlist_id, set())
         wanted = [str(one) for one in dict.fromkeys(remote_ids) if str(one)]
         members = self._membership(playlist_id)
@@ -606,10 +628,15 @@ class TidalAccount(Reads):
                 playlist = opened[0]
                 if playlist is None:
                     playlist = opened[0] = self._playlist(playlist_id)
+                before = provider_gate.process_spend()
                 try:
                     return playlist.add(chunk)
-                except Exception:
+                except Exception as exc:
                     opened[0] = None
+                    # R-3021. What an earlier attempt of these left in doubt stays so.
+                    spent = provider_gate.process_spend().since(before)
+                    if not _landed_nothing(exc, spent.calls, spent.rate_limited):
+                        self._unanswered[playlist_id] = tuple(chunk)
                     raise
 
             for start in range(0, len(lacking), ADD_CHUNK):
@@ -626,6 +653,7 @@ class TidalAccount(Reads):
                             one for one in lacking if one not in said
                         )
                     raise
+                self._unanswered.pop(playlist_id, None)
                 named = {str(item) for item in added or ()}
                 members.extend(one for one in chunk if one in named)
                 said.update(one for one in chunk if one in named)
@@ -687,6 +715,10 @@ class TidalAccount(Reads):
     def unconfirmed(self, playlist_id: str) -> tuple[str, ...]:
         """The tracks the last add there may or may not have landed (R-2941)."""
         return self._unconfirmed.get(str(playlist_id), ())
+
+    def unanswered(self, playlist_id: str) -> tuple[str, ...]:
+        """The tracks of the request the last add there failed on, unless it is known to have landed none (R-3021)."""
+        return self._unanswered.get(str(playlist_id), ())
 
     def taken_off(self, playlist_id: str) -> tuple[str, ...]:
         """The tracks the last removal there took off, read back, though it raised since (R-2996)."""

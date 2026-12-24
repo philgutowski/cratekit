@@ -388,6 +388,33 @@ def carry(steps: Steps, key: str) -> None:
     config.atomic_write_bytes(payload, carried_path(steps.run_id, key))
 
 
+def carry_step(steps: Steps, key: str, step: str) -> None:
+    """Keep one step of ``steps`` for ``key`` past its run, beside what is kept there already (R-3021).
+
+    A run planned again holds none of the steps it kept under its first plan, so
+    :func:`carry` would write over them. With none kept, this is :func:`carry`.
+    """
+    where = carried_path(steps.run_id, key)
+    kept = _carried(steps.run_id, key)
+    if kept is None:
+        carry(steps, key)
+        return
+    document = {**kept, "steps": {**kept["steps"], step: steps.get(str(key), step)}}
+    payload = json.dumps(document, sort_keys=True, allow_nan=False).encode() + b"\n"
+    config.atomic_write_bytes(payload, where)
+
+
+def _carried(run_id: str, key: str) -> dict[str, Any] | None:
+    """One run's carried record of one item, or None when it has none or it does not read."""
+    try:
+        raw = json.loads(carried_path(run_id, key).read_text())
+    except (OSError, ValueError):
+        return None
+    if not isinstance(raw, dict) or raw.get("run_id") != run_id or raw.get("key") != str(key):
+        return None
+    return raw if isinstance(raw.get("steps"), dict) else None
+
+
 def let_go(run_id: str, key: str) -> bool:
     """Let go of one carried record, and answer whether it is gone; one never carried is."""
     try:
@@ -399,14 +426,8 @@ def let_go(run_id: str, key: str) -> bool:
 
 def carried_step(run_id: str, key: str, step: str) -> Any:
     """One step of one run's carried record of one item, or None when it has none or cannot be read (U231)."""
-    try:
-        raw = json.loads(carried_path(run_id, key).read_text())
-    except (OSError, ValueError):
-        return None
-    if not isinstance(raw, dict) or raw.get("run_id") != run_id or raw.get("key") != str(key):
-        return None
-    steps = raw.get("steps")
-    return steps.get(step) if isinstance(steps, dict) else None
+    kept = _carried(run_id, key)
+    return None if kept is None else kept["steps"].get(step)
 
 
 def carried() -> tuple[list[Steps], list[str]]:

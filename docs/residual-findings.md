@@ -2693,6 +2693,8 @@ not name, is left not known rather than refused while the stopped write is under
 old, driven through `sync pair`. An issue: the pair is said to be synced and the order a
 person made is undone.
 
+**Closed 2026-12-23, #1837.** What an add request that failed may have landed is kept with when, order owed or not, and a later refusal of it within six hours leaves the pair pending with its order owed (`pair_write._write_account`, `docs/restart/r3021.md`). `tests/test_sync_pair_failed_add_request.py` drives it. An add that was answered and left not known is filed apart.
+
 ---
 
 ## R-3022. An order of newly added tracks alone, made in rekordbox after a sync pair whose only add landed and raised, is undone where no record places them
@@ -2709,7 +2711,9 @@ account leads.
 beside 2, 4 and 1, the add landed and raised, 6 then moved to second in rekordbox, and the
 next sync put it back last. The same with 1, 3, 2 owed at a first stop, 4 added last at a
 second, and 4 then moved to second. Any other move of the playlist's tracks holds, and moving it again
-after a whole sync holds.
+after a whole sync holds. Since #1837 a sync served the old list in between leaves the pair
+pending rather than said to be synced, so such a move made after that sync, and before one
+served right, is undone too: driven, 3 added last, then moved to second.
 
 **Closes when:** what a stopped write sent is kept whatever order it owes, so its tracks are
 read as that write's. Ledger only: it needs a request that landed and raised, and a person's
@@ -2844,3 +2848,43 @@ so the run that failed cannot say why.
 
 **Closes when:** a failing run's output is kept and the cause it names is fixed. Ledger only
 until it is seen again: one failure, no user facing effect shown.
+
+---
+
+## R-3029. A sync pair served its old list after an add that was answered and left not known records the pair without that track and loses the order owed
+
+**Found:** the build of R-3021, #1837, 2026-12-23.
+
+**The mechanism.** R-3021 doubts a later refusal only of a track whose add request failed and may
+have landed it. Three adds were answered, leave a track not known and are not doubted: one that
+did not name it, its read back from before the add (R-2941); one whose read back failed
+(R-2982); and one that landed, raised and was answered on its retry, which names nothing. Where
+the old list is then served under its old count, the read back reads the track as refused.
+
+**Measured cost.** The first was driven on fakes through `sync pair`, the same before R-3021.
+Three tracks in the order 1, 3, 2 in rekordbox, 3 newly added; Tidal added it, left it out of its
+answer and served the list from before. The next sync, served that list again, said the pair
+synced; the one after, served right, put rekordbox back to 1, 2, 3. No track is lost. The other
+two were not driven.
+
+**Closes when:** such a track is held as one whose add failed is. That also holds for
+up to six hours a pair whose track Tidal really refused, which the next right reading settles
+today and the suites on R-2982 pin, so the card says which is wanted. An issue: the pair is said
+to be synced and the order a person made is undone.
+
+---
+
+## R-3030. An order a stopped sync pair kept past its run is not read once that run's steps file is lost and the run is continued
+
+**Found:** round two's review of R-3021, #1837, 2026-12-23.
+
+**The mechanism.** `_Reader.stopped` takes a run's own steps over what the run carried under the same
+plan. Where the steps file is deleted or does not read and the plan is still held, a continue
+begins fresh steps, which lack the order the carried record holds, and they are the ones read.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-3021: 1, 3, 2 owed, the
+steps file gone, the run continued and its add landed and raised. The next sync put rekordbox
+back to 1, 2, 3. No track is lost. The lost file was planted; nothing found loses it alone.
+
+**Closes when:** a run's fresh steps are read beside what it carried, not in its place. Ledger
+only: it needs a state file lost from under a held plan.

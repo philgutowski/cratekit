@@ -231,6 +231,13 @@ class RemoteAccount(Protocol):
         (R-2982), so none may be called refused. The mirror's agreed list still lacks them (R-2941's residual).
         """
 
+    def unanswered(self, playlist_id: str) -> tuple[str, ...]:
+        """The tracks the request the last :meth:`add_tracks` there failed on may have landed (R-3021).
+
+        Asks the provider nothing. Empty where the failure came before a request was sent,
+        where the provider answered it with a refusal, or after every one was answered.
+        """
+
     def folders(self) -> dict[str, str]:
         """Every folder at the root of the account's playlists, identifier to name."""
 

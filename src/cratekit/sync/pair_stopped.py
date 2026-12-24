@@ -285,6 +285,39 @@ def began_from(step: Any) -> tuple[datetime | None, tuple[str, ...]] | None:
     return None if start is None else (placeholders.parse_hearted(step.get(AT)), start)
 
 
+def asked_lately(
+    records: Iterable[Any],
+    *,
+    account_id: str,
+    since: Callable[[datetime], bool],
+    lately: Callable[[datetime], bool],
+    new: str,
+    made: str,
+    asked: str,
+) -> frozenset[str]:
+    """The tracks a failed add on this account playlist may have landed all the same (R-3021).
+
+    ``since`` says whether an add that failed then did so after the pair's snapshot,
+    and ``lately`` whether it is still doubted. EVERY RECORD IS READ,
+    not the latest alone, since a later sync that asked again and learned nothing says
+    nothing of these. A moment that does not read doubts nothing, or the pair would
+    be held for good.
+    """
+    from cratekit.favorites import placeholders
+
+    found: set[str] = set()
+    for record in records:
+        for key, steps in record.done.items():
+            if not isinstance(steps, Mapping) or _account_of(key, steps, new=new, made=made) != account_id:
+                continue
+            tracks = steps.get(asked)
+            for track, at in tracks.items() if isinstance(tracks, Mapping) else ():
+                moment = placeholders.parse_hearted(at)
+                if moment is not None and since(moment) and lately(moment):
+                    found.add(str(track))
+    return frozenset(found)
+
+
 def _read(
     run_id: str,
     account_id: str,
@@ -667,7 +700,6 @@ def reordered(kept: Sequence[str], now: Sequence[str]) -> bool:
 
 
 __all__ = [
-    "LeftOnBoth", "Owed", "StoppedWrite", "finished", "front_moves", "left_on_both", "moving_step", "shows",
-    "ordering_step", "passed",
-    "passed_by", "positions", "reached", "reordered", "stopped_writes"
+    "LeftOnBoth", "Owed", "StoppedWrite", "asked_lately", "finished", "front_moves", "left_on_both", "moving_step",
+    "shows", "ordering_step", "passed", "passed_by", "positions", "reached", "reordered", "stopped_writes"
 ]
