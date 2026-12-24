@@ -248,19 +248,18 @@ def test_a_swap_whose_isrc_only_another_rows_file_carries_places_nothing(four, m
     assert four.held == ["1", "2", "3", "4"]
 
 
-@pytest.mark.parametrize("back", ("3r", "3"))
 @pytest.mark.parametrize(
     "at, ends", ((1, ["1", "3", "2", "4"]), (3, ["1", "2", "3", "4"])), ids=("elsewhere", "last")
 )
-def test_one_back_after_the_service_withdrew_it(four, back, at, ends):
+def test_a_release_back_for_one_the_service_withdrew(four, at, ends):
     """The record keeps 3 last once it is withdrawn, so listed last again nothing has moved."""
     four.world.account.withdrawn.add("t3")
     four.provider.members.remove("t3")
     exited(sync())
     assert four.held == ["1", "2", "3", "4"]
-    four.world.codes[f"t{back}"] = isrc("3")
-    _reads(four, back)
-    four.provider.members.insert(at, f"t{back}")
+    four.world.codes["t3r"] = isrc("3")
+    _reads(four, "3r")
+    four.provider.members.insert(at, "t3r")
     exited(sync())
     assert four.held == ends
 
@@ -279,9 +278,19 @@ def _replaced(pair, old: str, new: str, *order: str) -> None:
 
 
 @pytest.mark.parametrize("release", ("4", "4r"))
-def test_a_place_rekordbox_gave_a_row_is_owed_for_the_row_put_in_for_it(four, release):
-    """The last sync knew it as row 4, and here as another release too."""
+@pytest.mark.parametrize("earlier", ("", "0a", "4a"))
+def test_a_place_rekordbox_gave_a_row_is_owed_for_the_row_put_in_for_it(four, release, earlier):
+    """The last sync knew it as row 4, and here as another release too, before it or since."""
     _reads(four, "4")
+    if earlier:
+        _swapped(four, "4", earlier)
+        exited(sync())
+        four.puts("1", "4", "2", "3")
+        exited(sync())
+        _replaced(four, "4", "9", "1", "9", "2", "3")
+        exited(sync())
+        assert four.held == ["1", "9", "2", "3"]
+        return
     four.puts("1", "4", "2", "3")
     exited(sync())
     _stands(four, "1423", "1234")
@@ -303,11 +312,18 @@ def test_the_place_owed_for_a_row_put_in_for_another_goes_to_tidal_once_it_reads
     assert four.held == ["1", "9", "2", "3"] and four.provider.members == ["t1", "t4", "t2", "t3"]
 
 
-def test_a_row_put_in_for_another_owed_nothing_goes_where_tidal_lists_it(four):
-    _reads(four, "4")
-    _replaced(four, "4", "9", "9", "1", "2", "3")
-    exited(sync())
-    assert four.held == ["1", "2", "3", "9"]
+def test_a_row_kept_where_another_of_its_isrc_was_deleted_stays_where_it_is(world):
+    """Row 3 had no track of its own while row 4 was there."""
+    _same_isrc(world, isrc("4"), "3")
+    world.account.catalog.pop("3")
+    hand = Hand(world, "4123", "412")
+    hand.syncs()
+    hand.unread("4")
+    world.rekordbox_remove(hand.rekordbox, "4")
+    world.sql("UPDATE djmdContent SET rb_local_deleted = 1 WHERE ID = '4'")
+    before = world.held(hand.rekordbox)
+    hand.syncs()
+    assert world.held(hand.rekordbox) == before and before.index("3") > 0
 
 
 def test_a_row_only_the_catalogue_matched_since_stays_behind_its_neighbour(four):

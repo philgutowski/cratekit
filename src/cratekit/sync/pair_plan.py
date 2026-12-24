@@ -618,7 +618,6 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     # order is finished as it was, nor off a short listing, which moves no snapshot, so the
     # place is not lost.
     followed: Mapping[str, str] = {}
-    lost = {row: alias(remote) for remote, row in recorded.items() if row not in live}
     if order_kept and stopped_write is None and short is None:
         followed = _unread_followed(
             None if first_sync else held,
@@ -630,10 +629,9 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                 cfg, releases, links=links, known=known, unread=unread, on_account=on_account,
                 rows=rows, identities=identities,
             ),
-            holding=frozenset(rekordbox_keys),
+            standing=frozenset(rows),
             alias=alias,
-            # A row gone from the collection is read as the track its link named.
-            as_key=lambda content_id: lost.get(content_id) or as_key(content_id),
+            as_key=as_key,
         )
     merged = pair_merge.merge(
         base,
@@ -1109,7 +1107,7 @@ def _unread_followed(
     listed: Sequence[str],
     linked: Collection[str],
     certain: Callable[[Collection[str]], Collection[str]],
-    holding: Collection[str],
+    standing: Collection[str],
     alias: Callable[[str], str],
     as_key: Callable[[str], str],
 ) -> dict[str, str]:
@@ -1131,9 +1129,9 @@ def _unread_followed(
     and on a first sync (``held`` None), where no place is owed, so is every such row. So is
     ONE WHOSE ONLY RELEASE THE SERVICE SWAPPED for one not listed at the last sync, or
     withdrew before it, unless nothing on the account stands elsewhere than the record keeps
-    it. The swap is nobody's move, so it is no reason to follow another. Not one that may
-    stand for a track gone from both sides since, where they stood apart: which place that one
-    was owed is not known of this one.
+    it. The swap is nobody's move, so it is no reason to follow another. NO ROW MATCHED
+    SINCE IS PLACED WHERE ONE THE LAST SYNC HELD IS GONE from rekordbox (``standing`` holds the
+    rows there now): a track imported again is a new row, and a place owed for the old is owed it.
     """
     def placing(ids: Sequence[str]) -> dict[str, str]:
         """The release that places each key, its first."""
@@ -1162,17 +1160,16 @@ def _unread_followed(
     withdrawn = tuple(alias(one) for one in held.kept_off)
     if not pair_merge.order_changed(now, (*account, *withdrawn)):
         # Listed where the record keeps what the service withdrew, last, it has not moved.
-        unsure.update(here[key] for key in withdrawn if key in here)
-    rekordbox = tuple(as_key(row) for row in rows)
-    gone = set(account).intersection(rekordbox).difference(now, holding)
-    if gone and pair_merge.order_changed(rekordbox, account):
-        # A row put in for one gone, of another release, may be owed the place that one was.
-        unsure.update(one for one in asked if alias(one) not in before)
+        unsure.update(one for one in asked if alias(one) in withdrawn)
+    if not standing >= set(rows):
+        # One put in for a row gone since may be owed the place that one was, and nothing says.
+        unsure.update(one for one in asked if alias(one) not in swapped)
     keys = frozenset(
         key
         for key, one in here.items()
         if one not in unsure and (key in swapped or before.get(key, one) == one)
     )
+    rekordbox = tuple(as_key(row) for row in rows)
     if not skipped:
         owed = pair_merge.out_of_run(account, rekordbox, keys)
     else:
