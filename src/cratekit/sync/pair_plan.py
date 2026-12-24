@@ -470,8 +470,9 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     # write agree; a first sync whose order is not kept is led by rekordbox.
     order_kept = _keeps_order(cfg, rekordbox, home)
     # R-3038. Where a sync since the snapshot skipped a side, the order it left on each,
-    # unless a stop is later than it.
-    order_left = _kept_order(held, stopped_write) if order_kept and not first_sync else None
+    # unless a stop is later than it. Never for a pair whose account order is not written.
+    judging = order_kept and not first_sync
+    order_left = _kept_order(held, stopped_write) if judging else None
 
     def as_left(left: Any) -> pair_merge.Stopped:
         """The order ``left`` says each side stood in, as keys."""
@@ -571,7 +572,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         alias=alias,
     )
     judged = stopped
-    if judged is None and base is not None and order_kept:
+    if judged is None and judging:
         # R-3038. NOTHING IS LEFT TO FINISH, so who changed the order since is told from
         # what the last write left, where one since the snapshot skipped a side.
         since = order_left or _order_stopped(held, stopped_write)

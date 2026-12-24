@@ -114,14 +114,16 @@ def _the_first_wrote_a_new_order(pair: Twice) -> None:
     pair.stopped_by(lands=True, add=1)
 
 
-def test_a_tidal_order_after_two_stops_leads_though_the_snapshots_own_tracks_kept_theirs(pair):
+@pytest.mark.parametrize("last", ("51234", "14253"))
+def test_a_tidal_order_after_two_stops_leads_though_the_snapshots_own_tracks_kept_theirs(pair, last):
+    """The second moves only 4, which the last stop alone knows it added."""
     _the_first_wrote_a_new_order(pair)
     pair.puts("2", "4", "3", "1", "5", add=("4",))
     _stops_before_a_move(pair)
     assert pair.held == ["2", "4", "3", "1", "5"]
-    _on_tidal(pair, "51234")
+    _on_tidal(pair, last)
     exited(sync())
-    _settled_as(pair, *"51234")
+    _settled_as(pair, *last)
 
 
 def test_one_stop_alone_and_a_tidal_order_since_leads(pair):
@@ -130,6 +132,15 @@ def test_one_stop_alone_and_a_tidal_order_since_leads(pair):
     exited(sync())
     exited(sync())
     _settled_as(pair, *"5123")
+
+
+def test_one_stop_alone_that_skipped_rekordbox_is_judged_by_the_snapshot_as_it_was(pair):
+    """What it costs is filed (docs/restart/r3038.md): the Tidal order is undone. A fix of that changes this."""
+    pair.puts("2", "3", "1", add=("3",))
+    _stops_before_a_move(pair)
+    _on_tidal(pair, "132")
+    exited(sync())
+    _settled_as(pair, "2", "3", "1")
 
 
 # ── what is kept, and when it is not ─────────────────────────────────────────
@@ -161,6 +172,7 @@ def test_what_each_side_was_left_in_is_kept_until_a_whole_sync(three):
 def test_no_skip_keeps_no_order(pair):
     pair.puts("1", "3", "2", add=("3",))
     pair.stopped_by(lands=True, add=1)
+    assert _left(pair) is None
     pair.right()
     exited(sync())
     assert _left(pair) is None
@@ -192,6 +204,32 @@ def test_a_stop_after_the_skipped_sync_is_what_a_later_tidal_order_is_judged_by(
     exited(sync())
     assert [one for one in three.held if one != "4"] == ["5", "1", "3", "2"]
     assert three.provider.members == [f"t{one}" for one in three.held]
+
+
+@pytest.mark.parametrize("last", ("1432", "1423"))
+def test_only_the_track_the_last_stop_added_moved_on_tidal_leads(three, last):
+    """Neither the skipped sync's order nor the snapshot's knows 4, and each stands as one of them had it."""
+    three.puts("1", "3", "2")
+    _skipping("rekordbox")
+    three.puts("2", "4", "3", "1", add=("4",))
+    _stops_before_a_move(three)
+    _on_tidal(three, last)
+    exited(sync())
+    _settled_as(three, *last)
+
+
+def test_rekordbox_put_back_to_where_a_stop_had_it_leads_after_a_sync_reordered_it(three):
+    """That sync finished the stopped order in rekordbox, its Tidal side skipped."""
+    _on_tidal(three, "132")
+    three.puts("1", "4", "2", "3", add=("4",))
+    _stops_before_a_move(three)
+    three.right()
+    _skipping("account")
+    assert three.held == ["1", "4", "3", "2"]
+    three.right()
+    three.puts("1", "4", "2", "3")
+    exited(sync())
+    _settled_as(three, "1", "4", "2", "3")
 
 
 @pytest.mark.parametrize("side, last", (("account", "13524"), ("rekordbox", "34251"), ("both", "13524")))

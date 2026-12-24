@@ -40,8 +40,10 @@ description = "plan_pair: a pair whose Tidal order is never written is judged by
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''_kept_order(held, stopped_write) if order_kept and not first_sync else None'''
-new = '''_kept_order(held, stopped_write) if not first_sync else None'''
+old = '''    judging = order_kept and not first_sync
+'''
+new = '''    judging = not first_sync
+'''
 
 [[rows]]
 id = "R5_kept_over_stop"
