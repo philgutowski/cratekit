@@ -475,8 +475,8 @@ def test_a_pair_waiting_for_its_own_add_says_the_kept_order_again_and_the_next_o
         done = exited(sync())
         assert done["data"]["totals"]["pending"] == [pair.account_id]
         assert _left(pair)[:2] == ("12", "12")
-        assert (pair_model.NOTHING in {one["code"] for one in done["warnings"]}) is True
-        assert again is False or done["outcome"] == "no_op"
+        (said,) = [one["message"] for one in done["warnings"] if one["code"] == pair_model.NOTHING]
+        assert said.startswith("1 pair(s) are pending" if again else "0 pair(s) synced on rekordbox"), "a gate was asked"
     _reorders(pair, side, "21")
     exited(sync())
     _settled_as(pair, "2", "1")
