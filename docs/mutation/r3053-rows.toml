@@ -56,10 +56,10 @@ surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
 old = '''
     if one.merged.leader == pair_merge.ACCOUNT:
-        apart &='''
+        apart &= before'''
 new = '''
     if False:
-        apart &='''
+        apart &= before'''
 
 [[rows]]
 id = "R7_rekordbox_led_owes_only_before"
@@ -69,10 +69,10 @@ surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
 old = '''
     if one.merged.leader == pair_merge.ACCOUNT:
-        apart &='''
+        apart &= before'''
 new = '''
     if True:
-        apart &='''
+        apart &= before'''
 
 [[rows]]
 id = "R8_links_of_the_plan"
@@ -95,10 +95,32 @@ surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
 old = '''
     if one.merged.leader == pair_merge.ACCOUNT:
-        apart &= set(one.rekordbox_owed)'''
+        apart &= before'''
 new = '''
     if one.merged.leader == pair_merge.ACCOUNT:
-        apart = frozenset(one.rekordbox_owed)'''
+        apart = before'''
+
+[[rows]]
+id = "R24_guess_settles"
+description = "_owed: the place guessed for one not listed settles what was owed"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
+old = '''
+    if one.withheld:
+        apart ='''
+new = '''
+    if False:
+        apart ='''
+
+[[rows]]
+id = "R25_guess_led_by_rekordbox"
+description = "_owed: served short with rekordbox's order leading, only what was owed before is"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
+old = '''before.union(rekordbox if apart else ())'''
+new = '''before.union(apart)'''
 
 [[rows]]
 id = "R10_unknown_as_none"
@@ -120,9 +142,11 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
 old = '''
-    owed -= _not_owed(kept, alias=alias, as_key=as_key)
+    owed -= settled | moved
 '''
-new = ''''''
+new = '''
+    owed -= moved
+'''
 
 [[rows]]
 id = "R12_known_on_one_side"
@@ -134,13 +158,13 @@ old = '''both = {alias(one) for one in kept.account} & {as_key(row) for row in k
 new = '''both = {as_key(row) for row in kept.rekordbox}'''
 
 [[rows]]
-id = "R13_moved_forgets"
-description = "_unread_followed: one moved on Tidal is said to be owed no more"
+id = "R13_plan_forgets"
+description = "_unread_followed: what this plan follows is said to be owed no more"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
-old = '''return {key: here[key] for key in followed}, owed | (frozenset(unread) - keys)'''
-new = '''return {key: here[key] for key in followed}, (owed - moved) | (frozenset(unread) - keys)'''
+old = '''return {key: here[key] for key in followed}, still | (frozenset(unread) - keys)'''
+new = '''return {key: here[key] for key in followed}, owed | (frozenset(unread) - keys)'''
 
 [[rows]]
 id = "R14_other_release_unsaid"
@@ -148,8 +172,8 @@ description = "_unread_followed: a row whose first release left is not said to b
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
-old = '''return {key: here[key] for key in followed}, owed | (frozenset(unread) - keys)'''
-new = '''return {key: here[key] for key in followed}, owed'''
+old = '''return {key: here[key] for key in followed}, still | (frozenset(unread) - keys)'''
+new = '''return {key: here[key] for key in followed}, still'''
 
 [[rows]]
 id = "R15_moved_not_followed"
@@ -157,8 +181,12 @@ description = "_unread_followed: one moved on Tidal while owed is not followed"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
-old = '''followed = keys - (owed - moved)'''
-new = '''followed = keys - owed'''
+old = '''
+    owed -= settled | moved
+'''
+new = '''
+    owed -= settled
+'''
 
 [[rows]]
 id = "R16_unlisted_unsaid"
@@ -219,18 +247,18 @@ new = '''if judging:'''
 
 [[rows]]
 id = "R22_asked_again"
-description = "_said_again: a record from before this asks for an approval"
+description = "_said_again: what is owed said otherwise asks for an approval though nothing else changed"
 file = "src/cratekit/sync/pair_screen.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
-old = '''if again.owed is None or kept.order_left.owed is None:'''
-new = '''if again.owed is None:'''
+old = ''', owed=said.owed) == said'''
+new = ''') == said'''
 
 [[rows]]
-id = "R23_sample_whole_gate"
-description = "sample, R-3043: after a skipped sync one is owed though both sides stand alike"
+id = "R23_still_without_the_kept_word"
+description = "_unread_followed: a row the kept order says is not owed is said to be owed again"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
-old = '''owed = keys if pair_merge.order_changed(rekordbox, account) else frozenset()'''
-new = '''owed = keys'''
+old = '''still = (keys if kept is not None else owed) - settled'''
+new = '''still = keys if kept is not None else owed'''
