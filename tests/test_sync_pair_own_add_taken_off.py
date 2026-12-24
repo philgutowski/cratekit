@@ -19,6 +19,7 @@ from cratekit.sync import (
     pair_read,
     pair_stopped,
     pair_write,
+    unavailable,
 )
 from cratekit.sync.pair_model import STEP_ASKED_ROWS, UNCONFIRMED
 from tests._sync_builders import exited, failed
@@ -776,22 +777,22 @@ def test_anything_less_than_certain_takes_nothing_off(over):
     assert _gone(**over) == frozenset()
 
 
-NOW = datetime.now(UTC)
-
-
 def _awaited(**over) -> tuple[str, ...]:
+    """Read at noon."""
     said = {
-        "asked": (pair_stopped.Asked("t3", "3", NOW),), "rows": frozenset({"1"}),
+        "asked": (pair_stopped.Asked("t3", "3", NOON),), "rows": frozenset({"1"}),
         "holding": frozenset({"k1"}), "listed": frozenset({"t1"}),
         "alias": lambda one: {"t1": "k1", "t3": "k3", "t33": "k3"}[one], **over,
     }
-    return pair_plan._own_adds_awaited(said.pop("asked"), **said)
+    with pytest.MonkeyPatch.context() as patched:
+        patched.setattr(unavailable, "now", lambda: NOON)
+        return pair_plan._own_adds_awaited(said.pop("asked"), **said)
 
 
 def test_a_write_s_own_track_neither_side_shows_is_awaited():
     assert _awaited() == ("t3",)
-    late = NOW - timedelta(hours=6, minutes=1)
-    again = (pair_stopped.Asked("t3", "3", late), pair_stopped.Asked("t3", "3", NOW))
+    late = NOON - timedelta(hours=6, minutes=1)
+    again = (pair_stopped.Asked("t3", "3", late), pair_stopped.Asked("t3", "3", NOON))
     assert _awaited(asked=again) == ("t3",) == _awaited(asked=(*again, again[1]))
     # ANOTHER RELEASE OF IT LISTED says nothing of the one that write asked for.
     assert _awaited(listed=frozenset({"t1", "t33"})) == ("t3",)
@@ -801,8 +802,8 @@ def test_a_write_s_own_track_neither_side_shows_is_awaited():
     "over",
     (
         {"asked": ()},
-        {"asked": (pair_stopped.Asked("t3", "3", NOW - timedelta(hours=6, minutes=1)),)},
-        {"asked": (pair_stopped.Asked("t3", "3", NOW, NOW),)},
+        {"asked": (pair_stopped.Asked("t3", "3", NOON - timedelta(hours=6, minutes=1)),)},
+        {"asked": (pair_stopped.Asked("t3", "3", NOON, NOON),)},
         {"rows": frozenset({"1", "3"})},
         {"holding": frozenset({"k1", "k3"})},
         {"listed": frozenset({"t1", "t3"})},
@@ -815,7 +816,7 @@ def test_nothing_else_is_awaited(over):
 
 def _stop(**over) -> pair_stopped.StoppedWrite:
     said = {
-        "run_id": "run-1", "account_id": "pl-1", "at": NOW, "start": ("t1", "t2"), "target": ("t1", "t3", "t2"),
+        "run_id": "run-1", "account_id": "pl-1", "at": NOON, "start": ("t1", "t2"), "target": ("t1", "t3", "t2"),
         "leader": "rekordbox", "rekordbox": (("1", "r1"), ("3", "r3"), ("2", "r2")), "written": True,
         "links": {}, "moves_recorded": True, **over,
     }
@@ -829,10 +830,10 @@ def _left(account=("k1", "k2"), rekordbox=("k1", "k3", "k2")) -> pair_merge.Stop
 def _stands(**over) -> bool:
     plan = {
         "withheld": None, "account_writes": False, "rekordbox_writes": False, "kept_off": ("t8",),
-        "rekordbox_before": (("1", "r1"), ("2", "r2")), "account_dates": {"t1": NOW.isoformat()},
+        "rekordbox_before": (("1", "r1"), ("2", "r2")), "account_dates": {"t1": NOON.isoformat()},
     }
     kept = {
-        "left": None, "account": ("t1", "t2", "t8"), "kept_off_then": ("t8",), "synced": NOW.isoformat(),
+        "left": None, "account": ("t1", "t2", "t8"), "kept_off_then": ("t8",), "synced": NOON.isoformat(),
         "rekordbox": (pairs.Membership("1", "r1"), pairs.Membership("2", "r2")),
     }
     said = {
@@ -851,7 +852,7 @@ def test_a_pair_its_snapshot_still_describes_may_wait():
     assert _stands()
     # WHAT THE STOPPED WRITE LEFT holds its own add, which is what the pair waits for.
     assert _stands(stopped=_left(), stopped_write=_stop(), base=pair_merge.Base(("k1", "k2"), ("k1", "k3", "k2")))
-    assert _stands(account_dates={"t9": (NOW + SECOND).isoformat()}), "a track not listed says nothing"
+    assert _stands(account_dates={"t9": (NOON + SECOND).isoformat()}), "a track not listed says nothing"
 
 
 @pytest.mark.parametrize(
@@ -871,10 +872,10 @@ def test_a_pair_its_snapshot_still_describes_may_wait():
         {"rekordbox": (pairs.Membership("2", "r2"), pairs.Membership("1", "r1"))},
         {"base": pair_merge.Base(("k1", "k2", "k5"), ("k1", "k2"))},
         {"base": pair_merge.Base(("k1", "k2"), ("k1", "k2", "k5"))},
-        {"account_dates": {"t2": (NOW + SECOND).isoformat()}},
+        {"account_dates": {"t2": (NOON + SECOND).isoformat()}},
         {"synced": ""},
         {"stopped_write": _stop()},
-        {"stopped": _left(), "stopped_write": _stop(moving_at=NOW)},
+        {"stopped": _left(), "stopped_write": _stop(moving_at=NOON)},
         {"stopped": _left(account=("k2", "k1")), "stopped_write": _stop()},
         {"stopped": _left(rekordbox=("k2", "k3", "k1")), "stopped_write": _stop()},
     ),
