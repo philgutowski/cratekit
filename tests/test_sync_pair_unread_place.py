@@ -567,12 +567,35 @@ def test_a_row_linked_by_the_skipped_sync_is_owed_its_place(four):
     assert _owed(four) == "52134"
 
 
+def test_a_row_linked_by_a_sync_that_stopped_on_tidal_is_owed_its_place(four):
+    """The order kept before the first call to Tidal, whose links are not yet in the pair's record."""
+    four.puts("2", "1", "3", "4")
+    _skipping("account")
+    four.puts("5", "2", "1", "3", "4", add=("5",))
+    four.provider.members.append("t5")
+    _stops_before_a_move(four, rekordbox="apply")
+    assert _owed(four) == "52134"
+
+
 def test_a_row_whose_first_release_left_tidal_at_a_skipped_sync_is_not_moved_to_its_second(four):
     _of_two_releases(four, "t1", "t2", "t3", "t24")
     _skipping("rekordbox")
     assert _owed(four) == "4"
     exited(sync())
     assert four.held == ["1", "4", "2", "3"]
+
+
+def test_nor_where_the_kept_order_said_its_place_was_not_owed(four):
+    """4 stood alike by its first release, which left Tidal since: nobody moved it to where its second is."""
+    _of_two_releases(four, "t1", "t4", "t2", "t3", "t24")
+    four.puts("1", "4", "3", "2")
+    _skipping("account")
+    assert _owed(four) == "32"
+    four.provider.members[:] = ["t2", "t1", "t3", "t24"]
+    _skipping("rekordbox")
+    assert "4" in _owed(four)
+    exited(sync())
+    assert four.held == ["2", "1", "4", "3"]
 
 
 def test_a_kept_order_that_lacked_it_on_tidal_says_nothing_of_its_place(four):
