@@ -50,6 +50,10 @@ holding a track, rekordbox leads, or its order is lost for good. Its order
 then stands until the account changes order. An empty rekordbox playlist is
 led by the account.
 
+**A TRACK THE ACCOUNT LISTS AND CANNOT READ GOES WHERE IT LISTS IT, WHERE THE ACCOUNT
+LEADS (R-3043).** ``Side.listed`` is the account's order with such tracks among it. It
+places a row rekordbox holds and decides nothing else, neither what is kept nor who leads.
+
 **AFTER A WRITE STOPPED PART WAY THROUGH ITS ORDER, CHANGED SINCE THAT WRITE
 (U225).** The caller hands in what it left (:class:`Stopped`), and each
 side's change of order is measured against that instead of the base, so the
@@ -101,15 +105,19 @@ class Side:
     ``readded`` is the tracks it took out and put back since the base (U202);
     a key it does not hold is ignored. ``added_at`` and ``removed_at`` say
     when, where the side can (U202); a missing key is a moment unknown.
+    ``listed`` is ``keys`` with the tracks it lists and cannot read in their
+    places (R-3043), read only where it leads; empty says it has none to place.
     """
 
     keys: tuple[str, ...]
     readded: frozenset[str] = frozenset()
     added_at: Mapping[str, datetime] = _NO_MOMENTS
     removed_at: Mapping[str, datetime] = _NO_MOMENTS
+    listed: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "keys", distinct(self.keys))
+        object.__setattr__(self, "listed", distinct(self.listed))
         object.__setattr__(self, "added_at", MappingProxyType(dict(self.added_at)))
         object.__setattr__(self, "removed_at", MappingProxyType(dict(self.removed_at)))
 
@@ -216,6 +224,42 @@ def order_changed(now: Sequence[str], base: Sequence[str]) -> bool:
     held_now = set(now)
     held_then = set(base)
     return [key for key in now if key in held_then] != [key for key in base if key in held_now]
+
+
+def out_of_run(was: Sequence[str], now: Sequence[str], among: Iterable[str]) -> frozenset[str]:
+    """The keys of ``among`` that stand elsewhere in ``now`` than in ``was``, of those both hold.
+
+    The unmoved keys are the heaviest common run, each key outside ``among``
+    weighed above all of ``among`` together, so the others hold still and a key
+    of ``among`` outside the run is moved.
+    """
+    common = set(was) & set(now)
+    light = set(among)
+    place = {one: index for index, one in enumerate(one for one in distinct(was) if one in common)}
+    here = [one for one in distinct(now) if one in common]
+    heavy = len(here) + 1
+    # The heaviest chain through ``here`` rising in ``was``, via a Fenwick tree.
+    tree: list[tuple[int, int]] = [(0, -1)] * (len(place) + 1)
+    back: list[int] = []
+    best: list[int] = []
+    for index, one in enumerate(here):
+        at, top = place[one], (0, -1)
+        while at > 0:
+            top = max(top, tree[at])
+            at -= at & -at
+        value = top[0] + (1 if one in light else heavy)
+        best.append(value)
+        back.append(top[1])
+        at = place[one] + 1
+        while at <= len(place):
+            tree[at] = max(tree[at], (value, index))
+            at += at & -at
+    held: set[str] = set()
+    step = max(range(len(here)), key=best.__getitem__, default=-1)
+    while step >= 0:
+        held.add(here[step])
+        step = back[step]
+    return frozenset(one for one in here if one in light and one not in held)
 
 
 def moved_among(
@@ -383,7 +427,9 @@ def merge(
         ):
             leader = REKORDBOX
     leading, other = (
-        (rekordbox.keys, account.keys) if leader == REKORDBOX else (account.keys, rekordbox.keys)
+        (rekordbox.keys, account.keys)
+        if leader == REKORDBOX
+        else (account.listed or account.keys, rekordbox.keys)
     )
     order = tuple(
         key for key in placed(leading, other) if key in kept
@@ -418,5 +464,5 @@ def appended(now: Sequence[str], removed: Iterable[str], added: Sequence[str]) -
 __all__ = [
     "ACCOUNT", "ADDITION_LATER", "REKORDBOX", "REMOVAL_LATER", "TIME_UNKNOWN", "Base", "Call",
     "Merged", "Side", "Stopped", "appended", "as_held", "distinct", "merge", "moved_among",
-    "order_changed", "passed_by", "placed"
+    "order_changed", "out_of_run", "passed_by", "placed"
 ]

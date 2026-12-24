@@ -3431,7 +3431,19 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   into the new rekordbox playlist.
 - A track Tidal lists with no title or no artist cannot be read, and the pair
   still syncs: the track is never added to rekordbox nor read as taken off,
-  and the gate names it. An order written on Tidal keeps it behind the track
+  and the gate names it. Where Tidal's order leads, a row a past sync linked to
+  it goes in rekordbox where Tidal lists it, so once it reads the place you gave
+  it on Tidal stands. Not where Tidal served the playlist short, where the sync
+  finishes a stopped order, where the release of it Tidal listed first has gone
+  since the last sync, or for a pair whose Tidal order `sync pair` never writes:
+  there the row stays behind the one before it in rekordbox. Where rekordbox's
+  order leads, rekordbox keeps its own place for it and Tidal takes that once it
+  reads, unless a sync before then finds only such tracks moved on Tidal and
+  rekordbox as it was: Tidal's order then leads. After you reorder rekordbox and
+  a sync skips a side, rekordbox's place is kept too where the two sides differ,
+  unless that sync saw the track moved on Tidal. Moving one on Tidal while a
+  plan that places it waits at its gate stops the write as moved. An order
+  written on Tidal keeps it behind the track
   it follows there, except that a sync finishing a stopped order puts it
   where that order was taking it, not where the stopped move left it. Moving
   only such tracks on Tidal after a stop is not read as reordering the

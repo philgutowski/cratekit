@@ -128,3 +128,16 @@ track as soon as it read itself, and the move was lost where the one it had pass
 read. So a track newly not read is judged by where the moved ones were last known to stand, not where
 they were left. The other way about, a moved track that reads while none it passed does has changed nothing
 among the tracks that read, and leading for it then undid an order made in rekordbox for no gain.
+
+## A track the merge cannot read still has a place (R-3043, 2026-12-24)
+
+A track the account lists with no title is left out of the merge and does not hold the snapshot
+back, so what the merge does with its row is recorded as if both sides agreed on it. Left behind its
+neighbour in rekordbox while the account's order led, it stood in two places, and the next sync that
+could read it took rekordbox's. So where the account leads, its listed place is handed to the merge
+(`pair_merge.Side.listed`), to place a row and nothing else.
+
+The trap is that the account leads by default when neither side changed. A person's move of it in
+rekordbox is never sent while it does not read, so the sides stand apart on it at the snapshot, and
+taking the account's place then undoes that move at the very next sync. A disagreement at the
+snapshot is a place still owed to the account, and only a move on the account since outranks it.

@@ -164,12 +164,13 @@ def _record(
 
 
 
-def _unseen(one: PairPlan, held: Any, was: Sequence[str]) -> Any:
+def _unseen(one: PairPlan, held: Any, was: Sequence[str], taken: Collection[str]) -> Any:
     """The ``pairs.Unseen`` of the tracks ``one`` could not read, ``was`` the order last kept for the account (R-3042).
 
     ONE KEPT AS MOVED STAYS SO until a person puts it back, whatever else moved since, and
     one known not to have moved is said by the order itself. One the account did not list,
-    or that changed sides only with another not read, is kept as it was last known.
+    or that changed sides only with another not read, is kept as it was last known. ``taken``
+    are the ones whose rows this write put where the account lists them (R-3043).
     """
     from cratekit.modules.outbound import pairs
 
@@ -179,7 +180,7 @@ def _unseen(one: PairPlan, held: Any, was: Sequence[str]) -> Any:
         one.siblings[track].key if track in one.siblings else pair_model.remote_key(track)
         for track in one.account_now
     }
-    unread = {named.remote_id for named in one.unread if named.key not in read}
+    unread = {named.remote_id for named in one.unread if named.key not in read and named.remote_id not in taken}
     readable = [track for track in listed if track not in unread]
     absent = set(was) - set(listed) if one.withheld else set()
     kept = held.order_left.unseen if held.order_left is not None else ()
@@ -223,12 +224,14 @@ def order_left(
     """The ``pairs.OrderLeft`` a write of ``one`` leaves, a side passed None standing as the plan read it (R-3038).
 
     A TRACK THE PLAN COULD NOT READ MAY HAVE BEEN MOVED, and kept only where it stands that
-    move would never lead, so it is said beside the order (R-3042).
+    move would never lead, so it is said beside the order (R-3042). Not one whose row this
+    write put where the account lists it (R-3043), whose move was taken.
     """
     from cratekit.modules.outbound import pairs
 
     was = held.order_left.account if held.order_left is not None else held.account or ()
     now = tuple(account_after if account_after is not None else one.account_listed)
+    taken = one.unread_placed if rekordbox_after is not None else ()
     if one.withheld:
         # Which are not listed is not known, nor where they stand.
         now = pair_merge.placed(now, was)
@@ -242,7 +245,7 @@ def order_left(
         leader=one.merged.leader,
         at=timestamp(),
         finishing=one.finishing if one.finishing_order else "",
-        unseen=_unseen(one, held, was),
+        unseen=_unseen(one, held, was, taken),
     )
 
 
