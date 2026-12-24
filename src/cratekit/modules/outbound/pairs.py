@@ -174,6 +174,10 @@ class Pair:
     #: R-3038. The order a sync with a side skipped left on each, which a later change
     #: of order is one from. Cleared once the snapshot moves.
     order_left: OrderLeft | None = None
+    #: R-3040. Tracks a stopped write asked the account for that may be there though the
+    #: list this snapshot was taken from shows none, by remote identifier, each as that
+    #: write kept it (``sync/pair_stopped.asked_row``). Replaced by each snapshot.
+    asked: Mapping[str, Mapping[str, str]] = field(default_factory=lambda: MappingProxyType({}))
 
     @property
     def first(self) -> bool:
@@ -211,6 +215,8 @@ class Pair:
             record["left"] = {"tracks": list(self.left), "at": self.left_at}
         if self.order_left is not None:
             record["order_left"] = self.order_left.to_json()
+        if self.asked:
+            record["asked"] = {track: dict(said) for track, said in sorted(self.asked.items())}
         return record
 
 
@@ -435,6 +441,11 @@ class PairStore:
             and isinstance(ordered.get("finishing", ""), str)
         ):
             raise refused("says the order a write left as something that is not one")
+        asked = value.get("asked") or {}
+        if not isinstance(asked, Mapping) or not all(
+            isinstance(track, str) and track and _id_map(said) for track, said in asked.items()
+        ):
+            raise refused("says what a write asked for as something that is not tracks")
         return Pair(
             account_id=account_id,
             rekordbox_id=rekordbox_id,
@@ -459,6 +470,7 @@ class PairStore:
                 tuple(ordered["account"]), tuple(ordered["rekordbox"]), ordered["leader"],
                 ordered["at"], ordered.get("finishing", ""),
             ),
+            asked=MappingProxyType({track: dict(said) for track, said in asked.items()}),
         )
 
     def _stop_reading(self, account_id: str, value: Any) -> StopReading:
@@ -569,7 +581,7 @@ class PairStore:
         self, account_id: str, *, account: Sequence[str] | None = None,
         rekordbox: Sequence[Membership] | None = None, links: Mapping[str, str] | None = None,
         name: str | None = None, account_added: Mapping[str, str] | None = None,
-        kept_off: Sequence[str] = (),
+        kept_off: Sequence[str] = (), asked: Mapping[str, Mapping[str, str]] | None = None,
     ) -> Pair:
         """Record what a side holds now that it was written. A side passed None is kept.
 
@@ -578,7 +590,8 @@ class PairStore:
         is MERGED, never replacing: a later sync that did not ask about a track
         learned nothing that undoes its link. The time moves only with a side.
         ``kept_off`` (U1112) replaces the tracks held kept off, and only beside
-        an account side, as the dates do.
+        an account side, as the dates do. ``asked`` (R-3040) replaces what a stopped
+        write may have put on the account unlisted, and only with a side.
         """
         with self._locked():
             pairs = self._load()
@@ -613,6 +626,7 @@ class PairStore:
                 left=None if moved else held.left,
                 left_at="" if moved else held.left_at,
                 order_left=None if moved else held.order_left,
+                asked=MappingProxyType(dict(asked or {})) if moved else held.asked,
             )
             pairs[str(account_id)] = pair
             self._write(pairs)
@@ -659,6 +673,10 @@ class PairStore:
         return self._replace(
             account_id, account_added=MappingProxyType({str(k): str(v) for k, v in dates.items() if k and v})
         )
+
+    def ask(self, account_id: str, asked: Mapping[str, Mapping[str, str]]) -> Pair | None:
+        """Say anew what a stopped write may have put on the account unlisted, as :meth:`see` (R-3040)."""
+        return self._replace(account_id, asked=MappingProxyType(dict(asked)))
 
     def unmark(self, account_id: str, rekordbox_id: str) -> Pair | None:
         """Forget one pair, and answer what it was, or None when it is not this pair.

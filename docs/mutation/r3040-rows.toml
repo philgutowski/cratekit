@@ -1,0 +1,327 @@
+name = "r3040"
+pass_kind = "light"
+
+[[rows]]
+id = "R1_not_recorded"
+description = "_record: the snapshot keeps nothing of what the stopped write asked for, as before this card"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_beside_a_change.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+        asked=one.own_adds_kept,
+'''
+new = '''
+        asked=None,
+'''
+
+[[rows]]
+id = "R2_plan_keeps_none"
+description = "plan_pair: a pair recorded beside another change names no track to keep"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_beside_a_change.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+        return replace(plan, own_adds_kept=pair_stopped.kept_beside(asked_rows, awaited))
+'''
+new = '''
+        return plan
+'''
+
+[[rows]]
+id = "R3_waits_beside_a_change"
+description = "plan_pair: the pair waits beside another change instead of being recorded"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_beside_a_change.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+        return replace(plan, own_adds_kept=pair_stopped.kept_beside(asked_rows, awaited))
+'''
+new = '''
+        return replace(plan, own_adds_awaited=awaited)
+'''
+
+[[rows]]
+id = "R4_keeps_all_asked"
+description = "plan_pair: every track asked for is kept, one listed or back in rekordbox too"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_beside_a_change.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+pair_stopped.kept_beside(asked_rows, awaited))'''
+new = '''
+pair_stopped.kept_beside(asked_rows, [one.track for one in asked_rows]))'''
+
+[[rows]]
+id = "R5_never_waited_over"
+description = "plan_pair: a pair standing as its snapshot is recorded and never waits"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_beside_a_change.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+    return replace(plan, own_adds_awaited=awaited)
+'''
+new = '''
+    return plan
+'''
+
+[[rows]]
+id = "R6_never_let_go"
+description = "plan_pair: nothing kept is let go six hours past"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_beside_a_change.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+        _let_go_asked(reader, target.account_id, held, frozenset(listed_order or account_now))
+'''
+new = '''
+        pass
+'''
+
+[[rows]]
+id = "R7_let_go_of_a_short_list"
+description = "plan_pair: a list with a track left out lets go of what it does not show"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_beside_a_change.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+    if short is None:
+        _let_go_asked('''
+new = '''
+    if True:
+        _let_go_asked('''
+
+[[rows]]
+id = "R8_let_go_though_listed"
+description = "_let_go_asked: one the list shows is let go before its date is read by the next sync"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_beside_a_change.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+        if one.track not in listed and not pair_held.lately(one.at)
+'''
+new = '''
+        if not pair_held.lately(one.at)
+'''
+
+[[rows]]
+id = "R9_let_go_at_once"
+description = "_let_go_asked: one is let go under six hours"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_beside_a_change.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+        if one.track not in listed and not pair_held.lately(one.at)
+'''
+new = '''
+        if one.track not in listed
+'''
+
+[[rows]]
+id = "R10_lets_go_of_all"
+description = "_let_go_asked: the rest go with the one six hours past"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_beside_a_change.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+{track: said for track, said in held.asked.items() if track not in going})'''
+new = '''
+{})'''
+
+[[rows]]
+id = "R11_not_read"
+description = "asked_rows: what the pair keeps beside its snapshot is not read"
+file = "src/cratekit/sync/pair_read.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_beside_a_change.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+    return pair_stopped.asked_beside(getattr(held, "asked", None) or {}) + pair_stopped.asked_rows(
+'''
+new = '''
+    return pair_stopped.asked_rows(
+'''
+
+[[rows]]
+id = "R12_read_without_off"
+description = "asked_beside: one known to be off again reads as still there"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_beside_a_change.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+        Asked(track, row_of(said), at, placeholders.parse_hearted(said.get(OFF)))
+        for track, said in kept.items()'''
+new = '''
+        Asked(track, row_of(said), at, None)
+        for track, said in kept.items()'''
+
+[[rows]]
+id = "R13_earliest_kept"
+description = "kept_beside: the earliest write that asked is kept, not the latest"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_beside_a_change.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+        for one in sorted(asked, key=lambda one: one.at)
+        if one.track in tracks'''
+new = '''
+        for one in sorted(asked, key=lambda one: one.at, reverse=True)
+        if one.track in tracks'''
+
+[[rows]]
+id = "R14_outlives_a_snapshot"
+description = "PairStore.record: what is kept outlives the next snapshot"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_beside_a_change.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+                asked=MappingProxyType(dict(asked or {})) if moved else held.asked,
+'''
+new = '''
+                asked=MappingProxyType(dict(asked or held.asked)) if moved else held.asked,
+'''
+
+[[rows]]
+id = "R15_ends_with_links"
+description = "PairStore.record: a write of the links alone ends it"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_beside_a_change.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+                asked=MappingProxyType(dict(asked or {})) if moved else held.asked,
+'''
+new = '''
+                asked=MappingProxyType(dict(asked or {})),
+'''
+
+[[rows]]
+id = "R16_not_written"
+description = "Pair.to_json: what is kept is never written to disk"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_beside_a_change.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+        if self.asked:
+'''
+new = '''
+        if False:
+'''
+
+[[rows]]
+id = "R17_read_unchecked"
+description = "PairStore: a kept record that does not read is taken as it is"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_beside_a_change.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+        if not isinstance(asked, Mapping) or not all(
+'''
+new = '''
+        if not isinstance(asked, Mapping) and not all(
+'''
+
+[[rows]]
+id = "R18_not_said_of_it"
+description = "_rewrite_asked: neither forgetting nor taking off is said of what the pair keeps"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_beside_a_change.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+    if cfg is not None:
+        store = pairs.PairStore(cfg)
+        held = store.get(playlist_id)
+        if held is not None and held.asked'''
+new = '''
+    if False:
+        store = pairs.PairStore(cfg)
+        held = store.get(playlist_id)
+        if held is not None and held.asked'''
+
+[[rows]]
+id = "R19_own_removal_a_persons"
+description = "apply_pair: a row this sync takes out itself still reads as a person's removal"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_beside_a_change.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+_forget_asked(one.target.account_id, one.change.removes, cfg)'''
+new = '''
+_forget_asked(one.target.account_id, one.change.removes)'''
+
+[[rows]]
+id = "R20_raised_removal_not_said"
+description = "_write_account: a removal that landed and raised is not said of what the pair keeps"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_beside_a_change.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+            _say_taken_off(playlist_id, set(removed).intersection(one.own_adds_off), cfg)
+            if removed:'''
+new = '''
+            _say_taken_off(playlist_id, set(removed).intersection(one.own_adds_off))
+            if removed:'''
+
+[[rows]]
+id = "R21_removal_not_said"
+description = "_write_account: a removal that landed before a later request failed is not said of what the pair keeps"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_beside_a_change.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+        _say_taken_off(playlist_id, set(removed).intersection(one.own_adds_off), cfg)
+        done.account_removed'''
+new = '''
+        _say_taken_off(playlist_id, set(removed).intersection(one.own_adds_off))
+        done.account_removed'''
+
+[[rows]]
+id = "R22_sample_snapshot_over_a_wait"
+description = "sample of R-3035: a waiting pair is recorded as synced"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_beside_a_change.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+        and not one.withheld
+        and not one.own_adds_awaited
+'''
+new = '''
+        and not one.withheld
+'''
+
+[[rows]]
+id = "R23_recorded_from_the_read_after"
+description = "_write_account: the snapshot after a stopped write's own add came off takes what is read then, a person's later change among it"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_beside_a_change.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+        account_listed is not None
+        # With rekordbox skipped no snapshot is taken, and what was read last is what is kept.
+'''
+new = '''
+        False
+'''
+
+[[rows]]
+id = "R24_one_record_or_the_other"
+description = "asked_rows: what a later stop asked for is not read where the pair keeps something beside its snapshot"
+file = "src/cratekit/sync/pair_read.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_beside_a_change.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+(getattr(held, "asked", None) or {}) + pair_stopped'''
+new = '''
+(getattr(held, "asked", None) or {}) or pair_stopped'''
+
+[[rows]]
+id = "R25_unwritable_store_stops_it"
+description = "_say_taken_off: a store that cannot be written stops a write whose removal landed"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_beside_a_change.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+    except (CratekitError, OSError):
+        return
+'''
+new = '''
+    except CratekitError:
+        return
+'''

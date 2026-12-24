@@ -125,8 +125,8 @@ def _record(
     # AN UNREAD TRACK DOES NOT HOLD THE SNAPSHOT BACK (R-1264): the account may
     # list it that way for good, and a base that never moved would read every
     # later removal as an addition.
-    # R-3035. A LIST THAT MAY BE FROM BEFORE A STOPPED WRITE'S OWN ADD does, since the
-    # snapshot of it would end what that write said and leave its track a person's.
+    # R-3035. A LIST THAT MAY BE FROM BEFORE A STOPPED WRITE'S OWN ADD does where the pair
+    # stands as its snapshot, since recording it would say synced over what is not known.
     whole = (
         rekordbox_after is not None
         and account_after is not None
@@ -154,6 +154,9 @@ def _record(
         links=one.links,
         name=one.name,
         kept_off=one.kept_off,
+        # R-3040. WHAT A STOPPED WRITE'S OWN ADD MAY HAVE PUT THERE that the plan's list did
+        # not show, or this snapshot ends what that write said and its track reads as a person's.
+        asked=one.own_adds_kept,
     )
     if whole:
         _let_go_passed(one.target.account_id, recorded.synced)
@@ -646,7 +649,7 @@ def apply_pair(
             db = rb_writer.open_db(rb_writer.live_db_path(cfg), require_closed=True, cfg=cfg)
             try:
                 if one.rekordbox_writes:
-                    _forget_asked(one.target.account_id, one.change.removes)
+                    _forget_asked(one.target.account_id, one.change.removes, cfg)
                     with rb_writer.adds_only(db, adds_only):
                         written = playlist_pair.apply(
                             cfg,
@@ -686,6 +689,7 @@ def apply_pair(
                 account_listed=account_listed,
                 rekordbox_after=rekordbox_after,
                 earlier=Earlier(cfg, playlist_id),
+                cfg=cfg,
             )
         except Exception:
             if done.pending:
@@ -794,12 +798,22 @@ def rekordbox_half(cfg: config.Config, db: Any, pairs: Sequence[PairPlan]) -> di
 def _rewrite_asked(
     playlist_id: str,
     now: Callable[[Mapping[str, Any]], Mapping[str, Any]],
+    cfg: config.Config | None = None,
     *,
     step: str = STEP_ASKED_ROWS,
 ) -> None:
-    """Say anew what each unfinished write on this pair asked for, or kept as ``step``, all else left as it is (R-3026)."""
+    """Say anew what each unfinished write on this pair asked for, or kept as ``step``, all else left as it is (R-3026).
+
+    AND WHAT THE PAIR KEEPS BESIDE ITS SNAPSHOT of a write before it (R-3040), which ``cfg`` finds.
+    """
+    from cratekit.modules.outbound import pairs
     from cratekit.sync import held_plan
 
+    if cfg is not None:
+        store = pairs.PairStore(cfg)
+        held = store.get(playlist_id)
+        if held is not None and held.asked and (beside := dict(now(held.asked))) != held.asked:
+            store.ask(playlist_id, beside)
     for record in held_plan.carried()[0]:
         for key, steps in record.done.items():
             asked = steps.get(step) if isinstance(steps, Mapping) else None
@@ -817,7 +831,7 @@ def _rewrite_asked(
                 raise steps_unwritten(record.run_id, exc) from None
 
 
-def _forget_asked(playlist_id: str, rows: Sequence[str]) -> None:
+def _forget_asked(playlist_id: str, rows: Sequence[str], cfg: config.Config | None = None) -> None:
     """Forget that an add asked for the tracks of rows this sync takes out of rekordbox itself (R-3026).
 
     BEFORE THE COMMIT, since a later plan would read the row it finds gone as taken off by
@@ -831,6 +845,7 @@ def _forget_asked(playlist_id: str, rows: Sequence[str]) -> None:
             lambda asked: {
                 track: said for track, said in asked.items() if pair_stopped.row_of(said) not in going
             },
+            cfg,
         )
 
 
@@ -849,7 +864,7 @@ def _forget_dates(playlist_id: str, tracks: Sequence[str]) -> None:
         )
 
 
-def _say_taken_off(playlist_id: str, tracks: Iterable[str]) -> None:
+def _say_taken_off(playlist_id: str, tracks: Iterable[str], cfg: config.Config | None = None) -> None:
     """Say of each of these, put there by a write's own add, that it is known to be off again (R-3026).
 
     One that cannot be kept is left, since the removal landed and the write goes on.
@@ -866,8 +881,9 @@ def _say_taken_off(playlist_id: str, tracks: Iterable[str]) -> None:
                 else said
                 for track, said in asked.items()
             },
+            cfg,
         )
-    except CratekitError:
+    except (CratekitError, OSError):
         return
 
 
@@ -983,6 +999,7 @@ def _write_account(
     account_listed: Sequence[str] | None,
     rekordbox_after: Sequence[playlist_pair.Row] | None = None,
     earlier: Earlier | None = None,
+    cfg: config.Config | None = None,
 ) -> tuple[str, ...] | None:
     """The account side of one pair's write, and the playlist after it, or None when its order stopped (U220).
 
@@ -1067,7 +1084,7 @@ def _write_account(
             removed = tuple(remote.remove_tracks(playlist_id, one.account_removes))
         except Exception:
             removed = remote.taken_off(playlist_id)
-            _say_taken_off(playlist_id, set(removed).intersection(one.own_adds_off))
+            _say_taken_off(playlist_id, set(removed).intersection(one.own_adds_off), cfg)
             if removed:
                 # R-2996. AN EARLIER REQUEST LANDED. Not one of the rest is said to be
                 # there, or a list from between two requests would read as the playlist
@@ -1080,7 +1097,7 @@ def _write_account(
                     before, one.account_removes, ()
                 ) or pair_merge.appended(before, removed, ())
             raise
-        _say_taken_off(playlist_id, set(removed).intersection(one.own_adds_off))
+        _say_taken_off(playlist_id, set(removed).intersection(one.own_adds_off), cfg)
         done.account_removed = len(removed)
     if held is not None and held.issuperset(one.account_adds):
         added = one.account_adds
@@ -1284,6 +1301,17 @@ def _write_account(
         return None
     elif account_listed is not None and not (one.account_removes or one.account_adds):
         account_after = tuple(account_listed)
+    elif (
+        account_listed is not None
+        # With rekordbox skipped no snapshot is taken, and what was read last is what is kept.
+        and rekordbox_after is not None
+        and not one.account_adds
+        and set(one.account_removes) <= set(one.own_adds_off)
+    ):
+        # R-3040. NOTHING BUT A STOPPED WRITE'S OWN ADDS CAME OFF, so the account's side is what
+        # the plan read without them. The list read now may hold a person's later change, which
+        # recorded here and in no plan would be undone by the next.
+        account_after = pair_merge.appended(account_listed, removed, ())
     else:
         account_after = tuple(remote.playlist_tracks(playlist_id))
     return account_after
