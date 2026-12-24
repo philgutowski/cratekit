@@ -598,10 +598,34 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         # what the last write left, where one since the snapshot skipped a side.
         since = order_left or _order_stopped(held, stopped_write)
         judged = as_left(since) if since is not None else None
+    # R-3043. Where the account's order leads, a row of a track it lists and cannot read
+    # goes where it lists it. Never beside a stopped write, whose order is finished as it
+    # was, nor off a short listing, which moves no snapshot, so the place is not lost.
+    followed: frozenset[str] = frozenset()
+    if judging and stopped_write is None and short is None:
+        followed = _unread_followed(
+            held,
+            as_left(order_left) if order_left is not None else None,
+            unread={alias(one) for one in unread if one in links} & unread_keys,
+            listed=[alias(one) for one in listed_order],
+            alias=alias,
+            as_key=as_key,
+        )
     merged = pair_merge.merge(
         base,
         pair_merge.Side(
-            tuple(account_keys), frozenset(account_readded), added_at=account_added
+            tuple(account_keys),
+            frozenset(account_readded),
+            added_at=account_added,
+            listed=(
+                tuple(
+                    key
+                    for key in map(alias, listed_order)
+                    if key in readable_keys or key in followed
+                )
+                if followed
+                else ()
+            ),
         ),
         pair_merge.Side(
             tuple(rekordbox_keys),
@@ -805,6 +829,11 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         stop_unread_others=bool(moved_unread) and bool(set(unread) - moved_unread),
         stop_unread_unsent=unread_unsent,
         order_unkept=order_unkept,
+        unread_placed=(
+            tuple(one for one in unread if alias(one) in followed and alias(one) in merged.order)
+            if merged.leader == pair_merge.ACCOUNT
+            else ()
+        ),
         relinked=relinked,
         withdrawn=withdrawn,
         own_adds_off=tuple(one for one in account_removes if alias(one) in taken_off),
@@ -1014,6 +1043,33 @@ def _order_stopped(held: Any, write: pair_stopped.StoppedWrite | None) -> Any:
     )
 
 
+def _unread_followed(
+    held: Any,
+    kept: pair_merge.Stopped | None,
+    *,
+    unread: Iterable[str],
+    listed: Sequence[str],
+    alias: Callable[[str], str],
+    as_key: Callable[[str], str],
+) -> frozenset[str]:
+    """The keys of ``unread`` whose rows go where the account lists them, where its order leads (R-3043).
+
+    NOT ONE WHOSE PLACE IN REKORDBOX THE ACCOUNT IS STILL OWED: moved there while it did
+    not read, it was left where it was on the account, so the sides stood apart on it at
+    the last sync, or at one since that rekordbox led and that skipped a side (``kept``).
+    Unless it was moved on the account since, which is then the later change.
+    """
+    keys = frozenset(unread)
+    if kept is not None and kept.leader == pair_merge.REKORDBOX:
+        account, rekordbox = kept.account, kept.rekordbox
+    else:
+        # What the service withdrew stands last in the record, where no list held it.
+        account = tuple(alias(one) for one in held.account or () if one not in held.kept_off)
+        rekordbox = tuple(as_key(member.content_id) for member in held.rekordbox or ())
+    owed = pair_merge.moved_among(account, rekordbox, keys)
+    return keys - (owed - pair_merge.moved_among(account, listed, keys))
+
+
 def _last_stop(write: pair_stopped.StoppedWrite) -> pair_stopped.StoppedWrite:
     return write.bases[-1] if write.bases else write
 
@@ -1161,10 +1217,8 @@ def _unread_moved(
     """The unread ids the person moved since ``write``'s stop (R-1446).
 
     Compared with the settled reading ``kept``, or with the start for a write
-    that sent no move, over the ids both hold. The unmoved ids are the
-    heaviest common run, each readable id weighed above all unread ones
-    together, so the readable tracks hold still and an unread id outside the
-    run is moved. With nothing to compare, none is.
+    that sent no move, over the ids both hold (``pair_merge.moved_among``).
+    With nothing to compare, none is.
     """
     if moved_nothing:
         before: Sequence[str] = write.start
@@ -1172,34 +1226,7 @@ def _unread_moved(
         before = kept.order
     else:
         return frozenset()
-    common = set(before) & set(reading)
-    left_out = set(unread)
-    was = [one for one in dict.fromkeys(before) if one in common]
-    now = [one for one in dict.fromkeys(reading) if one in common]
-    place = {one: index for index, one in enumerate(was)}
-    heavy = len(now) + 1
-    # The heaviest chain through ``now`` rising in ``was``, via a Fenwick tree.
-    tree: list[tuple[int, int]] = [(0, -1)] * (len(was) + 1)
-    back: list[int] = []
-    best: list[int] = []
-    for index, one in enumerate(now):
-        at, top = place[one], (0, -1)
-        while at > 0:
-            top = max(top, tree[at])
-            at -= at & -at
-        value = top[0] + (1 if one in left_out else heavy)
-        best.append(value)
-        back.append(top[1])
-        at = place[one] + 1
-        while at <= len(was):
-            tree[at] = max(tree[at], (value, index))
-            at += at & -at
-    held: set[str] = set()
-    step = max(range(len(now)), key=best.__getitem__, default=-1)
-    while step >= 0:
-        held.add(now[step])
-        step = back[step]
-    return frozenset(one for one in now if one in left_out and one not in held)
+    return pair_merge.moved_among(before, reading, unread)
 
 
 

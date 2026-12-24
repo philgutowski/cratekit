@@ -1061,6 +1061,13 @@ def facts(planned: Plan, unsettled: frozenset[str] = frozenset()) -> dict[str, A
                 f"; the account lists {len(one.unread)} track(s) with no title or no "
                 f"artist, so each is left where it is on both sides"
                 + (
+                    # R-3043. Its order leads, so a linked row takes its place there.
+                    f", except that rekordbox holds {len(one.unread_placed)} of them where "
+                    f"the account lists it"
+                    if one.unread_placed and one.rekordbox_writes
+                    else ""
+                )
+                + (
                     # R-1432. A finish puts one back where the stopped order
                     # was taking it, not where an interrupted move left it.
                     ", and the account's order puts each where the stopped order was "
@@ -1366,6 +1373,12 @@ def _warnings(planned: Plan) -> list[dict[str, str]]:
                 "message": (
                     f"the account lists {len(unread)} track(s) that cannot be read, so each "
                     f"stays where it is on both sides until it reads"
+                    + (
+                        ", except that where the account's order leads rekordbox holds one "
+                        "it already has where the account lists it"
+                        if any(one.unread_placed and one.rekordbox_writes for one, _named in unread)
+                        else ""
+                    )
                     + (
                         ", except that a pair finishing a stopped order puts each where "
                         "that order was taking it, or else behind the track it follows"
