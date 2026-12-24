@@ -853,3 +853,45 @@ def test_a_row_whose_other_release_reads_is_not_one_that_did_not_read(four):
     four.world.unreadable = set()
     exited(sync())
     assert four.held == ["4", "2", "1", "3"]
+
+
+@pytest.mark.parametrize(
+    "unread, tidal, first, since, then_unread, last",
+    [
+        ("1", "2134", "1243", "", "2", "1243"),
+        ("1", "2134", "1243", "3124", "2", "3124"),
+        ("1", "2134", "3124", "", "2", "3124"),
+        ("3", "1243", "1324", "", "4", "1324"),
+    ],
+)
+def test_a_move_past_a_track_that_does_not_read_now_undoes_no_order_among_those_that_do(
+    four, unread, tidal, first, since, then_unread, last
+):
+    """The moved track reads and the only one it passed does not, so nothing that reads was moved on Tidal."""
+    four.world.unreadable = {f"t{unread}"}
+    four.puts(*first)
+    _on(four, tidal)
+    _skipping("account" if unread == "1" else "rekordbox")
+    four.right()
+    if since:
+        four.puts(*since)
+    four.world.unreadable = {f"t{then_unread}"}
+    exited(sync())
+    four.right()
+    four.world.unreadable = set()
+    exited(sync())
+    _settled_as(four, *last)
+
+
+def test_a_stop_served_short_of_a_moved_track_is_read_once_it_shows_again(four):
+    """That stop's own record of Tidal never held 3."""
+    _moved_unread_at_a_skip(four)
+    four.world.unreadable = set()
+    _served_short(four, "withheld")
+    four.puts("2", "1", "3", "4", "5", add=("5",))
+    four.stopped_by(lands=True, add=1)
+    four.right()
+    _served_whole(four, "32145")
+    exited(sync())
+    exited(sync())
+    _settled_as(four, "3", "2", "1", "4", "5")

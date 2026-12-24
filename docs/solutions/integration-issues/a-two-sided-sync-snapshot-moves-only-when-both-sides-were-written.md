@@ -118,4 +118,5 @@ where every such explanation agrees, and never where it stands just as that writ
 A move is between two tracks, and is taken only once a sync read both. The first build dropped a moved
 track as soon as it read itself, and the move was lost where the one it had passed was then the one not
 read. So a track newly not read is judged by where the moved ones were last known to stand, not where
-they were left.
+they were left. The other way about, a moved track that reads while none it passed does has changed nothing
+among the tracks that read, and leading for it then undid an order made in rekordbox for no gain.

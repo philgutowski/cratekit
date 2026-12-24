@@ -256,12 +256,11 @@ def moved_among(
     return frozenset(moved)
 
 
-def stands_among(track: str, now: Sequence[str], was: Sequence[str]) -> bool:
-    """Whether ``track`` stands after the same tracks in both, of those both hold (R-3042)."""
-    if track not in now or track not in was:
-        return False
+def passed_by(track: str, now: Sequence[str], was: Sequence[str]) -> frozenset[str]:
+    """The tracks ``track``, which both orders hold, changed sides with between them (R-3042)."""
     both = set(now) & set(was)
-    return both.intersection(now[: now.index(track)]) == both.intersection(was[: was.index(track)])
+    before = both.intersection(was[: was.index(track)])
+    return before ^ both.intersection(now[: now.index(track)])
 
 
 def _rising(values: Sequence[int]) -> list[int]:
@@ -419,5 +418,5 @@ def appended(now: Sequence[str], removed: Iterable[str], added: Sequence[str]) -
 __all__ = [
     "ACCOUNT", "ADDITION_LATER", "REKORDBOX", "REMOVAL_LATER", "TIME_UNKNOWN", "Base", "Call",
     "Merged", "Side", "Stopped", "appended", "as_held", "distinct", "merge", "moved_among",
-    "order_changed", "placed", "stands_among"
+    "order_changed", "passed_by", "placed"
 ]

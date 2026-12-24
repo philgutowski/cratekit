@@ -1028,13 +1028,22 @@ def _unseen_moved(
 
     One known to have been moved was, where it stands as the write left it (``stood``),
     and where it is not back for certain. Any other was where it stands off where it was
-    last known to.
+    last known to. NOT WHILE EVERY TRACK IT PASSED STILL DOES NOT READ, since among those
+    that do it stands where it did.
     """
     known = [alias(one) for one in unseen.account]
     reads = {alias(one) for one in unseen.tracks} & set(now)
     moved = {alias(one) for one in unseen.moved} & reads
+
+    def left_moved(one: str) -> bool:
+        # A stop's own record of the account may lack one it was served short of.
+        if one not in stood or pair_merge.passed_by(one, now, stood):
+            return False
+        passed = pair_merge.passed_by(one, known, stood)
+        return not passed or bool(passed & set(now))
+
     return (
-        any(pair_merge.stands_among(one, now, stood) for one in moved)
+        any(left_moved(one) for one in moved)
         or bool(pair_merge.moved_among(known, now, moved, now, in_doubt=True))
         or bool(pair_merge.moved_among(known, now, reads - moved, now))
     )
