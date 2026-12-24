@@ -2536,6 +2536,8 @@ attached. Ledger only until it is seen: it needs the two to overlap by an edge.
 
 ## R-3015. The tombstone a later swipe pass writes for a stopped dislike, in a folder a rehearsal does not watch, is still said to be the rehearsal's own write
 
+**Closed 2026-12-23, #1833.** The tombstones are noted in the removal's record beside the file they are written for, and each step keeps that record as it stood and the time it was then given, so a rehearsal follows a record it listed and refuses what the pass wrote as `rehearsal-library-moved`, saying to plan again (`docs/restart/r3015.md`).
+
 **Found:** building #1819, R-3001, 2026-12-23.
 
 **The mechanism.** A pass that stopped after a disliked row left the collection
@@ -2712,3 +2714,23 @@ after a whole sync holds.
 **Closes when:** what a stopped write sent is kept whatever order it owes, so its tracks are
 read as that write's. Ledger only: it needs a request that landed and raised, and a person's
 move of those tracks alone before the next sync, and no track is lost.
+
+---
+
+## R-3023. On a volume that keeps a file's time in whole seconds, a removal's record rewritten by something else in the two seconds after a later pass's last step is still said to be that pass's
+
+**Found:** at the review of #1833, R-3015, 2026-12-23.
+
+**The mechanism.** A record cannot name its own size, so a step names the time the
+record is given instead, and `file_steps.since` reads a record that holds any other
+time as written by something else. The time given is a whole two seconds. On APFS a
+later write takes a time to the nanosecond and is always told apart; on a volume that
+keeps whole or two second times, a write in the same tick takes the same time.
+
+**Measured cost.** Driven with a coarse volume simulated, the record changed and its
+time set back: the rehearsal is refused as `rehearsal-library-moved` where it should be
+the defect. It is still refused and nothing is lost. Nothing in Cratekit was found that
+rewrites a finished removal's record in that time, and no real coarse volume was driven.
+
+**Closes when:** a step also names what the record holds apart from the step itself.
+Ledger only: the refusal stands, and only who wrote is misnamed.

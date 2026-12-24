@@ -1,0 +1,236 @@
+name = "r3015"
+pass_kind = "full"
+
+[[rows]]
+id = "S1_a_listed_record_is_not_followed"
+description = "_by_another_verb: a record the rehearsal listed is read whole, not followed from what was listed"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_intake_unland.py"]
+old = '''
+file_steps.since(record, was[name], now[name]) if held_before
+'''
+new = '''
+file_steps.taken([record]) if held_before
+'''
+
+[[rows]]
+id = "S2_an_abandoned_one_held_before"
+description = "_by_another_verb: a listed record abandoned before the rehearsal vouches for nothing"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_intake_unland.py"]
+old = '''
+(record.state is session.SessionState.ABANDONED and not held_before)'''
+new = '''
+record.state is session.SessionState.ABANDONED'''
+
+[[rows]]
+id = "S3_a_listed_record_vouches_for_its_snapshot"
+description = "_by_another_verb: a listed record vouches for its old snapshot and captures"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_intake_unland.py"]
+old = '''
+            if not held_before:
+'''
+new = '''
+            if True:
+'''
+
+[[rows]]
+id = "S4_this_threads_own_write"
+description = "_by_another_verb: a record this thread wrote vouches"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_intake_unland.py"]
+old = '''
+                or record.written_here()
+'''
+new = '''
+'''
+
+[[rows]]
+id = "S5_the_record_is_not_itself_excused"
+description = "_by_another_verb: a record that is followed is not itself told apart"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_intake_unland.py"]
+old = '''
+            found.add(name)
+'''
+new = '''
+            found |= set() if held_before else {name}
+'''
+
+[[rows]]
+id = "F1_written_since"
+description = "since: a record written again after the last step is followed"
+file = "src/cratekit/intake/file_steps.py"
+surface = "user"
+tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_intake_unland.py"]
+old = '''
+if unbroken and writes[-1][1] == now[1] else {}'''
+new = '''
+if unbroken else {}'''
+
+[[rows]]
+id = "F2_written_between"
+description = "since: a record written again between two steps is followed"
+file = "src/cratekit/intake/file_steps.py"
+surface = "user"
+tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_intake_unland.py"]
+old = '''
+if unbroken and writes[-1][1]'''
+new = '''
+if writes[-1][1]'''
+
+[[rows]]
+id = "F3_the_steps_before_too"
+description = "since: the steps from before the listing are read with those since"
+file = "src/cratekit/intake/file_steps.py"
+surface = "user"
+tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_intake_unland.py"]
+old = '''
+return _followed(steps[first:])'''
+new = '''
+return _followed(steps)'''
+
+[[rows]]
+id = "F4_any_first_step"
+description = "since: a record no step kept as listed is followed from its first step"
+file = "src/cratekit/intake/file_steps.py"
+surface = "user"
+tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_intake_unland.py"]
+old = '''
+== was), None)'''
+new = '''
+== was), 0)'''
+
+[[rows]]
+id = "F5_the_time_alone"
+description = "since: the listed record is matched by its time and not its size"
+file = "src/cratekit/intake/file_steps.py"
+surface = "user"
+tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_intake_unland.py"]
+old = '''
+if tuple(one.get("record") or ()) == was), None)'''
+new = '''
+if tuple(one.get("record") or ())[1:] == was[1:]), None)'''
+
+[[rows]]
+id = "F6_the_record_is_not_given_its_time"
+description = "_written: the record keeps the time its write gave it"
+file = "src/cratekit/intake/file_steps.py"
+surface = "user"
+tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_intake_unland.py"]
+old = '''
+    os.utime(session.write_record(record, cfg), ns=(given, given))'''
+new = '''
+    session.write_record(record, cfg)'''
+
+[[rows]]
+id = "F7_a_time_no_coarse_volume_keeps"
+description = "_written: the time given is not a whole two seconds"
+file = "src/cratekit/intake/file_steps.py"
+surface = "user"
+tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_intake_unland.py"]
+old = '''
+time.time_ns() // _TICK * _TICK'''
+new = '''
+time.time_ns()'''
+
+[[rows]]
+id = "F8_the_record_as_it_was_opened"
+description = "_written: the step keeps the record as it stands after the write"
+file = "src/cratekit/intake/file_steps.py"
+surface = "user"
+tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_intake_unland.py"]
+old = '''
+    stood, given = _stamp(path), time'''
+new = '''
+    session.write_record(record, cfg)
+    stood, given = _stamp(path), time'''
+
+[[rows]]
+id = "F9_the_tombstones_are_not_noted"
+description = "leaving: the tombstones are not noted with the file"
+file = "src/cratekit/intake/file_steps.py"
+surface = "user"
+tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_intake_unland.py"]
+old = '''
+return noted(cfg, record, path, config.state_path("tombstones", cfg))'''
+new = '''
+return noted(cfg, record, path)'''
+
+[[rows]]
+id = "F10_a_rehearsals_body_notes"
+description = "noted: a rehearsal's own body notes its steps"
+file = "src/cratekit/intake/file_steps.py"
+surface = "user"
+tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_intake_unland.py"]
+old = '''
+    if rehearsal.running():
+'''
+new = '''
+    if False:
+'''
+
+[[rows]]
+id = "F11_only_the_first_path"
+description = "noted: only the first of the files is noted"
+file = "src/cratekit/intake/file_steps.py"
+surface = "user"
+tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_intake_unland.py"]
+old = '''
+zip(paths, before, strict=True) if'''
+new = '''
+zip(paths[:1], before) if'''
+
+[[rows]]
+id = "D1_a_stayed_files_tombstone"
+description = "finish_removed: the tombstone of a file that stayed or was gone is written outside the note"
+file = "src/cratekit/deletion/run.py"
+surface = "user"
+tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_intake_unland.py"]
+old = '''
+            with noted():
+                if fresh.category'''
+new = '''
+            with nullcontext():
+                if fresh.category'''
+
+[[rows]]
+id = "D2_a_moved_files_note"
+description = "finish_removed: a file moved to the Trash is moved outside the note"
+file = "src/cratekit/deletion/run.py"
+surface = "user"
+tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_intake_unland.py"]
+old = '''
+                with noted():
+                    target'''
+new = '''
+                with nullcontext():
+                    target'''
+
+[[rows]]
+id = "S6_a_record_made_again_part_way"
+description = "_by_another_verb: a step with no word of its record ends the check in a raw error"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_intake_unland.py"]
+old = '''
+suppress(AttributeError, IndexError, KeyError,'''
+new = '''
+suppress(AttributeError, KeyError,'''
+
+[[rows]]
+id = "F12_a_path_no_file_has"
+description = "_stamp: a path holding a null stops the write it is noted beside"
+file = "src/cratekit/intake/file_steps.py"
+surface = "user"
+tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_intake_unland.py"]
+old = '''
+    except (OSError, ValueError):'''
+new = '''
+    except OSError:'''

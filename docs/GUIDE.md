@@ -1285,7 +1285,11 @@ moved, to plan again, and to report it if nothing else was minting one. So does
 what a `crate swipe apply` pass or `crate tag set` wrote there while the database
 stayed as it was, a genre marked by hand, or an energy level written, on a file alone
 (R-3001): its session record, the snapshot it took, an old snapshot its close pruned,
-and the state files it rewrote, each only where that record accounts for it.
+and the state files it rewrote, each only where that record accounts for it. A
+later pass that finishes a dislike stopped part way, trashing its file or finding it
+gone or refused by the Trash, adds to the record of the removal and writes the
+tombstone, and both are said the same way where that record accounts for every write
+of it since the rehearsal began (R-3015).
 Any other library state file that changed, one of those written by anything else
 too, or an acknowledgment the rehearsal minted itself, is still refused as a
 defect to report. An adopt whose copy is
