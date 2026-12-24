@@ -3154,6 +3154,8 @@ the pair said synced.
 
 **Closes when:** a stop alone keeps the order it left on each side as a sync that skipped a side does, and each is judged against it, driven through `sync pair`. An issue: the pair is said to be synced and the order a person made is undone.
 
+**Closed 2026-12-24, #1856.** A stop alone keeps the order it left on each side (`pair_write.apply_pair`, `Pair.order_left`) and each side is judged against it (`pair_plan._order_stopped`, `docs/restart/r3044.md`). `tests/test_sync_pair_order_since.py` drives it. Where it owed Tidal an order, a move of the track it was adding alone is filed apart.
+
 ---
 
 ## R-3045. A track a stopped sync pair write itself added to Tidal, taken off both sides since and put back there, is taken off Tidal again
