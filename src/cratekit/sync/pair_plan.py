@@ -1177,8 +1177,8 @@ def _finish_followed(
     account since stands where ``listed``.
 
     NONE WHERE THAT WRITE OWED REKORDBOX NO ORDER. NOR ONE WHOSE ROW IT LEFT WHERE REKORDBOX
-    HAD IT, unless it was moved since and no other such stands, since of two that traded
-    places which one moved is a guess. Nor one whose first release it ordered is not the first now.
+    HAD IT, unless it reads as moved since and no other such stands: of two that traded
+    places there, which one a person moved is a guess. Nor one whose first release it ordered is not the first now.
     """
     owed = ordered.row_order
     if owed is None:
@@ -1189,9 +1189,10 @@ def _finish_followed(
     by = (*owed, *(ordered.target if left <= set(moved) else ()))
     then = {alias(one): one for one in reversed(by)}
     followed = {key: here[key] for key in unread if then.get(key) == here[key]}
-    # A ROW NO ORDER OF THAT WRITE HOLDS, put in rekordbox just before one of these since, was
-    # added last on the account, behind it, by a sync since: it stays before it.
-    known = {alias(one) for one in (*owed, *ordered.target)}
+    # A ROW THAT ORDER DOES NOT HOLD, put in rekordbox just before one of these since, was
+    # added last on the account, behind it, by a sync since: it stays before it, whichever
+    # others not read, with a row or none, stand between them there.
+    known, reads = {alias(one) for one in owed}, set(readable)
     before: dict[str, set[str]] = {}
     run: set[str] = set()
     for key in rows:
@@ -1201,9 +1202,9 @@ def _finish_followed(
     late = frozenset().union(*before.values())
     for one in (one for one in readable if alias(one) in late):
         at = start = places.index(one)
-        while start and places[start - 1] in before:
+        while start and places[start - 1] not in reads:
             start -= 1
-        to = next((to for to in range(start, at) if alias(one) in before[places[to]]), at)
+        to = next((to for to in range(start, at) if alias(one) in before.get(places[to], ())), at)
         places.insert(to, places.pop(at))
     return tuple(places), followed
 

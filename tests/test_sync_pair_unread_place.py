@@ -693,6 +693,34 @@ def test_a_row_put_before_it_since_the_stop_stays_before_it(four, again):
     _settled_as(four, *"435261")
 
 
+@pytest.mark.parametrize("beside", ("a-track-with-no-row", "its-second-release"))
+def test_a_row_put_before_it_stays_there_past_another_that_does_not_read(four, beside):
+    if beside == "its-second-release":
+        four.world.codes["t21"] = four.world.codes["t1"]
+        four.provider.members.append("t21")
+        exited(sync())
+    _reads(four, "1", "8", "21")
+    four.puts("2", "1", "4", "3", "5", add=("5",))
+    four.provider.members[:] = ["t4", "t3", "t2", "t1", "t21" if beside == "its-second-release" else "t8"]
+    four.stopped_by(lands=True, rekordbox="skip", move=3)
+    four.puts("2", "6", "1", "4", "3", "5", add=("6",))
+    _skipping("rekordbox")
+    exited(sync())
+    exited(sync())
+    assert "".join(four.held) == "435261"
+
+
+@pytest.mark.parametrize("rows", ("512364", "512634"))
+def test_a_row_put_among_two_that_do_not_read_stays_where_it_was_put(four, rows):
+    _stopped(four, unread="34", rows="51234", tidal="1234")
+    four.puts(*rows, add=("6",))
+    _skipping("rekordbox")
+    exited(sync())
+    exited(sync())
+    assert "".join(four.held) == rows
+    assert four.provider.members == ["t5", "t1", "t2", "t3", "t4", "t6"]
+
+
 def test_an_order_made_in_rekordbox_since_the_stop_leads(four):
     _stopped(four)
     four.puts("5", "4", "3", "2", "1")

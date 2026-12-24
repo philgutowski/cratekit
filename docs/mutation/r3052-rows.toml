@@ -234,10 +234,10 @@ new = '''    if True:
         return "the'''
 
 [[rows]]
-id = "R23_beside_a_stop"
-description = "sample, plan_pair (R-3043): one is placed by the listing beside a stopped write"
+id = "R23_past_one_only"
+description = "_finish_followed: a row put before two unread tracks passes one of them only"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread.py", "tests/test_sync_pair_settle.py", "tests/test_sync_pair_two_stops.py"]
-old = '''if judging and stopped_write is None and short is None:'''
-new = '''if judging and short is None:'''
+old = '''while start and places[start - 1] not in reads:'''
+new = '''if start and places[start - 1] not in reads:'''
