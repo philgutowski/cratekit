@@ -618,6 +618,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     # order is finished as it was, nor off a short listing, which moves no snapshot, so the
     # place is not lost.
     followed: Mapping[str, str] = {}
+    lost = {row: alias(remote) for remote, row in recorded.items() if row not in live}
     if order_kept and stopped_write is None and short is None:
         followed = _unread_followed(
             None if first_sync else held,
@@ -629,8 +630,10 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                 cfg, releases, links=links, known=known, unread=unread, on_account=on_account,
                 rows=rows, identities=identities,
             ),
+            holding=frozenset(rekordbox_keys),
             alias=alias,
-            as_key=as_key,
+            # A row gone from the collection is read as the track its link named.
+            as_key=lambda content_id: lost.get(content_id) or as_key(content_id),
         )
     merged = pair_merge.merge(
         base,
@@ -1106,6 +1109,7 @@ def _unread_followed(
     listed: Sequence[str],
     linked: Collection[str],
     certain: Callable[[Collection[str]], Collection[str]],
+    holding: Collection[str],
     alias: Callable[[str], str],
     as_key: Callable[[str], str],
 ) -> dict[str, str]:
@@ -1127,12 +1131,16 @@ def _unread_followed(
     and on a first sync (``held`` None), where no place is owed, so is every such row. So is
     ONE WHOSE ONLY RELEASE THE SERVICE SWAPPED for one not listed at the last sync, or
     withdrew before it, unless nothing on the account stands elsewhere than the record keeps
-    it. The swap is nobody's move, so it is no reason to follow another.
+    it. The swap is nobody's move, so it is no reason to follow another. Not one that may
+    stand for a track gone from both sides since, where they stood apart: which place that one
+    was owed is not known of this one.
     """
-    listing: dict[str, list[str]] = {}
-    for one in listed:
-        listing.setdefault(alias(one), []).append(one)
-    here = {key: listing[key][0] for key in unread}
+    def placing(ids: Sequence[str]) -> dict[str, str]:
+        """The release that places each key, its first."""
+        return {alias(one): one for one in reversed(ids)}
+
+    first = placing(listed)
+    here = {key: first[key] for key in unread}
     if held is None:
         sure = certain(tuple(here.values()))
         return {key: one for key, one in here.items() if one in sure}
@@ -1142,30 +1150,29 @@ def _unread_followed(
     skipped = kept is not None and pair_merge.order_changed(kept.rekordbox, rows)
     if skipped:
         was, rows = kept.account, kept.rekordbox
-
-    def placing(ids: Sequence[str]) -> dict[str, str]:
-        """The release that places each key, its first."""
-        return {alias(one): one for one in reversed(ids)}
-
     account, now = tuple(alias(one) for one in was), tuple(alias(one) for one in listed)
     before = placing(was)
     swapped = {
         key
         for key in here
-        if before.get(key, here[key]) != here[key] and account.count(key) == len(listing[key]) == 1
+        if before.get(key, here[key]) != here[key] and account.count(key) == 1
     }
     asked = [one for key, one in here.items() if key in swapped or one not in linked]
     unsure = set(asked) - set(certain(asked))
     withdrawn = tuple(alias(one) for one in held.kept_off)
     if not pair_merge.order_changed(now, (*account, *withdrawn)):
         # Listed where the record keeps what the service withdrew, last, it has not moved.
-        unsure.update(one for one in asked if alias(one) in withdrawn)
+        unsure.update(here[key] for key in withdrawn if key in here)
+    rekordbox = tuple(as_key(row) for row in rows)
+    gone = set(account).intersection(rekordbox).difference(now, holding)
+    if gone and pair_merge.order_changed(rekordbox, account):
+        # A row put in for one gone, of another release, may be owed the place that one was.
+        unsure.update(one for one in asked if alias(one) not in before)
     keys = frozenset(
         key
         for key, one in here.items()
         if one not in unsure and (key in swapped or before.get(key, one) == one)
     )
-    rekordbox = tuple(as_key(row) for row in rows)
     if not skipped:
         owed = pair_merge.out_of_run(account, rekordbox, keys)
     else:

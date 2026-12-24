@@ -248,23 +248,66 @@ def test_a_swap_whose_isrc_only_another_rows_file_carries_places_nothing(four, m
     assert four.held == ["1", "2", "3", "4"]
 
 
+@pytest.mark.parametrize("back", ("3r", "3"))
 @pytest.mark.parametrize(
     "at, ends", ((1, ["1", "3", "2", "4"]), (3, ["1", "2", "3", "4"])), ids=("elsewhere", "last")
 )
-def test_a_release_back_for_one_the_service_withdrew(four, at, ends):
+def test_one_back_after_the_service_withdrew_it(four, back, at, ends):
     """The record keeps 3 last once it is withdrawn, so listed last again nothing has moved."""
     four.world.account.withdrawn.add("t3")
     four.provider.members.remove("t3")
     exited(sync())
     assert four.held == ["1", "2", "3", "4"]
-    four.world.codes["t3r"] = isrc("3")
-    four.world.unreadable = {"t3r"}
-    four.provider.members.insert(at, "t3r")
+    four.world.codes[f"t{back}"] = isrc("3")
+    _reads(four, back)
+    four.provider.members.insert(at, f"t{back}")
     exited(sync())
     assert four.held == ends
 
 
 # A row a later sync matched
+
+
+def _replaced(pair, old: str, new: str, *order: str) -> None:
+    """A person removes ``old`` from the collection, imports its file again and puts it in this order."""
+    pair.right()
+    _same_isrc(pair.world, isrc(old), new)
+    pair.world.account.catalog[new] = f"t{old}"
+    pair.takes_off("rekordbox", old)
+    pair.world.sql("UPDATE djmdContent SET rb_local_deleted = 1 WHERE ID = ?", old)
+    pair.puts(*order, add=(new,))
+
+
+@pytest.mark.parametrize("release", ("4", "4r"))
+def test_a_place_rekordbox_gave_a_row_is_owed_for_the_row_put_in_for_it(four, release):
+    """The last sync knew it as row 4, and here as another release too."""
+    _reads(four, "4")
+    four.puts("1", "4", "2", "3")
+    exited(sync())
+    _stands(four, "1423", "1234")
+    _replaced(four, "4", "9", "1", "9", "2", "3")
+    if release != "4":
+        _swapped(four, "4", release)
+    exited(sync())
+    assert four.held == ["1", "9", "2", "3"]
+
+
+def test_the_place_owed_for_a_row_put_in_for_another_goes_to_tidal_once_it_reads(four):
+    _reads(four, "4")
+    four.puts("1", "4", "2", "3")
+    exited(sync())
+    _replaced(four, "4", "9", "1", "9", "2", "3")
+    exited(sync())
+    _reads(four)
+    exited(sync())
+    assert four.held == ["1", "9", "2", "3"] and four.provider.members == ["t1", "t4", "t2", "t3"]
+
+
+def test_a_row_put_in_for_another_owed_nothing_goes_where_tidal_lists_it(four):
+    _reads(four, "4")
+    _replaced(four, "4", "9", "9", "1", "2", "3")
+    exited(sync())
+    assert four.held == ["1", "2", "3", "9"]
 
 
 def test_a_row_only_the_catalogue_matched_since_stays_behind_its_neighbour(four):
