@@ -627,6 +627,8 @@ class PairPlan:
     #: U231. Whether a new account order goes unkept, its rekordbox playlist
     #: being outside GIG READY.
     order_unkept: bool = False
+    #: R-3043. The unread account tracks whose rows go where the account lists them, its order leading.
+    unread_placed: tuple[str, ...] = ()
     #: U1112. Rows kept for a release the service swapped in for the one held.
     relinked: tuple[Relinked, ...] = ()
     #: U1112. Rows kept for an account track gone from the playlist that the
@@ -640,6 +642,9 @@ class PairPlan:
     #: R-3035. Tracks a write asked for under six hours ago and never knew to have landed,
     #: taken off in rekordbox since and not listed, so this list may be from before that add.
     own_adds_awaited: tuple[str, ...] = ()
+    #: R-3040. The same tracks where the pair does not wait, by remote id, each as the write
+    #: kept it, which the snapshot keeps beside it.
+    own_adds_kept: dict[str, dict[str, str]] = field(default_factory=dict)
     #: U1095. Each membership the rekordbox playlist held that the write moves,
     #: ``(membership id, place now, place after)``, read with the plan
     #: (:func:`cratekit.write.playlist_pair.held_moves`), so a later command
