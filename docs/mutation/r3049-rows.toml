@@ -160,7 +160,7 @@ description = "plan_pair: the next write is not told what the stopped one's move
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''if stopped_write is not None and stopped_write.pending and order_left is None
+old = '''if stopped_write is not None and order_left is None
 '''
 new = '''if False
 '''
@@ -171,9 +171,9 @@ description = "plan_pair: it is told though a later sync kept where the account 
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''stopped_write.pending and order_left is None
+old = '''if stopped_write is not None and order_left is None
 '''
-new = '''stopped_write.pending
+new = '''if stopped_write is not None
 '''
 
 [[rows]]
@@ -191,7 +191,7 @@ description = "_unseen: a moved track those moves put back is dropped"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''(left or not ways and pair_merge.stands_as(track, listed, was))'''
+old = '''(left or pair_merge.stands_as(track, listed, was))'''
 new = '''pair_merge.stands_as(track, listed, was)'''
 
 [[rows]]
@@ -200,7 +200,7 @@ description = "_unseen: one off those moves is judged from before them alone"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''            stood.extend(last_known(way) for way in ways if track in way)
+old = '''            stood.extend(map(last_known, ways))
 '''
 new = '''            pass
 '''

@@ -210,10 +210,10 @@ def _unseen(one: PairPlan, held: Any, was: Sequence[str]) -> Any:
         before = earlier.get(track)
         order = last_known(was) if before is None else before.account
         stood = [order]
-        if before is None and not left:
-            stood.extend(last_known(way) for way in ways if track in way)
+        if before is None:
+            stood.extend(map(last_known, ways))
         moved = track in moved_before
-        if track in unread and not (moved and (left or not ways and pair_merge.stands_as(track, listed, was))):
+        if track in unread and not (moved and (left or pair_merge.stands_as(track, listed, was))):
             # A write of ours since may have reordered the rest, so one is back only where that is sure.
             moved = all(pair_merge.moved_among(last, there, (track,), readable, in_doubt=moved) for last in stood)
         if moved or track in absent or pair_merge.moved_among(order, there, (track,), unread):

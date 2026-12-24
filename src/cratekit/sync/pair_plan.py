@@ -817,7 +817,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         # R-3049. Where a later sync kept the order, that says where the account was left.
         stop_ways=(
             stopped_write.ways
-            if stopped_write is not None and stopped_write.pending and order_left is None
+            if stopped_write is not None and order_left is None
             else ()
         ),
         stop_began=stopped_write.start if stopped_write is not None else (),
