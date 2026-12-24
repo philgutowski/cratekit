@@ -506,8 +506,9 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     # U231, R-1416. Read once, before the merge, so the merge and the account
     # write agree; a first sync whose order is not kept is led by rekordbox.
     order_kept = _keeps_order(cfg, rekordbox, home)
+    asked_rows = reader.asked_rows(target.account_id, held)
     taken_off = _own_adds_taken_off(
-        reader.asked_rows(target.account_id, held),
+        asked_rows,
         rows=frozenset(rows),
         holding=frozenset(rekordbox_keys),
         listed=account_now,
@@ -719,6 +720,18 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         relinked=relinked,
         withdrawn=withdrawn,
         own_adds_off=tuple(one for one in account_removes if alias(one) in taken_off),
+        # A FIRST SYNC ONLY ADDS, so waiting would settle nothing for it.
+        own_adds_awaited=(
+            ()
+            if first_sync
+            else _own_adds_awaited(
+                asked_rows,
+                rows=frozenset(rows),
+                holding=frozenset(rekordbox_keys),
+                listed=frozenset((*account_now, *unread)),
+                alias=alias,
+            )
+        ),
     )
 
 
@@ -867,6 +880,35 @@ def _own_adds_taken_off(
         if moments and all(moment is not None and moment <= one.at for moment in moments):
             gone.add(key)
     return frozenset(gone)
+
+
+def _own_adds_awaited(
+    asked: Sequence[pair_stopped.Asked],
+    *,
+    rows: frozenset[str],
+    holding: frozenset[str],
+    listed: frozenset[str],
+    alias: Callable[[str], str],
+) -> tuple[str, ...]:
+    """The tracks a write put on the account itself, taken off in rekordbox since, that may be there unlisted (R-3035).
+
+    BOTH SIDES THEN READ ALIKE WITHOUT ONE, and a snapshot of that ends what the write said,
+    so the next list to show it would read it as a person's addition. ONLY UNDER SIX HOURS
+    after that write, or an add that did not land would hold the pair for good, and never
+    one a write since is known to have taken off.
+    """
+    off = pair_stopped.known_off(asked)
+    return tuple(
+        dict.fromkeys(
+            one.track
+            for one in asked
+            if one.row not in rows
+            and alias(one.track) not in holding
+            and one.track not in listed
+            and one.track not in off
+            and pair_held.lately(one.at)
+        )
+    )
 
 
 def _kept_after(held: Any, write: pair_stopped.StoppedWrite) -> Any:

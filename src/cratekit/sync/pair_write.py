@@ -72,6 +72,9 @@ class Done:
     order_held: bool = False
     #: R-3021, R-3029. How many of ``unconfirmed`` an earlier add, or request, may have landed.
     asked_before: int = 0
+    #: R-3035. A stopped write's own adds, taken off in rekordbox since, that the list this
+    #: sync was served may be from before; the pair is pending for them.
+    awaited: tuple[str, ...] = ()
 
     @property
     def wrote(self) -> bool:
@@ -121,7 +124,14 @@ def _record(
     # AN UNREAD TRACK DOES NOT HOLD THE SNAPSHOT BACK (R-1264): the account may
     # list it that way for good, and a base that never moved would read every
     # later removal as an addition.
-    whole = rekordbox_after is not None and account_after is not None and not one.withheld
+    # R-3035. A LIST THAT MAY BE FROM BEFORE A STOPPED WRITE'S OWN ADD does, since the
+    # snapshot of it would end what that write said and leave its track a person's.
+    whole = (
+        rekordbox_after is not None
+        and account_after is not None
+        and not one.withheld
+        and not one.own_adds_awaited
+    )
     # U1112. A TRACK THE SERVICE WITHDREW STAYS IN THE ACCOUNT BASE, so the
     # next sync reads it gone and asks the catalogue again, rather than read
     # the row rekordbox kept as one to put on the account.
@@ -620,10 +630,25 @@ def apply_pair(
     if account_after is not None and not done.snapshot and (done.account_added or done.account_removed):
         # R-2941. NOR DOES A SIDE SKIPPED AT ITS GATE move the snapshot over this write.
         pairs.PairStore(cfg).leave(one.target.account_id, account_after, at=timestamp())
+    if account_after is not None and _waits(one, done, rekordbox_after):
+        return done
     steps.mark(STEP_DONE, done.account_id or one.target.key)
     steps.let_go()
     return done
 
+
+
+def _waits(
+    one: PairPlan, done: Done, rekordbox_after: Sequence[playlist_pair.Row] | None
+) -> bool:
+    """Whether this pair, written on both sides, waits for a stopped write's own add to show, saying so if it does (R-3035).
+
+    ITS RUN IS THEN NOT DONE, or an order that write still owes would read as finished.
+    """
+    if rekordbox_after is None or not one.own_adds_awaited:
+        return False
+    done.pending, done.awaited, done.name = True, one.own_adds_awaited, one.name
+    return True
 
 
 def _leave_pending(
@@ -1210,6 +1235,8 @@ def _settle(cfg: config.Config, done: Sequence[Done]) -> None:
             if not one.snapshot:
                 # R-2941. A side skipped at its gate, as :func:`apply_pair` keeps it.
                 pairs.PairStore(cfg).leave(settle.one.target.account_id, reading, at=timestamp())
+            if _waits(settle.one, one, settle.rekordbox_after):
+                continue
             settle.steps.mark(STEP_DONE, one.account_id or settle.one.target.key)
             settle.steps.let_go()
             continue

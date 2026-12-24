@@ -1,4 +1,4 @@
-"""R-3026: a track whose own add landed and raised, taken off in rekordbox since, stays off both sides. D1 applies."""
+"""R-3026, R-3035: a track whose own add landed and raised, taken off in rekordbox since, stays off both sides. D1 applies."""
 
 from __future__ import annotations
 
@@ -9,17 +9,18 @@ from types import SimpleNamespace
 
 import pytest
 
-from cratekit.modules.outbound import tidal_account
+from cratekit.modules.outbound import pairs, tidal_account
 from cratekit.sync import (
     held_plan,
     pair_check,
     pair_merge,
+    pair_model,
     pair_plan,
     pair_read,
     pair_stopped,
     pair_write,
 )
-from cratekit.sync.pair_model import STEP_ASKED_ROWS
+from cratekit.sync.pair_model import STEP_ASKED_ROWS, UNCONFIRMED
 from tests._sync_builders import exited, failed
 from tests.test_outbound_failed_add_read_back import lost
 from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
@@ -31,7 +32,8 @@ from tests.test_sync_pair import sync as gated
 from tests.test_sync_pair_discover import LivePlaylist, sync
 from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
 from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
-from tests.test_sync_pair_failed_add_request import WAYS, _settled_as
+from tests.test_sync_pair_failed_add_request import WAYS, _in, _settled_as
+from tests.test_sync_pair_order import _refusing, _reordered
 from tests.test_sync_pair_two_stops import _first_wrote_rekordbox
 from tests.test_sync_pair_two_stops import pair as pair  # noqa: PLC0414
 
@@ -87,12 +89,158 @@ def test_a_track_tidal_dates_after_that_write_or_not_at_all_is_kept(pair, dated)
 
 
 @REKORDBOX
-def test_an_add_that_did_not_land_stays_off_at_once(pair, rekordbox):
+def test_an_add_that_did_not_land_stays_off_at_once_and_is_synced_once_six_hours_are_past(pair, rekordbox):
+    """Until then nothing tells its list from one from before that add (R-3035)."""
     _asked_for_3(pair, lands=False, rekordbox=rekordbox)
     pair.takes_off("rekordbox", "3")
     pair.right()
+    for hours in (0, 3, 5.9):
+        _in(pair, hours)
+        _waiting(pair, exited(sync()), "3")
+        assert pair.held == ["1", "2"] and pair.provider.members == ["t1", "t2"]
+    _in(pair, 6.1)
+    done = exited(sync())
+    assert done["data"]["totals"]["pending"] == [] and not _said(done)
+    _settled_as(pair, "1", "2")
+
+
+# ── the next sync served the list from before that add (R-3035) ──────────────
+
+
+def _said(done: dict) -> list[str]:
+    return [one["message"] for one in done["warnings"] if one["code"] == UNCONFIRMED]
+
+
+def _waiting(pair, done: dict, *rows: str, wrote: bool = False) -> None:
+    """That sync left the pair pending for ``rows``' own adds, said why and recorded nothing of them."""
+    assert done["data"]["totals"]["pending"] == [pair.account_id]
+    (said,) = _said(done)
+    assert f"whether {len(rows)} track(s) taken off in rekordbox" in said and "GIG READY Opener" in said
+    assert "under six hours ago" in said and "from before that add" in said and "crate sync pair" in said
+    messages = {one["code"]: one["message"] for one in done["warnings"]}
+    assert pair_model.PENDING not in messages, "no order is waiting to be served"
+    if wrote:
+        assert "0 pair(s) synced" in messages[pair_model.WRITTEN] and "1 pending" in messages[pair_model.WRITTEN]
+    else:
+        assert messages[pair_model.NOTHING].startswith("1 pair(s) are pending") and done["outcome"] == "no_op"
+    assert pair.base() == ("t1", "t2"), "a list from before that add was recorded as synced"
+    kept = {track for one in held_plan.carried()[0] for steps in one.done.values() for track in steps.get(STEP_ASKED_ROWS, ())}
+    assert {f"t{row}" for row in rows} <= kept, "what the stopped write asked for is forgotten"
+
+
+OLDS = pytest.mark.parametrize("olds", (1, 2), ids=("one-old", "two-old"))
+ORDERS = pytest.mark.parametrize("order", (("1", "3", "2"), ("1", "2", "3")), ids=("order-owed", "no-order"))
+
+
+def _asked_for_3_in(pair, order, *, lands: bool = True, rekordbox: str = "apply") -> None:
+    pair.puts(*order, add=("3",))
+    pair.stopped_by(lands=lands, rekordbox=rekordbox, add=1)
+
+
+@OLDS
+@ORDERS
+@REKORDBOX
+def test_a_sync_served_the_list_from_before_that_add_records_nothing_and_the_next_takes_it_off(
+    pair, rekordbox, order, olds
+):
+    """The card: that sync said the pair synced, and the next put 3 back in rekordbox."""
+    _asked_for_3_in(pair, order, rekordbox=rekordbox)
+    _dated(pair, "3")
+    pair.takes_off("rekordbox", "3")
+    for _ in range(olds):
+        pair.serves("t1", "t2")
+        _waiting(pair, exited(sync()), "3")
+        assert pair.held == ["1", "2"] and pair.provider.members == ["t1", "t2", "t3"]
+    pair.right()
+    done = exited(sync())
+    assert done["data"]["totals"]["pending"] == [] and not _said(done)
+    _settled_as(pair, "1", "2")
+
+
+@pytest.mark.parametrize("lands", (True, False), ids=("landed", "not-landed"))
+def test_one_a_person_adds_on_tidal_after_the_old_list_is_kept(pair, lands):
+    _asked_for_3(pair, lands=lands)
+    pair.takes_off("rekordbox", "3")
+    pair.serves("t1", "t2")
+    _waiting(pair, exited(sync()), "3")
+    if not lands:
+        pair.provider.members.append("t3")
+    _dated(pair, "3", SECOND)
+    pair.right()
+    exited(sync())
+    exited(sync())
+    assert sorted(pair.held) == ["1", "2", "3"] and sorted(pair.provider.members) == ["t1", "t2", "t3"]
+    assert sorted(pair.base()) == ["t1", "t2", "t3"]
+
+
+def test_what_the_write_said_ends_with_the_snapshot_taken_without_it_whatever_the_date_reads(pair):
+    """Six hours past, a track put on Tidal is a person's, though Tidal gives an old date."""
+    _asked_for_3(pair, lands=False)
+    dated = _asked_at("3")
+    pair.takes_off("rekordbox", "3")
+    pair.right()
+    _waiting(pair, exited(sync()), "3")
+    _in(pair, 6.1)
+    exited(sync())
+    pair.provider.members.append("t3")
+    pair.world.dates["t3"] = dated - SECOND
+    exited(sync())
+    _settled_as(pair, "1", "2", "3")
+
+
+@pytest.mark.parametrize("change", ("an-add", "an-order", "both", "a-removal"))
+@pytest.mark.parametrize("lands", (True, False), ids=("landed", "not-landed"))
+def test_what_a_person_changes_beside_it_is_written_at_once_and_kept(pair, lands, change):
+    """Every other change is sent as before, the order included, and 3 is shown only after it."""
+    _asked_for_3(pair, lands=False)
+    asked = _asked_at("3")
+    pair.takes_off("rekordbox", "3")
+    wanted = {"an-add": ("1", "2", "4"), "an-order": ("2", "1"), "both": ("4", "2", "1"), "a-removal": ("2",)}[change]
+    pair.puts(*wanted, add=("4",) if "4" in wanted else ())
+    if change == "a-removal":
+        pair.takes_off("rekordbox", "1")
+    _waiting(pair, exited(sync()), "3", wrote=True)
+    assert pair.held == list(wanted) and pair.provider.members == [f"t{one}" for one in wanted]
+    pair.right()
+    if lands:
+        pair.provider.members.append("t3")
+        pair.world.dates["t3"] = asked
+    else:
+        _in(pair, 6.1)
+    exited(sync())
+    _settled_as(pair, *wanted)
+
+
+@pytest.mark.parametrize("skipped", ("rekordbox", "account"))
+def test_a_side_skipped_while_it_waits_changes_no_end(pair, skipped):
+    _asked_for_3(pair)
+    _dated(pair, "3")
+    pair.takes_off("rekordbox", "3")
+    pair.serves("t1", "t2")
+    exited(gated(**{skipped: "skip"}))
+    assert pair.base() == ("t1", "t2") and pair.held == ["1", "2"]
+    pair.right()
     exited(sync())
     _settled_as(pair, "1", "2")
+
+
+def test_one_listed_with_no_title_is_listed_and_waits_for_nothing(pair):
+    _asked_for_3(pair)
+    _dated(pair, "3")
+    pair.takes_off("rekordbox", "3")
+    pair.world.unreadable.add("t3")
+    pair.right()
+    done = exited(sync())
+    assert done["data"]["totals"]["pending"] == [] and not _said(done)
+
+
+def test_a_pair_that_never_synced_whole_waits_for_nothing(pair, monkeypatch):
+    """A first sync only adds, so waiting would take nothing off (R-3034)."""
+    _asked_for_3(pair, lands=False)
+    pair.takes_off("rekordbox", "3")
+    monkeypatch.setattr(pairs.Pair, "first", property(lambda one: True))
+    pair.right()
+    assert exited(sync())["data"]["totals"]["pending"] == []
 
 
 @REKORDBOX
@@ -351,6 +499,34 @@ def test_a_row_a_sync_took_out_itself_is_no_persons_removal(pair, monkeypatch):
     assert "3" in pair.held and "t3" in pair.provider.members
 
 
+def _opener_waits_beside_closer(world) -> str:
+    """Two synced pairs, Opener keeping an add of 3 asked for since, its row gone: Closer in rekordbox."""
+    world.in_gig_ready("Opener", "1", "2")
+    closer = world.in_gig_ready("Closer", "4", "5", "6")
+    exited(sync())
+    at = datetime.now(UTC).isoformat()
+    steps = {"account": at, STEP_ASKED_ROWS: {"t3": pair_stopped.asked_row("3", at)}}
+    opener = world.titled("GIG READY Opener")
+    held_plan.carry(held_plan.Steps("run-1", "d1", {opener: steps}), opener)
+    return closer
+
+
+def test_a_waiting_pair_is_named_where_another_pairs_order_stops_the_run(world, monkeypatch):
+    """A stop carries no warning, so its own message says it."""
+    _reordered(world, _opener_waits_beside_closer(world), "6", "5", "4")
+    _refusing(world, monkeypatch, {world.titled("GIG READY Closer")})
+    said = failed(sync())["cause"]["message"]
+    assert "not known for 1 more pair(s), left pending" in said and "GIG READY Opener" in said
+
+
+def test_a_waiting_pair_is_never_said_to_be_the_same_list(world):
+    _opener_waits_beside_closer(world)
+    done = exited(sync())
+    (said,) = [one["message"] for one in done["warnings"] if one["code"] == pair_model.NOTHING]
+    assert said.startswith("every other pair is already the same list on both sides (1 pair(s) read) and 1 pair(s) are")
+    assert "pending" in said and "GIG READY Opener" in said and "GIG READY Closer" not in said
+
+
 # ── the rule, and the records it reads ──────────────────────────────────────
 
 NOON = datetime(2026, 12, 1, 12, tzinfo=UTC)
@@ -393,6 +569,43 @@ def test_the_writes_own_track_is_read_as_taken_off():
 )
 def test_anything_less_than_certain_takes_nothing_off(over):
     assert _gone(**over) == frozenset()
+
+
+NOW = datetime.now(UTC)
+
+
+def _awaited(**over) -> tuple[str, ...]:
+    said = {
+        "asked": (pair_stopped.Asked("t3", "3", NOW),), "rows": frozenset({"1"}),
+        "holding": frozenset({"k1"}), "listed": frozenset({"t1"}),
+        "alias": lambda one: {"t1": "k1", "t3": "k3", "t33": "k3"}[one], **over,
+    }
+    return pair_plan._own_adds_awaited(said.pop("asked"), **said)
+
+
+def test_a_write_s_own_track_neither_side_shows_is_awaited():
+    assert _awaited() == ("t3",)
+    late = NOW - timedelta(hours=6, minutes=1)
+    again = (pair_stopped.Asked("t3", "3", late), pair_stopped.Asked("t3", "3", NOW))
+    assert _awaited(asked=again) == ("t3",) == _awaited(asked=(*again, again[1]))
+    # ANOTHER RELEASE OF IT LISTED says nothing of the one that write asked for.
+    assert _awaited(listed=frozenset({"t1", "t33"})) == ("t3",)
+
+
+@pytest.mark.parametrize(
+    "over",
+    (
+        {"asked": ()},
+        {"asked": (pair_stopped.Asked("t3", "3", NOW - timedelta(hours=6, minutes=1)),)},
+        {"asked": (pair_stopped.Asked("t3", "3", NOW, NOW),)},
+        {"rows": frozenset({"1", "3"})},
+        {"holding": frozenset({"k1", "k3"})},
+        {"listed": frozenset({"t1", "t3"})},
+    ),
+    ids=("never-asked", "six-hours-past", "known-off", "row-there", "track-there", "listed"),
+)
+def test_nothing_else_is_awaited(over):
+    assert _awaited(**over) == ()
 
 
 def _recorded(said, *, since=lambda at: True) -> tuple[pair_stopped.Asked, ...]:

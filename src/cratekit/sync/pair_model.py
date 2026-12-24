@@ -629,6 +629,9 @@ class PairPlan:
     #: R-3026. The ``account_removes`` a stopped write asked for and never knew to have
     #: landed, taken off in rekordbox since, so no write is known to have taken them off.
     own_adds_off: tuple[str, ...] = ()
+    #: R-3035. Tracks a write asked for under six hours ago and never knew to have landed,
+    #: taken off in rekordbox since and not listed, so this list may be from before that add.
+    own_adds_awaited: tuple[str, ...] = ()
     #: U1095. Each membership the rekordbox playlist held that the write moves,
     #: ``(membership id, place now, place after)``, read with the plan
     #: (:func:`cratekit.write.playlist_pair.held_moves`), so a later command
