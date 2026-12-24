@@ -1,0 +1,218 @@
+name = "r3045"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_begun"
+description = "begun: the dates of the reading the moves are planned from are not kept"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_outbound_added_dates.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''            steps.mark(STEP_DATES, {**own_dates(), **(steps.get(STEP_DATES) or {})})
+'''
+new = ''''''
+
+[[rows]]
+id = "R2_begun_forgets"
+description = "begun: the dates the order began with are dropped"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_outbound_added_dates.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''{**own_dates(), **(steps.get(STEP_DATES) or {})}'''
+new = '''own_dates()'''
+
+[[rows]]
+id = "R3_begin"
+description = "begin_order: the dates the add's own read back gave are not kept"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_outbound_added_dates.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''{**own_dates(), **{track:'''
+new = '''{**{track:'''
+
+[[rows]]
+id = "R4_every_track"
+description = "own_dates: every track the read back shows is dated, not the write's own adds alone"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_outbound_added_dates.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''            for track in added
+            if (at :='''
+new = '''            for track in said
+            if (at :='''
+
+[[rows]]
+id = "R5_undated"
+description = "own_dates: an add the read back gave no date is kept as read undated"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_outbound_added_dates.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''            track: said[track]
+            for track in added
+            if (at := placeholders.parse_hearted(said.get(track))) is not None
+            and'''
+new = '''            track: said.get(track, "")
+            for track in added
+            if (at := placeholders.parse_hearted(said.get(track))) is None
+            or'''
+
+[[rows]]
+id = "R6_older"
+description = "own_dates: a date no later than those known before the add is kept"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_outbound_added_dates.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''and (dated_before is None or at > dated_before)'''
+new = '''and True'''
+
+[[rows]]
+id = "R7_equal"
+description = "own_dates: a date equal to the latest known before the add is kept"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_outbound_added_dates.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''at > dated_before)'''
+new = '''at >= dated_before)'''
+
+[[rows]]
+id = "R8_planned"
+description = "_write_account: the dates of the list planned from are not among those known before"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_outbound_added_dates.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''[*one.account_dates.values(), earlier'''
+new = '''[earlier'''
+
+[[rows]]
+id = "R9_snapshot"
+description = "latest_date: the snapshot's dates are not read"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_outbound_added_dates.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''list(held.account_added.values()) if held is not None else []'''
+new = '''[]'''
+
+[[rows]]
+id = "R10_stops"
+description = "latest_date: no other write's dates are read"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_outbound_added_dates.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''said.extend(kept.values())'''
+new = '''pass'''
+
+[[rows]]
+id = "R11_this_run"
+description = "latest_date: this run's own earlier command counts as before the add"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_outbound_added_dates.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''record.run_id != but and isinstance'''
+new = '''isinstance'''
+
+[[rows]]
+id = "R12_forget_always"
+description = "_write_account: a continue that asks nothing forgets the dates its run kept"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_outbound_added_dates.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''    asked = False
+    stopped: Exception | None = None
+'''
+new = '''    _forget_dates(playlist_id, one.account_adds)
+    asked = False
+    stopped: Exception | None = None
+'''
+
+[[rows]]
+id = "R13_forget_never"
+description = "_write_account: a later sync's own add leaves the date kept"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_outbound_added_dates.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''        _forget_dates(playlist_id, one.account_adds)
+'''
+new = ''''''
+
+[[rows]]
+id = "R14_add_read"
+description = "_added_read_back: a right read back says no dates"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_outbound_added_dates.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''            self._added_dates[playlist_id] = _dates_of(tracks)
+'''
+new = ''''''
+
+[[rows]]
+id = "R15_stale"
+description = "_added_read_back: a stale read back says dates too"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_outbound_added_dates.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''        held = set(shown)
+        old = not said'''
+new = '''        held = set(shown)
+        self._added_dates[playlist_id] = _dates_of(tracks)
+        old = not said'''
+
+[[rows]]
+id = "R16_next_add"
+description = "add_tracks: the dates read before this add stand"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_outbound_added_dates.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''        self._added_dates.pop(playlist_id, None)
+'''
+new = ''''''
+
+[[rows]]
+id = "R17_unagreed"
+description = "_reading: any reading's dates are said, agreed or not"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_outbound_added_dates.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''        self._read_dates[playlist_id] = _dates_of('''
+new = '''        self._added_dates[playlist_id] = self._read_dates[playlist_id] = _dates_of('''
+
+[[rows]]
+id = "R18_order"
+description = "order_tracks: the agreed reading says no dates"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_outbound_added_dates.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''        self._added_dates[identifier] = self._read_dates.get(identifier, {})
+'''
+new = ''''''
+
+[[rows]]
+id = "R19_window"
+description = "_reading: the window's dates are read where the unpaged list is taken"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_outbound_added_dates.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''            whole if window == listing.WINDOW_UNPAGED else windowed
+'''
+new = '''            windowed
+'''
+
+[[rows]]
+id = "R20_twice"
+description = "_dates_of: the last date of a track listed twice is taken, not its latest"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_outbound_added_dates.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''if at > dates.get(identifier, ""):'''
+new = '''if at:'''
+
+[[rows]]
+id = "R21_counted"
+description = "Counted: asking for the dates is counted as a request"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_outbound_added_dates.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''    def added_dates(self, playlist_id: str) -> Mapping[str, str]:
+        """Asked of nobody, so counted as no request (R-3045)."""
+        return self._account.added_dates(playlist_id)
+
+'''
+new = ''''''
