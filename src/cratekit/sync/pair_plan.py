@@ -497,11 +497,22 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     def as_left(left: Any) -> pair_merge.Stopped:
         """The order ``left`` says each side stood in, as keys.
 
-        R-3044. WHILE A STOPPED ORDER STANDS, a track a person took off the account and added
-        back since is left out: it comes back last, which is an addition and no reorder.
+        R-3044. BESIDE A STOPPED WRITE, a track a person took off the account and added back
+        since is left out where it stands as an add leaves it, after every track added no
+        later: that is an addition and no reorder. One put before any of those was moved.
         """
         at = placeholders.parse_hearted(left.at) if stopped_write is not None else None
-        back = {one for one in account_readded if at is not None and account_added[one] > at}
+        back = {
+            key
+            for place, key in enumerate(account_keys)
+            if key in account_readded
+            and at is not None
+            and account_added[key] > at
+            and all(
+                (added := account_added.get(one)) is not None and added > account_added[key]
+                for one in account_keys[place + 1 :]
+            )
+        }
         return pair_merge.Stopped(
             account=tuple(key for one in left.account if (key := alias(one)) not in back),
             rekordbox=tuple(as_key(content_id) for content_id in left.rekordbox),

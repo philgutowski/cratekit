@@ -124,5 +124,7 @@ with nothing to write must set aside one that says no more than the snapshot, or
 nothing; one that still holds a track the snapshot lacks says more, or that track put back reads as moved.
 
 And an order kept over R-3037's put back track is a fourth: the provider puts an added track last, so
-one taken off and added back reads as a reorder that ends the stopped order. While that order stands, a
-track the provider dates later than the kept order is left out of what is compared.
+one taken off and added back reads as a reorder that ends the stopped order. Beside a stopped write a
+track the provider dates later than the kept order is left out of what is compared, but only where it
+still stands after every older one: the first build left it out wherever it stood, and undid a person's move of it.
+A stop with no kept order to read is judged by its own record or the snapshot, where it still counts.

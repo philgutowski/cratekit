@@ -160,15 +160,6 @@ new = '''        leader=last.leader,
 '''
 
 [[rows]]
-id = "P1c_as_owed_though_skipped"
-description = "_order_stopped: a stop that skipped rekordbox is judged from the order it owed"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_own_add_taken_off.py"]
-old = '''if alone and last.written else last.start'''
-new = '''if alone else last.start'''
-
-[[rows]]
 id = "P2_put_back_moves"
 description = "plan_pair: a track added back on Tidal since the kept order reads as a reorder"
 file = "src/cratekit/sync/pair_plan.py"
@@ -183,19 +174,31 @@ description = "plan_pair: one added back before the kept order, and moved since,
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_own_add_taken_off.py"]
-old = ''' and account_added[one] > at}'''
-new = '''}'''
+old = '''            and account_added[key] > at
+'''
+new = ''''''
 
 [[rows]]
-id = "P3_stop_alone_only"
-description = "plan_pair: what a stop with no order record kept is never read"
+id = "P2c_put_back_and_moved"
+description = "plan_pair: one added back and moved from last is left out too"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_own_add_taken_off.py"]
-old = '''        since = order_left or _order_stopped(held, stopped_write)
+old = '''            and all(
+                (added := account_added.get(one)) is not None and added > account_added[key]
+                for one in account_keys[place + 1 :]
+            )
 '''
-new = '''        since = _order_stopped(held, stopped_write)
-'''
+new = ''''''
+
+[[rows]]
+id = "P2d_with_no_stop"
+description = "plan_pair: one added back is left out with no stopped write beside it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''parse_hearted(left.at) if stopped_write is not None else None'''
+new = '''parse_hearted(left.at)'''
 
 [[rows]]
 id = "P4_one_stop_by_the_snapshot"

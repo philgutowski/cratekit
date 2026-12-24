@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -328,6 +328,67 @@ def test_a_track_added_back_on_tidal_and_moved_there_after_a_later_sync_leads(pa
     exited(sync())
     assert "".join(one for one in pair.held if one != "4") == last
     assert pair.provider.members == [f"t{one}" for one in pair.held]
+
+
+@pytest.mark.parametrize("later", ("stopped", "skipped"))
+def test_a_track_added_back_on_tidal_and_put_first_there_leads_alone(pair, later):
+    """An add goes last, so one standing before an older track was moved by a person."""
+    _first_brought(pair)
+    pair.puts("3", "2", "5", "1")
+    _stops_before_a_move(pair, rekordbox="apply" if later == "stopped" else "skip")
+    pair.right()
+    if later == "stopped":
+        pair.puts("3", "4", "2", "5", "1", add=("4",))
+        pair.stopped_by(lands=False, rekordbox="skip", add=1)
+    else:
+        _skipping("account")
+    pair.right()
+    pair.takes_off("account", "2")
+    pair.provider.members.insert(0, "t2")
+    pair.world.dates["t2"] = datetime.now(UTC)
+    before = list(pair.provider.members)
+    for _ in range(2):
+        pair.right()
+        exited(sync())
+    assert [one for one in pair.provider.members if one in before] == before
+    assert pair.provider.members == [f"t{one}" for one in pair.held]
+
+
+def test_a_track_added_back_on_tidal_and_moved_there_leads_over_a_rekordbox_order(pair):
+    _first_brought(pair)
+    _put_back(pair, "5", datetime.now(UTC))
+    pair.puts("2", "3", "1")
+    _on_tidal(pair, "1523")
+    exited(sync())
+    _settled_as(pair, "1", "5", "2", "3")
+
+
+def test_a_track_added_back_on_tidal_and_moved_before_the_stops_own_add_leads(pair):
+    """The kept order never held 4, and 5 before it was moved all the same."""
+    _first_brought(pair)
+    pair.puts("1", "4", "3", "2", "5", add=("4",))
+    pair.stopped_by(lands=True, rekordbox="skip", add=1)
+    _put_back(pair, "5", datetime.now(UTC))
+    pair.puts("3", "4", "2", "1")
+    _on_tidal(pair, "12354")
+    exited(sync())
+    _settled_as(pair, *"12354")
+
+
+def test_a_track_added_back_on_tidal_after_a_skipped_sync_alone_still_reads_as_a_reorder(pair):
+    """As it was with no stop, which R-3044 leaves alone."""
+    pair.world.dates["t2"] = datetime.now(UTC) - timedelta(hours=2)
+    pair.puts("1", "2", "3", add=("3",))
+    exited(sync())
+    pair.puts("2", "1", "3")
+    _skipping("rekordbox")
+    assert pair.provider.members == ["t2", "t1", "t3"]
+    pair.takes_off("account", "2")
+    pair.provider.members.append("t2")
+    pair.world.dates["t2"] = datetime.now(UTC)
+    pair.puts("3", "2", "1")
+    exited(sync())
+    _settled_as(pair, "1", "3", "2")
 
 
 def test_the_store_keeps_what_a_stop_left_until_a_whole_sync(three):
