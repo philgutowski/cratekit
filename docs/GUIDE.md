@@ -3207,7 +3207,12 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   the pair at the next `sync pair` once any crate landing since brings it
   in, found by its file's ISRC, so a job driven by hand with `intake land
   --manifest` and no `--pass` is enough; leave the job open until then. When one side added and the other removed between syncs, the later change
-  wins; with either time unknown the track stays and is named.
+  wins; with either time unknown the track stays and is named. A track of the last whole sync that
+  a sync you skipped rekordbox on put on Tidal itself is no change of yours there: taken off in rekordbox
+  since, it stays off both sides (R-3046). Taken off both instead and put back on Tidal by you before a
+  sync writes both sides, it is taken off there; added once more after that, it stays. A track new since
+  the last whole sync, put on Tidal by such a sync and taken off in rekordbox alone, comes back; taking
+  it off once more after that holds.
 - **A track Tidal swaps or withdraws stays in its twin (U1112).** A track
   gone from the Tidal playlist since the last sync leaves its twin only when
   Tidal still offers it, so a person took it off. When Tidal puts another

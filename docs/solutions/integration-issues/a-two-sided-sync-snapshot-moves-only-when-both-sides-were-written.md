@@ -98,6 +98,12 @@ A later date is a person's only where no write of ours made it: a sync that then
 track itself, and records no snapshot, forgets the date kept for it before it asks. The first
 build did not, and a track a person had taken off came back.
 
+The snapshot's own dates have the same trap with no stop at all (R-3046, 2026-12-24). A sync that skips
+one side moves no snapshot, so the date it holds of a track that sync then adds itself is older than the
+add's, and the add reads as a person's. The date goes just before the request, and only the date: what
+each side held stays, or the removal still owed on the other side is lost. It goes in the same guarded
+step as the request, so one never sent forgets nothing and one that cannot be forgotten is never sent.
+
 ## The order has a later base of its own (R-3038, 2026-12-24)
 
 Leaving the snapshot where it was is right for what each side held and wrong for who changed the
