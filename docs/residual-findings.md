@@ -2666,6 +2666,8 @@ in 4 of 4 drives. No track is lost.
 the later one's order, driven through `sync pair`. An issue: the pair is said to be synced
 and the order a person made is undone.
 
+**Closed 2026-12-23, #1836.** A later stop says which stopped write it was finishing, and one that skipped the rekordbox that write committed is only ever read beside it. The write that stands keeps its moves, bases and links, and the order finished is the latest stop's (`pair_stopped.Owed`, `docs/restart/r3020.md`). `tests/test_sync_pair_two_stops.py` drives it.
+
 ---
 
 ## R-3021. A sync pair, new or continued, planned from the list as it was before an add that landed and raised records the pair without that track and loses the order owed
