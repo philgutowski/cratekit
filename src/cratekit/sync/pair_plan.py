@@ -1091,13 +1091,15 @@ def _unseen_at_stop(
 ) -> bool:
     """Whether a track of ``left`` that reads now was moved on the account before ``write`` stopped (R-3049).
 
-    JUDGED WHERE THAT WRITE FOUND IT, since its own moves may have reordered the rest since,
-    and led for only while it stands where one of the orders those moves can have left has
-    it, or is not back for certain where it was before the move.
+    JUDGED WHERE THAT WRITE FOUND IT, since its own moves may have reordered the rest since.
+    LED FOR ONLY WHILE IT IS STILL THERE: the account stands in an order those moves can have
+    left, or else the track does as one has it and is not back for certain where it was before.
+    One moved again since is not, since the order finished would not be where it was put.
     """
     ways = [tuple(alias(one) for one in way) for way in write.ways]
     began = pair_merge.distinct(alias(one) for one in write.start)
     found = [one for one in began if one in set(now)]
+    as_left = any(not pair_merge.order_changed(now, way) for way in ways)
     for unseen in left.unseen:
         known = [alias(one) for one in unseen.account]
         moved = {alias(one) for one in unseen.moved}
@@ -1109,8 +1111,9 @@ def _unseen_at_stop(
                 else bool(pair_merge.moved_among(known, found, (track,), found))
             )
             if was_moved and (
-                any(pair_merge.stands_as(track, now, way) for way in ways)
-                or pair_merge.moved_among(known, now, (track,), now, in_doubt=True)
+                as_left
+                or any(pair_merge.stands_as(track, now, way) for way in ways)
+                and pair_merge.moved_among(known, now, (track,), now, in_doubt=True)
             ):
                 return True
     return False
