@@ -3061,6 +3061,8 @@ left there, whichever side it skipped, driven through `sync pair`. The first sto
 not it: `test_an_order_made_in_rekordbox_after_a_sync_past_the_first_stops_own_order_leads` pins
 where that is wrong. An issue: the pair is said to be synced and the order a person made is undone.
 
+**Closed 2026-12-24, #1849.** A sync that finished with a side skipped keeps the order it left on each side and the side that led it, beside the snapshot (`pairs.OrderLeft`), and every write after says it again until the snapshot moves; a stop later than that, or one that skipped rekordbox after one that wrote it, is read from its own record. The order rule alone reads either, and which tracks each side held is told as before (`docs/restart/r3038.md`). `tests/test_sync_pair_order_since.py` drives it. One stop alone, and a stop among moves it sent that a later skipped sync finished, are filed apart.
+
 ---
 
 ## R-3039. A run stopped at another pair's order is not continued once a pair waiting for its own earlier add is served its right list
