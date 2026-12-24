@@ -14,7 +14,8 @@ Beside the pairs (U198): the root folders a sync made or adopted, with what an
 adopted one held (U216); the rows the account had no track for; and the
 playlists a made pair left behind, so nothing makes their partner again. A pair
 also holds the account's added dates (U202), a twin's hold (U221) and the
-readings an order waits on (U231, U234). Still version 2: a copy that drops a
+readings an order waits on (U231, U234), and the order a sync with a side skipped
+left on each (R-3038). Still version 2: a copy that drops a
 field it does not know costs a pair read by time, never a playlist made twice.
 
 Layer: modules.
@@ -96,6 +97,30 @@ class StopReading:
 
 
 @dataclass(frozen=True, slots=True)
+class OrderLeft:
+    """The order each side stood in after the last write that moved no snapshot (R-3038).
+
+    ``account`` is track ids, ``rekordbox`` content ids, and ``leader`` the side whose
+    order that write followed. ITS ORDER ALONE: what each side held stays the snapshot's.
+    ``finishing`` is the run whose stopped order that write was finishing, or empty where
+    it took another since, which ends that stop's.
+    """
+
+    account: tuple[str, ...]
+    rekordbox: tuple[str, ...]
+    leader: str
+    at: str
+    finishing: str = ""
+
+    def to_json(self) -> dict[str, Any]:
+        return {
+            "account": list(self.account), "rekordbox": list(self.rekordbox),
+            "leader": self.leader, "at": self.at,
+            **({"finishing": self.finishing} if self.finishing else {}),
+        }
+
+
+@dataclass(frozen=True, slots=True)
 class Pair:
     """One pair and what each side held when its last sync finished.
 
@@ -146,6 +171,9 @@ class Pair:
     #: Cleared once the snapshot moves.
     left: tuple[str, ...] | None = None
     left_at: str = ""
+    #: R-3038. The order a sync with a side skipped left on each, which a later change
+    #: of order is one from. Cleared once the snapshot moves.
+    order_left: OrderLeft | None = None
     #: R-3040. Tracks a stopped write asked the account for that may be there though the
     #: list this snapshot was taken from shows none, by remote identifier, each as that
     #: write kept it (``sync/pair_stopped.asked_row``). Replaced by each snapshot.
@@ -185,6 +213,8 @@ class Pair:
             record["kept_off"] = list(self.kept_off)
         if self.left is not None:
             record["left"] = {"tracks": list(self.left), "at": self.left_at}
+        if self.order_left is not None:
+            record["order_left"] = self.order_left.to_json()
         if self.asked:
             record["asked"] = {track: dict(said) for track, said in sorted(self.asked.items())}
         return record
@@ -401,6 +431,16 @@ class PairStore:
             isinstance(left, Mapping) and _ids(left.get("tracks")) and _moment(left.get("at"))
         ):
             raise refused("says what a write left as something that is not tracks")
+        ordered = value.get("order_left")
+        if ordered is not None and not (
+            isinstance(ordered, Mapping)
+            and _ids(ordered.get("account"))
+            and _ids(ordered.get("rekordbox"))
+            and ordered.get("leader") in (ACCOUNT_SIDE, REKORDBOX_SIDE)
+            and _moment(ordered.get("at"))
+            and isinstance(ordered.get("finishing", ""), str)
+        ):
+            raise refused("says the order a write left as something that is not one")
         asked = value.get("asked") or {}
         if not isinstance(asked, Mapping) or not all(
             isinstance(track, str) and track and _id_map(said) for track, said in asked.items()
@@ -426,6 +466,10 @@ class PairStore:
             kept_off=tuple(kept_off),
             left=None if left is None else tuple(left["tracks"]),
             left_at="" if left is None else left["at"],
+            order_left=None if ordered is None else OrderLeft(
+                tuple(ordered["account"]), tuple(ordered["rekordbox"]), ordered["leader"],
+                ordered["at"], ordered.get("finishing", ""),
+            ),
             asked=MappingProxyType({track: dict(said) for track, said in asked.items()}),
         )
 
@@ -581,6 +625,7 @@ class PairStore:
                 ),
                 left=None if moved else held.left,
                 left_at="" if moved else held.left_at,
+                order_left=None if moved else held.order_left,
                 asked=MappingProxyType(dict(asked or {})) if moved else held.asked,
             )
             pairs[str(account_id)] = pair
@@ -613,6 +658,10 @@ class PairStore:
     def leave(self, account_id: str, tracks: Sequence[str], *, at: str) -> Pair | None:
         """Keep what a write that recorded no snapshot left on the account, as :meth:`see` (R-2941)."""
         return self._replace(account_id, left=tuple(str(one) for one in tracks), left_at=str(at))
+
+    def leave_order(self, account_id: str, order: OrderLeft | None) -> Pair | None:
+        """Keep the order a write that recorded no snapshot left on each side, or None, as :meth:`see` (R-3038)."""
+        return self._replace(account_id, order_left=order)
 
     def date(self, account_id: str, dates: Mapping[str, str]) -> Pair | None:
         """Keep the account's added dates beside the snapshot held, which stays as it was (R-3035).

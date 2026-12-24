@@ -22,6 +22,7 @@ from cratekit.sync.pair_model import (
     STEP_ACCOUNT,
     STEP_ASKED,
     STEP_ASKED_ROWS,
+    STEP_DATES,
     STEP_DONE,
     STEP_MADE,
     STEP_MAKING,
@@ -160,6 +161,83 @@ def _record(
     if whole:
         _let_go_passed(one.target.account_id, recorded.synced)
     return whole
+
+
+
+def _stands_among(track: str, now: Sequence[str], was: Sequence[str]) -> bool:
+    """Whether ``track`` stands after the same tracks in both, of those both hold; one new to ``now`` does."""
+    if track not in now or track not in was:
+        return track in now
+    both = set(now) & set(was)
+    return both.intersection(now[: now.index(track)]) == both.intersection(was[: was.index(track)])
+
+
+
+def order_left(
+    one: PairPlan,
+    held: Any,
+    *,
+    rekordbox_after: Sequence[playlist_pair.Row] | None = None,
+    account_after: Sequence[str] | None = None,
+) -> Any:
+    """The ``pairs.OrderLeft`` a write of ``one`` leaves, a side passed None standing as the plan read it (R-3038).
+
+    None where a track the plan could not read MAY HAVE MOVED: kept where it stands, a
+    move nobody took would never lead. The snapshot judges the pair then, as if no side
+    had been skipped.
+    """
+    from cratekit.modules.outbound import pairs
+
+    was = held.order_left.account if held.order_left is not None else held.account or ()
+    now = tuple(account_after if account_after is not None else one.account_listed)
+    if not all(
+        named.remote_id in now and _stands_among(named.remote_id, one.account_listed, was)
+        for named in one.unread
+    ):
+        return None
+    if one.withheld:
+        # Which are not listed is not known, nor where they stand if another moved.
+        if pair_merge.order_changed(one.account_listed, was):
+            return None
+        now = pair_merge.placed(now, was)
+    return pairs.OrderLeft(
+        account=now,
+        rekordbox=(
+            tuple(row.content_id for row in rekordbox_after)
+            if rekordbox_after is not None
+            else tuple(content_id for content_id, _row in one.rekordbox_before)
+        ),
+        leader=one.merged.leader,
+        at=timestamp(),
+        finishing=one.finishing if one.finishing_order else "",
+    )
+
+
+
+def _keep_order(
+    cfg: config.Config,
+    one: PairPlan,
+    *,
+    rekordbox_after: Sequence[playlist_pair.Row] | None,
+    account_after: Sequence[str] | None = None,
+    skipped: bool = False,
+) -> None:
+    """Keep the order this write leaves on each side, for the next plan to tell a person's by (R-3038).
+
+    ONLY FOR A SYNC THAT SKIPPED A SIDE, or where one did since the snapshot: what it
+    kept would otherwise be from before this write, and an order this one put in
+    rekordbox would read as a person's.
+    """
+    from cratekit.modules.outbound import pairs
+
+    store = pairs.PairStore(cfg)
+    held = store.get(one.target.account_id)
+    if held is None or not (skipped or held.order_left is not None):
+        return
+    store.leave_order(
+        one.target.account_id,
+        order_left(one, held, rekordbox_after=rekordbox_after, account_after=account_after),
+    )
 
 
 
@@ -593,6 +671,7 @@ def apply_pair(
     if account:
         from cratekit.modules.outbound import account as outbound_account
 
+        _keep_order(cfg, one, rekordbox_after=rekordbox_after)
         # BEFORE THE FIRST ACCOUNT CALL (U210), so a continue reads the playlist
         # as part written, and WHEN (U225), so a later plan knows the latest write.
         steps.mark(STEP_ACCOUNT, timestamp())
@@ -634,6 +713,14 @@ def apply_pair(
     if account_after is not None and not done.snapshot and (done.account_added or done.account_removed):
         # R-2941. NOR DOES A SIDE SKIPPED AT ITS GATE move the snapshot over this write.
         pairs.PairStore(cfg).leave(one.target.account_id, account_after, at=timestamp())
+    if not done.snapshot:
+        _keep_order(
+            cfg,
+            one,
+            rekordbox_after=rekordbox_after,
+            account_after=account_after,
+            skipped=not (rekordbox_after is not None and account_after is not None),
+        )
     if one.own_adds_awaited:
         # R-3035. ITS RUN IS NOT DONE EITHER: a continue's own record is what says what it asked for.
         done.pending, done.awaited, done.name = True, one.own_adds_awaited, one.name
@@ -712,8 +799,10 @@ def _rewrite_asked(
     playlist_id: str,
     now: Callable[[Mapping[str, Any]], Mapping[str, Any]],
     cfg: config.Config | None = None,
+    *,
+    step: str = STEP_ASKED_ROWS,
 ) -> None:
-    """Say anew what each unfinished write on this pair asked for, all else it kept left as it is (R-3026).
+    """Say anew what each unfinished write on this pair asked for, or kept as ``step``, all else left as it is (R-3026).
 
     AND WHAT THE PAIR KEEPS BESIDE ITS SNAPSHOT of a write before it (R-3040), which ``cfg`` finds.
     """
@@ -727,7 +816,7 @@ def _rewrite_asked(
             store.ask(playlist_id, beside)
     for record in held_plan.carried()[0]:
         for key, steps in record.done.items():
-            asked = steps.get(STEP_ASKED_ROWS) if isinstance(steps, Mapping) else None
+            asked = steps.get(step) if isinstance(steps, Mapping) else None
             if not isinstance(asked, Mapping) or pair_stopped.account_of(
                 key, steps, new=NEW, made=STEP_MADE
             ) != playlist_id:
@@ -735,7 +824,7 @@ def _rewrite_asked(
             said = dict(now(asked))
             if said == asked:
                 continue
-            left = held_plan.Steps(record.run_id, record.digest, {key: {**steps, STEP_ASKED_ROWS: said}})
+            left = held_plan.Steps(record.run_id, record.digest, {key: {**steps, step: said}})
             try:
                 held_plan.carry(left, key)
             except OSError as exc:
@@ -757,6 +846,21 @@ def _forget_asked(playlist_id: str, rows: Sequence[str], cfg: config.Config | No
                 track: said for track, said in asked.items() if pair_stopped.row_of(said) not in going
             },
             cfg,
+        )
+
+
+def _forget_dates(playlist_id: str, tracks: Sequence[str]) -> None:
+    """Forget what the account dated each of these as an earlier write stopped, this one about to ask for them (R-3037).
+
+    BEFORE THE REQUEST, which may land and say nothing: its date is later than the one kept,
+    and a later plan would read this write's own add as a person's.
+    """
+    asked = set(tracks)
+    if asked:
+        _rewrite_asked(
+            playlist_id,
+            lambda kept: {track: said for track, said in kept.items() if track not in asked},
+            step=STEP_DATES,
         )
 
 
@@ -925,6 +1029,9 @@ def _write_account(
     def begin_order(left: Sequence[str] | None, *, add_failed: bool = False) -> None:
         """Record what this order is doing, in the run's steps and past the run."""
         start = pair_merge.appended(one.account_before or one.account_now, removed, added)
+        # R-3037. What the account dated each track this plan read there, so one put back
+        # since is told by a later date from the same clock.
+        steps.mark(STEP_DATES, {track: one.account_dates.get(track, "") for track in one.account_now})
         steps.mark(
             STEP_ORDERING,
             pair_stopped.ordering_step(
@@ -965,6 +1072,7 @@ def _write_account(
         if kept:
             steps.mark_asked(kept, step=STEP_ASKED_ROWS)
 
+    _forget_dates(playlist_id, one.account_adds)
     asked = False
     stopped: Exception | None = None
     if held is not None and held.isdisjoint(one.account_removes):
@@ -1258,6 +1366,13 @@ def _settle(cfg: config.Config, done: Sequence[Done]) -> None:
             if not one.snapshot:
                 # R-2941. A side skipped at its gate, as :func:`apply_pair` keeps it.
                 pairs.PairStore(cfg).leave(settle.one.target.account_id, reading, at=timestamp())
+                _keep_order(
+                    cfg,
+                    settle.one,
+                    rekordbox_after=settle.rekordbox_after,
+                    account_after=reading,
+                    skipped=settle.rekordbox_after is None,
+                )
             settle.steps.mark(STEP_DONE, one.account_id or settle.one.target.key)
             settle.steps.let_go()
             continue

@@ -1,0 +1,194 @@
+name = "r3037"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_not_read"
+description = "plan_pair: no date a stop read is held to"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''if left is not None and remote_id in left.dates:'''
+new = '''if False:'''
+
+[[rows]]
+id = "R2_stop_time"
+description = "plan_pair: a dated track is held to the stop's own time, not the date it read"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''was = stood.get(key, since)'''
+new = '''was = since'''
+
+[[rows]]
+id = "R3_undated_then"
+description = "plan_pair: a track Tidal dated nowhere at the stop is never read as put back"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''was = stood.get(key, since)'''
+new = '''was = stood.get(key)'''
+
+[[rows]]
+id = "R4_own_add"
+description = "plan_pair: over one stop its own add is held to the stop's time"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''if left is not None and remote_id in left.dates:'''
+new = '''if left is not None:'''
+
+[[rows]]
+id = "R5_earlier_release"
+description = "plan_pair: a row's earliest release date is kept, not its latest"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''moment > stood[key]'''
+new = '''moment < stood[key]'''
+
+[[rows]]
+id = "R6_since"
+description = "plan_pair: a date later than the one read counts though no later than the stop"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''and now > since
+'''
+new = '''and now is not None
+'''
+
+[[rows]]
+id = "R7_not_written"
+description = "_write_account: the step keeps no date"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''steps.mark(STEP_DATES, {track: one.account_dates.get(track, "") for track in one.account_now})'''
+new = '''pass'''
+
+[[rows]]
+id = "R8_undated_unwritten"
+description = "_write_account: a track read with no date is not kept as read"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''steps.mark(STEP_DATES, {track: one.account_dates.get(track, "") for track in one.account_now})'''
+new = '''steps.mark(STEP_DATES, dict(one.account_dates))'''
+
+[[rows]]
+id = "R9_own_add_written"
+description = "_write_account: the write's own adds are kept as read"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''for track in one.account_now}'''
+new = '''for track in (*one.account_now, *added)}'''
+
+[[rows]]
+id = "R10_later_stop"
+description = "left_on_both: a later stop's dates are not read"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''dates.update((one, said) for one, said in write.dates.items() if track(one) in both)'''
+new = '''pass'''
+
+[[rows]]
+id = "R11_owed"
+description = "left_on_both: a later stop's date is read for a track one side alone held"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''in write.dates.items() if track(one) in both)'''
+new = '''in write.dates.items())'''
+
+[[rows]]
+id = "R12_first"
+description = "left_on_both: the first stop's dates are not read"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''dates = dict(writes[0].dates)'''
+new = '''dates: dict[str, str] = {}'''
+
+[[rows]]
+id = "R13_unread"
+description = "with_dates: a date that does not read is taken as kept"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''if isinstance(one, str) and isinstance(at, str)'''
+new = ''' '''
+
+[[rows]]
+id = "R14_not_a_mapping"
+description = "with_dates: a value that is no mapping is read"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''if isinstance(said, Mapping) and account_of('''
+new = '''if said is not None and account_of('''
+
+[[rows]]
+id = "R15_not_read_back"
+description = "stopped_write: the dates carried are not read"
+file = "src/cratekit/sync/pair_read.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''return pair_stopped.with_dates(write, self.carried, new=NEW, made=STEP_MADE, dates=STEP_DATES)'''
+new = '''return write'''
+
+[[rows]]
+id = "R16_agreed"
+description = "plan_pair: a track both sides held at a later stop is dated from the first"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''since = left.agreed.get(key, synced)'''
+new = '''since = synced'''
+
+[[rows]]
+id = "R17_several"
+description = "plan_pair: a second stop's own add is never read as put back"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''was = was or since'''
+new = '''pass'''
+
+[[rows]]
+id = "R18_later_ask"
+description = "_write_account: a later sync's own add leaves the date kept"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''    _forget_dates(playlist_id, one.account_adds)
+'''
+new = ''''''
+
+[[rows]]
+id = "R19_forget_all"
+description = "_forget_dates: every date of the stop is forgotten, not the asked track's alone"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''for track, said in kept.items() if track not in asked}'''
+new = '''for track, said in kept.items() if not asked}'''
+
+[[rows]]
+id = "R20_another_pair"
+description = "with_dates: what a run kept of another pair is read"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped.py", "tests/test_sync_pair_stopped_order.py"]
+old = ''' and account_of(key, steps, new=new, made=made) == write.account_id:'''
+new = ''':'''
+
+[[rows]]
+id = "R21_other_step"
+description = "_rewrite_asked: the asked rows are rewritten whichever step is named"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''{key: {**steps, step: said}}'''
+new = '''{key: {**steps, STEP_ASKED_ROWS: said}}'''

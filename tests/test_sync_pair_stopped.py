@@ -391,7 +391,7 @@ def test_a_snapshot_passes_the_carried_records_of_its_pair_that_began_before_it(
 
 def test_a_stop_from_before_the_pair_was_marked_again_is_not_its_stop():
     """A carried record outlives a pair forgotten and marked again, and is not the new pair's."""
-    reader = SimpleNamespace(stopped=(_read(_begun()), ()))
+    reader = SimpleNamespace(stopped=(_read(_begun()), ()), carried=())
 
     def read(marked: str, synced: str = ""):
         held = SimpleNamespace(marked=marked, synced=synced)
