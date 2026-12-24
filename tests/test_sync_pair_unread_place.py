@@ -564,6 +564,16 @@ def test_a_finish_of_a_stop_that_skipped_rekordbox_takes_tidals_place(four, land
     _ends(four, ends, ends, ends)
 
 
+@pytest.mark.parametrize(
+    "unread, rekordbox, tidal, ends, listed",
+    (("23", "15234", "1234", "15234", "12354"), ("41", "45123", "4132", "45132", "41532")),
+)
+def test_a_row_a_person_put_beside_it_in_rekordbox_stays_beside_it(four, unread, rekordbox, tidal, ends, listed):
+    """An order written on Tidal keeps each unread track behind the one it follows there, ahead of 5."""
+    _stopped(four, unread=unread, rows=rekordbox, tidal=tidal)
+    _ends(four, ends, listed, ends)
+
+
 @pytest.mark.parametrize("move, tidal", ((1, "14352"), (2, "14352"), (3, "43512")))
 def test_it_goes_where_the_stopped_order_was_taking_it_never_where_the_moves_left_it(four, move, tidal):
     """Where every other track stands right already no order is written, so Tidal owes it until it reads."""
@@ -659,10 +669,10 @@ def test_a_stop_that_wrote_rekordbox_is_finished_as_it_was(four, moved, tidal):
 
 def test_a_stop_an_earlier_version_recorded_is_finished_as_it_was(four, monkeypatch):
     step = pair_stopped.ordering_step
-    monkeypatch.setattr(pair_stopped, "ordering_step", lambda **kept: step(**{**kept, "kept_places": None}))
+    monkeypatch.setattr(pair_stopped, "ordering_step", lambda **kept: step(**{**kept, "row_order": None}))
     _stopped(four)
     (kept,) = _kept_orders()
-    assert pair_stopped.KEPT_PLACES not in kept
+    assert pair_stopped.ROW_ORDER not in kept
     exited(sync())
     _stands(four, "43521", "14352")
 
