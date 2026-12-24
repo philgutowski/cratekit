@@ -227,3 +227,36 @@ tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_sto
 old = '''            and ordered.get("leader") in (ACCOUNT_SIDE, REKORDBOX_SIDE)
 '''
 new = ''''''
+
+[[rows]]
+id = "R23_put_back_settled"
+description = "_settled: both sides put back as the snapshot says, the order kept since is never let go"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''    if kept.order_left is not None:
+        # R-3038. BOTH'''
+new = '''    if False:
+        # R-3038. BOTH'''
+
+[[rows]]
+id = "R24_stop_comes_back"
+description = "plan_pair: a stopped order a later sync took over is finished where Tidal stands as it began"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''                not finishing_still
+                or pair_merge'''
+new = '''                False
+                or pair_merge'''
+
+[[rows]]
+id = "R25_unread_place_lost"
+description = "order_left: a track not read at the sync has no place in the order it kept"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''    if one.unread or one.withheld:
+        # A TRACK THE PLAN'''
+new = '''    if False:
+        # A TRACK THE PLAN'''
