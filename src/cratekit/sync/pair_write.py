@@ -150,6 +150,44 @@ def _record(
 
 
 
+def _keep_order(
+    cfg: config.Config,
+    one: PairPlan,
+    *,
+    rekordbox_after: Sequence[playlist_pair.Row] | None,
+    account_after: Sequence[str] | None = None,
+    skipped: bool = False,
+) -> None:
+    """Keep the order this write leaves on each side, for the next plan to tell a person's by (R-3038).
+
+    A side passed None stands as the plan read it. ONLY FOR A SYNC THAT SKIPPED A SIDE, or
+    where one did since the snapshot: what it kept would otherwise be from before this
+    write, and an order this one put in rekordbox would read as a person's.
+    """
+    from cratekit.modules.outbound import pairs
+
+    store = pairs.PairStore(cfg)
+    held = store.get(one.target.account_id)
+    if held is None or not (skipped or held.order_left is not None):
+        return
+    store.leave_order(
+        one.target.account_id,
+        pairs.OrderLeft(
+            account=tuple(
+                account_after if account_after is not None else one.account_before or one.account_now
+            ),
+            rekordbox=(
+                tuple(row.content_id for row in rekordbox_after)
+                if rekordbox_after is not None
+                else tuple(content_id for content_id, _row in one.rekordbox_before)
+            ),
+            leader=one.merged.leader,
+            at=timestamp(),
+        ),
+    )
+
+
+
 def _let_go_passed(account_id: str, synced: str) -> None:
     """Let go of every carried record of this pair its new snapshot passed (R-1372).
 
@@ -580,6 +618,7 @@ def apply_pair(
     if account:
         from cratekit.modules.outbound import account as outbound_account
 
+        _keep_order(cfg, one, rekordbox_after=rekordbox_after)
         # BEFORE THE FIRST ACCOUNT CALL (U210), so a continue reads the playlist
         # as part written, and WHEN (U225), so a later plan knows the latest write.
         steps.mark(STEP_ACCOUNT, timestamp())
@@ -620,6 +659,14 @@ def apply_pair(
     if account_after is not None and not done.snapshot and (done.account_added or done.account_removed):
         # R-2941. NOR DOES A SIDE SKIPPED AT ITS GATE move the snapshot over this write.
         pairs.PairStore(cfg).leave(one.target.account_id, account_after, at=timestamp())
+    if not done.snapshot:
+        _keep_order(
+            cfg,
+            one,
+            rekordbox_after=rekordbox_after,
+            account_after=account_after,
+            skipped=not (rekordbox_after is not None and account_after is not None),
+        )
     steps.mark(STEP_DONE, done.account_id or one.target.key)
     steps.let_go()
     return done
@@ -1210,6 +1257,13 @@ def _settle(cfg: config.Config, done: Sequence[Done]) -> None:
             if not one.snapshot:
                 # R-2941. A side skipped at its gate, as :func:`apply_pair` keeps it.
                 pairs.PairStore(cfg).leave(settle.one.target.account_id, reading, at=timestamp())
+                _keep_order(
+                    cfg,
+                    settle.one,
+                    rekordbox_after=settle.rekordbox_after,
+                    account_after=reading,
+                    skipped=settle.rekordbox_after is None,
+                )
             settle.steps.mark(STEP_DONE, one.account_id or settle.one.target.key)
             settle.steps.let_go()
             continue

@@ -546,6 +546,17 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         dates=dates,
         alias=alias,
     )
+    order_left: pair_merge.Stopped | None = None
+    if stopped is None and base is not None and order_kept:
+        # R-3038. NOTHING IS LEFT TO FINISH, so who changed the order since is told from
+        # what the last write left, where one since the snapshot skipped a side.
+        since = _order_left(held, stopped_write)
+        if since is not None:
+            order_left = pair_merge.Stopped(
+                account=tuple(alias(one) for one in since.account),
+                rekordbox=tuple(as_key(content_id) for content_id in since.rekordbox),
+                leader=since.leader,
+            )
     merged = pair_merge.merge(
         base,
         pair_merge.Side(
@@ -557,7 +568,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             added_at=rekordbox_added,
             removed_at=rekordbox_removed,
         ),
-        stopped=stopped,
+        stopped=stopped if stopped is not None else order_left,
         order_kept=order_kept,
         taken_off=taken_off,
     )
@@ -902,6 +913,34 @@ def _own_adds_taken_off(
         if moments and all(moment is not None and moment <= one.at for moment in moments):
             gone.add(key)
     return frozenset(gone)
+
+
+def _order_left(held: Any, write: pair_stopped.StoppedWrite | None) -> Any:
+    """The ``pairs.OrderLeft`` of the last sync or stop on this pair, or None where the snapshot says it (R-3038).
+
+    Read with no stopped order left to finish. The order a sync that skipped a side kept
+    on the pair, or that of a stop since. ONE STOP ALONE IS JUDGED AS IT WAS, and so are
+    stops that each wrote rekordbox: only one that skipped it, over one that did not,
+    leaves a side in an order neither the snapshot nor the stop that stands says.
+    """
+    from cratekit.favorites import placeholders
+    from cratekit.modules.outbound import pairs
+
+    kept = held.order_left
+    if write is None:
+        return kept
+    last = write.bases[-1] if write.bases else write
+    if kept is None and all(one.written for one in write.bases):
+        return None
+    at = placeholders.parse_hearted(kept.at) if kept is not None else None
+    if at is not None and at >= last.at:
+        return kept
+    return pairs.OrderLeft(
+        account=last.start,
+        rekordbox=tuple(content_id for content_id, _row in last.rekordbox),
+        leader=last.leader,
+        at=last.at.isoformat(),
+    )
 
 
 def _kept_after(held: Any, write: pair_stopped.StoppedWrite) -> Any:
