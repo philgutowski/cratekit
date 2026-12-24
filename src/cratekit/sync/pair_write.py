@@ -231,7 +231,7 @@ def order_left(
 
     R-3061. WHEN THE ORDER WAS FINISHED STAYS WHAT IT WAS while each sync since only read the
     account in it, or a pair synced daily with a side skipped would never be past it. ONE
-    ONLY FOUND FINISHED SAYS NO TIME, since the list that showed it may be the old one.
+    ONLY FOUND FINISHED SAYS NO TIME where the list that showed it may be an old one.
     """
     from cratekit.modules.outbound import pairs
 
@@ -256,8 +256,9 @@ def order_left(
         finished = account_after is not None or not one.account_writes
     stamp = timestamp()
     finished_at = held.order_left.finished_at if finished and _was_finished(held, one.finishing) else ""
-    wrote = finished and account_after is not None and one.account_writes
-    if wrote or (finished_at and pair_stopped.reordered(was, now)):
+    read_back = account_after is not None and one.account_writes
+    shown = one.stop_moves_shown and pair_stopped.shows(now, one.account_listed)
+    if finished and (read_back or shown) or (finished_at and pair_stopped.reordered(was, now)):
         finished_at = stamp
     return pairs.OrderLeft(
         account=now,

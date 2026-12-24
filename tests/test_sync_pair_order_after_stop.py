@@ -900,6 +900,32 @@ def test_an_order_only_found_finished_says_no_time(four):
     _settled_as(four, *"1234")
 
 
+@pytest.mark.parametrize("skipped", SIDES)
+def test_an_order_every_move_had_landed_in_says_when_it_was_found_there(four, skipped):
+    """Tidal had never stood in 4, 3, 2, 1, so no older list shows it. The order a skipped sync took before leads."""
+    _on_tidal(four, "2143")
+    _skipping("rekordbox")
+    four.puts(*"4321")
+    four.stopped_by(lands=True, move=2)
+    assert _tidal(four) == "4321"
+    four.right()
+    _hours_on(four, 1)
+    _skipping(skipped)
+    found = four.pair().order_left.finished_at
+    _hours_on(four, 3)
+    _skipping(skipped)
+    assert four.pair().order_left.finished_at == found != ""
+    _hours_on(four, 6.9)
+    _on_tidal(four, "1234")
+    for _ in range(3):
+        four.right()
+        exited(gated(account="skip"))
+        assert four.held == list("4321")
+    _hours_on(four, 7.1)
+    _twice(four)
+    _settled_as(four, *"1234")
+
+
 @pytest.mark.parametrize("move", (1, 2))
 @pytest.mark.parametrize("second", ("apply", "skip"))
 def test_where_a_later_stops_moves_left_tidal_never_leads_though_an_old_list_showed_the_order_finished(four, second, move):

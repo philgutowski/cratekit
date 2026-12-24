@@ -145,9 +145,10 @@ class OrderLeft:
 
     ``finished`` (R-3041) is whether that write, or one before it, finished that run's order
     and read the account back in it. False in a store from before it was kept.
-    ``finished_at`` (R-3061) is when a write last moved the account there and read it back, or
-    when a sync since took a person's order: a list served late may be from before that.
-    Empty where no write is known to have, a store from before it was kept among them.
+    ``finished_at`` (R-3061) is when a write last moved the account there and read it back, a
+    list that no older one could be showed it there, or a sync since took a person's order: a
+    list served late may be from before that. Empty where none did, a store from before it
+    was kept among them.
     """
 
     account: tuple[str, ...]

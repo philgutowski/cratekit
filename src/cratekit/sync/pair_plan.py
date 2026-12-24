@@ -855,6 +855,10 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         stop_moved_nothing=moved_nothing,
         stop_passed=stop_passed,
         stop_finished=stop_finished,
+        stop_moves_shown=(
+            judging and stopped_write is not None
+            and _moves_shown(held, stopped_write, tuple(listed_order or account_now))
+        ),
         stop_unread_moved=unread_moved,
         stop_unread_others=bool(moved_unread) and bool(set(unread) - moved_unread),
         stop_unread_unsent=unread_unsent,
@@ -1084,12 +1088,11 @@ def _since_finished(
 
     if pair_stopped.shows(kept.account, reading):
         return True
-    snapshot = tuple(held.account or ())
-    ways = [(snapshot, snapshot), *held.order_ways, *((one.start, _toward(one)) for one in write.stops)]
     # A LIST HOLDING A TRACK THAT CAME LATER is from after an order without it.
     here = set(reading) & set(kept.account)
     known = any(
-        here <= {*start, *end} and pair_stopped.reached(start, end, reading) for start, end in ways
+        here <= {*start, *end} and pair_stopped.reached(start, end, reading)
+        for start, end in _ways_known(held, write.stops)
     )
     old_until = _old_until(write, kept)
     if known and (old_until is None or pair_model._now() < old_until):
@@ -1103,6 +1106,31 @@ def _since_finished(
     elif pair_model._now() - seen_at >= AGREE_AFTER:
         return True
     raise _order_moved(target, name, write.run_id, "the account's order is read as yours")
+
+
+def _ways_known(held: Any, stops: Iterable[pair_stopped.StoppedWrite]) -> list[tuple[Sequence[str], Sequence[str]]]:
+    """Each way the account's order is known to have gone since the snapshot, those of ``stops`` among them (R-3041)."""
+    snapshot = tuple(held.account or ())
+    return [(snapshot, snapshot), *held.order_ways, *((one.start, _toward(one)) for one in stops)]
+
+
+def _moves_shown(held: Any, write: pair_stopped.StoppedWrite, reading: Sequence[str]) -> bool:
+    """Whether ``reading`` can only be from after the last move any stop sent (R-3061).
+
+    It holds every track in the order those moves end in, and in none the account is known
+    to have stood in before, which an old list could show with those moves half done.
+    """
+    sent = [one for one in write.stops if one.moving_at is not None]
+    if not sent:
+        return False
+    last = max(sent, key=lambda one: one.moving_at)
+    others = [one for one in write.stops if one is not last]
+    moves = len(pair_stopped.front_moves(last.start, last.end))
+    return (
+        set(last.end) <= set(reading)
+        and pair_stopped.positions(last.start, last.end, reading) == (moves,)
+        and not any(pair_stopped.reached(start, end, reading) for start, end in _ways_known(held, others))
+    )
 
 
 def _old_until(write: pair_stopped.StoppedWrite, kept: Any) -> datetime | None:
