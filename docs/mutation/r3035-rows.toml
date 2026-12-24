@@ -148,8 +148,10 @@ surface = "user"
 tests = ["tests/test_sync_pair_own_add_taken_off.py"]
 old = '''
             and pair_held.lately(one.at)
+            and (newest is None or newest <= one.at)
 '''
 new = '''
+            and (newest is None or newest <= one.at)
 '''
 
 [[rows]]
@@ -176,4 +178,162 @@ old = '''
 '''
 new = '''
     pending = [one for one in done if one.pending and not one.unconfirmed]
+'''
+
+[[rows]]
+id = "R14_later_date_tells_nothing"
+description = "_own_adds_awaited: a list showing a track dated after that write still holds the pair"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+            and (newest is None or newest <= one.at)
+'''
+new = '''
+'''
+
+[[rows]]
+id = "R15_same_moment_settles"
+description = "_own_adds_awaited: a track dated the same moment as that write settles the pair"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+newest <= one.at)
+'''
+new = '''
+newest < one.at)
+'''
+
+[[rows]]
+id = "R16_an_earlier_adds_names"
+description = "_told_by_its_add: what an earlier add's answers named is read as this sync's"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+.named.intersection(one.account_adds)
+'''
+new = '''
+.named
+'''
+
+[[rows]]
+id = "R17_short_or_stale_list_settles"
+description = "_told_by_its_add: a list said to be stale or short of its count settles the pair"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+        if listing.stale or listing.short:
+'''
+new = '''
+        if False:
+'''
+
+[[rows]]
+id = "R18_shown_there_settles"
+description = "_told_by_its_add: a list showing the track itself settles the pair"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+    if named.isdisjoint(shown) or not set(one.own_adds_awaited).isdisjoint(shown):
+'''
+new = '''
+    if named.isdisjoint(shown):
+'''
+
+[[rows]]
+id = "R19_old_list_settles"
+description = "_told_by_its_add: a list that lacks what this sync added settles the pair"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+    if named.isdisjoint(shown) or not set(one.own_adds_awaited).isdisjoint(shown):
+'''
+new = '''
+    if not set(one.own_adds_awaited).isdisjoint(shown):
+'''
+
+[[rows]]
+id = "R20_unread_list_stops_the_run"
+description = "_told_by_its_add: a read that fails after the write stops the whole run"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+        except (CratekitError, jobs.Parked):
+            return one
+        # ONE SHORT'''
+new = '''
+        except (CratekitError, jobs.Parked):
+            raise
+        # ONE SHORT'''
+
+[[rows]]
+id = "R21_settled_order_tells_nothing"
+description = "_settle: the order read back showing what this sync added still holds the pair"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+                settle.one = _told_by_its_add(settle.one, remote, reading)
+'''
+new = '''
+                pass
+'''
+
+[[rows]]
+id = "R22_added_here_tells_nothing"
+description = "apply_pair: what this sync added is never looked for after a write with no order"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+            one = _told_by_its_add(one, remote)
+'''
+new = '''
+            pass
+'''
+
+[[rows]]
+id = "R23_said_the_same_list"
+description = "_nothing_to_write: a waiting pair is said to be the same list on both sides"
+file = "src/cratekit/sync/pair_cli.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+    waiting = [one.name or one.target.account_id for one in planned.pairs if one.own_adds_awaited]
+'''
+new = '''
+    waiting: list[str] = []
+'''
+
+[[rows]]
+id = "R24_no_write_not_pending"
+description = "sync_pair: a waiting pair with nothing to write is not in the totals' pending"
+file = "src/cratekit/sync/pair_cli.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+"pending": [one.target.account_id for one in waits],
+'''
+new = '''
+"pending": [],
+'''
+
+[[rows]]
+id = "R25_gate_over_nothing"
+description = "per_pair: a waiting pair with nothing to write asks both gates"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+                        not one.own_adds_awaited
+                        and (one.finishing or one.target.key in unsettled)
+'''
+new = '''
+                        one.finishing or one.target.key in unsettled
 '''

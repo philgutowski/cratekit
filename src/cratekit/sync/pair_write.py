@@ -649,7 +649,9 @@ def _told_by_its_add(one: PairPlan, remote: Any, shown: Collection[str] | None =
     """
     from dataclasses import replace
 
-    named = remote.answered(one.target.account_id).named
+    # THIS SYNC'S OWN ALONE: an adapter kept since holds what an earlier add's answers named,
+    # and the one that failed may have named a track before it.
+    named = remote.answered(one.target.account_id).named.intersection(one.account_adds)
     if not named:
         return one
     if shown is None:

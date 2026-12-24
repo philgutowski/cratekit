@@ -260,6 +260,24 @@ def test_a_list_that_does_not_say_so_settles_nothing_beside_what_this_sync_added
     _settled_as(pair, "1", "2", "4")
 
 
+def test_what_the_failed_add_itself_named_settles_nothing(pair, monkeypatch):
+    """One adapter kept across both syncs: 4 is from a request before 3's, so a list showing it may be too."""
+    monkeypatch.setattr(tidal_account, "ADD_CHUNK", 1)
+    pair.puts("1", "2", "4", "3", add=("4", "3"))
+    pair.provider.members.insert(0, "t5")
+    pair.stopped_by(lands=True, rekordbox="skip", add=2)
+    assert pair.provider.members == ["t5", "t1", "t2", "t4", "t3"]
+    _dated(pair, "3")
+    pair.takes_off("rekordbox", "3")
+    pair.provider.fault, pair.provider.old = None, ["t5", "t1", "t2", "t4"]
+    pair.provider.before, pair.provider.counted_before = 4, True
+    _waiting(pair, exited(sync()), "3", wrote=True)
+    assert "5" in pair.held, "nothing was written, so nothing asked what settles it"
+    pair.right()
+    exited(sync())
+    _settled_as(pair, "5", "1", "2", "4")
+
+
 @pytest.mark.parametrize("dated", ("later", "same-moment", "never"))
 def test_a_list_showing_a_track_a_person_added_since_settles_it_at_once(pair, dated):
     _asked_for_3(pair, lands=False)
