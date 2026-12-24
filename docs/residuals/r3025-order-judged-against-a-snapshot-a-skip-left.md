@@ -10,6 +10,7 @@ to the account. So the account's order, which that sync sent, reads as a person'
 made in rekordbox since. The other way about, a stop that skipped rekordbox stands over an earlier
 one that wrote it, so an order made on Tidal that leaves the snapshot's own tracks in their order
 reads as no change, and the order the first stop wrote to rekordbox leads.
+Not R-1414 or R-1415, which are pairs whose account order is never written.
 
 **Measured cost.** Driven on fakes through `sync pair`, the same before R-3025. With no failure at
 all: rekordbox put to 1, 3, 2 and synced with rekordbox skipped at its gate, then to 3, 2, 1: the next sync

@@ -2787,6 +2787,8 @@ listing's own check (`pair_held.Left`, which R-3021 names for another cause), wh
 that same write. An issue: a removal
 a person made is undone and the pair said synced.
 
+**Closed 2026-12-24, #1841.** With the write that stands go the latest stopped write that wrote rekordbox and every stop since, each moving a track in what both sides held only where it is known to have added it to both or taken it off both; the moves are read as before (`pair_stopped.left_on_both`, `docs/restart/r3025.md`). `tests/test_sync_pair_hidden_stop.py` drives it.
+
 ---
 
 ## R-3026. A track whose own add to a sync pair landed and raised, taken off in rekordbox before the next sync, comes back on both sides
