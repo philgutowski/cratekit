@@ -3440,8 +3440,10 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   other track Tidal lists carries that ISRC. Not where Tidal
   served the playlist short, where the sync finishes a stopped order, where, of
   several releases of the row, the one Tidal listed first has gone since the last
-  sync, where a track Tidal had withdrawn is back at the end of the playlist and
-  nothing else moved there, or for a pair whose Tidal order `sync pair` never writes:
+  sync, where a new release of a track Tidal had withdrawn is at the end of the
+  playlist and nothing else moved there, where no past sync linked the row and one
+  the last sync held is gone from the rekordbox playlist, or for a pair whose Tidal
+  order `sync pair` never writes:
   there the row stays behind the one before it in rekordbox. Where rekordbox's
   order leads, rekordbox keeps its own place for it and Tidal takes that once it
   reads, unless a sync before then finds only such tracks moved on Tidal and
