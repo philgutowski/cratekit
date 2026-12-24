@@ -759,6 +759,10 @@ def test_a_later_requests_failure_forgets_no_track_an_earlier_command_left_in_do
     _pending(dropped, exited(sync()), "3")
     dropped.right()
     exited(sync())
+    assert dropped.held == ["1", "3", "2"] and dropped.provider.members == ["t1", "t3", "t2"]
+    # R-3035. 4's own add may have landed too, so the pair waits its six hours without it.
+    _in(dropped, 6.1)
+    exited(sync())
     _settled_as(dropped, "1", "3", "2")
 
 

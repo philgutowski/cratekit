@@ -275,7 +275,9 @@ def test_moves_an_earlier_command_sent_are_not_recorded_over_an_add_not_known(wo
     rekordbox = world.in_gig_ready("Opener", "1", "2")
     exited(sync())
     account_id = world.titled("GIG READY Opener")
-    one = SimpleNamespace(name="Opener", target=SimpleNamespace(account_id=account_id, key=account_id))
+    one = SimpleNamespace(
+        name="Opener", target=SimpleNamespace(account_id=account_id, key=account_id), own_adds_awaited=()
+    )
     account = SimpleNamespace(
         read_backs=lambda: (), settled_order=lambda playlist_id, wait: ("t2", "t1")
     )
