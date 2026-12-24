@@ -10,7 +10,6 @@ from cratekit.core.cause import CratekitError
 from cratekit.modules.outbound import pairs, tidal_account
 from cratekit.sync import pair_cli, pair_model
 from tests._sync_builders import exited, failed
-from tests.test_outbound_failed_add_read_back import lost
 from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_rebuild import _release_process_locks as _release_process_locks  # noqa: PLC0414
 from tests.test_rebuild import cfg as cfg  # noqa: PLC0414
