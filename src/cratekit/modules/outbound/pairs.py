@@ -649,6 +649,17 @@ class PairStore:
         """Keep the order a write that recorded no snapshot left on each side, or None, as :meth:`see` (R-3038)."""
         return self._replace(account_id, order_left=order)
 
+    def date(self, account_id: str, dates: Mapping[str, str]) -> Pair | None:
+        """Keep the account's added dates beside the snapshot held, which stays as it was (R-3035).
+
+        For a pair whose snapshot already says what both sides hold: a track put on the
+        account by the write that took it was not yet dated then, and one a person puts
+        there again is known only by a later date than the one held.
+        """
+        return self._replace(
+            account_id, account_added=MappingProxyType({str(k): str(v) for k, v in dates.items() if k and v})
+        )
+
     def unmark(self, account_id: str, rekordbox_id: str) -> Pair | None:
         """Forget one pair, and answer what it was, or None when it is not this pair.
 

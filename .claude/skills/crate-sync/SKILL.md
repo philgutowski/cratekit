@@ -311,7 +311,11 @@ and gate.
 With no argument it plans every marked pair (and pairs the plain playlists
 discovery finds). A sync with nothing to write, no marked pair or every pair
 already the same list as its last sync recorded, ends `no_op` and asks no
-gate; say so in the report.
+gate; say so in the report. So does one whose only other pairs are pending, a
+track taken off in rekordbox after a write that may have put it on the account
+(R-3035): name each as pending, never as the same list. A pass once the
+account lists the track settles it, or, where that add did not land, the first
+pass six hours after that write.
 Otherwise it stops at `sync.pair.rekordbox`, whose screen is the whole plan:
 `cause.detail.shown` carries `pairs to sync` (each twin and account
 playlist with its adds, removes, queues and holds), `left out` (a pair the

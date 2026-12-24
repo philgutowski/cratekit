@@ -100,7 +100,7 @@ public struct SyncPairs: Equatable, Sendable {
     public static let waitingState = "waiting"
     /// `sync_land.PAIRS_ANSWERED`: an earlier pair run waits answered in part.
     public static let answeredState = "answered-in-part"
-    /// `sync_land.PAIRS_SAME`: every pair is already the same list.
+    /// `sync_land.PAIRS_SAME`: every pair is already the same list or waits with nothing to write.
     public static let sameState = "same"
     /// `sync_land.PAIRS_UNPLANNED`: the pairs were not planned, `message` says why.
     public static let unplannedState = "not-planned"

@@ -63,8 +63,8 @@ TAKEN_KEY = "pair_downloads_taken"
 #: a landing's.
 ENDED_AT = "ended_at"
 #: ``summary["pairs"]["state"]``: a pair gate waits under ``run``; an earlier
-#: pair run waits answered in part; every pair is already the same list (or
-#: none is paired); the pairs were not planned, ``reason`` and ``message`` say why.
+#: pair run waits answered in part; every pair is already the same list or waits
+#: with nothing to write (R-3035), or none is paired; the pairs were not planned, ``reason`` and ``message`` say why.
 PAIRS_WAITING = "waiting"
 PAIRS_ANSWERED = "answered-in-part"
 PAIRS_SAME = "same"

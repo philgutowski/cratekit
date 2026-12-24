@@ -466,6 +466,16 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             account=base_account, rekordbox=base_rekordbox, synced=synced, order=in_order
         )
 
+    asked_rows = reader.asked_rows(target.account_id, held)
+    taken_off = _own_adds_taken_off(
+        asked_rows,
+        rows=frozenset(rows),
+        holding=frozenset(rekordbox_keys),
+        listed=account_now,
+        dates=dates,
+        alias=alias,
+    )
+
     # U231, R-1416. Read once, before the merge, so the merge and the account
     # write agree; a first sync whose order is not kept is led by rekordbox.
     order_kept = _keeps_order(cfg, rekordbox, home)
@@ -502,6 +512,17 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         # R-3020. The order a later stop owed while finishing this write, where one did.
         # ITS ORDER ALONE: the moves, the readings and the fold are this write's.
         ordered = stopped_write.ordered(reading)
+        if stopped_write.sent_nothing:
+            # R-3035. IT PLACED ITS OWN ADDS ALONE. One whose row is gone since, listed and kept,
+            # may be a person's, so it stays where it stands.
+            theirs = {
+                one.track
+                for one in asked_rows
+                if one.row not in rows
+                and alias(one.track) not in rekordbox_keys
+                and alias(one.track) not in taken_off
+            }
+            ordered = replace(ordered, target=tuple(one for one in ordered.target if one not in theirs))
         off_path = not pair_stopped.reached(
             stopped_write.start, _toward(stopped_write), reading
         )
@@ -571,14 +592,6 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             stopped = replace(
                 stopped, rekordbox=as_left(order_left).rekordbox, leader=order_left.leader
             )
-    taken_off = _own_adds_taken_off(
-        reader.asked_rows(target.account_id, held),
-        rows=frozenset(rows),
-        holding=frozenset(rekordbox_keys),
-        listed=account_now,
-        dates=dates,
-        alias=alias,
-    )
     judged = stopped
     if judged is None and judging:
         # R-3038. NOTHING IS LEFT TO FINISH, so who changed the order since is told from
@@ -735,7 +748,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
 
     for remote_id in acquire:
         reader.asked.setdefault(remote_id, (target.key, name))
-    return PairPlan(
+    plan = PairPlan(
         target=target,
         name=name,
         rekordbox_name=rekordbox.name,
@@ -795,6 +808,30 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         relinked=relinked,
         withdrawn=withdrawn,
         own_adds_off=tuple(one for one in account_removes if alias(one) in taken_off),
+    )
+    if base is None or not _stands_as_synced(
+        plan,
+        held,
+        listed=tuple(listed_order or account_now),
+        base=base,
+        account_keys=[alias(one) for one in account_now],
+        rekordbox_keys=rekordbox_keys,
+        own=frozenset(alias(one.track) for one in asked_rows),
+        readded=bool(readded or account_readded),
+        stopped=stopped,
+        stopped_write=stopped_write,
+    ):
+        # A FIRST SYNC ONLY ADDS, so waiting would settle nothing for it either.
+        return plan
+    return replace(
+        plan,
+        own_adds_awaited=_own_adds_awaited(
+            asked_rows,
+            rows=frozenset(rows),
+            holding=frozenset(rekordbox_keys),
+            listed=frozenset(listed_order or account_now),
+            alias=alias,
+        ),
     )
 
 
@@ -979,6 +1016,85 @@ def _order_stopped(held: Any, write: pair_stopped.StoppedWrite | None) -> Any:
 
 def _last_stop(write: pair_stopped.StoppedWrite) -> pair_stopped.StoppedWrite:
     return write.bases[-1] if write.bases else write
+
+
+def _own_adds_awaited(
+    asked: Sequence[pair_stopped.Asked],
+    *,
+    rows: frozenset[str],
+    holding: frozenset[str],
+    listed: frozenset[str],
+    alias: Callable[[str], str],
+) -> tuple[str, ...]:
+    """The tracks a write put on the account itself, taken off in rekordbox since, that may be there unlisted (R-3035).
+
+    BOTH SIDES THEN READ ALIKE WITHOUT ONE, and a snapshot of that ends what the write said,
+    so the next list to show it would read it as a person's addition. ONLY UNDER SIX HOURS
+    after that write, or an add that did not land would hold the pair for good, and never
+    one a write since is known to have taken off.
+    """
+    off = pair_stopped.known_off(asked)
+    return tuple(
+        dict.fromkeys(
+            one.track
+            for one in asked
+            if one.row not in rows
+            and alias(one.track) not in holding
+            and one.track not in listed
+            and one.track not in off
+            and pair_held.lately(one.at)
+        )
+    )
+
+
+def _stands_as_synced(
+    plan: PairPlan,
+    held: Any,
+    *,
+    listed: tuple[str, ...],
+    base: pair_merge.Base,
+    account_keys: Sequence[str],
+    rekordbox_keys: Sequence[str],
+    own: frozenset[str],
+    readded: bool,
+    stopped: pair_merge.Stopped | None,
+    stopped_write: pair_stopped.StoppedWrite | None,
+) -> bool:
+    """Whether recording this pair now would only say again what its last snapshot holds (R-3035).
+
+    ONLY THEN MAY IT WAIT WITH NOTHING RECORDED. A pair left waiting beside any change since,
+    this sync's, the stopped write's or a person's, keeps a base from before that change, so
+    undoing it before the next snapshot reads as an addition on the other side, and an order
+    sent reads as one still owed. ``own`` is the keys of what the stopped write asked for,
+    which a base folded with what it left may hold.
+    """
+    from cratekit.favorites import placeholders
+
+    if plan.withheld or plan.account_writes or plan.rekordbox_writes or readded:
+        return False
+    if held.left is not None or held.account is None or held.rekordbox is None:
+        return False
+    # WHICH ONES THE SERVICE WITHDREW TOO, or a track moved between the two sets reads as the same.
+    if tuple(held.account) != pair_merge.distinct((*listed, *plan.kept_off)) or set(held.kept_off) != set(plan.kept_off):
+        return False
+    if [(one.content_id, one.row_id) for one in held.rekordbox] != [tuple(one) for one in plan.rekordbox_before]:
+        return False
+    if set(base.account) != set(account_keys) or set(base.rekordbox) - own != set(rekordbox_keys) - own:
+        return False
+    # A TRACK DATED SINCE THE SNAPSHOT was put there again, which only a new one would keep.
+    synced = placeholders.parse_hearted(held.synced)
+    moments = [placeholders.parse_hearted(plan.account_dates.get(one)) for one in listed]
+    if synced is None or any(moment is not None and moment > synced for moment in moments):
+        return False
+    if stopped_write is None:
+        return True
+    # AND NOTHING OF THE STOPPED ORDER LEFT TO FINISH: no move of it sent, and each side as it left it.
+    return (
+        stopped is not None
+        and stopped_write.sent_nothing
+        and not pair_merge.order_changed(account_keys, stopped.account)
+        and not pair_merge.order_changed(rekordbox_keys, stopped.rekordbox)
+    )
 
 
 def _kept_after(held: Any, write: pair_stopped.StoppedWrite) -> Any:

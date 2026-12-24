@@ -8,7 +8,7 @@ import pytest
 
 from cratekit.core.cause import CratekitError
 from cratekit.modules.outbound import pairs, tidal_account
-from cratekit.sync import pair_cli
+from cratekit.sync import pair_cli, pair_model
 from tests._sync_builders import exited, failed
 from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_rebuild import _release_process_locks as _release_process_locks  # noqa: PLC0414
@@ -460,3 +460,23 @@ def test_a_kept_order_reads_back_and_one_that_is_not_one_refuses(three):
     del held["order_left"]
     store.path.write_text(json.dumps(document))
     assert three.pair().order_left is None
+
+
+@pytest.mark.parametrize("side", SIDES)
+def test_a_pair_waiting_for_its_own_add_says_the_kept_order_again_and_the_next_order_leads(pair, side):
+    """R-3035's wait records nothing, so the order a skipped sync kept is said again beside it, once."""
+    pair.puts("2", "1")
+    _skipping("account")
+    pair.puts("1", "2", "3", add=("3",))
+    pair.stopped_by(lands=False, add=1)
+    pair.takes_off("rekordbox", "3")
+    pair.right()
+    for again in (False, True):
+        done = exited(sync())
+        assert done["data"]["totals"]["pending"] == [pair.account_id]
+        assert _left(pair)[:2] == ("12", "12")
+        assert (pair_model.NOTHING in {one["code"] for one in done["warnings"]}) is True
+        assert again is False or done["outcome"] == "no_op"
+    _reorders(pair, side, "21")
+    exited(sync())
+    _settled_as(pair, "2", "1")

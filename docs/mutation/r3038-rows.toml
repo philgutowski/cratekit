@@ -232,10 +232,8 @@ description = "_settled: both sides put back as the snapshot says, the order kep
 file = "src/cratekit/sync/pair_screen.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''    if kept.order_left is not None:
-        # R-3038. BOTH'''
-new = '''    if False:
-        # R-3038. BOTH'''
+old = '''    if kept.order_left is not None and not (one.own_adds_awaited and _said_again(one, kept)):'''
+new = '''    if False:'''
 
 [[rows]]
 id = "R24_stop_comes_back"

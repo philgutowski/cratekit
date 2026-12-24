@@ -878,9 +878,10 @@ def _settled(one: PairPlan, kept: Any) -> bool:
     if one.withheld:
         # A short listing records the links alone, and says a kept order again (R-3038).
         return kept.order_left is None or _said_again(one, kept)
-    if kept.order_left is not None:
+    if kept.order_left is not None and not (one.own_adds_awaited and _said_again(one, kept)):
         # R-3038. BOTH SIDES CAN STAND AS THE SNAPSHOT SAYS, put back there since a sync
-        # that skipped one. The order it kept goes only as this sync records.
+        # that skipped one. The order it kept goes only as this sync records, or is said
+        # again by one that waits with nothing recorded (R-3035).
         return False
     # U1112. With every withdrawn track kept, as ``pair_write._record`` keeps it.
     held = tuple(pair_merge.distinct((*one.account_now, *one.kept_off)))
@@ -915,7 +916,8 @@ def per_pair(planned: Plan, unsettled: frozenset[str] = frozenset()) -> list[dic
     written, a playlist made, an order sent, a track queued, the pair's first
     sync, its marking or a stopped write it finishes, or a record that would
     move (``unsettled``, :func:`unsettled`'s keys). A pair whose ``writes``
-    is false is already the same list on both sides, as last recorded.
+    is false is already the same list on both sides, as last recorded, or stands as
+    last recorded while it waits for a stopped write's own add to show (R-3035).
     """
     rows: list[dict[str, Any]] = []
     for one in planned.pairs:
@@ -942,7 +944,7 @@ def per_pair(planned: Plan, unsettled: frozenset[str] = frozenset()) -> list[dic
                     changes
                     or one.first
                     or not one.target.marked
-                    or one.finishing
+                    or (one.finishing and not one.own_adds_awaited)
                     or one.target.key in unsettled
                 ),
             }

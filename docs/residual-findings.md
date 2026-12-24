@@ -2993,6 +2993,8 @@ more it stays off. It needs the failure, the removal and then an old list under 
 synced from a list that lacks it, or what the write said outlives a snapshot taken without it,
 driven through `sync pair`. An issue: a removal a person made is undone and the pair said synced.
 
+**Closed 2026-12-24, #1846.** While such a track is not listed and its write is under six hours old, a pair standing as its last snapshot holds it is left pending with no new one (`pair_plan._own_adds_awaited`, `pair_plan._stands_as_synced`, `docs/restart/r3035.md`). Beside any other change it is recorded as before, a residual of that unit. `tests/test_sync_pair_own_add_taken_off.py` drives it.
+
 ---
 
 ## R-3036. A track whose own add landed and raised, taken off in rekordbox, comes back later where Tidal lists it with no title at the next sync
@@ -3060,3 +3062,44 @@ not it: `test_an_order_made_in_rekordbox_after_a_sync_past_the_first_stops_own_o
 where that is wrong. An issue: the pair is said to be synced and the order a person made is undone.
 
 **Closed 2026-12-24, #1849.** A sync that finished with a side skipped keeps the order it left on each side and the side that led it, beside the snapshot (`pairs.OrderLeft`), and every write after says it again until the snapshot moves; a stop later than that, or one that skipped rekordbox after one that wrote it, is read from its own record. The order rule alone reads either, and which tracks each side held is told as before (`docs/restart/r3038.md`). `tests/test_sync_pair_order_since.py` drives it. One stop alone, and a stop among moves it sent that a later skipped sync finished, are filed apart.
+
+---
+
+## R-3039. A run stopped at another pair's order is not continued once a pair waiting for its own earlier add is served its right list
+
+**Found:** at round two's review of R-3035, #1846, 2026-12-24.
+
+**The mechanism.** A pair left waiting by R-3035 is not marked done in its run, since a continue of
+the write that asked for the track reads what it asked for from there. Where another pair's order
+stops that run and the waiting pair's list changes before the continue, the continue finds the plan
+stale (`decision-stale`), names the waiting pair, and does not finish the other pair's order.
+
+**Measured cost.** One more command, driven through `sync pair`: a new `crate sync pair` settles both
+pairs. Served the old list still, the continue finishes. Nothing is written over or lost.
+
+**Closes when:** a pair left waiting by a run that asked for nothing itself is not planned again by
+that run's continue. Ledger only: the refusal is true and names the way on.
+
+---
+
+## R-3040. A track whose own add landed and raised, taken off in rekordbox, still comes back where the sync served the old list also has another change to write or record
+
+**Found:** at round one's review of R-3035, #1846, 2026-12-24.
+
+**The mechanism.** R-3035 leaves such a pair pending with no snapshot, so what the stopped write
+said lives until the track is listed. That is done only where the pair stands exactly as its last
+snapshot holds it (`pair_plan._stands_as_synced`). Beside anything else, a track added or taken off
+on either side, an order sent, or a track the stopped sync itself brought into rekordbox, the pair
+is recorded as it was before R-3035, and the next list to show the track puts it back in rekordbox.
+
+**Why not wait there too.** Driven through `sync pair`: a pair left pending keeps a base from before
+that other change, so what a person takes off next came back, an order they made on Tidal was
+written over, and a track they put back on Tidal was taken off again. Each is right today.
+
+**Measured cost.** It needs the failed add, the removal in rekordbox, an old list at the next sync
+and another change in that same sync. The track comes back once; taken off once more it stays off.
+
+**Closes when:** a snapshot can be recorded that still says which of its tracks may be on the
+account unlisted, dropped once one is listed, back in rekordbox or six hours past, driven through
+`sync pair` beside an add, a removal and an order. An issue: a removal a person made is undone and
+the pair said synced.
