@@ -10,7 +10,15 @@ from types import SimpleNamespace
 import pytest
 
 from cratekit.modules.outbound import tidal_account
-from cratekit.sync import held_plan, pair_merge, pair_plan, pair_read, pair_stopped, pair_write
+from cratekit.sync import (
+    held_plan,
+    pair_check,
+    pair_merge,
+    pair_plan,
+    pair_read,
+    pair_stopped,
+    pair_write,
+)
 from cratekit.sync.pair_model import STEP_ASKED_ROWS
 from tests._sync_builders import exited, failed
 from tests.test_outbound_failed_add_read_back import lost
@@ -307,8 +315,11 @@ def test_a_list_from_before_it_came_off_is_never_written_from(pair, way):
     run_id = _its_own_add_taken_off_again(pair)
     pair.provider.members.append("t9")
     pair.serves("t3")
-    pair.again(way, run_id)
+    code, envelope = pair.again(way, run_id)
     assert pair.provider.members == ["t9"]
+    # Afresh the plan leaves that pair out and goes on. A continue holds the old plan, so it stops.
+    left_out = [one for one in envelope["warnings"] if one["code"] == "sync-pair-left-out"]
+    assert (code, len(left_out)) == ((0, 1) if way == "afresh" else (11, 0))
 
 
 def test_one_a_person_put_back_before_a_continue_is_not_taken_off_by_it(pair):
@@ -469,6 +480,22 @@ def test_a_track_known_to_be_off_is_one_nothing_asked_for_since():
     assert pair_stopped.known_off((on,)) == frozenset() == pair_stopped.known_off(())
     assert pair_stopped.known_off((off, pair_stopped.Asked("t4", "4", NOON))) == {"t3"}
     assert pair_stopped.known_off((off, again)) == pair_stopped.known_off((again, off)) == frozenset()
+
+
+def test_a_list_is_read_again_from_the_track_no_right_one_holds_and_not_from_the_writes_own(cfg):
+    """3 is the write's own add and may stand there, so what tells the list old is 2, which that write took off."""
+    one = SimpleNamespace(
+        account_adds=(), account_removes=("t2", "t3"), own_adds_off=("t3",), unread=(),
+        target=SimpleNamespace(account_id="mine"),
+    )
+    held = SimpleNamespace(
+        left=("t1", "t4"), left_at=datetime.now(UTC).isoformat(), account=None, synced="", marked="",
+    )
+    nothing = SimpleNamespace(get=lambda step: None, carried=lambda step: None)
+    there = pair_check._left_there(one, nothing, held)
+    assert there.off == {"t2"}
+    assert there.doubt(["t1", "t3", "t4"]) is None is there.doubt(["t1", "t4"])
+    assert there.doubt(["t1", "t3", "t2"]) == 2
 
 
 def test_a_removal_is_said_of_its_own_track_and_kept_beside_what_the_write_kept(cfg):

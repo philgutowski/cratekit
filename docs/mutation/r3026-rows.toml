@@ -222,7 +222,7 @@ new = '''
 
 [[rows]]
 id = "R20_own_add_not_expected"
-description = "_left_there: that track there is read as a list from before the write"
+description = "_left_there: a list is read again from that track's place and not from the one that tells it old"
 file = "src/cratekit/sync/pair_check.py"
 surface = "user"
 tests = ["tests/test_sync_pair_own_add_taken_off.py"]
@@ -287,7 +287,7 @@ new = '''
 
 [[rows]]
 id = "R26_old_list_of_it_planned"
-description = "left_by: a list of that one track alone is planned from"
+description = "left_by: a list of that one track alone is planned from, so the check stops the whole command"
 file = "src/cratekit/sync/pair_held.py"
 surface = "user"
 tests = ["tests/test_sync_pair_own_add_taken_off.py"]
