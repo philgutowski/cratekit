@@ -635,7 +635,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             ordered,
             [one for key in account_keys for one in account_now if alias(one) == key],
             listed_order,
-            taking,
+            rekordbox_keys,
             unread=unread_rows,
             moved=moved_unread,
             alias=alias,
@@ -1163,9 +1163,9 @@ def _finish_followed(
     ordered: pair_stopped.StoppedWrite | pair_stopped.Owed,
     readable: Sequence[str],
     listed: Sequence[str],
-    taking: Sequence[str],
+    rows: Sequence[str],
     *,
-    unread: Iterable[str],
+    unread: Collection[str],
     moved: Collection[str],
     alias: Callable[[str], str],
 ) -> tuple[tuple[str, ...], dict[str, str]]:
@@ -1174,22 +1174,38 @@ def _finish_followed(
     BY THE ORDER THE STOPPED WRITE OWED REKORDBOX, never the one it owed the account, which
     keeps such a track behind the one it follows there and so ahead of a row a person put
     between the two. ``readable`` is the others as finished. One a person ``moved`` on the
-    account since stands where ``listed``, and then every row follows, as there.
+    account since stands where ``listed``.
 
     NONE WHERE THAT WRITE OWED REKORDBOX NO ORDER. NOR ONE WHOSE ROW IT LEFT WHERE REKORDBOX
-    HAD IT, nor one it did not order, or whose first release it ordered is not the first now.
+    HAD IT, unless it was moved since and no other such stands, since of two that traded
+    places which one moved is a guess. Nor one whose first release it ordered is not the first now.
     """
     owed = ordered.row_order
     if owed is None:
         return tuple(listed), {}
-    by_row = [one for one in owed if one not in moved]
-    known = {*readable, *by_row}
-    places = _with_unread_placed(
-        list(_with_unread_placed(list(readable), [one for one in listed if one in known], by_row)), listed, taking
-    )
-    then = {alias(one): one for one in reversed((*owed, *(ordered.target if moved else ())))}
+    places = list(_with_unread_placed(list(readable), listed, [one for one in owed if one not in moved]))
     here = {alias(one): one for one in reversed(places)}
-    return places, {key: here[key] for key in unread if then.get(key) == here[key]}
+    left = {here[key] for key in unread}.difference(owed)
+    by = (*owed, *(ordered.target if left <= set(moved) else ()))
+    then = {alias(one): one for one in reversed(by)}
+    followed = {key: here[key] for key in unread if then.get(key) == here[key]}
+    # A ROW NO ORDER OF THAT WRITE HOLDS, put in rekordbox just before one of these since, was
+    # added last on the account, behind it, by a sync since: it stays before it.
+    known = {alias(one) for one in (*owed, *ordered.target)}
+    before: dict[str, set[str]] = {}
+    run: set[str] = set()
+    for key in rows:
+        if key in followed:
+            before[followed[key]] = run
+        run = set() if key in known else {*run, key}
+    late = frozenset().union(*before.values())
+    for one in (one for one in readable if alias(one) in late):
+        at = start = places.index(one)
+        while start and places[start - 1] in before:
+            start -= 1
+        to = next((to for to in range(start, at) if alias(one) in before[places[to]]), at)
+        places.insert(to, places.pop(at))
+    return tuple(places), followed
 
 
 def _last_stop(write: pair_stopped.StoppedWrite) -> pair_stopped.StoppedWrite:

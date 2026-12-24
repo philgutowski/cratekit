@@ -3452,7 +3452,7 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   playlist: the sync still finishes the stopped order, so rekordbox keeps
   your order, and each track you moved stays where you put it on Tidal, its row
   in rekordbox following if the stop skipped rekordbox and Tidal's order led,
-  while one you did not move goes where the stopped order was taking it.
+  while one you did not move goes there where the stopped order was taking it.
 - Tidal can serve a playlist's old order or tracks to a paged read for
   minutes after a change, while the plain read is current. Where it plans an
   order or checks a write, `sync pair` reads both and takes the plain read
