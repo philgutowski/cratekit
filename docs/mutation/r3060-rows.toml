@@ -115,62 +115,6 @@ new = '''        shown = tuple(now)
 '''
 
 [[rows]]
-id = "N13_unmoved_outright"
-description = "_unseen: a track the moves carried is unmoved wherever they began"
-file = "src/cratekit/sync/pair_write.py"
-surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''            ends = (listed, carried[track]) if track in carried else (listed,)
-            moved = all(gone(track, order, stood, moved) for stood in ends)
-'''
-new = '''            moved = track not in carried and gone(track, order, listed, moved)
-'''
-
-[[rows]]
-id = "N14_never_carried"
-description = "_unseen: a track the moves carried is judged as listed alone"
-file = "src/cratekit/sync/pair_write.py"
-surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''            ends = (listed, carried[track]) if track in carried else (listed,)
-'''
-new = '''            ends = (listed,)
-'''
-
-[[rows]]
-id = "N15_beside_unread"
-description = "before_moves: another track not read is beside it too"
-file = "src/cratekit/sync/pair_write.py"
-surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''if track in tracks or track not in unread]
-'''
-new = '''if True]
-'''
-
-[[rows]]
-id = "N16_pair_as_listed"
-description = "_unseen: two not read are judged by the list alone"
-file = "src/cratekit/sync/pair_write.py"
-surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''        beside = (listed, together) if track in carried else (listed,)
-'''
-new = '''        beside = (listed,)
-'''
-
-[[rows]]
-id = "N3_apart"
-description = "_unseen: each carried alone, though those moves do not put them all there together"
-file = "src/cratekit/sync/pair_write.py"
-surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''    if not together:
-        carried = {}
-'''
-new = ''''''
-
-[[rows]]
 id = "N19_part_way"
 description = "began_before: an earlier stop that does not account for the next one's start is passed over"
 file = "src/cratekit/sync/pair_stopped.py"
@@ -181,17 +125,6 @@ old = '''default=sent + 1) > sent:
 '''
 new = '''default=sent + 1) > sent:
             break
-'''
-
-[[rows]]
-id = "N17_began_alone"
-description = "_unseen: judged where the moves began alone, whatever the list says"
-file = "src/cratekit/sync/pair_write.py"
-surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''            ends = (listed, carried[track]) if track in carried else (listed,)
-'''
-new = '''            ends = (carried[track],) if track in carried else (listed,)
 '''
 
 [[rows]]
@@ -245,3 +178,61 @@ tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order
 old = '''        listed = was
         if account_after'''
 new = '''        if account_after'''
+
+[[rows]]
+id = "N3_read_alone"
+description = "_unseen: only the tracks that read are asked whether those moves explain them"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''began_before(one.stop_ways, listed, unread.intersection(last, listed))'''
+new = '''began_before(one.stop_ways, [x for x in listed if x not in unread], ())'''
+
+[[rows]]
+id = "N13_unmoved_outright"
+description = "_unseen: a track the moves carried is unmoved wherever they began"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''all(gone(track, order, stood, moved) for stood in stands)'''
+new = '''not began and gone(track, order, listed, moved)'''
+
+[[rows]]
+id = "N14_never_carried"
+description = "_unseen: a track the moves carried is judged as listed alone"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''    stands = (listed, began) if began else (listed,)
+'''
+new = '''    stands = (listed,)
+'''
+
+[[rows]]
+id = "N15_new_asked"
+description = "_unseen: a track not read that is new since is asked too"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''unread.intersection(last, listed)'''
+new = '''unread.intersection(listed)'''
+
+[[rows]]
+id = "N16_pair_as_listed"
+description = "_unseen: two not read are said to have changed sides by the list alone"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''(track,), unread) for stood in stands)'''
+new = '''(track,), unread) for stood in (listed,))'''
+
+[[rows]]
+id = "N17_began_alone"
+description = "_unseen: judged where the moves began alone, whatever the list says"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''    stands = (listed, began) if began else (listed,)
+'''
+new = '''    stands = (began,) if began else (listed,)
+'''

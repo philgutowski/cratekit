@@ -175,9 +175,9 @@ def _unseen(
     are the ones whose rows this write put where the account lists them (R-3043), and
     ``listed`` the order the account is read as standing in.
 
-    NOR IS ONE A STOPPED WRITE'S OWN MOVES CARRIED (R-3060): beside the tracks that read it
-    stands where they leave it, and where they began it had not been moved. Off that way, or
-    where another carried or the ones that read are off it too, it is judged as if there were none.
+    NOR IS ONE A STOPPED WRITE'S OWN MOVES CARRIED (R-3060): beside the tracks that read, all
+    not read stand where those moves leave them, and where they began it had not been moved.
+    With one of either off that way, each is judged as if there were none.
     """
     from cratekit.modules.outbound import pairs
 
@@ -198,11 +198,6 @@ def _unseen(
         last = pair_merge.placed([track for track in last if track not in unseen.tracks], unseen.account)
     known: dict[tuple[str, ...], dict[str, bool]] = {unseen.account: {} for unseen in kept}
 
-    def before_moves(tracks: Collection[str]) -> tuple[str, ...]:
-        """The order the stopped moves began from, where they alone put ``tracks`` where they stand, or empty."""
-        beside = [track for track in listed if track in tracks or track not in unread]
-        return pair_stopped.began_before(one.stop_ways, beside, tracks)
-
     def gone(track: str, order: Sequence[str], stood: Sequence[str], moved: bool) -> bool:
         """Whether ``track``, last known in ``order``, had been moved once the account stood as ``stood``."""
         if moved and not pair_merge.passed_by(track, stood, was):
@@ -210,24 +205,19 @@ def _unseen(
         # A write of ours since may have reordered the rest, so one is back only where that is sure.
         return bool(pair_merge.moved_among(order, stood, (track,), readable, in_doubt=moved))
 
-    carried = {track: before for track in unread.intersection(listed) if (before := before_moves((track,)))}
-    # ONLY WHERE THOSE MOVES PUT THEM ALL THERE TOGETHER: each alone can stand on their way
-    # though a person put one past another.
-    together = before_moves(carried)
-    if not together:
-        carried = {}
+    # R-3060. WHETHER THOSE MOVES PUT THEM ALL THERE, never each alone: where a person moved
+    # one, another can stand on their way and read as the one moved.
+    began = pair_stopped.began_before(one.stop_ways, listed, unread.intersection(last, listed))
+    stands = (listed, began) if began else (listed,)
     for track in last:
         if track not in absent and track not in unread:
             continue
         before = earlier.get(track)
         order = last if before is None else before.account
         moved = before is not None and track in before.moved
-        # Every order it must have been moved by: as listed, and where the moves that carried it began.
         if track in unread:
-            ends = (listed, carried[track]) if track in carried else (listed,)
-            moved = all(gone(track, order, stood, moved) for stood in ends)
-        beside = (listed, together) if track in carried else (listed,)
-        if moved or track in absent or all(pair_merge.moved_among(order, stood, (track,), unread) for stood in beside):
+            moved = all(gone(track, order, stood, moved) for stood in stands)
+        if moved or track in absent or all(pair_merge.moved_among(order, stood, (track,), unread) for stood in stands):
             known.setdefault(order, {})[track] = moved
     return tuple(
         pairs.Unseen(

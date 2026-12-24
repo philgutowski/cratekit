@@ -788,18 +788,27 @@ def test_two_tracks_carried_unread_past_each_other_do_not_undo_an_order_made_sin
     _settled_as(four, *"2143")
 
 
-def test_of_two_not_read_only_the_one_a_person_moved_is_kept_as_moved(four):
+def test_one_of_two_not_read_moved_off_the_way_has_both_judged_as_with_no_stop(four):
     """The stop left Tidal 3, 2, 1, 4 and a person put 4 between 3 and 2; 3 the moves carried."""
     _carried_unread(four, "3", "4", move=2, order="4321", listed="3421")
-    assert _said_unseen(four) == [("1234", "4", "4")]
+    assert _said_unseen(four) == [("1234", "34", "34")]
 
 
 @pytest.mark.parametrize("since", ("", "2143"))
 @pytest.mark.parametrize(
-    "order, move, listed, unread", (("4312", 2, "4132", "13"), ("4321", 3, "4231", "23"), ("1243", 3, "2143", "24"))
+    "order, move, listed, unread", (
+        # Put past each other, each on the way alone.
+        ("4312", 2, "4132", "13"),
+        ("4321", 3, "4231", "23"),
+        ("1243", 3, "2143", "24"),
+        # One moved off it, which reads as unmoved against the older order.
+        ("4321", 2, "3241", "24"),
+        ("4321", 3, "2431", "24"),
+        ("4132", 3, "1432", "13"),
+    ),
 )
-def test_two_not_read_that_a_person_put_past_each_other_still_lead(four, order, move, listed, unread, since):
-    """Beside the tracks that read each stands on the way those moves went, and the two of them do not."""
+def test_a_move_of_one_of_two_not_read_still_leads(four, order, move, listed, unread, since):
+    """Beside the tracks that read one of the two, or each, stands on the way those moves went, and both do not."""
     four.puts(*order)
     four.stopped_by(lands=True, move=min(move, len(pair_stopped.front_moves("1234", order))))
     four.world.unreadable = {f"t{one}" for one in unread}
@@ -823,6 +832,20 @@ def test_a_track_two_stops_carried_unread_does_not_undo_an_order_made_since(four
     four.puts(*"2143")
     exited(sync())
     _settled_as(four, *"2143")
+
+
+def test_a_move_made_between_two_stops_is_kept_though_the_second_ones_moves_explain_the_rest(four):
+    """The first left Tidal 3, 2, 1, 4 and a person put 4 before 1, where the second began."""
+    four.puts(*"3214")
+    four.stopped_by(lands=True, move=2)
+    four.world.unreadable = {"t4"}
+    _on_tidal(four, "3241")
+    four.puts(*"2413")
+    exited(sync())
+    four.right()
+    four.stopped_by(lands=True, move=1)
+    _finishes_unread(four, "4")
+    assert _said_unseen(four) == [("1234", "4", "4")]
 
 
 def test_a_track_added_on_tidal_since_the_stop_hides_nothing_the_moves_carried(four):

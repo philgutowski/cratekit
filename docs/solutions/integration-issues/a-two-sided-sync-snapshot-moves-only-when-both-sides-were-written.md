@@ -140,9 +140,10 @@ kept before and that list lie the stop's own moves, so a track they carried read
 Such a track is asked first whether those moves alone, no more of them than may have been sent, put it
 beside the tracks that read where it stands (`pair_stopped.began_before`). If so it is judged where they
 began, never as unmoved outright: a person may have moved it before the stop, and the moves then began
-from there. Asking that of each track alone was the first build's defect: two not read that a person put
-past each other each stand on the way beside the tracks that read, and only the two together do not. So
-they are asked of together, and of every stop back to the order last kept, or not at all.
+from there. Asking that of each track alone was the defect of the first two builds: with two not read and
+one moved by a person, the other can stand on the way and be the one that reads as moved against the older
+order, so clearing it lost the move. All of them are asked of together, whichever were moved, and of every
+stop back to the order last kept; if those moves do not explain it whole, all are judged as with no stop.
 
 ## A place not read is not a place unmoved (R-3042, 2026-12-24)
 
