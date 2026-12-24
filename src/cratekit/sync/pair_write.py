@@ -648,6 +648,9 @@ def apply_pair(
     # R-3044. A PAIR WHOSE ACCOUNT ORDER IS WRITTEN keeps it whether or not one did before.
     kept_before = _order_kept(cfg, one)
     keeping = kept_before or one.order_judged
+    # NOR AGAIN IN A CONTINUE of a run that recorded its order: said later than that
+    # record, it would read as a sync since that took another, and end the order owed.
+    ordered_before = bool(steps.get(STEP_ORDERING) or steps.carried(STEP_ORDERING))
     if rekordbox:
         landed = steps.get(STEP_REKORDBOX)
         if isinstance(landed, dict):
@@ -675,13 +678,14 @@ def apply_pair(
                 rb_writer.close_db(db)
             steps.mark(STEP_REKORDBOX, _landed(one.target.rekordbox_id, rekordbox_after))
         # BEFORE THE QUEUE TOO, which can fail with rekordbox written.
-        _keep_order(cfg, one, rekordbox_after=rekordbox_after, keep=keeping)
+        if not ordered_before:
+            _keep_order(cfg, one, rekordbox_after=rekordbox_after, keep=keeping)
         done.queued = _queue_once(cfg, one, store, steps)
 
     if account:
         from cratekit.modules.outbound import account as outbound_account
 
-        if not rekordbox:
+        if not rekordbox and not ordered_before:
             _keep_order(cfg, one, rekordbox_after=rekordbox_after, keep=keeping)
         # BEFORE THE FIRST ACCOUNT CALL (U210), so a continue reads the playlist
         # as part written, and WHEN (U225), so a later plan knows the latest write.

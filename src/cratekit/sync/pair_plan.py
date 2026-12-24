@@ -997,9 +997,11 @@ def _kept_order(held: Any, write: pair_stopped.StoppedWrite | None) -> Any:
 def _order_stopped(held: Any, write: pair_stopped.StoppedWrite | None) -> Any:
     """The order the last stop left on each side, or None where the snapshot says it (R-3038, R-3044).
 
-    THE ACCOUNT'S IS THE ONE THE STOP OWED, never the one it began from: any other than
-    that one is finished rather than judged, and the account standing in the order owed,
-    put there by a person, is no change over one made in rekordbox since.
+    Asked only where the account is read as reordered since ``write``. WHERE THAT IS THE LAST
+    STOP, a person did it, so the account leads unless rekordbox alone moved from what the
+    stop owed: the account standing in the order owed, put there by hand, is no change over
+    one made in rekordbox since. A stop later than ``write`` may have read that reorder
+    itself, so the account is judged from where that one began.
 
     None where nothing was kept as it began, a track it could not read having maybe moved
     (R-3042) or its record being an older version's, unless it skipped rekordbox after
@@ -1010,10 +1012,11 @@ def _order_stopped(held: Any, write: pair_stopped.StoppedWrite | None) -> Any:
     if write is None or (held.order_left is None and all(one.written for one in write.bases)):
         return None
     last = _last_stop(write)
+    alone = last.run_id == write.run_id
     return pairs.OrderLeft(
-        account=pair_stopped.account_left(last),
+        account=pair_stopped.account_left(last) if alone else last.start,
         rekordbox=tuple(content_id for content_id, _row in last.rekordbox),
-        leader=last.leader,
+        leader=pair_merge.ACCOUNT if alone else last.leader,
         at=last.at.isoformat(),
     )
 

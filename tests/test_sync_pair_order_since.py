@@ -10,13 +10,15 @@ from cratekit.core.cause import CratekitError
 from cratekit.modules.outbound import pairs, tidal_account
 from cratekit.sync import pair_cli, pair_model
 from tests._sync_builders import exited, failed
+from tests.cli_drive import drive
+from tests.test_outbound_failed_add_read_back import lost
 from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_rebuild import _release_process_locks as _release_process_locks  # noqa: PLC0414
 from tests.test_rebuild import cfg as cfg  # noqa: PLC0414
 from tests.test_rebuild import gates_pass as gates_pass  # noqa: PLC0414
 from tests.test_rebuild import library as library  # noqa: PLC0414
 from tests.test_sync_pair import sync as gated
-from tests.test_sync_pair_discover import LivePlaylist, sync
+from tests.test_sync_pair_discover import VERB, LivePlaylist, sync
 from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
 from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
 from tests.test_sync_pair_failed_add_request import _settled_as
@@ -212,6 +214,16 @@ def test_tidal_put_by_hand_in_the_order_a_stop_owed_is_no_change_over_a_later_on
     _settled_as(three, "3", "2", "1")
 
 
+@WRITES
+def test_tidal_put_by_hand_in_the_order_a_stop_owed_leads_where_it_puts_the_added_track_elsewhere(three, rekordbox):
+    """Whether 4 landed was not known, so nothing the stop kept says where Tidal had it."""
+    three.puts("3", "4", "2", "1", add=("4",))
+    three.stopped_by(lands=True, rekordbox=rekordbox, add=1)
+    _on_tidal(three, "3214")
+    exited(sync())
+    _settled_as(three, "3", "2", "1", "4")
+
+
 @pytest.mark.parametrize("side", SIDES)
 def test_an_order_made_since_a_stop_at_the_queue_leads(three, side, monkeypatch):
     """Rekordbox is written, and the run stops before Tidal is asked anything."""
@@ -245,6 +257,23 @@ def test_only_the_track_a_stop_added_moved_on_tidal_leads_though_no_order_was_ow
     exited(sync())
     assert [one for one in three.held if one != "5"] == ["4", "2", "1", "3"]
     assert three.provider.members == [f"t{one}" for one in three.held]
+
+
+@pytest.mark.parametrize("skip_first", (False, True))
+@WRITES
+def test_a_stopped_run_continued_and_stopped_again_still_owes_its_order(three, rekordbox, skip_first):
+    """What the continue would keep is later than the run's own record of its order."""
+    if skip_first:
+        three.puts("2", "1", "3")
+        _skipping("rekordbox")
+    three.puts("3", "4", "2", "1", add=("4",))
+    run_id = three.stopped_by(lands=False, rekordbox=rekordbox, add=1)
+    three.right()
+    three.provider.fails(lost, lands=True, add=1)
+    failed(drive(["--run", run_id, *VERB]))
+    three.right()
+    exited(sync())
+    _settled_as(three, "3", "4", "2", "1")
 
 
 def test_the_store_keeps_what_a_stop_left_until_a_whole_sync(three):
