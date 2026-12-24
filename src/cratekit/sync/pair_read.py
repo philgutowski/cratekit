@@ -50,10 +50,13 @@ def since_snapshot(held: Any, began: datetime) -> bool:
 
 
 def asked_rows(records: Iterable[Any], account_id: str, held: Any) -> tuple[pair_stopped.Asked, ...]:
-    """The tracks this pair's writes asked for since its snapshot and never knew to have landed (R-3026)."""
+    """The tracks this pair's writes asked for since its snapshot and never knew to have landed (R-3026).
+
+    AND THOSE ITS SNAPSHOT WAS TAKEN WITHOUT, which the pair keeps beside it (R-3040).
+    """
     if not account_id or held is None:
         return ()
-    return pair_stopped.asked_rows(
+    return pair_stopped.asked_beside(getattr(held, "asked", None) or {}) + pair_stopped.asked_rows(
         records,
         account_id=account_id,
         since=lambda at: since_snapshot(held, at),
@@ -251,6 +254,12 @@ class _Reader:
         from cratekit.modules.outbound import pairs
 
         pairs.PairStore(self.cfg).see_stop(account_id, reading)
+
+    def ask(self, account_id: str, asked: Mapping[str, Mapping[str, str]]) -> None:
+        """Keep only ``asked`` of what a write may have put on this pair's playlist unlisted (R-3040)."""
+        from cratekit.modules.outbound import pairs
+
+        pairs.PairStore(self.cfg).ask(account_id, asked)
 
     def mirror_codes(self, mirror: str) -> tuple[tuple[str, str], ...]:
         """One landed INBOX playlist's ISRC and row pairs, read once per plan (U229)."""

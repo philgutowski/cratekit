@@ -390,6 +390,26 @@ def asked_rows(
     )
 
 
+def asked_beside(kept: Mapping[str, Mapping[str, str]]) -> tuple[Asked, ...]:
+    """What a pair keeps beside its snapshot of what a write before it asked for, read as :func:`asked_rows` (R-3040)."""
+    from cratekit.favorites import placeholders
+
+    return tuple(
+        Asked(track, row_of(said), at, placeholders.parse_hearted(said.get(OFF)))
+        for track, said in kept.items()
+        if row_of(said) and (at := placeholders.parse_hearted(said.get(AT))) is not None
+    )
+
+
+def kept_beside(asked: Iterable[Asked], tracks: Collection[str]) -> dict[str, dict[str, str]]:
+    """What a pair keeps beside a snapshot of ``tracks``, each as the latest write that asked for it said (R-3040)."""
+    return {
+        one.track: asked_row(one.row, one.at.isoformat())
+        for one in sorted(asked, key=lambda one: one.at)
+        if one.track in tracks
+    }
+
+
 def known_off(asked: Iterable[Asked]) -> frozenset[str]:
     """The tracks of ``asked`` a later write is known to have taken off, and none asked for since (R-3026).
 

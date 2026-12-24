@@ -768,7 +768,19 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         withdrawn=withdrawn,
         own_adds_off=tuple(one for one in account_removes if alias(one) in taken_off),
     )
-    if base is None or not _stands_as_synced(
+    if base is None:
+        # A FIRST SYNC ONLY ADDS, so waiting would settle nothing for it either.
+        return plan
+    if short is None:
+        _let_go_asked(reader, target.account_id, held, frozenset(listed_order or account_now))
+    awaited = _own_adds_awaited(
+        asked_rows,
+        rows=frozenset(rows),
+        holding=frozenset(rekordbox_keys),
+        listed=frozenset(listed_order or account_now),
+        alias=alias,
+    )
+    if not _stands_as_synced(
         plan,
         held,
         listed=tuple(listed_order or account_now),
@@ -780,18 +792,10 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         stopped=stopped,
         stopped_write=stopped_write,
     ):
-        # A FIRST SYNC ONLY ADDS, so waiting would settle nothing for it either.
-        return plan
-    return replace(
-        plan,
-        own_adds_awaited=_own_adds_awaited(
-            asked_rows,
-            rows=frozenset(rows),
-            holding=frozenset(rekordbox_keys),
-            listed=frozenset(listed_order or account_now),
-            alias=alias,
-        ),
-    )
+        # R-3040. RECORDED AS EVER, and what the write said of these kept beside that snapshot,
+        # since a pair left waiting beside another change would undo a person's next edit.
+        return replace(plan, own_adds_kept=pair_stopped.kept_beside(asked_rows, awaited))
+    return replace(plan, own_adds_awaited=awaited)
 
 
 
@@ -968,6 +972,20 @@ def _own_adds_awaited(
             and pair_held.lately(one.at)
         )
     )
+
+
+def _let_go_asked(reader: _Reader, account_id: str, held: Any, listed: frozenset[str]) -> None:
+    """Let go of what this pair keeps beside its snapshot six hours past that write (R-3040).
+
+    NOT ONE THIS LIST SHOWS, whose date says whether that write put it there.
+    """
+    going = {
+        one.track
+        for one in pair_stopped.asked_beside(held.asked)
+        if one.track not in listed and not pair_held.lately(one.at)
+    }
+    if going:
+        reader.ask(account_id, {track: said for track, said in held.asked.items() if track not in going})
 
 
 def _stands_as_synced(
