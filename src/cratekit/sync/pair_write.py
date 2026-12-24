@@ -921,8 +921,8 @@ class Earlier:
         records, which = self._which()
         return pair_stopped.doubted_since(records, **which)
 
-    def latest_date(self, but: str) -> datetime | None:
-        """The latest date the account is known to have given a track there, by the snapshot and each write but the run ``but`` (R-3045).
+    def latest_date(self, steps: PairSteps) -> datetime | None:
+        """The latest date the account is known to have given a track there, by the snapshot and each write but that of ``steps`` (R-3045).
 
         READ NOW AND NOT KEPT, before this write forgets any and before it says what it asked.
         """
@@ -931,12 +931,13 @@ class Earlier:
 
         if self._cfg is None:
             return None
+        this = steps.steps.run_id if steps.steps is not None else ""
         held = pairs.PairStore(self._cfg).get(self._playlist_id)
         said = list(held.account_added.values()) if held is not None else []
         for record in held_plan.carried()[0]:
             for key, steps in record.done.items():
                 kept = steps.get(STEP_DATES) if isinstance(steps, Mapping) else None
-                if record.run_id != but and isinstance(kept, Mapping) and pair_stopped.account_of(
+                if record.run_id != this and isinstance(kept, Mapping) and pair_stopped.account_of(
                     key, steps, new=NEW, made=STEP_MADE
                 ) == self._playlist_id:
                     said.extend(kept.values())
@@ -1102,9 +1103,7 @@ def _write_account(
 
     earlier = earlier or Earlier()
     dated_before = _latest(
-        [*one.account_dates.values(), earlier.latest_date(steps.steps.run_id if steps.steps is not None else "")]
-        if one.account_adds
-        else ()
+        [*one.account_dates.values(), earlier.latest_date(steps)] if one.account_adds else ()
     )
     asked = False
     stopped: Exception | None = None
