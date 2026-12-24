@@ -126,17 +126,15 @@ new = '''        leader=pair_merge.ACCOUNT,
 '''
 
 [[rows]]
-id = "R13_leader_rekordbox"
-description = "OrderLeft: rekordbox is said to have led"
+id = "R13_withheld_moved"
+description = "order_left: a withheld track is placed though the tracks beside it were reordered"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''        leader=one.merged.leader,
-        at=timestamp(),
+old = '''        if pair_merge.order_changed(one.account_listed, was):
+            return None
 '''
-new = '''        leader=pair_merge.REKORDBOX,
-        at=timestamp(),
-'''
+new = ''''''
 
 [[rows]]
 id = "R14_account_before"
@@ -144,8 +142,8 @@ description = "_keep_order: Tidal's order is kept as the plan read it, not as wr
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''tuple(account_after if account_after is not None else one.account_before or one.account_now)'''
-new = '''tuple(one.account_before or one.account_now)'''
+old = '''tuple(account_after if account_after is not None else one.account_listed)'''
+new = '''tuple(one.account_listed)'''
 
 [[rows]]
 id = "R15_rekordbox_before"
@@ -251,12 +249,12 @@ new = '''                False
                 or pair_merge'''
 
 [[rows]]
-id = "R25_unread_place_lost"
-description = "order_left: a track not read at the sync has no place in the order it kept"
+id = "R25_unread_moved"
+description = "order_left: a track not read that a person moved is kept as if its move was known"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''    if one.unread or one.withheld:
-        # A TRACK THE PLAN'''
-new = '''    if False:
-        # A TRACK THE PLAN'''
+old = '''        return None
+    if one.withheld:'''
+new = '''        pass
+    if one.withheld:'''
