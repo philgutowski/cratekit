@@ -3434,12 +3434,14 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   and the gate names it. Where Tidal's order leads, a pair's first
   sync among them, the row of it goes in rekordbox where Tidal lists it, so once
   it reads the place you gave it on Tidal stands. Its row is the one a past sync
-  linked to it, or the one carrying the ISRC Tidal lists it with, where no other
-  row of the playlist and no other track Tidal lists carries that ISRC; a release
-  Tidal swapped in for the row's own is placed the same way. Not where Tidal
-  served the playlist short, where the sync finishes a stopped order, where one
-  of several releases of the row has gone since the last sync, or for a pair
-  whose Tidal order `sync pair` never writes:
+  linked to it, or the one carrying the ISRC Tidal lists it with. On a pair's
+  first sync, for a row no past sync linked, and for a release Tidal swapped in
+  for the row's own, it is placed only where no other row of the playlist and no
+  other track Tidal lists carries that ISRC. Not where Tidal
+  served the playlist short, where the sync finishes a stopped order, where, of
+  several releases of the row, the one Tidal listed first has gone since the last
+  sync, where a track Tidal had withdrawn is back at the end of the playlist and
+  nothing else moved there, or for a pair whose Tidal order `sync pair` never writes:
   there the row stays behind the one before it in rekordbox. Where rekordbox's
   order leads, rekordbox keeps its own place for it and Tidal takes that once it
   reads, unless a sync before then finds only such tracks moved on Tidal and

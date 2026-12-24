@@ -143,7 +143,12 @@ taking the account's place then undoes that move at the very next sync. A disagr
 snapshot is a place still owed to the account, and only a move on the account since outranks it.
 
 A first sync has no snapshot, so nothing is owed and every such row goes where the account lists it
-(R-3051). There, and for a release the service swapped in, no past sync names the row: only an ISRC
-does, and that names a recording, not a track. So it places a row only where one listed track and
-one row carry it. A release that comes back after the service withdrew one is held to where the
-record keeps a withdrawn track, last: listed last, it has not moved, and rekordbox's place stands.
+(R-3051). There, and for a release the service swapped in, an ISRC is what names the row, and it
+names a recording, not a track. So it places a row only where one listed track and one row carry it.
+A track back after the service withdrew it is held to where the record keeps a withdrawn one, last:
+listed last, it has not moved, and rekordbox's place stands.
+
+The trap is a row matched afresh that the snapshot knew as another. A track removed from the
+collection and imported again is a new row, so read by its row the snapshot shows nothing owed for
+it, and the first build undid the place a person had given it. A row gone from the collection is
+read as the track its old link named.
