@@ -3238,7 +3238,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   requires it; until the rehearsal reads equal, or none was required, the
   window offers no Approve and says why. A sync with
   nothing to write asks no gate: no marked pair, or every pair already the
-  same list as its last sync recorded. A pair whose two sides changed alike
+  same list as its last sync recorded, or pending for a track taken off in rekordbox
+  that its own earlier add may have put on Tidal (R-3035), which it names. A pair whose two sides changed alike
   since (a track added on both) still asks, since its record must take the
   change or a later removal would read as an addition.
 - **A playlist whose every track you already own (R-2667)** gets its mark

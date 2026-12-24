@@ -2991,6 +2991,8 @@ more it stays off. It needs the failure, the removal and then an old list under 
 synced from a list that lacks it, or what the write said outlives a snapshot taken without it,
 driven through `sync pair`. An issue: a removal a person made is undone and the pair said synced.
 
+**Closed 2026-12-24, #1846.** While such a track is not listed and its write is under six hours old, the pair is left pending with no snapshot, unless the list is known to be from after that write (`pair_plan._own_adds_awaited`, `pair_write._told_by_its_add`, `docs/restart/r3035.md`). `tests/test_sync_pair_own_add_taken_off.py` drives it.
+
 ---
 
 ## R-3036. A track whose own add landed and raised, taken off in rekordbox, comes back later where Tidal lists it with no title at the next sync
