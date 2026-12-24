@@ -21,7 +21,12 @@ known there before it. A first date no record held, of an add answered and never
 person's add no sync listed, is not known: with the track off both sides and added again, a list
 older than that, served to the order's reading, gives the first date, which is then kept. Taken off
 in rekordbox alone after that, the track comes back where Tidal's clock runs ahead. The older list
-was injected; no provider was driven serving one after a newer.
+was injected; no provider was driven serving one after a newer. The same where a continue added the
+track again and was lost before its reading, since the order it began dropped the date it had forgotten.
+
+**A continue that asks again.** Where one of a stop's adds was taken off Tidal, its continue asks for
+all of them again and forgets the date read of each, so another of them, never off, is as one never
+read back until a later reading of that run's dates it.
 
 **Closes when:** a write reads the playlist back after an add it could not otherwise date, which costs
 a request on a connection that has just failed. Ledger only: the card for R-3045 ruled that no
