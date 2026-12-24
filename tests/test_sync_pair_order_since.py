@@ -214,6 +214,16 @@ def test_tidal_put_by_hand_in_the_order_a_stop_owed_is_no_change_over_a_later_on
     _settled_as(three, "3", "2", "1")
 
 
+def test_tidal_put_last_in_the_order_a_stop_that_skipped_rekordbox_owed_leads(three):
+    """Rekordbox was never written, so both sides were reordered since and Tidal leads as it did."""
+    three.puts("1", "3", "2")
+    _stops_before_a_move(three, rekordbox="skip")
+    three.puts("3", "2", "1")
+    _on_tidal(three, "132")
+    exited(sync())
+    _settled_as(three, "1", "3", "2")
+
+
 @WRITES
 def test_tidal_put_by_hand_in_the_order_a_stop_owed_leads_where_it_puts_the_added_track_elsewhere(three, rekordbox):
     """Whether 4 landed was not known, so nothing the stop kept says where Tidal had it."""
@@ -268,6 +278,19 @@ def test_a_stopped_run_continued_and_stopped_again_still_owes_its_order(three, r
     three.right()
     exited(sync())
     _settled_as(three, *order)
+
+
+@WRITES
+def test_a_stopped_run_continued_and_stopped_again_still_owes_tidals_order(three, rekordbox):
+    _on_tidal(three, "321")
+    three.puts("1", "2", "3", "4", add=("4",))
+    run_id = three.stopped_by(lands=False, rekordbox=rekordbox, add=1)
+    three.right()
+    three.provider.fails(lost, lands=True, add=1)
+    failed(drive(["--run", run_id, *VERB]))
+    three.right()
+    exited(sync())
+    _settled_as(three, "3", "4", "2", "1")
 
 
 def test_the_store_keeps_what_a_stop_left_until_a_whole_sync(three):
@@ -688,6 +711,25 @@ def test_a_pair_put_back_over_a_kept_order_that_lacks_a_track_records_that_once(
     _served_whole(three, "123")
     assert _asked_a_gate(three) and _left(three)[0] == "123"
     assert not _asked_a_gate(three)
+
+
+@LANDS
+@pytest.mark.parametrize("side, last", (("rekordbox", "321"), ("account", "3214")))
+def test_an_order_leads_once_a_sync_found_both_sides_put_back_after_a_stop(three, lands, side, last):
+    """The stop kept 4 second on Tidal; both sides drop it, and it comes back there last."""
+    three.provider.members.insert(1, "t4")
+    three.puts("1", "2", "3", "5", add=("5",))
+    three.stopped_by(lands=lands, add=1)
+    three.takes_off("rekordbox", "4")
+    three.takes_off("rekordbox", "5")
+    three.provider.members[:] = ["t1", "t2", "t3"]
+    three.right()
+    exited(sync())
+    three.provider.members.append("t4")
+    _reorders(three, side, last)
+    exited(sync())
+    assert [one for one in three.held if one != "4"] == ["3", "2", "1"]
+    assert three.provider.members == [f"t{one}" for one in three.held]
 
 
 def test_a_stop_before_a_sync_served_short_is_still_what_judges(three, monkeypatch):

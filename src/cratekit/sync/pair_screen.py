@@ -903,16 +903,19 @@ def _as_the_snapshot(kept: Any) -> bool:
     """Whether the order kept on a pair, if any, says no more than its snapshot does (R-3044).
 
     As a stop at its first request leaves it, so a pair put back since has nothing to record.
+    A TRACK IT HOLDS ON THE ACCOUNT ALONE says more: taken off and put back elsewhere later,
+    it would read as a reorder made there, over one made in rekordbox.
     """
     left = kept.order_left
     if left is None:
         return True
-    return all(
-        set(then or ()) <= set(now) and not pair_merge.order_changed(now, then or ())
-        for now, then in (
-            (left.account, kept.account),
-            (left.rekordbox, [member.content_id for member in kept.rekordbox or ()]),
-        )
+    account = kept.account or ()
+    rows = [member.content_id for member in kept.rekordbox or ()]
+    return (
+        set(left.account) == set(account)
+        and set(rows) <= set(left.rekordbox)
+        and not pair_merge.order_changed(left.account, account)
+        and not pair_merge.order_changed(left.rekordbox, rows)
     )
 
 

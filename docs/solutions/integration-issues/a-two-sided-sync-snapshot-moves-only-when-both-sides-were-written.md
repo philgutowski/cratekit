@@ -108,7 +108,9 @@ A sync that stops moves no snapshot either, so what it wrote in rekordbox, or fo
 and took, reads as a person's at the next. Its own order record helps only where an order was owed,
 so the order is kept as soon as rekordbox is written, before the queue and the first account call.
 
-Two traps. The account's side of a stopped order is the order OWED, never the one it began from: a
-person who puts the account in that order by hand has changed nothing, and an order made in rekordbox
-since still leads. And a record now stands beside every stopped pair, so the check for a pair with nothing
-to write must set aside one that says no more than the snapshot, or it asks a gate over nothing.
+Three traps. Where the stop wrote rekordbox, the account's side of its order is the order OWED, not
+the one it began from: a person who puts the account in that order by hand has changed nothing, and an
+order made in rekordbox since still leads. Where it skipped rekordbox it is the one it began from, as
+nothing was brought to agree. And a record now stands beside every stopped pair, so the check for a pair
+with nothing to write must set aside one that says no more than the snapshot, or it asks a gate over
+nothing; one that still holds a track the snapshot lacks says more, or that track put back reads as moved.
