@@ -8,7 +8,7 @@ import pytest
 
 from cratekit.core.cause import CratekitError
 from cratekit.modules.outbound import pairs, tidal_account
-from cratekit.sync import pair_cli, pair_model
+from cratekit.sync import pair_cli, pair_model, pair_write
 from tests._sync_builders import exited, failed
 from tests.cli_drive import drive
 from tests.test_outbound_failed_add_read_back import lost
@@ -225,18 +225,11 @@ def test_tidal_put_by_hand_in_the_order_a_stop_owed_leads_where_it_puts_the_adde
 
 
 @pytest.mark.parametrize("side", SIDES)
-def test_an_order_made_since_a_stop_at_the_queue_leads(three, side, monkeypatch):
+def test_an_order_made_since_a_stop_at_the_queue_leads(three, side):
     """Rekordbox is written, and the run stops before Tidal is asked anything."""
-    from cratekit.sync import pair_write
-
     _on_tidal(three, "132")
 
-    def unwritable(*_args, **_kwargs):
-        raise OSError("the job store could not be written")
-
-    with monkeypatch.context() as patched:
-        patched.setattr(pair_write, "_queue", unwritable)
-        failed(sync())
+    _stops_at_the_queue(three)
     assert three.held == ["1", "3", "2"]
     _reorders(three, side, "321")
     three.right()
@@ -658,3 +651,110 @@ def test_a_pair_waiting_for_its_own_add_lets_go_of_a_kept_order_once_and_the_nex
     _reorders(pair, side, "21")
     exited(sync())
     _settled_as(pair, "2", "1")
+
+
+def _asked_a_gate(pair: Twice) -> bool:
+    """Whether the next sync, each side as its snapshot says, asks a gate all the same."""
+    pair.right()
+    said = [one["message"] for one in exited(sync())["warnings"]]
+    return not any(one.startswith(("every pair is already", "1 pair(s) are pending")) for one in said)
+
+
+def _stops_at_the_queue(pair: Twice) -> None:
+    def unwritable(*_args, **_kwargs):
+        raise OSError("the job store could not be written")
+
+    with pair.monkeypatch.context() as patched:
+        patched.setattr(pair_write, "_queue", unwritable)
+        failed(sync())
+
+
+def test_a_pair_put_back_over_an_order_only_rekordbox_was_left_in_records_that_once(three):
+    three.puts("1", "3", "2")
+    _stops_at_the_queue(three)
+    assert _left(three) == ("123", "132", "rekordbox")
+    three.puts("1", "2", "3")
+    assert _asked_a_gate(three) and _left(three) is None
+    assert not _asked_a_gate(three)
+
+
+def test_a_pair_put_back_over_a_kept_order_that_lacks_a_track_records_that_once(three):
+    three.takes_off("account", "2")
+    three.puts("1", "2", "3", "4", add=("4",))
+    three.stopped_by(lands=False, rekordbox="skip", add=1)
+    assert _left(three)[0] == "13"
+    three.takes_off("rekordbox", "4")
+    _served_whole(three, "123")
+    assert _asked_a_gate(three) and _left(three)[0] == "123"
+    assert not _asked_a_gate(three)
+
+
+def test_a_stop_before_a_sync_served_short_is_still_what_judges(three, monkeypatch):
+    _on_tidal(three, "132")
+    three.puts("1", "2", "4", "3", add=("4",))
+    three.stopped_by(lands=False, add=1)
+    three.right()
+    three.provider.members.remove("t3")
+    with monkeypatch.context() as patched:
+        patched.setattr(LivePlaylist, "num_tracks", property(lambda one: len(three.provider.members) + 1))
+        exited(sync())
+    assert _left(three)[1] == "1324"
+    _served_whole(three, "1324")
+    three.puts("4", "3", "2", "1")
+    exited(sync())
+    _settled_as(three, "4", "3", "2", "1")
+
+
+def test_a_pair_served_short_asks_no_gate_for_an_order_that_says_no_more_than_the_snapshot(three, monkeypatch):
+    three.puts("1", "2", "3", "4", add=("4",))
+    three.stopped_by(lands=False, add=1)
+    three.takes_off("rekordbox", "4")
+    three.right()
+    three.provider.members.remove("t3")
+    monkeypatch.setattr(LivePlaylist, "num_tracks", property(lambda one: len(three.provider.members) + 1))
+    assert not _asked_a_gate(three)
+
+
+def test_an_order_owed_beside_an_add_part_landed_is_said_to_be_the_stopped_ones(three, monkeypatch):
+    """What landed is kept only where no order is owed, or it would read as a sync since the stop."""
+    monkeypatch.setattr(tidal_account, "ADD_CHUNK", 1)
+    three.puts("4", "3", "2", "1", "5", add=("4", "5"))
+    three.stopped_by(lands=False, add=2)
+    three.right()
+    said = " ".join(one["message"] for one in exited(sync())["warnings"])
+    assert "or stopped, so each side's" not in said and "order follows rekordbox" in said
+    exited(sync())
+    _settled_as(three, "4", "3", "2", "1", "5")
+
+
+@WRITES
+def test_a_track_not_read_at_one_stop_alone_that_may_have_moved_keeps_the_snapshot(four, rekordbox):
+    """R-3042's, as it was: nothing is kept, so that stop's own record does not judge."""
+    _served_short(four, "unread")
+    four.puts("2", "1", "3", "4")
+    _on_tidal(four, "3124")
+    _stops_before_a_move(four, rekordbox=rekordbox)
+    assert _left(four) is None
+    four.world.unreadable = set()
+    four.puts("4", "2", "1", "3")
+    exited(sync())
+    _settled_as(four, "4", "2", "1", "3")
+
+
+def test_a_stop_after_a_sync_took_a_reorder_made_after_an_earlier_one_sent_moves_is_finished(three):
+    """Tidal still stands where the later stop began, though not on the path of the earlier one's moves."""
+    three.puts("3", "2", "1")
+    three.stopped_by(lands=True, move=1)
+    _on_tidal(three, "132")
+    for _ in range(3):
+        _skipping("account")
+        three.right()
+    _on_tidal(three, "312")
+    for side in ("account", "account", "rekordbox"):
+        _skipping(side)
+        three.right()
+    assert _left(three) == ("312", "321", "account"), "that reorder was not taken"
+    three.puts("2", "1", "3")
+    _stops_before_a_move(three)
+    exited(sync())
+    _settled_as(three, "2", "1", "3")
