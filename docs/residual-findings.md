@@ -3146,6 +3146,8 @@ the pair said synced.
 
 **Closes when:** an unread track with a row in the pair is placed in rekordbox where Tidal lists it when Tidal's order leads, or its place is kept as owed until it reads, driven through `sync pair`. An issue: an order a person made on Tidal is undone and the pair said synced.
 
+**Closed 2026-12-24, #1855.** Where Tidal's order leads, the row a past sync linked to such a track goes in rekordbox where Tidal lists it (`pair_merge.Side.listed`, `pair_plan._unread_followed`), unless rekordbox gave it a place Tidal is still owed. The snapshot moves as it did (`docs/restart/r3043.md`). `tests/test_sync_pair_unread_place.py` drives it. A first sync, a stop that skipped rekordbox, and both sides reordered before a skipped sync are filed apart.
+
 ---
 
 ## R-3044. After one stopped sync pair alone, an order a person made since is still judged against the snapshot where that stop skipped rekordbox or owed no order
