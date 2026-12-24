@@ -244,8 +244,32 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     # U225. When the stopped write committed rekordbox too, the bases are what
     # it left; otherwise neither moves (both or neither). A first sync has no
     # base, so nothing is folded (R-1376), and
-    # the gate never names a fold that was not made.
+    # the gate never names a fold that was not made. R-3025: one that skipped it
+    # moves them only over an earlier stop that did not, below.
     folded = stopped_write is not None and stopped_write.written and not first_sync
+    stopped_links = (
+        {
+            row: remote
+            for write in (stopped_write, *stopped_write.bases)
+            for remote, row in write.links.items()
+        }
+        if stopped_write is not None
+        else {}
+    )
+
+    def as_key(content_id: str) -> str:
+        remote_id = canon.get(content_id, "")
+        if not remote_id and content_id in stopped_links:
+            return alias(stopped_links[content_id])
+        return remote_key(remote_id) if remote_id else row_key(content_id)
+
+    # R-3025. NOR DOES A STOP THAT SKIPPED REKORDBOX HIDE WHAT AN EARLIER ONE LEFT
+    # THERE, so the bases are read from every stop since the last that wrote it.
+    left = (
+        pair_stopped.left_on_both(stopped_write.bases, track=alias, row=as_key)
+        if stopped_write is not None and stopped_write.bases
+        else None
+    )
     # R-2648. THE ACCOUNT'S BASE, CHOSEN ONCE, so the service's edits are read
     # against the base the merge reads: a folded one has the stopped write's
     # order narrowed to what landed, so a track that never landed is not read
@@ -254,15 +278,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     # listed it.
     base_ids: tuple[str, ...] = ()
     if not first_sync:
-        if folded:
-            started = set(stopped_write.start)
-            base_ids = tuple(
-                held_id
-                for held_id in pair_merge.placed(stopped_write.target, stopped_write.start)
-                if held_id in started
-            )
-        else:
-            base_ids = tuple(held.account or ())
+        base_ids = left.account if left is not None else tuple(held.account or ())
         base_ids = pair_merge.distinct((*base_ids, *held.kept_off))
 
     # ── U1112. THE SERVICE'S EDITS ARE NOT A PERSON'S ──────────────────────
@@ -342,40 +358,31 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     account_readded: set[str] = set()
     rekordbox_added: dict[str, Any] = {}
     rekordbox_removed: dict[str, Any] = {}
-    stopped_links = (
-        {row: remote for remote, row in stopped_write.links.items()}
-        if stopped_write is not None
-        else {}
-    )
-
-    def as_key(content_id: str) -> str:
-        remote_id = canon.get(content_id, "")
-        if not remote_id and content_id in stopped_links:
-            return alias(stopped_links[content_id])
-        return remote_key(remote_id) if remote_id else row_key(content_id)
-
     if not first_sync:
-        base_account = pair_merge.distinct(alias(one) for one in base_ids)
-        if short is not None:
-            # A WITHHELD TRACK IS NOT A REMOVED ONE. Which tracks were left out
-            # is not known, so none is read as gone nor offered as an addition.
-            served = set(account_keys)
-            unseen = {key for key in base_account if key not in served}
-            base_account = tuple(key for key in base_account if key not in unseen)
-        if unread_keys:
-            unseen |= {key for key in base_account if key in unread_keys}
-            base_account = tuple(key for key in base_account if key not in unread_keys)
-        if kept_keys:
-            # U1112. A WITHDRAWN TRACK IS NOT A REMOVED ONE, nor one to offer back.
-            unseen |= {key for key in base_account if key in kept_keys}
-            base_account = tuple(key for key in base_account if key not in kept_keys)
+        # A WITHHELD TRACK IS NOT A REMOVED ONE. Which tracks were left out
+        # is not known, so none is read as gone nor offered as an addition.
+        # U1112. NOR IS A WITHDRAWN ONE, nor one to offer back.
+        served = set(account_keys)
+
+        def seen(ids: Iterable[str]) -> tuple[str, ...]:
+            """The keys of a base's ids that this reading of the account can say are gone."""
+            return tuple(
+                key
+                for key in pair_merge.distinct(alias(one) for one in ids)
+                if (short is None or key in served)
+                and key not in unread_keys
+                and key not in kept_keys
+            )
+
+        base_account = seen(base_ids)
+        unseen = {alias(one) for one in base_ids} - set(base_account)
         # A RE-ADD IS A TRACK NONE OF WHOSE BASE MEMBERSHIPS SURVIVES, so a
         # track held twice that lost one copy was not taken out and put back.
         from cratekit.modules.outbound import pairs as _pairs
 
         base_members = (
-            tuple(_pairs.Membership(content_id, row_id) for content_id, row_id in stopped_write.rekordbox)
-            if folded
+            tuple(_pairs.Membership(content_id, row_id) for content_id, row_id in left.rekordbox)
+            if left is not None
             else tuple(held.rekordbox or ())
         )
         base_rows: dict[str, set[str]] = {}
@@ -390,8 +397,10 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             for content_id, row_ids in current_rows.items()
             if content_id in base_rows and not (row_ids & base_rows[content_id])
         }
-        # A folded base dates from when the stopped write began.
-        synced = stopped_write.at if folded else placeholders.parse_hearted(held.synced)
+        # A folded base dates from when the stopped write that began it did.
+        synced = (
+            stopped_write.bases[0].at if left is not None else placeholders.parse_hearted(held.synced)
+        )
         # R-990. Re-added on the account: dated later than both the base's own
         # date for it and the base's sync. One the base never dated is not.
         if synced is not None:
@@ -399,12 +408,19 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                 key = alias(remote_id)
                 was = placeholders.parse_hearted(held.account_added.get(remote_id))
                 now = account_added.get(key)
+                since = synced
+                if left is not None and len(stopped_write.bases) > 1:
+                    # R-3025. ONE BOTH SIDES HELD AT A LATER STOP is dated from that stop,
+                    # and one no snapshot dated from the stop whose base holds it. A date
+                    # the snapshot recorded is still no change, whatever Tidal's clock says.
+                    since = left.agreed.get(key, synced)
+                    was = was or since
                 if (
                     key in base_account
                     and was is not None
                     and now is not None
                     and now > was
-                    and now > synced
+                    and now > since
                 ):
                     account_readded.add(key)
         # REKORDBOX'S MOMENTS: a live row's ``created_at`` is its add, a base
@@ -432,7 +448,23 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                 rekordbox_removed[as_key(content_id)] = max(
                     one.updated for one in read if one is not None and one.updated is not None
                 )
-        base = pair_merge.Base(account=base_account, rekordbox=base_rekordbox, synced=synced)
+        in_order = None
+        if left is not None and len(stopped_write.bases) > 1:
+            # R-3025. WHO CHANGED THE ORDER IS JUDGED AS IT IS WITHOUT THE OTHER STOPS, or
+            # an order the standing one never sent would read as the one the account held.
+            if folded:
+                alone = pair_stopped.left_on_both(stopped_write.bases[:1], track=alias, row=as_key)
+                ids, contents = alone.account, [content_id for content_id, _row in alone.rekordbox]
+            else:
+                ids = tuple(held.account or ())
+                contents = [member.content_id for member in held.rekordbox or ()]
+            in_order = pair_merge.Base(
+                account=seen((*ids, *held.kept_off)),
+                rekordbox=tuple(as_key(content_id) for content_id in contents),
+            )
+        base = pair_merge.Base(
+            account=base_account, rekordbox=base_rekordbox, synced=synced, order=in_order
+        )
 
     asked_rows = reader.asked_rows(target.account_id, held)
     taken_off = _own_adds_taken_off(
@@ -724,6 +756,9 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         finishing_off_path=stopped is not None and off_path,
         reordered_since_stop=reordered_since_stop,
         finishing_folded=folded,
+        finishing_over=(
+            stopped_write.bases[0].run_id if left is not None and not folded and not first_sync else ""
+        ),
         stop_moved_nothing=moved_nothing,
         stop_unread_moved=unread_moved,
         stop_unread_others=bool(moved_unread) and bool(set(unread) - moved_unread),

@@ -1017,6 +1017,12 @@ def facts(planned: Plan, unsettled: frozenset[str] = frozenset()) -> dict[str, A
                         "it settled, so its order is read as yours; "
                     )
                 )
+                + (
+                    f"what run {one.finishing_over} left in rekordbox, stopped too, is read "
+                    f"as that write's, so a track taken off since is read as taken off; "
+                    if one.finishing_over
+                    else ""
+                )
                 if one.finishing
                 else ""
             )

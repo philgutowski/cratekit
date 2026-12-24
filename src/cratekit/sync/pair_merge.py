@@ -118,6 +118,8 @@ class Base:
     account: tuple[str, ...]
     rekordbox: tuple[str, ...]
     synced: datetime | None = None
+    #: R-3025. The base each side's change of order is measured against, where it is not this one.
+    order: Base | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "account", distinct(self.account))
@@ -248,6 +250,7 @@ def merge(
     then_rekordbox = set(base.rekordbox) if base is not None else set()
 
     since = base.synced if base is not None else None
+    placed_by = base.order or base if base is not None else None
 
     def moment(times: Mapping[str, datetime], key: str) -> datetime | None:
         # A MOMENT NOT AFTER THE BASE'S SYNC IS NOT A CHANGE SINCE IT, and one
@@ -307,11 +310,11 @@ def merge(
         # R-1416. A FIRST SYNC WHOSE ACCOUNT ORDER IS NEVER WRITTEN keeps the
         # order rekordbox stands in, or the DJ's arrangement is lost for good.
         leader = REKORDBOX
-    elif base is not None and not order_changed(account.keys, base.account):
+    elif placed_by is not None and not order_changed(account.keys, placed_by.account):
         # R-1404. A BASE WHOSE SIDES DISAGREE ON ORDER HOLDS REKORDBOX'S, so with
         # neither side changed since, rekordbox's order stands.
-        if order_changed(rekordbox.keys, base.rekordbox) or order_changed(
-            base.rekordbox, base.account
+        if order_changed(rekordbox.keys, placed_by.rekordbox) or order_changed(
+            placed_by.rekordbox, placed_by.account
         ):
             leader = REKORDBOX
     leading, other = (

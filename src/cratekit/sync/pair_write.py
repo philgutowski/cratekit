@@ -925,8 +925,8 @@ def _write_account(
                 add_failed=add_failed,
                 finishes=one.finishing if one.finishing_order else "",
                 # R-3020. WHERE THE STOPPED WRITE THIS ONE FINISHES COMMITTED REKORDBOX
-                # AND THIS ONE DID NOT, this order is read beside that write: a record that
-                # folds nothing would hide it, and a track taken off since would come back.
+                # AND THIS ONE DID NOT, this order is read beside that write, which stays the
+                # one read for its moves and for what each side held.
                 # ONLY WITH NOTHING OF THIS WRITE KNOWN TO HAVE LANDED, or a removal it
                 # made would read as one still owed.
                 beside=(

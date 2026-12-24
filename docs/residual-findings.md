@@ -2787,6 +2787,8 @@ listing's own check (`pair_held.Left`, which R-3021 names for another cause), wh
 that same write. An issue: a removal
 a person made is undone and the pair said synced.
 
+**Closed 2026-12-24, #1841.** With the write that stands go the latest stopped write that wrote rekordbox and every stop since, each moving a track in what both sides held only where it is known to have added it to both or taken it off both; the moves are read as before (`pair_stopped.left_on_both`, `docs/restart/r3025.md`). `tests/test_sync_pair_hidden_stop.py` drives it.
+
 ---
 
 ## R-3026. A track whose own add to a sync pair landed and raised, taken off in rekordbox before the next sync, comes back on both sides
@@ -3010,3 +3012,51 @@ back in rekordbox. It needs the failure, the removal and the unread listing at t
 
 **Closes when:** a pair with such a track unread is not recorded as synced, or what the write said
 outlives that snapshot. Ledger only: three rare things in a row, and taking it off again holds.
+
+---
+
+## R-3037. A track a stopped sync pair write left on both sides, taken off both since and put back on Tidal before the next sync, is taken off Tidal again
+
+**Found:** at the build of R-3025, #1841, 2026-12-24.
+
+**The mechanism.** The bases a stopped write that wrote rekordbox leaves hold the track on both
+sides. Put back on Tidal it is held there still, and gone from rekordbox, so it reads as taken off
+in rekordbox alone. Tidal's date for it, later than that write, is not asked: a track no snapshot
+dated is never read as put back (`plan_pair`, R-990's rule). R-3025 reads that date where a later
+stop's record stands with the first's; one stop alone, or a second only read beside it, is as it was.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-3025 where one stop alone, or
+a second only read beside it, is read. A first stop brought 5 into rekordbox; 5 was taken off both sides and put back on Tidal, dated then or not:
+the next sync took it off Tidal. The same after a second stop with nothing known to have landed.
+Added once more after that sync, it stays. NEW WITH R-3025: over a second stop that landed part of its
+write the track is kept by its date, but where Tidal gives none it is taken off, which was kept
+before; no producer of a track Tidal does not date was driven. With no date from Tidal nothing tells this from a track
+taken off in rekordbox alone.
+
+**Closes when:** the date is read over one stop's bases as it is over several. Earns an issue by the
+board bar's (a): a track a person added is taken off their playlist.
+
+---
+
+## R-3038. An order a person made is undone by the next sync pair where a sync or a stop since the snapshot skipped rekordbox
+
+**Found:** at the mutation table of R-3025, #1841, 2026-12-24.
+
+**The mechanism.** Who changed the order is told by holding each side against the pair's snapshot
+(`pair_merge.merge`), and a sync that skipped rekordbox moves no snapshot, though it wrote its order
+to the account. So the account's order, which that sync sent, reads as a person's and leads over one
+made in rekordbox since. The other way about, a stop that skipped rekordbox stands over an earlier
+one that wrote it, so an order made on Tidal that leaves the snapshot's own tracks in their order
+reads as no change, and the order the first stop wrote to rekordbox leads.
+Not R-1414 or R-1415, which are pairs whose account order is never written.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-3025. With no failure at
+all: rekordbox put to 1, 3, 2 and synced with rekordbox skipped at its gate, then to 3, 2, 1: the next sync
+said the pair synced and left both sides 1, 3, 2. After two stops: 2, 4, 3, 1, 5 in rekordbox, then
+Tidal put to 5, 1, 2, 3, 4: the next sync left both sides 2, 4, 3, 1, 5, where after the first stop alone
+the Tidal order holds. No track is lost.
+
+**Closes when:** the order each side is judged against is what the last sync or stop is known to have
+left there, whichever side it skipped, driven through `sync pair`. The first stop's order alone is
+not it: `test_an_order_made_in_rekordbox_after_a_sync_past_the_first_stops_own_order_leads` pins
+where that is wrong. An issue: the pair is said to be synced and the order a person made is undone.

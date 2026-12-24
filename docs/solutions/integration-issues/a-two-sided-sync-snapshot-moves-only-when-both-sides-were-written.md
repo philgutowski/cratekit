@@ -76,3 +76,16 @@ changes only order and is a residual.
   unseen tracks back as additions.
 - Measure the base on every membership row, duplicates included. A re-add then
   means that none of the old rows survives, not that the first row changed.
+
+## What a one sided write still tells (R-3025, 2026-12-24)
+
+A write that skipped one side may not become the base, but its record is not
+worth nothing. Laid over an earlier base that was whole, it moves a track both
+sides held as it was made, or neither did, since on those the sides agreed; a
+track one side alone held is a change still owed, and stays as the earlier base
+has it (`sync/pair_stopped.left_on_both`).
+
+It says what each side held and never its order. The first build took the order
+too, and a rekordbox reorder made after a later sync was undone on both sides: the
+record's order was one it had never sent, so the account read as reordered by a
+person. Membership and order need their own bases (`pair_merge.Base.order`).
