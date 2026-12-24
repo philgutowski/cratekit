@@ -171,8 +171,8 @@ class Pair:
     #: Cleared once the snapshot moves.
     left: tuple[str, ...] | None = None
     left_at: str = ""
-    #: R-3038. The order a sync with a side skipped left on each, which a later change
-    #: of order is one from. Cleared once the snapshot moves.
+    #: R-3038. The order a sync with a side skipped, or one that stopped (R-3044), left on
+    #: each, which a later change of order is one from. Cleared once the snapshot moves.
     order_left: OrderLeft | None = None
 
     @property

@@ -597,6 +597,9 @@ class PairPlan:
     account_before: tuple[str, ...] = ()
     #: R-3038. The same whether or not anything is written there.
     account_listed: tuple[str, ...] = ()
+    #: R-3044. Whether a later plan tells who changed the order from what this write leaves
+    #: on each side: the account's order is written, and a sync has recorded the pair.
+    order_judged: bool = False
     #: U225. The run whose stopped order this plan finishes, or empty; and
     #: whether the account stood where its moves left it, so the order was finished.
     finishing: str = ""
@@ -613,8 +616,8 @@ class PairPlan:
     finishing_over: str = ""
     #: U234. Whether that write sent no move, so an order off its path is the person's.
     stop_moved_nothing: bool = False
-    #: R-3038. Whether a sync since, one side of it skipped, took an order other than that
-    #: write's, so each side is read against what that sync left.
+    #: R-3038. Whether a sync since, one side of it skipped or itself stopped (R-3044), took
+    #: an order other than that write's, so each side is read against what that sync left.
     stop_passed: bool = False
     #: R-1446. Whether only unread tracks moved since the stop, so the order
     #: was finished with each moved one kept where the person put it.
