@@ -150,8 +150,9 @@ person gave such a track on the account was undone. So the kept order says which
 rekordbox the account is still owed (`pairs.OrderLeft.owed`), and each later write that keeps an order
 says it again, or the word is lost at the second skip.
 
-Three traps. What one plan follows is not what is owed: the first build let a plan that followed every
+Four traps. What one plan follows is not what is owed: the first build let a plan that followed every
 row, or guessed where one not listed stands, clear the record too, and as that sync skipped rekordbox the
-place was forgotten though nothing had taken it. A track that read at the skipped sync may not at the next, so it is said of every row and
+place was forgotten though nothing had taken it. Nor is which of two rows that traded places was moved: the
+plan has to pick one, and a record of that pick settles the other's place for good. A track that read at the skipped sync may not at the next, so it is said of every row and
 not of the unread ones alone. And not knowing, a record from before this or a stop being finished, is
 kept apart from knowing that nothing is owed (None and an empty list), and is judged as it was.
