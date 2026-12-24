@@ -314,6 +314,33 @@ def test_a_stop_keeps_the_date_of_each_track_it_read_on_tidal_and_none_for_its_o
     assert step["dates"] == {"t1": pair.world.dates["t1"].isoformat(), "t2": "", "t5": ""}
 
 
+def test_a_date_from_before_the_stop_that_its_older_list_did_not_show_is_no_change_since(pair):
+    """The stop was planned from a list Tidal served with 5's earlier date, a person having put it back before that."""
+    _first_brought(pair)
+    pair.world.dates["t5"] += timedelta(hours=1)
+    pair.takes_off("rekordbox", "5")
+    pair.right()
+    exited(sync())
+    _settled_as(pair, "1", "3", "2")
+
+
+@pytest.mark.parametrize("back", (False, True), ids=("in-rekordbox-alone", "put-back"))
+def test_a_second_stops_own_add_dated_as_it_landed_is_told_from_one_put_back(pair, back):
+    """The date of its own add is no later than that stop's order, and a person's is."""
+    _first_wrote_rekordbox(pair)
+    pair.world.dates["t4"] = datetime.now(UTC)
+    _before_a_move(pair)
+    if back:
+        _put_back(pair, "4", datetime.now(UTC))
+    else:
+        # Its row gone outright, so rekordbox says no moment for the removal.
+        pair.world.sql("DELETE FROM djmdSongPlaylist WHERE PlaylistID = ? AND ContentID = '4'", pair.rekordbox)
+    pair.right()
+    for _ in range(3):
+        exited(sync())
+    _settled_as(pair, *("14325" if back else "1325"))
+
+
 def test_a_track_put_back_on_tidal_and_then_taken_off_in_rekordbox_stays_off(pair):
     """Both are changes since the stop, and the later one stands."""
     _first_brought(pair)
