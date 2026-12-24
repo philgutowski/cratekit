@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from cratekit.modules.outbound import pairs
-from cratekit.sync import held_plan, pair_write
+from cratekit.sync import held_plan
 from tests._sync_builders import exited
 from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_rebuild import _release_process_locks as _release_process_locks  # noqa: PLC0414
@@ -24,6 +24,8 @@ from tests.test_sync_pair_two_stops import Twice
 from tests.test_sync_pair_two_stops import pair as pair  # noqa: PLC0414
 
 LONG_AGO = timedelta(days=-9)
+#: How long after a sync asks for a track Tidal may date that add, and a later date is a person's.
+WITHIN = timedelta(minutes=10)
 
 
 def _now(ahead: int = 0) -> datetime:
@@ -75,7 +77,7 @@ def _asked_by_a_sync(pair: Twice, lands: bool | None, *, ahead: int = 0, rekordb
 
 def _held_to(pair: Twice, before: dict[str, str], *rows: str) -> None:
     """The snapshot holds these rows' tracks to ten minutes from now, and each other date as it was."""
-    dates, until = dict(pair.pair().account_added), _now() + pair_write.OWN_ADD_WITHIN
+    dates, until = dict(pair.pair().account_added), _now() + WITHIN
     for row in rows:
         assert timedelta(0) <= until - datetime.fromisoformat(dates.pop(f"t{row}")) < timedelta(minutes=2)
     assert dates == {one: said for one, said in before.items() if one[1:] not in rows}
@@ -119,7 +121,7 @@ def test_one_a_person_puts_back_on_tidal_after_that_is_kept_and_named(pair, land
     pair.takes_off("rekordbox", "5")
     if lands is not False:
         pair.takes_off("account", "5")
-    _put_back_on_tidal(pair, after=pair_write.OWN_ADD_WITHIN + timedelta(minutes=1))
+    _put_back_on_tidal(pair, after=WITHIN + timedelta(minutes=1))
     pair.right()
     done = exited(sync())
     (call,) = [one for one in done["data"]["items"] if one["side"] == "merge"]
