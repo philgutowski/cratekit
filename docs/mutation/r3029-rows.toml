@@ -160,10 +160,10 @@ file = "src/cratekit/sync/pair_stopped.py"
 surface = "user"
 tests = ["tests/test_sync_pair_answered_add.py", "tests/test_sync_pair_failed_add_request.py"]
 old = '''
-    return {track: max(first, failed.get(track, first)) for track, first in began.items()}
+    return {track: max(began, failed.get(track, began)) for track, (_at, began) in latest.items()}
 '''
 new = '''
-    return dict(began)
+    return {track: began for track, (_at, began) in latest.items()}
 '''
 
 [[rows]]
@@ -227,4 +227,17 @@ old = '''
 '''
 new = '''
         self._named.setdefault(playlist_id, frozenset())
+'''
+
+[[rows]]
+id = "R19_first_record_dated"
+description = "doubted_since: the first record's time is read, not the one the latest carried on"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_answered_add.py", "tests/test_sync_pair_failed_add_request.py"]
+old = '''
+            latest[track] = max(latest.get(track, (moment, began)), (moment, began))
+'''
+new = '''
+            latest[track] = min(latest.get(track, (moment, began)), (moment, began))
 '''

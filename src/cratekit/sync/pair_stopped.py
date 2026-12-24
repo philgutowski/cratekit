@@ -307,18 +307,20 @@ def doubted_since(records: Iterable[Any], **which: Any) -> dict[str, datetime]:
 
     THE FIRST SUCH ADD'S TIME STANDS, or a refused track would hold the pair for as long as
     adds leave it not known. A failed add since starts it again, as it does its own (R-3021).
+    THE LATEST RECORD IS READ, each having carried that time on: a run continued after its add
+    failed writes over the failure's own.
     """
     from cratekit.favorites import placeholders
 
-    began: dict[str, datetime] = {}
+    latest: dict[str, tuple[datetime, datetime]] = {}
     failed: dict[str, datetime] = {}
     for track, moment, kept in _asked(records, **which):
         if isinstance(kept, Mapping):
-            first = placeholders.parse_hearted(kept.get(SINCE)) or moment
-            began[track] = min(began.get(track, first), first)
+            began = placeholders.parse_hearted(kept.get(SINCE)) or moment
+            latest[track] = max(latest.get(track, (moment, began)), (moment, began))
         else:
             failed[track] = max(failed.get(track, moment), moment)
-    return {track: max(first, failed.get(track, first)) for track, first in began.items()}
+    return {track: max(began, failed.get(track, began)) for track, (_at, began) in latest.items()}
 
 
 def asked_lately(

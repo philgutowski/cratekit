@@ -243,6 +243,37 @@ def test_a_failed_add_since_starts_the_six_hours_again(leaving):
     _pending(leaving, exited(sync()), "3")
 
 
+def test_a_failed_adds_time_outlives_its_own_run_continued_and_another_add(leaving):
+    """The continue writes over the failure's time, which its record and the one after it carry on."""
+    leaving.add("3")
+    _reordered(leaving.world, leaving.rekordbox, "1", "3", "2")
+    leaving.provider.wont = {"t3"}
+    leaving.leaves("unread", "3")
+
+    def later(hours: float) -> None:
+        leaving.right()
+        _in(leaving, hours)
+        leaving.monkeypatch.setattr("cratekit.sync.pair_write.timestamp", lambda: _at(hours))
+
+    later(5)
+    leaving.provider.wont = set()
+    leaving.provider.fails(lost, lands=True, add=1)
+    run_id = leaving.stops(lost)
+    assert leaving.provider.members == ["t1", "t2", "t3"]
+    for hours, command in ((5.1, lambda: drive(["--run", run_id, *VERB])), (5.2, sync)):
+        later(hours)
+        leaving.serves("t1", "t2")
+        leaving.provider.unread = True
+        failed(command())
+    later(6.5)
+    leaving.serves("t1", "t2")
+    _pending(leaving, exited(sync()), "3")
+    leaving.right()
+    exited(sync())
+    # The snapshot is stamped by the clock as it is, so the records made hours on are not let go.
+    assert leaving.held == ["1", "3", "2"] and leaving.provider.members == ["t1", "t3", "t2"]
+
+
 @pytest.mark.parametrize("shown", (True, False), ids=("the-latest", "an-earlier"))
 def test_the_latest_answered_add_alone_says_what_settles_the_track(leaving, shown):
     """What it asked for with 3 is from after every add; what an earlier one did is from after that one."""
