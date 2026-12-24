@@ -314,6 +314,11 @@ class FakeAccount:
             left={one: tuple(other for other in asked if other != one) for one in left},
         )
 
+    def added_dates(self, playlist_id: str) -> dict[str, str]:
+        """R-3045. Nothing: this account reads no list back."""
+        del playlist_id
+        return {}
+
     def folders(self) -> dict[str, str]:
         return {
             folder_id: name
