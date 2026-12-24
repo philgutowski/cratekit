@@ -3207,12 +3207,13 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   the pair at the next `sync pair` once any crate landing since brings it
   in, found by its file's ISRC, so a job driven by hand with `intake land
   --manifest` and no `--pass` is enough; leave the job open until then. When one side added and the other removed between syncs, the later change
-  wins; with either time unknown the track stays and is named. A track of the last whole sync that
-  a sync you skipped rekordbox on put on Tidal itself is no change of yours there: taken off in rekordbox
-  since, it stays off both sides (R-3046). Taken off both instead and put back on Tidal by you before a
-  sync writes both sides, it is taken off there; added once more after that, it stays. A track new since
-  the last whole sync, put on Tidal by such a sync and taken off in rekordbox alone, comes back; taking
-  it off once more after that holds.
+  wins; with either time unknown the track stays and is named. A track both sides held at the last whole
+  sync, taken off both and put back in rekordbox, is put on Tidal by the next one, and where that sync skipped rekordbox
+  or stopped, its add is no change of yours: taken off in rekordbox since, the track stays off both
+  sides (R-3046). A date Tidal gives it more than ten minutes after that sync asked is yours, so one you put
+  on Tidal later than that is kept; sooner, it is taken off there, and added once more after that, it stays. A track new
+  since the last whole sync, put on Tidal by a sync that skipped rekordbox and taken off in rekordbox alone, comes back;
+  taking it off once more after that holds.
 - **A track Tidal swaps or withdraws stays in its twin (U1112).** A track
   gone from the Tidal playlist since the last sync leaves its twin only when
   Tidal still offers it, so a person took it off. When Tidal puts another
@@ -3484,7 +3485,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   rekordbox before the next sync, stays off: that sync takes it off Tidal where the add
   did land (R-3026). It goes only where Tidal dates it no later than that write. With a
   later date, or none, you may have added it there since, so it is kept on both sides, unless
-  an earlier stopped sync had left it on both, and
+  an earlier stopped sync had left it on both, or the last whole sync had and Tidal dates it within ten minutes
+  of that write asking (R-3046), and
   taking it off once more after that sync holds. Where Tidal does not list it, the list may
   be from before that write, so for six hours after it the pair is left pending with nothing
   recorded as synced, and named as above. That holds only while the pair is otherwise as its

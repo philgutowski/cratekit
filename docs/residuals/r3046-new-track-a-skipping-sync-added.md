@@ -13,7 +13,7 @@ an addition to rekordbox and names no conflict, so it does not say who added it.
 **Measured cost.** Driven on fakes through `sync pair`, the same before R-3046. 6 added in rekordbox, a sync with
 rekordbox skipped, 6 taken off in rekordbox, its row flagged or gone: the next sync puts it back there and
 leaves it on Tidal. Taken off once more after that, it stays off. Where that sync's add landed and
-raised it stays off at once.
+raised it stays off at once if Tidal dates it no later than that write, and comes back if later.
 
 **Closes when:** a sync that records no snapshot keeps the row of each track its own answered add put on Tidal,
 as R-3026 keeps one not known to have landed, or the sides it left agreeing move that track's base as

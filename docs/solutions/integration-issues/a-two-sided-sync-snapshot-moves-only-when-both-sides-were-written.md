@@ -100,9 +100,15 @@ build did not, and a track a person had taken off came back.
 
 The snapshot's own dates have the same trap with no stop at all (R-3046, 2026-12-24). A sync that skips
 one side moves no snapshot, so the date it holds of a track that sync then adds itself is older than the
-add's, and the add reads as a person's. The date goes just before the request, and only the date: what
-each side held stays, or the removal still owed on the other side is lost. It goes in the same guarded
-step as the request, so one never sent forgets nothing and one that cannot be forgotten is never sent.
+add's, and the add reads as a person's. So does one of a sync of both sides that raised. The date is
+moved just before the request, and only the date: what each side held stays, or the removal still owed
+on the other side is lost.
+
+The first build forgot the date, and the review showed what that costs: with none to hold a later one to, a
+track a person then put back on Tidal was taken off, which had been kept. Failing by keeping had become
+failing by deleting. The date is replaced instead by the latest moment the add can be dated, this
+machine's clock and ten minutes. That clock is no stand in for the date, and it does for a bound: an own
+add dated past it comes back, as before, and a person's inside it is the one case still taken off.
 
 ## The order has a later base of its own (R-3038, 2026-12-24)
 
