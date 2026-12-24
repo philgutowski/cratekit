@@ -621,8 +621,8 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         judged = as_left(since) if since is not None else None
     # R-3043. Where the account's order leads, a row of a track it lists and cannot read
     # goes where it lists it. Never off a short listing, which moves no snapshot, so the
-    # place is not lost. R-3052. Where a stopped order is finished, each goes where that
-    # order has it, never where the interrupted moves left it.
+    # place is not lost, but at a finish. R-3052. Where a stopped order is finished, each
+    # goes where that order has it, never where the interrupted moves left it.
     followed: Mapping[str, str] = {}
     places: Sequence[str] = listed_order
     unread_rows = {alias(one) for one in unread if one in links} & unread_keys

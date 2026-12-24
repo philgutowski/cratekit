@@ -734,6 +734,36 @@ def test_a_stop_rekordbox_led_leaves_it_where_rekordbox_has_it(four):
     _stands(four, "21435", "12435")
 
 
+def test_a_track_that_reads_moved_on_tidal_since_the_stop_ends_as_it_did(four):
+    """Nothing is finished then, so the row stays behind its neighbour in rekordbox: a residual's cost."""
+    _stopped(four)
+    _on_tidal(four, "13425")
+    exited(sync())
+    _stands(four, "34215", "13425")
+
+
+def test_a_finish_off_a_short_listing_ends_as_it_did(four):
+    """It places nothing and moves no snapshot, and the place is lost all the same: a residual's cost."""
+    _stopped(four)
+    before = four.base()
+    four.monkeypatch.setattr(LivePlaylist, "num_tracks", property(lambda one: len(four.provider.members) + 1))
+    exited(sync())
+    assert "".join(four.held) == "43521" and four.base() == before
+    four.monkeypatch.setattr(LivePlaylist, "num_tracks", property(lambda one: four.provider.declared))
+    exited(sync())
+    _reads(four)
+    exited(sync())
+    _settled_as(four, *"43521")
+
+
+def test_a_stop_of_a_pair_whose_tidal_order_is_no_longer_written_is_finished_as_it_was(four):
+    """The playlist moved out of the folder whose pairs keep it, between the stop and the finish."""
+    _stopped(four)
+    four.world.sql("UPDATE djmdPlaylist SET ParentID = 'root' WHERE ID = ?", four.rekordbox)
+    exited(sync())
+    _stands(four, "43521", "14325")
+
+
 @pytest.mark.parametrize("moved, tidal", (("", "14352"), ("43125", "43152")))
 def test_a_stop_that_wrote_rekordbox_is_finished_as_it_was(four, moved, tidal):
     """It had placed the row. Moved on Tidal since, rekordbox keeps it where that write put it."""
