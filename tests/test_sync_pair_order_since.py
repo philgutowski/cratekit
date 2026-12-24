@@ -330,6 +330,22 @@ def test_a_track_added_back_on_tidal_and_moved_there_after_a_later_sync_leads(pa
     assert pair.provider.members == [f"t{one}" for one in pair.held]
 
 
+@pytest.mark.parametrize("first", ("5123", "1523"))
+def test_a_track_added_back_on_tidal_and_moved_last_after_a_later_stop_leads(pair, first):
+    """That stop kept 5 before the rest, so 5 last since is a move and no place Tidal gave an add."""
+    _first_brought(pair)
+    _put_back(pair, "5", datetime.now(UTC))
+    _on_tidal(pair, first)
+    pair.right()
+    _nothing_landed(pair)
+    pair.puts(*"2143")
+    _on_tidal(pair, "1235")
+    exited(sync())
+    exited(sync())
+    assert "".join(one for one in pair.held if one != "4") == "1235"
+    assert pair.provider.members == [f"t{one}" for one in pair.held]
+
+
 @pytest.mark.parametrize("later", ("stopped", "skipped"))
 def test_a_track_added_back_on_tidal_and_put_first_there_leads_alone(pair, later):
     """An add goes last, so one standing before an older track was moved by a person."""
