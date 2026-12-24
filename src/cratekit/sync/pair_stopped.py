@@ -22,9 +22,9 @@ orders for minutes (``sync/pair_plan``).
 **AND ITS ADDITIONS AND REMOVALS, WHEN IT WROTE BOTH SIDES.** The order begins
 only once those returned, or once an add failed with the order still owed, its
 start then holding what is known to be there (R-3011), so where it also committed
-rekordbox the plan merges against what it left. Where it skipped rekordbox neither base moves,
-since a base moved for one side alone reads the other side's removals as
-never made (``docs/solutions``, the two sided snapshot).
+rekordbox the plan merges against what it left. Where it skipped rekordbox its own record moves
+neither base, unless an earlier stop wrote it (R-3025, below), since a base moved for one side
+alone reads the other side's removals as never made (``docs/solutions``, the two sided snapshot).
 
 **SENT BLIND, A WRITE IS PENDING UNTIL IT CAN BE READ (U231).** Moves go with
 no read back between them, recorded first (:func:`moving_step`). The next
@@ -44,12 +44,13 @@ later one where only it says how far its moves got, or where only it says what i
 in rekordbox and nothing of the later one is known to have landed. The
 later one's order is then the one owed, with its own rows placed, so it is read beside
 the earlier write (:class:`Owed`) and for its order alone: the moves, the reading they
-are judged from, the fold and the links stay the earlier one's.
+are judged from, the bases and the links are read without it.
 
 **AND ONE THAT SKIPPED REKORDBOX NEVER HIDES WHAT AN EARLIER ONE PUT THERE (R-3025).**
 Where the later one stands, for its moves and what it left on the account, the bases are
 still those of the latest stop that wrote rekordbox, moved on by each stop since
-(:func:`left_on_both`) only for a track both sides held, or neither, as it began.
+(:func:`left_on_both`) only for a track both sides held, or neither, as it began. They say
+what each side held and no order: who changed the order is judged as it is without them.
 
 Pure: it reads and writes nothing. Layer: modules.
 """
@@ -395,8 +396,10 @@ def _read(
 class LeftOnBoth:
     """What stopped writes left on each side, for a plan to merge against (R-3025).
 
-    ``account`` is ids and ``rekordbox`` memberships, each in order. ``agreed`` is when
-    a later stop last found a track on both sides, by key.
+    ``account`` is ids and ``rekordbox`` memberships. WHAT EACH SIDE HELD, NEVER ITS
+    ORDER, where more than one stop is read: a change of order is measured as it is
+    without them (``pair_merge.Base.order``). ``agreed`` is when a later stop last found
+    a track on both sides, by key.
     """
 
     account: tuple[str, ...]
@@ -427,17 +430,13 @@ def left_on_both(
         there = {track(one) for one in now}
         here = {row(content_id) for content_id, _row in write.rekordbox}
         both, owed = there & here, there ^ here
-        kept = [one for one in now if track(one) in both or one in account]
-        account = pair_merge.placed(
-            kept, [one for one in account if track(one) in owed or one in kept]
+        account = (
+            *(one for one in now if track(one) in both),
+            *(one for one in account if track(one) in owed),
         )
-        rekordbox = _placed_rows(
-            [
-                *(one for one in write.rekordbox if row(one[0]) in both),
-                *(one for one in rekordbox if row(one[0]) in owed),
-            ],
-            write.rekordbox,
-            rekordbox,
+        rekordbox = (
+            *(one for one in write.rekordbox if row(one[0]) in both),
+            *(one for one in rekordbox if row(one[0]) in owed),
         )
         agreed.update(dict.fromkeys(both, write.at))
     return LeftOnBoth(account, rekordbox, agreed)
@@ -447,19 +446,6 @@ def _account_left(write: StoppedWrite) -> tuple[str, ...]:
     """The account as ``write`` left it, in the order it asked: a track that never landed is not there."""
     there = set(write.start)
     return tuple(one for one in pair_merge.placed(write.target, write.start) if one in there)
-
-
-def _placed_rows(
-    rows: Iterable[tuple[str, str]],
-    leading: Iterable[tuple[str, str]],
-    other: Iterable[tuple[str, str]],
-) -> tuple[tuple[str, str], ...]:
-    """``rows`` in the order of ``leading``, each it lacks after the row it follows in ``other``."""
-    of: dict[str, list[tuple[str, str]]] = {}
-    for one in rows:
-        of.setdefault(one[0], []).append(one)
-    order = pair_merge.placed(*([one[0] for one in held if one[0] in of] for held in (leading, other)))
-    return tuple(one for content_id in order for one in of[content_id])
 
 
 def _account_of(key: str, steps: Mapping[str, Any], *, new: str, made: str) -> str:
