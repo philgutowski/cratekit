@@ -131,5 +131,11 @@ among the tracks that read, and leading for it then undid an order made in rekor
 
 Where a later sync stopped with its order still owed (R-3049), who leads and what is left to finish are two
 questions, and the kept move answers the first alone. Folded into what ends the stopped order it leaves that order
-half done. It is judged where the stop found the track, since the stop's own moves have reordered the
-rest since; only off those moves' path is where it stands now asked too, as a person may have put it back.
+half done.
+
+A stopped write's own moves are nobody's, and both ends must know it. A second write that starts on the
+order they left, compared with the order from before them, read a track nobody touched as moved, and the first build then led for it. So the
+track is judged where that write found it, and stands moved now only in an order the moves it is known to
+have landed, and the one that may have, can leave (`StoppedWrite.ways`). Whether the account stands
+anywhere on the moves' path does not answer it: a person can put a track back where a move never sent
+would have left it.

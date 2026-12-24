@@ -609,8 +609,16 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             )
         elif judging and held.order_left is not None:
             # R-3049. NOR DOES A STOP LATER THAN THAT SYNC know of a move it could not read. IT LEADS
-            # OVER THE STOPPED ORDER and never ends it, which is finished all the same.
-            stopped = replace(stopped, unseen_moved=_unseen_at_stop(held.order_left, listed_keys, off_path, alias=alias))
+            # OVER THE STOPPED ORDER and never ends it, which is finished all the same. A continue
+            # of the stop keeps it later than the stop.
+            stopped = replace(
+                stopped,
+                unseen_moved=(
+                    _unseen_at_stop(held.order_left, stopped_write, listed_keys, alias=alias)
+                    if order_left is None
+                    else as_left(order_left).unseen_moved
+                ),
+            )
     judged = stopped
     if judged is None and judging:
         # R-3038. NOTHING IS LEFT TO FINISH, so who changed the order since is told from
@@ -806,6 +814,13 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         account_dates=dict(dates),
         account_before=account_before,
         account_listed=tuple(listed_order or account_now),
+        # R-3049. Where a later sync kept the order, that says where the account was left.
+        stop_ways=(
+            stopped_write.ways
+            if stopped_write is not None and stopped_write.pending and order_left is None
+            else ()
+        ),
+        stop_began=stopped_write.start if stopped_write is not None else (),
         finishing=(
             stopped_write.run_id
             if (folded or stopped is not None or reordered_since_stop)
@@ -1067,19 +1082,38 @@ def _unseen_moved(
     )
 
 
-def _unseen_at_stop(left: Any, now: Sequence[str], off_path: bool, *, alias: Callable[[str], str]) -> bool:
-    """Whether a track that reads now was moved on the account before the stop that kept ``left`` as it began (R-3049).
+def _unseen_at_stop(
+    left: Any,
+    write: pair_stopped.StoppedWrite,
+    now: Sequence[str],
+    *,
+    alias: Callable[[str], str],
+) -> bool:
+    """Whether a track of ``left`` that reads now was moved on the account before ``write`` stopped (R-3049).
 
-    JUDGED WHERE THAT STOP FOUND IT, since its own moves may have reordered the rest since.
-    Off those moves' path a person may have put it back, so there it must not be back now either.
+    JUDGED WHERE THAT WRITE FOUND IT, since its own moves may have reordered the rest since,
+    and led for only while it stands where one of the orders those moves can have left has
+    it, or is not back for certain where it was before the move.
     """
-    stood = pair_merge.distinct(alias(one) for one in left.account)
-    found = [one for one in stood if one in set(now)]
-    return any(
-        _unseen_moved(one, stood, found, alias=alias)
-        and (not off_path or _unseen_moved(one, stood, now, alias=alias))
-        for one in left.unseen
-    )
+    ways = [tuple(alias(one) for one in way) for way in write.ways]
+    began = pair_merge.distinct(alias(one) for one in write.start)
+    found = [one for one in began if one in set(now)]
+    for unseen in left.unseen:
+        known = [alias(one) for one in unseen.account]
+        moved = {alias(one) for one in unseen.moved}
+        for track in {alias(one) for one in unseen.tracks} & set(found):
+            passed = pair_merge.passed_by(track, known, began)
+            was_moved = (
+                not passed or bool(passed & set(now))
+                if track in moved
+                else bool(pair_merge.moved_among(known, found, (track,), found))
+            )
+            if was_moved and (
+                any(pair_merge.stands_as(track, now, way) for way in ways)
+                or pair_merge.moved_among(known, now, (track,), now, in_doubt=True)
+            ):
+                return True
+    return False
 
 
 def _last_stop(write: pair_stopped.StoppedWrite) -> pair_stopped.StoppedWrite:

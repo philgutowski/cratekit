@@ -206,6 +206,11 @@ class StoppedWrite:
         return self.moves_recorded and self.moving_at is None
 
     @property
+    def ways(self) -> tuple[tuple[str, ...], ...]:
+        """Each order this write's own moves can have left the account in, its start where it sent none (R-3049)."""
+        return passed(self.start, self.target)[self.landed : self.sent + 1]
+
+    @property
     def pending(self) -> bool:
         """Whether its moves were sent with no read back, so it is read as pending (U231)."""
         return self.moving_at is not None

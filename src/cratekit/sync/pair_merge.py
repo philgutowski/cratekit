@@ -264,6 +264,11 @@ def passed_by(track: str, now: Sequence[str], was: Sequence[str]) -> frozenset[s
     return before ^ both.intersection(now[: now.index(track)])
 
 
+def stands_as(track: str, now: Sequence[str], was: Sequence[str]) -> bool:
+    """Whether both orders hold ``track`` and it changed sides with nothing between them (R-3049)."""
+    return track in now and track in was and not passed_by(track, now, was)
+
+
 def _rising(values: Sequence[int]) -> list[int]:
     """How long the longest rising run ending at each value is."""
     ends: list[int] = []
@@ -419,5 +424,5 @@ def appended(now: Sequence[str], removed: Iterable[str], added: Sequence[str]) -
 __all__ = [
     "ACCOUNT", "ADDITION_LATER", "REKORDBOX", "REMOVAL_LATER", "TIME_UNKNOWN", "Base", "Call",
     "Merged", "Side", "Stopped", "appended", "as_held", "distinct", "merge", "moved_among",
-    "order_changed", "passed_by", "placed"
+    "order_changed", "passed_by", "placed", "stands_as"
 ]
