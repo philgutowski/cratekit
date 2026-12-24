@@ -198,6 +198,22 @@ def test_a_track_moved_in_rekordbox_after_a_sync_past_a_pending_stop_and_a_later
     _settled_as(pair, "2", "4", "3", "1", "5")
 
 
+def test_an_order_settled_on_tidal_between_the_stops_leads_the_first_ones(pair):
+    """It is the order the pair last held, so read against the snapshot it would be no change of the person's."""
+    pair.puts("2", "3", "1", "6", add=("3", "6"))
+    pair.stopped_by(lands=True, move=1)
+    pair.right()
+    for order, readings in ((("1", "6", "3", "2"), 3), (("1", "6", "2", "3"), 2)):
+        pair.provider.members[:] = [f"t{one}" for one in order]
+        for _ in range(readings):
+            gated(rekordbox="skip", account="skip")
+    pair.puts("2", "4", "3", "1", "6", add=("4",))
+    pair.stopped_by(lands=False, rekordbox="skip", add=1)
+    pair.right()
+    exited(sync())
+    _settled_as(pair, "1", "6", "2", "4", "3")
+
+
 def test_the_gate_names_the_earlier_stop_whose_rekordbox_write_is_read(pair):
     _first_wrote_rekordbox(pair)
     first = _read_back_run()

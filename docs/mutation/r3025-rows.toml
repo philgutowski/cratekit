@@ -202,7 +202,7 @@ old = '''synced=synced, order=in_order'''
 new = '''synced=synced, order=None'''
 
 [[rows]]
-id = "R21_order_of_the_snapshot"
+id = "R21_snapshots_order"
 description = "plan_pair: a first stop read for its moves gives no order, the snapshot's read in its place"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
