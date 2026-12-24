@@ -23,7 +23,7 @@ from tests.test_sync_pair import sync as gated
 from tests.test_sync_pair_discover import LivePlaylist, sync
 from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
 from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
-from tests.test_sync_pair_failed_add_request import _settled_as
+from tests.test_sync_pair_failed_add_request import WAYS, _settled_as
 from tests.test_sync_pair_two_stops import _first_wrote_rekordbox
 from tests.test_sync_pair_two_stops import pair as pair  # noqa: PLC0414
 
@@ -286,6 +286,40 @@ def test_a_playlist_whose_one_track_it_was_is_not_read_as_an_old_list(pair, reko
     _settled_as(pair, "4")
 
 
+def _its_own_add_taken_off_again(pair) -> str:
+    """Swapped for 3, whose add landed and raised, then for 4, whose add did not land: the second run."""
+    pair.takes_off("rekordbox", "2")
+    exited(sync())
+    pair.takes_off("rekordbox", "1")
+    pair.puts("3", add=("3",))
+    pair.stopped_by(lands=True, add=1)
+    _dated(pair, "3")
+    pair.takes_off("rekordbox", "3")
+    pair.puts("4", add=("4",))
+    run_id = pair.stopped_by(lands=False, add=1)
+    assert pair.provider.members == []
+    return run_id
+
+
+@WAYS
+def test_a_list_from_before_it_came_off_is_never_written_from(pair, way):
+    """3 is known to be off, so a list of it alone is old, and what a person put there since is kept."""
+    run_id = _its_own_add_taken_off_again(pair)
+    pair.provider.members.append("t9")
+    pair.serves("t3")
+    pair.again(way, run_id)
+    assert pair.provider.members == ["t9"]
+
+
+def test_one_a_person_put_back_before_a_continue_is_not_taken_off_by_it(pair):
+    run_id = _its_own_add_taken_off_again(pair)
+    pair.provider.members.append("t3")
+    pair.world.dates["t3"] = datetime.now(UTC)
+    pair.right()
+    failed(pair.again("continued", run_id))
+    assert pair.provider.members == ["t3"]
+
+
 def test_a_row_a_sync_took_out_itself_is_no_persons_removal(pair, monkeypatch):
     """Served the list from before both adds, it read 3 as taken off on Tidal. Nobody took it off."""
     _asked_for_3(pair)
@@ -426,3 +460,26 @@ def test_only_the_rows_a_sync_takes_out_of_that_playlist_are_forgotten(cfg):
     assert kept() == {("run-1", "mine"): ["t4"], ("run-2", "mine"): ["t4"], ("run-1", "other"): ["t3", "t4"]}
     (one, *_rest) = [said for one in held_plan.carried()[0] for said in one.done.values()]
     assert one["account"] == at, "what else the write kept is lost"
+
+
+def test_a_track_known_to_be_off_is_one_nothing_asked_for_since():
+    on = pair_stopped.Asked("t3", "3", NOON)
+    off = pair_stopped.Asked("t3", "3", NOON, NOON + SECOND)
+    again = pair_stopped.Asked("t3", "3", NOON + 2 * SECOND)
+    assert pair_stopped.known_off((on,)) == frozenset() == pair_stopped.known_off(())
+    assert pair_stopped.known_off((off, pair_stopped.Asked("t4", "4", NOON))) == {"t3"}
+    assert pair_stopped.known_off((off, again)) == pair_stopped.known_off((again, off)) == frozenset()
+
+
+def test_a_removal_is_said_of_its_own_track_and_kept_beside_what_the_write_kept(cfg):
+    at = NOON.isoformat()
+    asked = {"t3": pair_stopped.asked_row("3", at), "t4": pair_stopped.asked_row("4", at)}
+    for key in ("mine", "other"):
+        held_plan.carry(held_plan.Steps("run-1", "d1", {key: {"account": at, STEP_ASKED_ROWS: asked}}), key)
+    pair_write._say_taken_off("mine", ("t3",))
+    never = SimpleNamespace(marked="", synced="")
+    records, _problems = held_plan.carried()
+    mine = pair_read.asked_rows(records, "mine", never)
+    assert {one.track: one.off is not None for one in mine} == {"t3": True, "t4": False}
+    assert {(one.row, one.at) for one in mine} == {("3", NOON), ("4", NOON)}
+    assert pair_stopped.known_off(pair_read.asked_rows(records, "other", never)) == frozenset()

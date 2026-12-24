@@ -49,6 +49,20 @@ def since_snapshot(held: Any, began: datetime) -> bool:
     return True
 
 
+def asked_rows(records: Iterable[Any], account_id: str, held: Any) -> tuple[pair_stopped.Asked, ...]:
+    """The tracks this pair's writes asked for since its snapshot and never knew to have landed (R-3026)."""
+    if not account_id or held is None:
+        return ()
+    return pair_stopped.asked_rows(
+        records,
+        account_id=account_id,
+        since=lambda at: since_snapshot(held, at),
+        new=NEW,
+        made=STEP_MADE,
+        asked=STEP_ASKED_ROWS,
+    )
+
+
 @dataclass
 class _Reader:
     """What one plan reads once and every pair shares."""
@@ -193,17 +207,8 @@ class _Reader:
         return tuple(held_plan.carried()[0])
 
     def asked_rows(self, account_id: str, held: Any) -> tuple[pair_stopped.Asked, ...]:
-        """The tracks this pair's writes asked for since its snapshot and never knew to have landed (R-3026)."""
-        if not account_id or held is None:
-            return ()
-        return pair_stopped.asked_rows(
-            self.carried,
-            account_id=account_id,
-            since=lambda at: since_snapshot(held, at),
-            new=NEW,
-            made=STEP_MADE,
-            asked=STEP_ASKED_ROWS,
-        )
+        """:func:`asked_rows` over what every unfinished write carried."""
+        return asked_rows(self.carried, account_id, held)
 
     def stopped_write(self, account_id: str, held: Any) -> Any:
         """The write on this pair that stopped part way through its order since its snapshot, or None (U225).

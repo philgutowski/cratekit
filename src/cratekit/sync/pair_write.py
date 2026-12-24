@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
@@ -685,6 +685,29 @@ def rekordbox_half(cfg: config.Config, db: Any, pairs: Sequence[PairPlan]) -> di
     return said
 
 
+def _rewrite_asked(
+    playlist_id: str, now: Callable[[Mapping[str, Any]], Mapping[str, Any]]
+) -> None:
+    """Say anew what each unfinished write on this pair asked for, all else it kept left as it is (R-3026)."""
+    from cratekit.sync import held_plan
+
+    for record in held_plan.carried()[0]:
+        for key, steps in record.done.items():
+            asked = steps.get(STEP_ASKED_ROWS) if isinstance(steps, Mapping) else None
+            if not isinstance(asked, Mapping) or pair_stopped.account_of(
+                key, steps, new=NEW, made=STEP_MADE
+            ) != playlist_id:
+                continue
+            said = dict(now(asked))
+            if said == asked:
+                continue
+            left = held_plan.Steps(record.run_id, record.digest, {key: {**steps, STEP_ASKED_ROWS: said}})
+            try:
+                held_plan.carry(left, key)
+            except OSError as exc:
+                raise steps_unwritten(record.run_id, exc) from None
+
+
 def _forget_asked(playlist_id: str, rows: Sequence[str]) -> None:
     """Forget that an add asked for the tracks of rows this sync takes out of rekordbox itself (R-3026).
 
@@ -692,24 +715,36 @@ def _forget_asked(playlist_id: str, rows: Sequence[str]) -> None:
     a person, and take its track off the account. Forgotten and not committed, the track
     is kept, as one nothing is known of is.
     """
-    from cratekit.sync import held_plan
-
     going = set(rows)
-    for record in held_plan.carried()[0] if going else ():
-        for key, steps in record.done.items():
-            asked = steps.get(STEP_ASKED_ROWS) if isinstance(steps, Mapping) else None
-            if not isinstance(asked, Mapping) or pair_stopped.account_of(
-                key, steps, new=NEW, made=STEP_MADE
-            ) != playlist_id:
-                continue
-            kept = {track: said for track, said in asked.items() if pair_stopped.row_of(said) not in going}
-            if len(kept) == len(asked):
-                continue
-            left = held_plan.Steps(record.run_id, record.digest, {key: {**steps, STEP_ASKED_ROWS: kept}})
-            try:
-                held_plan.carry(left, key)
-            except OSError as exc:
-                raise steps_unwritten(record.run_id, exc) from None
+    if going:
+        _rewrite_asked(
+            playlist_id,
+            lambda asked: {
+                track: said for track, said in asked.items() if pair_stopped.row_of(said) not in going
+            },
+        )
+
+
+def _say_taken_off(playlist_id: str, tracks: Iterable[str]) -> None:
+    """Say of each of these, put there by a write's own add, that it is known to be off again (R-3026).
+
+    One that cannot be kept is left, since the removal landed and the write goes on.
+    """
+    off, at = set(tracks), timestamp()
+    if not off:
+        return
+    try:
+        _rewrite_asked(
+            playlist_id,
+            lambda asked: {
+                track: {**said, pair_stopped.OFF: at}
+                if track in off and pair_stopped.row_of(said)
+                else said
+                for track, said in asked.items()
+            },
+        )
+    except CratekitError:
+        return
 
 
 def _asked_lately(cfg: config.Config, playlist_id: str) -> frozenset[str]:
@@ -831,6 +866,7 @@ def _write_account(
             removed = tuple(remote.remove_tracks(playlist_id, one.account_removes))
         except Exception:
             removed = remote.taken_off(playlist_id)
+            _say_taken_off(playlist_id, set(removed).intersection(one.own_adds_off))
             if removed:
                 # R-2996. AN EARLIER REQUEST LANDED. Not one of the rest is said to be
                 # there, or a list from between two requests would read as the playlist
@@ -843,6 +879,7 @@ def _write_account(
                     before, one.account_removes, ()
                 ) or pair_merge.appended(before, removed, ())
             raise
+        _say_taken_off(playlist_id, set(removed).intersection(one.own_adds_off))
         done.account_removed = len(removed)
     if held is not None and held.issuperset(one.account_adds):
         added = one.account_adds

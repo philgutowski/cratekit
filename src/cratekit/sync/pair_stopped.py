@@ -88,6 +88,8 @@ FINISHES = "finishes"
 BESIDE = "beside"
 #: R-3026. The rekordbox row a track asked for was, beside :data:`AT`.
 ROW = "row"
+#: R-3026. When a later write is known to have taken that track off the account again.
+OFF = "off"
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,12 +97,13 @@ class Asked:
     """One track a write asked the account for and never knew to have landed (R-3026).
 
     ``row`` is the rekordbox row it was, which its playlist held, and ``at`` when the
-    write learned no more.
+    write learned no more. ``off`` is when a later write is known to have taken it off.
     """
 
     track: str
     row: str
     at: datetime
+    off: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -339,8 +342,20 @@ def asked_rows(
             row = row_of(said)
             at = placeholders.parse_hearted(said.get(AT)) if row else None
             if at is not None and since(at):
-                found.append(Asked(str(track), row, at))
+                found.append(Asked(str(track), row, at, placeholders.parse_hearted(said.get(OFF))))
     return tuple(found)
+
+
+def known_off(asked: Iterable[Asked]) -> frozenset[str]:
+    """The tracks of ``asked`` a later write is known to have taken off, and none asked for since (R-3026).
+
+    A list holding one is from before that write, or a person put it back.
+    """
+    latest: dict[str, Asked] = {}
+    for one in asked:
+        if one.track not in latest or one.at > latest[one.track].at:
+            latest[one.track] = one
+    return frozenset(track for track, one in latest.items() if one.off is not None)
 
 
 def asked_lately(
@@ -662,7 +677,7 @@ def reordered(kept: Sequence[str], now: Sequence[str]) -> bool:
 
 
 __all__ = [
-    "Asked", "Owed", "StoppedWrite", "account_of", "asked_lately", "asked_row", "asked_rows", "finished",
+    "Asked", "Owed", "StoppedWrite", "account_of", "asked_lately", "asked_row", "asked_rows", "finished", "known_off",
     "front_moves", "moving_step", "row_of", "shows", "ordering_step",
     "passed", "passed_by", "positions", "reached", "reordered", "stopped_writes"
 ]
