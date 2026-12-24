@@ -1193,7 +1193,13 @@ def _write_account(
         return None
     elif account_listed is not None and not (one.account_removes or one.account_adds):
         account_after = tuple(account_listed)
-    elif account_listed is not None and not one.account_adds and set(one.account_removes) <= set(one.own_adds_off):
+    elif (
+        account_listed is not None
+        # With rekordbox skipped no snapshot is taken, and what was read last is what is kept.
+        and rekordbox_after is not None
+        and not one.account_adds
+        and set(one.account_removes) <= set(one.own_adds_off)
+    ):
         # R-3040. NOTHING BUT A STOPPED WRITE'S OWN ADDS CAME OFF, so the account's side is what
         # the plan read without them. The list read now may hold a person's later change, which
         # recorded here and in no plan would be undone by the next.

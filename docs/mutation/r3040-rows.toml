@@ -293,10 +293,11 @@ file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_own_add_beside_a_change.py", "tests/test_sync_pair_own_add_taken_off.py"]
 old = '''
-    elif account_listed is not None and not one.account_adds and set(one.account_removes) <= set(one.own_adds_off):
+        account_listed is not None
+        # With rekordbox skipped no snapshot is taken, and what was read last is what is kept.
 '''
 new = '''
-    elif False:
+        False
 '''
 
 [[rows]]

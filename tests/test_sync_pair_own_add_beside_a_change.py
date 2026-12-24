@@ -10,7 +10,7 @@ import pytest
 
 from cratekit.core.cause import CratekitError
 from cratekit.modules.outbound import pairs
-from cratekit.sync import held_plan, pair_plan, pair_read, pair_stopped, pair_write
+from cratekit.sync import held_plan, pair_cli, pair_plan, pair_read, pair_stopped, pair_write
 from tests._sync_builders import exited, failed
 from tests.cli_drive import drive
 from tests.test_outbound_failed_add_read_back import lost
@@ -19,6 +19,7 @@ from tests.test_rebuild import _release_process_locks as _release_process_locks 
 from tests.test_rebuild import cfg as cfg  # noqa: PLC0414
 from tests.test_rebuild import gates_pass as gates_pass  # noqa: PLC0414
 from tests.test_rebuild import library as library  # noqa: PLC0414
+from tests.test_sync_pair import sync as gated
 from tests.test_sync_pair_discover import VERB, LivePlaylist, sync
 from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
 from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
@@ -183,6 +184,29 @@ def test_a_persons_change_on_tidal_under_a_list_from_before_it_stands(pair, edit
         _right(pair)
         exited(sync())
     _settled_as(pair, *(("4", "2", "1") if edit == "order" else ("2", "4")))
+
+
+def test_a_first_track_swapped_under_that_list_with_rekordbox_skipped_is_taken_by_the_next_sync(pair):
+    """No snapshot is taken then, and what that sync says it left is what it read last."""
+    _synced_beside(pair, "an-add")
+    _right(pair)
+    before = list(pair.provider.members)
+    pair.provider.members[0] = "t6"
+    pair.world.dates["t6"] = datetime.now(UTC)
+    _serves_the_plan(pair, *before)
+    exited(gated(rekordbox="skip"))
+    _right(pair)
+    exited(sync())
+    _settled_as(pair, "6", "2", "4")
+
+
+def test_a_run_whose_plan_could_not_be_held_takes_it_off_as_well(pair, monkeypatch):
+    wanted = _synced_beside(pair, "an-add")
+    _right(pair)
+    monkeypatch.setattr(pair_cli, "_hold", lambda *_said, **_named: "the disk is full")
+    exited(sync())
+    assert pair.provider.members == ["t1", "t2", "t4"]
+    _settled_as(pair, *wanted)
 
 
 @pytest.mark.parametrize("placed", ("3124", "1324", "1243"))
