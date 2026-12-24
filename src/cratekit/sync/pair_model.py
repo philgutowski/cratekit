@@ -619,9 +619,6 @@ class PairPlan:
     #: R-3041. Whether that is because a sync since finished that write's moves and read
     #: them back, so its order is over though it stands until the snapshot passes it.
     stop_finished: bool = False
-    #: R-3061. Whether the account's list can only be from after the last move any stop sent,
-    #: so a stopped order found finished in it is, with nothing sent.
-    stop_moves_shown: bool = False
     #: R-1446. Whether only unread tracks moved since the stop, so the order
     #: was finished with each moved one kept where the person put it.
     stop_unread_moved: bool = False

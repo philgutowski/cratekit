@@ -901,29 +901,40 @@ def test_an_order_only_found_finished_says_no_time(four):
 
 
 @pytest.mark.parametrize("skipped", SIDES)
-def test_an_order_every_move_had_landed_in_says_when_it_was_found_there(four, skipped):
-    """Tidal had never stood in 4, 3, 2, 1, so no older list shows it. The order a skipped sync took before leads."""
+def test_an_order_every_move_had_landed_in_says_no_time_where_nothing_was_sent(four, skipped):
+    """No list proves its own age, so an earlier order is judged as it was. What that costs is filed (r3061)."""
     _on_tidal(four, "2143")
     _skipping("rekordbox")
     four.puts(*"4321")
     four.stopped_by(lands=True, move=2)
     assert _tidal(four) == "4321"
     four.right()
-    _hours_on(four, 1)
     _skipping(skipped)
-    found = four.pair().order_left.finished_at
-    _hours_on(four, 3)
-    _skipping(skipped)
-    assert four.pair().order_left.finished_at == found != ""
-    _hours_on(four, 6.9)
+    assert _over(four) and four.pair().order_left.finished_at == ""
+    _hours_on(four, 7)
     _on_tidal(four, "1234")
-    for _ in range(3):
-        four.right()
-        exited(gated(account="skip"))
-        assert four.held == list("4321")
-    _hours_on(four, 7.1)
     _twice(four)
-    _settled_as(four, *"1234")
+    _settled_as(four, *"4321")
+
+
+@pytest.mark.parametrize("skipped", SIDES)
+def test_an_order_from_before_the_snapshot_served_again_starts_no_hours(four, skipped):
+    """4, 3, 2, 1 was synced and put back, which the snapshot since says nothing of, before the stop on the way to it."""
+    for order in ("4321", "1234"):
+        four.puts(*order)
+        for _ in range(2):
+            four.right()
+            exited(sync())
+    four.puts(*"4321")
+    four.stopped_by(lands=True, move=1)
+    four.right()
+    four.provider.old = ["t4", "t3", "t2", "t1"]
+    _skipping(skipped)
+    four.right()
+    assert _over(four) and _tidal(four) == "2134"
+    _hours_on(four, 7)
+    _twice(four)
+    _settled_as(four, *"4321")
 
 
 @pytest.mark.parametrize(

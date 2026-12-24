@@ -141,11 +141,11 @@ agreeing make such an order a person's. The trap is what the hours count from. N
 last order kept, which every skipped sync moves on, so a pair synced hourly would never be past it. And
 not a sync that only found the order there: after a second stop, an old list shows the first one's order
 finished while Tidal stands half way through the second's moves, and six hours later that half done order
-would lead. So the hours count from moves sent and read back, or from a list in an order on those moves'
-way the account is not known to have stood in before (`OrderLeft.finished_at`). And a sync that finds the
-account in an order it had left, sending no move, ends them: that list may be an old one, and keeping
-its order beside the hours made the order the account had never left read as a person's (both found by
-the review). An add is no proof either, since it is answered over whatever list was read.
+would lead. So the hours count from moves sent and read back alone (`OrderLeft.finished_at`), and a sync
+that finds the account in an order it had left, sending no move, ends them, or the order the account
+never left would read as a person's. No list proves its own age. An add does not, being answered over
+whatever list was read, nor does an order never known before, since a snapshot lets go of every order
+from before it: each was built, and the review drove a half done order into rekordbox through it.
 
 ## A place not read is not a place unmoved (R-3042, 2026-12-24)
 
