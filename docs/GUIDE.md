@@ -3376,8 +3376,9 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   side of: each side is held against the order that sync left it in, not the one from before it.
   Where neither side was reordered since, the order still owed to the skipped side is written there,
   and where both were, Tidal's leads. The same holds after a stopped sync that skipped rekordbox
-  where an earlier one, stopped too, had written it (R-3038). It does not hold after a sync stopped
-  among the moves it sent to Tidal, whose own rules are below.
+  where an earlier one, stopped too, had written it (R-3038), and after a sync stopped among the
+  moves it sent to Tidal once a later one that skipped a side finished them (R-3041). It does not
+  hold after such a stop that nothing finished, whose own rules are below.
 - A track Tidal did not name or list at the sync you answered `skip` on does not change which order
   leads until Tidal names it again, and a track you moved it past. If you had moved it on Tidal by
   then and have not put it back, Tidal's order leads then, over one made in rekordbox since too, as
@@ -3419,7 +3420,13 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   its first move), any order but the one it began from is yours and leads
   at once, even one its first moves would have left. Once a later sync, one side of it skipped, has
   taken another order than the stopped one's, the stopped one's is over, and each side is held
-  against what that later sync left. A move you make on Tidal leads only
+  against what that later sync left. So is one whose moves were sent, once a later sync that skipped
+  a side finished them and read Tidal in that order: another order there is then yours, once two
+  readings at least 5 minutes apart agree on it, the pair left out until they do. Except one Tidal
+  is known to have stood in since the last whole sync, or on the way between two of those: Tidal can
+  serve that again, so it is never read as yours. The order that later sync left stands, or the one
+  you put rekordbox in since. Until such a sync, a move
+  you make on Tidal leads only
   when syncs that wrote nothing to the pair (its Tidal side skipped, or the
   pair left out pending) have read the stopped playlist off those moves'
   path in one order at least 5 minutes apart: a later sync that reads

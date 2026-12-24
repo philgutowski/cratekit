@@ -138,6 +138,7 @@ LITERAL_HOLDERS = {
 }
 
 LITERAL_HOLDERS_WITH_INTEGER = frozenset({
+    'modules/outbound/pairs.py',
     'modules/outbound/prune.py',
     'modules/outbound/tidal_account.py',
 })

@@ -122,6 +122,19 @@ Two traps. The leader is part of it: the sides stand apart after a skip, and wit
 since, nothing else says which order is still owed. And every later write on that pair says it again
 as soon as rekordbox is written, or an order that write put there reads as a person's at the next.
 
+Where that sync finished an earlier stop's moves, the kept order is not enough (R-3041): the provider
+serves older orders for hours, and against it each reads as a person's. So each way the account is
+known to have gone since the snapshot is kept on the pair itself (`Pair.order_ways`), an order on one
+is nobody's edit, and what a plan finishes from it is the order that sync left, never the stop's own.
+Kept inside the order left, that history was wiped by whichever write came next for another reason:
+a second stop, or a sync skipped before the first. What is known of the past belongs beside the
+record of the last write, never in it.
+
+An old list says as little of one track as of the order (R-3042 beside it): judged by where that list
+has a track not read, one the finished moves had carried is said to be moved by a person, and leads
+over an order made since. So once those moves are finished, such a track is judged by the order they
+left, never by a list from before it.
+
 ## A place not read is not a place unmoved (R-3042, 2026-12-24)
 
 A track the listing gave no title for still has a place there, and that place may be a person's move the
