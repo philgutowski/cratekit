@@ -13,6 +13,9 @@ the date is held to that stop's time instead (R-3025), so there the track is kep
 second stop added itself, taken off in rekordbox alone, comes back where Tidal's clock is ahead by more than
 the seconds between the add and that stop.
 
+The same holds, over one stop, for a track Tidal listed with no title as it stopped, which the write
+could not read, and for one a later sync asked for, whose date that sync forgets (`_forget_dates`).
+
 **Measured cost.** Driven on fakes through `sync pair`, the same before R-3037. A stop whose add of 3 landed, 3 taken off
 both sides and put back on Tidal nine minutes later: the next sync took it off Tidal. Added once more
 after that sync, it stays. A second stop that added 4, dated 30 seconds ahead of this clock, 4 then taken off in
