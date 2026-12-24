@@ -291,6 +291,28 @@ def test_an_order_made_in_rekordbox_after_it_took_tidals_place_leads(four):
     _settled_as(four, *"4321")
 
 
+def test_one_moved_alone_on_tidal_beside_a_reordered_rekordbox_ends_as_it_did(four):
+    """What it costs is filed (docs/restart/r3043.md): rekordbox's order leads and the move on Tidal is lost.
+
+    The one order the last fuzz read as worse, from the synced state it had reached, where
+    the code before R-3043 ends the same. A fix of that changes this.
+    """
+    _on_tidal(four, "3214")
+    exited(sync())
+    _stands(four, "3214", "3214")
+    _reads(four, "1")
+    four.puts("1", "3", "2", "4")
+    _on_tidal(four, "1324")
+    _skipping("rekordbox")
+    _on_tidal(four, "3124")
+    _skipping("rekordbox")
+    exited(sync())
+    _stands(four, "1324", "3124")
+    _reads(four)
+    exited(sync())
+    _settled_as(four, *"1324")
+
+
 def test_a_track_added_on_tidal_beside_it_goes_on_the_side_of_it_tidal_has(four):
     _reads(four, "3")
     four.provider.members[:] = ["t1", "t2", "t5", "t3", "t4"]
