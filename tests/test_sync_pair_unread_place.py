@@ -152,6 +152,26 @@ def test_a_side_skipped_while_tidal_leads_loses_no_place(four, skipped):
     _settled_as(four, *"1432")
 
 
+def test_tidals_order_skipped_for_rekordbox_reads_as_no_place_rekordbox_gave_it(four):
+    """The sync skipped kept an order of others moved around 3, and rekordbox's is as it was."""
+    _reads(four, "3")
+    _on_tidal(four, "2134")
+    _skipping("rekordbox")
+    exited(sync())
+    _stands(four, "2134", "2134")
+
+
+def test_a_place_rekordbox_was_skipped_for_still_leads(four):
+    """Not taken, so once it reads both sides changed and Tidal's order leads, though rekordbox's was made since."""
+    _reads(four, "1")
+    _on_tidal(four, "2341")
+    _skipping("rekordbox")
+    four.puts("1", "2", "4", "3")
+    _reads(four)
+    exited(sync())
+    _settled_as(four, *"2341")
+
+
 @pytest.mark.parametrize("second", ("rekordbox", "account"))
 @pytest.mark.parametrize(
     "rekordbox, tidal, ends", (("2341", "1243", "2413"), ("2314", "1423", "4231"), ("2143", "1432", "4321"))
@@ -211,7 +231,7 @@ def test_two_that_do_not_read_traded_on_tidal_are_both_followed(four, unread, re
     _settled_as(four, *tidal)
 
 
-@pytest.mark.parametrize("tidal", ("2314", "1234"))
+@pytest.mark.parametrize("tidal", ("2314", "1234", "1432"))
 @pytest.mark.parametrize("again", ((), ("account",)))
 def test_the_place_a_sync_that_skipped_tidal_wrote_in_rekordbox_is_nobodys_move(four, tidal, again):
     _reads(four, "1")
