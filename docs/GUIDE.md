@@ -3465,7 +3465,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   later date, or none, you may have added it there since, so it is kept on both sides, and
   taking it off once more after that sync holds. Where Tidal does not list it, the list may
   be from before that write, so for six hours after it the pair is left pending with nothing
-  recorded as synced, and named as above; any other change you made is still written. The
+  recorded as synced, and named as above; any other change you made is still written. A list
+  that shows a track added after that write is from after it and settles the pair at once. The
   sync after takes the track off Tidal once it is listed, or, those six hours past, records
   the pair as synced without it (R-3035). It is kept too where the pair had never
   synced whole, since a first sync only adds. Taken off on Tidal instead, it comes

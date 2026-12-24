@@ -729,6 +729,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                 rows=frozenset(rows),
                 holding=frozenset(rekordbox_keys),
                 listed=frozenset((*account_now, *unread)),
+                dates=dates,
                 alias=alias,
             )
         ),
@@ -888,6 +889,7 @@ def _own_adds_awaited(
     rows: frozenset[str],
     holding: frozenset[str],
     listed: frozenset[str],
+    dates: Mapping[str, str],
     alias: Callable[[str], str],
 ) -> tuple[str, ...]:
     """The tracks a write put on the account itself, taken off in rekordbox since, that may be there unlisted (R-3035).
@@ -895,9 +897,15 @@ def _own_adds_awaited(
     BOTH SIDES THEN READ ALIKE WITHOUT ONE, and a snapshot of that ends what the write said,
     so the next list to show it would read it as a person's addition. ONLY UNDER SIX HOURS
     after that write, or an add that did not land would hold the pair for good, and never
-    one a write since is known to have taken off.
+    one a write since is known to have taken off. NOR FROM A LIST SHOWING A TRACK DATED LATER
+    than that write, which is from after it: that add did not land, and a pair held with
+    nothing recorded reads what is taken off next as an addition on the other side.
     """
+    from cratekit.favorites import placeholders
+
     off = pair_stopped.known_off(asked)
+    moments = [placeholders.parse_hearted(dates.get(one)) for one in listed]
+    newest = max((moment for moment in moments if moment is not None), default=None)
     return tuple(
         dict.fromkeys(
             one.track
@@ -907,6 +915,7 @@ def _own_adds_awaited(
             and one.track not in listed
             and one.track not in off
             and pair_held.lately(one.at)
+            and (newest is None or newest <= one.at)
         )
     )
 

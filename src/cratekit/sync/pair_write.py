@@ -624,6 +624,8 @@ def apply_pair(
             if done.pending:
                 _leave_pending(cfg, one, done, rekordbox_after)
             return done
+        if one.own_adds_awaited:
+            one = _told_by_its_add(one, remote)
     done.snapshot = _record(
         cfg, one, rekordbox_after=rekordbox_after, account_after=account_after
     )
@@ -636,6 +638,32 @@ def apply_pair(
     steps.let_go()
     return done
 
+
+
+def _told_by_its_add(one: PairPlan, remote: Any, shown: Collection[str] | None = None) -> PairPlan:
+    """``one``, waiting for no track that a list from after this sync's own add leaves out (R-3035).
+
+    Such a list is known by showing a track that add's answers named, so an add made before
+    it that is not there did not land. ``shown`` is a list read since, or one is read now,
+    only where there is such a track to look for. One that cannot be read tells nothing.
+    """
+    from dataclasses import replace
+
+    named = remote.answered(one.target.account_id).named
+    if not named:
+        return one
+    if shown is None:
+        try:
+            listing = remote.playlist_listing(one.target.account_id)
+        except (CratekitError, jobs.Parked):
+            return one
+        # ONE SHORT OF ITS COUNT may be leaving that very track out.
+        if listing.stale or listing.short:
+            return one
+        shown = listing.names
+    if named.isdisjoint(shown) or not set(one.own_adds_awaited).isdisjoint(shown):
+        return one
+    return replace(one, own_adds_awaited=())
 
 
 def _waits(
@@ -1226,6 +1254,8 @@ def _settle(cfg: config.Config, done: Sequence[Done]) -> None:
             # R-2941. A continue's add not known whole, beside moves an earlier command sent.
             and set(one.unconfirmed) <= set(reading)
         ):
+            if settle.one.own_adds_awaited:
+                settle.one = _told_by_its_add(settle.one, remote, reading)
             one.snapshot = _record(
                 cfg,
                 settle.one,

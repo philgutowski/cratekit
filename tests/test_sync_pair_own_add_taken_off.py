@@ -9,7 +9,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from cratekit.modules.outbound import pairs, tidal_account
+from cratekit.core.cause import refuse
+from cratekit.modules.outbound import pairs, service, tidal_account
 from cratekit.sync import (
     held_plan,
     pair_check,
@@ -188,15 +189,15 @@ def test_what_the_write_said_ends_with_the_snapshot_taken_without_it_whatever_th
     _settled_as(pair, "1", "2", "3")
 
 
-@pytest.mark.parametrize("change", ("an-add", "an-order", "both", "a-removal"))
+@pytest.mark.parametrize("change", ("an-order", "a-removal"))
 @pytest.mark.parametrize("lands", (True, False), ids=("landed", "not-landed"))
 def test_what_a_person_changes_beside_it_is_written_at_once_and_kept(pair, lands, change):
     """Every other change is sent as before, the order included, and 3 is shown only after it."""
     _asked_for_3(pair, lands=False)
     asked = _asked_at("3")
     pair.takes_off("rekordbox", "3")
-    wanted = {"an-add": ("1", "2", "4"), "an-order": ("2", "1"), "both": ("4", "2", "1"), "a-removal": ("2",)}[change]
-    pair.puts(*wanted, add=("4",) if "4" in wanted else ())
+    wanted = {"an-order": ("2", "1"), "a-removal": ("2",)}[change]
+    pair.puts(*wanted)
     if change == "a-removal":
         pair.takes_off("rekordbox", "1")
     _waiting(pair, exited(sync()), "3", wrote=True)
@@ -209,6 +210,67 @@ def test_what_a_person_changes_beside_it_is_written_at_once_and_kept(pair, lands
         _in(pair, 6.1)
     exited(sync())
     _settled_as(pair, *wanted)
+
+
+@pytest.mark.parametrize("wanted", (("1", "2", "4"), ("4", "2", "1")), ids=("no-order", "order-sent"))
+def test_a_list_showing_what_this_sync_added_settles_it_at_once(pair, wanted):
+    """That list is from after both adds. Left pending, 4 taken off next would come back."""
+    _asked_for_3(pair, lands=False)
+    pair.takes_off("rekordbox", "3")
+    pair.puts(*wanted, add=("4",))
+    done = exited(sync())
+    assert done["data"]["totals"]["pending"] == [] and not _said(done)
+    assert pair.base() == tuple(f"t{one}" for one in wanted) == tuple(pair.provider.members)
+    pair.takes_off("rekordbox", "4")
+    pair.right()
+    exited(sync())
+    _settled_as(pair, *(one for one in wanted if one != "4"))
+
+
+def _listed(*rows: str, declared: int | None = None, **said) -> service.PlaylistListing:
+    names = {f"t{row}": ("Artist", "Title") for row in rows}
+    return service.PlaylistListing(names, listed=len(rows), declared=declared or len(rows), **said)
+
+
+@pytest.mark.parametrize(
+    "read",
+    (None, _listed("1", "2", "3", "4"), _listed("1", "2", "4", stale=True), _listed("1", "2", "4", declared=4),
+     refuse("unavailable-transient", "lost", origin=("test", "read"))),
+    ids=("old", "shows-it", "stale", "short", "lost"),
+)
+def test_a_list_that_does_not_say_so_settles_nothing_beside_what_this_sync_added(pair, monkeypatch, read):
+    """The plan's list was old, and 3 is there: the next sync takes it off."""
+    _asked_for_3(pair)
+    _dated(pair, "3")
+    pair.takes_off("rekordbox", "3")
+    pair.puts("1", "2", "4", add=("4",))
+    pair.serves("t1", "t2")
+
+    def playlist_listing(self, playlist_id):
+        if isinstance(read, Exception):
+            raise read
+        return read
+
+    if read is not None:
+        monkeypatch.setattr(tidal_account.TidalAccount, "playlist_listing", playlist_listing)
+    _waiting(pair, exited(sync()), "3", wrote=True)
+    assert pair.provider.members == ["t1", "t2", "t3", "t4"]
+    pair.right()
+    exited(sync())
+    _settled_as(pair, "1", "2", "4")
+
+
+@pytest.mark.parametrize("dated", ("later", "same-moment", "never"))
+def test_a_list_showing_a_track_a_person_added_since_settles_it_at_once(pair, dated):
+    _asked_for_3(pair, lands=False)
+    pair.takes_off("rekordbox", "3")
+    pair.provider.members.append("t5")
+    if dated != "never":
+        pair.world.dates["t5"] = _asked_at("3") + (SECOND if dated == "later" else timedelta(0))
+    pair.right()
+    done = exited(sync())
+    assert pair.held == ["1", "2", "5"] and bool(_said(done)) is (dated != "later")
+    assert pair.base() == (("t1", "t2", "t5") if dated == "later" else ("t1", "t2"))
 
 
 @pytest.mark.parametrize("skipped", ("rekordbox", "account"))
@@ -577,7 +639,7 @@ NOW = datetime.now(UTC)
 def _awaited(**over) -> tuple[str, ...]:
     said = {
         "asked": (pair_stopped.Asked("t3", "3", NOW),), "rows": frozenset({"1"}),
-        "holding": frozenset({"k1"}), "listed": frozenset({"t1"}),
+        "holding": frozenset({"k1"}), "listed": frozenset({"t1"}), "dates": {},
         "alias": lambda one: {"t1": "k1", "t3": "k3", "t33": "k3"}[one], **over,
     }
     return pair_plan._own_adds_awaited(said.pop("asked"), **said)
@@ -590,6 +652,8 @@ def test_a_write_s_own_track_neither_side_shows_is_awaited():
     assert _awaited(asked=again) == ("t3",) == _awaited(asked=(*again, again[1]))
     # ANOTHER RELEASE OF IT LISTED says nothing of the one that write asked for.
     assert _awaited(listed=frozenset({"t1", "t33"})) == ("t3",)
+    # NOR DOES A DATE of a track not listed, or none later than that write.
+    assert _awaited(dates={"t9": (NOW + SECOND).isoformat(), "t1": NOW.isoformat()}) == ("t3",)
 
 
 @pytest.mark.parametrize(
@@ -601,8 +665,9 @@ def test_a_write_s_own_track_neither_side_shows_is_awaited():
         {"rows": frozenset({"1", "3"})},
         {"holding": frozenset({"k1", "k3"})},
         {"listed": frozenset({"t1", "t3"})},
+        {"dates": {"t1": (NOW + SECOND).isoformat()}},
     ),
-    ids=("never-asked", "six-hours-past", "known-off", "row-there", "track-there", "listed"),
+    ids=("never-asked", "six-hours-past", "known-off", "row-there", "track-there", "listed", "list-from-after"),
 )
 def test_nothing_else_is_awaited(over):
     assert _awaited(**over) == ()
