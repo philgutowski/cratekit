@@ -436,4 +436,4 @@ def test_one_moved_on_tidal_after_a_plan_that_did_not_place_it_is_not(four):
     ),
 )
 def test_which_of_some_keys_moved(was, now, among, moved):
-    assert pair_merge.moved_among(was, now, among) == frozenset(moved)
+    assert pair_merge.out_of_run(was, now, among) == frozenset(moved)

@@ -817,7 +817,7 @@ def _unread_replaced(one: PairPlan, now: Sequence[str]) -> bool:
     """
     others = {named.remote_id for named in one.unread} - set(one.unread_placed)
     was = [track for track in one.account_listed if track not in others]
-    return bool(pair_merge.moved_among(was, now, one.unread_placed))
+    return bool(pair_merge.out_of_run(was, now, one.unread_placed))
 
 
 def _ordered_by_this_run(one: PairPlan, steps: PairSteps) -> bool:

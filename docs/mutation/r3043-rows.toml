@@ -100,7 +100,7 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_merge.py", "tests/test_sync_pair_settle.py"]
 old = '''    if not skipped:
-        owed = pair_merge.moved_among(account, rekordbox, keys)'''
+        owed = pair_merge.out_of_run(account, rekordbox, keys)'''
 new = '''    if not skipped:
         owed = frozenset()'''
 
@@ -171,7 +171,7 @@ new = '''    others = set()'''
 
 [[rows]]
 id = "R13_equal_weight"
-description = "moved_among: a key of among weighs what the others do"
+description = "out_of_run: a key of among weighs what the others do"
 file = "src/cratekit/sync/pair_merge.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_merge.py", "tests/test_sync_pair_settle.py"]
@@ -193,8 +193,8 @@ description = "_unread_replaced: any unread track that moved holds the write"
 file = "src/cratekit/sync/pair_check.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_merge.py", "tests/test_sync_pair_settle.py"]
-old = '''pair_merge.moved_among(was, now, one.unread_placed))'''
-new = '''pair_merge.moved_among(one.account_listed, now, [named.remote_id for named in one.unread]))'''
+old = '''pair_merge.out_of_run(was, now, one.unread_placed))'''
+new = '''pair_merge.out_of_run(one.account_listed, now, [named.remote_id for named in one.unread]))'''
 
 [[rows]]
 id = "R16_placed_any_leader"

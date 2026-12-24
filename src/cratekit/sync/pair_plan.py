@@ -1081,7 +1081,7 @@ def _unread_followed(
     keys = frozenset(key for key in unread if before.get(key, here[key]) == here[key])
     rekordbox = tuple(as_key(row) for row in rows)
     if not skipped:
-        owed = pair_merge.moved_among(account, rekordbox, keys)
+        owed = pair_merge.out_of_run(account, rekordbox, keys)
     else:
         owed = keys if pair_merge.order_changed(rekordbox, account) else frozenset()
     others_moved = pair_merge.order_changed([key for key in now if key not in keys], account)
@@ -1238,7 +1238,7 @@ def _unread_moved(
     """The unread ids the person moved since ``write``'s stop (R-1446).
 
     Compared with the settled reading ``kept``, or with the start for a write
-    that sent no move, over the ids both hold (``pair_merge.moved_among``).
+    that sent no move, over the ids both hold (``pair_merge.out_of_run``).
     With nothing to compare, none is.
     """
     if moved_nothing:
@@ -1247,7 +1247,7 @@ def _unread_moved(
         before = kept.order
     else:
         return frozenset()
-    return pair_merge.moved_among(before, reading, unread)
+    return pair_merge.out_of_run(before, reading, unread)
 
 
 

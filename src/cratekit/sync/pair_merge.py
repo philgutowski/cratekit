@@ -222,7 +222,7 @@ def order_changed(now: Sequence[str], base: Sequence[str]) -> bool:
     return [key for key in now if key in held_then] != [key for key in base if key in held_now]
 
 
-def moved_among(was: Sequence[str], now: Sequence[str], among: Iterable[str]) -> frozenset[str]:
+def out_of_run(was: Sequence[str], now: Sequence[str], among: Iterable[str]) -> frozenset[str]:
     """The keys of ``among`` that stand elsewhere in ``now`` than in ``was``, of those both hold.
 
     The unmoved keys are the heaviest common run, each key outside ``among``
@@ -403,6 +403,6 @@ def appended(now: Sequence[str], removed: Iterable[str], added: Sequence[str]) -
 
 __all__ = [
     "ACCOUNT", "ADDITION_LATER", "REKORDBOX", "REMOVAL_LATER", "TIME_UNKNOWN", "Base", "Call",
-    "Merged", "Side", "Stopped", "appended", "as_held", "distinct", "merge", "moved_among",
-    "order_changed", "placed"
+    "Merged", "Side", "Stopped", "appended", "as_held", "distinct", "merge", "order_changed",
+    "out_of_run", "placed"
 ]
