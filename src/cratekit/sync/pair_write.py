@@ -163,33 +163,49 @@ def _record(
 def _unseen(one: PairPlan, held: Any, was: Sequence[str]) -> Any:
     """The ``pairs.Unseen`` of the tracks ``one`` could not read, ``was`` the order last kept for the account (R-3042).
 
-    ONE KEPT AS MOVED STAYS SO until it is back for certain, whatever else moved since, and
+    ONE KEPT AS MOVED STAYS SO until a person puts it back, whatever else moved since, and
     one known not to have moved is said by the order itself. One the account did not list,
     or that changed sides only with another not read, is kept as it was last known.
     """
     from cratekit.modules.outbound import pairs
 
     listed = one.account_listed
-    unread = {named.remote_id for named in one.unread}
+    # ONE OF TWO RELEASES OF A ROW IS READ where the other is, so its move was taken.
+    read = {
+        one.siblings[track].key if track in one.siblings else pair_model.remote_key(track)
+        for track in one.account_now
+    }
+    unread = {named.remote_id for named in one.unread if named.key not in read}
     readable = [track for track in listed if track not in unread]
     absent = set(was) - set(listed) if one.withheld else set()
     kept = held.order_left.unseen if held.order_left is not None else ()
     earlier = {track: unseen for unseen in kept for track in unseen.tracks}
-    known: dict[tuple[str, ...], dict[str, bool]] = {}
-    for track in was:
+    # A TRACK LAST KNOWN ELSEWHERE THAN IT WAS LEFT stands there for one not read since,
+    # so its move past that one is not lost as it reads and that one does not.
+    last = tuple(was)
+    for unseen in kept:
+        put = pair_merge.placed([track for track in last if track not in unseen.tracks], unseen.account)
+        last = tuple(track for track in put if track in was)
+    known: dict[tuple[str, ...], dict[str, bool]] = {unseen.account: {} for unseen in kept}
+    for track in last:
         if track not in absent and track not in unread:
             continue
         before = earlier.get(track)
-        order = tuple(was) if before is None else before.account
+        order = last if before is None else before.account
         moved = before is not None and track in before.moved
-        if track in unread:
+        if track in unread and not (moved and pair_merge.stands_among(track, listed, was)):
             # A write of ours since may have reordered the rest, so one is back only where that is sure.
             moved = bool(pair_merge.moved_among(order, listed, (track,), readable, in_doubt=moved))
         if moved or track in absent or pair_merge.moved_among(order, listed, (track,), unread):
             known.setdefault(order, {})[track] = moved
     return tuple(
-        pairs.Unseen(order, tuple(tracks), tuple(track for track, moved in tracks.items() if moved))
+        pairs.Unseen(
+            order,
+            tuple(track for track in order if track in tracks),
+            tuple(track for track in order if tracks.get(track)),
+        )
         for order, tracks in known.items()
+        if tracks
     )
 
 

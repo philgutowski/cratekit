@@ -487,12 +487,13 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
 
     def as_left(left: Any) -> pair_merge.Stopped:
         """The order ``left`` says each side stood in, as keys."""
+        stood = pair_merge.distinct(alias(one) for one in left.account)
         unplaced = {alias(one) for unseen in left.unseen for one in unseen.tracks}
         return pair_merge.Stopped(
-            account=tuple(key for key in map(alias, left.account) if key not in unplaced),
+            account=tuple(key for key in stood if key not in unplaced),
             rekordbox=tuple(as_key(content_id) for content_id in left.rekordbox),
             leader=left.leader,
-            unseen_moved=any(_unseen_moved(one, listed_keys, alias=alias) for one in left.unseen),
+            unseen_moved=any(_unseen_moved(one, stood, listed_keys, alias=alias) for one in left.unseen),
         )
 
     # U225. The account's order is read as the stopped write's target, each
@@ -1020,20 +1021,22 @@ def _order_stopped(held: Any, write: pair_stopped.StoppedWrite | None) -> Any:
     )
 
 
-def _unseen_moved(unseen: Any, now: Sequence[str], *, alias: Callable[[str], str]) -> bool:
+def _unseen_moved(
+    unseen: Any, stood: Sequence[str], now: Sequence[str], *, alias: Callable[[str], str]
+) -> bool:
     """Whether a track of ``unseen`` that reads now was moved on the account since it was last known to stand (R-3042).
 
-    One known to have been moved was, unless it is back there for certain. Any other was
-    where it stands off that place.
+    One known to have been moved was, where it stands as the write left it (``stood``),
+    and where it is not back for certain. Any other was where it stands off where it was
+    last known to.
     """
-    reads = {alias(one) for one in unseen.tracks} & set(now)
-    others = [one for one in now if one not in reads]
     known = [alias(one) for one in unseen.account]
+    reads = {alias(one) for one in unseen.tracks} & set(now)
     moved = {alias(one) for one in unseen.moved} & reads
-    return bool(
-        pair_merge.moved_among(known, now, moved, others, in_doubt=True)
-        or pair_merge.moved_among(known, now, reads - moved, others)
-        or pair_merge.moved_among(known, now, reads, reads)
+    return (
+        any(pair_merge.stands_among(one, now, stood) for one in moved)
+        or bool(pair_merge.moved_among(known, now, moved, now, in_doubt=True))
+        or bool(pair_merge.moved_among(known, now, reads - moved, now))
     )
 
 

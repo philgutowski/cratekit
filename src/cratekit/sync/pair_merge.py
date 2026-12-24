@@ -256,6 +256,14 @@ def moved_among(
     return frozenset(moved)
 
 
+def stands_among(track: str, now: Sequence[str], was: Sequence[str]) -> bool:
+    """Whether ``track`` stands after the same tracks in both, of those both hold (R-3042)."""
+    if track not in now or track not in was:
+        return False
+    both = set(now) & set(was)
+    return both.intersection(now[: now.index(track)]) == both.intersection(was[: was.index(track)])
+
+
 def _rising(values: Sequence[int]) -> list[int]:
     """How long the longest rising run ending at each value is."""
     ends: list[int] = []
@@ -411,5 +419,5 @@ def appended(now: Sequence[str], removed: Iterable[str], added: Sequence[str]) -
 __all__ = [
     "ACCOUNT", "ADDITION_LATER", "REKORDBOX", "REMOVAL_LATER", "TIME_UNKNOWN", "Base", "Call",
     "Merged", "Side", "Stopped", "appended", "as_held", "distinct", "merge", "moved_among",
-    "order_changed", "placed"
+    "order_changed", "placed", "stands_among"
 ]

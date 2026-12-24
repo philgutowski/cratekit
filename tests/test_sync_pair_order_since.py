@@ -767,3 +767,82 @@ def test_a_pair_with_a_track_withheld_that_needs_no_write_still_keeps_the_order_
     four.puts("1", "2", "3", "4")
     exited(sync())
     assert four.held == ["1", "2", "3", "4"]
+
+
+@pytest.mark.parametrize("skipped", SIDES)
+def test_a_move_past_a_track_that_stops_reading_as_the_moved_one_reads_still_leads(four, skipped):
+    """2 was put before 1 with no title; at the next sync 2 reads and 1 does not, so no sync read both."""
+    four.world.unreadable = {"t2"}
+    four.puts("1", "2", "4", "3")
+    _on(four, "2134")
+    _skipping("rekordbox")
+    four.right()
+    assert _said_moved(four) == [("1234", "2", "2")]
+    four.world.unreadable = {"t1"}
+    exited(gated(**{skipped: "skip"}))
+    four.right()
+    assert [one[1] for one in _said_moved(four)] == ["1"]
+    four.world.unreadable = set()
+    exited(sync())
+    _settled_as(four, "2", "1", "4", "3")
+
+
+def test_a_move_past_one_of_two_not_read_leads_though_another_is_not_read_next(four):
+    four.world.unreadable = {"t2", "t4"}
+    four.puts("4", "1", "2", "3")
+    _on(four, "1243")
+    _skipping("account")
+    four.right()
+    four.world.unreadable = {"t2", "t3"}
+    _skipping("account")
+    four.right()
+    four.world.unreadable = set()
+    exited(sync())
+    _settled_as(four, "1", "2", "4", "3")
+
+
+def test_a_moved_track_our_own_order_left_where_it_first_stood_still_leads(four):
+    """1 was put last; the order sent puts 4 first and 1 behind it, which nobody asked for."""
+    four.world.unreadable = {"t1"}
+    _on(four, "2341")
+    _skipping("rekordbox")
+    four.puts("1", "4", "2", "3")
+    _skipping("rekordbox")
+    four.right()
+    stood = [one[1:] for one in four.provider.members]
+    assert stood == ["4", "1", "2", "3"] and _said_moved(four) == [("1234", "1", "1")]
+    four.world.unreadable = set()
+    exited(sync())
+    _settled_as(four, *stood)
+
+
+def test_two_tracks_withheld_are_said_again_alike(four):
+    """The order the two are kept in is not one more change to ask a gate for."""
+    _served_short(four, "withheld", "2")
+    _on(four, "31")
+    four.monkeypatch.setattr(LivePlaylist, "num_tracks", property(lambda one: 4))
+    _skipping("account")
+    four.right()
+    kept = four.pair().order_left
+    done = exited(sync())
+    assert four.pair().order_left == kept
+    (said,) = [one["message"] for one in done["warnings"] if one["code"] == pair_model.NOTHING]
+    assert "no gate was asked" in said
+
+
+def test_a_row_whose_other_release_reads_is_not_one_that_did_not_read(four):
+    """Tidal lists 3 twice, as two releases, and that sync read where the row stands through one of them."""
+    four.world.codes["t9"] = four.world.codes["t3"]
+    four.provider.members.append("t9")
+    exited(sync())
+    four.right()
+    four.world.unreadable = {"t3"}
+    four.puts("2", "1", "3", "4")
+    four.provider.members[:] = ["t3", "t1", "t2", "t4", "t9"]
+    _skipping("rekordbox")
+    four.right()
+    assert _said_moved(four) == []
+    four.puts("4", "2", "1", "3")
+    four.world.unreadable = set()
+    exited(sync())
+    assert four.held == ["4", "2", "1", "3"]
