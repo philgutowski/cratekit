@@ -607,7 +607,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             stopped = replace(
                 stopped, rekordbox=kept.rekordbox, leader=kept.leader, unseen_moved=kept.unseen_moved
             )
-        elif judging and order_left is None and held.order_left is not None:
+        elif judging and held.order_left is not None:
             # R-3049. NOR DOES A STOP LATER THAN THAT SYNC know of a move it could not read. IT LEADS
             # OVER THE STOPPED ORDER and never ends it, which is finished all the same.
             stopped = replace(stopped, unseen_moved=_unseen_at_stop(held.order_left, listed_keys, off_path, alias=alias))

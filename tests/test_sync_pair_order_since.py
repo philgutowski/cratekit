@@ -939,6 +939,17 @@ def test_a_move_leads_though_the_stop_had_sent_some_of_its_own(four, move):
     _settled_as(four, "4", "1", "3", "2")
 
 
+def test_a_move_leads_though_the_stops_own_moves_put_the_track_back(four):
+    """Every one of them landed, the last with no answer, so 4 is last again and nobody put it there."""
+    _moved_unread_then_a_stop(four, move=2)
+    assert four.provider.members == ["t1", "t3", "t2", "t4"]
+    four.puts("4", "3", "2", "1")
+    four.world.unreadable = set()
+    exited(sync())
+    exited(sync())
+    _settled_as(four, "1", "3", "2", "4")
+
+
 @pytest.mark.parametrize("move", (0, 1, 2))
 @pytest.mark.parametrize("last", ("1432", "4321"))
 def test_a_track_unread_and_never_moved_leads_nothing_after_a_stop(four, move, last):

@@ -7,7 +7,7 @@ description = "plan_pair: a stopped order is finished without the move the skipp
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''        elif judging and order_left is None and held.order_left is not None:
+old = '''        elif judging and held.order_left is not None:
 '''
 new = '''        elif False:
 '''
@@ -18,20 +18,11 @@ description = "plan_pair: read for a pair whose Tidal order is not written"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''elif judging and order_left is None and held.order_left is not None:'''
-new = '''elif not first_sync and order_left is None and held.order_left is not None:'''
+old = '''elif judging and held.order_left is not None:'''
+new = '''elif not first_sync and held.order_left is not None:'''
 
 [[rows]]
-id = "R3_later_sync_too"
-description = "plan_pair: read where a later sync has taken another order than the stopped one"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''elif judging and order_left is None and held.order_left is not None:'''
-new = '''elif judging and held.order_left is not None:'''
-
-[[rows]]
-id = "R4_always_moved"
+id = "R3_always_moved"
 description = "plan_pair: any order a skipped sync kept is read as holding a move"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
@@ -40,7 +31,7 @@ old = '''unseen_moved=_unseen_at_stop(held.order_left, listed_keys, off_path, al
 new = '''unseen_moved=True)'''
 
 [[rows]]
-id = "R5_judged_where_it_stands"
+id = "R4_judged_where_it_stands"
 description = "_unseen_at_stop: judged where Tidal stands now, not where the stop found it"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
@@ -52,7 +43,7 @@ new = '''        _unseen_moved(one, stood, now, alias=alias)
 '''
 
 [[rows]]
-id = "R6_put_back_unasked"
+id = "R5_put_back_unasked"
 description = "_unseen_at_stop: a track put back off the moves' path still leads"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
@@ -62,7 +53,7 @@ old = '''        and (not off_path or _unseen_moved(one, stood, now, alias=alias
 new = ''''''
 
 [[rows]]
-id = "R7_put_back_always_asked"
+id = "R6_put_back_always_asked"
 description = "_unseen_at_stop: where it stands now is asked on the moves' path too"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
@@ -73,7 +64,7 @@ new = '''        and _unseen_moved(one, stood, now, alias=alias)
 '''
 
 [[rows]]
-id = "R8_unread_read"
+id = "R7_unread_read"
 description = "_unseen_at_stop: tracks that still do not read are judged as ones that do"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
@@ -82,7 +73,7 @@ old = '''found = [one for one in stood if one in set(now)]'''
 new = '''found = list(stood)'''
 
 [[rows]]
-id = "R9_ends_the_stop"
+id = "R8_ends_the_stop"
 description = "plan_pair: the move ends the stopped order, as #1854 tried"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
@@ -96,7 +87,7 @@ new = '''                not finishing_still
 '''
 
 [[rows]]
-id = "R10_merge_unheard"
+id = "R9_merge_unheard"
 description = "merge: a move the caller says was made does not lead"
 file = "src/cratekit/sync/pair_merge.py"
 surface = "user"
@@ -105,7 +96,7 @@ old = '''account_moved = stopped.unseen_moved or order_changed('''
 new = '''account_moved = order_changed('''
 
 [[rows]]
-id = "R11_finishing_still_unread"
+id = "R10_finishing_still_unread"
 description = "plan_pair: a stop a skipped sync was finishing drops the move that sync kept"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
@@ -116,7 +107,7 @@ new = '''leader=kept.leader
 '''
 
 [[rows]]
-id = "R12_back_for_certain"
+id = "R11_back_for_certain"
 description = "_unseen_moved: a move is judged by the fewest moves alone"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
