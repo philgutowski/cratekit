@@ -280,6 +280,17 @@ def test_the_place_a_sync_that_skipped_tidal_wrote_in_rekordbox_is_nobodys_move(
     _settled_as(four, *tidal)
 
 
+def test_an_order_made_in_rekordbox_after_it_took_tidals_place_leads(four):
+    """The move on Tidal was taken by the sync that skipped Tidal, so only rekordbox changed since."""
+    _reads(four, "1")
+    _on_tidal(four, "2134")
+    _skipping("account")
+    four.puts("4", "3", "2", "1")
+    _reads(four)
+    exited(sync())
+    _settled_as(four, *"4321")
+
+
 def test_a_track_added_on_tidal_beside_it_goes_on_the_side_of_it_tidal_has(four):
     _reads(four, "3")
     four.provider.members[:] = ["t1", "t2", "t5", "t3", "t4"]
