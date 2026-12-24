@@ -449,6 +449,9 @@ def test_the_adapter_says_what_each_answer_named_and_left_in_doubt(cfg, monkeypa
     assert remote.answered("mine") == service.Answered()
     remote.add_tracks("mine", ("t1", "t2", "t3", "t4"))
     assert remote.answered("mine") == service.Answered(named=frozenset({"t1", "t4"}))
+    # An add with nothing left to ask for had no answer, so says nothing.
+    remote.add_tracks("mine", ("t1",))
+    assert remote.answered("mine") == service.Answered()
     provider.unsaid, provider.unread, provider.answered = {"t5", "t6"}, True, False
     with pytest.raises(CratekitError):
         remote.add_tracks("mine", ("t5", "t2", "t6"))
