@@ -113,4 +113,9 @@ Whether it moved is told from the tracks beside it, and two readings of that are
 (`pair_merge.moved_among`). Against an order only people changed since, the fewest moves are the answer,
 or a track others were moved past undoes the next order. Against one our own write reordered since, that
 hides a move, since the change it explains by a move of the rest was ours: there it is put back only
-where every such explanation agrees.
+where every such explanation agrees, and never where it stands just as that write left it.
+
+A move is between two tracks, and is taken only once a sync read both. The first build dropped a moved
+track as soon as it read itself, and the move was lost where the one it had passed was then the one not
+read. So a track newly not read is judged by where the moved ones were last known to stand, not where
+they were left.

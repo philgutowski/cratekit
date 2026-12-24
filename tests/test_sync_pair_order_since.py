@@ -801,7 +801,8 @@ def test_a_move_past_one_of_two_not_read_leads_though_another_is_not_read_next(f
     _settled_as(four, "1", "2", "4", "3")
 
 
-def test_a_moved_track_our_own_order_left_where_it_first_stood_still_leads(four):
+@pytest.mark.parametrize("again", (False, True))
+def test_a_moved_track_our_own_order_left_where_it_first_stood_still_leads(four, again):
     """1 was put last; the order sent puts 4 first and 1 behind it, which nobody asked for."""
     four.world.unreadable = {"t1"}
     _on(four, "2341")
@@ -811,6 +812,12 @@ def test_a_moved_track_our_own_order_left_where_it_first_stood_still_leads(four)
     four.right()
     stood = [one[1:] for one in four.provider.members]
     assert stood == ["4", "1", "2", "3"] and _said_moved(four) == [("1234", "1", "1")]
+    if again:
+        four.puts("1", "4", "3", "2")
+        _skipping("rekordbox")
+        four.right()
+        stood = ["4", "1", "3", "2"]
+        assert _said_moved(four) == [("1234", "1", "1")]
     four.world.unreadable = set()
     exited(sync())
     _settled_as(four, *stood)
