@@ -1060,9 +1060,10 @@ def _unread_followed(
     not read, it was left where it was on the account, so the sides stood apart on it at
     the last sync, or at one since that skipped a side (``kept``) if rekordbox's order had
     changed by then. WHICHEVER SIDE LED THAT ONE: it says how the sides stood, never whose
-    place it was, so where they stood apart at all no row is followed. Unless the track was
-    moved on the account since, the later change, KNOWN ONLY WHERE THE OTHERS KEPT THEIR
-    ORDER there: among others that moved, which one was put where is a guess.
+    place it was, so where they stood apart at all no row is followed. UNLESS SUCH TRACKS
+    ALONE MOVED ON THE ACCOUNT SINCE: its order is then the later one, and every row follows
+    it, since which of two that traded places was moved is a guess, and half of a trade is
+    an order nobody made. Among others that moved, whether one of these did is a guess too.
     """
     # What the service withdrew stands last in the record, where no list held it.
     was = tuple(one for one in held.account or () if one not in held.kept_off)
@@ -1084,7 +1085,9 @@ def _unread_followed(
     else:
         owed = keys if pair_merge.order_changed(rekordbox, account) else frozenset()
     others_moved = pair_merge.order_changed([key for key in now if key not in keys], account)
-    followed = keys - owed if others_moved else keys - (owed - pair_merge.moved_among(account, now, keys))
+    if not others_moved and pair_merge.order_changed(now, account):
+        owed = frozenset()
+    followed = keys - owed
     return {key: here[key] for key in followed}
 
 

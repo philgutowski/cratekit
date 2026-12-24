@@ -127,7 +127,7 @@ def test_a_place_tidal_gave_it_after_rekordbox_did_leads(four):
     _settled_as(four, *"2134")
 
 
-@pytest.mark.parametrize("tidal, ends", (("1243", "2413"), ("2143", "2413"), ("2134", "2134")))
+@pytest.mark.parametrize("tidal, ends", (("1243", "2413"), ("2143", "2413"), ("2134", "2341")))
 def test_a_place_rekordbox_gave_it_at_a_sync_that_skipped_rekordbox_is_owed_the_same(four, tidal, ends):
     """Only the order that sync kept says so, the snapshot being from before it."""
     _reads(four, "1")
@@ -192,6 +192,40 @@ def test_two_others_swapped_around_it_on_tidal_do_not_move_it(four):
     _on_tidal(four, "3142")
     exited(sync())
     _stands(four, "3421", "3142")
+
+
+@pytest.mark.parametrize(
+    "unread, rekordbox, tidal", (("34", "3412", "1243"), ("34", "1342", "1243"), ("12", "3412", "2134"), ("23", "1423", "1324"))
+)
+def test_two_that_do_not_read_traded_on_tidal_are_both_followed(four, unread, rekordbox, tidal):
+    """Rekordbox gave them places first, and Tidal's order was made since."""
+    _reads(four, *unread)
+    four.puts(*rekordbox)
+    exited(sync())
+    assert "".join(four.held) == rekordbox
+    _on_tidal(four, tidal)
+    exited(sync())
+    _stands(four, tidal, tidal)
+    _reads(four)
+    exited(sync())
+    _settled_as(four, *tidal)
+
+
+@pytest.mark.parametrize("tidal", ("2314", "1234"))
+@pytest.mark.parametrize("again", ((), ("account",)))
+def test_the_place_a_sync_that_skipped_tidal_wrote_in_rekordbox_is_nobodys_move(four, tidal, again):
+    _reads(four, "1")
+    _on_tidal(four, "2134")
+    _skipping("account")
+    assert four.held == ["2", "1", "3", "4"]
+    _on_tidal(four, tidal)
+    for side in again:
+        _skipping(side)
+    exited(sync())
+    assert "".join(four.held) == tidal
+    _reads(four)
+    exited(sync())
+    _settled_as(four, *tidal)
 
 
 def test_a_track_added_on_tidal_beside_it_goes_on_the_side_of_it_tidal_has(four):

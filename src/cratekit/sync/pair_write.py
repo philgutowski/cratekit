@@ -180,14 +180,17 @@ def order_left(
 
     None where a track the plan could not read MAY HAVE MOVED: kept where it stands, a
     move nobody took would never lead. The snapshot judges the pair then, as if no side
-    had been skipped.
+    had been skipped. One whose row this write put where the account lists it was taken
+    (R-3043), and unkept its row would read as moved by a person.
     """
     from cratekit.modules.outbound import pairs
 
     was = held.order_left.account if held.order_left is not None else held.account or ()
     now = tuple(account_after if account_after is not None else one.account_listed)
+    taken = one.unread_placed if rekordbox_after is not None else ()
     if not all(
-        named.remote_id in now and _stands_among(named.remote_id, one.account_listed, was)
+        named.remote_id in now
+        and (named.remote_id in taken or _stands_among(named.remote_id, one.account_listed, was))
         for named in one.unread
     ):
         return None
