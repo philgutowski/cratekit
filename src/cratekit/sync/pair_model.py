@@ -642,6 +642,9 @@ class PairPlan:
     #: R-3035. Tracks a write asked for under six hours ago and never knew to have landed,
     #: taken off in rekordbox since and not listed, so this list may be from before that add.
     own_adds_awaited: tuple[str, ...] = ()
+    #: R-3040. The same tracks where the pair does not wait, by remote id, each as the write
+    #: kept it, which the snapshot keeps beside it.
+    own_adds_kept: dict[str, dict[str, str]] = field(default_factory=dict)
     #: U1095. Each membership the rekordbox playlist held that the write moves,
     #: ``(membership id, place now, place after)``, read with the plan
     #: (:func:`cratekit.write.playlist_pair.held_moves`), so a later command
