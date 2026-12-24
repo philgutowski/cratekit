@@ -214,6 +214,23 @@ def _unseen(one: PairPlan, held: Any, was: Sequence[str], taken: Collection[str]
 
 
 
+def _owed(one: PairPlan, held: Any, account: Sequence[str], rekordbox: Sequence[str]) -> tuple[str, ...] | None:
+    """The rows whose place in ``rekordbox`` ``account`` is still owed once ``one`` is written, or None (R-3053).
+
+    Where rekordbox's order led, each on another side of some track than there. WHERE THE
+    ACCOUNT'S LED ITS PLACES STAND, taken there yet or not, but for a row owed before that it
+    could not take. None where the plan did not know: a stopped write, or an order never sent.
+    """
+    if one.rekordbox_owed is None:
+        return None
+    links = {**held.links, **one.links}
+    apart = pair_merge.crossed(rekordbox, [links[track] for track in account if track in links])
+    if one.merged.leader == pair_merge.ACCOUNT:
+        apart &= set(one.rekordbox_owed)
+    return tuple(row for row in dict.fromkeys(rekordbox) if row in apart)
+
+
+
 def order_left(
     one: PairPlan,
     held: Any,
@@ -235,17 +252,19 @@ def order_left(
     if one.withheld:
         # Which are not listed is not known, nor where they stand.
         now = pair_merge.placed(now, was)
+    rekordbox = (
+        tuple(row.content_id for row in rekordbox_after)
+        if rekordbox_after is not None
+        else tuple(content_id for content_id, _row in one.rekordbox_before)
+    )
     return pairs.OrderLeft(
         account=now,
-        rekordbox=(
-            tuple(row.content_id for row in rekordbox_after)
-            if rekordbox_after is not None
-            else tuple(content_id for content_id, _row in one.rekordbox_before)
-        ),
+        rekordbox=rekordbox,
         leader=one.merged.leader,
         at=timestamp(),
         finishing=one.finishing if one.finishing_order else "",
         unseen=_unseen(one, held, was, taken),
+        owed=_owed(one, held, now, rekordbox),
     )
 
 

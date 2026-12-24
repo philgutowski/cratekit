@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+import json
+from dataclasses import replace
+
 import pytest
 
+from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode
-from cratekit.sync import pair_cli, pair_merge
+from cratekit.modules.outbound import pairs
+from cratekit.sync import pair_cli, pair_merge, pair_model
 from tests._sync_builders import exited, pair_decide
 from tests.cli_drive import drive
 from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
@@ -18,7 +23,13 @@ from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
 from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
 from tests.test_sync_pair_failed_add_request import _settled_as
 from tests.test_sync_pair_order import _reordered
-from tests.test_sync_pair_order_since import _on_tidal, _paired_at_the_root, _skipping
+from tests.test_sync_pair_order_since import (
+    _on_tidal,
+    _paired_at_the_root,
+    _said_moved,
+    _skipping,
+    _stops_before_a_move,
+)
 from tests.test_sync_pair_order_since import four as four  # noqa: PLC0414
 from tests.test_sync_pair_two_stops import Twice
 from tests.test_sync_pair_two_stops import pair as pair  # noqa: PLC0414
@@ -223,14 +234,236 @@ def test_a_place_rekordbox_gave_it_is_owed_over_every_skipped_sync(four, rekordb
     _settled_as(four, *ends)
 
 
-def test_both_sides_reordered_before_a_skipped_sync_is_judged_as_it_was(four):
-    """What it costs is filed (docs/restart/r3043.md): the place Tidal gave it is lost. A fix of that changes this."""
+def _owed(pair: Twice) -> str:
+    """The rows the kept order says rekordbox's place is still owed for."""
+    return "".join(pair.pair().order_left.owed)
+
+
+def _forgets_what_is_owed(pair: Twice) -> None:
+    """The kept order as a version before R-3053 wrote it."""
+    store = pairs.PairStore(pair.world.cfg)
+    kept = pair.pair().order_left
+    assert kept.owed is not None
+    store.leave_order(pair.account_id, replace(kept, owed=None))
+    assert "owed" not in store.get(pair.account_id).order_left.to_json()
+
+
+@pytest.mark.parametrize("again", ((), ("rekordbox",), ("account",), ("rekordbox", "account")))
+@pytest.mark.parametrize(
+    "unread, rekordbox, tidal",
+    (("1", "2431", "1432"), ("1", "2341", "1243"), ("14", "2431", "4132"), ("3", "4312", "1423")),
+)
+def test_tidals_place_stands_after_a_skipped_sync_its_order_led_over_both(four, unread, rekordbox, tidal, again):
+    """R-3053. The first is the card's: both sides were put to 4, 3, 1, 2 once it read."""
+    _reads(four, *unread)
+    four.puts(*rekordbox)
+    _on_tidal(four, tidal)
+    _skipping("rekordbox")
+    assert "".join(four.held) == rekordbox and _owed(four) == ""
+    for side in again:
+        _skipping(side)
+    exited(sync())
+    _stands(four, tidal, tidal)
+    _reads(four)
+    exited(sync())
+    _settled_as(four, *tidal)
+
+
+def test_a_place_tidal_gave_it_while_it_read_stands_once_it_does_not(four):
+    four.puts("2", "4", "3", "1")
+    _on_tidal(four, "1432")
+    _skipping("rekordbox")
+    _reads(four, "1")
+    exited(sync())
+    _stands(four, "1432", "1432")
+
+
+@pytest.mark.parametrize("second", (None, "rekordbox", "account"))
+def test_a_place_rekordbox_gave_it_while_it_read_is_owed_once_it_does_not(four, second):
+    four.puts("2", "3", "4", "1")
+    _skipping("account")
+    assert "1" in _owed(four)
+    _reads(four, "1")
+    _on_tidal(four, "1243")
+    if second:
+        _skipping(second)
+        assert _owed(four) == "1"
+    exited(sync())
+    _stands(four, "2413", "1243")
+    _reads(four)
+    exited(sync())
+    _settled_as(four, *"2413")
+
+
+def test_a_place_rekordbox_gives_it_after_tidals_led_a_skipped_sync_is_owed(four):
     _reads(four, "1")
     four.puts("2", "4", "3", "1")
     _on_tidal(four, "1432")
     _skipping("rekordbox")
+    four.puts("4", "1", "2", "3")
+    _skipping("rekordbox")
+    assert _owed(four) == "41"
+    _on_tidal(four, "1324")
+    exited(sync())
+    _stands(four, "3241", "1324")
+
+
+def test_one_rekordbox_moved_nothing_past_is_not_owed_a_place(four):
+    """Rekordbox's order led the skipped sync, and both sides had 1 first."""
+    _reads(four, "1")
+    four.puts("1", "2", "4", "3")
+    _skipping("account")
+    assert _owed(four) == "43"
+    _on_tidal(four, "4132")
+    exited(sync())
+    _stands(four, "4132", "4132")
+
+
+def test_a_place_owed_at_the_last_sync_is_said_again_by_a_skipped_one_tidal_led(four):
+    _reads(four, "1")
+    four.puts("2", "3", "4", "1")
+    exited(sync())
+    four.puts("3", "2", "4", "1")
+    _on_tidal(four, "1243")
+    _skipping("rekordbox")
+    assert _owed(four) == "1"
+    exited(sync())
+    _stands(four, "2413", "1243")
+
+
+def test_a_short_listing_between_keeps_whose_place_it_is(four):
+    """Two syncs served short: 1 listed with no title at the first, not listed at all at the second."""
+    _reads(four, "1")
+    four.puts("2", "4", "3", "1")
+    _on_tidal(four, "1432")
+    _skipping("rekordbox")
+    for listed in (["t1", "t4", "t3"], ["t4", "t3", "t2"]):
+        four.provider.members[:] = listed
+        with four.monkeypatch.context() as short:
+            short.setattr(LivePlaylist, "num_tracks", property(lambda one: len(four.provider.members) + 1))
+            exited(sync())
+        assert _owed(four) == ""
+    four.provider.members[:] = ["t1", "t4", "t3", "t2"]
+    exited(sync())
+    _stands(four, "1432", "1432")
+
+
+def test_a_short_listing_between_keeps_a_place_rekordbox_gave_it(four):
+    _reads(four, "1")
+    four.puts("2", "3", "4", "1")
+    _skipping("rekordbox")
+    _on_tidal(four, "1243")
+    four.provider.members.remove("t1")
+    with four.monkeypatch.context() as short:
+        short.setattr(LivePlaylist, "num_tracks", property(lambda one: len(four.provider.members) + 1))
+        _skipping("rekordbox")
+    assert _owed(four) == "1"
+    four.provider.members[:] = ["t1", "t2", "t4", "t3"]
+    exited(sync())
+    _stands(four, "2413", "1243")
+
+
+def test_a_place_owed_outlasts_a_move_on_tidal_that_was_put_back(four):
+    """The move no sync took outranks it only while it stands (R-3042)."""
+    _reads(four, "1")
+    four.puts("2", "3", "4", "1")
+    _skipping("rekordbox")
+    _on_tidal(four, "2143")
+    for _ in range(2):
+        _skipping("rekordbox")
+        assert _said_moved(four) == [("1234", "1", "1")] and _owed(four) == "1"
+    _on_tidal(four, "1234")
+    _skipping("rekordbox")
+    assert _said_moved(four) == [] and _owed(four) == "1"
+    exited(sync())
+    _stands(four, "2341", "1234")
+
+
+def test_a_row_linked_by_the_skipped_sync_is_owed_its_place(four):
+    four.puts("5", "2", "1", "3", "4", add=("5",))
+    four.provider.members.append("t5")
+    _skipping("account")
+    assert _owed(four) == "52134"
+
+
+def test_a_row_whose_first_release_left_tidal_at_a_skipped_sync_is_not_moved_to_its_second(four):
+    _of_two_releases(four, "t1", "t2", "t3", "t24")
+    _skipping("rekordbox")
+    assert _owed(four) == "4"
+    exited(sync())
+    assert four.held == ["1", "4", "2", "3"]
+
+
+def test_a_kept_order_that_lacked_it_on_tidal_says_nothing_of_its_place(four):
+    """1 was taken off Tidal at the skipped sync and put back since, so the snapshot still says it is owed."""
+    _reads(four, "1")
+    four.puts("2", "3", "4", "1")
+    exited(sync())
+    four.provider.members.remove("t1")
+    _skipping("rekordbox")
+    assert _owed(four) == "" and four.held == ["2", "3", "4", "1"]
+    four.provider.members[:] = ["t1", "t2", "t4", "t3"]
+    exited(sync())
+    _stands(four, "2413", "1243")
+
+
+def test_a_skipped_sync_finishing_a_stopped_order_does_not_say_what_is_owed(four):
+    _reads(four, "3")
+    four.puts("2", "1", "3", "4")
+    _on_tidal(four, "3124")
+    _stops_before_a_move(four, rekordbox="apply")
+    four.right()
+    _skipping("account")
+    kept = four.pair().order_left
+    assert kept.finishing and kept.owed is None
+
+
+def test_a_kept_order_from_before_this_is_judged_as_it_was(four):
+    """What each side stood in is all it says, so rekordbox's place is taken for owed."""
+    _reads(four, "1")
+    four.puts("2", "4", "3", "1")
+    _on_tidal(four, "1432")
+    _skipping("rekordbox")
+    _forgets_what_is_owed(four)
     exited(sync())
     _stands(four, "4312", "1432")
+
+
+def test_a_kept_order_from_before_this_asks_nothing_new(four):
+    """One track is not listed and nothing else is to be done, so there is nothing to approve."""
+    four.puts("1", "2", "4", "3")
+    _skipping("rekordbox")
+    four.provider.members.remove("t3")
+    four.monkeypatch.setattr(LivePlaylist, "num_tracks", property(lambda one: len(four.provider.members) + 1))
+    exited(sync())
+    _forgets_what_is_owed(four)
+    done = exited(sync())
+    (said,) = [one["message"] for one in done["warnings"] if one["code"] == pair_model.NOTHING]
+    assert not said.startswith("0 pair(s) synced on rekordbox"), said
+
+
+def test_what_is_owed_that_is_no_list_of_rows_refuses(four):
+    four.puts("2", "1", "3", "4")
+    _skipping("account")
+    store = pairs.PairStore(four.world.cfg)
+    document = json.loads(store.path.read_text())
+    kept = document["pairs"][four.account_id]["order_left"]
+    assert sorted(kept["owed"]) == ["1", "2"]
+    for wrong in ("1", [1], None):
+        kept["owed"] = wrong
+        store.path.write_text(json.dumps(document))
+        with pytest.raises(CratekitError) as refused:
+            store.get(four.account_id)
+        assert refused.value.cause.reason == "sync-pair-store-unusable"
+
+
+@pytest.mark.parametrize(
+    ("one", "other", "apart"),
+    (("1234", "1234", ""), ("1234", "2341", "1234"), ("1234", "1243", "34"), ("1234", "2143", "1234"),
+     ("15342", "1234", "234"), ("12", "34", ""), ("", "12", "")),
+)
+def test_which_keys_stand_on_another_side_of_one(one, other, apart):
+    assert pair_merge.crossed(one, other) == pair_merge.crossed(other, one) == frozenset(apart)
 
 
 def test_two_others_swapped_around_it_on_tidal_do_not_move_it(four):

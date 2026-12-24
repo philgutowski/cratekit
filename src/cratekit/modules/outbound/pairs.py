@@ -122,6 +122,8 @@ class OrderLeft:
     ``finishing`` is the run whose stopped order that write was finishing, or empty where
     it took another since, which ends that stop's. ``unseen`` (R-3042) is the account
     tracks whose place in ``account`` says nothing of whether a person moved them.
+    ``owed`` (R-3053) is the rows whose place in ``rekordbox`` the account is still owed,
+    or None where that is not known, as in a record from before it was kept.
     """
 
     account: tuple[str, ...]
@@ -130,6 +132,7 @@ class OrderLeft:
     at: str
     finishing: str = ""
     unseen: tuple[Unseen, ...] = ()
+    owed: tuple[str, ...] | None = None
 
     def to_json(self) -> dict[str, Any]:
         return {
@@ -137,6 +140,7 @@ class OrderLeft:
             "leader": self.leader, "at": self.at,
             **({"finishing": self.finishing} if self.finishing else {}),
             **({"unseen": [one.to_json() for one in self.unseen]} if self.unseen else {}),
+            **({"owed": list(self.owed)} if self.owed is not None else {}),
         }
 
 
@@ -459,6 +463,7 @@ class PairStore:
             and ordered.get("leader") in (ACCOUNT_SIDE, REKORDBOX_SIDE)
             and _moment(ordered.get("at"))
             and isinstance(ordered.get("finishing", ""), str)
+            and _ids(ordered.get("owed", []))
             and isinstance(ordered.get("unseen", []), list)
             and all(
                 isinstance(one, Mapping)
@@ -502,6 +507,7 @@ class PairStore:
                     Unseen(tuple(one["account"]), tuple(one["tracks"]), tuple(one["moved"]))
                     for one in ordered.get("unseen", [])
                 ),
+                tuple(ordered["owed"]) if "owed" in ordered else None,
             ),
             asked=MappingProxyType({track: dict(said) for track, said in asked.items()}),
         )

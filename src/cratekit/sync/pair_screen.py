@@ -905,7 +905,11 @@ def _said_again(one: PairPlan, kept: Any) -> bool:
 
     from cratekit.sync import pair_write
 
-    return replace(pair_write.order_left(one, kept), at=kept.order_left.at) == kept.order_left
+    again = replace(pair_write.order_left(one, kept), at=kept.order_left.at)
+    if again.owed is None or kept.order_left.owed is None:
+        # R-3053. NOT KNOWN ON ONE SIDE, as in a record from before it was kept, is no difference.
+        again = replace(again, owed=kept.order_left.owed)
+    return again == kept.order_left
 
 
 def per_pair(planned: Plan, unsettled: frozenset[str] = frozenset()) -> list[dict[str, Any]]:
