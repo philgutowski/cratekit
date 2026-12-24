@@ -2951,3 +2951,60 @@ list.
 
 **Closes when:** a refusal is told from a landing by more than time. Ledger only: the two
 requirements of #1843 meet here, and the bound was the one kept.
+
+---
+
+## R-3034. A track whose own add landed and raised on a pair's first sync, taken off in rekordbox before the next one, comes back on both sides
+
+**Found:** round one's review of R-3026, #1842, 2026-12-24.
+
+**The mechanism.** What the write asked for is kept on a first sync as on any other, but a pair that
+has never synced whole has no base, and a first sync only adds (`sync/pair_merge.py`), so it takes off
+nothing it is told was. The same holds for any track taken off after a first sync that stopped.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-3026. A playlist of three
+tracks, its Tidal side made and its add landed and raised, one taken off in rekordbox: the next sync
+put it back. Taken off once more after that sync, it stays off.
+
+**Closes when:** it is decided whether a first sync that stopped may take off what it asked for
+itself. Ledger only: the rule that a first sync only adds is meant, and the guide says so.
+
+---
+
+## R-3035. A track whose own add to a sync pair landed and raised, taken off in rekordbox, still comes back where the next sync is served the list from before that add
+
+**Found:** at the build of R-3026, #1842, 2026-12-24.
+
+**The mechanism.** R-3026 reads such a track as the stopped write's own while the pair has no
+later snapshot. Where the next sync is served the list from before the add, under its old count,
+both sides read alike without the track, so there is nothing to write and the pair is recorded as
+synced. That snapshot ends what the stopped write said, and the sync after it, served right, reads
+the track on Tidal in no base and so as a person's addition. R-3021's doubt does not hold the pair,
+since it is asked only of a track an add was refused for, and here no add is asked.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-3026. Order 1, 3, 2 made
+in rekordbox with 3 newly added, the add landed and raised, 3 taken off in rekordbox, then one sync
+served the old list: it said the pair synced, and the next put 3 back in rekordbox. Taken off once
+more it stays off. It needs the failure, the removal and then an old list under an old count.
+
+**Closes when:** a pair with such a track, under six hours after its write, is not recorded as
+synced from a list that lacks it, or what the write said outlives a snapshot taken without it,
+driven through `sync pair`. An issue: a removal a person made is undone and the pair said synced.
+
+---
+
+## R-3036. A track whose own add landed and raised, taken off in rekordbox, comes back later where Tidal lists it with no title at the next sync
+
+**Found:** round one's review of R-3026, #1842, 2026-12-24.
+
+**The mechanism.** A track Tidal lists with no title or artist is never read as taken off (R-1264), so
+the sync that would take it off leaves it there and records the pair as synced with it on the
+account's side. Once it reads again it is in the account's base and missing from rekordbox, whose base
+never held it, so it is added there.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-3026: 3 asked for, landed and
+raised, taken off in rekordbox, listed with no title for one sync, then whole. The sync after put 3
+back in rekordbox. It needs the failure, the removal and the unread listing at that one sync.
+
+**Closes when:** a pair with such a track unread is not recorded as synced, or what the write said
+outlives that snapshot. Ledger only: three rare things in a row, and taking it off again holds.
