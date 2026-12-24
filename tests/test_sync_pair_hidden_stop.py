@@ -757,6 +757,26 @@ def test_a_stops_own_add_read_back_with_no_date_is_as_it_was(pair, back):
 
 
 @pytest.mark.parametrize("back", (False, True), ids=("in-rekordbox-alone", "put-back"))
+@pytest.mark.parametrize("how", ("answered", "raised"))
+def test_a_stops_own_add_never_read_back_is_as_it_was(pair, how, back):
+    """Nothing listed the playlist after it: named by Tidal's answer it goes, and one whose request raised is R-3026's."""
+    tidal = Dating(pair, timedelta(seconds=60))
+    pair.puts("1", "3", "2", "4", add=("3", "4"))
+    if how == "raised":
+        pair.stopped_by(lands=True, add=1)
+    else:
+        with pair.monkeypatch.context() as dropped:
+            dropped.setattr(tidal_account.TidalAccount, "order_tracks", _drops)
+            failed(gated())
+    assert "t3" in pair.provider.members and set(_kept_dates()) == {"t1", "t2"}
+    if back:
+        _put_back(pair, "3", tidal.now())
+    else:
+        pair.takes_off("rekordbox", "3")
+    assert _synced(pair) == ("1234" if how == "raised" else "124")
+
+
+@pytest.mark.parametrize("back", (False, True), ids=("in-rekordbox-alone", "put-back"))
 def test_a_track_tidal_listed_with_no_title_as_it_stopped_has_no_date_from_the_read_back(pair, back):
     """The write could not read it and did not add it, so it is as it was, though the read back shows its date."""
     tidal = Dating(pair, timedelta(seconds=60))
