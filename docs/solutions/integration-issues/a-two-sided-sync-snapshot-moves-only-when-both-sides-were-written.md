@@ -108,7 +108,7 @@ The first build forgot the date, and the review showed what that costs: with non
 track a person then put back on Tidal was taken off, which had been kept. Failing by keeping had become
 failing by deleting. The date is replaced instead by the latest moment the add can be dated, this
 machine's clock and ten minutes. That clock is no stand in for the date, and it does for a bound: an own
-add dated past it comes back, as before, and a person's inside it is the one case still taken off.
+add dated past it comes back, as before, and a person's inside it is still taken off, as is one the snapshot never had a date for.
 
 ## The order has a later base of its own (R-3038, 2026-12-24)
 

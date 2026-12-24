@@ -3210,8 +3210,9 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   wins; with either time unknown the track stays and is named. A track both sides held at the last whole
   sync, taken off both and put back in rekordbox, is put on Tidal by the next one, and where that sync skipped rekordbox
   or stopped, its add is no change of yours: taken off in rekordbox since, the track stays off both
-  sides (R-3046). A date Tidal gives it more than ten minutes after that sync asked is yours, so one you put
-  on Tidal later than that is kept; sooner, it is taken off there, and added once more after that, it stays. A track new
+  sides (R-3046). Where Tidal had dated it by the last whole sync, a date more than ten minutes after the later sync asked is
+  yours, so one you put on Tidal then is kept; sooner, or with no date to compare, it is taken off there, and added once more
+  after that, it stays. A track new
   since the last whole sync, put on Tidal by a sync that skipped rekordbox and taken off in rekordbox alone, comes back;
   taking it off once more after that holds.
 - **A track Tidal swaps or withdraws stays in its twin (U1112).** A track
@@ -3485,8 +3486,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   rekordbox before the next sync, stays off: that sync takes it off Tidal where the add
   did land (R-3026). It goes only where Tidal dates it no later than that write. With a
   later date, or none, you may have added it there since, so it is kept on both sides, unless
-  an earlier stopped sync had left it on both, or the last whole sync had and Tidal dates it within ten minutes
-  of that write asking (R-3046), and
+  an earlier stopped sync had left it on both, or the last whole sync had and Tidal gives it no date, gave it
+  none then, or dates it within ten minutes of that write asking (R-3046), and
   taking it off once more after that sync holds. Where Tidal does not list it, the list may
   be from before that write, so for six hours after it the pair is left pending with nothing
   recorded as synced, and named as above. That holds only while the pair is otherwise as its
