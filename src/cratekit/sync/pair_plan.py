@@ -1125,8 +1125,9 @@ def _unread_followed(
 
     With them, the keys of ``unread`` whose place in rekordbox the account is still owed
     (R-3053). WHAT THIS PLAN FOLLOWS CHANGES NONE OF IT: one is owed until a write puts its
-    row where the account lists it, since a sync may skip rekordbox, and what reads here as
-    such tracks alone moved may be another's move past them, or be put back.
+    row where the account lists it, or it reads where the account's order leads, since a sync
+    may skip rekordbox, and what reads here as such tracks alone moved may be another's move
+    past them, or be put back.
     """
     # What the service withdrew stands last in the record, where no list held it.
     was = tuple(one for one in held.account or () if one not in held.kept_off)
@@ -1144,13 +1145,17 @@ def _unread_followed(
     keys = frozenset(key for key in unread if before.get(key, here[key]) == here[key])
     rekordbox = tuple(as_key(row) for row in rows)
     moved: set[str] = set()
+    settled = _not_owed(kept, alias=alias, as_key=as_key)
+    # WHICH OF TWO THAT TRADED PLACES WAS MOVED IS A GUESS, never kept as known, and one the
+    # order kept since contradicts gives way to what that says is owed.
+    still = (keys if kept is not None else keys & pair_merge.crossed(account, rekordbox)) - settled
     if not skipped:
         owed = pair_merge.out_of_run(account, rekordbox, keys)
+        if owed & settled:
+            owed = still
     else:
         moved = {alias(one) for unseen in kept.unseen for one in unseen.moved}
         owed = keys if pair_merge.order_changed(rekordbox, account) else frozenset()
-    settled = _not_owed(kept, alias=alias, as_key=as_key)
-    still = (keys if kept is not None else owed) - settled
     owed -= settled | moved
     others = [key for key in now if key not in keys]
     # A move no write has taken is measured from where the track was last known to stand.
