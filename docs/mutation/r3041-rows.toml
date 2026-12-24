@@ -221,9 +221,9 @@ file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
 old = '''    if not one.withheld:
-        began'''
+        there'''
 new = '''    if True:
-        began'''
+        there'''
 
 [[rows]]
 id = "W12_last_reading_alone"
