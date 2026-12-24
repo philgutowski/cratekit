@@ -1034,7 +1034,9 @@ def _told(four: Twice, *steps: str) -> None:
             _left_pending(four)
         elif what == "move":
             move, _, rekordbox = how.partition(" ")
-            four.stopped_by(lands=True, move=int(move), rekordbox=rekordbox or "apply")
+            stopped = four.stopped_by(lands=True, move=int(move), rekordbox=rekordbox or "apply")
+        elif what == "continued":
+            exited(four.again("continued", stopped))
         elif what == "before":
             _stops_before_a_move(four, rekordbox=how)
         else:
@@ -1054,6 +1056,9 @@ def _told(four: Twice, *steps: str) -> None:
         (("unread 4", "rekordbox 2134", "skips account", "rekordbox 3124", "move 2", "rekordbox 2314", "before skip", "rekordbox 2134", "before skip", "rekordbox 2314"), "2314"),
         # Another track not read by the second skipped sync, which kept its order after the stop.
         (("unread 1", "rekordbox 4123", "move 2", "rekordbox 1234", "skips account", "unread 4", "skips rekordbox", "rekordbox 3214"), "3214"),
+        # Neither of two not read was moved, and a skipped sync after a finished one says so.
+        (("unread 12", "rekordbox 3124", "skips rekordbox", "rekordbox 4123", "move 2 skip", "rekordbox 1423", "syncs")
+         + ("rekordbox 1432", "skips rekordbox", "rekordbox 1324"), "1324"),
     ],
 )
 def test_what_two_writes_moved_themselves_is_no_move_of_a_track_not_read(four, steps, last):
@@ -1081,6 +1086,12 @@ def test_what_two_writes_moved_themselves_is_no_move_of_a_track_not_read(four, s
         (("unread 2", "account 1324", "rekordbox 3124", "skips account", "rekordbox 3214", "move 2", "account 3124", "rekordbox 3412"), "3412"),
         # Put back, and carried past the same track again by a second stop's own move.
         (("unread 1", "account 2134", "rekordbox 3124", "skips rekordbox", "rekordbox 2314", "move 2", "account 1234", "rekordbox 2341", "skips rekordbox", "rekordbox 3241", "move 1"), "3241"),
+        # Put back where the stop's move left it too, after its run was continued.
+        (("unread 1", "account 2341", "rekordbox 2314", "skips rekordbox", "rekordbox 2143", "move 1 skip", "continued")
+         + ("account 1234", "rekordbox 2134", "skips rekordbox", "rekordbox 1234"), "1234"),
+        # Put back, then moved to where only the orders the stop's moves made say it had been.
+        (("unread 1", "rekordbox 1324", "skips rekordbox", "rekordbox 1432", "move 1", "account 1234", "syncs")
+         + ("account 2341", "skips rekordbox", "rekordbox 3142", "skips account", "rekordbox 4312"), "4312"),
     ],
 )
 def test_a_track_put_back_after_the_stop_is_told_from_one_its_moves_put_there(four, steps, last):
@@ -1148,6 +1159,15 @@ def test_a_move_is_kept_where_a_stop_took_the_rest_past_it(four):
     """It stands as the skipped sync left it, though the fewest moves could now say others moved."""
     _told(four, "unread 4", "account 1243", "rekordbox 1342", "skips rekordbox", "rekordbox 3142", "move 1")
     assert _said_moved(four) == [("1234", "4", "4")]
+
+
+def test_a_moved_track_put_back_is_not_kept_as_moved_where_it_alone_stands_as_a_stop_would_have_it(four):
+    """Only the whole list standing so says the stop's own moves put it there."""
+    _told(four, "unread 3", "account 1324", "rekordbox 2314", "skips account", "rekordbox 2134", "move 1")
+    _told(four, "account 2314", "rekordbox 4213", "pending", "account 1234", "skips rekordbox")
+    assert _said_moved(four) == [("1234", "3", "3")]
+    _stops_before_a_move(four, rekordbox="apply")
+    assert _said_moved(four) == []
 
 
 def test_a_move_leads_though_the_stopped_run_was_continued_since(four):

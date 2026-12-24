@@ -6,7 +6,7 @@ id = "R1_never_read"
 description = "plan_pair: a stopped order is finished without the move the skipped sync kept"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+tests = ["tests/test_sync_pair_order_since.py"]
 old = '''        elif judging and held.order_left is not None:
 '''
 new = '''        elif False:
@@ -17,7 +17,7 @@ id = "R2_order_not_written"
 description = "plan_pair: read for a pair whose Tidal order is not written"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+tests = ["tests/test_sync_pair_order_since.py"]
 old = '''elif judging and held.order_left is not None:'''
 new = '''elif not first_sync and held.order_left is not None:'''
 
@@ -26,7 +26,7 @@ id = "R3_continued_unread"
 description = "plan_pair: an order kept later than the stop, by a continue, is not read"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+tests = ["tests/test_sync_pair_order_since.py"]
 old = '''else as_left(order_left).unseen_moved'''
 new = '''else False'''
 
@@ -35,7 +35,7 @@ id = "R4_stop_kept_as_left"
 description = "plan_pair: a stop later than the kept order is judged as if no move of its own came between"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+tests = ["tests/test_sync_pair_order_since.py"]
 old = '''if order_left is None
                     else as_left'''
 new = '''if False
@@ -46,7 +46,7 @@ id = "R5_always_moved"
 description = "_unseen_at_stop: every track that reads now is one moved before the stop"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+tests = ["tests/test_sync_pair_order_since.py"]
 old = '''            if was_moved and ('''
 new = '''            if ('''
 
@@ -55,7 +55,7 @@ id = "R6_only_an_unread_passed"
 description = "_unseen_at_stop: a move past a track that still does not read leads"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+tests = ["tests/test_sync_pair_order_since.py"]
 old = '''                bool(pair_merge.passed_by(track, known, began) & reads)
 '''
 new = '''                bool(pair_merge.passed_by(track, known, began))
@@ -66,7 +66,7 @@ id = "R7_not_moved_at_the_start"
 description = "_unseen_at_stop: one that stood where it was last known as the write began, moved since, leads"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+tests = ["tests/test_sync_pair_order_since.py"]
 old = '''                bool(pair_merge.passed_by(track, known, began) & reads)
 '''
 new = '''                not pair_merge.passed_by(track, known, began)
@@ -78,7 +78,7 @@ id = "R8_uncertain_never_moved"
 description = "_unseen_at_stop: one not known to have moved never leads"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+tests = ["tests/test_sync_pair_order_since.py"]
 old = '''else bool(pair_merge.moved_among(known, found, (track,), found))'''
 new = '''else False'''
 
@@ -87,7 +87,7 @@ id = "R9_own_way_unasked"
 description = "_unseen_at_stop: one the stop's own moves put back is read as put back by a person"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+tests = ["tests/test_sync_pair_order_since.py"]
 old = '''                as_left
                 or any('''
 new = '''                any('''
@@ -97,7 +97,7 @@ id = "R10_put_back_unasked"
 description = "_unseen_at_stop: one a person put back since the stop still leads"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+tests = ["tests/test_sync_pair_order_since.py"]
 old = '''                as_left
                 or any('''
 new = '''                True
@@ -108,7 +108,7 @@ id = "R11_off_path_never"
 description = "_unseen_at_stop: a move never leads where the list stands in no order those moves leave"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+tests = ["tests/test_sync_pair_order_since.py"]
 old = '''                or any(pair_merge.stands_as(track, now, way) for way in ways)
                 and pair_merge.moved_among(known, now, (track,), now, in_doubt=True)
 '''
@@ -119,7 +119,7 @@ id = "R12_off_path_moved_again"
 description = "_unseen_at_stop: there, one moved again since leads too"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+tests = ["tests/test_sync_pair_order_since.py"]
 old = '''or any(pair_merge.stands_as(track, now, way) for way in ways)
                 and pair_merge'''
 new = '''or pair_merge'''
@@ -129,7 +129,7 @@ id = "R13_off_path_put_back"
 description = "_unseen_at_stop: there, one put back leads where a move of ours would have it so"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+tests = ["tests/test_sync_pair_order_since.py"]
 old = '''
                 and pair_merge.moved_among(known, now, (track,), now, in_doubt=True)
 '''
@@ -141,7 +141,7 @@ id = "R14_ways_never_sent"
 description = "StoppedWrite.ways: a move never sent is one its write can have made"
 file = "src/cratekit/sync/pair_stopped.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+tests = ["tests/test_sync_pair_order_since.py"]
 old = '''[self.landed : self.sent + 1]'''
 new = '''[self.landed :]'''
 
@@ -150,7 +150,7 @@ id = "R15_ways_from_the_start"
 description = "StoppedWrite.ways: the order from before a move known to have landed is one it can have left"
 file = "src/cratekit/sync/pair_stopped.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+tests = ["tests/test_sync_pair_order_since.py"]
 old = '''[self.landed : self.sent + 1]'''
 new = '''[: self.sent + 1]'''
 
@@ -159,7 +159,7 @@ id = "R16_ways_unsaid"
 description = "plan_pair: the next write is not told what the stopped one's moves can have left"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+tests = ["tests/test_sync_pair_order_since.py"]
 old = '''if stopped_write is not None and order_left is None
 '''
 new = '''if False
@@ -170,7 +170,7 @@ id = "R17_ways_after_a_later_sync"
 description = "plan_pair: it is told though a later sync kept where the account was left"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+tests = ["tests/test_sync_pair_order_since.py"]
 old = '''if stopped_write is not None and order_left is None
 '''
 new = '''if stopped_write is not None
@@ -181,7 +181,7 @@ id = "R18_own_moves_a_persons"
 description = "_unseen: a track a stopped write's own moves passed is judged where they left it"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+tests = ["tests/test_sync_pair_order_since.py"]
 old = '''there = listed if not left else order if before is None else one.stop_began'''
 new = '''there = listed'''
 
@@ -190,7 +190,7 @@ id = "R19_own_moves_put_back"
 description = "_unseen: a moved track those moves put back is dropped"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+tests = ["tests/test_sync_pair_order_since.py"]
 old = '''(left or pair_merge.stands_as(track, listed, was))'''
 new = '''pair_merge.stands_as(track, listed, was)'''
 
@@ -199,7 +199,7 @@ id = "R20_judged_from_before"
 description = "_unseen: one off those moves is judged from before them alone"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+tests = ["tests/test_sync_pair_order_since.py"]
 old = '''            stood.extend(map(last_known, ways))
 '''
 new = '''            pass
@@ -210,7 +210,7 @@ id = "R21_later_keep_backwards"
 description = "_unseen: one a later stop kept an order for is judged where the first stop began"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+tests = ["tests/test_sync_pair_order_since.py"]
 old = '''there = listed if not left else order if before is None else one.stop_began'''
 new = '''there = listed if not left else one.stop_began'''
 
@@ -219,7 +219,7 @@ id = "R22_moved_from_any"
 description = "_unseen: there, moved from any one of those orders is moved"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+tests = ["tests/test_sync_pair_order_since.py"]
 old = '''moved = all(pair_merge.moved_among(last'''
 new = '''moved = any(pair_merge.moved_among(last'''
 
@@ -228,7 +228,7 @@ id = "R23_lone_stop"
 description = "_unseen: a stop with no skipped sync before it is judged by its own moves too"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+tests = ["tests/test_sync_pair_order_since.py"]
 old = '''ways = one.stop_ways if held.order_left is not None else ()'''
 new = '''ways = one.stop_ways'''
 
@@ -237,7 +237,7 @@ id = "R24_moved_kept_off_path"
 description = "_unseen: a moved track is kept so where it alone stands as a write's move would have it"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+tests = ["tests/test_sync_pair_order_since.py"]
 old = '''            track not in moved_before and any('''
 new = '''            any('''
 
@@ -246,7 +246,7 @@ id = "R25_ends_the_stop"
 description = "plan_pair: the move ends the stopped order, as #1854 tried"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+tests = ["tests/test_sync_pair_order_since.py"]
 old = '''                not finishing_still
                 or pair_merge.order_changed(account_keys, as_left(order_left).account)
 '''
