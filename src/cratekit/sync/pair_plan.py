@@ -741,7 +741,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             asked_rows,
             rows=frozenset(rows),
             holding=frozenset(rekordbox_keys),
-            listed=frozenset((*account_now, *unread)),
+            listed=frozenset(listed_order or account_now),
             alias=alias,
         ),
     )

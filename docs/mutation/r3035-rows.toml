@@ -22,68 +22,53 @@ file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_own_add_taken_off.py"]
 old = '''
-    if account_after is not None and _waits(one, done, rekordbox_after):
-'''
+    if one.own_adds_awaited:
+        # R-3035.'''
 new = '''
-    if account_after is None and _waits(one, done, rekordbox_after):
-'''
+    if False:
+        # R-3035.'''
 
 [[rows]]
-id = "R3_settled_order_said_done"
-description = "_settle: a waiting pair whose order was read back is marked done, never said to be pending"
+id = "R3_dates_not_kept"
+description = "apply_pair: a waiting pair keeps no dates, so a track put back on the account is not known"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_own_add_taken_off.py"]
 old = '''
-            if _waits(settle.one, one, settle.rekordbox_after):
-                continue
-'''
+        if account:
+            listed = pair_merge'''
 new = '''
-'''
+        if False:
+            listed = pair_merge'''
 
 [[rows]]
-id = "R4_skipped_side_waits"
-description = "_waits: a pair whose rekordbox side was skipped at its gate is said to wait too"
-file = "src/cratekit/sync/pair_write.py"
+id = "R4_gate_over_nothing"
+description = "per_pair: a waiting pair with nothing to write asks both gates"
+file = "src/cratekit/sync/pair_screen.py"
 surface = "user"
 tests = ["tests/test_sync_pair_own_add_taken_off.py"]
 old = '''
-    if rekordbox_after is None or not one.own_adds_awaited:
+                    or (one.finishing and not one.own_adds_awaited)
 '''
 new = '''
-    if not one.own_adds_awaited:
+                    or one.finishing
 '''
 
 [[rows]]
-id = "R5_first_sync_waits"
-description = "plan_pair: a pair that never synced whole waits too"
+id = "R5_waits_beside_a_change"
+description = "plan_pair: a pair waits whatever else changed"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_own_add_taken_off.py"]
 old = '''
-            if first_sync
-            else _own_adds_awaited(
+    if base is None or not _stands_as_synced(
 '''
 new = '''
-            if False
-            else _own_adds_awaited(
+    if base is None or None is _stands_as_synced(
 '''
 
 [[rows]]
-id = "R6_unread_not_listed"
-description = "plan_pair: a track listed with no title is read as not listed"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = ["tests/test_sync_pair_own_add_taken_off.py"]
-old = '''
-                listed=frozenset((*account_now, *unread)),
-'''
-new = '''
-                listed=frozenset(account_now),
-'''
-
-[[rows]]
-id = "R7_row_still_there"
+id = "R6_row_still_there"
 description = "_own_adds_awaited: a row still in the playlist under another key is read as gone"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
@@ -99,7 +84,7 @@ new = '''
 '''
 
 [[rows]]
-id = "R8_track_there_by_another_row"
+id = "R7_track_there_by_another_row"
 description = "_own_adds_awaited: a track another row there is, is read as gone"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
@@ -113,7 +98,7 @@ new = '''
 '''
 
 [[rows]]
-id = "R9_listed_still_waits"
+id = "R8_listed_still_waits"
 description = "_own_adds_awaited: a track the account lists still holds the pair"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
@@ -127,7 +112,7 @@ new = '''
 '''
 
 [[rows]]
-id = "R10_known_off_waits"
+id = "R9_known_off_waits"
 description = "_own_adds_awaited: a track a later write is known to have taken off still holds the pair"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
@@ -141,21 +126,19 @@ new = '''
 '''
 
 [[rows]]
-id = "R11_held_for_good"
+id = "R10_held_for_good"
 description = "_own_adds_awaited: an add that did not land holds the pair past six hours"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_own_add_taken_off.py"]
 old = '''
             and pair_held.lately(one.at)
-            and (newest is None or newest <= one.at)
 '''
 new = '''
-            and (newest is None or newest <= one.at)
 '''
 
 [[rows]]
-id = "R12_not_named_beside_a_stop"
+id = "R11_not_named_beside_a_stop"
 description = "sync_pair: a waiting pair is not named where another pair's order stops the run"
 file = "src/cratekit/sync/pair_cli.py"
 surface = "user"
@@ -168,7 +151,7 @@ new = '''
 '''
 
 [[rows]]
-id = "R13_said_as_an_order"
+id = "R12_said_as_an_order"
 description = "sync_pair: a waiting pair is also said to have an order sent and not yet served"
 file = "src/cratekit/sync/pair_cli.py"
 surface = "user"
@@ -181,125 +164,113 @@ new = '''
 '''
 
 [[rows]]
-id = "R14_later_date_tells_nothing"
-description = "_own_adds_awaited: a list showing a track dated after that write still holds the pair"
+id = "R13_writes"
+description = "_stands_as_synced: a pair with something to write, or put back, waits"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_own_add_taken_off.py"]
 old = '''
-            and (newest is None or newest <= one.at)
+    if plan.withheld or plan.account_writes or plan.rekordbox_writes or readded:
 '''
 new = '''
+    if plan.withheld:
 '''
 
 [[rows]]
-id = "R15_same_moment_settles"
-description = "_own_adds_awaited: a track dated the same moment as that write settles the pair"
+id = "R14_left"
+description = "_stands_as_synced: a pair an earlier write left pending waits"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_own_add_taken_off.py"]
 old = '''
-newest <= one.at)
-'''
+    if held.left is not None or held.account is None'''
 new = '''
-newest < one.at)
-'''
+    if held.account is None'''
 
 [[rows]]
-id = "R16_an_earlier_adds_names"
-description = "_told_by_its_add: what an earlier add's answers named is read as this sync's"
-file = "src/cratekit/sync/pair_write.py"
+id = "R15_account_side"
+description = "_stands_as_synced: an account side the snapshot does not hold waits"
+file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_own_add_taken_off.py"]
 old = '''
-.named.intersection(one.account_adds)
+    if tuple(held.account) != pair_merge.distinct((*listed, *plan.kept_off)):
 '''
 new = '''
-.named
+    if False:
 '''
 
 [[rows]]
-id = "R17_short_or_stale_list_settles"
-description = "_told_by_its_add: a list said to be stale or short of its count settles the pair"
-file = "src/cratekit/sync/pair_write.py"
+id = "R16_rekordbox_side"
+description = "_stands_as_synced: a rekordbox side the snapshot does not hold waits"
+file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_own_add_taken_off.py"]
 old = '''
-        if listing.stale or listing.short:
+    if [(one.content_id, one.row_id) for one in held.rekordbox] != [tuple(one) for one in plan.rekordbox_before]:
 '''
 new = '''
-        if False:
+    if False:
 '''
 
 [[rows]]
-id = "R18_shown_there_settles"
-description = "_told_by_its_add: a list showing the track itself settles the pair"
-file = "src/cratekit/sync/pair_write.py"
+id = "R17_folded_account"
+description = "_stands_as_synced: what the stopped write left on the account and is gone since is not looked at"
+file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_own_add_taken_off.py"]
 old = '''
-    if named.isdisjoint(shown) or not set(one.own_adds_awaited).isdisjoint(shown):
-'''
+    if set(base.account) != set(account_keys) or set(base.rekordbox)'''
 new = '''
-    if named.isdisjoint(shown):
-'''
+    if set(base.rekordbox)'''
 
 [[rows]]
-id = "R19_old_list_settles"
-description = "_told_by_its_add: a list that lacks what this sync added settles the pair"
-file = "src/cratekit/sync/pair_write.py"
+id = "R18_folded_rekordbox"
+description = "_stands_as_synced: what the stopped write left in rekordbox and is gone since is not looked at"
+file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_own_add_taken_off.py"]
 old = '''
-    if named.isdisjoint(shown) or not set(one.own_adds_awaited).isdisjoint(shown):
-'''
+!= set(account_keys) or set(base.rekordbox) - own != set(rekordbox_keys) - own:'''
 new = '''
-    if not set(one.own_adds_awaited).isdisjoint(shown):
-'''
+!= set(account_keys):'''
 
 [[rows]]
-id = "R20_unread_list_stops_the_run"
-description = "_told_by_its_add: a read that fails after the write stops the whole run"
-file = "src/cratekit/sync/pair_write.py"
+id = "R19_own_add_counted"
+description = "_stands_as_synced: the awaited track itself, in what the stopped write left, keeps the pair from waiting"
+file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_own_add_taken_off.py"]
 old = '''
-        except (CratekitError, jobs.Parked):
-            return one
-        # ONE SHORT'''
+set(base.rekordbox) - own != set(rekordbox_keys) - own:'''
 new = '''
-        except (CratekitError, jobs.Parked):
-            raise
-        # ONE SHORT'''
+set(base.rekordbox) != set(rekordbox_keys):'''
 
 [[rows]]
-id = "R21_settled_order_tells_nothing"
-description = "_settle: the order read back showing what this sync added still holds the pair"
-file = "src/cratekit/sync/pair_write.py"
+id = "R20_dated_since"
+description = "_stands_as_synced: a track dated since the snapshot waits"
+file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_own_add_taken_off.py"]
 old = '''
-                settle.one = _told_by_its_add(settle.one, remote, reading)
-'''
+any(moment is not None and moment > synced for moment in moments)'''
 new = '''
-                pass
-'''
+False'''
 
 [[rows]]
-id = "R22_added_here_tells_nothing"
-description = "apply_pair: what this sync added is never looked for after a write with no order"
-file = "src/cratekit/sync/pair_write.py"
+id = "R21_moves_sent"
+description = "_stands_as_synced: a stopped order whose moves were sent waits"
+file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_own_add_taken_off.py"]
 old = '''
-            one = _told_by_its_add(one, remote)
+        and stopped_write.sent_nothing
 '''
 new = '''
-            pass
 '''
 
 [[rows]]
-id = "R23_said_the_same_list"
+id = "R22_said_the_same_list"
 description = "_nothing_to_write: a waiting pair is said to be the same list on both sides"
 file = "src/cratekit/sync/pair_cli.py"
 surface = "user"
@@ -312,7 +283,7 @@ new = '''
 '''
 
 [[rows]]
-id = "R24_no_write_not_pending"
+id = "R23_no_write_not_pending"
 description = "sync_pair: a waiting pair with nothing to write is not in the totals' pending"
 file = "src/cratekit/sync/pair_cli.py"
 surface = "user"
@@ -325,15 +296,14 @@ new = '''
 '''
 
 [[rows]]
-id = "R25_gate_over_nothing"
-description = "per_pair: a waiting pair with nothing to write asks both gates"
-file = "src/cratekit/sync/pair_screen.py"
+id = "R24_orders_since"
+description = "_stands_as_synced: a side reordered since the stopped write waits"
+file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_own_add_taken_off.py"]
 old = '''
-                        not one.own_adds_awaited
-                        and (one.finishing or one.target.key in unsettled)
+        and not pair_merge.order_changed(account_keys, stopped.account)
+        and not pair_merge.order_changed(rekordbox_keys, stopped.rekordbox)
 '''
 new = '''
-                        one.finishing or one.target.key in unsettled
 '''

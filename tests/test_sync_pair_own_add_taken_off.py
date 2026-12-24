@@ -726,6 +726,80 @@ def test_nothing_else_is_awaited(over):
     assert _awaited(**over) == ()
 
 
+def _stop(**over) -> pair_stopped.StoppedWrite:
+    said = {
+        "run_id": "run-1", "account_id": "pl-1", "at": NOW, "start": ("t1", "t2"), "target": ("t1", "t3", "t2"),
+        "leader": "rekordbox", "rekordbox": (("1", "r1"), ("3", "r3"), ("2", "r2")), "written": True,
+        "links": {}, "moves_recorded": True, **over,
+    }
+    return pair_stopped.StoppedWrite(**said)
+
+
+def _left(account=("k1", "k2"), rekordbox=("k1", "k3", "k2")) -> pair_merge.Stopped:
+    return pair_merge.Stopped(account=account, rekordbox=rekordbox, leader="rekordbox")
+
+
+def _stands(**over) -> bool:
+    plan = {
+        "withheld": None, "account_writes": False, "rekordbox_writes": False, "kept_off": ("t8",),
+        "rekordbox_before": (("1", "r1"), ("2", "r2")), "account_dates": {"t1": NOW.isoformat()},
+    }
+    kept = {
+        "left": None, "account": ("t1", "t2", "t8"), "synced": NOW.isoformat(),
+        "rekordbox": (pairs.Membership("1", "r1"), pairs.Membership("2", "r2")),
+    }
+    said = {
+        "listed": ("t1", "t2"), "account_keys": ["k1", "k2"], "rekordbox_keys": ["k1", "k2"], "own": frozenset({"k3"}),
+        "base": pair_merge.Base(account=("k1", "k2"), rekordbox=("k1", "k2")),
+        "readded": False, "stopped": None, "stopped_write": None,
+    }
+    for given in (plan, kept, said):
+        given.update({key: over.pop(key) for key in list(over) if key in given})
+    assert not over
+    return pair_plan._stands_as_synced(SimpleNamespace(**plan), SimpleNamespace(**kept), **said)
+
+
+def test_a_pair_its_snapshot_still_describes_may_wait():
+    assert _stands()
+    # WHAT THE STOPPED WRITE LEFT holds its own add, which is what the pair waits for.
+    assert _stands(stopped=_left(), stopped_write=_stop(), base=pair_merge.Base(("k1", "k2"), ("k1", "k3", "k2")))
+    assert _stands(account_dates={"t9": (NOW + SECOND).isoformat()}), "a track not listed says nothing"
+
+
+@pytest.mark.parametrize(
+    "over",
+    (
+        {"withheld": {"short": 1}},
+        {"account_writes": True},
+        {"rekordbox_writes": True},
+        {"readded": True},
+        {"left": ("t1",)},
+        {"account": None},
+        {"rekordbox": None},
+        {"account": ("t1", "t2")},
+        {"account": ("t2", "t1", "t8")},
+        {"rekordbox": (pairs.Membership("1", "r1"), pairs.Membership("2", "r9"))},
+        {"rekordbox": (pairs.Membership("2", "r2"), pairs.Membership("1", "r1"))},
+        {"base": pair_merge.Base(("k1", "k2", "k5"), ("k1", "k2"))},
+        {"base": pair_merge.Base(("k1", "k2"), ("k1", "k2", "k5"))},
+        {"account_dates": {"t2": (NOW + SECOND).isoformat()}},
+        {"synced": ""},
+        {"stopped_write": _stop()},
+        {"stopped": _left(), "stopped_write": _stop(moving_at=NOW)},
+        {"stopped": _left(account=("k2", "k1")), "stopped_write": _stop()},
+        {"stopped": _left(rekordbox=("k2", "k3", "k1")), "stopped_write": _stop()},
+    ),
+    ids=(
+        "short-list", "account-write", "rekordbox-write", "put-back", "left-by-a-pending-write", "no-account-side",
+        "no-rekordbox-side", "kept-off-since", "account-order", "another-row", "rekordbox-order", "left-on-tidal",
+        "left-in-rekordbox", "dated-since", "undated-snapshot", "order-given-up", "moves-sent", "account-reordered",
+        "rekordbox-reordered",
+    ),
+)
+def test_a_pair_anything_else_is_true_of_does_not_wait(over):
+    assert not _stands(**over)
+
+
 def _recorded(said, *, since=lambda at: True) -> tuple[pair_stopped.Asked, ...]:
     class Record:
         done = {"mine": {"rows": said}, "other": {"rows": {"t9": pair_stopped.asked_row("9", NOON.isoformat())}}}
