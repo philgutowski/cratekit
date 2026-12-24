@@ -97,3 +97,15 @@ provider's clock is ahead. The write keeps each date it read, and its own adds h
 A later date is a person's only where no write of ours made it: a sync that then adds such a
 track itself, and records no snapshot, forgets the date kept for it before it asks. The first
 build did not, and a track a person had taken off came back.
+
+## The order has a later base of its own (R-3038, 2026-12-24)
+
+Leaving the snapshot where it was is right for what each side held and wrong for who changed the
+order. A sync that skips rekordbox sends its order to the account, so against the old snapshot the
+account reads as reordered by a person from then on, and undoes every order made in rekordbox since.
+So such a sync keeps the order it left on each side, and the side that led it, beside the snapshot
+(`modules/outbound/pairs.OrderLeft`), and only the order rule reads it.
+
+Two traps. The leader is part of it: the sides stand apart after a skip, and with neither changed
+since, nothing else says which order is still owed. And every later write on that pair says it again
+as soon as rekordbox is written, or an order that write put there reads as a person's at the next.

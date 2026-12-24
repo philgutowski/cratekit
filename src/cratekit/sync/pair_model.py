@@ -595,6 +595,8 @@ class PairPlan:
     account_dates: dict[str, str] = field(default_factory=dict)
     #: U225. Every id the account listed, in order, which the write starts from.
     account_before: tuple[str, ...] = ()
+    #: R-3038. The same whether or not anything is written there.
+    account_listed: tuple[str, ...] = ()
     #: U225. The run whose stopped order this plan finishes, or empty; and
     #: whether the account stood where its moves left it, so the order was finished.
     finishing: str = ""
@@ -611,6 +613,9 @@ class PairPlan:
     finishing_over: str = ""
     #: U234. Whether that write sent no move, so an order off its path is the person's.
     stop_moved_nothing: bool = False
+    #: R-3038. Whether a sync since, one side of it skipped, took an order other than that
+    #: write's, so each side is read against what that sync left.
+    stop_passed: bool = False
     #: R-1446. Whether only unread tracks moved since the stop, so the order
     #: was finished with each moved one kept where the person put it.
     stop_unread_moved: bool = False

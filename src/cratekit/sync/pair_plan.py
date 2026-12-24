@@ -486,6 +486,22 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         alias=alias,
     )
 
+    # U231, R-1416. Read once, before the merge, so the merge and the account
+    # write agree; a first sync whose order is not kept is led by rekordbox.
+    order_kept = _keeps_order(cfg, rekordbox, home)
+    # R-3038. Where a sync since the snapshot skipped a side, the order it left on each,
+    # unless a stop is later than it. Never for a pair whose account order is not written.
+    judging = order_kept and not first_sync
+    order_left = _kept_order(held, stopped_write) if judging else None
+
+    def as_left(left: Any) -> pair_merge.Stopped:
+        """The order ``left`` says each side stood in, as keys."""
+        return pair_merge.Stopped(
+            account=tuple(alias(one) for one in left.account),
+            rekordbox=tuple(as_key(content_id) for content_id in left.rekordbox),
+            leader=left.leader,
+        )
+
     # U225. The account's order is read as the stopped write's target, each
     # side's change of order against what the write left.
     # U234. Also when it stands off the moves' path, unless settled readings
@@ -495,6 +511,8 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     off_path = False
     reordered_since_stop = False
     moved_nothing = False
+    stop_passed = False
+    finishing_still = False
     unread_moved = False
     moved_unread: frozenset[str] = frozenset()
     unread_unsent = False
@@ -520,7 +538,19 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         )
         # A write that sent no move left no partial state, so an order off its
         # path is a person's (R-1420).
-        moved_nothing = off_path and stopped_write.sent_nothing
+        # R-3038. AND ITS ORDER IS OVER ONCE A SYNC SINCE TOOK ANOTHER, or a person did
+        # after one that was finishing it, a side of each skipped: a track taken off can
+        # leave the rest standing as that write began.
+        finishing_still = order_left is not None and order_left.finishing == stopped_write.run_id
+        stop_passed = (
+            order_left is not None
+            and stopped_write.sent_nothing
+            and (
+                not finishing_still
+                or pair_merge.order_changed(account_keys, as_left(order_left).account)
+            )
+        )
+        moved_nothing = stop_passed or (off_path and stopped_write.sent_nothing)
         reordered_since_stop = moved_nothing or _moved_since_stop(
             reader, target, name, held, stopped_write, reading, off_path=off_path, unread=unread
         )
@@ -530,6 +560,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         kept_after = _kept_after(held, stopped_write)
         if (
             reordered_since_stop
+            and not stop_passed
             and unread
             and not _readable_moved(
                 stopped_write, kept_after, reading, unread, moved_nothing=moved_nothing
@@ -566,9 +597,17 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             ),
             leader=ordered.leader,
         )
-    # U231, R-1416. Read once, before the merge, so the merge and the account
-    # write agree; a first sync whose order is not kept is led by rekordbox.
-    order_kept = _keeps_order(cfg, rekordbox, home)
+        if finishing_still:
+            # R-3038. The sync since that was finishing it may have put that order in rekordbox.
+            stopped = replace(
+                stopped, rekordbox=as_left(order_left).rekordbox, leader=order_left.leader
+            )
+    judged = stopped
+    if judged is None and judging:
+        # R-3038. NOTHING IS LEFT TO FINISH, so who changed the order since is told from
+        # what the last write left, where one since the snapshot skipped a side.
+        since = order_left or _order_stopped(held, stopped_write)
+        judged = as_left(since) if since is not None else None
     merged = pair_merge.merge(
         base,
         pair_merge.Side(
@@ -580,7 +619,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             added_at=rekordbox_added,
             removed_at=rekordbox_removed,
         ),
-        stopped=stopped,
+        stopped=judged,
         order_kept=order_kept,
         taken_off=taken_off,
     )
@@ -757,6 +796,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         home=home,
         account_dates=dict(dates),
         account_before=account_before,
+        account_listed=tuple(listed_order or account_now),
         finishing=(
             stopped_write.run_id
             if (folded or stopped is not None or reordered_since_stop)
@@ -770,6 +810,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             stopped_write.bases[0].run_id if left is not None and not folded and not first_sync else ""
         ),
         stop_moved_nothing=moved_nothing,
+        stop_passed=stop_passed,
         stop_unread_moved=unread_moved,
         stop_unread_others=bool(moved_unread) and bool(set(unread) - moved_unread),
         stop_unread_unsent=unread_unsent,
@@ -949,6 +990,42 @@ def _own_adds_taken_off(
         if moments and all(moment is not None and moment <= one.at for moment in moments):
             gone.add(key)
     return frozenset(gone)
+
+
+def _kept_order(held: Any, write: pair_stopped.StoppedWrite | None) -> Any:
+    """The ``pairs.OrderLeft`` a sync that skipped a side kept on this pair, or None where a stop is later (R-3038)."""
+    from cratekit.favorites import placeholders
+
+    kept = held.order_left
+    if kept is None or write is None:
+        return kept
+    at = placeholders.parse_hearted(kept.at)
+    return kept if at is not None and at >= _last_stop(write).at else None
+
+
+def _order_stopped(held: Any, write: pair_stopped.StoppedWrite | None) -> Any:
+    """The order the last stop left on each side, or None where it is judged as one stop alone is (R-3038).
+
+    Only after a sync that skipped a side, or where a stop that skipped rekordbox came
+    after one that wrote it: neither the snapshot nor the first stop then says what a
+    side was left in. ONE STOP ALONE is judged as it was, and so are stops that each
+    wrote rekordbox.
+    """
+    from cratekit.modules.outbound import pairs
+
+    if write is None or (held.order_left is None and all(one.written for one in write.bases)):
+        return None
+    last = _last_stop(write)
+    return pairs.OrderLeft(
+        account=last.start,
+        rekordbox=tuple(content_id for content_id, _row in last.rekordbox),
+        leader=last.leader,
+        at=last.at.isoformat(),
+    )
+
+
+def _last_stop(write: pair_stopped.StoppedWrite) -> pair_stopped.StoppedWrite:
+    return write.bases[-1] if write.bases else write
 
 
 def _own_adds_awaited(

@@ -876,8 +876,13 @@ def _settled(one: PairPlan, kept: Any) -> bool:
     if any(links.get(remote_id) != content_id for remote_id, content_id in one.links.items()):
         return False
     if one.withheld:
-        # A short listing records the links alone.
-        return True
+        # A short listing records the links alone, and says a kept order again (R-3038).
+        return kept.order_left is None or _said_again(one, kept)
+    if kept.order_left is not None and not (one.own_adds_awaited and _said_again(one, kept)):
+        # R-3038. BOTH SIDES CAN STAND AS THE SNAPSHOT SAYS, put back there since a sync
+        # that skipped one. The order it kept goes only as this sync records, or is said
+        # again by one that waits with nothing recorded (R-3035).
+        return False
     # U1112. With every withdrawn track kept, as ``pair_write._record`` keeps it.
     held = tuple(pair_merge.distinct((*one.account_now, *one.kept_off)))
     # The record keeps the listed order, unread tracks among it (R-1264), which
@@ -892,6 +897,16 @@ def _settled(one: PairPlan, kept: Any) -> bool:
     if set(kept.kept_off) != set(one.kept_off):
         return False
     return dict(kept.account_added or {}) == dated
+
+
+def _said_again(one: PairPlan, kept: Any) -> bool:
+    """Whether the order kept on a pair is the one applying ``one`` would keep, whenever it was kept (R-3038)."""
+    from dataclasses import replace
+
+    from cratekit.sync import pair_write
+
+    again = pair_write.order_left(one, kept)
+    return again is not None and replace(again, at=kept.order_left.at) == kept.order_left
 
 
 def per_pair(planned: Plan, unsettled: frozenset[str] = frozenset()) -> list[dict[str, Any]]:
@@ -1010,7 +1025,10 @@ def facts(planned: Plan, unsettled: frozenset[str] = frozenset()) -> dict[str, A
                         else ""
                     )
                     + (
-                        "none of its moves was sent, so the account's order is read "
+                        "a sync since skipped one side of the pair, so each side's order "
+                        "is read against the one that sync left it in; "
+                        if one.stop_passed
+                        else "none of its moves was sent, so the account's order is read "
                         "as yours; "
                         if one.stop_moved_nothing
                         else "the account was reordered since syncs after the stop read "
@@ -1391,6 +1409,12 @@ def _warnings(planned: Plan) -> list[dict[str, str]]:
                         + (
                             f"order follows {'the account' if one.merged.leader == pair_merge.ACCOUNT else 'rekordbox'})"
                             if one.finishing_order
+                            else "a sync since skipped one side of the pair, so each side's "
+                            "order is read against the one that sync left it in; order "
+                            f"follows {'the account' if one.merged.leader == pair_merge.ACCOUNT else 'rekordbox'})"
+                            if one.stop_passed
+                            else "the account was reordered since; order follows rekordbox)"
+                            if one.merged.leader == pair_merge.REKORDBOX
                             else "none of its moves was sent, so the account's order "
                             "leads)"
                             if one.stop_moved_nothing
