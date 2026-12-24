@@ -3251,6 +3251,8 @@ Ledger only: nothing is undone and nothing false is said.
 
 **Closes when:** a stopped order a later sync finishes also reads what the skipped sync before it kept of a track not read, driven through `sync pair`. An issue: an order a person made on Tidal is undone and the pair said synced.
 
+**Closed 2026-12-24, #1865.** The plan finishing a stopped order asks whether a track the skipped sync kept, and that reads now, stood moved where the stopped write began, and Tidal leads if it did and still stands there (`pair_plan._unseen_at_stop`); the order is finished all the same. The stopped write's own moves are not read as a person's (`StoppedWrite.ways`). `docs/restart/r3049.md` has the rest, `tests/test_sync_pair_order_since.py` drives it. A stop with no skipped sync before it, a skipped sync after a lone or continued stop, and a track put back where a move that never landed would have left it are filed apart.
+
 ---
 
 ## R-3050. Where Tidal does not name another track at each of three sync pairs in a row that skipped a side, a move on Tidal can read as one already taken
