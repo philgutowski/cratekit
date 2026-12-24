@@ -62,6 +62,17 @@ old = '''row_order=_ids(value.get(ROW_ORDER)),'''
 new = '''row_order=None,'''
 
 [[rows]]
+id = "R27_last_release"
+description = "plan_pair: the order owed names the last release of a row, not the one that places it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread.py", "tests/test_sync_pair_settle.py", "tests/test_sync_pair_two_stops.py"]
+old = '''                for one in reversed(after)
+'''
+new = '''                for one in after
+'''
+
+[[rows]]
 id = "R7_owed_drops_it"
 description = "_with_owed: a later stop's order says nothing of them"
 file = "src/cratekit/sync/pair_stopped.py"
@@ -112,8 +123,8 @@ description = "_finish_followed: one goes where the order owed the account has i
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread.py", "tests/test_sync_pair_settle.py", "tests/test_sync_pair_two_stops.py"]
-old = '''by_row = [one for one in owed if one not in moved]'''
-new = '''by_row = [one for one in taking if one not in moved]'''
+old = '''[one for one in owed if one not in moved]))'''
+new = '''[one for one in ordered.target if one not in moved]))'''
 
 [[rows]]
 id = "R13_merge_reads_the_listing"
@@ -143,18 +154,6 @@ old = '''taking = tuple(one for one in taking if one not in moved_unread) if mov
 new = '''taking = ()'''
 
 [[rows]]
-id = "R16_account_by_the_listing"
-description = "plan_pair: the account's own order places one by the listing"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread.py", "tests/test_sync_pair_settle.py", "tests/test_sync_pair_two_stops.py"]
-old = '''                after,
-                taking,
-'''
-new = '''                after,
-'''
-
-[[rows]]
 id = "R17_unsaid_reads_as_none"
 description = "_finish_followed: a record that says nothing places by the account's order"
 file = "src/cratekit/sync/pair_plan.py"
@@ -173,17 +172,17 @@ description = "_finish_followed: one moved on Tidal since still keeps rekordbox'
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread.py", "tests/test_sync_pair_settle.py", "tests/test_sync_pair_two_stops.py"]
-old = '''(ordered.target if moved else ())'''
+old = '''(ordered.target if left <= set(moved) else ())'''
 new = '''()'''
 
 [[rows]]
 id = "R19_owed_place_overwritten"
-description = "_finish_followed: a place rekordbox gave one is overwritten"
+description = "_finish_followed: a place rekordbox gave one is overwritten where another moved"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread.py", "tests/test_sync_pair_settle.py", "tests/test_sync_pair_two_stops.py"]
-old = '''(ordered.target if moved else ())'''
-new = '''ordered.target'''
+old = '''(ordered.target if left <= set(moved) else ())'''
+new = '''(ordered.target if moved else ())'''
 
 [[rows]]
 id = "R20_another_release"
@@ -195,31 +194,44 @@ old = '''{key: here[key] for key in unread if then.get(key) == here[key]}'''
 new = '''{key: here[key] for key in unread if key in then}'''
 
 [[rows]]
-id = "R26_moved_by_the_order_owed"
-description = "_finish_followed: one moved since the stop goes where the order owed has it"
+id = "R21_row_put_before"
+description = "_finish_followed: a row put before one since goes behind it"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread.py", "tests/test_sync_pair_settle.py", "tests/test_sync_pair_two_stops.py"]
-old = '''by_row = [one for one in owed if one not in moved]'''
-new = '''by_row = list(owed)'''
+old = '''alias(one) in late):'''
+new = '''False):'''
 
 [[rows]]
-id = "R21_gate_words"
-description = "the gate says the account lists it there at a finish"
+id = "R22_any_row_before"
+description = "_finish_followed: a row that write did order counts as put there since"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread.py", "tests/test_sync_pair_settle.py", "tests/test_sync_pair_two_stops.py"]
+old = '''run = set() if key in known else {*run, key}'''
+new = '''run = {*run, key}'''
+
+[[rows]]
+id = "R25_words_of_a_finish"
+description = "_rows_go: a finish says the account lists it there"
 file = "src/cratekit/sync/pair_screen.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread.py", "tests/test_sync_pair_settle.py", "tests/test_sync_pair_two_stops.py"]
-old = '''("the stopped order has it" if one.finishing_order else "the account lists it")'''
-new = '''("the account lists it")'''
+old = '''    if not one.finishing_order:
+        return'''
+new = '''    if True:
+        return'''
 
 [[rows]]
-id = "R22_warning_words"
-description = "the warning never says the stopped order has it"
+id = "R26_words_of_a_move"
+description = "_rows_go: one moved since is said to be where the stopped order has it"
 file = "src/cratekit/sync/pair_screen.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread.py", "tests/test_sync_pair_settle.py", "tests/test_sync_pair_two_stops.py"]
-old = '''if True in rows_placed'''
-new = '''if False'''
+old = '''    if not one.stop_unread_moved:
+        return "the'''
+new = '''    if True:
+        return "the'''
 
 [[rows]]
 id = "R23_beside_a_stop"
@@ -229,12 +241,3 @@ surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread.py", "tests/test_sync_pair_settle.py", "tests/test_sync_pair_two_stops.py"]
 old = '''if judging and stopped_write is None and short is None:'''
 new = '''if judging and short is None:'''
-
-[[rows]]
-id = "R24_moved_after_the_plan"
-description = "sample, pair_check (R-3043): one moved on Tidal after the plan is written over"
-file = "src/cratekit/sync/pair_check.py"
-surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread.py", "tests/test_sync_pair_settle.py", "tests/test_sync_pair_two_stops.py"]
-old = '''return bool(pair_merge.out_of_run(was, now, one.unread_placed))'''
-new = '''return False'''

@@ -727,14 +727,25 @@ def test_a_stop_an_earlier_version_recorded_is_finished_as_it_was(four, monkeypa
     _stands(four, "43521", "14352")
 
 
+def test_a_finish_places_a_row_of_two_releases_by_the_first(four):
+    _of_two_releases(four, "t4", "t1", "t3", "t2", "t24")
+    four.puts("1", "4", "5", "2", "3", add=("5",))
+    four.stopped_by(lands=True, rekordbox="skip", add=1)
+    assert _kept_orders()
+    four.right()
+    exited(sync())
+    assert four.held == ["4", "5", "1", "3", "2"]
+
+
 def test_a_row_whose_first_release_left_tidal_since_the_stop_is_not_moved_to_its_second(four):
     _of_two_releases(four, "t4", "t1", "t3", "t2", "t24")
-    four.puts("1", "4", "2", "5", "3", add=("5",))
+    four.puts("1", "4", "5", "2", "3", add=("5",))
     four.stopped_by(lands=True, rekordbox="skip", add=1)
+    assert _kept_orders()
     four.right()
     four.provider.members.remove("t4")
     exited(sync())
-    assert four.held == ["1", "4", "3", "2", "5"]
+    assert four.held == ["5", "1", "4", "3", "2"]
 
 
 def test_the_gate_says_rekordbox_takes_the_stopped_orders_place_for_it(four):
