@@ -708,22 +708,23 @@ class PairStore:
             account_id, account_added=MappingProxyType({str(k): str(v) for k, v in dates.items() if k and v})
         )
 
-    def redate(self, account_id: str, tracks: Sequence[str], *, until: str) -> Pair | None:
-        """Hold ``until`` in place of the date held of each of ``tracks``, the rest of the pair as it was (R-3046).
+    def redate(self, account_id: str, dates: Mapping[str, str]) -> Pair | None:
+        """Hold each of ``dates`` in place of the date held of that track, the rest of the pair as it was (R-3046).
 
-        For a track this product is about to ask the account for: its add is dated later
-        than the date held, which would read as a person putting it back. ``until`` is the
-        latest that add can be dated, so a later date still reads as a person's. One with
-        no date held is given none. WHAT EACH SIDE HELD STAYS, since a base moved for one
-        side alone reads the other's removals as never made.
+        For a track this product asks the account for: its add is dated later than the date
+        held, which would read as a person putting it back. Each is the latest that add can
+        be dated, so a later date still reads as a person's, or, for one it is known not to
+        have put there, the date held before it asked (R-3059). One with no date held is given
+        none. WHAT EACH SIDE HELD STAYS, since a base moved for one side alone reads the
+        other's removals as never made.
         """
         with self._locked():
             pairs = self._load()
             held = pairs.get(str(account_id))
-            if held is None or held.account_added.keys().isdisjoint(tracks):
+            if held is None or held.account_added.keys().isdisjoint(dates):
                 return held
-            dates = {one: until if one in tracks else said for one, said in held.account_added.items()}
-            pairs[held.account_id] = replace(held, account_added=MappingProxyType(dates))
+            moved = {one: str(dates.get(one, said)) for one, said in held.account_added.items()}
+            pairs[held.account_id] = replace(held, account_added=MappingProxyType(moved))
             self._write(pairs)
             return pairs[held.account_id]
 

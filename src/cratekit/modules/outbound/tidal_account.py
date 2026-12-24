@@ -45,6 +45,7 @@ from __future__ import annotations
 import copy
 import time
 from collections.abc import Callable, Iterable
+from datetime import datetime, timezone
 from functools import reduce
 from typing import Any
 
@@ -145,6 +146,12 @@ def _landed_nothing(exc: BaseException, calls: int, limited: int) -> bool:
     status = getattr(answer, "status_code", None)
     method = getattr(getattr(answer, "request", None), "method", None)
     return isinstance(status, int) and 400 <= status < 500 and method == "POST"
+
+
+def _last_added(playlist: Any) -> datetime | None:
+    """When an opened playlist says its last track was added, or None where it says no moment (R-3059)."""
+    at = getattr(playlist, "last_item_added_at", None)
+    return at if isinstance(at, datetime) and at.tzinfo is not None else None
 
 
 def _to_the_front(before: list[str], remote_ids: Iterable[str]) -> list[str]:
@@ -314,6 +321,8 @@ class TidalAccount(Reads):
         self._named: dict[str, frozenset[str]] = {}
         self._unnamed: dict[str, dict[str, tuple[str, ...]]] = {}
         self._unsettled: dict[str, set[str]] = {}
+        #: R-3059. The playlist's date of its last added track, by each track an answer named.
+        self._dated: dict[str, dict[str, str]] = {}
         #: R-2996. What the last removal from each playlist took off (:meth:`taken_off`).
         self._taken_off: dict[str, tuple[str, ...]] = {}
         #: R-2941. What was taken off each playlist since the last add there, which a
@@ -618,6 +627,7 @@ class TidalAccount(Reads):
         self._unconfirmed.pop(playlist_id, None)
         self._unanswered.pop(playlist_id, None)
         self._named[playlist_id] = frozenset()
+        dated = self._dated[playlist_id] = {}
         unnamed = self._unnamed[playlist_id] = {}
         unsettled: set[str] = set()
         self._unsettled[playlist_id] = unsettled
@@ -633,11 +643,14 @@ class TidalAccount(Reads):
             opened: list[Any] = [self._playlist(playlist_id)]
             doing = f"add {len(lacking)} tracks to the playlist {playlist_id}"
             said: set[str] = set()
+            stood: datetime | None = None
 
             def attempt(chunk: list[str]) -> Any:
+                nonlocal stood
                 playlist = opened[0]
                 if playlist is None:
                     playlist = opened[0] = self._playlist(playlist_id)
+                stood = _last_added(playlist)
                 before = provider_gate.process_spend()
                 try:
                     return playlist.add(chunk)
@@ -668,6 +681,13 @@ class TidalAccount(Reads):
                 members.extend(one for one in chunk if one in named)
                 said.update(one for one in chunk if one in named)
                 self._named[playlist_id] = frozenset(said)
+                # R-3059. THE CLIENT READS THE PLAYLIST AGAIN INSIDE THE ADD, so this costs no
+                # request. A date no later than the one before the add may be from before it, and
+                # one with none before it cannot be told from that.
+                at = _last_added(opened[0])
+                if at is not None and stood is not None and at > stood:
+                    said_at = at.astimezone(timezone.utc).isoformat()
+                    dated.update({one: said_at for one in chunk if one in named})
                 left = [one for one in chunk if one not in named]
                 unnamed.update({one: tuple(other for other in chunk if other != one) for one in left})
                 # R-3029. ANSWERED ONLY WHEN SENT AGAIN: a provider holding what the first
@@ -741,7 +761,7 @@ class TidalAccount(Reads):
         return self._unanswered.get(str(playlist_id), ())
 
     def answered(self, playlist_id: str) -> service.Answered:
-        """What the last add's answers there named, and each track they left out that may be there (R-3029)."""
+        """What the last add's answers there named, and when, and each track they left out that may be there (R-3029, R-3059)."""
         where = str(playlist_id)
         doubted = {*self._unconfirmed.get(where, ()), *self._unsettled.get(where, ())}
         return service.Answered(
@@ -749,6 +769,7 @@ class TidalAccount(Reads):
             left={
                 one: beside for one, beside in self._unnamed.get(where, {}).items() if one in doubted
             },
+            dated=dict(self._dated.get(where, {})),
         )
 
     def taken_off(self, playlist_id: str) -> tuple[str, ...]:

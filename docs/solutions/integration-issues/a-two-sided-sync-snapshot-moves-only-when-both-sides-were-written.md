@@ -110,6 +110,13 @@ failing by deleting. The date is replaced instead by the latest moment the add c
 machine's clock and ten minutes. That clock is no stand in for the date, and it does for a bound: an own
 add dated past it comes back, as before, and a person's inside it is still taken off, as is one the snapshot never had a date for.
 
+The bound is only for what the account did not say (R-3059, 2026-12-24). The client's add reads the playlist
+again inside the same call, and that answer carries when its last track was added, by the account's own clock:
+later than the one before the add, it dates the add with no request more, and it takes the place of the ten
+minutes. It is the playlist's date and not the track's, and no sitting has compared the two, so a minute is held over
+it. A date no later is a playlist served from before the add, and says nothing. Known to have put nothing there, the
+add dates nothing either, and the date held before goes back.
+
 ## The order has a later base of its own (R-3038, 2026-12-24)
 
 Leaving the snapshot where it was is right for what each side held and wrong for who changed the

@@ -1,0 +1,237 @@
+"""R-3059: a sync's own add is held to the date Tidal gave it, so one a person puts back minutes later is kept. D1 applies."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from cratekit.modules.outbound import pairs, tidal_account
+from cratekit.sync import pair_plan
+from tests import test_sync_pair_failed_add_request as one_stop
+from tests._sync_builders import exited, failed
+from tests.test_outbound_failed_add_read_back import ceiling, lost
+from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
+from tests.test_rebuild import _release_process_locks as _release_process_locks  # noqa: PLC0414
+from tests.test_rebuild import cfg as cfg  # noqa: PLC0414
+from tests.test_rebuild import gates_pass as gates_pass  # noqa: PLC0414
+from tests.test_rebuild import library as library  # noqa: PLC0414
+from tests.test_sync_pair import sync as gated
+from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
+from tests.test_sync_pair_discover import sync
+from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
+from tests.test_sync_pair_failed_add_request import _settled_as
+from tests.test_sync_pair_own_add_skipped import (
+    LONG_AGO,
+    WITHIN,
+    _held_to,
+    _off_both,
+    _off_in_rekordbox,
+    _synced,
+)
+from tests.test_sync_pair_two_stops import Moving, MovingClient, MovingPlaylist, Twice
+
+#: What the write holds over the playlist's own date of its last add.
+OVER = timedelta(minutes=1)
+SKIPPED = ("skip", "apply")
+
+
+class Dating(Moving):
+    """A provider that dates each track as it lands, and says on each playlist it gives when its last one was."""
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        self.dates: dict[str, datetime] = {}
+        #: Its clock beside this one, and how long after the playlist's own date it dates the track.
+        self.ahead, self.later = LONG_AGO, timedelta(0)
+        self.last: datetime | None = None
+        #: The answer inside an add serves the playlist's date from before it, or none.
+        self.lags = self.silent = False
+
+    @property
+    def now(self) -> datetime:
+        return datetime.now(UTC) + self.ahead
+
+    def stamps(self, track: str, after: timedelta = timedelta(0)) -> None:
+        self.last = self.now + after
+        self.dates[track] = self.last + self.later
+
+    def wrote(self, before: list[str]) -> None:
+        super().wrote(before)
+        for track in self.members:
+            if track not in before:
+                self.stamps(track)
+
+
+class DatingPlaylist(MovingPlaylist):
+    def __init__(self, *args) -> None:
+        super().__init__(*args)
+        self.last_item_added_at = None if self.provider.silent else self.provider.last
+
+    def add(self, media_ids, allow_duplicates: bool = False) -> list[str]:
+        said = super().add(media_ids)
+        if not (self.provider.lags or self.provider.silent):
+            self.last_item_added_at = self.provider.last
+        return said
+
+
+class DatingClient(MovingClient):
+    def playlist(self, playlist_id: str) -> DatingPlaylist:
+        return DatingPlaylist(self.provider, playlist_id)
+
+
+class Dated(Twice):
+    make = Dating
+
+
+@pytest.fixture
+def pair(world, monkeypatch) -> Dated:
+    monkeypatch.setattr(one_stop, "DroppingClient", DatingClient)
+    monkeypatch.setattr(pair_plan, "AGREE_AFTER", timedelta(0))
+    made = Dated(world, monkeypatch)
+    made.provider.dates = world.dates
+    return made
+
+
+def _off_and_asked_for(pair: Dated, *, ahead: timedelta = timedelta(0), rows: tuple[str, ...] = ("5",)) -> dict[str, str]:
+    """1, 2 and 5 synced, these off both sides and back in rekordbox by a person, nothing asked of Tidal yet: the dates held."""
+    before = _synced(pair)
+    for row in rows:
+        _off_both(pair, row)
+    pair.provider.ahead = ahead
+    pair.right()
+    pair.add(*rows)
+    return before
+
+
+def _put_back_on_tidal(pair: Dated, *, after: timedelta) -> None:
+    pair.provider.members.append("t5")
+    pair.provider.stamps("t5", after)
+
+
+def _kept_and_named(pair: Dated, *order: str) -> None:
+    pair.right()
+    done = exited(sync())
+    (call,) = [one for one in done["data"]["items"] if one["side"] == "merge"]
+    assert call["added_on"] == "account"
+    for _ in range(2):
+        exited(sync())
+    _settled_as(pair, *order)
+
+
+def _stays_off(pair: Dated, *order: str) -> None:
+    pair.right()
+    done = exited(sync())
+    assert not [one for one in done["data"]["items"] if one["side"] == "merge"], "an add of its own named a person's"
+    for _ in range(2):
+        exited(sync())
+    _settled_as(pair, *order)
+
+
+def _held(pair: Dated, row: str = "5") -> datetime:
+    return datetime.fromisoformat(pair.pair().account_added[f"t{row}"])
+
+
+CLOCKS = pytest.mark.parametrize("ahead", (0, 5, 60), ids=("clocks-level", "tidal-5-ahead", "tidal-60-ahead"))
+
+
+@CLOCKS
+def test_one_put_back_on_tidal_two_minutes_after_the_syncs_own_add_is_kept_and_named(pair, ahead):
+    """The card: that sync skipped rekordbox, so no snapshot says when its own add was."""
+    _off_and_asked_for(pair, ahead=timedelta(minutes=ahead))
+    exited(gated(rekordbox="skip"))
+    assert _held(pair) == pair.provider.last + OVER
+    _off_both(pair)
+    _put_back_on_tidal(pair, after=timedelta(minutes=2))
+    _kept_and_named(pair, "1", "2", "5")
+
+
+@pytest.mark.parametrize("later", (0, 30), ids=("dated-alike", "track-dated-after-the-playlist"))
+@pytest.mark.parametrize("outright", (False, True), ids=("flagged", "row-gone"))
+@CLOCKS
+def test_the_syncs_own_add_taken_off_in_rekordbox_alone_still_stays_off(pair, ahead, outright, later):
+    """R-3046's own case, Tidal's clock an hour ahead of this one too."""
+    pair.provider.later = timedelta(seconds=later)
+    _off_and_asked_for(pair, ahead=timedelta(minutes=ahead))
+    exited(gated(rekordbox="skip"))
+    _off_in_rekordbox(pair, outright=outright)
+    _stays_off(pair, "1", "2")
+
+
+@pytest.mark.parametrize("said", ("lags", "silent"))
+def test_where_the_answer_gives_no_later_date_the_ten_minutes_are_kept(pair, said):
+    """The playlist served from before the add dates nothing, and its own add would read as a person's."""
+    before = _off_and_asked_for(pair)
+    setattr(pair.provider, said, True)
+    exited(gated(rekordbox="skip"))
+    _held_to(pair, before, "5")
+    _off_in_rekordbox(pair, outright=False)
+    _stays_off(pair, "1", "2")
+
+
+@pytest.mark.parametrize("rekordbox", SKIPPED)
+def test_an_add_known_to_have_put_nothing_there_leaves_the_date_as_it_was(pair, rekordbox):
+    """The call ceiling let no request out: two acts are enough, the row dropped and the track added by hand."""
+    before = _off_and_asked_for(pair)
+    pair.provider.fails(ceiling, lands=False, add=1)
+    failed(gated(rekordbox=rekordbox))
+    assert "t5" not in pair.provider.members and dict(pair.pair().account_added) == before
+    _off_in_rekordbox(pair, outright=False)
+    _put_back_on_tidal(pair, after=timedelta(minutes=2))
+    _kept_and_named(pair, "1", "2", "5")
+
+
+def test_a_track_tidal_refused_leaves_its_date_as_it_was_and_the_one_beside_it_is_dated(pair):
+    before = _off_and_asked_for(pair, rows=("2", "5"))
+    pair.provider.wont = {"t5"}
+    exited(gated(rekordbox="skip"))
+    assert pair.provider.members == ["t1", "t2"]
+    assert dict(pair.pair().account_added) == {**before, "t2": (pair.provider.last + OVER).isoformat()}
+    pair.provider.wont = set()
+    _off_in_rekordbox(pair, outright=False)
+    _put_back_on_tidal(pair, after=timedelta(minutes=2))
+    _kept_and_named(pair, "1", "2", "5")
+
+
+@pytest.mark.parametrize("lands", (True, False), ids=("landed", "not-landed"))
+def test_one_whose_answer_was_lost_keeps_the_ten_minutes(pair, lands):
+    """Whether it is there is not known, so neither date may be said of it."""
+    before = _off_and_asked_for(pair)
+    pair.stopped_by(lands=lands, rekordbox="skip", add=1)
+    _held_to(pair, before, "5")
+
+
+def test_one_refused_that_an_add_just_before_may_have_landed_keeps_the_ten_minutes(pair):
+    """R-3021. Tidal names nothing for a track it holds, in the words it refuses one in."""
+    before = _off_and_asked_for(pair)
+    pair.stopped_by(lands=False, rekordbox="skip", add=1)
+    pair.right()
+    pair.provider.wont = {"t5"}
+    exited(gated(rekordbox="skip"))
+    _held_to(pair, before, "5")
+
+
+def test_an_add_whose_second_request_is_lost_dates_what_the_first_landed(pair, monkeypatch):
+    monkeypatch.setattr(tidal_account, "ADD_CHUNK", 1)
+    before = _off_and_asked_for(pair, rows=("2", "5"))
+    pair.provider.fails(lost, lands=False, add=2)
+    failed(gated(rekordbox="skip"))
+    assert pair.provider.members == ["t1", "t2"] and _held(pair, "2") == pair.provider.last + OVER
+    assert timedelta(0) <= datetime.now(UTC) + WITHIN - _held(pair) < timedelta(minutes=2)
+    assert pair.pair().account_added["t1"] == before["t1"]
+
+
+def test_a_date_that_cannot_be_written_after_the_add_leaves_the_ten_minutes_and_stops_nothing(pair, monkeypatch):
+    before = _off_and_asked_for(pair)
+    real, calls = pairs.PairStore.redate, []
+
+    def full(store, *args, **kept):
+        calls.append(args)
+        if len(calls) > 1:
+            raise OSError(28, "No space left on device")
+        return real(store, *args, **kept)
+
+    monkeypatch.setattr(pairs.PairStore, "redate", full)
+    exited(gated(rekordbox="skip"))
+    assert len(calls) == 2 and pair.provider.members == ["t1", "t2", "t5"]
+    _held_to(pair, before, "5")
