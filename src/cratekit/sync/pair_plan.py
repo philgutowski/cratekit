@@ -422,8 +422,9 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                     was = was or since
                 if left is not None and remote_id in left.dates:
                     # R-3037. HELD TO THE DATE A STOP READ, one alone too: both are Tidal's, so
-                    # its clock ahead of this one shows no change. A STOP'S OWN ADD HAS NONE, and
-                    # over one stop is no change, since Tidal may date it later than that stop.
+                    # its clock ahead of this one shows no change. A STOP'S OWN ADD HAS ONE only
+                    # where that write read it back (R-3045), and with none is, over one stop, no
+                    # change, since Tidal may date it later than that stop.
                     was = stood.get(key, since)
                 if (
                     key in base_account

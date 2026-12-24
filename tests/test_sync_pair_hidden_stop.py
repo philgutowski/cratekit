@@ -26,6 +26,7 @@ from tests.test_sync_pair_settle import _listed_unread
 from tests.test_sync_pair_stopped_order import _line
 from tests.test_sync_pair_two_stops import (
     NOON,
+    MovingPlaylist,
     Twice,
     _first_sent_moves,
     _first_wrote_rekordbox,
@@ -575,3 +576,242 @@ def test_a_stop_the_pairs_snapshot_has_passed_gives_no_base(passed):
     held = SimpleNamespace(marked="", synced=(NOON + timedelta(minutes=1 if passed else -1)).isoformat())
     found = pair_read._Reader.stopped_write(reader, "pair", held)
     assert found.run_id == "two" and bool(found.bases) is not passed
+
+
+# ── R-3045: the date Tidal gave a stopped write's own add ───────────────────
+
+
+class Dating:
+    """Tidal's own clock, ``ahead`` of this one: it dates each track it takes, and serves the date to every read."""
+
+    def __init__(self, pair: Twice, ahead: timedelta) -> None:
+        self.pair, self.ahead = pair, ahead
+        #: What a read of the write's serves in place of a track's date now.
+        self.served: dict[str, datetime | None] = {}
+        listed, sent = MovingPlaylist.tracks, MovingPlaylist.add
+
+        def tracks(one, limit=None, offset=0):
+            dates = {**pair.world.dates, **self.served}
+            return [SimpleNamespace(id=x.id, date_added=dates.get(x.id)) for x in listed(one, limit, offset)]
+
+        def add(one, media_ids, allow_duplicates=False):
+            before = set(pair.provider.members)
+            try:
+                return sent(one, media_ids, allow_duplicates)
+            finally:
+                pair.world.dates.update(dict.fromkeys(set(pair.provider.members) - before, self.now()))
+
+        pair.monkeypatch.setattr(MovingPlaylist, "tracks", tracks)
+        pair.monkeypatch.setattr(MovingPlaylist, "add", add)
+
+    def now(self) -> datetime:
+        return datetime.now(UTC) + self.ahead
+
+
+AHEAD = pytest.mark.parametrize("ahead", (0, 60), ids=("clocks-level", "clock-ahead"))
+OUTRIGHT = pytest.mark.parametrize("outright", (False, True), ids=("flagged", "row-gone"))
+
+
+def _own_adds_read_back(pair: Twice, *, move: int = 1, lands: bool = True) -> str:
+    """One stop: its adds of 3 and 4 landed, and it read the list back before the move it stopped at."""
+    pair.puts("1", "3", "2", "4", add=("3", "4"))
+    run_id = pair.stopped_by(lands=lands, move=move)
+    assert {"t3", "t4"} <= set(pair.provider.members) and pair.pair().account == ("t1", "t2")
+    return run_id
+
+
+def _before_its_last_move(pair: Twice) -> None:
+    """A second stop with rekordbox skipped: its add of 4 landed, and every move of its order."""
+    pair.puts("1", "4", "3", "2", "5", add=("4",))
+    pair.stopped_by(lands=True, rekordbox="skip", move=3)
+    assert pair.provider.members == ["t1", "t4", "t3", "t2", "t5"]
+
+
+def _read_back_by_the_add(pair: Twice) -> None:
+    """Tidal's answer left 3 out, so the add itself read the list back, and the connection dropped before the order's."""
+    pair.puts("1", "3", "2", "4", add=("3", "4"))
+    pair.provider.unsaid = {"t3"}
+    with pair.monkeypatch.context() as dropped:
+        dropped.setattr(tidal_account.TidalAccount, "order_tracks", _drops)
+        failed(gated())
+    assert {"t3", "t4"} <= set(pair.provider.members)
+
+
+def _off_in_rekordbox(pair: Twice, row: str, outright: bool) -> None:
+    if outright:
+        pair.world.sql("DELETE FROM djmdSongPlaylist WHERE PlaylistID = ? AND ContentID = ?", pair.rekordbox, row)
+    else:
+        pair.takes_off("rekordbox", row)
+
+
+def _synced(pair: Twice) -> str:
+    """What both sides hold once the syncs after are done, the same on each."""
+    pair.right()
+    for _ in range(3):
+        exited(sync())
+    assert pair.provider.members == [f"t{one}" for one in pair.held]
+    return "".join(sorted(pair.held))
+
+
+STOPS = pytest.mark.parametrize(
+    "stop",
+    (
+        _own_adds_read_back,
+        lambda pair: _own_adds_read_back(pair, lands=False),
+        lambda pair: _own_adds_read_back(pair, move=2),
+        _read_back_by_the_add,
+    ),
+    ids=("a-move", "a-move-lost", "the-last-move", "read-by-the-add"),
+)
+
+
+@AHEAD
+@STOPS
+def test_a_stops_own_add_off_both_sides_and_put_back_on_tidal_is_kept(pair, ahead, stop):
+    """The card: the list read back dated the add, and a person's date is later."""
+    tidal = Dating(pair, timedelta(seconds=ahead))
+    stop(pair)
+    _put_back(pair, "3", tidal.now())
+    assert _synced(pair) == "1234"
+
+
+@AHEAD
+@OUTRIGHT
+@pytest.mark.parametrize("stop", (_own_adds_read_back, _read_back_by_the_add), ids=("a-move", "read-by-the-add"))
+def test_a_stops_own_add_taken_off_in_rekordbox_alone_stays_off(pair, ahead, outright, stop):
+    """Nobody touched 3 on Tidal, so its date is the one the write read, however late it reads."""
+    Dating(pair, timedelta(seconds=ahead))
+    stop(pair)
+    _off_in_rekordbox(pair, "3", outright)
+    assert _synced(pair) == "124"
+
+
+@AHEAD
+@OUTRIGHT
+@pytest.mark.parametrize("back", (False, True), ids=("in-rekordbox-alone", "put-back"))
+def test_a_second_stops_own_add_is_held_to_the_date_it_read(pair, ahead, outright, back):
+    _first_wrote_rekordbox(pair)
+    tidal = Dating(pair, timedelta(seconds=ahead))
+    _before_its_last_move(pair)
+    if back:
+        _put_back(pair, "4", tidal.now())
+    else:
+        _off_in_rekordbox(pair, "4", outright)
+    assert _synced(pair) == ("12345" if back else "1235")
+
+
+@AHEAD
+def test_a_continue_of_the_stop_forgets_no_date_it_asks_nothing_more_of(pair, ahead):
+    """It finds the adds there and the moves sent, and is left pending again."""
+    tidal = Dating(pair, timedelta(seconds=ahead))
+    run_id = _own_adds_read_back(pair, lands=False)
+    pair.right()
+    kept = _kept_dates()
+    pair.again("continued", run_id)
+    assert _kept_dates() == kept and kept["t3"]
+    _put_back(pair, "3", tidal.now())
+    assert _synced(pair) == "1234"
+
+
+def test_a_continue_that_reads_the_list_again_keeps_the_date_it_reads(pair):
+    """The stop came before any move, so the continue asks for no add and begins the order itself."""
+    tidal = Dating(pair, timedelta(seconds=60))
+    _read_back_by_the_add(pair)
+    run_id = _read_back_run()
+    pair.right()
+    kept = _kept_dates()
+    pair.provider.fails(lost, lands=True, move=1)
+    pair.again("continued", run_id)
+    assert pair.provider.moves and _kept_dates() == kept and kept["t3"]
+    _put_back(pair, "3", tidal.now())
+    assert _synced(pair) == "1234"
+
+
+def test_a_stops_own_add_a_later_sync_asks_for_again_is_not_held_to_the_older_date(pair):
+    """Off both sides and back in rekordbox, so that sync's add is dated later than the stop's, and by no person."""
+    Dating(pair, timedelta(seconds=60))
+    _own_adds_read_back(pair)
+    pair.takes_off("rekordbox", "3")
+    pair.takes_off("account", "3")
+    pair.right()
+    pair.add("3")
+    for _ in range(3):
+        gated(rekordbox="skip")
+    assert "t3" in pair.provider.members
+    pair.takes_off("rekordbox", "3")
+    assert _synced(pair) == "124"
+
+
+@pytest.mark.parametrize("back", (False, True), ids=("in-rekordbox-alone", "put-back"))
+def test_a_stops_own_add_read_back_with_no_date_is_as_it_was(pair, back):
+    """There is nothing to hold a later date to, and this clock says nothing of Tidal's."""
+    tidal = Dating(pair, timedelta(seconds=60))
+    tidal.served["t3"] = None
+    _own_adds_read_back(pair)
+    assert set(_kept_dates()) == {"t1", "t2", "t4"}
+    if back:
+        _put_back(pair, "3", tidal.now())
+    else:
+        pair.takes_off("rekordbox", "3")
+    assert _synced(pair) == "124"
+
+
+@pytest.mark.parametrize("back", (False, True), ids=("in-rekordbox-alone", "put-back"))
+def test_a_track_tidal_listed_with_no_title_as_it_stopped_has_no_date_from_the_read_back(pair, back):
+    """The write could not read it and did not add it, so it is as it was, though the read back shows its date."""
+    tidal = Dating(pair, timedelta(seconds=60))
+    pair.world.dates["t1"] = tidal.now()
+    with pair.monkeypatch.context() as untitled:
+        _listed_unread(untitled, "t1")
+        _own_adds_read_back(pair)
+    assert set(_kept_dates()) == {"t2", "t3", "t4"}
+    if back:
+        _put_back(pair, "1", tidal.now())
+    else:
+        pair.takes_off("rekordbox", "1")
+    assert _synced(pair) == "234"
+
+
+@pytest.mark.parametrize("known", ("by-the-snapshot", "by-an-earlier-stop", "by-the-list-it-planned-from"))
+def test_a_list_from_before_the_add_says_no_date_of_it(pair, known):
+    """3 was on Tidal before, so an older list served to the write shows it with the date it had then."""
+    tidal = Dating(pair, timedelta(seconds=60))
+    order = ("1", "5", "3", "2")
+    if known == "by-an-earlier-stop":
+        _own_adds_read_back(pair)
+        order = (*order, "4")
+    else:
+        pair.world.dates["t3"] = tidal.now()
+        pair.add("3")
+        pair.right()
+        exited(sync())
+        if known == "by-the-list-it-planned-from":
+            pair.world.dates["t2"] = tidal.now()
+        # Whole, so its snapshot holds each date.
+        pair.add("6")
+        exited(sync())
+        pair.world.dates["t6"] = None
+        exited(sync())
+        order = (*order, "6")
+    old = pair.world.dates["t3"]
+    pair.takes_off("rekordbox", "3")
+    pair.takes_off("account", "3")
+    if known == "by-the-list-it-planned-from":
+        pair.right()
+        pair.add("7")
+        exited(sync())
+        assert "t3" not in pair.pair().account_added
+        order = (*order, "7")
+    pair.puts(*order, add=("3", "5"))
+    tidal.served["t3"] = old
+    pair.stopped_by(lands=True, move=1)
+    tidal.served.clear()
+    assert all("t3" not in one for one in _every_kept_dates())
+    if known != "by-the-snapshot":
+        # The snapshot's own date of it still says it was put back: R-3046.
+        pair.takes_off("rekordbox", "3")
+        assert "3" not in _synced(pair)
+
+
+def _every_kept_dates() -> list[dict]:
+    return [steps[STEP_DATES] for one in held_plan.carried()[0] for steps in one.done.values()]

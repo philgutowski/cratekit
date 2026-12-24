@@ -965,8 +965,9 @@ STEP_ASKED = "asked"
 STEP_ASKED_ROWS = "asked_rows"
 
 #: R-3037. The date the account gave each track in the listing a write that began an order was
-#: planned from, ``""`` where it gave none. One not here was not listed, or a write has asked for
-#: it since, so its date may be an add's of ours.
+#: planned from, ``""`` where it gave none, and each track it added itself, as the first right
+#: list read since dated it (R-3045). One not here was in neither, or a write has asked for it
+#: since, so its date may be an add's of ours.
 STEP_DATES = "dates"
 
 STEP_ORDERING = "ordering"
