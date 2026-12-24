@@ -45,7 +45,9 @@ PROTOCOL_METHODS = frozenset(
         # R-2941. What the last add there may or may not have landed.
         "unconfirmed",
         # R-3021. What the last add there asked for in a request never answered.
-        "unanswered", "added_dates",
+        "unanswered",
+        # R-3045. Asked of nobody: the dates of the list the last add there read back.
+        "added_dates",
         # R-3029. Reads nothing: what the last add's answers there said and left in doubt.
         "answered",
         "folders",
