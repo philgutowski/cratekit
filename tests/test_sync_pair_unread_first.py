@@ -218,6 +218,14 @@ def test_a_swap_that_moved_is_no_reason_to_undo_a_place_rekordbox_gave_another(f
     assert four.held.index("3") < four.held.index("2")
 
 
+def test_a_swap_is_placed_beside_a_row_taken_off(four):
+    """Its row is one the last sync linked, so no other's going makes it a stand in."""
+    _swapped(four, "1", "1r", at=3)
+    four.takes_off("rekordbox", "4")
+    exited(sync())
+    assert four.held == ["2", "3", "1"]
+
+
 def test_a_swap_whose_isrc_another_row_carries_places_nothing(four):
     _same_isrc(four.world, isrc("1"), "3")
     _swapped(four, "1", "1r", at=3)
