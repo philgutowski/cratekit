@@ -63,13 +63,15 @@ changed since, the side that led it leads again and its order is finished.
 **AND THE SAME AFTER A SYNC THAT SKIPPED A SIDE (R-3038).** It moves no base, so
 against the base the order it wrote reads as a person's. The caller hands in the
 order it left on each side the same way, or a later stop's. WHICH TRACKS each
-side held is read against the base still.
+side held is read against the base still. A track that sync could not read has no
+place there: the caller says whether it was moved (R-3042), and then the account does lead.
 
 Layer: modules.
 """
 
 from __future__ import annotations
 
+from bisect import bisect_left
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -150,6 +152,8 @@ class Stopped:
     account: tuple[str, ...]
     rekordbox: tuple[str, ...]
     leader: str
+    #: R-3042. A track that write could not read reads now, and a person had moved it.
+    unseen_moved: bool = False
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "account", distinct(self.account))
@@ -258,6 +262,62 @@ def out_of_run(was: Sequence[str], now: Sequence[str], among: Iterable[str]) -> 
     return frozenset(one for one in here if one in light and one not in held)
 
 
+def moved_among(
+    was: Sequence[str],
+    now: Sequence[str],
+    tracks: Iterable[str],
+    beside: Iterable[str],
+    *,
+    in_doubt: bool = False,
+) -> frozenset[str]:
+    """The ``tracks`` moved between two orders, judged by the ones ``beside`` them, over what both hold (R-3042).
+
+    By the fewest moves that explain it: one is moved where it fits no longest run of
+    ``beside`` that kept its order, so a track others were moved past is not. With
+    ``in_doubt`` one that fits some such run and not another is moved too.
+    """
+    then = {key: index for index, key in enumerate(distinct(was))}
+    since = {key: index for index, key in enumerate(distinct(now)) if key in then}
+    held = set(beside)
+    moved = set()
+    for one in tracks:
+        if one not in since:
+            continue
+        run = [key for key in since if key in held and key != one]
+        before = _rising([then[key] for key in run])
+        after = _rising([-then[key] for key in reversed(run)])[::-1]
+        longest = max(before, default=0)
+        ends = {-1: 0, 1: 0}
+        crossed = False
+        for key, up, down in zip(run, before, after, strict=True):
+            side = -1 if since[key] < since[one] else 1
+            if side != (-1 if then[key] < then[one] else 1):
+                crossed = crossed or up + down - 1 == longest
+            else:
+                ends[side] = max(ends[side], up if side < 0 else down)
+        if sum(ends.values()) < longest or in_doubt and crossed:
+            moved.add(one)
+    return frozenset(moved)
+
+
+def passed_by(track: str, now: Sequence[str], was: Sequence[str]) -> frozenset[str]:
+    """The tracks ``track``, which both orders hold, changed sides with between them (R-3042)."""
+    both = set(now) & set(was)
+    before = both.intersection(was[: was.index(track)])
+    return before ^ both.intersection(now[: now.index(track)])
+
+
+def _rising(values: Sequence[int]) -> list[int]:
+    """How long the longest rising run ending at each value is."""
+    ends: list[int] = []
+    lengths = []
+    for value in values:
+        at = bisect_left(ends, value)
+        ends[at : at + 1] = [value]
+        lengths.append(at + 1)
+    return lengths
+
+
 def placed(leading: Sequence[str], other: Sequence[str]) -> tuple[str, ...]:
     """The leading order, with each track only ``other`` holds put after its predecessor.
 
@@ -350,7 +410,7 @@ def merge(
     leader = ACCOUNT
     if stopped is not None:
         # U225. CHANGED SINCE THE STOPPED WRITE, NOT SINCE THE BASE.
-        account_moved = order_changed(account.keys, stopped.account)
+        account_moved = stopped.unseen_moved or order_changed(account.keys, stopped.account)
         if order_changed(rekordbox.keys, stopped.rekordbox) and not account_moved:
             leader = REKORDBOX
         elif not account_moved and stopped.leader == REKORDBOX:
@@ -403,6 +463,6 @@ def appended(now: Sequence[str], removed: Iterable[str], added: Sequence[str]) -
 
 __all__ = [
     "ACCOUNT", "ADDITION_LATER", "REKORDBOX", "REMOVAL_LATER", "TIME_UNKNOWN", "Base", "Call",
-    "Merged", "Side", "Stopped", "appended", "as_held", "distinct", "merge", "order_changed",
-    "out_of_run", "placed"
+    "Merged", "Side", "Stopped", "appended", "as_held", "distinct", "merge", "moved_among",
+    "order_changed", "out_of_run", "passed_by", "placed"
 ]

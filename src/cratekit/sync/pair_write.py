@@ -22,6 +22,7 @@ from cratekit.sync.pair_model import (
     STEP_ACCOUNT,
     STEP_ASKED,
     STEP_ASKED_ROWS,
+    STEP_DATES,
     STEP_DONE,
     STEP_MADE,
     STEP_MAKING,
@@ -160,12 +161,53 @@ def _record(
 
 
 
-def _stands_among(track: str, now: Sequence[str], was: Sequence[str]) -> bool:
-    """Whether ``track`` stands after the same tracks in both, of those both hold; one new to ``now`` does."""
-    if track not in now or track not in was:
-        return track in now
-    both = set(now) & set(was)
-    return both.intersection(now[: now.index(track)]) == both.intersection(was[: was.index(track)])
+def _unseen(one: PairPlan, held: Any, was: Sequence[str], taken: Collection[str]) -> Any:
+    """The ``pairs.Unseen`` of the tracks ``one`` could not read, ``was`` the order last kept for the account (R-3042).
+
+    ONE KEPT AS MOVED STAYS SO until a person puts it back, whatever else moved since, and
+    one known not to have moved is said by the order itself. One the account did not list,
+    or that changed sides only with another not read, is kept as it was last known. ``taken``
+    are the ones whose rows this write put where the account lists them (R-3043).
+    """
+    from cratekit.modules.outbound import pairs
+
+    listed = one.account_listed
+    # ONE OF TWO RELEASES OF A ROW IS READ where the other is, so its move was taken.
+    read = {
+        one.siblings[track].key if track in one.siblings else pair_model.remote_key(track)
+        for track in one.account_now
+    }
+    unread = {named.remote_id for named in one.unread if named.key not in read and named.remote_id not in taken}
+    readable = [track for track in listed if track not in unread]
+    absent = set(was) - set(listed) if one.withheld else set()
+    kept = held.order_left.unseen if held.order_left is not None else ()
+    earlier = {track: unseen for unseen in kept for track in unseen.tracks}
+    # A TRACK LAST KNOWN ELSEWHERE THAN IT WAS LEFT stands there for one not read since,
+    # so its move past that one is not lost as it reads and that one does not.
+    last = tuple(was)
+    for unseen in kept:
+        last = pair_merge.placed([track for track in last if track not in unseen.tracks], unseen.account)
+    known: dict[tuple[str, ...], dict[str, bool]] = {unseen.account: {} for unseen in kept}
+    for track in last:
+        if track not in absent and track not in unread:
+            continue
+        before = earlier.get(track)
+        order = last if before is None else before.account
+        moved = before is not None and track in before.moved
+        if track in unread and not (moved and not pair_merge.passed_by(track, listed, was)):
+            # A write of ours since may have reordered the rest, so one is back only where that is sure.
+            moved = bool(pair_merge.moved_among(order, listed, (track,), readable, in_doubt=moved))
+        if moved or track in absent or pair_merge.moved_among(order, listed, (track,), unread):
+            known.setdefault(order, {})[track] = moved
+    return tuple(
+        pairs.Unseen(
+            order,
+            tuple(track for track in order if track in tracks),
+            tuple(track for track in order if tracks.get(track)),
+        )
+        for order, tracks in known.items()
+        if tracks
+    )
 
 
 
@@ -178,26 +220,17 @@ def order_left(
 ) -> Any:
     """The ``pairs.OrderLeft`` a write of ``one`` leaves, a side passed None standing as the plan read it (R-3038).
 
-    None where a track the plan could not read MAY HAVE MOVED: kept where it stands, a
-    move nobody took would never lead. The snapshot judges the pair then, as if no side
-    had been skipped. One whose row this write put where the account lists it was taken
-    (R-3043), and unkept its row would read as moved by a person.
+    A TRACK THE PLAN COULD NOT READ MAY HAVE BEEN MOVED, and kept only where it stands that
+    move would never lead, so it is said beside the order (R-3042). Not one whose row this
+    write put where the account lists it (R-3043), whose move was taken.
     """
     from cratekit.modules.outbound import pairs
 
     was = held.order_left.account if held.order_left is not None else held.account or ()
     now = tuple(account_after if account_after is not None else one.account_listed)
     taken = one.unread_placed if rekordbox_after is not None else ()
-    if not all(
-        named.remote_id in now
-        and (named.remote_id in taken or _stands_among(named.remote_id, one.account_listed, was))
-        for named in one.unread
-    ):
-        return None
     if one.withheld:
-        # Which are not listed is not known, nor where they stand if another moved.
-        if pair_merge.order_changed(one.account_listed, was):
-            return None
+        # Which are not listed is not known, nor where they stand.
         now = pair_merge.placed(now, was)
     return pairs.OrderLeft(
         account=now,
@@ -209,6 +242,7 @@ def order_left(
         leader=one.merged.leader,
         at=timestamp(),
         finishing=one.finishing if one.finishing_order else "",
+        unseen=_unseen(one, held, was, taken),
     )
 
 
@@ -794,14 +828,17 @@ def rekordbox_half(cfg: config.Config, db: Any, pairs: Sequence[PairPlan]) -> di
 
 
 def _rewrite_asked(
-    playlist_id: str, now: Callable[[Mapping[str, Any]], Mapping[str, Any]]
+    playlist_id: str,
+    now: Callable[[Mapping[str, Any]], Mapping[str, Any]],
+    *,
+    step: str = STEP_ASKED_ROWS,
 ) -> None:
-    """Say anew what each unfinished write on this pair asked for, all else it kept left as it is (R-3026)."""
+    """Say anew what each unfinished write on this pair asked for, or kept as ``step``, all else left as it is (R-3026)."""
     from cratekit.sync import held_plan
 
     for record in held_plan.carried()[0]:
         for key, steps in record.done.items():
-            asked = steps.get(STEP_ASKED_ROWS) if isinstance(steps, Mapping) else None
+            asked = steps.get(step) if isinstance(steps, Mapping) else None
             if not isinstance(asked, Mapping) or pair_stopped.account_of(
                 key, steps, new=NEW, made=STEP_MADE
             ) != playlist_id:
@@ -809,7 +846,7 @@ def _rewrite_asked(
             said = dict(now(asked))
             if said == asked:
                 continue
-            left = held_plan.Steps(record.run_id, record.digest, {key: {**steps, STEP_ASKED_ROWS: said}})
+            left = held_plan.Steps(record.run_id, record.digest, {key: {**steps, step: said}})
             try:
                 held_plan.carry(left, key)
             except OSError as exc:
@@ -830,6 +867,21 @@ def _forget_asked(playlist_id: str, rows: Sequence[str]) -> None:
             lambda asked: {
                 track: said for track, said in asked.items() if pair_stopped.row_of(said) not in going
             },
+        )
+
+
+def _forget_dates(playlist_id: str, tracks: Sequence[str]) -> None:
+    """Forget what the account dated each of these as an earlier write stopped, this one about to ask for them (R-3037).
+
+    BEFORE THE REQUEST, which may land and say nothing: its date is later than the one kept,
+    and a later plan would read this write's own add as a person's.
+    """
+    asked = set(tracks)
+    if asked:
+        _rewrite_asked(
+            playlist_id,
+            lambda kept: {track: said for track, said in kept.items() if track not in asked},
+            step=STEP_DATES,
         )
 
 
@@ -996,6 +1048,9 @@ def _write_account(
     def begin_order(left: Sequence[str] | None, *, add_failed: bool = False) -> None:
         """Record what this order is doing, in the run's steps and past the run."""
         start = pair_merge.appended(one.account_before or one.account_now, removed, added)
+        # R-3037. What the account dated each track this plan read there, so one put back
+        # since is told by a later date from the same clock.
+        steps.mark(STEP_DATES, {track: one.account_dates.get(track, "") for track in one.account_now})
         steps.mark(
             STEP_ORDERING,
             pair_stopped.ordering_step(
@@ -1036,6 +1091,7 @@ def _write_account(
         if kept:
             steps.mark_asked(kept, step=STEP_ASKED_ROWS)
 
+    _forget_dates(playlist_id, one.account_adds)
     asked = False
     stopped: Exception | None = None
     if held is not None and held.isdisjoint(one.account_removes):

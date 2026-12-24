@@ -90,6 +90,14 @@ too, and a rekordbox reorder made after a later sync was undone on both sides: t
 record's order was one it had never sent, so the account read as reordered by a
 person. Membership and order need their own bases (`pair_merge.Base.order`).
 
+A track put back since such a write is told from one never touched only by the
+provider's date, and that date is held to the one the write read, never to this machine's
+clock (R-3037): a person's add seconds before the write reads as later than it where the
+provider's clock is ahead. The write keeps each date it read, and its own adds have none.
+A later date is a person's only where no write of ours made it: a sync that then adds such a
+track itself, and records no snapshot, forgets the date kept for it before it asks. The first
+build did not, and a track a person had taken off came back.
+
 ## The order has a later base of its own (R-3038, 2026-12-24)
 
 Leaving the snapshot where it was is right for what each side held and wrong for who changed the
@@ -101,6 +109,25 @@ So such a sync keeps the order it left on each side, and the side that led it, b
 Two traps. The leader is part of it: the sides stand apart after a skip, and with neither changed
 since, nothing else says which order is still owed. And every later write on that pair says it again
 as soon as rekordbox is written, or an order that write put there reads as a person's at the next.
+
+## A place not read is not a place unmoved (R-3042, 2026-12-24)
+
+A track the listing gave no title for still has a place there, and that place may be a person's move the
+sync could not take. Kept as it stands it reads as unmoved from then on, and the move is lost; keeping no
+order at all loses every order made since instead. So such a track is kept with the order it was last
+known to stand in and whether it had been moved (`pairs.Unseen`), apart from the order of the rest.
+
+Whether it moved is told from the tracks beside it, and two readings of that are both needed
+(`pair_merge.moved_among`). Against an order only people changed since, the fewest moves are the answer,
+or a track others were moved past undoes the next order. Against one our own write reordered since, that
+hides a move, since the change it explains by a move of the rest was ours: there it is put back only
+where every such explanation agrees, and never where it stands just as that write left it.
+
+A move is between two tracks, and is taken only once a sync read both. The first build dropped a moved
+track as soon as it read itself, and the move was lost where the one it had passed was then the one not
+read. So a track newly not read is judged by where the moved ones were last known to stand, not where
+they were left. The other way about, a moved track that reads while none it passed does has changed nothing
+among the tracks that read, and leading for it then undid an order made in rekordbox for no gain.
 
 ## A track the merge cannot read still has a place (R-3043, 2026-12-24)
 

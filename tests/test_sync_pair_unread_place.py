@@ -172,6 +172,38 @@ def test_a_place_rekordbox_was_skipped_for_still_leads(four):
     _settled_as(four, *"2341")
 
 
+@pytest.mark.parametrize(
+    "unread, first, tidal",
+    (("3", ("2341", "3412"), "3412"), ("21", ("4123", "1243"), "4123"), ("23", ("1234", "3124"), "2314")),
+)
+def test_a_move_on_tidal_no_sync_has_taken_yet_owes_rekordbox_nothing(four, unread, first, tidal):
+    """The skipped syncs kept it as moved (R-3042), so the sides stand apart on it by that move."""
+    _reads(four, *unread)
+    four.puts(*first[0])
+    _on_tidal(four, first[1])
+    _skipping("account")
+    if tidal != first[1]:
+        _on_tidal(four, tidal)
+        _skipping("rekordbox")
+    exited(sync())
+    _stands(four, tidal, tidal)
+    _reads(four)
+    exited(sync())
+    _settled_as(four, *tidal)
+
+
+def test_one_moved_on_tidal_among_others_is_followed_once_it_is_known_to_have_moved(four):
+    """Rekordbox gave 3 a place first, so the sync that reads Tidal's order leaves it, and keeps it as moved."""
+    _reads(four, "3")
+    four.puts("2", "1", "3", "4")
+    exited(sync())
+    _on_tidal(four, "3421")
+    _skipping("account")
+    assert four.held == ["4", "2", "1", "3"]
+    exited(sync())
+    _stands(four, "3421", "3421")
+
+
 @pytest.mark.parametrize("second", ("rekordbox", "account"))
 @pytest.mark.parametrize(
     "rekordbox, tidal, ends", (("2341", "1243", "2413"), ("2314", "1423", "4231"), ("2143", "1432", "4321"))
