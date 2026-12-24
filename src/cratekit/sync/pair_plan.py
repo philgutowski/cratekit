@@ -1123,8 +1123,10 @@ def _unread_followed(
     places was moved is a guess, and half of a trade is an order nobody made. Among others
     that moved, whether one of these did is a guess too.
 
-    With them, the keys of ``unread`` whose place in rekordbox the account is still owed,
-    one moved on the account among them until a sync takes that move (R-3053).
+    With them, the keys of ``unread`` whose place in rekordbox the account is still owed
+    (R-3053). WHAT THIS PLAN FOLLOWS CHANGES NONE OF IT: one is owed until a write puts its
+    row where the account lists it, since a sync may skip rekordbox, and what reads here as
+    such tracks alone moved may be another's move past them, or be put back.
     """
     # What the service withdrew stands last in the record, where no list held it.
     was = tuple(one for one in held.account or () if one not in held.kept_off)
@@ -1147,7 +1149,9 @@ def _unread_followed(
     else:
         moved = {alias(one) for unseen in kept.unseen for one in unseen.moved}
         owed = keys if pair_merge.order_changed(rekordbox, account) else frozenset()
-    owed -= _not_owed(kept, alias=alias, as_key=as_key)
+    settled = _not_owed(kept, alias=alias, as_key=as_key)
+    still = (keys if kept is not None else owed) - settled
+    owed -= settled | moved
     others = [key for key in now if key not in keys]
     # A move no write has taken is measured from where the track was last known to stand.
     orders = [account]
@@ -1155,8 +1159,8 @@ def _unread_followed(
         orders.extend(tuple(map(alias, one.account)) for one in kept.unseen if one.moved)
     if any(pair_merge.order_changed(now, one) and not pair_merge.order_changed(others, one) for one in orders):
         owed = frozenset()
-    followed = keys - (owed - moved)
-    return {key: here[key] for key in followed}, owed | (frozenset(unread) - keys)
+    followed = keys - owed
+    return {key: here[key] for key in followed}, still | (frozenset(unread) - keys)
 
 
 def _not_owed(kept: Any, *, alias: Callable[[str], str], as_key: Callable[[str], str]) -> frozenset[str]:

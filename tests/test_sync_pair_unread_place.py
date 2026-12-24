@@ -379,6 +379,72 @@ def test_a_place_owed_outlasts_a_move_on_tidal_that_was_put_back(four):
     _stands(four, "2341", "1234")
 
 
+def _short_of(pair: Twice, row: str, *, skips_rekordbox: bool) -> None:
+    """A sync that Tidal served without this track, though it counted it."""
+    whole = list(pair.provider.members)
+    pair.provider.members.remove(f"t{row}")
+    with pair.monkeypatch.context() as short:
+        short.setattr(LivePlaylist, "num_tracks", property(lambda one: len(pair.provider.members) + 1))
+        _skipping("rekordbox") if skips_rekordbox else exited(sync())
+    pair.provider.members[:] = whole
+
+
+@pytest.mark.parametrize("skips_rekordbox", (False, True))
+def test_another_moved_past_it_while_a_third_is_not_listed_takes_no_place_from_it(four, skips_rekordbox):
+    """Without 2, 3 moved past 1 reads as 1 moved alone."""
+    _reads(four, "1")
+    four.puts("2", "3", "4", "1")
+    exited(sync())
+    _on_tidal(four, "1243")
+    _skipping("rekordbox")
+    _on_tidal(four, "3124")
+    _short_of(four, "2", skips_rekordbox=skips_rekordbox)
+    exited(sync())
+    _stands(four, "3241", "3124")
+
+
+@pytest.mark.parametrize(
+    "unread, rekordbox, tidal, ends",
+    (("1", "2341", ("1243", "2143", "1243"), "2413"), ("14", "4123", ("1324", "3124", "2314"), "4231")),
+)
+def test_a_move_of_one_alone_that_no_sync_took_forgets_no_place_owed(four, unread, rekordbox, tidal, ends):
+    """Tidal's order led each skipped sync. The one moved alone was put back, or another took its place."""
+    _reads(four, *unread)
+    four.puts(*rekordbox)
+    _skipping("account")
+    for order in tidal:
+        _on_tidal(four, order)
+        _skipping("rekordbox")
+    exited(sync())
+    _stands(four, ends, tidal[-1])
+
+
+def test_the_place_guessed_for_one_not_listed_settles_nothing(four):
+    """Behind 3, where it last stood, 4 reads as rekordbox has it, and Tidal had it last throughout."""
+    _reads(four, "4")
+    four.puts("3", "1", "4", "2")
+    _skipping("account")
+    _on_tidal(four, "1324")
+    _short_of(four, "4", skips_rekordbox=True)
+    assert "4" in _owed(four)
+    _on_tidal(four, "3124")
+    exited(sync())
+    _stands(four, "3142", "3124")
+
+
+def test_nor_where_rekordboxs_order_led_the_sync_served_short(four):
+    """3 was moved alone on Tidal, so 4, guessed behind it, reads as rekordbox put it that day."""
+    _reads(four, "3")
+    _on_tidal(four, "3124")
+    four.puts("3", "4", "2", "1", "5", add=("5",))
+    _short_of(four, "4", skips_rekordbox=True)
+    assert "4" in _owed(four)
+    _reads(four, "3", "4")
+    four.provider.members[:] = ["t3", "t2", "t1", "t4", "t5"]
+    exited(sync())
+    _stands(four, "34215", "32145")
+
+
 def test_a_row_linked_by_the_skipped_sync_is_owed_its_place(four):
     four.puts("5", "2", "1", "3", "4", add=("5",))
     four.provider.members.append("t5")
@@ -437,6 +503,21 @@ def test_a_kept_order_from_before_this_asks_nothing_new(four):
     four.monkeypatch.setattr(LivePlaylist, "num_tracks", property(lambda one: len(four.provider.members) + 1))
     exited(sync())
     _forgets_what_is_owed(four)
+    done = exited(sync())
+    (said,) = [one["message"] for one in done["warnings"] if one["code"] == pair_model.NOTHING]
+    assert not said.startswith("0 pair(s) synced on rekordbox"), said
+
+
+def test_a_list_served_short_that_guesses_at_what_is_owed_asks_nothing_new(four):
+    """Rekordbox's order led, and both sides stand alike among the tracks listed."""
+    _reads(four, "4")
+    four.puts("2", "1", "3", "4")
+    _skipping("account")
+    _on_tidal(four, "1423")
+    _skipping("rekordbox")
+    assert four.provider.members == ["t2", "t1", "t4", "t3"] and _owed(four) == "34"
+    four.provider.members[:] = ["t2", "t1", "t3"]
+    four.monkeypatch.setattr(LivePlaylist, "num_tracks", property(lambda one: 4))
     done = exited(sync())
     (said,) = [one["message"] for one in done["warnings"] if one["code"] == pair_model.NOTHING]
     assert not said.startswith("0 pair(s) synced on rekordbox"), said
