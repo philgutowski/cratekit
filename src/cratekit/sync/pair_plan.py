@@ -562,11 +562,12 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         )
         # R-3041. NOR IS ANYTHING LEFT TO FINISH ONCE A SYNC SINCE FINISHED IT and read it
         # back, asked after every hold above.
-        # ONE KNOWN TO BE FROM BEFORE THAT SYNC is nobody's, however long readings agree, and
-        # what is finished from it is the order that sync left, never the stopped one it is past.
+        # ONE KNOWN TO BE FROM BEFORE THAT SYNC is nobody's while a list may be that old
+        # (R-3061), however long readings agree, and what is finished from it is the order
+        # that sync left, never the stopped one it is past.
         ended = order_left is not None and _ended(stopped_write, order_left)
         stop_finished = ended and _since_finished(
-            reader, target, name, held, stopped_write, order_left, reading
+            reader, target, name, held, stopped_write, order_left, reading, whole=short is None
         )
         if ended:
             stop_passed = reordered_since_stop = stop_finished
@@ -1073,6 +1074,8 @@ def _since_finished(
     write: pair_stopped.StoppedWrite,
     kept: Any,
     reading: tuple[str, ...],
+    *,
+    whole: bool,
 ) -> bool:
     """Whether ``reading`` is from after the sync that finished ``write``'s moves (R-3041).
 
@@ -1080,7 +1083,8 @@ def _since_finished(
     another only where it is none the account is known to have stood in before, which the
     provider may serve again for :data:`pair_held.LATELY`. One a person made that is also one
     the moves passed through cannot be told from those until then, and is judged as it was;
-    past that it is a person's too (R-3061). AND ONLY ONCE A READING KEPT SINCE THAT SYNC,
+    past that it is a person's too (R-3061), where the list is ``whole``: one served short
+    does not say where the rest stands. AND ONLY ONCE A READING KEPT SINCE THAT SYNC,
     or since those hours, AGREES, the pair held until then: :func:`_pending` asks that of
     every order but the one the moves end in, which a track added since can stand anywhere in.
     """
@@ -1094,7 +1098,7 @@ def _since_finished(
         here <= {*start, *end} and pair_stopped.reached(start, end, reading)
         for start, end in _ways_known(held, write.stops)
     )
-    old_until = _old_until(kept)
+    old_until = _old_until(kept) if whole else None
     if known and (old_until is None or pair_model._now() < old_until):
         return False
     seen_at = placeholders.parse_hearted(held.seen_at)

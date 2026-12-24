@@ -949,6 +949,74 @@ def test_where_the_last_stops_moves_left_tidal_never_leads_over_an_order_an_old_
     _settled_as(four, *served)
 
 
+@pytest.mark.parametrize("move, old", ((1, "2134"), (2, "3214")))
+@pytest.mark.parametrize("times", (1, 2))
+def test_an_old_list_in_the_order_rekordbox_was_put_to_ends_the_hours(four, move, old, times):
+    """Tidal stood in 4, 3, 2, 1 throughout, so six hours on that is no order a person made there."""
+    _finished(four, move=move)
+    four.puts(*old)
+    _on_tidal(four, old)
+    for _ in range(times):
+        four.right()
+        _skipping("rekordbox")
+    assert _over(four) and four.pair().order_left.finished_at == ""
+    _on_tidal(four, "4321")
+    _hours_on(four, 7)
+    _twice(four)
+    _settled_as(four, *old)
+
+
+def _adds_over_an_old_list(pair: Twice, old: str) -> None:
+    """Rekordbox put to ``old`` with 5 new, and a sync that skipped rekordbox served ``old`` until its add landed."""
+    there = list(pair.provider.members)
+    pair.puts(*old, "5", add=("5",))
+    _on_tidal(pair, old)
+    while "t5" not in pair.provider.members:
+        pair.right()
+        _skipping("rekordbox")
+    pair.provider.members[:] = there
+
+
+def test_a_sync_that_only_added_a_track_over_an_old_list_ends_the_hours(four):
+    _finished(four)
+    _adds_over_an_old_list(four, "2134")
+    assert _over(four) and four.pair().order_left.finished_at == ""
+    _hours_on(four, 7)
+    _twice(four)
+    assert four.held == list("21345")
+
+
+@pytest.mark.parametrize("second", ("apply", "skip"))
+def test_a_finishing_sync_that_only_added_a_track_starts_no_hours(four, second):
+    """Else the second stop's half done order would lead."""
+    four.puts(*"4321")
+    four.stopped_by(lands=True, move=1)
+    four.puts(*"1423")
+    _left_out(four)
+    four.stopped_by(lands=True, move=1, rekordbox=second)
+    half = _tidal(four)
+    _adds_over_an_old_list(four, "1234")
+    assert _over(four) and _tidal(four) == half != "1234" and four.pair().order_left.finished_at == ""
+    four.takes_off("rekordbox", "5")
+    _hours_on(four, 7)
+    _twice(four)
+    _settled_as(four, *"1234")
+
+
+def test_six_hours_on_a_list_served_short_is_judged_as_it_was(four):
+    """Taken without 2, it left both sides 1, 3, 2, 4, an order nobody made. What it still costs is filed (r3061)."""
+    _finished(four)
+    _hours_on(four, 7)
+    _on_tidal(four, "2134")
+    _served_short(four, "withheld", "2")
+    for _ in range(3):
+        four.right()
+        _skipping("rekordbox")
+    _served_whole(four, "2134")
+    _twice(four)
+    _settled_as(four, *"4321")
+
+
 def test_six_hours_past_an_order_a_skipped_sync_took_an_older_one_leads(four):
     """Counted from the sync that took 1, 4, 2, 3, since a list from before it was moved there is as old."""
     _finished(four)
