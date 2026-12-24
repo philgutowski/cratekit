@@ -143,3 +143,16 @@ then reads as moved away from there. It was moved only if it was from every one 
 before the write and each its moves can have left. The record is also written again by every later stop,
 so one that says moved says it as of then: the plan asks whether the track stood moved where the write it
 finishes began.
+
+## A track the merge cannot read still has a place (R-3043, 2026-12-24)
+
+A track the account lists with no title is left out of the merge and does not hold the snapshot
+back, so what the merge does with its row is recorded as if both sides agreed on it. Left behind its
+neighbour in rekordbox while the account's order led, it stood in two places, and the next sync that
+could read it took rekordbox's. So where the account leads, its listed place is handed to the merge
+(`pair_merge.Side.listed`), to place a row and nothing else.
+
+The trap is that the account leads by default when neither side changed. A person's move of it in
+rekordbox is never sent while it does not read, so the sides stand apart on it at the snapshot, and
+taking the account's place then undoes that move at the very next sync. A disagreement at the
+snapshot is a place still owed to the account, and only a move on the account since outranks it.

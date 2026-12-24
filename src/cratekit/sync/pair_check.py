@@ -361,7 +361,8 @@ def check(
                 continue
             now = pair_merge.distinct(listing.tracks)
             withheld = listing.short.block() if listing.short is not None else None
-            # AS A SET (R-1264): where an unread track sits decides nothing the merge did.
+            # AS A SET (R-1264): where an unread track sits decides nothing the merge did,
+            # but for one whose row goes where the plan read it listed (R-3043), below.
             unread_moved = set(listing.unread) != {named.remote_id for named in one.unread}
             #: R-1264. Said when only the tracks it cannot read moved.
             unread_said = "lists a different set of tracks it cannot read than the plan read"
@@ -424,6 +425,16 @@ def check(
             elif unread_moved:
                 moved.append(
                     Moved(ACCOUNT_SIDE, account_id, one.name, unread_said, listed=True)
+                )
+            elif _unread_replaced(one, listing.order):
+                moved.append(
+                    Moved(
+                        ACCOUNT_SIDE,
+                        account_id,
+                        one.name,
+                        "lists a track it cannot read in another place than the plan read",
+                        listed=True,
+                    )
                 )
             else:
                 # EVERY ID IN ITS PLACE (R-1264), the snapshot a pair with nothing to write keeps.
@@ -796,6 +807,17 @@ def _landed_moved(db: Any, one: PairPlan, landed: Mapping[str, Any], moved: list
             )
         )
 
+
+
+def _unread_replaced(one: PairPlan, now: Sequence[str]) -> bool:
+    """Whether a track whose row the plan puts where the account lists it stands elsewhere there now (R-3043).
+
+    Written anyway, the snapshot would hold the new place beside rekordbox's old one, and
+    the move be undone once the track reads.
+    """
+    others = {named.remote_id for named in one.unread} - set(one.unread_placed)
+    was = [track for track in one.account_listed if track not in others]
+    return bool(pair_merge.out_of_run(was, now, one.unread_placed))
 
 
 def _ordered_by_this_run(one: PairPlan, steps: PairSteps) -> bool:
