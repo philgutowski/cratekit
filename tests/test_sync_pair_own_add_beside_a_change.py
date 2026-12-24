@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from cratekit.core.cause import CratekitError
-from cratekit.modules.outbound import pairs
+from cratekit.modules.outbound import pairs, tidal_account
 from cratekit.sync import held_plan, pair_cli, pair_plan, pair_read, pair_stopped, pair_write
 from tests._sync_builders import exited, failed
 from tests.cli_drive import drive
@@ -313,6 +313,17 @@ def test_a_removal_that_landed_and_raised_is_known_and_its_old_list_never_writte
     _right(pair)
     exited(sync())
     _settled_as(pair, *wanted)
+
+
+def test_one_taken_off_by_a_request_before_the_one_that_failed_is_known_to_be_off(pair, monkeypatch):
+    _synced_beside(pair, "an-add")
+    _right(pair)
+    pair.takes_off("rekordbox", "4")
+    monkeypatch.setattr(tidal_account, "REMOVE_CHUNK", 1)
+    pair.provider.fails(lost, lands=False, remove=2)
+    failed(sync())
+    assert pair.provider.members == ["t1", "t2", "t4"], "3 came off, and 4 did not"
+    assert _kept(pair)["t3"][pair_stopped.OFF], "a list from before it came off would be written from"
 
 
 def test_one_taken_off_beside_an_add_that_then_failed_is_known_to_be_off(pair):
