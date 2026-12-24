@@ -135,6 +135,13 @@ has a track not read, one the finished moves had carried is said to be moved by 
 over an order made since. So once those moves are finished, such a track is judged by the order they
 left, never by a list from before it.
 
+The sync that finishes them has the same trap, and there the list is right (R-3060): between the order
+kept before and that list lie the stop's own moves, so a track they carried reads as moved by a person.
+Such a track is asked first whether those moves alone, no more of them than may have been sent, put it
+beside the tracks that read where it stands (`pair_stopped.began_before`). If so it is judged where they
+began, never as unmoved outright: a person may have moved it before the stop, and the moves then began
+from there. That only ever takes a move away from a person where the moves explain it.
+
 ## A place not read is not a place unmoved (R-3042, 2026-12-24)
 
 A track the listing gave no title for still has a place there, and that place may be a person's move the
