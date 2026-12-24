@@ -901,7 +901,8 @@ def per_pair(planned: Plan, unsettled: frozenset[str] = frozenset()) -> list[dic
     written, a playlist made, an order sent, a track queued, the pair's first
     sync, its marking or a stopped write it finishes, or a record that would
     move (``unsettled``, :func:`unsettled`'s keys). A pair whose ``writes``
-    is false is already the same list on both sides, as last recorded.
+    is false is already the same list on both sides, as last recorded, or stands as
+    last recorded while it waits for a stopped write's own add to show (R-3035).
     """
     rows: list[dict[str, Any]] = []
     for one in planned.pairs:
@@ -928,7 +929,7 @@ def per_pair(planned: Plan, unsettled: frozenset[str] = frozenset()) -> list[dic
                     changes
                     or one.first
                     or not one.target.marked
-                    or one.finishing
+                    or (one.finishing and not one.own_adds_awaited)
                     or one.target.key in unsettled
                 ),
             }

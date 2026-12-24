@@ -73,6 +73,9 @@ class Done:
     order_held: bool = False
     #: R-3021, R-3029. How many of ``unconfirmed`` an earlier add, or request, may have landed.
     asked_before: int = 0
+    #: R-3035. A stopped write's own adds, taken off in rekordbox since, that the list this
+    #: sync was served may be from before; the pair is pending for them.
+    awaited: tuple[str, ...] = ()
 
     @property
     def wrote(self) -> bool:
@@ -122,7 +125,14 @@ def _record(
     # AN UNREAD TRACK DOES NOT HOLD THE SNAPSHOT BACK (R-1264): the account may
     # list it that way for good, and a base that never moved would read every
     # later removal as an addition.
-    whole = rekordbox_after is not None and account_after is not None and not one.withheld
+    # R-3035. A LIST THAT MAY BE FROM BEFORE A STOPPED WRITE'S OWN ADD does, since the
+    # snapshot of it would end what that write said and leave its track a person's.
+    whole = (
+        rekordbox_after is not None
+        and account_after is not None
+        and not one.withheld
+        and not one.own_adds_awaited
+    )
     # U1112. A TRACK THE SERVICE WITHDREW STAYS IN THE ACCOUNT BASE, so the
     # next sync reads it gone and asks the catalogue again, rather than read
     # the row rekordbox kept as one to put on the account.
@@ -621,6 +631,15 @@ def apply_pair(
     if account_after is not None and not done.snapshot and (done.account_added or done.account_removed):
         # R-2941. NOR DOES A SIDE SKIPPED AT ITS GATE move the snapshot over this write.
         pairs.PairStore(cfg).leave(one.target.account_id, account_after, at=timestamp())
+    if one.own_adds_awaited:
+        # R-3035. ITS RUN IS NOT DONE EITHER: a continue's own record is what says what it asked for.
+        done.pending, done.awaited, done.name = True, one.own_adds_awaited, one.name
+        if account:
+            listed = pair_merge.distinct((*one.account_now, *one.kept_off))
+            pairs.PairStore(cfg).date(
+                one.target.account_id, {key: one.account_dates[key] for key in listed if key in one.account_dates}
+            )
+        return done
     steps.mark(STEP_DONE, done.account_id or one.target.key)
     steps.let_go()
     return done

@@ -3238,7 +3238,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   requires it; until the rehearsal reads equal, or none was required, the
   window offers no Approve and says why. A sync with
   nothing to write asks no gate: no marked pair, or every pair already the
-  same list as its last sync recorded. A pair whose two sides changed alike
+  same list as its last sync recorded, or pending for a track taken off in rekordbox
+  that its own earlier add may have put on Tidal (R-3035), which it names. A pair whose two sides changed alike
   since (a track added on both) still asks, since its record must take the
   change or a later removal would read as an addition.
 - **A playlist whose every track you already own (R-2667)** gets its mark
@@ -3468,7 +3469,14 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   rekordbox before the next sync, stays off: that sync takes it off Tidal where the add
   did land (R-3026). It goes only where Tidal dates it no later than that write. With a
   later date, or none, you may have added it there since, so it is kept on both sides, and
-  taking it off once more after that sync holds. It is kept too where the pair had never
+  taking it off once more after that sync holds. Where Tidal does not list it, the list may
+  be from before that write, so for six hours after it the pair is left pending with nothing
+  recorded as synced, and named as above. That holds only while the pair is otherwise as its
+  last sync left it: with any other change to write or to record, on either side, the pair is
+  synced as usual, and the track may then come back once Tidal lists it; taking it off once
+  more holds. The sync after takes the track off Tidal once it is listed, or, those six hours past, records
+  the pair as synced without it (R-3035). One you add on Tidal
+  yourself since is not moved to where that write wanted it. It is kept too where the pair had never
   synced whole, since a first sync only adds. Taken off on Tidal instead, it comes
   back, since nothing tells that from an add that did not land. Continuing that run,
   or one the call ceiling stopped among its order's moves, holds the list Tidal
