@@ -3101,3 +3101,5 @@ and another change in that same sync. The track comes back once; taken off once 
 account unlisted, dropped once one is listed, back in rekordbox or six hours past, driven through
 `sync pair` beside an add, a removal and an order. An issue: a removal a person made is undone and
 the pair said synced.
+
+**Closed 2026-12-24, #1851.** That snapshot keeps each such track beside it with its rekordbox row and when its write learned no more (`pairs.Pair.asked`), read with what a stopped write carries (`pair_read.asked_rows`), so the next right list takes it off both sides by its date. It is dropped once a plan lists it, once its row is back, or by the first sync six hours past whose list lacks it. The wait is not widened. `docs/restart/r3040.md`.
