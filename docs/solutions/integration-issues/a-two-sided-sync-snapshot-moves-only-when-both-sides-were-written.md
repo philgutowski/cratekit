@@ -141,3 +141,16 @@ The trap is that the account leads by default when neither side changed. A perso
 rekordbox is never sent while it does not read, so the sides stand apart on it at the snapshot, and
 taking the account's place then undoes that move at the very next sync. A disagreement at the
 snapshot is a place still owed to the account, and only a move on the account since outranks it.
+
+## The order owed one side is not the order owed the other (R-3052, 2026-12-24)
+
+A write that stops after skipping rekordbox records the order it owed the account, and a sync that
+finishes it reads that for the account's own. For a track the listing gave no title for it is the
+wrong order to place its row by: on the account such a track stays behind whichever one it follows,
+while a row a person put in rekordbox between the two belongs before it. The first build read it, and
+a fuzz found that row lost. So the stop also records the order it owed rekordbox's rows
+(`pair_stopped.ROW_ORDER`), which only that plan could judge, and a finish puts them there.
+
+The trap after that is a row put just before such a track since the stop. Nothing on the account says
+where it goes, since no sync has sent it, so it is read from rekordbox, and it has to pass every other
+track beside it that does not read, one with no row among them.
