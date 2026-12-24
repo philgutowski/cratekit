@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from cratekit.cli.output import timestamp
@@ -22,6 +22,7 @@ from cratekit.sync.pair_model import (
     STEP_ACCOUNT,
     STEP_ASKED,
     STEP_ASKED_ROWS,
+    STEP_DATES,
     STEP_DONE,
     STEP_MADE,
     STEP_MAKING,
@@ -124,8 +125,8 @@ def _record(
     # AN UNREAD TRACK DOES NOT HOLD THE SNAPSHOT BACK (R-1264): the account may
     # list it that way for good, and a base that never moved would read every
     # later removal as an addition.
-    # R-3035. A LIST THAT MAY BE FROM BEFORE A STOPPED WRITE'S OWN ADD does, since the
-    # snapshot of it would end what that write said and leave its track a person's.
+    # R-3035. A LIST THAT MAY BE FROM BEFORE A STOPPED WRITE'S OWN ADD does where the pair
+    # stands as its snapshot, since recording it would say synced over what is not known.
     whole = (
         rekordbox_after is not None
         and account_after is not None
@@ -153,6 +154,9 @@ def _record(
         links=one.links,
         name=one.name,
         kept_off=one.kept_off,
+        # R-3040. WHAT A STOPPED WRITE'S OWN ADD MAY HAVE PUT THERE that the plan's list did
+        # not show, or this snapshot ends what that write said and its track reads as a person's.
+        asked=one.own_adds_kept,
     )
     if whole:
         _let_go_passed(one.target.account_id, recorded.synced)
@@ -160,12 +164,55 @@ def _record(
 
 
 
-def _stands_among(track: str, now: Sequence[str], was: Sequence[str]) -> bool:
-    """Whether ``track`` stands after the same tracks in both, of those both hold; one new to ``now`` does."""
-    if track not in now or track not in was:
-        return track in now
-    both = set(now) & set(was)
-    return both.intersection(now[: now.index(track)]) == both.intersection(was[: was.index(track)])
+def _unseen(
+    one: PairPlan, held: Any, was: Sequence[str], taken: Collection[str], listed: Sequence[str]
+) -> Any:
+    """The ``pairs.Unseen`` of the tracks ``one`` could not read, ``was`` the order last kept for the account (R-3042).
+
+    ONE KEPT AS MOVED STAYS SO until a person puts it back, whatever else moved since, and
+    one known not to have moved is said by the order itself. One the account did not list,
+    or that changed sides only with another not read, is kept as it was last known. ``taken``
+    are the ones whose rows this write put where the account lists them (R-3043), and
+    ``listed`` the order the account is read as standing in.
+    """
+    from cratekit.modules.outbound import pairs
+
+    # ONE OF TWO RELEASES OF A ROW IS READ where the other is, so its move was taken.
+    read = {
+        one.siblings[track].key if track in one.siblings else pair_model.remote_key(track)
+        for track in one.account_now
+    }
+    unread = {named.remote_id for named in one.unread if named.key not in read and named.remote_id not in taken}
+    readable = [track for track in listed if track not in unread]
+    absent = set(was) - set(one.account_listed) if one.withheld else set()
+    kept = held.order_left.unseen if held.order_left is not None else ()
+    earlier = {track: unseen for unseen in kept for track in unseen.tracks}
+    # A TRACK LAST KNOWN ELSEWHERE THAN IT WAS LEFT stands there for one not read since,
+    # so its move past that one is not lost as it reads and that one does not.
+    last = tuple(was)
+    for unseen in kept:
+        last = pair_merge.placed([track for track in last if track not in unseen.tracks], unseen.account)
+    known: dict[tuple[str, ...], dict[str, bool]] = {unseen.account: {} for unseen in kept}
+    for track in last:
+        if track not in absent and track not in unread:
+            continue
+        before = earlier.get(track)
+        order = last if before is None else before.account
+        moved = before is not None and track in before.moved
+        if track in unread and not (moved and not pair_merge.passed_by(track, listed, was)):
+            # A write of ours since may have reordered the rest, so one is back only where that is sure.
+            moved = bool(pair_merge.moved_among(order, listed, (track,), readable, in_doubt=moved))
+        if moved or track in absent or pair_merge.moved_among(order, listed, (track,), unread):
+            known.setdefault(order, {})[track] = moved
+    return tuple(
+        pairs.Unseen(
+            order,
+            tuple(track for track in order if track in tracks),
+            tuple(track for track in order if tracks.get(track)),
+        )
+        for order, tracks in known.items()
+        if tracks
+    )
 
 
 
@@ -178,30 +225,27 @@ def order_left(
 ) -> Any:
     """The ``pairs.OrderLeft`` a write of ``one`` leaves, a side passed None standing as the plan read it (R-3038).
 
-    None where a track the plan could not read MAY HAVE MOVED: kept where it stands, a
-    move nobody took would never lead. The snapshot judges the pair then, as if no side
-    had been skipped.
+    A TRACK THE PLAN COULD NOT READ MAY HAVE BEEN MOVED, and kept only where it stands that
+    move would never lead, so it is said beside the order (R-3042). Not one whose row this
+    write put where the account lists it (R-3043), whose move was taken.
     """
     from cratekit.modules.outbound import pairs
 
     was = held.order_left.account if held.order_left is not None else held.account or ()
     now = tuple(account_after if account_after is not None else one.account_listed)
-    if not all(
-        named.remote_id in now and _stands_among(named.remote_id, one.account_listed, was)
-        for named in one.unread
-    ):
-        return None
+    taken = one.unread_placed if rekordbox_after is not None else ()
     if one.withheld:
-        # Which are not listed is not known, nor where they stand if another moved.
-        if pair_merge.order_changed(one.account_listed, was):
-            return None
+        # Which are not listed is not known, nor where they stand.
         now = pair_merge.placed(now, was)
+    listed: Sequence[str] = one.account_listed
     finished = one.stop_finished
     if one.finishing_order and _was_finished(held, one.finishing):
         finished = True
+        # R-3041. READ SINCE IN AN ORDER FROM BEFORE THAT, which says nothing of where it
+        # stands, nor of whether a track it does not read was moved.
+        listed = was
         if account_after is None:
-            # R-3041. READ SINCE IN AN ORDER FROM BEFORE THAT, which says nothing of where it stands.
-            now = held.order_left.account
+            now = was
     elif one.finishing_order and not one.withheld:
         # R-3041. READ BACK IN THE ORDER OWED by this write, or by its plan where it had
         # nothing to ask of the account: its moves are over.
@@ -217,6 +261,7 @@ def order_left(
         at=timestamp(),
         finishing=one.finishing if one.over_sent_moves else "",
         finished=finished,
+        unseen=_unseen(one, held, was, taken, listed),
     )
 
 
@@ -245,7 +290,7 @@ def _order_ways(one: PairPlan, held: Any, left: Any, account_after: Sequence[str
         ways.append((held.order_left.account, held.order_left.account))
     began = tuple(one.account_listed)
     now = began if account_after is None else tuple(account_after)
-    ended_now = left is not None and left.finished and not _was_finished(held, left.finishing)
+    ended_now = left.finished and not _was_finished(held, left.finishing)
     read = held.read_past if one.stop_finished else ()
     if account_after is not None or ended_now:
         read = (*held.read_past, *held.readings)
@@ -449,6 +494,11 @@ def _queue(cfg: config.Config, one: PairPlan, store) -> str:
 #: spent on the other pairs' writes and slept only for what is left. Not a
 #: measured fit; an order this window does not cover is left pending.
 SETTLE_SECONDS = 30.0
+
+#: R-3046. How long after a write asks for a track the account may date that add: its
+#: own clock ahead of this one, and a long add's later requests. A choice, not a measured
+#: fit. A date past it is a person's; an own add dated past it comes back, as before.
+OWN_ADD_WITHIN = timedelta(minutes=10)
 
 
 
@@ -690,7 +740,7 @@ def apply_pair(
             db = rb_writer.open_db(rb_writer.live_db_path(cfg), require_closed=True, cfg=cfg)
             try:
                 if one.rekordbox_writes:
-                    _forget_asked(one.target.account_id, one.change.removes)
+                    _forget_asked(one.target.account_id, one.change.removes, cfg)
                     with rb_writer.adds_only(db, adds_only):
                         written = playlist_pair.apply(
                             cfg,
@@ -730,6 +780,7 @@ def apply_pair(
                 account_listed=account_listed,
                 rekordbox_after=rekordbox_after,
                 earlier=Earlier(cfg, playlist_id),
+                cfg=cfg,
             )
         except Exception:
             if done.pending:
@@ -841,14 +892,27 @@ def rekordbox_half(cfg: config.Config, db: Any, pairs: Sequence[PairPlan]) -> di
 
 
 def _rewrite_asked(
-    playlist_id: str, now: Callable[[Mapping[str, Any]], Mapping[str, Any]]
+    playlist_id: str,
+    now: Callable[[Mapping[str, Any]], Mapping[str, Any]],
+    cfg: config.Config | None = None,
+    *,
+    step: str = STEP_ASKED_ROWS,
 ) -> None:
-    """Say anew what each unfinished write on this pair asked for, all else it kept left as it is (R-3026)."""
+    """Say anew what each unfinished write on this pair asked for, or kept as ``step``, all else left as it is (R-3026).
+
+    AND WHAT THE PAIR KEEPS BESIDE ITS SNAPSHOT of a write before it (R-3040), which ``cfg`` finds.
+    """
+    from cratekit.modules.outbound import pairs
     from cratekit.sync import held_plan
 
+    if cfg is not None:
+        store = pairs.PairStore(cfg)
+        held = store.get(playlist_id)
+        if held is not None and held.asked and (beside := dict(now(held.asked))) != held.asked:
+            store.ask(playlist_id, beside)
     for record in held_plan.carried()[0]:
         for key, steps in record.done.items():
-            asked = steps.get(STEP_ASKED_ROWS) if isinstance(steps, Mapping) else None
+            asked = steps.get(step) if isinstance(steps, Mapping) else None
             if not isinstance(asked, Mapping) or pair_stopped.account_of(
                 key, steps, new=NEW, made=STEP_MADE
             ) != playlist_id:
@@ -856,14 +920,14 @@ def _rewrite_asked(
             said = dict(now(asked))
             if said == asked:
                 continue
-            left = held_plan.Steps(record.run_id, record.digest, {key: {**steps, STEP_ASKED_ROWS: said}})
+            left = held_plan.Steps(record.run_id, record.digest, {key: {**steps, step: said}})
             try:
                 held_plan.carry(left, key)
             except OSError as exc:
                 raise steps_unwritten(record.run_id, exc) from None
 
 
-def _forget_asked(playlist_id: str, rows: Sequence[str]) -> None:
+def _forget_asked(playlist_id: str, rows: Sequence[str], cfg: config.Config | None = None) -> None:
     """Forget that an add asked for the tracks of rows this sync takes out of rekordbox itself (R-3026).
 
     BEFORE THE COMMIT, since a later plan would read the row it finds gone as taken off by
@@ -877,10 +941,26 @@ def _forget_asked(playlist_id: str, rows: Sequence[str]) -> None:
             lambda asked: {
                 track: said for track, said in asked.items() if pair_stopped.row_of(said) not in going
             },
+            cfg,
         )
 
 
-def _say_taken_off(playlist_id: str, tracks: Iterable[str]) -> None:
+def _forget_dates(playlist_id: str, tracks: Sequence[str]) -> None:
+    """Forget what the account dated each of these as an earlier write stopped, this one about to ask for them (R-3037).
+
+    BEFORE THE REQUEST, which may land and say nothing: its date is later than the one kept,
+    and a later plan would read this write's own add as a person's.
+    """
+    asked = set(tracks)
+    if asked:
+        _rewrite_asked(
+            playlist_id,
+            lambda kept: {track: said for track, said in kept.items() if track not in asked},
+            step=STEP_DATES,
+        )
+
+
+def _say_taken_off(playlist_id: str, tracks: Iterable[str], cfg: config.Config | None = None) -> None:
     """Say of each of these, put there by a write's own add, that it is known to be off again (R-3026).
 
     One that cannot be kept is left, since the removal landed and the write goes on.
@@ -897,8 +977,9 @@ def _say_taken_off(playlist_id: str, tracks: Iterable[str]) -> None:
                 else said
                 for track, said in asked.items()
             },
+            cfg,
         )
-    except CratekitError:
+    except (CratekitError, OSError):
         return
 
 
@@ -1014,15 +1095,16 @@ def _write_account(
     account_listed: Sequence[str] | None,
     rekordbox_after: Sequence[playlist_pair.Row] | None = None,
     earlier: Earlier | None = None,
+    cfg: config.Config | None = None,
 ) -> tuple[str, ...] | None:
     """The account side of one pair's write, and the playlist after it, or None when its order stopped (U220).
 
     Apart from :func:`apply_pair` so the adapter's readings are kept however it ends (U226).
     ``earlier`` answers the tracks an earlier add may have landed (R-3021, R-3029),
-    asked only where this one left a track out.
+    asked only where this one left a track out. ``cfg`` is where the pair is kept.
     """
     from cratekit.favorites import placeholders
-    from cratekit.modules.outbound import adds
+    from cratekit.modules.outbound import adds, pairs
 
     account_after: tuple[str, ...]
     removed: tuple[str, ...] = ()
@@ -1043,6 +1125,9 @@ def _write_account(
     def begin_order(left: Sequence[str] | None, *, add_failed: bool = False) -> None:
         """Record what this order is doing, in the run's steps and past the run."""
         start = pair_merge.appended(one.account_before or one.account_now, removed, added)
+        # R-3037. What the account dated each track this plan read there, so one put back
+        # since is told by a later date from the same clock.
+        steps.mark(STEP_DATES, {track: one.account_dates.get(track, "") for track in one.account_now})
         steps.mark(
             STEP_ORDERING,
             pair_stopped.ordering_step(
@@ -1083,6 +1168,7 @@ def _write_account(
         if kept:
             steps.mark_asked(kept, step=STEP_ASKED_ROWS)
 
+    _forget_dates(playlist_id, one.account_adds)
     asked = False
     stopped: Exception | None = None
     if held is not None and held.isdisjoint(one.account_removes):
@@ -1094,7 +1180,7 @@ def _write_account(
             removed = tuple(remote.remove_tracks(playlist_id, one.account_removes))
         except Exception:
             removed = remote.taken_off(playlist_id)
-            _say_taken_off(playlist_id, set(removed).intersection(one.own_adds_off))
+            _say_taken_off(playlist_id, set(removed).intersection(one.own_adds_off), cfg)
             if removed:
                 # R-2996. AN EARLIER REQUEST LANDED. Not one of the rest is said to be
                 # there, or a list from between two requests would read as the playlist
@@ -1107,7 +1193,7 @@ def _write_account(
                     before, one.account_removes, ()
                 ) or pair_merge.appended(before, removed, ())
             raise
-        _say_taken_off(playlist_id, set(removed).intersection(one.own_adds_off))
+        _say_taken_off(playlist_id, set(removed).intersection(one.own_adds_off), cfg)
         done.account_removed = len(removed)
     if held is not None and held.issuperset(one.account_adds):
         added = one.account_adds
@@ -1116,6 +1202,12 @@ def _write_account(
         asked = True
         came: list[adds.Added] = []
         try:
+            if cfg is not None:
+                # R-3046. THE SNAPSHOT'S DATE OF EACH MOVES ON, before the request, which may land
+                # and say nothing: until a snapshot is recorded, against its older date this
+                # write's own add would read as a person's. The dates alone.
+                until = pair_model._now() + OWN_ADD_WITHIN
+                pairs.PairStore(cfg).redate(playlist_id, one.account_adds, until=until.isoformat())
             adds.add(remote, playlist_id, one.account_adds, came.append)
         except Exception as exc:
             unanswered = remote.unanswered(playlist_id)
@@ -1311,6 +1403,17 @@ def _write_account(
         return None
     elif account_listed is not None and not (one.account_removes or one.account_adds):
         account_after = tuple(account_listed)
+    elif (
+        account_listed is not None
+        # With rekordbox skipped no snapshot is taken, and what was read last is what is kept.
+        and rekordbox_after is not None
+        and not one.account_adds
+        and set(one.account_removes) <= set(one.own_adds_off)
+    ):
+        # R-3040. NOTHING BUT A STOPPED WRITE'S OWN ADDS CAME OFF, so the account's side is what
+        # the plan read without them. The list read now may hold a person's later change, which
+        # recorded here and in no plan would be undone by the next.
+        account_after = pair_merge.appended(account_listed, removed, ())
     else:
         account_after = tuple(remote.playlist_tracks(playlist_id))
     return account_after

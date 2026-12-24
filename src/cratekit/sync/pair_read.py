@@ -23,6 +23,7 @@ from cratekit.sync.pair_model import (
     PAIR_SOURCE,
     STEP_ACCOUNT,
     STEP_ASKED_ROWS,
+    STEP_DATES,
     STEP_DONE,
     STEP_MADE,
     STEP_MOVED,
@@ -50,10 +51,13 @@ def since_snapshot(held: Any, began: datetime) -> bool:
 
 
 def asked_rows(records: Iterable[Any], account_id: str, held: Any) -> tuple[pair_stopped.Asked, ...]:
-    """The tracks this pair's writes asked for since its snapshot and never knew to have landed (R-3026)."""
+    """The tracks this pair's writes asked for since its snapshot and never knew to have landed (R-3026).
+
+    AND THOSE ITS SNAPSHOT WAS TAKEN WITHOUT, which the pair keeps beside it (R-3040).
+    """
     if not account_id or held is None:
         return ()
-    return pair_stopped.asked_rows(
+    return pair_stopped.asked_beside(getattr(held, "asked", None) or {}) + pair_stopped.asked_rows(
         records,
         account_id=account_id,
         since=lambda at: since_snapshot(held, at),
@@ -228,7 +232,7 @@ class _Reader:
         if write.bases and not since_snapshot(held, write.bases[0].at):
             # R-3025. THE SNAPSHOT HAS PASSED WHAT THAT ONE LEFT, and is the base.
             return replace(write, bases=())
-        return write
+        return pair_stopped.with_dates(write, self.carried, new=NEW, made=STEP_MADE, dates=STEP_DATES)
 
     def first_stop(self, account_id: str) -> Any:
         """The write that stopped part way through ordering this account playlist, for a first sync, or None (R-1376).
@@ -253,6 +257,12 @@ class _Reader:
         from cratekit.modules.outbound import pairs
 
         pairs.PairStore(self.cfg).see_stop(account_id, reading)
+
+    def ask(self, account_id: str, asked: Mapping[str, Mapping[str, str]]) -> None:
+        """Keep only ``asked`` of what a write may have put on this pair's playlist unlisted (R-3040)."""
+        from cratekit.modules.outbound import pairs
+
+        pairs.PairStore(self.cfg).ask(account_id, asked)
 
     def mirror_codes(self, mirror: str) -> tuple[tuple[str, str], ...]:
         """One landed INBOX playlist's ISRC and row pairs, read once per plan (U229)."""

@@ -54,6 +54,11 @@ what each side held and no order: who changed the order since is judged against 
 stop's own record, or a later sync's (R-3038, ``sync/pair_plan``), which one that sent moves
 gives way to only once that sync finished them and read them back (R-3041).
 
+**A TRACK PUT BACK ON THE ACCOUNT SINCE IS TOLD BY ITS DATE (R-3037).** Each write keeps the
+dates it read there (:func:`with_dates`), and a later one is a person's, both being the account's
+own. NOT WHERE A WRITE PUT IT THERE: its own adds it never read, and a later write forgets the
+date of each track it asks for, so over one stop no date of theirs says anything.
+
 **A TRACK A WRITE ASKED FOR AND NEVER KNEW TO HAVE LANDED IS ITS OWN (R-3026).** The
 account may hold it, where it would read as a person's addition, so the write keeps
 which row it was and when (:func:`asked_row`), an order owed or not, and the next plan
@@ -65,7 +70,7 @@ Pure: it reads and writes nothing. Layer: modules.
 from __future__ import annotations
 
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Any
 
@@ -177,6 +182,8 @@ class StoppedWrite:
     #: R-3041. Every stopped write since the snapshot, this one among them, whichever is
     #: read: the account stood where each began and on the way its moves went.
     stops: tuple[StoppedWrite, ...] = ()
+    #: R-3037. What the account dated each track this write read there (:func:`with_dates`).
+    dates: Mapping[str, str] = field(default_factory=dict)
 
     def ordered(self, now: Sequence[str]) -> StoppedWrite | Owed:
         """What says the order owed over the account's order ``now``: a later stop's, or this write's own (R-3020).
@@ -395,6 +402,26 @@ def asked_rows(
     )
 
 
+def asked_beside(kept: Mapping[str, Mapping[str, str]]) -> tuple[Asked, ...]:
+    """What a pair keeps beside its snapshot of what a write before it asked for, read as :func:`asked_rows` (R-3040)."""
+    from cratekit.favorites import placeholders
+
+    return tuple(
+        Asked(track, row_of(said), at, placeholders.parse_hearted(said.get(OFF)))
+        for track, said in kept.items()
+        if row_of(said) and (at := placeholders.parse_hearted(said.get(AT))) is not None
+    )
+
+
+def kept_beside(asked: Iterable[Asked], tracks: Collection[str]) -> dict[str, dict[str, str]]:
+    """What a pair keeps beside a snapshot of ``tracks``, each as the latest write that asked for it said (R-3040)."""
+    return {
+        one.track: asked_row(one.row, one.at.isoformat())
+        for one in sorted(asked, key=lambda one: one.at)
+        if one.track in tracks
+    }
+
+
 def known_off(asked: Iterable[Asked]) -> frozenset[str]:
     """The tracks of ``asked`` a later write is known to have taken off, and none asked for since (R-3026).
 
@@ -521,6 +548,23 @@ def _read(
     )
 
 
+def with_dates(write: StoppedWrite, records: Iterable[Any], *, new: str, made: str, dates: str) -> StoppedWrite:
+    """``write`` with what each of its bases read the account date, from what each CARRIED past its run (R-3037).
+
+    THE CARRIED RECORD ALONE, since a later write forgets there each track it asks for
+    itself. One kept by an earlier version, or that does not read, says nothing.
+    """
+    read: dict[str, dict[str, str]] = {}
+    for record in records:
+        for key, steps in record.done.items():
+            said = steps.get(dates) if isinstance(steps, Mapping) else None
+            if isinstance(said, Mapping) and account_of(key, steps, new=new, made=made) == write.account_id:
+                read[record.run_id] = {
+                    one: at for one, at in said.items() if isinstance(one, str) and isinstance(at, str)
+                }
+    return replace(write, bases=tuple(replace(one, dates=read.get(one.run_id, {})) for one in write.bases))
+
+
 @dataclass(frozen=True, slots=True)
 class LeftOnBoth:
     """What stopped writes left on each side, for a plan to merge against (R-3025).
@@ -528,12 +572,14 @@ class LeftOnBoth:
     ``account`` is ids and ``rekordbox`` memberships. WHAT EACH SIDE HELD, NEVER ITS
     ORDER, where more than one stop is read: who changed the order is told from
     the last stop alone (``sync/pair_plan``). ``agreed`` is when a later stop last found
-    a track on both sides, by key.
+    a track on both sides, by key. ``dates`` is what the account said of each id when the
+    stop its place here is read from listed it (R-3037).
     """
 
     account: tuple[str, ...]
     rekordbox: tuple[tuple[str, str], ...]
     agreed: Mapping[str, datetime]
+    dates: Mapping[str, str]
 
 
 def left_on_both(
@@ -554,6 +600,7 @@ def left_on_both(
     """
     account, rekordbox = _account_left(writes[0]), writes[0].rekordbox
     agreed: dict[str, datetime] = {}
+    dates = dict(writes[0].dates)
     for write in writes[1:]:
         now = _account_left(write)
         there = {track(one) for one in now}
@@ -568,7 +615,8 @@ def left_on_both(
             *(one for one in rekordbox if row(one[0]) in owed),
         )
         agreed.update(dict.fromkeys(both, write.at))
-    return LeftOnBoth(account, rekordbox, agreed)
+        dates.update((one, said) for one, said in write.dates.items() if track(one) in both)
+    return LeftOnBoth(account, rekordbox, agreed, dates)
 
 
 def _account_left(write: StoppedWrite) -> tuple[str, ...]:
@@ -820,5 +868,5 @@ def reordered(kept: Sequence[str], now: Sequence[str]) -> bool:
 __all__ = [
     "Asked", "LeftOnBoth", "Owed", "StoppedWrite", "account_of", "asked_lately", "asked_row", "asked_rows",
     "doubted_since", "finished", "front_moves", "known_off", "left_on_both", "left_out", "moving_step", "row_of",
-    "shows", "ordering_step", "passed", "passed_by", "positions", "reached", "reordered", "stopped_writes"
+    "shows", "ordering_step", "passed", "passed_by", "positions", "reached", "reordered", "stopped_writes", "with_dates"
 ]

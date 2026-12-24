@@ -21,7 +21,14 @@ from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
 from tests.test_sync_pair_discover import sync
 from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
 from tests.test_sync_pair_failed_add_request import _kept_orders, _settled_as
-from tests.test_sync_pair_order_since import SIDES, _on_tidal, _reorders, _served_short, _skipping
+from tests.test_sync_pair_order_since import (
+    SIDES,
+    _on_tidal,
+    _reorders,
+    _served_short,
+    _served_whole,
+    _skipping,
+)
 from tests.test_sync_pair_order_since import four as four  # noqa: PLC0414
 from tests.test_sync_pair_two_stops import Twice
 from tests.test_sync_pair_two_stops import pair as pair  # noqa: PLC0414
@@ -393,6 +400,42 @@ def test_a_list_served_short_finishes_nothing(four):
     assert not _over(four)
     short = {one for way in four.pair().order_ways for one in way if len(one) < 4}
     assert not short, "a list served short is no order Tidal stood in"
+
+
+@pytest.mark.parametrize("skipped", SIDES)
+def test_a_track_an_old_list_does_not_name_is_not_read_as_moved_there(four, skipped):
+    """The finished moves carried 3 past 2, so where the old list has it is no move of a person's."""
+    _finished(four)
+    really = list(four.provider.members)
+    _served_short(four, "unread", "3")
+    four.provider.members[:] = ["t2", "t1", "t3", "t4"]
+    for _ in range(2):
+        four.right()
+        _skipping(skipped)
+        assert _over(four) and four.pair().order_left.unseen == ()
+    four.world.unreadable = set()
+    four.provider.members[:] = really
+    four.puts(*"1342")
+    four.right()
+    exited(sync())
+    _settled_as(four, *"1342")
+
+
+def test_a_track_not_listed_at_a_skipped_sync_is_not_read_as_moved_where_an_old_list_has_it(four):
+    _finished(four, order="3412")
+    _served_short(four, "withheld", "3")
+    _skipping("rekordbox")
+    assert _over(four) and [one.tracks for one in four.pair().order_left.unseen] == [("t3",)]
+    _served_whole(four, "4123")
+    four.puts(*"1342")
+    for _ in range(2):
+        four.right()
+        exited(gated(account="skip"))
+        assert four.held == list("1342")
+    _served_whole(four, "3412")
+    four.right()
+    exited(sync())
+    _settled_as(four, *"1342")
 
 
 def _a_second_stop_finished(pair: Twice, *, first: str = "apply", second: str = "apply") -> None:
