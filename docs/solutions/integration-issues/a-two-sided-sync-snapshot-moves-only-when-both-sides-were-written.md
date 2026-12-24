@@ -141,3 +141,14 @@ The trap is that the account leads by default when neither side changed. A perso
 rekordbox is never sent while it does not read, so the sides stand apart on it at the snapshot, and
 taking the account's place then undoes that move at the very next sync. A disagreement at the
 snapshot is a place still owed to the account, and only a move on the account since outranks it.
+
+## And a move of it is a change of the account's order (R-3054, 2026-12-24)
+
+Who changed the order was told from the tracks that read, so a move of one that does not, alone, was no
+change, and rekordbox reordered beside it led and undid it. The plan tells the merge of such a move
+(`pair_merge.Side.reordered`), measured against what the last sync left, its own moves in it.
+
+Two traps. A plan decides who leads before either gate is answered, so it cannot treat a sync that will
+skip a side otherwise. And once a fact is judged against the snapshot, a sync with nothing to write must
+still move the snapshot when that fact changed: `pair_screen._settled` set an unread track's place aside
+since no merge read it, and a move already matched in rekordbox would have read as new at every later sync.

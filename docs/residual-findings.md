@@ -3310,3 +3310,5 @@ Ledger only: nothing is undone and nothing false is said.
 **Measured cost.** Driven on fakes through `sync pair`, the same on `main`, no side skipped: a pair synced as 1, 2, 3, 4; 1 served with no title and put last on Tidal, at 2, 3, 4, 1, and rekordbox put to 1, 2, 4, 3. The sync left rekordbox at 1, 2, 4, 3 and Tidal at 2, 4, 1, 3, and with 1 read again the next put Tidal to 1, 2, 4, 3. No track is lost.
 
 **Closes when:** a move on Tidal of a track with a row in the pair that does not read counts as a change of Tidal's order, driven through `sync pair`, and one the sync's own order made does not. An issue: an order a person made on Tidal is undone and the pair said synced.
+
+**Closed 2026-12-24, #1870.** The plan tells the merge of such a move (`pair_merge.Side.reordered`, `pair_plan._unread_reordered`), measured against what the last sync left, and it outranks an order made in rekordbox since. The snapshot moves as it did (`docs/restart/r3054.md`). `tests/test_sync_pair_unread_place.py` drives it. A move beside an order of rekordbox's still owed after a skipped side, and one made while a plan waits at its gate, are filed apart.

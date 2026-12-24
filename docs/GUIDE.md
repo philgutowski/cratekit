@@ -3438,8 +3438,13 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   since the last sync, or for a pair whose Tidal order `sync pair` never writes:
   there the row stays behind the one before it in rekordbox. Where rekordbox's
   order leads, rekordbox keeps its own place for it and Tidal takes that once it
-  reads, unless a sync before then finds only such tracks moved on Tidal and
-  rekordbox as it was: Tidal's order then leads. After you reorder rekordbox and
+  reads, unless a sync before then finds only such tracks moved on Tidal: Tidal's
+  order then leads. Moving one on Tidal counts as reordering the Tidal playlist, so
+  where you reordered rekordbox since the last sync too, Tidal's order leads, as it
+  does for any track. Not one whose row a past sync has not linked or that is no
+  longer in the rekordbox playlist, and not in the cases above where the row stays
+  behind the one before it; nor, after a sync that skipped a side with rekordbox's
+  order still to send, while you leave rekordbox as it was. After you reorder rekordbox and
   a sync skips a side, rekordbox's place is kept too where the two sides differ,
   unless that sync saw the track moved on Tidal. Moving one on Tidal while a
   plan that places it waits at its gate stops the write as moved. An order
