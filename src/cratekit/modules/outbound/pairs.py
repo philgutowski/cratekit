@@ -48,6 +48,13 @@ def _ids(value: Any) -> bool:
     return isinstance(value, list) and all(isinstance(one, str) and one for one in value)
 
 
+def _ways(value: Any) -> bool:
+    """Whether ``value`` is a list of pairs of orders (R-3041)."""
+    return isinstance(value, list) and all(
+        isinstance(way, list) and len(way) == 2 and all(_ids(one) for one in way) for way in value
+    )
+
+
 def _moment(value: Any) -> bool:
     return isinstance(value, str) and bool(value)
 
@@ -105,9 +112,10 @@ class OrderLeft:
     ``finishing`` is the run whose stopped order that write was finishing, or empty where
     it took another since, which ends that stop's.
 
-    ``stood`` (R-3041) is kept only once a write finished that run's order and read it back:
-    each order the account is known to have stood in since, this one last, one of which the
-    provider may serve again. Empty where none did, or in a store from before it was kept.
+    ``ways`` (R-3041) is kept only once a write finished that run's order and read it back:
+    the order each write since moved the account from and the one it left, this one's last,
+    any order between which the provider may serve again. The two are one where it moved
+    nothing. Empty where none finished it, or in a store from before it was kept.
     """
 
     account: tuple[str, ...]
@@ -115,14 +123,14 @@ class OrderLeft:
     leader: str
     at: str
     finishing: str = ""
-    stood: tuple[tuple[str, ...], ...] = ()
+    ways: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = ()
 
     def to_json(self) -> dict[str, Any]:
         return {
             "account": list(self.account), "rekordbox": list(self.rekordbox),
             "leader": self.leader, "at": self.at,
             **({"finishing": self.finishing} if self.finishing else {}),
-            **({"stood": [list(one) for one in self.stood]} if self.stood else {}),
+            **({"ways": [[list(one) for one in way] for way in self.ways]} if self.ways else {}),
         }
 
 
@@ -439,8 +447,7 @@ class PairStore:
             and ordered.get("leader") in (ACCOUNT_SIDE, REKORDBOX_SIDE)
             and _moment(ordered.get("at"))
             and isinstance(ordered.get("finishing", ""), str)
-            and isinstance(ordered.get("stood", []), list)
-            and all(_ids(one) for one in ordered.get("stood", []))
+            and _ways(ordered.get("ways", []))
         ):
             raise refused("says the order a write left as something that is not one")
         return Pair(
@@ -466,7 +473,7 @@ class PairStore:
             order_left=None if ordered is None else OrderLeft(
                 tuple(ordered["account"]), tuple(ordered["rekordbox"]), ordered["leader"],
                 ordered["at"], ordered.get("finishing", ""),
-                tuple(tuple(one) for one in ordered.get("stood", [])),
+                tuple((tuple(start), tuple(end)) for start, end in ordered.get("ways", [])),
             ),
         )
 

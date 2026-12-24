@@ -103,5 +103,6 @@ since, nothing else says which order is still owed. And every later write on tha
 as soon as rekordbox is written, or an order that write put there reads as a person's at the next.
 
 Where that sync finished an earlier stop's moves, the kept order is not enough (R-3041): the provider
-serves older orders for hours, and against it each reads as a person's. So the orders the account
-stood in on the way are kept beside it (`OrderLeft.stood`), and one of those is nobody's edit.
+serves older orders for hours, and against it each reads as a person's. So each way a
+write moved the account since is kept beside it (`OrderLeft.ways`), an order on one is nobody's edit,
+and what a plan finishes from it is the order that sync left, never the stop's own.

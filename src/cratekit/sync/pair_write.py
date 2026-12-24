@@ -196,20 +196,20 @@ def order_left(
         if pair_merge.order_changed(one.account_listed, was):
             return None
         now = pair_merge.placed(now, was)
-    stood: tuple[tuple[str, ...], ...] = ()
+    ways: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = ()
     kept = held.order_left
-    if one.finishing_order and account_after is None and kept is not None and kept.stood and kept.finishing == one.finishing:
+    if one.finishing_order and account_after is None and kept is not None and kept.ways and kept.finishing == one.finishing:
         # R-3041. ONE AN EARLIER SYNC FINISHED, read since in an order from before that, which
         # says nothing of where it stands.
-        now, stood = kept.account, kept.stood
+        now, ways = kept.account, kept.ways
     elif one.stop_finished or (one.finishing_order and _read_as_sent(one, account_after)):
         # R-3041. THE ORDER IT ENDED IS OVER, and each order the account stood in on the way
         # is kept, or one the provider serves again would read as a person's.
-        earlier = () if kept is None else kept.stood or (kept.account,)
+        earlier = () if kept is None else kept.ways or ((kept.account, kept.account),)
         began = one.account_before or one.account_listed
         there = set(now)
         moved_from = pair_merge.appended(began, [x for x in began if x not in there], now)
-        stood = tuple(dict.fromkeys((*earlier, moved_from, now)))
+        ways = tuple(dict.fromkeys((*earlier, (moved_from, now))))
     return pairs.OrderLeft(
         account=now,
         rekordbox=(
@@ -220,7 +220,7 @@ def order_left(
         leader=one.merged.leader,
         at=timestamp(),
         finishing=one.finishing if one.over_sent_moves else "",
-        stood=stood,
+        ways=ways,
     )
 
 
@@ -734,6 +734,11 @@ def apply_pair(
     if account_after is not None and not done.snapshot and (done.account_added or done.account_removed):
         # R-2941. NOR DOES A SIDE SKIPPED AT ITS GATE move the snapshot over this write.
         pairs.PairStore(cfg).leave(one.target.account_id, account_after, at=timestamp())
+    elif one.stop_finished and not one.withheld and not done.snapshot:
+        # R-3041. NOR THE ORDER A PERSON MADE SINCE, or a list in the finishing sync's own,
+        # served again, would be the one said to have been left and never asked about.
+        there = account_after if account_after is not None else one.account_listed
+        pairs.PairStore(cfg).leave(one.target.account_id, there, at=timestamp())
     if not done.snapshot:
         _keep_order(
             cfg,

@@ -547,13 +547,15 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         )
         # R-3041. NOR IS ANYTHING LEFT TO FINISH ONCE A SYNC SINCE FINISHED IT and read it
         # back, asked after every hold above.
-        # ONE KNOWN TO BE FROM BEFORE THAT SYNC is nobody's, however long readings agree.
+        # ONE KNOWN TO BE FROM BEFORE THAT SYNC is nobody's, however long readings agree, and
+        # what is finished from it is the order that sync left, never the stopped one it is past.
         ended = order_left is not None and _ended(stopped_write, order_left)
         stop_finished = ended and _since_finished(
             reader, target, name, held, stopped_write, order_left, reading
         )
         if ended:
             stop_passed = reordered_since_stop = stop_finished
+            ordered = replace(ordered, target=order_left.account)
         # R-1446. A MOVE OF UNREAD TRACKS ALONE IS NO REORDER: the merge reads
         # no unread track, so the stopped write is still finished, else its half
         # done order would go into rekordbox. A moved unread track keeps its place.
@@ -1006,7 +1008,7 @@ def _kept_order(held: Any, write: pair_stopped.StoppedWrite | None) -> Any:
 
 def _ended(write: pair_stopped.StoppedWrite, kept: Any) -> bool:
     """Whether the sync that left ``kept``, a side of it skipped, finished ``write``'s moves and read them back (R-3041)."""
-    return write.pending and bool(kept.stood) and kept.finishing == write.run_id
+    return write.pending and bool(kept.ways) and kept.finishing == write.run_id
 
 
 def _since_finished(
@@ -1039,7 +1041,7 @@ def _since_finished(
         moment = placeholders.parse_hearted(at)
         return moment is None or moment < since
 
-    legs = [*zip(kept.stood, kept.stood[1:], strict=False), (write.start, write.target)]
+    legs = [*kept.ways, (write.start, write.target)]
     legs += [(one.start, one.target) for one in write.bases]
     alone = [(held.seen, held.seen_at)]
     if held.stop_seen is not None:

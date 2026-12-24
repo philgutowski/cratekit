@@ -3412,7 +3412,7 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   a side finished them and read Tidal in that order: another order there is then yours, once two
   readings at least 5 minutes apart agree on it, the pair left out until they do. Except one Tidal
   is known to have stood in before, on the way there or at the last whole sync: Tidal can serve
-  that again, so it is never read as yours, and rekordbox's order stands. Until such a sync, a move
+  that again, so it is never read as yours, and the order that sync left stands. Until such a sync, a move
   you make on Tidal leads only
   when syncs that wrote nothing to the pair (its Tidal side skipped, or the
   pair left out pending) have read the stopped playlist off those moves'
