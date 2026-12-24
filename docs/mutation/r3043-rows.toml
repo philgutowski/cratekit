@@ -99,8 +99,8 @@ description = "_unread_followed: a place the account is owed is overwritten"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_merge.py", "tests/test_sync_pair_settle.py"]
-old = '''    return keys - (owed - pair_merge.moved_among(account, listed, keys))'''
-new = '''    return keys'''
+old = '''    followed = keys - (owed - pair_merge.moved_among(account, now, keys))'''
+new = '''    followed = keys'''
 
 [[rows]]
 id = "R12_owed_for_good"
@@ -108,8 +108,26 @@ description = "_unread_followed: a move on the account since never outranks an o
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_merge.py", "tests/test_sync_pair_settle.py"]
-old = '''    return keys - (owed - pair_merge.moved_among(account, listed, keys))'''
-new = '''    return keys - owed'''
+old = '''    followed = keys - (owed - pair_merge.moved_among(account, now, keys))'''
+new = '''    followed = keys - owed'''
+
+[[rows]]
+id = "R19_another_release"
+description = "_unread_followed: a row another release placed at the last sync is read as moved"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_merge.py", "tests/test_sync_pair_settle.py"]
+old = '''frozenset(key for key in unread if before.get(key, here[key]) == here[key])'''
+new = '''frozenset(unread)'''
+
+[[rows]]
+id = "R20_last_release"
+description = "_unread_followed: the last release is said to place a row, not the first"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_merge.py", "tests/test_sync_pair_settle.py"]
+old = '''{alias(one): one for one in reversed(ids)}'''
+new = '''{alias(one): one for one in ids}'''
 
 [[rows]]
 id = "R13_equal_weight"

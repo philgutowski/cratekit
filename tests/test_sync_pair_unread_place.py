@@ -250,16 +250,33 @@ def test_a_second_release_moved_after_the_plan_holds_nothing(four):
     assert not _approved(asked).get("cause")
 
 
-def test_a_track_the_service_withdrew_makes_no_place_look_owed(four):
-    """The record keeps 1 last, after 3, where rekordbox holds it first."""
-    four.world.account.withdrawn.add("t1")
-    four.provider.members.remove("t1")
+def test_tracks_the_service_withdrew_make_no_place_look_owed(four):
+    """The record keeps 1 and 2 last, after 3 and 4, where rekordbox holds them first."""
+    for one in ("t1", "t2"):
+        four.world.account.withdrawn.add(one)
+        four.provider.members.remove(one)
     exited(sync())
-    assert list(four.base()) == ["t2", "t3", "t4", "t1"] and four.held == ["1", "2", "3", "4"]
+    assert list(four.base()) == ["t3", "t4", "t1", "t2"] and four.held == ["1", "2", "3", "4"]
     _reads(four, "3")
-    four.provider.members[:] = ["t3", "t4", "t2"]
+    four.provider.members[:] = ["t5", "t3", "t4"]
     exited(sync())
-    assert "".join(one for one in four.held if one != "1") == "342"
+    assert four.held == ["1", "2", "5", "3", "4"]
+
+
+@pytest.mark.parametrize("move", (1, 2))
+def test_a_half_done_order_is_never_brought_into_rekordbox_to_place_one(four, move):
+    """The stop's own moves left Tidal as nobody ordered it, and rekordbox was skipped."""
+    _reads(four, "1")
+    four.puts("5", "6", "2", "1", "4", "3", add=("5", "6"))
+    _on_tidal(four, "1432")
+    four.stopped_by(lands=True, rekordbox="skip", move=move)
+    four.right()
+    # HELD ONCE, while the order it sent settles.
+    exited(sync())
+    exited(sync())
+    readable = [one for one in four.held if one != "1"]
+    assert readable == ["5", "6", "4", "3", "2"]
+    assert [one for one in four.provider.members if one != "t1"] == [f"t{one}" for one in readable]
 
 
 def test_a_pair_whose_tidal_order_is_never_written_places_nothing(world):
