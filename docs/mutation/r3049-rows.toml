@@ -56,7 +56,7 @@ description = "_unseen_at_stop: a move past a track that still does not read lea
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''                bool(pair_merge.passed_by(track, known, began) & set(now))
+old = '''                bool(pair_merge.passed_by(track, known, began) & reads)
 '''
 new = '''                bool(pair_merge.passed_by(track, known, began))
 '''
@@ -67,10 +67,10 @@ description = "_unseen_at_stop: one that stood where it was last known as the wr
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''                bool(pair_merge.passed_by(track, known, began) & set(now))
+old = '''                bool(pair_merge.passed_by(track, known, began) & reads)
 '''
 new = '''                not pair_merge.passed_by(track, known, began)
-                or bool(pair_merge.passed_by(track, known, began) & set(now))
+                or bool(pair_merge.passed_by(track, known, began) & reads)
 '''
 
 [[rows]]

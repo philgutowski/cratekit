@@ -1128,14 +1128,15 @@ def _unseen_at_stop(
     """
     ways = [tuple(alias(one) for one in way) for way in write.ways]
     began = pair_merge.distinct(alias(one) for one in write.start)
-    found = [one for one in began if one in set(now)]
+    reads = set(now)
+    found = [one for one in began if one in reads]
     as_left = any(not pair_merge.order_changed(now, way) for way in ways)
     for unseen in left.unseen:
         known = [alias(one) for one in unseen.account]
         moved = {alias(one) for one in unseen.moved}
         for track in {alias(one) for one in unseen.tracks} & set(found):
             was_moved = (
-                bool(pair_merge.passed_by(track, known, began) & set(now))
+                bool(pair_merge.passed_by(track, known, began) & reads)
                 if track in moved
                 else bool(pair_merge.moved_among(known, found, (track,), found))
             )
