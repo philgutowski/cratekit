@@ -5,11 +5,12 @@ issue: no
 ---
 
 **The mechanism.** R-3045 holds a stopped write's own add to the date Tidal gave it in the list
-that write read back after it. Where the write stopped before any such read, the connection lost as
-its order began or as the add itself answered, there is no such date, so over one stop the track
+that write read back after it. Where Tidal's answer named the add and the connection was lost as the
+order began, before any such read, there is no such date, so over one stop the track
 reads as taken off in rekordbox alone, and over a second stop its date is held to that stop's time
 (R-3025). The same holds where Tidal gave the add no date there, where that list may be from before
-it, and for a track a later sync asked for that it did not read back either.
+it, and for a track a later sync asked for that it did not read back either. An add whose request
+raised is told by R-3026's rule instead.
 
 **Measured cost.** Driven on fakes through `sync pair`: the next sync takes the track off Tidal, and
 added once more after that it stays. Over two stops, one taken off in rekordbox alone comes back
