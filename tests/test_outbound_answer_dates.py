@@ -80,6 +80,16 @@ def test_what_an_earlier_request_landed_keeps_its_date_where_a_later_one_fails(m
     assert remote.answered("mine").dated == {"t1": _hours(1)}
 
 
+def test_a_later_request_is_held_to_the_date_the_one_before_it_left(monkeypatch):
+    """Served from between the two, the playlist's date is the first one's and says nothing of the second."""
+    monkeypatch.setattr(tidal_account, "ADD_CHUNK", 1)
+    provider = Clocked(["t0"])
+    provider.says = lambda _last: START + timedelta(hours=1)
+    remote = _remote(provider)
+    remote.add_tracks("mine", ("t1", "t2"))
+    assert remote.answered("mine").dated == {"t1": _hours(1)}
+
+
 @pytest.mark.parametrize(
     "says",
     (
