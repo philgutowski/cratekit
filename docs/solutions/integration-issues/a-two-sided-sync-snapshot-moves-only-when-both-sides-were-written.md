@@ -141,3 +141,15 @@ The trap is that the account leads by default when neither side changed. A perso
 rekordbox is never sent while it does not read, so the sides stand apart on it at the snapshot, and
 taking the account's place then undoes that move at the very next sync. A disagreement at the
 snapshot is a place still owed to the account, and only a move on the account since outranks it.
+
+## Where two sides stand says nothing of whose place it is (R-3053, 2026-12-24)
+
+After a skipped sync the sides stand apart by design, so that same disagreement is no longer a place
+owed to the account: it is one only where rekordbox's order led. Taken for one everywhere, a place a
+person gave such a track on the account was undone. So the kept order says which rows' places in
+rekordbox the account is still owed (`pairs.OrderLeft.owed`), and each later write that keeps an order
+says it again, or the word is lost at the second skip.
+
+Two traps. A track that read at the skipped sync may not at the next, so it is said of every row and
+not of the unread ones alone. And not knowing, a record from before this or a stop being finished, is
+kept apart from knowing that nothing is owed (None and an empty list), and is judged as it was.
