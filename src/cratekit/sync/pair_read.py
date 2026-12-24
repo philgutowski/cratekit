@@ -227,6 +227,8 @@ class _Reader:
         began, write = self.stopped[0].get(account_id, (None, None))
         if write is None or began is None or not since_snapshot(held, began):
             return None
+        # R-3041. ONE FROM BEFORE THE SNAPSHOT is no order the account stood in since.
+        write = replace(write, stops=tuple(one for one in write.stops if since_snapshot(held, one.at)))
         if write.bases and not since_snapshot(held, write.bases[0].at):
             # R-3025. THE SNAPSHOT HAS PASSED WHAT THAT ONE LEFT, and is the base.
             return replace(write, bases=())
