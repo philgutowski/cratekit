@@ -90,6 +90,14 @@ too, and a rekordbox reorder made after a later sync was undone on both sides: t
 record's order was one it had never sent, so the account read as reordered by a
 person. Membership and order need their own bases (`pair_merge.Base.order`).
 
+A track put back since such a write is told from one never touched only by the
+provider's date, and that date is held to the one the write read, never to this machine's
+clock (R-3037): a person's add seconds before the write reads as later than it where the
+provider's clock is ahead. The write keeps each date it read, and its own adds have none.
+A later date is a person's only where no write of ours made it: a sync that then adds such a
+track itself, and records no snapshot, forgets the date kept for it before it asks. The first
+build did not, and a track a person had taken off came back.
+
 ## The order has a later base of its own (R-3038, 2026-12-24)
 
 Leaving the snapshot where it was is right for what each side held and wrong for who changed the

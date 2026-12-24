@@ -967,6 +967,11 @@ STEP_ASKED = "asked"
 #: R-3026. Each track an add asked for and never knew to have landed, with its row and when.
 STEP_ASKED_ROWS = "asked_rows"
 
+#: R-3037. The date the account gave each track in the listing a write that began an order was
+#: planned from, ``""`` where it gave none. One not here was not listed, or a write has asked for
+#: it since, so its date may be an add's of ours.
+STEP_DATES = "dates"
+
 STEP_ORDERING = "ordering"
 
 
