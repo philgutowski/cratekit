@@ -908,6 +908,34 @@ def test_a_date_kept_of_another_playlist_says_nothing_of_this_one(pair):
     assert {"t1", "t2", "t3"} in [set(one) for one in _every_kept_dates()]
 
 
+def test_the_latest_date_known_is_read_from_what_every_write_kept_and_forgot(pair):
+    at = [(datetime(2026, 12, 1, 12, tzinfo=UTC) + timedelta(hours=n)).isoformat() for n in range(4)]
+    said = pair_write.Earlier(pair.world.cfg, "mine")
+    assert said.latest_date() is None
+    for run_id, dates, latest in (
+        ("one", {"t1": at[0], "t2": ""}, at[0]),
+        ("two", {"t1": at[1]}, at[1]),
+        ("three", {"t1": at[0], "forgotten": [at[2], at[1]]}, at[2]),
+    ):
+        held_plan.carry(held_plan.Steps(run_id, "digest", {"mine": {STEP_DATES: dates}}), "mine")
+        assert said.latest_date() == datetime.fromisoformat(latest)
+
+
+def test_a_list_from_before_the_add_is_told_by_a_track_a_person_added_since(pair):
+    """No sync ever listed 3 there, and 5, put on after it and listed as this one was planned, is the later of the two."""
+    tidal = Dating(pair, timedelta(seconds=60))
+    pair.world.dates["t3"] = old = tidal.now()
+    pair.provider.members.append("t5")
+    pair.world.dates["t5"] = tidal.now()
+    pair.puts("1", "3", "2", add=("3",))
+    tidal.served["t3"] = old
+    pair.stopped_by(lands=True, move=1)
+    tidal.served.clear()
+    assert set(_kept_dates()) == {"t1", "t2", "t5"}
+    pair.takes_off("rekordbox", "3")
+    assert "3" not in _synced(pair)
+
+
 def test_each_date_a_write_forgets_is_kept_apart_of_no_track(pair):
     held_plan.carry(held_plan.Steps("a-run", "digest", {"mine": {STEP_DATES: {"t1": "1", "t2": "", "t3": "3", "t4": "4"}}}), "mine")
     for asked in (("t3",), ("t2",), ("t4", "t9")):

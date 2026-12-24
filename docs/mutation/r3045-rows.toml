@@ -97,17 +97,8 @@ description = "latest_date: no other write's dates are read"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_outbound_added_dates.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''said.extend(kept.values() if record.run_id != this else ())'''
-new = '''pass'''
-
-[[rows]]
-id = "R11_this_run"
-description = "latest_date: this run's own earlier command counts as before the add"
-file = "src/cratekit/sync/pair_write.py"
-surface = "user"
-tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_outbound_added_dates.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''kept.values() if record.run_id != this else ()'''
-new = '''kept.values()'''
+old = '''[*kept.values(), *(kept.get(FORGOTTEN)'''
+new = '''[*(kept.get(FORGOTTEN)'''
 
 [[rows]]
 id = "R12_forget_always"
@@ -208,8 +199,8 @@ description = "latest_date: a date an earlier add forgot is not read"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_outbound_added_dates.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''said.extend(kept.get(FORGOTTEN) or ())'''
-new = '''pass'''
+old = '''[*kept.values(), *(kept.get(FORGOTTEN) or ())]'''
+new = '''kept.values()'''
 
 [[rows]]
 id = "R23_kept_apart"

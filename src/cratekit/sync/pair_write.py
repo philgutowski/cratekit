@@ -925,18 +925,16 @@ class Earlier:
         records, which = self._which()
         return pair_stopped.doubted_since(records, **which)
 
-    def latest_date(self, steps: PairSteps) -> datetime | None:
+    def latest_date(self) -> datetime | None:
         """The latest date the account is known to have given a track there, by the snapshot and each write's record (R-3045).
 
-        OF THE WRITE OF ``steps`` ONLY WHAT IT HAS FORGOTTEN, the rest being its own adds' since it
-        asked. So it is read once this one has said what it will ask, and not kept.
+        A FORGOTTEN ONE TOO. Read now and not kept, before this write says what it asked.
         """
         from cratekit.modules.outbound import pairs
         from cratekit.sync import held_plan
 
         if self._cfg is None:
             return None
-        this = steps.steps.run_id if steps.steps is not None else ""
         held = pairs.PairStore(self._cfg).get(self._playlist_id)
         said = list(held.account_added.values()) if held is not None else []
         for record in held_plan.carried()[0]:
@@ -945,8 +943,7 @@ class Earlier:
                 if isinstance(kept, Mapping) and pair_stopped.account_of(
                     key, steps, new=NEW, made=STEP_MADE
                 ) == self._playlist_id:
-                    said.extend(kept.get(FORGOTTEN) or ())
-                    said.extend(kept.values() if record.run_id != this else ())
+                    said.extend([*kept.values(), *(kept.get(FORGOTTEN) or ())])
         return _latest(said)
 
 
@@ -1115,7 +1112,7 @@ def _write_account(
     if adding:
         _forget_dates(playlist_id, one.account_adds)
     dated_before = _latest(
-        [*one.account_dates.values(), earlier.latest_date(steps)] if one.account_adds else ()
+        [*one.account_dates.values(), earlier.latest_date()] if one.account_adds else ()
     )
     asked = False
     stopped: Exception | None = None
