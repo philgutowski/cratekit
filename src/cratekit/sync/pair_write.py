@@ -705,17 +705,11 @@ def _asked_lately(cfg: config.Config, playlist_id: str) -> frozenset[str]:
     )
 
 
-def _said_by_the_stopped(one: PairPlan, rekordbox_after: Sequence[playlist_pair.Row] | None) -> bool:
-    """Whether the stopped order this plan finishes is left as the record of the order owed (R-3011).
-
-    Where the plan's additions stand last, that write's record already leaves them there.
-    AND WHERE IT COMMITTED REKORDBOX AND THIS ONE DID NOT, or a record that folds nothing
-    would hide it, and a track taken off since would come back.
-    """
+def _said_by_the_stopped(one: PairPlan) -> bool:
+    """Whether the stopped order this plan finishes already leaves its additions where they go, last (R-3011)."""
     if not one.finishing_order:
         return False
-    last = tuple(one.account_order or ())[-len(one.account_adds) :]
-    return last == tuple(one.account_adds) or (one.finishing_folded and rekordbox_after is None)
+    return tuple(one.account_order or ())[-len(one.account_adds) :] == tuple(one.account_adds)
 
 
 def _write_account(
@@ -773,6 +767,18 @@ def _write_account(
                 links=one.links,
                 left=left,
                 add_failed=add_failed,
+                finishes=one.finishing if one.finishing_order else "",
+                # R-3020. WHERE THE STOPPED WRITE THIS ONE FINISHES COMMITTED REKORDBOX
+                # AND THIS ONE DID NOT, this order is read beside that write: a record that
+                # folds nothing would hide it, and a track taken off since would come back.
+                # ONLY WITH NOTHING OF THIS WRITE KNOWN TO HAVE LANDED, or a removal it
+                # made would read as one still owed.
+                beside=(
+                    add_failed
+                    and one.finishing_order
+                    and one.finishing_folded
+                    and rekordbox_after is None
+                ),
             ),
         )
         steps.carry()
@@ -818,8 +824,8 @@ def _write_account(
                 # one never sent, which the next right reading refuses as before.
                 steps.mark_asked(dict.fromkeys(unanswered, timestamp()))
             if not came and not removed:
-                if one.account_order and not ordering and not _said_by_the_stopped(one, rekordbox_after):
-                    # R-3011. THE ORDER OWED IS KEPT, AND NOTHING SAID TO BE THERE: it may have
+                if one.account_order and not ordering and not _said_by_the_stopped(one):
+                    # R-3011. THE ORDER OWED IS KEPT, AND NOTHING ELSE: the request may have
                     # landed all the same, and a new plan would read its track as placed last
                     # by a person. The list is said to be as it was before the write.
                     begin_order(None, add_failed=True)
