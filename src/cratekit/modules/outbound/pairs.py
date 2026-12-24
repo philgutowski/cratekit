@@ -197,7 +197,8 @@ class Pair:
     order_left: OrderLeft | None = None
     #: R-3040. Tracks a stopped write asked the account for that may be there though the
     #: list this snapshot was taken from shows none, by remote identifier, each as that
-    #: write kept it (``sync/pair_stopped.asked_row``). Replaced by each snapshot.
+    #: write kept it (``sync/pair_stopped.asked_row``). R-3057. And those a write since this
+    #: snapshot put there itself. Replaced by each snapshot.
     asked: Mapping[str, Mapping[str, str]] = field(default_factory=lambda: MappingProxyType({}))
 
     @property

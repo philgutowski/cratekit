@@ -532,7 +532,8 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             theirs = {
                 one.track
                 for one in asked_rows
-                if one.row not in rows
+                if not one.landed
+                and one.row not in rows
                 and alias(one.track) not in rekordbox_keys
                 and alias(one.track) not in taken_off
             }
@@ -1008,8 +1009,8 @@ def _own_adds_taken_off(
 ) -> frozenset[str]:
     """The keys of the tracks a write put on the account itself that a person took off in rekordbox since (R-3026).
 
-    One it ``asked`` for and never knew to have landed, whose row this playlist holds no
-    more, under that key or another. ONLY WHERE THE ACCOUNT DATES EVERY RELEASE OF IT NO
+    One it ``asked`` for and never knew to have landed, or knew to and recorded no snapshot
+    holding (R-3057), whose row this playlist holds no more, under that key or another. ONLY WHERE THE ACCOUNT DATES EVERY RELEASE OF IT NO
     LATER THAN THAT WRITE: with no date, or a later one, a person may have added it
     since, so it stays.
     """
@@ -1164,14 +1165,16 @@ def _own_adds_awaited(
     waiting or beside its snapshot (R-3040), the next list to show it would read it as a
     person's addition. ONLY UNDER SIX HOURS
     after that write, or an add that did not land would hold the pair for good, and never
-    one a write since is known to have taken off.
+    one a write since is known to have taken off, nor one known to have landed (R-3057), which
+    what that write left on the account tells from a list before it.
     """
     off = pair_stopped.known_off(asked)
     return tuple(
         dict.fromkeys(
             one.track
             for one in asked
-            if one.row not in rows
+            if not one.landed
+            and one.row not in rows
             and alias(one.track) not in holding
             and one.track not in listed
             and one.track not in off

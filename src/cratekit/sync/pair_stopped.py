@@ -103,6 +103,8 @@ BESIDE = "beside"
 ROW = "row"
 #: R-3026. When a later write is known to have taken that track off the account again.
 OFF = "off"
+#: R-3057. When the account answered that it holds that track, so no list is waited for.
+LANDED = "landed"
 #: R-3029. What a track an answered add left out was asked for with, a reading showing one of
 #: which is from after that add, and when its doubt began, which may be an earlier add's.
 WITH = "with"
@@ -115,12 +117,14 @@ class Asked:
 
     ``row`` is the rekordbox row it was, which its playlist held, and ``at`` when the
     write learned no more. ``off`` is when a later write is known to have taken it off.
+    ``landed`` (R-3057) is one it did know, whose write recorded no snapshot holding it.
     """
 
     track: str
     row: str
     at: datetime
     off: datetime | None = None
+    landed: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -364,9 +368,9 @@ def doubted_since(records: Iterable[Any], **which: Any) -> dict[str, datetime]:
     return {track: max(began, failed.get(track, began)) for track, (_at, began) in latest.items()}
 
 
-def asked_row(row: str, at: str) -> dict[str, str]:
-    """What a write keeps of one track it asked for and never knew to have landed (R-3026)."""
-    return {ROW: str(row), AT: str(at)}
+def asked_row(row: str, at: str, *, landed: bool = False) -> dict[str, str]:
+    """What a write keeps of one track it asked for (R-3026), ``landed`` where it was answered by ``at`` (R-3057)."""
+    return {ROW: str(row), AT: str(at), **({LANDED: str(at)} if landed else {})}
 
 
 def row_of(said: Any) -> str:
@@ -399,11 +403,11 @@ def asked_rows(
 
 
 def asked_beside(kept: Mapping[str, Mapping[str, str]]) -> tuple[Asked, ...]:
-    """What a pair keeps beside its snapshot of what a write before it asked for, read as :func:`asked_rows` (R-3040)."""
+    """What a pair keeps beside its snapshot of what a write asked for, read as :func:`asked_rows` (R-3040, R-3057)."""
     from cratekit.favorites import placeholders
 
     return tuple(
-        Asked(track, row_of(said), at, placeholders.parse_hearted(said.get(OFF)))
+        Asked(track, row_of(said), at, placeholders.parse_hearted(said.get(OFF)), landed=LANDED in said)
         for track, said in kept.items()
         if row_of(said) and (at := placeholders.parse_hearted(said.get(AT))) is not None
     )
