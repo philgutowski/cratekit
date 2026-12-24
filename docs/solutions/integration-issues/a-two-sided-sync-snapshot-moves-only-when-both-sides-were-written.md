@@ -89,3 +89,8 @@ It says what each side held and never its order. The first build took the order
 too, and a rekordbox reorder made after a later sync was undone on both sides: the
 record's order was one it had never sent, so the account read as reordered by a
 person. Membership and order need their own bases (`pair_merge.Base.order`).
+
+A track put back since such a write is told from one never touched only by the
+provider's date, and that date is held to the one the write read, never to this machine's
+clock (R-3037): a person's add seconds before the write reads as later than it where the
+provider's clock is ahead. The write keeps each date it read, and its own adds have none.

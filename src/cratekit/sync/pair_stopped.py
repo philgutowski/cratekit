@@ -52,6 +52,10 @@ still those of the latest stop that wrote rekordbox, moved on by each stop since
 (:func:`left_on_both`) only for a track both sides held, or neither, as it began. They say
 what each side held and no order: who changed the order is judged as it is without them.
 
+**A TRACK PUT BACK ON THE ACCOUNT SINCE IS TOLD BY ITS DATE (R-3037).** Each write keeps the
+dates it read there, and a later one is a person's, since both are the account's own. Its own
+adds it never read, so over one stop no date of theirs says anything.
+
 **A TRACK A WRITE ASKED FOR AND NEVER KNEW TO HAVE LANDED IS ITS OWN (R-3026).** The
 account may hold it, where it would read as a person's addition, so the write keeps
 which row it was and when (:func:`asked_row`), an order owed or not, and the next plan
