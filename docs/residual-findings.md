@@ -3287,6 +3287,8 @@ Ledger only: nothing is undone and nothing false is said.
 
 **Closes when:** a finish Tidal's order leads places such a row where the finished order has it on Tidal, driven through `sync pair`. An issue: an order a person made on Tidal is undone and the pair said synced.
 
+**Closed 2026-12-24, #1868.** A stop that skipped rekordbox, Tidal's order leading, records the order it owed rekordbox's rows (`pair_stopped.ROW_ORDER`), without a track not read whose place rekordbox gave it, and the sync that finishes it puts each such row there (`pair_plan._finish_followed`). A stop that wrote rekordbox, one rekordbox led and one an earlier version recorded are finished as they were (`docs/restart/r3052.md`).
+
 ---
 
 ## R-3053. After a sync pair that skipped a side with rekordbox's order changed since the snapshot, a track Tidal lists with no title or artist keeps rekordbox's place though Tidal's order led, and once it reads both sides are put in rekordbox's order
