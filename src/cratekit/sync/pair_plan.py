@@ -502,6 +502,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     reordered_since_stop = False
     moved_nothing = False
     stop_passed = False
+    stop_finished = False
     finishing_still = False
     unread_moved = False
     moved_unread: frozenset[str] = frozenset()
@@ -544,6 +545,15 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         reordered_since_stop = moved_nothing or _moved_since_stop(
             reader, target, name, held, stopped_write, reading, off_path=off_path, unread=unread
         )
+        # R-3041. NOR IS ANYTHING LEFT TO FINISH ONCE A SYNC SINCE FINISHED IT and read it
+        # back, asked after every hold above.
+        # ONE KNOWN TO BE FROM BEFORE THAT SYNC is nobody's, however long readings agree.
+        ended = order_left is not None and _ended(stopped_write, order_left)
+        stop_finished = ended and _since_finished(
+            reader, target, name, held, stopped_write, order_left, reading
+        )
+        if ended:
+            stop_passed = reordered_since_stop = stop_finished
         # R-1446. A MOVE OF UNREAD TRACKS ALONE IS NO REORDER: the merge reads
         # no unread track, so the stopped write is still finished, else its half
         # done order would go into rekordbox. A moved unread track keeps its place.
@@ -801,6 +811,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         ),
         stop_moved_nothing=moved_nothing,
         stop_passed=stop_passed,
+        stop_finished=stop_finished,
         stop_unread_moved=unread_moved,
         stop_unread_others=bool(moved_unread) and bool(set(unread) - moved_unread),
         stop_unread_unsent=unread_unsent,
@@ -991,6 +1002,62 @@ def _kept_order(held: Any, write: pair_stopped.StoppedWrite | None) -> Any:
         return kept
     at = placeholders.parse_hearted(kept.at)
     return kept if at is not None and at >= _last_stop(write).at else None
+
+
+def _ended(write: pair_stopped.StoppedWrite, kept: Any) -> bool:
+    """Whether the sync that left ``kept``, a side of it skipped, finished ``write``'s moves and read them back (R-3041)."""
+    return write.pending and bool(kept.stood) and kept.finishing == write.run_id
+
+
+def _since_finished(
+    reader: _Reader,
+    target: Target,
+    name: str,
+    held: Any,
+    write: pair_stopped.StoppedWrite,
+    kept: Any,
+    reading: tuple[str, ...],
+) -> bool:
+    """Whether ``reading`` is from after the sync that finished ``write``'s moves (R-3041).
+
+    ``kept`` is the ``pairs.OrderLeft`` that sync left. THE ORDER IT LEFT IS, and so is
+    another only where it is none the account is known to have stood in before, which the
+    provider may serve again. One a person made that is also one the moves passed through
+    cannot be told from those, and is judged as it was. AND ONLY ONCE A READING KEPT SINCE
+    THAT SYNC AGREES, the pair held until then: :func:`_pending` asks that of every order
+    but the one the moves end in, which a track added since can stand anywhere in.
+    """
+    from cratekit.favorites import placeholders
+
+    if pair_stopped.shows(kept.account, reading):
+        return True
+    since = placeholders.parse_hearted(kept.at)
+    if since is None:
+        return False
+
+    def before(at: str) -> bool:
+        moment = placeholders.parse_hearted(at)
+        return moment is None or moment < since
+
+    legs = [*zip(kept.stood, kept.stood[1:], strict=False), (write.start, write.target)]
+    legs += [(one.start, one.target) for one in write.bases]
+    alone = [(held.seen, held.seen_at)]
+    if held.stop_seen is not None:
+        alone += [(held.stop_seen.order, held.stop_seen.at), (held.stop_seen.after, held.stop_seen.after_at)]
+    legs += [(order, order) for order, at in alone if order is not None and before(at)]
+    legs.append((held.account or (), held.account or ()))
+    # A LIST HOLDING A TRACK THAT CAME LATER is from after an order without it.
+    here = set(reading) & set(kept.account)
+    if any(
+        here <= {*start, *end} and pair_stopped.reached(start, end, reading) for start, end in legs
+    ):
+        return False
+    seen_at = placeholders.parse_hearted(held.seen_at)
+    if seen_at is None or tuple(held.seen or ()) != reading:
+        reader.see(target.account_id, reading)
+    elif pair_model._now() - seen_at >= AGREE_AFTER:
+        return True
+    raise _order_moved(target, name, write.run_id, "the account's order is read as yours")
 
 
 def _order_stopped(held: Any, write: pair_stopped.StoppedWrite | None) -> Any:
@@ -1267,25 +1334,33 @@ def _moved_since_stop(
         return True
     if kept.after is None or since is None or pair_stopped.reordered(kept.after, reading):
         reader.see_stop(target.account_id, replace(kept, after=reading, after_at=stamp))
-    raise refuse(
+    raise _order_moved(
+        target,
+        name,
+        write.run_id,
+        # R-1434. Says what the plan then does (unread moves never lead).
+        "each track the account lists with no title or no artist stays where you "
+        "put it and the others are finished in the stopped order"
+        if unread and not _readable_moved(write, kept, reading, unread, moved_nothing=False)
+        else "the account's order is read as yours",
+    )
+
+
+
+def _order_moved(target: Target, name: str, run_id: str, then: str) -> Exception:
+    """The refusal holding a pair whose account order changed since a sync read it settled after a stop (U234)."""
+    return refuse(
         SETTLING,
         f"the account playlist {name or target.account_id}'s order changed since a sync "
-        f"read it settled after run {write.run_id}'s write stopped part way through its "
+        f"read it settled after run {run_id}'s write stopped part way through its "
         f"order, and the provider may still be serving an older order: the pair was not "
         f"synced this run, and nothing is written until a reading at least "
-        f"{int(AGREE_AFTER.total_seconds() // 60)} minutes later agrees, when "
-        + (
-            # R-1434. Says what the plan then does (unread moves never lead).
-            "each track the account lists with no title or no artist stays where you "
-            "put it and the others are finished in the stopped order"
-            if unread and not _readable_moved(write, kept, reading, unread, moved_nothing=False)
-            else "the account's order is read as yours"
-        ),
+        f"{int(AGREE_AFTER.total_seconds() // 60)} minutes later agrees, when {then}",
         steps=("sync the pair again in a few minutes",),
         origin=_ORIGIN,
         detail={
             "account_id": target.account_id,
-            "run_id": write.run_id,
+            "run_id": run_id,
             "problem": "order-moved-since-stop",
         },
     )

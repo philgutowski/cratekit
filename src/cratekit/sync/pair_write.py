@@ -196,6 +196,20 @@ def order_left(
         if pair_merge.order_changed(one.account_listed, was):
             return None
         now = pair_merge.placed(now, was)
+    stood: tuple[tuple[str, ...], ...] = ()
+    kept = held.order_left
+    if one.finishing_order and account_after is None and kept is not None and kept.stood and kept.finishing == one.finishing:
+        # R-3041. ONE AN EARLIER SYNC FINISHED, read since in an order from before that, which
+        # says nothing of where it stands.
+        now, stood = kept.account, kept.stood
+    elif one.stop_finished or (one.finishing_order and _read_as_sent(one, account_after)):
+        # R-3041. THE ORDER IT ENDED IS OVER, and each order the account stood in on the way
+        # is kept, or one the provider serves again would read as a person's.
+        earlier = () if kept is None else kept.stood or (kept.account,)
+        began = one.account_before or one.account_listed
+        there = set(now)
+        moved_from = pair_merge.appended(began, [x for x in began if x not in there], now)
+        stood = tuple(dict.fromkeys((*earlier, moved_from, now)))
     return pairs.OrderLeft(
         account=now,
         rekordbox=(
@@ -205,8 +219,20 @@ def order_left(
         ),
         leader=one.merged.leader,
         at=timestamp(),
-        finishing=one.finishing if one.finishing_order else "",
+        finishing=one.finishing if one.over_sent_moves else "",
+        stood=stood,
     )
+
+
+
+def _read_as_sent(one: PairPlan, account_after: Sequence[str] | None) -> bool:
+    """Whether the account was read, whole, in the order this sync wanted there (R-3041).
+
+    By this write, or by its plan where the account was asked for nothing.
+    """
+    if one.withheld or (account_after is None and one.account_writes):
+        return False
+    return account_after is None or pair_stopped.shows(one.account_order or one.account_listed, account_after)
 
 
 
@@ -1009,7 +1035,7 @@ def _write_account(
                 links=one.links,
                 left=left,
                 add_failed=add_failed,
-                finishes=one.finishing if one.finishing_order else "",
+                finishes=one.finishing if one.over_sent_moves else "",
                 # R-3020. WHERE THE STOPPED WRITE THIS ONE FINISHES COMMITTED REKORDBOX
                 # AND THIS ONE DID NOT, this order is read beside that write, which stays the
                 # one read for its moves and for what each side held.
@@ -1017,7 +1043,7 @@ def _write_account(
                 # made would read as one still owed.
                 beside=(
                     add_failed
-                    and one.finishing_order
+                    and one.over_sent_moves
                     and one.finishing_folded
                     and rekordbox_after is None
                 ),
@@ -1188,7 +1214,7 @@ def _write_account(
             and (
                 steps.has(STEP_ORDER_REFUSED)
                 or (continued and not one.finishing_order)
-                or (one.finishing_order and not (one.account_removes or one.account_adds))
+                or (one.over_sent_moves and not (one.account_removes or one.account_adds))
             )
             else None
         )
@@ -1200,7 +1226,7 @@ def _write_account(
         # reading agrees on no order.
         agreed = (
             {"agreed": tuple(one.account_before)}
-            if one.finishing_order and one.account_before
+            if one.over_sent_moves and one.account_before
             else {}
         )
         # U1201. What this run's own writes left, passed only when known.

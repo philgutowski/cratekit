@@ -101,3 +101,7 @@ So such a sync keeps the order it left on each side, and the side that led it, b
 Two traps. The leader is part of it: the sides stand apart after a skip, and with neither changed
 since, nothing else says which order is still owed. And every later write on that pair says it again
 as soon as rekordbox is written, or an order that write put there reads as a person's at the next.
+
+Where that sync finished an earlier stop's moves, the kept order is not enough (R-3041): the provider
+serves older orders for hours, and against it each reads as a person's. So the orders the account
+stood in on the way are kept beside it (`OrderLeft.stood`), and one of those is nobody's edit.
