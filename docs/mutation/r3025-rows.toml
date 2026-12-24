@@ -3,7 +3,7 @@ pass_kind = "full"
 
 [[rows]]
 id = "R1_hidden"
-description = "stopped_writes: a stop that skipped rekordbox hides the one that wrote it"
+description = "_bases: a stop that skipped rekordbox hides the one that wrote it"
 file = "src/cratekit/sync/pair_stopped.py"
 surface = "user"
 tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
@@ -16,8 +16,8 @@ description = "_bases: a stop a later run finished is still read for the bases"
 file = "src/cratekit/sync/pair_stopped.py"
 surface = "user"
 tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''if finished is None or not finished > began),'''
-new = '''),'''
+old = '''(one for began, one in every if finished is None or not finished > began),'''
+new = '''(one for began, one in every),'''
 
 [[rows]]
 id = "R3_first_alone"
@@ -38,106 +38,16 @@ old = '''since[wrote[-1] :]'''
 new = '''since[wrote[0] :]'''
 
 [[rows]]
-id = "R5_later_whole"
-description = "left_on_both: the later stop's account is the base whole, a change still owed read as made"
+id = "R5_later_wrote"
+description = "_bases: a stop later than the one that stands is taken as the one that wrote rekordbox"
 file = "src/cratekit/sync/pair_stopped.py"
 surface = "user"
 tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''kept = [one for one in now if track(one) in both or one in account]'''
-new = '''kept = list(now)'''
+old = '''if one.written and not one.at > write.at]'''
+new = '''if one.written]'''
 
 [[rows]]
-id = "R6_account_owed_dropped"
-description = "left_on_both: a track one side alone held leaves the account's base"
-file = "src/cratekit/sync/pair_stopped.py"
-surface = "user"
-tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''if track(one) in owed or one in kept]'''
-new = '''if one in kept]'''
-
-[[rows]]
-id = "R7_row_owed_dropped"
-description = "left_on_both: a row one side alone held leaves rekordbox's base"
-file = "src/cratekit/sync/pair_stopped.py"
-surface = "user"
-tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''*(one for one in rekordbox if row(one[0]) in owed),'''
-new = ''''''
-
-[[rows]]
-id = "R8_neither_kept_account"
-description = "left_on_both: a track neither side held stays in the account's base"
-file = "src/cratekit/sync/pair_stopped.py"
-surface = "user"
-tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''if track(one) in owed or one in kept]'''
-new = '''if track(one) not in both or one in kept]'''
-
-[[rows]]
-id = "R9_neither_kept_row"
-description = "left_on_both: a row neither side held stays in rekordbox's base"
-file = "src/cratekit/sync/pair_stopped.py"
-surface = "user"
-tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''*(one for one in rekordbox if row(one[0]) in owed),'''
-new = '''*(one for one in rekordbox if row(one[0]) not in both),'''
-
-[[rows]]
-id = "R10_added_row_unread"
-description = "left_on_both: a row the later stop added on the account is not in rekordbox's base"
-file = "src/cratekit/sync/pair_stopped.py"
-surface = "user"
-tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''*(one for one in write.rekordbox if row(one[0]) in both),'''
-new = '''*(one for one in write.rekordbox if one in rekordbox and row(one[0]) in both),'''
-
-[[rows]]
-id = "R11_unlanded_in_base"
-description = "_account_left: a track that never landed is in the base"
-file = "src/cratekit/sync/pair_stopped.py"
-surface = "user"
-tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''if one in there)'''
-new = '''if one)'''
-
-[[rows]]
-id = "R12_snapshot_passed"
-description = "stopped_write: a stop the snapshot has passed still gives the base"
-file = "src/cratekit/sync/pair_read.py"
-surface = "user"
-tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''if write.bases and not since_snapshot(held, write.bases[0].at):'''
-new = '''if False:'''
-
-[[rows]]
-id = "R13_links_of_one"
-description = "plan_pair: only the standing write's links name a row taken off since"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''for write in (stopped_write, *stopped_write.bases)'''
-new = '''for write in (stopped_write,)'''
-
-[[rows]]
-id = "R14_since_first"
-description = "plan_pair: a track put back is dated from the first stop alone"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''since = left.agreed.get(key, synced)'''
-new = '''since = synced'''
-
-[[rows]]
-id = "R15_undated"
-description = "plan_pair: a track no snapshot dated is never read as put back"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''was = was or since'''
-new = '''was = was'''
-
-[[rows]]
-id = "R16_beside_read"
+id = "R6_beside_read"
 description = "stopped_writes: a stop read only beside another moves the bases too"
 file = "src/cratekit/sync/pair_stopped.py"
 surface = "user"
@@ -150,3 +60,164 @@ new = '''            every.setdefault(account_id, []).append((began, write))
             if write.beside:
                 continue
 '''
+
+[[rows]]
+id = "R7_later_whole"
+description = "left_on_both: the later stop's account is the base whole, a change still owed read as made"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''*(one for one in now if track(one) in both),'''
+new = '''*now,'''
+
+[[rows]]
+id = "R8_account_owed_dropped"
+description = "left_on_both: a track one side alone held leaves the account's base"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''            *(one for one in account if track(one) in owed),
+'''
+new = ''''''
+
+[[rows]]
+id = "R9_row_owed_dropped"
+description = "left_on_both: a row one side alone held leaves rekordbox's base"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''            *(one for one in rekordbox if row(one[0]) in owed),
+'''
+new = ''''''
+
+[[rows]]
+id = "R10_neither_kept_account"
+description = "left_on_both: a track neither side held stays in the account's base"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''*(one for one in account if track(one) in owed),'''
+new = '''*(one for one in account if track(one) not in both),'''
+
+[[rows]]
+id = "R11_neither_kept_row"
+description = "left_on_both: a row neither side held stays in rekordbox's base"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''*(one for one in rekordbox if row(one[0]) in owed),'''
+new = '''*(one for one in rekordbox if row(one[0]) not in both),'''
+
+[[rows]]
+id = "R12_added_row_unread"
+description = "left_on_both: a row the later stop added on the account is not in rekordbox's base"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''*(one for one in write.rekordbox if row(one[0]) in both),'''
+new = '''*(one for one in write.rekordbox if one in rekordbox and row(one[0]) in both),'''
+
+[[rows]]
+id = "R13_second_alone"
+description = "left_on_both: a third stop moves nothing"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''for write in writes[1:]:'''
+new = '''for write in writes[1:2]:'''
+
+[[rows]]
+id = "R14_unlanded_in_base"
+description = "_account_left: a track that never landed is in the base"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''pair_merge.placed(write.target, write.start) if one in there)'''
+new = '''pair_merge.placed(write.target, write.start) if one)'''
+
+[[rows]]
+id = "R15_snapshot_passed"
+description = "stopped_write: a stop the snapshot has passed still gives the base"
+file = "src/cratekit/sync/pair_read.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''if write.bases and not since_snapshot(held, write.bases[0].at):'''
+new = '''if False:'''
+
+[[rows]]
+id = "R16_links_of_one"
+description = "plan_pair: only the standing write's links name a row taken off since"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''for write in (stopped_write, *stopped_write.bases)'''
+new = '''for write in (stopped_write,)'''
+
+[[rows]]
+id = "R17_since_first"
+description = "plan_pair: a track put back is dated from the first stop alone"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''since = was = left.agreed.get(key, synced)'''
+new = '''since = was = synced'''
+
+[[rows]]
+id = "R18_undated"
+description = "plan_pair: a track no snapshot dated is never read as put back"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''since = was = left.agreed.get(key, synced)'''
+new = '''since = left.agreed.get(key, synced)'''
+
+[[rows]]
+id = "R19_one_stop_dated"
+description = "plan_pair: one stop alone reads its own add, dated by a clock ahead, as put back"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''                if left is not None and len(stopped_write.bases) > 1:
+                    # R-3025. ONE'''
+new = '''                if left is not None:
+                    # R-3025. ONE'''
+
+[[rows]]
+id = "R20_order_of_the_stops"
+description = "plan_pair: the change of order is measured against what the stops left"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''synced=synced, order=in_order'''
+new = '''synced=synced, order=None'''
+
+[[rows]]
+id = "R21_order_of_the_snapshot"
+description = "plan_pair: a first stop read for its moves gives no order, the snapshot's read in its place"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''            if folded:
+                alone'''
+new = '''            if False:
+                alone'''
+
+[[rows]]
+id = "R22_order_of_the_first"
+description = "plan_pair: the order is the first stop's though a later one stands"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''            if folded:
+                alone'''
+new = '''            if True:
+                alone'''
+
+[[rows]]
+id = "R23_gate_silent"
+description = "the gate does not name the earlier stop whose rekordbox write is read"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''stopped_write.bases[0].run_id if left is not None and not folded and not first_sync else ""'''
+new = '''""'''
