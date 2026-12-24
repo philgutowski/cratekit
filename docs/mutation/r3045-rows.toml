@@ -97,7 +97,7 @@ description = "latest_date: no other write's dates are read"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_outbound_added_dates.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''said.extend(kept.values())'''
+old = '''said.extend(kept.values() if record.run_id != this else ())'''
 new = '''pass'''
 
 [[rows]]
@@ -106,8 +106,8 @@ description = "latest_date: this run's own earlier command counts as before the 
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_outbound_added_dates.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''record.run_id != this and isinstance'''
-new = '''isinstance'''
+old = '''kept.values() if record.run_id != this else ()'''
+new = '''kept.values()'''
 
 [[rows]]
 id = "R12_forget_always"
@@ -115,12 +115,9 @@ description = "_write_account: a continue that asks nothing forgets the dates it
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_outbound_added_dates.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''    asked = False
-    stopped: Exception | None = None
+old = '''    if adding:
 '''
-new = '''    _forget_dates(playlist_id, one.account_adds)
-    asked = False
-    stopped: Exception | None = None
+new = '''    if one.account_adds:
 '''
 
 [[rows]]
@@ -129,7 +126,8 @@ description = "_write_account: a later sync's own add leaves the date kept"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_outbound_added_dates.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''        _forget_dates(playlist_id, one.account_adds)
+old = '''    if adding:
+        _forget_dates(playlist_id, one.account_adds)
 '''
 new = ''''''
 
@@ -203,6 +201,53 @@ surface = "user"
 tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_outbound_added_dates.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
 old = '''if at > dates.get(identifier, ""):'''
 new = '''if at:'''
+
+[[rows]]
+id = "R22_forgotten"
+description = "latest_date: a date an earlier add forgot is not read"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_outbound_added_dates.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''said.extend(kept.get(FORGOTTEN) or ())'''
+new = '''pass'''
+
+[[rows]]
+id = "R23_kept_apart"
+description = "_forget_dates: the date forgotten is not kept apart"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_outbound_added_dates.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''if gone else left'''
+new = '''if False else left'''
+
+[[rows]]
+id = "R24_first_forgotten"
+description = "_forget_dates: a second add's forgotten date replaces the first's"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_outbound_added_dates.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''FORGOTTEN: [*(kept.get(FORGOTTEN) or ()), *gone]'''
+new = '''FORGOTTEN: gone'''
+
+[[rows]]
+id = "R25_playlist"
+description = "latest_date: another pair's dates are read"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_outbound_added_dates.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''== self._playlist_id:
+                    said'''
+new = '''is not None:
+                    said'''
+
+[[rows]]
+id = "R26_carried"
+description = "own_dates: a continue drops the dates its run kept"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_outbound_added_dates.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = ''' | {track: before[track] for track in added if isinstance(before.get(track), str)}'''
+new = ''''''
 
 [[rows]]
 id = "R21_counted"

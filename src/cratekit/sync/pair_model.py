@@ -970,6 +970,9 @@ STEP_ASKED_ROWS = "asked_rows"
 #: since, so its date may be an add's of ours.
 STEP_DATES = "dates"
 
+#: R-3045. Beside those, the dates of the tracks a write has asked for since, a list of no plan's.
+FORGOTTEN = "forgotten"
+
 STEP_ORDERING = "ordering"
 
 

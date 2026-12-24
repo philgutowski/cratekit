@@ -16,6 +16,13 @@ raised is told by R-3026's rule instead.
 added once more after that it stays. Over two stops, one taken off in rekordbox alone comes back
 where Tidal's clock runs ahead by more than the seconds between the add and that stop.
 
+**The same gap, by an older list.** The write tells a list from before its add by the latest date
+known there before it. A first date no record held, of an add answered and never read back or of a
+person's add no sync listed, is not known: with the track off both sides and added again, a list
+older than that, served to the order's reading, gives the first date, which is then kept. Taken off
+in rekordbox alone after that, the track comes back where Tidal's clock runs ahead. The older list
+was injected; no provider was driven serving one after a newer.
+
 **Closes when:** a write reads the playlist back after an add it could not otherwise date, which costs
 a request on a connection that has just failed. Ledger only: the card for R-3045 ruled that no
 request is added for this.

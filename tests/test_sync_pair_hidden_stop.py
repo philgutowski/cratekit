@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from cratekit.modules.outbound import tidal_account
-from cratekit.sync import held_plan, pair_read, pair_stopped
+from cratekit.sync import held_plan, pair_read, pair_stopped, pair_write
 from cratekit.sync.pair_model import STEP_DATES
 from tests._sync_builders import exited, failed
 from tests.test_outbound_failed_add_read_back import lost
@@ -713,6 +713,26 @@ def test_a_continue_of_the_stop_forgets_no_date_it_asks_nothing_more_of(pair, ah
     assert _synced(pair) == "1234"
 
 
+@AHEAD
+@pytest.mark.parametrize("back", (False, True), ids=("in-rekordbox-alone", "put-back"))
+def test_a_continue_that_stops_before_its_reading_keeps_the_date_its_stop_read(pair, ahead, back):
+    """In a new process, which remembers no reading: it asks for no add, begins its order and is lost again."""
+    tidal = Dating(pair, timedelta(seconds=ahead))
+    _read_back_by_the_add(pair)
+    run_id = _read_back_run()
+    kept = _kept_dates()
+    pair.another_process()
+    with pair.monkeypatch.context() as dropped:
+        dropped.setattr(tidal_account.TidalAccount, "order_tracks", _drops)
+        failed(pair.again("continued", run_id))
+    assert _kept_dates() == kept and kept["t3"]
+    if back:
+        _put_back(pair, "3", tidal.now())
+    else:
+        pair.takes_off("rekordbox", "3")
+    assert _synced(pair) == ("1234" if back else "124")
+
+
 def test_a_continue_that_reads_the_list_again_keeps_the_date_it_reads(pair):
     """The stop came before any move, so the continue asks for no add and begins the order itself."""
     tidal = Dating(pair, timedelta(seconds=60))
@@ -831,6 +851,88 @@ def test_a_list_from_before_the_add_says_no_date_of_it(pair, known):
         # The snapshot's own date of it still says it was put back: R-3046.
         pair.takes_off("rekordbox", "3")
         assert "3" not in _synced(pair)
+
+
+@pytest.mark.parametrize("retry", ("none", "sync", "continue"))
+def test_a_list_from_before_an_add_that_failed_and_was_tried_again_says_no_date_of_it(pair, retry):
+    """The failed add forgot the date a stop kept of 3, which an older list still serves the one after it."""
+    tidal = Dating(pair, timedelta(seconds=60))
+    pair.puts("1", "3", "2", add=("3",))
+    pair.stopped_by(lands=True, move=1)
+    old = pair.world.dates["t3"]
+    assert _kept_dates()["t3"] == old.isoformat()
+    pair.takes_off("rekordbox", "3")
+    pair.takes_off("account", "3")
+    pair.right()
+    pair.puts("1", "3", "2", add=("3",))
+    if retry != "none":
+        run_id = pair.stopped_by(lands=False, add=1)
+        assert "t3" not in pair.provider.members
+        pair.right()
+    tidal.served["t3"] = old
+    pair.provider.fails(lost, lands=True, move=1)
+    failed(pair.again("continued", run_id) if retry == "continue" else gated())
+    tidal.served.clear()
+    assert all("t3" not in one for one in _every_kept_dates())
+    pair.takes_off("rekordbox", "3")
+    assert _synced(pair) == "12"
+
+
+def test_a_continue_that_asks_again_is_held_to_the_date_its_own_stop_read(pair):
+    """3 was taken off Tidal since, so the continue adds it once more, and an older list serves the first add's date."""
+    tidal = Dating(pair, timedelta(seconds=60))
+    _read_back_by_the_add(pair)
+    run_id = _read_back_run()
+    old = pair.world.dates["t3"]
+    pair.right()
+    pair.another_process()
+    pair.takes_off("account", "3")
+    tidal.served["t3"] = old
+    with pair.monkeypatch.context() as dropped:
+        dropped.setattr(tidal_account.TidalAccount, "order_tracks", _drops)
+        pair.provider.unsaid = {"t3"}
+        failed(pair.again("continued", run_id))
+    tidal.served.clear()
+    assert "t3" in pair.provider.members and all("t3" not in one for one in _every_kept_dates())
+
+
+def test_a_date_kept_of_another_playlist_says_nothing_of_this_one(pair):
+    """Its later date is of a list this write never read, so the add's own is kept."""
+    tidal = Dating(pair, timedelta())
+    pair.puts("1", "3", "2", add=("3",))
+    earlier = held_plan.Steps("run-of-another", "digest", {
+        "another": {STEP_DATES: {"t3": (tidal.now() + timedelta(days=1)).isoformat()}},
+    })
+    held_plan.carry(earlier, "another")
+    pair.stopped_by(lands=True, move=1)
+    assert {"t1", "t2", "t3"} in [set(one) for one in _every_kept_dates()]
+
+
+def test_each_date_a_write_forgets_is_kept_apart_of_no_track(pair):
+    held_plan.carry(held_plan.Steps("a-run", "digest", {"mine": {STEP_DATES: {"t1": "1", "t2": "", "t3": "3", "t4": "4"}}}), "mine")
+    for asked in (("t3",), ("t2",), ("t4", "t9")):
+        pair_write._forget_dates("mine", asked)
+    assert _kept_dates() == {"t1": "1", "forgotten": ["3", "4"]}
+
+
+def test_a_date_that_cannot_be_forgotten_stops_the_write_with_nothing_sent(pair):
+    """A removal goes no more than the add does."""
+    Dating(pair, timedelta())
+    pair.puts("1", "3", "2", add=("3",))
+    pair.stopped_by(lands=True, move=1)
+    pair.takes_off("rekordbox", "3")
+    pair.takes_off("account", "3")
+    pair.right()
+    pair.puts("3", "2", add=("3",))
+    pair.takes_off("rekordbox", "1")
+    with pair.monkeypatch.context() as full:
+        full.setattr(held_plan, "carry", _no_room)
+        failed(gated())
+    assert pair.provider.members == ["t1", "t2"]
+
+
+def _no_room(*_args, **_kwargs):
+    raise OSError("no room")
 
 
 def _every_kept_dates() -> list[dict]:

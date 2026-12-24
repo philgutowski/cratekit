@@ -94,8 +94,9 @@ A track put back since such a write is told from one never touched only by the
 provider's date, and that date is held to the one the write read, never to this machine's
 clock (R-3037): a person's add seconds before the write reads as later than it where the
 provider's clock is ahead. The write keeps each date it read. Its own adds were not in that list,
-so theirs is taken from the list it reads back after them (R-3045), where it makes one, and never
-from one that may be older than the add: a date no later than any known there before it is not kept.
+so theirs is taken from the list it reads back after them (R-3045), where it makes one. That list
+may be older than the add, so a date no later than any still known there before it is not kept, one
+forgotten since included; a date no record ever held cannot be told that way.
 A later date is a person's only where no write of ours made it: a sync that then adds such a
 track itself, and records no snapshot, forgets the date kept for it before it asks. The first
 build did not, and a track a person had taken off came back.

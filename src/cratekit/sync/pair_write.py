@@ -15,6 +15,7 @@ from cratekit.sync import pair_merge, pair_model, pair_stopped
 from cratekit.sync.pair_model import (
     _ORIGIN,
     FOLDER_ADOPT,
+    FORGOTTEN,
     INTAKE_HANDLER,
     NEW,
     ORDER_REFUSALS,
@@ -838,15 +839,18 @@ def _forget_dates(playlist_id: str, tracks: Sequence[str]) -> None:
     """Forget what the account dated each of these as an earlier write stopped, this one about to ask for them (R-3037).
 
     BEFORE THE REQUEST, which may land and say nothing: its date is later than the one kept,
-    and a later plan would read this write's own add as a person's.
+    and a later plan would read this write's own add as a person's. THE DATE ITSELF IS KEPT
+    APART (``FORGOTTEN``), of no track, since an older list may still serve it for a later add (R-3045).
     """
     asked = set(tracks)
+
+    def without(kept: Mapping[str, Any]) -> Mapping[str, Any]:
+        gone = [kept[track] for track in sorted(asked.intersection(kept)) if kept[track]]
+        left = {track: said for track, said in kept.items() if track not in asked}
+        return {**left, FORGOTTEN: [*(kept.get(FORGOTTEN) or ()), *gone]} if gone else left
+
     if asked:
-        _rewrite_asked(
-            playlist_id,
-            lambda kept: {track: said for track, said in kept.items() if track not in asked},
-            step=STEP_DATES,
-        )
+        _rewrite_asked(playlist_id, without, step=STEP_DATES)
 
 
 def _say_taken_off(playlist_id: str, tracks: Iterable[str]) -> None:
@@ -922,9 +926,10 @@ class Earlier:
         return pair_stopped.doubted_since(records, **which)
 
     def latest_date(self, steps: PairSteps) -> datetime | None:
-        """The latest date the account is known to have given a track there, by the snapshot and each write but that of ``steps`` (R-3045).
+        """The latest date the account is known to have given a track there, by the snapshot and each write's record (R-3045).
 
-        READ NOW AND NOT KEPT, before this write forgets any and before it says what it asked.
+        OF THE WRITE OF ``steps`` ONLY WHAT IT HAS FORGOTTEN, the rest being its own adds' since it
+        asked. So it is read once this one has said what it will ask, and not kept.
         """
         from cratekit.modules.outbound import pairs
         from cratekit.sync import held_plan
@@ -937,10 +942,11 @@ class Earlier:
         for record in held_plan.carried()[0]:
             for key, steps in record.done.items():
                 kept = steps.get(STEP_DATES) if isinstance(steps, Mapping) else None
-                if record.run_id != this and isinstance(kept, Mapping) and pair_stopped.account_of(
+                if isinstance(kept, Mapping) and pair_stopped.account_of(
                     key, steps, new=NEW, made=STEP_MADE
                 ) == self._playlist_id:
-                    said.extend(kept.values())
+                    said.extend(kept.get(FORGOTTEN) or ())
+                    said.extend(kept.values() if record.run_id != this else ())
         return _latest(said)
 
 
@@ -1041,16 +1047,19 @@ def _write_account(
     def own_dates() -> dict[str, str]:
         """When the account dated each of this write's own adds, read back since with no request made for it (R-3045).
 
-        ONE NO LATER THAN EVERY DATE GIVEN THERE BEFORE THE ADD is an older list's, served
+        ONE NO LATER THAN EVERY DATE KNOWN THERE BEFORE THE ADD is an older list's, served
         again, and the add's own would then read as a person's. Neither is this machine's clock.
+        WHAT THIS RUN KEPT OF THEM STANDS, read nearer the add, since one it asks for again is forgotten.
         """
         said = remote.added_dates(playlist_id) if added else {}
+        kept = steps.carried(STEP_DATES)
+        before = kept if isinstance(kept, Mapping) else {}
         return {
             track: said[track]
             for track in added
             if (at := placeholders.parse_hearted(said.get(track))) is not None
             and (dated_before is None or at > dated_before)
-        }
+        } | {track: before[track] for track in added if isinstance(before.get(track), str)}
 
     def begin_order(left: Sequence[str] | None, *, add_failed: bool = False) -> None:
         """Record what this order is doing, in the run's steps and past the run."""
@@ -1102,6 +1111,9 @@ def _write_account(
             steps.mark_asked(kept, step=STEP_ASKED_ROWS)
 
     earlier = earlier or Earlier()
+    adding = bool(one.account_adds) and not (held is not None and held.issuperset(one.account_adds))
+    if adding:
+        _forget_dates(playlist_id, one.account_adds)
     dated_before = _latest(
         [*one.account_dates.values(), earlier.latest_date(steps)] if one.account_adds else ()
     )
@@ -1131,12 +1143,11 @@ def _write_account(
             raise
         _say_taken_off(playlist_id, set(removed).intersection(one.own_adds_off))
         done.account_removed = len(removed)
-    if held is not None and held.issuperset(one.account_adds):
+    if not adding:
         added = one.account_adds
         done.account_added = len(set(added))
-    elif one.account_adds:
+    else:
         asked = True
-        _forget_dates(playlist_id, one.account_adds)
         came: list[adds.Added] = []
         try:
             adds.add(remote, playlist_id, one.account_adds, came.append)
