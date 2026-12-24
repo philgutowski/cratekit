@@ -185,6 +185,21 @@ def test_an_order_made_in_rekordbox_after_a_sync_past_both_stops_leads(pair, ord
     _settled_as(pair, *order)
 
 
+def test_an_order_made_in_rekordbox_after_a_sync_past_the_first_stops_own_order_leads(pair):
+    """The later sync took both sides back from the first stop's order, so that order is no longer what a change is from."""
+    pair.provider.members.append("t5")
+    pair.puts("2", "3", "1", add=("3",))
+    pair.stopped_by(lands=True, add=1)
+    _before_a_move(pair)
+    pair.right()
+    pair.puts("1", "3", "4", "2", "5")
+    exited(gated(rekordbox="skip"))
+    assert pair.provider.members == ["t1", "t3", "t4", "t2", "t5"]
+    pair.puts("2", "4", "3", "1", "5")
+    exited(sync())
+    _settled_as(pair, "2", "4", "3", "1", "5")
+
+
 def test_a_track_moved_in_rekordbox_after_a_sync_past_a_pending_stop_and_a_later_one_leads(pair):
     """The first is read for its moves, so its own order is the one a change is measured against."""
     pair.provider.members.append("t5")
