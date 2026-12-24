@@ -224,20 +224,43 @@ def test_a_removal_that_landed_and_raised_is_known_and_its_old_list_never_writte
     _settled_as(pair, *wanted)
 
 
-def test_a_short_listing_lets_go_of_nothing(pair, monkeypatch):
-    _synced_beside(pair, "an-add", lands=False)
-    held = pair.pair()
-    asked: list = []
-    reader = type("Reader", (), {"ask": lambda self, *said: asked.append(said)})()
-    from cratekit.sync import pair_plan
+def test_one_taken_off_beside_an_add_that_then_failed_is_known_to_be_off(pair):
+    _synced_beside(pair, "an-add")
+    _right(pair)
+    pair.puts("1", "2", "4", "6", add=("6",))
+    pair.provider.fails(lost, lands=False, add=1)
+    failed(sync())
+    assert pair.provider.members == ["t1", "t2", "t4"]
+    assert _kept(pair)["t3"][pair_stopped.OFF], "a list from before it came off would be written from"
 
-    pair_plan._let_go_asked(reader, pair.account_id, held, frozenset())
-    assert asked == [], "under six hours"
+
+def test_a_row_put_back_and_taken_out_by_a_sync_itself_is_no_persons_removal(pair):
+    """Served the list from before all three adds, a sync read 3 as taken off on Tidal. Nobody took it off."""
+    _synced_beside(pair, "an-add")
+    _right(pair)
+    pair.puts("1", "3", "6", "2", "4", add=("3", "6"))
+    pair.stopped_by(lands=True, add=1)
+    pair.puts("5", "1", "3", "6", "2", "4", add=("5",))
+    _serves_the_plan(pair, "t1", "t2", "t4")
+    pair.stopped_by(lands=True, add=1)
+    assert "3" not in pair.held and "t3" in pair.provider.members and _kept(pair) == {}
+    _right(pair)
+    exited(sync())
+    exited(sync())
+    assert "3" in pair.held and "t3" in pair.provider.members
+
+
+def test_a_list_with_a_track_left_out_lets_go_of_nothing(pair):
+    """The one it leaves out may be 3."""
+    _synced_beside(pair, "an-add")
     _in(pair, 6.1)
-    pair_plan._let_go_asked(reader, pair.account_id, held, frozenset({"t3"}))
-    assert asked == [], "listed, so its date says"
-    pair_plan._let_go_asked(reader, pair.account_id, held, frozenset({"t1"}))
-    assert asked == [(pair.account_id, {})]
+    _serves_the_plan(pair, "t1", "t2", "t4")
+    pair.monkeypatch.setattr(LivePlaylist, "num_tracks", property(lambda one: 4))
+    done = exited(sync())
+    assert "withheld" in json.dumps(done) and list(_kept(pair)) == ["t3"]
+    _right(pair)
+    exited(sync())
+    _settled_as(pair, "1", "2", "4")
 
 
 # ── what the pair keeps ──────────────────────────────────────────────────────
