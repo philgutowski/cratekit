@@ -226,9 +226,13 @@ def test_a_swap_is_placed_beside_a_row_taken_off(four):
     assert four.held == ["2", "3", "1"]
 
 
-def test_a_swap_whose_isrc_another_row_carries_places_nothing(four):
+@pytest.mark.parametrize("skipped", ((), ("rekordbox",), ("account",)))
+def test_a_swap_whose_isrc_another_row_carries_places_nothing(four, skipped):
+    """The link a sync that skipped a side recorded makes it no surer."""
     _same_isrc(four.world, isrc("1"), "3")
     _swapped(four, "1", "1r", at=3)
+    for side in skipped:
+        _skipping(side)
     exited(sync())
     assert four.held == ["1", "2", "3", "4"]
 
