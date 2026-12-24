@@ -141,3 +141,9 @@ The trap is that the account leads by default when neither side changed. A perso
 rekordbox is never sent while it does not read, so the sides stand apart on it at the snapshot, and
 taking the account's place then undoes that move at the very next sync. A disagreement at the
 snapshot is a place still owed to the account, and only a move on the account since outranks it.
+
+A first sync has no snapshot, so nothing is owed and every such row goes where the account lists it
+(R-3051). There, and for a release the service swapped in, no past sync names the row: only an ISRC
+does, and that names a recording, not a track. So it places a row only where one listed track and
+one row carry it. A release that comes back after the service withdrew one is held to where the
+record keeps a withdrawn track, last: listed last, it has not moved, and rekordbox's place stands.
