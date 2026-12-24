@@ -56,6 +56,11 @@ Way = tuple[tuple[str, ...], tuple[str, ...]]
 WAYS_KEPT = 40
 
 
+def _latest(said: Sequence[Any]) -> tuple[Any, ...]:
+    """The last :data:`WAYS_KEPT` of ``said``, one said twice kept where it is said last (R-3041)."""
+    return tuple(dict.fromkeys(reversed(said)))[:WAYS_KEPT][::-1]
+
+
 def _ways(value: Any) -> bool:
     """Whether ``value`` is a list of pairs of orders (R-3041)."""
     return isinstance(value, list) and all(
@@ -199,6 +204,17 @@ class Pair:
     #: serve again any order between the two, which are one where nothing moved it. Kept
     #: beside ``order_left`` whatever that says. Cleared once the snapshot moves.
     order_ways: tuple[Way, ...] = ()
+    #: R-3041. The readings ``seen`` and ``stop_seen`` held before the ones they hold, the
+    #: latest last, :data:`WAYS_KEPT` at most. Apart from ``order_ways``, since the last of
+    #: a person's order may come after one served late. Cleared once the snapshot moves.
+    read_past: tuple[tuple[str, ...], ...] = ()
+
+    @property
+    def readings(self) -> tuple[tuple[str, ...], ...]:
+        """Each order ``seen`` and ``stop_seen`` hold (R-3041)."""
+        stop = self.stop_seen
+        held = (self.seen, *(() if stop is None else (stop.order, stop.after)))
+        return tuple(order for order in held if order)
 
     @property
     def first(self) -> bool:
@@ -238,6 +254,8 @@ class Pair:
             record["order_left"] = self.order_left.to_json()
         if self.order_ways:
             record["order_ways"] = [[list(one) for one in way] for way in self.order_ways]
+        if self.read_past:
+            record["read_past"] = [list(one) for one in self.read_past]
         return record
 
 
@@ -464,7 +482,8 @@ class PairStore:
         ):
             raise refused("says the order a write left as something that is not one")
         ways = value.get("order_ways", [])
-        if not _ways(ways):
+        past = value.get("read_past", [])
+        if not (_ways(ways) and isinstance(past, list) and all(_ids(one) for one in past)):
             raise refused("says the orders the account stood in as something that is not a list of them")
         return Pair(
             account_id=account_id,
@@ -491,6 +510,7 @@ class PairStore:
                 ordered["at"], ordered.get("finishing", ""), ordered.get("finished", False),
             ),
             order_ways=tuple((tuple(start), tuple(end)) for start, end in ways),
+            read_past=tuple(tuple(one) for one in past),
         )
 
     def _stop_reading(self, account_id: str, value: Any) -> StopReading:
@@ -646,6 +666,7 @@ class PairStore:
                 left_at="" if moved else held.left_at,
                 order_left=None if moved else held.order_left,
                 order_ways=() if moved else held.order_ways,
+                read_past=() if moved else held.read_past,
             )
             pairs[str(account_id)] = pair
             self._write(pairs)
@@ -659,6 +680,10 @@ class PairStore:
             if held is None:
                 return None
             pair = replace(held, **changes)
+            # R-3041. A READING ANOTHER TAKES THE PLACE OF was still one the provider served.
+            gone = [one for one in held.readings if one not in pair.readings]
+            if gone:
+                pair = replace(pair, read_past=_latest((*held.read_past, *gone)))
             pairs[str(account_id)] = pair
             self._write(pairs)
             return pair
@@ -684,8 +709,7 @@ class PairStore:
         With it the ``ways`` the account's order is known to have gone, one said twice kept
         where it is said last (R-3041).
         """
-        latest = tuple(dict.fromkeys(reversed(ways)))[:WAYS_KEPT]
-        return self._replace(account_id, order_left=order, order_ways=latest[::-1])
+        return self._replace(account_id, order_left=order, order_ways=_latest(ways))
 
     def date(self, account_id: str, dates: Mapping[str, str]) -> Pair | None:
         """Keep the account's added dates beside the snapshot held, which stays as it was (R-3035).

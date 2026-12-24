@@ -232,20 +232,25 @@ def _order_ways(one: PairPlan, held: Any, left: Any, account_after: Sequence[str
     """Each way the account's order is known to have gone, once a write of ``one`` left it as ``left`` (R-3041).
 
     KEPT WHATEVER EACH WRITE FOUND, a stop between two of them too, or an order from before
-    it, which the provider may serve again, would read as a person's. What was read before
-    a stopped order was finished is one too. Never one from a list served short, which the
-    account never stood in.
+    it, which the provider may serve again, would read as a person's. Never one from a list
+    served short, which the account never stood in.
+
+    WHAT EARLIER SYNCS READ AND HELD IS KNOWN TOO, once this one says where the account
+    stands: as this write left it, or as a stopped order was found finished. Where a plan
+    took an order two readings agree on, only what was read before those: the last reading may be
+    a person's order, and this list one served late. Never the order it stands in now.
     """
     ways = list(held.order_ways)
     if not ways and held.order_left is not None:
         ways.append((held.order_left.account, held.order_left.account))
-    if left is not None and left.finished and not _was_finished(held, left.finishing):
-        seen = held.stop_seen
-        read = (held.seen, *(() if seen is None else (seen.order, seen.after)))
-        ways += [(order, order) for order in read if order]
+    began = tuple(one.account_listed)
+    now = began if account_after is None else tuple(account_after)
+    ended_now = left is not None and left.finished and not _was_finished(held, left.finishing)
+    read = held.read_past if one.stop_finished else ()
+    if account_after is not None or ended_now:
+        read = (*held.read_past, *held.readings)
+    ways += [(order, order) for order in read if not pair_stopped.shows(now, order)]
     if not one.withheld:
-        began = tuple(one.account_listed)
-        now = began if account_after is None else tuple(account_after)
         there = set(now)
         ways.append((pair_merge.appended(began, [x for x in began if x not in there], now), now))
     return ways
