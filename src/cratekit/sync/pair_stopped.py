@@ -766,6 +766,36 @@ def _with_owed(write: StoppedWrite, finishing: Iterable[StoppedWrite]) -> Stoppe
     return replace(write, owed=Owed(last.run_id, last.start, last.target, last.leader, last.rekordbox))
 
 
+def went_since(
+    write: StoppedWrite, moment: datetime | None
+) -> tuple[tuple[tuple[str, ...], tuple[str, ...], int], ...]:
+    """The way the moves of each stop beside ``write`` went, those later than ``moment`` alone, in turn (R-3060).
+
+    Each is where they began, where they were going, and how many may have been sent.
+    """
+    since = sorted(write.stops, key=lambda one: one.at)
+    return tuple((one.start, one.target, one.sent) for one in since if moment is None or one.at > moment)
+
+
+def began_before(
+    ways: Sequence[tuple[Sequence[str], Sequence[str], int]], now: Sequence[str], tracks: Collection[str]
+) -> tuple[str, ...]:
+    """The order the moves of ``ways`` began from, where they alone account for ``now``, or empty (R-3060).
+
+    ``now`` is some of the account's tracks as listed, and ``tracks`` the ones of it judged.
+    NOT PAST THE MOVES THAT MAY HAVE BEEN SENT, nor where one judged was not there as they
+    began: what stands so is a person's.
+    """
+    began: tuple[str, ...] = ()
+    shown = tuple(now)
+    for start, target, sent in reversed(ways):
+        if not set(tracks) <= set(start) or min(positions(start, target, shown), default=sent + 1) > sent:
+            break
+        began = tuple(start)
+        shown = tuple(one for one in began if one in set(now))
+    return began
+
+
 def front_moves(before: Sequence[str], order: Iterable[str]) -> list[str]:
     """The tracks the account adapter moves to the front, in the order it moves them (U220).
 
@@ -867,6 +897,7 @@ def reordered(kept: Sequence[str], now: Sequence[str]) -> bool:
 
 __all__ = [
     "Asked", "LeftOnBoth", "Owed", "StoppedWrite", "account_of", "asked_lately", "asked_row", "asked_rows",
-    "doubted_since", "finished", "front_moves", "known_off", "left_on_both", "left_out", "moving_step", "row_of",
-    "shows", "ordering_step", "passed", "passed_by", "positions", "reached", "reordered", "stopped_writes", "with_dates"
+    "began_before", "doubted_since", "finished", "front_moves", "known_off", "left_on_both", "left_out", "moving_step",
+    "row_of", "shows", "ordering_step", "passed", "passed_by", "positions", "reached", "reordered", "stopped_writes",
+    "went_since", "with_dates"
 ]

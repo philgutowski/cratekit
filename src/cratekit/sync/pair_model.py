@@ -619,6 +619,9 @@ class PairPlan:
     #: R-3041. Whether that is because a sync since finished that write's moves and read
     #: them back, so its order is over though it stands until the snapshot passes it.
     stop_finished: bool = False
+    #: R-3060. The way the moves of each stop since the order last kept on this pair went, in
+    #: turn: where they began, where they were going, and how many may have been sent.
+    stop_ways: tuple[tuple[tuple[str, ...], tuple[str, ...], int], ...] = ()
     #: R-1446. Whether only unread tracks moved since the stop, so the order
     #: was finished with each moved one kept where the person put it.
     stop_unread_moved: bool = False
