@@ -101,3 +101,14 @@ So such a sync keeps the order it left on each side, and the side that led it, b
 Two traps. The leader is part of it: the sides stand apart after a skip, and with neither changed
 since, nothing else says which order is still owed. And every later write on that pair says it again
 as soon as rekordbox is written, or an order that write put there reads as a person's at the next.
+
+## A stop leaves an order as a skipped side does (R-3044, 2026-12-24)
+
+A sync that stops moves no snapshot either, so what it wrote in rekordbox, or found on the account
+and took, reads as a person's at the next. Its own order record helps only where an order was owed,
+so the order is kept as soon as rekordbox is written, before the queue and the first account call.
+
+Two traps. The account's side of a stopped order is the order OWED, never the one it began from: a
+person who puts the account in that order by hand has changed nothing, and an order made in rekordbox
+since still leads. And a record now stands beside every stopped pair, so the check for a pair with nothing
+to write must set aside one that says no more than the snapshot, or it asks a gate over nothing.
