@@ -119,10 +119,9 @@ def _waiting(pair, done: dict, *rows: str) -> None:
     assert "under six hours ago" in said and "from before that add" in said and "crate sync pair" in said
     messages = {one["code"]: one["message"] for one in done["warnings"]}
     assert pair_model.PENDING not in messages, "no order is waiting to be served"
-    if pair_model.WRITTEN in messages:
-        assert "0 pair(s) synced" in messages[pair_model.WRITTEN] and "1 pending" in messages[pair_model.WRITTEN]
-    else:
-        assert messages[pair_model.NOTHING].startswith("1 pair(s) are pending") and done["outcome"] == "no_op"
+    assert messages[pair_model.NOTHING].startswith(
+        ("1 pair(s) are pending", "0 pair(s) synced on rekordbox and the account and 1 pending")
+    )
     assert pair.base() == ("t1", "t2"), "a list from before that add was recorded as synced"
     kept = {track for one in held_plan.carried()[0] for steps in one.done.values() for track in steps.get(STEP_ASKED_ROWS, ())}
     assert {f"t{row}" for row in rows} <= kept, "what the stopped write asked for is forgotten"
@@ -140,16 +139,23 @@ def _asked_for_3_in(pair, order, *, lands: bool = True, rekordbox: str = "apply"
 @OLDS
 @ORDERS
 @REKORDBOX
+@pytest.mark.parametrize("approved", (False, True), ids=("no-gate", "approved"))
 def test_a_sync_served_the_list_from_before_that_add_records_nothing_and_the_next_takes_it_off(
-    pair, rekordbox, order, olds
+    pair, rekordbox, order, olds, approved
 ):
     """The card: that sync said the pair synced, and the next put 3 back in rekordbox."""
+    if approved:
+        # DATES THE SNAPSHOT DOES NOT HOLD take the first of these syncs through both gates.
+        pair.world.dates.update(dict.fromkeys(("t1", "t2"), datetime.now(UTC) - timedelta(minutes=5)))
     _asked_for_3_in(pair, order, rekordbox=rekordbox)
     _dated(pair, "3")
     pair.takes_off("rekordbox", "3")
-    for _ in range(olds):
+    for old in range(olds):
         pair.serves("t1", "t2")
-        _waiting(pair, exited(sync()), "3")
+        done = exited(sync())
+        _waiting(pair, done, "3")
+        both_gates = any("0 pair(s) synced on rekordbox" in one["message"] for one in done["warnings"])
+        assert both_gates is (approved and not old)
         assert pair.held == ["1", "2"] and pair.provider.members == ["t1", "t2", "t3"]
     pair.right()
     done = exited(sync())

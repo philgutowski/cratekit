@@ -1150,7 +1150,7 @@ def sync_pair(ctx) -> Envelope:
         # U226. Each reading the account's writes were judged by, so a sitting
         # sees how far the provider lagged.
         "read_backs": [record for d in done for record in d.read_backs],
-        # U231, R-2941. The pairs whose order, or an added track, is not yet shown.
+        # U231, R-2941, R-3035. The pairs whose order, or an added track, is not yet shown.
         "pending": [d.account_id for d in done if d.pending],
     }
     answered = {"rekordbox": on_rekordbox, "the account": on_account}
