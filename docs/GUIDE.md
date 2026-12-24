@@ -3459,9 +3459,13 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   earlier stopped one, stopped among its moves or with rekordbox written where this one
   skipped it: a row put among the others between the two keeps its place, unless you moved
   it past one of them on Tidal since, and a track the first brought into rekordbox, taken off since, stays
-  off (R-3020). A track whose own add is the one that failed, taken off in
-  rekordbox before the next sync, can come back; take it off again once the pair has
-  synced. Continuing that run,
+  off (R-3020). A track whose own add is the one not known to have landed, taken off in
+  rekordbox before the next sync, stays off: that sync takes it off Tidal where the add
+  did land (R-3026). It goes only where Tidal dates it no later than that write. With a
+  later date, or none, you may have added it there since, so it is kept on both sides, and
+  taking it off once more after that sync holds. It is kept too where the pair had never
+  synced whole, since a first sync only adds. Taken off on Tidal instead, it comes
+  back, since nothing tells that from an add that did not land. Continuing that run,
   or one the call ceiling stopped among its order's moves, holds the list Tidal
   serves to what the stopped write left there, or a later sync if one finished the
   pair, for six hours after it (R-2995): one from before that write is asked about once more, and the

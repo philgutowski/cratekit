@@ -506,6 +506,14 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     # U231, R-1416. Read once, before the merge, so the merge and the account
     # write agree; a first sync whose order is not kept is led by rekordbox.
     order_kept = _keeps_order(cfg, rekordbox, home)
+    taken_off = _own_adds_taken_off(
+        reader.asked_rows(target.account_id, held),
+        rows=frozenset(rows),
+        holding=frozenset(rekordbox_keys),
+        listed=account_now,
+        dates=dates,
+        alias=alias,
+    )
     merged = pair_merge.merge(
         base,
         pair_merge.Side(
@@ -519,6 +527,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         ),
         stopped=stopped,
         order_kept=order_kept,
+        taken_off=taken_off,
     )
 
     # ── what rekordbox is asked: adds need a live row, never a row without a file
@@ -709,6 +718,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         order_unkept=order_unkept,
         relinked=relinked,
         withdrawn=withdrawn,
+        own_adds_off=tuple(one for one in account_removes if alias(one) in taken_off),
     )
 
 
@@ -824,6 +834,39 @@ def _service_edits(
             withdrawn.append(replace(names[key], remote_id=one, reason=reason))
     return relinks, tuple(relinked), tuple(withdrawn)
 
+
+
+def _own_adds_taken_off(
+    asked: Sequence[pair_stopped.Asked],
+    *,
+    rows: frozenset[str],
+    holding: frozenset[str],
+    listed: Sequence[str],
+    dates: Mapping[str, str],
+    alias: Callable[[str], str],
+) -> frozenset[str]:
+    """The keys of the tracks a write put on the account itself that a person took off in rekordbox since (R-3026).
+
+    One it ``asked`` for and never knew to have landed, whose row this playlist holds no
+    more, under that key or another. ONLY WHERE THE ACCOUNT DATES EVERY RELEASE OF IT NO
+    LATER THAN THAT WRITE: with no date, or a later one, a person may have added it
+    since, so it stays.
+    """
+    from cratekit.favorites import placeholders
+
+    gone: set[str] = set()
+    for one in asked:
+        key = alias(one.track)
+        if one.row in rows or key in holding:
+            continue
+        moments = [
+            placeholders.parse_hearted(dates.get(remote_id))
+            for remote_id in listed
+            if alias(remote_id) == key
+        ]
+        if moments and all(moment is not None and moment <= one.at for moment in moments):
+            gone.add(key)
+    return frozenset(gone)
 
 
 def _kept_after(held: Any, write: pair_stopped.StoppedWrite) -> Any:

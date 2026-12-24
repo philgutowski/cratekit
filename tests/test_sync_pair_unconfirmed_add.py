@@ -320,7 +320,9 @@ def test_a_later_stopped_order_is_what_the_pair_left_and_an_old_one_is_not(monke
             account=("a", "b"), kept_off=(), synced=(now - timedelta(days=2)).isoformat(),
             left=("b", "c"), left_at=(now - timedelta(hours=pending)).isoformat(),
         )
-        reader = SimpleNamespace(stopped_write=lambda account_id, pair: write)
+        reader = SimpleNamespace(
+            stopped_write=lambda account_id, pair: write, asked_rows=lambda account_id, pair: ()
+        )
         return pair_held.left_by(reader, SimpleNamespace(account_id="acct"), held)
 
     assert left(2, None).account == left(2, 3).account == left(2, 2).account == ("b", "c")

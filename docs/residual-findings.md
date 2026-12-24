@@ -2810,6 +2810,8 @@ from there now and on the account under a date no later than that write, is read
 write's own and so as taken off. One with no date, or a later one, stays kept, since a person
 may have added it. An issue: a removal a person made is undone and the pair said synced.
 
+**Closed 2026-12-24, #1842.** A write keeps each track it asked for and never knew to have landed with its row and when, an order owed or not, and the next plan reads one whose row is gone, dated on Tidal no later than that, as taken off (`pair_plan._own_adds_taken_off`, `docs/restart/r3026.md`). `tests/test_sync_pair_own_add_taken_off.py` drives it. A sync served the old list between is filed apart.
+
 ---
 
 ## R-3027. A row put among a pair's tracks between two stopped syncs still goes last where a person's reorder on Tidal was settled between them
