@@ -497,6 +497,42 @@ def _stopped(
 
 
 
+def _awaited(waiting: Sequence[tuple[str, int]]) -> dict[str, str]:
+    """The warning naming each pair left pending for its own add to show, by its tracks (R-3035)."""
+    return {
+        "code": UNCONFIRMED,
+        "message": (
+            f"whether {sum(count for _name, count in waiting)} track(s) taken off in rekordbox are still on "
+            f"the account is not known for {len(waiting)} pair(s): this pair's own add asked "
+            f"for each under six hours ago and may have landed, and the playlist the provider "
+            f"served lists none of them and may be from before that add, so each pair is "
+            f"pending and nothing is recorded as synced for it; wait a few minutes, then run "
+            f"crate sync pair again, which takes off one that landed once it is listed, and "
+            f"records the pair as synced without it once those six hours have passed: "
+            + "; ".join(name for name, _count in waiting)
+        ),
+    }
+
+
+def _nothing_to_write(planned: Plan) -> str:
+    """Why a plan of every pair asked no gate, never calling one that waits the same list (R-3035)."""
+    waiting = [one.name or one.target.account_id for one in planned.pairs if one.own_adds_awaited]
+    same = len(planned.pairs) - len(waiting)
+    said = (
+        f"every {'other ' if planned.left_out or waiting else ''}pair is already the same "
+        f"list on both sides ({same} pair(s) read)"
+        if same
+        else ""
+    )
+    if waiting:
+        said += (
+            f"{' and ' if said else ''}{len(waiting)} pair(s) are pending, whether a track "
+            f"taken off in rekordbox is still on the account not being known: "
+            + "; ".join(waiting)
+        )
+    return f"{said}, so no gate was asked and nothing was written"
+
+
 def _unordered(
     unordered: Sequence[Done],
     planned: Plan,
@@ -833,20 +869,20 @@ def sync_pair(ctx) -> Envelope:
                 warnings.append(
                     {
                         "code": NOTHING,
-                        "message": (
-                            f"every {'other ' if planned.left_out else ''}pair is already "
-                            f"the same list on both sides "
-                            f"({len(planned.pairs)} pair(s) read), so no gate was asked "
-                            f"and nothing was written"
-                        ),
+                        "message": _nothing_to_write(planned),
                     }
+                )
+            waits = [one for one in planned.pairs if one.own_adds_awaited]
+            if waits:
+                warnings.append(
+                    _awaited([(one.name or one.target.account_id, len(one.own_adds_awaited)) for one in waits])
                 )
             # The write's totals, each nothing, so a reader finds them as after a write.
             nothing = {
                 "rekordbox_added": 0, "rekordbox_removed": 0, "account_added": 0,
                 "account_removed": 0, "queued_jobs": [], "marked": 0, "unpaired": 0,
                 "created_playlists": [], "created_in_rekordbox": [], "finished_before": 0,
-                "read_backs": [], "pending": [],
+                "read_backs": [], "pending": [one.target.account_id for one in waits],
             }
             return ctx.envelope(
                 data=_with_calls({**data, "totals": {**data["totals"], **nothing}}, calls),
@@ -1016,7 +1052,10 @@ def sync_pair(ctx) -> Envelope:
                 ),
             }
         )
-    pending = [one for one in done if one.pending and not one.unconfirmed]
+    awaited = [one for one in done if one.awaited]
+    if awaited:
+        warnings.append(_awaited([(one.name or one.account_id, len(one.awaited)) for one in awaited]))
+    pending = [one for one in done if one.pending and not one.unconfirmed and not one.awaited]
     if pending:
         warnings.append(
             {
@@ -1038,7 +1077,7 @@ def sync_pair(ctx) -> Envelope:
         raise CratekitError(
             _unordered(
                 unordered, planned, steps, run_id=run_id, argv=ctx.run.argv,
-                unconfirmed=unconfirmed,
+                unconfirmed=[*unconfirmed, *awaited],
             )
         )
     # U1133. A TWIN THAT LOST ITS ACCOUNT PLAYLIST IS RELEASED, NOT ONLY FORGOTTEN:
@@ -1111,7 +1150,7 @@ def sync_pair(ctx) -> Envelope:
         # U226. Each reading the account's writes were judged by, so a sitting
         # sees how far the provider lagged.
         "read_backs": [record for d in done for record in d.read_backs],
-        # U231, R-2941. The pairs whose order, or an added track, is not yet shown.
+        # U231, R-2941, R-3035. The pairs whose order, or an added track, is not yet shown.
         "pending": [d.account_id for d in done if d.pending],
     }
     answered = {"rekordbox": on_rekordbox, "the account": on_account}
