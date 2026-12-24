@@ -607,6 +607,10 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             stopped = replace(
                 stopped, rekordbox=kept.rekordbox, leader=kept.leader, unseen_moved=kept.unseen_moved
             )
+        elif judging and order_left is None and held.order_left is not None:
+            # R-3049. NOR DOES A STOP LATER THAN THAT SYNC know of a move it could not read. IT LEADS
+            # OVER THE STOPPED ORDER and never ends it, which is finished all the same.
+            stopped = replace(stopped, unseen_moved=_unseen_at_stop(held.order_left, listed_keys, off_path, alias=alias))
     judged = stopped
     if judged is None and judging:
         # R-3038. NOTHING IS LEFT TO FINISH, so who changed the order since is told from
@@ -1060,6 +1064,21 @@ def _unseen_moved(
         any(left_moved(one) for one in moved)
         or bool(pair_merge.moved_among(known, now, moved, now, in_doubt=True))
         or bool(pair_merge.moved_among(known, now, reads - moved, now))
+    )
+
+
+def _unseen_at_stop(left: Any, now: Sequence[str], off_path: bool, *, alias: Callable[[str], str]) -> bool:
+    """Whether a track that reads now was moved on the account before the stop that kept ``left`` as it began (R-3049).
+
+    JUDGED WHERE THAT STOP FOUND IT, since its own moves may have reordered the rest since.
+    Off those moves' path a person may have put it back, so there it must not be back now either.
+    """
+    stood = pair_merge.distinct(alias(one) for one in left.account)
+    found = [one for one in stood if one in set(now)]
+    return any(
+        _unseen_moved(one, stood, found, alias=alias)
+        and (not off_path or _unseen_moved(one, stood, now, alias=alias))
+        for one in left.unseen
     )
 
 

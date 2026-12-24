@@ -8,7 +8,7 @@ import pytest
 
 from cratekit.core.cause import CratekitError
 from cratekit.modules.outbound import pairs, tidal_account
-from cratekit.sync import pair_cli, pair_merge, pair_model
+from cratekit.sync import pair_cli, pair_merge, pair_model, pair_plan
 from tests._sync_builders import exited, failed
 from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_rebuild import _release_process_locks as _release_process_locks  # noqa: PLC0414
@@ -895,3 +895,102 @@ def test_a_stop_served_short_of_a_moved_track_is_read_once_it_shows_again(four):
     exited(sync())
     exited(sync())
     _settled_as(four, "3", "2", "1", "4", "5")
+
+
+# ── a stop after the skipped sync, its order still owed (R-3049) ─────────────
+
+
+def _moved_unread_then_a_stop(
+    four: Twice, *, moved: str = "1243", rekordbox: str = "apply", move: int = 0
+) -> None:
+    """4 moved on Tidal while it does not read, that sync's rekordbox side skipped, then a stop owing 1, 3, 2."""
+    _served_short(four, "unread", "4")
+    _on(four, moved)
+    four.puts("2", "1", "3", "4")
+    _skipping("rekordbox")
+    four.puts("1", "3", "2", "4")
+    if move:
+        four.stopped_by(lands=True, rekordbox=rekordbox, move=move)
+    else:
+        _stops_before_a_move(four, rekordbox=rekordbox)
+    assert [bool(moves) for _known, _tracks, moves in _said_moved(four)] == [True] * (moved != "1234")
+    four.right()
+
+
+@pytest.mark.parametrize("last", ("1432", "4321", "1324"))
+@pytest.mark.parametrize("rekordbox", ("apply", "skip"))
+def test_a_move_made_before_the_skipped_sync_leads_over_a_stop_since(four, rekordbox, last):
+    """The card. The stopped order is finished with the move in it, 4 behind the 2 it was put after."""
+    _moved_unread_then_a_stop(four, rekordbox=rekordbox)
+    four.puts(*last)
+    four.world.unreadable = set()
+    exited(sync())
+    _settled_as(four, "1", "3", "2", "4")
+
+
+@pytest.mark.parametrize("move", (1, 2))
+def test_a_move_leads_though_the_stop_had_sent_some_of_its_own(four, move):
+    """What it sent reordered the rest, so where 4 stands now does not say whether a person moved it."""
+    _moved_unread_then_a_stop(four, moved="4123", move=move)
+    four.puts("1", "2", "3", "4")
+    four.world.unreadable = set()
+    exited(sync())
+    exited(sync())
+    _settled_as(four, "4", "1", "3", "2")
+
+
+@pytest.mark.parametrize("move", (0, 1, 2))
+@pytest.mark.parametrize("last", ("1432", "4321"))
+def test_a_track_unread_and_never_moved_leads_nothing_after_a_stop(four, move, last):
+    _moved_unread_then_a_stop(four, moved="1234", move=move)
+    four.puts(*last)
+    four.world.unreadable = set()
+    exited(sync())
+    exited(sync())
+    _settled_as(four, *last)
+
+
+@pytest.mark.parametrize("skipped", SIDES)
+def test_a_move_ends_no_stopped_order_a_skipped_sync_is_finishing(four, skipped):
+    _moved_unread_then_a_stop(four)
+    four.world.unreadable = set()
+    done = exited(gated(**{skipped: "skip"}))
+    assert "order follows the account)" in " ".join(one["message"] for one in done["warnings"])
+    four.right()
+    kept = four.pair().order_left
+    assert kept.finishing and kept.leader == pair_merge.ACCOUNT
+    exited(sync())
+    _settled_as(four, "1", "3", "2", "4")
+
+
+def test_a_move_past_a_track_that_still_does_not_read_leads_nothing_after_a_stop(four):
+    """3 passed 4 alone, and 4 is what does not read now."""
+    _moved_unread_at_a_skip(four, moved="1243")
+    assert [one[1:] for one in four.provider.members] == ["2", "1", "4", "3"]
+    four.puts("1", "2", "4", "3")
+    _stops_before_a_move(four, rekordbox="apply")
+    four.puts("3", "2", "1", "4")
+    four.world.unreadable = {"t4"}
+    exited(sync())
+    assert [one for one in four.held if one != "4"] == ["3", "2", "1"]
+
+
+def test_a_moved_track_put_back_after_a_stop_that_sent_moves_undoes_no_order_since(four):
+    """Tidal stands where none of those moves leaves it, 4 last again as it was before a person moved it."""
+    _moved_unread_then_a_stop(four, moved="4123", move=1)
+    _on(four, "2134")
+    four.puts("3", "2", "1", "4")
+    four.world.unreadable = set()
+    exited(sync())
+    exited(sync())
+    _settled_as(four, "3", "2", "1", "4")
+
+
+def test_a_pair_whose_tidal_order_is_no_longer_written_is_finished_as_it_was(four):
+    """The setting that kept every pair's order turned off since the stop."""
+    _moved_unread_then_a_stop(four)
+    four.puts("4", "3", "2", "1")
+    four.world.unreadable = set()
+    four.monkeypatch.setattr(pair_plan, "_keeps_order", lambda *_args: False)
+    exited(sync())
+    assert four.held == ["4", "3", "2", "1"]

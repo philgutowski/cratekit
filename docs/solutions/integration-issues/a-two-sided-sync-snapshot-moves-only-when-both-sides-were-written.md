@@ -128,3 +128,8 @@ track as soon as it read itself, and the move was lost where the one it had pass
 read. So a track newly not read is judged by where the moved ones were last known to stand, not where
 they were left. The other way about, a moved track that reads while none it passed does has changed nothing
 among the tracks that read, and leading for it then undid an order made in rekordbox for no gain.
+
+Where a later sync stopped with its order still owed (R-3049), who leads and what is left to finish are two
+questions, and the kept move answers the first alone. Folded into what ends the stopped order it leaves that order
+half done. It is judged where the stop found the track, since the stop's own moves have reordered the
+rest since; only off those moves' path is where it stands now asked too, as a person may have put it back.
