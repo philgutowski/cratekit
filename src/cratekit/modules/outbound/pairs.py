@@ -48,6 +48,14 @@ def _ids(value: Any) -> bool:
     return isinstance(value, list) and all(isinstance(one, str) and one for one in value)
 
 
+#: R-3041. An order the account went from and the one it went to.
+Way = tuple[tuple[str, ...], tuple[str, ...]]
+
+#: R-3041. The most of them kept on one pair, each two lists of the whole playlist. A list
+#: the provider serves late is hours old, never this many syncs.
+WAYS_KEPT = 40
+
+
 def _ways(value: Any) -> bool:
     """Whether ``value`` is a list of pairs of orders (R-3041)."""
     return isinstance(value, list) and all(
@@ -112,10 +120,8 @@ class OrderLeft:
     ``finishing`` is the run whose stopped order that write was finishing, or empty where
     it took another since, which ends that stop's.
 
-    ``ways`` (R-3041) is kept only once a write finished that run's order and read it back:
-    the order each write since moved the account from and the one it left, this one's last,
-    any order between which the provider may serve again. The two are one where it moved
-    nothing. Empty where none finished it, or in a store from before it was kept.
+    ``finished`` (R-3041) is whether that write, or one before it, finished that run's order
+    and read the account back in it. False in a store from before it was kept.
     """
 
     account: tuple[str, ...]
@@ -123,14 +129,14 @@ class OrderLeft:
     leader: str
     at: str
     finishing: str = ""
-    ways: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = ()
+    finished: bool = False
 
     def to_json(self) -> dict[str, Any]:
         return {
             "account": list(self.account), "rekordbox": list(self.rekordbox),
             "leader": self.leader, "at": self.at,
             **({"finishing": self.finishing} if self.finishing else {}),
-            **({"ways": [[list(one) for one in way] for way in self.ways]} if self.ways else {}),
+            **({"finished": True} if self.finished else {}),
         }
 
 
@@ -188,6 +194,11 @@ class Pair:
     #: R-3038. The order a sync with a side skipped left on each, which a later change
     #: of order is one from. Cleared once the snapshot moves.
     order_left: OrderLeft | None = None
+    #: R-3041. Each way the account's order is known to have gone since the snapshot, from
+    #: one order to another, the latest last, :data:`WAYS_KEPT` at most: the provider may
+    #: serve again any order between the two, which are one where nothing moved it. Kept
+    #: beside ``order_left`` whatever that says. Cleared once the snapshot moves.
+    order_ways: tuple[Way, ...] = ()
 
     @property
     def first(self) -> bool:
@@ -225,6 +236,8 @@ class Pair:
             record["left"] = {"tracks": list(self.left), "at": self.left_at}
         if self.order_left is not None:
             record["order_left"] = self.order_left.to_json()
+        if self.order_ways:
+            record["order_ways"] = [[list(one) for one in way] for way in self.order_ways]
         return record
 
 
@@ -447,9 +460,12 @@ class PairStore:
             and ordered.get("leader") in (ACCOUNT_SIDE, REKORDBOX_SIDE)
             and _moment(ordered.get("at"))
             and isinstance(ordered.get("finishing", ""), str)
-            and _ways(ordered.get("ways", []))
+            and isinstance(ordered.get("finished", False), bool)
         ):
             raise refused("says the order a write left as something that is not one")
+        ways = value.get("order_ways", [])
+        if not _ways(ways):
+            raise refused("says the orders the account stood in as something that is not a list of them")
         return Pair(
             account_id=account_id,
             rekordbox_id=rekordbox_id,
@@ -472,9 +488,9 @@ class PairStore:
             left_at="" if left is None else left["at"],
             order_left=None if ordered is None else OrderLeft(
                 tuple(ordered["account"]), tuple(ordered["rekordbox"]), ordered["leader"],
-                ordered["at"], ordered.get("finishing", ""),
-                tuple((tuple(start), tuple(end)) for start, end in ordered.get("ways", [])),
+                ordered["at"], ordered.get("finishing", ""), ordered.get("finished", False),
             ),
+            order_ways=tuple((tuple(start), tuple(end)) for start, end in ways),
         )
 
     def _stop_reading(self, account_id: str, value: Any) -> StopReading:
@@ -629,6 +645,7 @@ class PairStore:
                 left=None if moved else held.left,
                 left_at="" if moved else held.left_at,
                 order_left=None if moved else held.order_left,
+                order_ways=() if moved else held.order_ways,
             )
             pairs[str(account_id)] = pair
             self._write(pairs)
@@ -661,9 +678,14 @@ class PairStore:
         """Keep what a write that recorded no snapshot left on the account, as :meth:`see` (R-2941)."""
         return self._replace(account_id, left=tuple(str(one) for one in tracks), left_at=str(at))
 
-    def leave_order(self, account_id: str, order: OrderLeft | None) -> Pair | None:
-        """Keep the order a write that recorded no snapshot left on each side, or None, as :meth:`see` (R-3038)."""
-        return self._replace(account_id, order_left=order)
+    def leave_order(self, account_id: str, order: OrderLeft | None, ways: Sequence[Way]) -> Pair | None:
+        """Keep the order a write that recorded no snapshot left on each side, or None, as :meth:`see` (R-3038).
+
+        With it the ``ways`` the account's order is known to have gone, one said twice kept
+        where it is said last (R-3041).
+        """
+        latest = tuple(dict.fromkeys(reversed(ways)))[:WAYS_KEPT]
+        return self._replace(account_id, order_left=order, order_ways=latest[::-1])
 
     def date(self, account_id: str, dates: Mapping[str, str]) -> Pair | None:
         """Keep the account's added dates beside the snapshot held, which stays as it was (R-3035).

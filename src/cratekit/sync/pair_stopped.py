@@ -174,6 +174,9 @@ class StoppedWrite:
     #: R-3025. The latest stopped write no later than this one that wrote rekordbox,
     #: then each stop since not read beside another, in turn; empty where none wrote it.
     bases: tuple[StoppedWrite, ...] = ()
+    #: R-3041. Every stopped write since the snapshot, this one among them, whichever is
+    #: read: the account stood where each began and on the way its moves went.
+    stops: tuple[StoppedWrite, ...] = ()
 
     def ordered(self, now: Sequence[str]) -> StoppedWrite | Owed:
         """What says the order owed over the account's order ``now``: a later stop's, or this write's own (R-3020).
@@ -645,6 +648,7 @@ def stopped_writes(
     stopped: dict[str, tuple[datetime, StoppedWrite]] = {}
     finishing: dict[str, list[StoppedWrite]] = {}
     every: dict[str, list[tuple[datetime, StoppedWrite]]] = {}
+    stops: dict[str, list[StoppedWrite]] = {}
     finished: dict[str, datetime] = {}
     for record in records:
         for key, steps in record.done.items():
@@ -670,6 +674,7 @@ def stopped_writes(
             )
             if write is None:
                 continue
+            stops.setdefault(account_id, []).append(write)
             if write.finishes:
                 finishing.setdefault(account_id, []).append(write)
             if write.beside:
@@ -684,6 +689,7 @@ def stopped_writes(
             replace(
                 _with_owed(write, finishing.get(account_id, ())),
                 bases=_bases(write, every[account_id], finished.get(account_id)),
+                stops=tuple(stops[account_id]),
             ),
         )
         for account_id, (began, write) in stopped.items()

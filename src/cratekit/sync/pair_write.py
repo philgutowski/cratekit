@@ -196,20 +196,16 @@ def order_left(
         if pair_merge.order_changed(one.account_listed, was):
             return None
         now = pair_merge.placed(now, was)
-    ways: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = ()
-    kept = held.order_left
-    if one.finishing_order and account_after is None and kept is not None and kept.ways and kept.finishing == one.finishing:
-        # R-3041. ONE AN EARLIER SYNC FINISHED, read since in an order from before that, which
-        # says nothing of where it stands.
-        now, ways = kept.account, kept.ways
-    elif one.stop_finished or (one.finishing_order and _read_as_sent(one, account_after)):
-        # R-3041. THE ORDER IT ENDED IS OVER, and each order the account stood in on the way
-        # is kept, or one the provider serves again would read as a person's.
-        earlier = () if kept is None else kept.ways or ((kept.account, kept.account),)
-        began = one.account_before or one.account_listed
-        there = set(now)
-        moved_from = pair_merge.appended(began, [x for x in began if x not in there], now)
-        ways = tuple(dict.fromkeys((*earlier, (moved_from, now))))
+    finished = one.stop_finished
+    if one.finishing_order and _was_finished(held, one.finishing):
+        finished = True
+        if account_after is None:
+            # R-3041. READ SINCE IN AN ORDER FROM BEFORE THAT, which says nothing of where it stands.
+            now = held.order_left.account
+    elif one.finishing_order and not one.withheld:
+        # R-3041. READ BACK IN THE ORDER OWED by this write, or by its plan where it had
+        # nothing to ask of the account: its moves are over.
+        finished = account_after is not None or not one.account_writes
     return pairs.OrderLeft(
         account=now,
         rekordbox=(
@@ -220,19 +216,39 @@ def order_left(
         leader=one.merged.leader,
         at=timestamp(),
         finishing=one.finishing if one.over_sent_moves else "",
-        ways=ways,
+        finished=finished,
     )
 
 
 
-def _read_as_sent(one: PairPlan, account_after: Sequence[str] | None) -> bool:
-    """Whether the account was read, whole, in the order this sync wanted there (R-3041).
+def _was_finished(held: Any, run_id: str) -> bool:
+    """Whether a sync before this one finished the order the run ``run_id`` stopped in (R-3041)."""
+    kept = held.order_left
+    return kept is not None and kept.finished and kept.finishing == run_id
 
-    By this write, or by its plan where the account was asked for nothing.
+
+
+def _order_ways(one: PairPlan, held: Any, left: Any, account_after: Sequence[str] | None) -> list[Any]:
+    """Each way the account's order is known to have gone, once a write of ``one`` left it as ``left`` (R-3041).
+
+    KEPT WHATEVER EACH WRITE FOUND, a stop between two of them too, or an order from before
+    it, which the provider may serve again, would read as a person's. What was read before
+    a stopped order was finished is one too. Never one from a list served short, which the
+    account never stood in.
     """
-    if one.withheld or (account_after is None and one.account_writes):
-        return False
-    return account_after is None or pair_stopped.shows(one.account_order or one.account_listed, account_after)
+    ways = list(held.order_ways)
+    if not ways and held.order_left is not None:
+        ways.append((held.order_left.account, held.order_left.account))
+    if left is not None and left.finished and not _was_finished(held, left.finishing):
+        seen = held.stop_seen
+        read = (held.seen, *(() if seen is None else (seen.order, seen.after)))
+        ways += [(order, order) for order in read if order]
+    if not one.withheld:
+        began = tuple(one.account_listed)
+        now = began if account_after is None else tuple(account_after)
+        there = set(now)
+        ways.append((pair_merge.appended(began, [x for x in began if x not in there], now), now))
+    return ways
 
 
 
@@ -256,10 +272,8 @@ def _keep_order(
     held = store.get(one.target.account_id)
     if held is None or not (skipped or held.order_left is not None):
         return
-    store.leave_order(
-        one.target.account_id,
-        order_left(one, held, rekordbox_after=rekordbox_after, account_after=account_after),
-    )
+    left = order_left(one, held, rekordbox_after=rekordbox_after, account_after=account_after)
+    store.leave_order(one.target.account_id, left, _order_ways(one, held, left, account_after))
 
 
 
@@ -1048,7 +1062,7 @@ def _write_account(
                 # made would read as one still owed.
                 beside=(
                     add_failed
-                    and one.over_sent_moves
+                    and one.finishing_order
                     and one.finishing_folded
                     and rekordbox_after is None
                 ),

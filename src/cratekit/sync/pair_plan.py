@@ -1008,7 +1008,7 @@ def _kept_order(held: Any, write: pair_stopped.StoppedWrite | None) -> Any:
 
 def _ended(write: pair_stopped.StoppedWrite, kept: Any) -> bool:
     """Whether the sync that left ``kept``, a side of it skipped, finished ``write``'s moves and read them back (R-3041)."""
-    return write.pending and bool(kept.ways) and kept.finishing == write.run_id
+    return write.pending and kept.finished and kept.finishing == write.run_id
 
 
 def _since_finished(
@@ -1033,25 +1033,12 @@ def _since_finished(
 
     if pair_stopped.shows(kept.account, reading):
         return True
-    since = placeholders.parse_hearted(kept.at)
-    if since is None:
-        return False
-
-    def before(at: str) -> bool:
-        moment = placeholders.parse_hearted(at)
-        return moment is None or moment < since
-
-    legs = [*kept.ways, (write.start, write.target)]
-    legs += [(one.start, one.target) for one in write.bases]
-    alone = [(held.seen, held.seen_at)]
-    if held.stop_seen is not None:
-        alone += [(held.stop_seen.order, held.stop_seen.at), (held.stop_seen.after, held.stop_seen.after_at)]
-    legs += [(order, order) for order, at in alone if order is not None and before(at)]
-    legs.append((held.account or (), held.account or ()))
+    snapshot = tuple(held.account or ())
+    ways = [(snapshot, snapshot), *held.order_ways, *((one.start, _toward(one)) for one in write.stops)]
     # A LIST HOLDING A TRACK THAT CAME LATER is from after an order without it.
     here = set(reading) & set(kept.account)
     if any(
-        here <= {*start, *end} and pair_stopped.reached(start, end, reading) for start, end in legs
+        here <= {*start, *end} and pair_stopped.reached(start, end, reading) for start, end in ways
     ):
         return False
     seen_at = placeholders.parse_hearted(held.seen_at)
