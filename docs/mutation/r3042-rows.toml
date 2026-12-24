@@ -1,0 +1,216 @@
+name = "r3042"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_never_said"
+description = "order_left: a track not read is never said beside the order"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''        unseen=_unseen(one, held, was),
+'''
+new = '''        unseen=(),
+'''
+
+[[rows]]
+id = "R2_absent_unsaid"
+description = "_unseen: a track the account did not list is said by the order alone"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''        if moved or track in absent or pair_merge'''
+new = '''        if moved or pair_merge'''
+
+[[rows]]
+id = "R3_swapped_unsaid"
+description = "_unseen: two tracks not read that changed places are said unmoved"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = ''' or pair_merge.moved_among(order, listed, (track,), unread):'''
+new = ''':'''
+
+[[rows]]
+id = "R4_not_withheld_absent"
+description = "_unseen: a track taken off a list served whole is said not listed"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = ''' - set(listed) if one.withheld else set()
+'''
+new = ''' - set(listed)
+'''
+
+[[rows]]
+id = "R5_last_known_lost"
+description = "_unseen: where a track was last known to stand is the last order kept, moved or not"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''        order = tuple(was) if before is None else before.account
+'''
+new = '''        order = tuple(was)
+'''
+
+[[rows]]
+id = "R6_flag_lost"
+description = "_unseen: that a track was moved is told afresh, not kept"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''        moved = before is not None and track in before.moved
+'''
+new = '''        moved = False
+'''
+
+[[rows]]
+id = "R7_back_in_doubt_kept"
+description = "_unseen: a moved track is back where the fewest moves say so"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''(track,), readable, in_doubt=moved))'''
+new = '''(track,), readable))'''
+
+[[rows]]
+id = "R8_beside_unread"
+description = "_unseen: judged beside every listed track, the ones not read among them"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''    readable = [track for track in listed if track not in unread]
+'''
+new = '''    readable = list(listed)
+'''
+
+[[rows]]
+id = "R9_unplaced_judged"
+description = "as_left: the place kept for a track not read is judged as the rest are"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = ''' if key not in unplaced),'''
+new = '''),'''
+
+[[rows]]
+id = "R10_moved_never_read"
+description = "plan_pair: a moved track that reads again changes nothing"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''            unseen_moved=any(_unseen_moved(one, listed_keys, alias=alias) for one in left.unseen),
+'''
+new = ''''''
+
+[[rows]]
+id = "R11_finish_forgets"
+description = "plan_pair: a stopped order a skipped sync was finishing forgets the move"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''leader=kept.leader, unseen_moved=kept.unseen_moved'''
+new = '''leader=kept.leader'''
+
+[[rows]]
+id = "R12_stop_forgets"
+description = "_order_stopped: a stop after the skipped sync forgets the move"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''        unseen=held.order_left.unseen if held.order_left is not None else (),
+'''
+new = ''''''
+
+[[rows]]
+id = "R13_plan_back_in_doubt"
+description = "_unseen_moved: a moved track is back where the fewest moves say so"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''moved, others, in_doubt=True)'''
+new = '''moved, others)'''
+
+[[rows]]
+id = "R14_plan_unlisted"
+description = "_unseen_moved: a track not listed that reads elsewhere is no move"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''        or pair_merge.moved_among(known, now, reads - moved, others)
+'''
+new = ''''''
+
+[[rows]]
+id = "R15_plan_swapped"
+description = "_unseen_moved: two not read that changed places are no move once both read"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''        or pair_merge.moved_among(known, now, reads, reads)
+'''
+new = ''''''
+
+[[rows]]
+id = "R16_merge_ignores"
+description = "merge: the account's order is judged by the tracks that read alone"
+file = "src/cratekit/sync/pair_merge.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''        return self.unseen_moved or order_changed(now, self.account)'''
+new = '''        return order_changed(now, self.account)'''
+
+[[rows]]
+id = "R17_fewest"
+description = "moved_among: a track others were moved past is moved"
+file = "src/cratekit/sync/pair_merge.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''if sum(ends.values()) < longest or in_doubt and crossed:'''
+new = '''if crossed:'''
+
+[[rows]]
+id = "R18_doubt_ignored"
+description = "moved_among: one that fits only some run that held still is never moved"
+file = "src/cratekit/sync/pair_merge.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''longest or in_doubt and crossed:'''
+new = '''longest:'''
+
+[[rows]]
+id = "R19_run_after"
+description = "moved_among: only the run before a track is counted"
+file = "src/cratekit/sync/pair_merge.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''up if side < 0 else down)'''
+new = '''up if side < 0 else 0)'''
+
+[[rows]]
+id = "R20_said_unread"
+description = "pairs: what is said of a track not read is not written"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''            **({"unseen": [one.to_json() for one in self.unseen]} if self.unseen else {}),
+'''
+new = ''''''
+
+[[rows]]
+id = "R21_moved_unnamed"
+description = "pairs: a moved track that is not one of those not read is taken"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''                and set(one["moved"]) <= set(one["tracks"]) <= set(one["account"])
+'''
+new = ''''''
+
+[[rows]]
+id = "R22_withheld_settles"
+description = "_settled: a pair the account serves short asks nothing though its kept order changed"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''return kept.order_left is None or _said_again(one, kept)'''
+new = '''return True'''
