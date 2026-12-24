@@ -320,6 +320,13 @@ def test_what_leads_and_why_is_said(four):
     assert "each side's order is read against the one that sync left it in; order follows the account" in said
 
 
+def test_with_rekordbox_alone_reordered_since_what_leads_is_said_too(four):
+    _finished(four)
+    four.puts(*"2413")
+    said = " ".join(one["message"] for one in exited(sync())["warnings"])
+    assert "each side's order is read against the one that sync left it in; order follows rekordbox" in said
+
+
 # ── as it was ────────────────────────────────────────────────────────────────
 
 
@@ -353,6 +360,29 @@ def test_a_stop_after_a_skipped_sync_that_nothing_finished_says_that_its_own_ord
     _settled_as(four, *"2314")
 
 
+def test_a_sync_that_skipped_tidal_with_moves_still_owed_there_finishes_nothing(four):
+    four.puts(*"4321")
+    four.stopped_by(lands=True, move=1)
+    for _ in range(2):
+        four.right()
+        _skipping("account")
+    assert four.pair().order_left is not None and not _over(four)
+    _on_tidal(four, "1423")
+    _twice(four)
+    _settled_as(four, *"4321")
+
+
+def test_a_list_served_short_in_an_order_that_did_not_change_finishes_nothing(four):
+    """4 alone moved, and it is the one not listed."""
+    four.puts(*"4123")
+    four.stopped_by(lands=True, move=1)
+    four.right()
+    _served_short(four, "withheld", "4")
+    for _ in range(2):
+        _skipping("rekordbox")
+    assert four.pair().order_left is not None and not _over(four)
+
+
 def test_a_list_served_short_finishes_nothing(four):
     four.puts(*"4321")
     four.stopped_by(lands=True, move=3)
@@ -384,6 +414,21 @@ def test_an_order_the_first_of_two_finished_stops_passed_is_never_read_as_a_pers
         four.right()
         exited(gated(account="skip"))
         assert four.held == list("1423") and len(four.provider.moves) == moves
+    _twice(four)
+    _settled_as(four, *"1423")
+
+
+def test_an_order_a_stop_nothing_finished_passed_is_never_read_as_a_persons_once_the_next_is(four):
+    """Only that stop's own record says Tidal stood in 2, 1, 3, 4, on its way to 3, 2, 1, 4."""
+    four.puts(*"4321")
+    four.stopped_by(lands=True, move=2)
+    four.puts(*"1423")
+    four.right()
+    exited(sync())
+    four.stopped_by(lands=True, move=1)
+    _again(four, "1423")
+    assert not any("2134" in way for way in _ways(four))
+    _on_tidal(four, "2134")
     _twice(four)
     _settled_as(four, *"1423")
 
