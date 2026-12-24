@@ -3422,6 +3422,8 @@ bar's (a): a track a person added is taken off their playlist.
 
 **Closes when:** a track not read at the sync that finishes a stopped order is kept as moved only where it stands off the way those moves went, driven through `sync pair`, and a move a person made of it off that way still leads. An issue: the order a person made is undone and the pair said synced.
 
+**Closed 2026-12-24, #1874.** At a sync that finishes a stopped order, tracks not read are asked together whether the stops' own moves, no more than may have been sent, put them beside the ones that read where they stand; if so each is judged where those moves began too. One off that way is judged as before, and what that leaves is a residual of its own.
+
 ---
 
 ## R-3061. After a sync finished a stopped sync pair's moves with a side skipped, a Tidal order a person makes that Tidal stood in earlier is still undone
