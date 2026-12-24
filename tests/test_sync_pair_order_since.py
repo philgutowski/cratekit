@@ -1049,6 +1049,9 @@ def _told(four: Twice, *steps: str) -> None:
         (("unread 4", "rekordbox 2134", "skips account", "rekordbox 3124", "move 2", "rekordbox 3214", "before skip", "rekordbox 1324"), "1324"),
         (("unread 2", "rekordbox 2314", "skips account", "rekordbox 3421", "move 2", "rekordbox 4321", "before apply"), "4321"),
         (("unread 2", "rekordbox 2314", "skips account", "rekordbox 3421", "move 2", "rekordbox 4321", "skips account", "rekordbox 3241"), "3241"),
+        # A second stop kept the order the first one's moves left, and a third sync skips a side.
+        (("unread 4", "rekordbox 2134", "skips account", "rekordbox 3124", "move 2", "rekordbox 2314", "before skip", "rekordbox 2134", "skips account", "rekordbox 2314"), "2314"),
+        (("unread 4", "rekordbox 2134", "skips account", "rekordbox 3124", "move 2", "rekordbox 2314", "before skip", "rekordbox 2134", "before skip", "rekordbox 2314"), "2314"),
         # Another track not read by the second skipped sync, which kept its order after the stop.
         (("unread 1", "rekordbox 4123", "move 2", "rekordbox 1234", "skips account", "unread 4", "skips rekordbox", "rekordbox 3214"), "3214"),
     ],
