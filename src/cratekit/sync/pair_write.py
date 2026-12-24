@@ -994,6 +994,17 @@ def _latest(said: Iterable[Any]) -> datetime | None:
     return max((at for one in said if (at := placeholders.parse_hearted(one)) is not None), default=None)
 
 
+def _moved_on(said: str, synced: str) -> bool:
+    """Whether a snapshot's date is one a later write put there as it asked, not the account's (R-3046).
+
+    That write asked after the snapshot, so ITS DATE IS PAST THAT MOMENT BY ``OWN_ADD_WITHIN`` or more.
+    """
+    from cratekit.favorites import placeholders
+
+    at, taken = placeholders.parse_hearted(said), placeholders.parse_hearted(synced)
+    return at is not None and taken is not None and at >= taken + OWN_ADD_WITHIN
+
+
 class Earlier:
     """The tracks earlier adds on one pair may have landed all the same (R-3021, R-3029), read once when first asked."""
 
@@ -1040,7 +1051,8 @@ class Earlier:
     def latest_date(self) -> datetime | None:
         """The latest date the account is known to have given a track there, by the snapshot and each write's record (R-3045).
 
-        A FORGOTTEN ONE TOO. Read now and not kept, before this write says what it asked.
+        A FORGOTTEN ONE TOO, and not one a write moved on in the snapshot (R-3046), which is no
+        date of the account's. Read now and not kept, before this write says what it asked.
         """
         from cratekit.modules.outbound import pairs
         from cratekit.sync import held_plan
@@ -1048,7 +1060,7 @@ class Earlier:
         if self._cfg is None:
             return None
         held = pairs.PairStore(self._cfg).get(self._playlist_id)
-        said = list(held.account_added.values()) if held is not None else []
+        said = [at for at in held.account_added.values() if not _moved_on(at, held.synced)] if held is not None else []
         for record in held_plan.carried()[0]:
             for key, steps in record.done.items():
                 kept = steps.get(STEP_DATES) if isinstance(steps, Mapping) else None

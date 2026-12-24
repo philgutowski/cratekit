@@ -22,7 +22,9 @@ person's add no sync listed, is not known: with the track off both sides and add
 older than that, served to the order's reading, gives the first date, which is then kept. Taken off
 in rekordbox alone after that, the track comes back where Tidal's clock runs ahead. The older list
 was injected; no provider was driven serving one after a newer. The same where a continue added the
-track again and was lost before its reading, since the order it began dropped the date it had forgotten.
+track again and was lost before its reading, since the order it began dropped the date it
+had forgotten, and where a sync that recorded nothing had asked for it since the snapshot, since the
+date the snapshot held of it was moved on then (R-3046).
 
 **A continue that asks again.** Where one of a stop's adds was taken off Tidal, its continue asks for
 all of them again and forgets the date read of each, so another of them, never off, is as one never

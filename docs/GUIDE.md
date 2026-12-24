@@ -3211,8 +3211,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   sync, taken off both and put back in rekordbox, is put on Tidal by the next one, and where that sync skipped rekordbox
   or stopped, its add is no change of yours: taken off in rekordbox since, the track stays off both
   sides (R-3046). Where Tidal had dated it by the last whole sync, a date more than ten minutes after the later sync asked is
-  yours, so one you put on Tidal then is kept; sooner, or with no date to compare, it is taken off there, and added once more
-  after that, it stays. A track new
+  yours, so one you put on Tidal then is kept; sooner, or with no date to compare, it is taken off there, unless that sync had
+  read the playlist back before it stopped (R-3045), and added once more after that, it stays. A track new
   since the last whole sync, put on Tidal by a sync that skipped rekordbox and taken off in rekordbox alone, comes back;
   taking it off once more after that holds.
 - **A track Tidal swaps or withdraws stays in its twin (U1112).** A track

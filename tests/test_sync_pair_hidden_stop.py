@@ -847,10 +847,8 @@ def test_a_list_from_before_the_add_says_no_date_of_it(pair, known):
     pair.stopped_by(lands=True, move=1)
     tidal.served.clear()
     assert all("t3" not in one for one in _every_kept_dates())
-    if known != "by-the-snapshot":
-        # The snapshot's own date of it still says it was put back: R-3046.
-        pair.takes_off("rekordbox", "3")
-        assert "3" not in _synced(pair)
+    pair.takes_off("rekordbox", "3")
+    assert "3" not in _synced(pair)
 
 
 @pytest.mark.parametrize("retry", ("none", "sync", "continue"))
@@ -934,6 +932,44 @@ def test_a_list_from_before_the_add_is_told_by_a_track_a_person_added_since(pair
     assert set(_kept_dates()) == {"t1", "t2", "t5"}
     pair.takes_off("rekordbox", "3")
     assert "3" not in _synced(pair)
+
+
+@AHEAD
+@pytest.mark.parametrize("back", (False, True), ids=("in-rekordbox-alone", "put-back"))
+@pytest.mark.parametrize("track", ("3", "4", "7"), ids=("continued", "continued-another", "a-second-sync"))
+def test_a_date_an_earlier_sync_moved_on_does_not_hide_the_date_of_a_later_add(pair, ahead, back, track):
+    """The snapshot dated 3, and the sync that asked for it again put a later date there that is not Tidal's (R-3046)."""
+    tidal = Dating(pair, timedelta(seconds=ahead))
+    pair.world.dates["t3"] = tidal.now()
+    pair.add("3")
+    pair.right()
+    exited(sync())
+    pair.add("6")
+    exited(sync())
+    pair.takes_off("rekordbox", "3")
+    pair.takes_off("account", "3")
+    pair.puts("1", "3", "2", "6", "4", add=("3", "4"))
+    with pair.monkeypatch.context() as dropped:
+        dropped.setattr(tidal_account.TidalAccount, "order_tracks", _drops)
+        run_id = failed(gated())["run_id"]
+    assert datetime.fromisoformat(pair.pair().account_added["t3"]) > tidal.now()
+    pair.right()
+    pair.another_process()
+    both = "12346"
+    if track != "7":
+        pair.provider.fails(lost, lands=True, move=1)
+        failed(pair.again("continued", run_id))
+    else:
+        both = "1234678"
+        pair.puts("1", "7", "3", "2", "6", "4", "8", add=("7", "8"))
+        pair.stopped_by(lands=True, move=1)
+    pair.right()
+    assert any(f"t{track}" in one for one in _every_kept_dates())
+    if back:
+        _put_back(pair, track, tidal.now())
+    else:
+        pair.takes_off("rekordbox", track)
+    assert _synced(pair) == (both if back else both.replace(track, ""))
 
 
 def test_each_date_a_write_forgets_is_kept_apart_of_no_track(pair):

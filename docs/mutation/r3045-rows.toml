@@ -88,7 +88,7 @@ description = "latest_date: the snapshot's dates are not read"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_outbound_added_dates.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''list(held.account_added.values()) if held is not None else []'''
+old = '''[at for at in held.account_added.values() if not _moved_on(at, held.synced)] if held is not None else []'''
 new = '''[]'''
 
 [[rows]]
@@ -239,6 +239,15 @@ surface = "user"
 tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_outbound_added_dates.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
 old = ''' | {track: before[track] for track in added if isinstance(before.get(track), str)}'''
 new = ''''''
+
+[[rows]]
+id = "R27_moved_on"
+description = "latest_date: a date an earlier sync moved on in the snapshot is read as the account's"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_outbound_added_dates.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = ''' if not _moved_on(at, held.synced)]'''
+new = ''']'''
 
 [[rows]]
 id = "R21_counted"
