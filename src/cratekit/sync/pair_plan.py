@@ -1010,9 +1010,9 @@ def _own_adds_taken_off(
     """The keys of the tracks a write put on the account itself that a person took off in rekordbox since (R-3026).
 
     One it ``asked`` for and never knew to have landed, or knew to and recorded no snapshot
-    holding (R-3057), whose row this playlist holds no more, under that key or another. ONLY WHERE THE ACCOUNT DATES EVERY RELEASE OF IT NO
-    LATER THAN THAT WRITE: with no date, or a later one, a person may have added it
-    since, so it stays.
+    holding (R-3057), whose row this playlist holds no more, under that key or another. ONLY
+    WHERE THE ACCOUNT DATES EVERY RELEASE OF IT NO LATER THAN THAT WRITE: with no date, or a
+    later one, a person may have added it since, so it stays.
     """
     from cratekit.favorites import placeholders
 
