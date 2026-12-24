@@ -1,0 +1,262 @@
+"""R-3025: a stopped sync that skipped rekordbox never hides what an earlier one brought into it. D1 applies."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
+
+import pytest
+
+from cratekit.modules.outbound import tidal_account
+from cratekit.sync import pair_read, pair_stopped
+from tests._sync_builders import exited, failed
+from tests.test_outbound_failed_add_read_back import lost
+from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
+from tests.test_rebuild import _release_process_locks as _release_process_locks  # noqa: PLC0414
+from tests.test_rebuild import cfg as cfg  # noqa: PLC0414
+from tests.test_rebuild import gates_pass as gates_pass  # noqa: PLC0414
+from tests.test_rebuild import library as library  # noqa: PLC0414
+from tests.test_sync_pair import sync as gated
+from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
+from tests.test_sync_pair_discover import sync
+from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
+from tests.test_sync_pair_failed_add_request import _settled_as
+from tests.test_sync_pair_settle import _listed_unread
+from tests.test_sync_pair_two_stops import (
+    NOON,
+    Twice,
+    _first_sent_moves,
+    _first_wrote_rekordbox,
+    _read,
+    _Record,
+)
+from tests.test_sync_pair_two_stops import pair as pair  # noqa: PLC0414
+
+SIDES = pytest.mark.parametrize("side", ("rekordbox", "account"))
+
+
+def _at_its_last_move(pair: Twice) -> None:
+    """Its add landed, and the last of its two moves reached Tidal with no answer."""
+    pair.puts("1", "4", "3", "2", "5", add=("4",))
+    pair.stopped_by(lands=True, rekordbox="skip", move=2)
+
+
+def _before_a_move(pair: Twice) -> None:
+    """Its add landed, and the connection dropped as its order began, no move sent."""
+
+    def drops(*_args, **_order):
+        raise lost()
+
+    pair.puts("1", "4", "3", "2", "5", add=("4",))
+    with pair.monkeypatch.context() as dropped:
+        dropped.setattr(tidal_account.TidalAccount, "order_tracks", drops)
+        failed(gated(rekordbox="skip"))
+    assert pair.provider.moves == [] and "t4" in pair.provider.members
+
+
+def _after_its_removal(pair: Twice) -> None:
+    """2 taken off landed, then the add after it raised."""
+    pair.takes_off("rekordbox", "2")
+    pair.puts("1", "4", "3", "5", add=("4",))
+    pair.stopped_by(lands=True, rekordbox="skip", add=1)
+    assert "t2" not in pair.provider.members
+
+
+def _after_its_first_add(pair: Twice) -> None:
+    """4 landed, then the request for 6 raised."""
+    pair.monkeypatch.setattr(tidal_account, "ADD_CHUNK", 1)
+    pair.puts("1", "4", "6", "3", "2", "5", add=("4", "6"))
+    pair.stopped_by(lands=True, rekordbox="skip", add=2)
+
+
+@SIDES
+@pytest.mark.parametrize(
+    "second, wanted",
+    (
+        (_at_its_last_move, "1432"), (_before_a_move, "1432"),
+        (_after_its_removal, "143"), (_after_its_first_add, "14632"),
+    ),
+    ids=("last-move", "before-a-move", "removal", "first-add"),
+)
+def test_a_track_the_first_stop_brought_in_taken_off_since_stays_off(pair, side, second, wanted):
+    _first_wrote_rekordbox(pair)
+    second(pair)
+    pair.takes_off(side, "5")
+    pair.right()
+    for _ in range(3):
+        exited(sync())
+    _settled_as(pair, *wanted)
+
+
+@pytest.mark.parametrize("first", (_first_wrote_rekordbox, _first_sent_moves), ids=("wrote", "moved"))
+@pytest.mark.parametrize("stop", ({"move": 1}, {"add": 1}), ids=("a-move", "the-add"))
+def test_a_track_the_second_stop_took_off_and_a_person_put_back_is_kept(pair, first, stop):
+    """Whichever of the two is read for its moves, the second alone knows it took 5 off."""
+    if first is _first_sent_moves:
+        pair.provider.members.append("t5")
+    first(pair)
+    pair.takes_off("rekordbox", "5")
+    pair.puts("1", "4", "3", "2", add=("4",))
+    pair.stopped_by(lands=True, rekordbox="skip", **stop)
+    assert "t5" not in pair.provider.members
+    pair.provider.members.append("t5")
+    pair.right()
+    for _ in range(3):
+        exited(sync())
+    _settled_as(pair, "1", "4", "3", "2", "5")
+
+
+def test_a_track_taken_off_tidal_before_the_second_stop_comes_off_rekordbox(pair):
+    """That stop skipped rekordbox, so the removal is still owed there."""
+    _first_wrote_rekordbox(pair)
+    pair.takes_off("account", "5")
+    _before_a_move(pair)
+    assert "5" in pair.held
+    pair.right()
+    exited(sync())
+    _settled_as(pair, "1", "4", "3", "2")
+
+
+@SIDES
+def test_a_track_the_second_stop_added_taken_off_since_stays_off(pair, side):
+    _first_wrote_rekordbox(pair)
+    _before_a_move(pair)
+    pair.takes_off(side, "4")
+    pair.right()
+    exited(sync())
+    _settled_as(pair, "1", "3", "2", "5")
+
+
+@pytest.mark.parametrize("when", ("before", "after"))
+def test_a_track_off_both_sides_and_put_back_on_tidal_since_the_second_stop_is_kept(pair, when):
+    """The second stop held it on neither side, or its date there is later than that stop."""
+    _first_wrote_rekordbox(pair)
+    if when == "before":
+        pair.takes_off("rekordbox", "5")
+        pair.takes_off("account", "5")
+        pair.puts("1", "4", "3", "2", add=("4",))
+        pair.stopped_by(lands=True, rekordbox="skip", move=2)
+    else:
+        _at_its_last_move(pair)
+        pair.takes_off("rekordbox", "5")
+        pair.takes_off("account", "5")
+        pair.world.dates["t5"] = datetime.now(UTC)
+    pair.provider.members.append("t5")
+    pair.right()
+    for _ in range(3):
+        exited(sync())
+    _settled_as(pair, "1", "4", "3", "2", "5")
+
+
+def test_a_track_put_back_on_tidal_between_the_stops_and_taken_off_in_rekordbox_since_stays_off(pair):
+    """The second stop held it on both sides, so its later date is no change since; Tidal's order leads."""
+    pair.world.dates.update({one: datetime.now(UTC) - timedelta(days=9) for one in ("t1", "t2")})
+    pair.puts("1", "2", "6", add=("6",))
+    exited(sync())
+    assert pair.pair().account_added["t2"]
+    pair.provider.members.append("t5")
+    pair.puts("1", "3", "2", "6", add=("3",))
+    pair.stopped_by(lands=True, add=1)
+    pair.takes_off("account", "2")
+    pair.provider.members.append("t2")
+    pair.world.dates["t2"] = datetime.now(UTC)
+    pair.puts("1", "4", "3", "2", "6", "5", add=("4",))
+    pair.stopped_by(lands=True, rekordbox="skip", move=1)
+    pair.takes_off("rekordbox", "2")
+    pair.right()
+    for _ in range(3):
+        exited(sync())
+    _settled_as(pair, "1", "4", "6", "5", "3")
+
+
+def test_a_row_only_the_first_stop_linked_taken_off_is_read_as_its_track(pair):
+    """Tidal named 5 no more as the second stopped, so it asked nothing of it and linked nothing to it."""
+    _first_wrote_rekordbox(pair)
+    pair.takes_off("rekordbox", "5")
+    with pair.monkeypatch.context() as unnamed:
+        _listed_unread(unnamed, "t5")
+        pair.puts("1", "4", "3", "2", add=("4",))
+        pair.stopped_by(lands=True, rekordbox="skip", move=1)
+    assert "t5" in pair.provider.members
+    pair.right()
+    for _ in range(3):
+        exited(sync())
+    _settled_as(pair, "1", "4", "3", "2")
+
+
+@SIDES
+def test_the_first_of_three_stops_is_not_hidden_by_the_two_after_it(pair, side):
+    """5 the first brought in, and 4 the second added, each taken off after a later stop."""
+    _first_wrote_rekordbox(pair)
+    _before_a_move(pair)
+    pair.takes_off(side, "4")
+    pair.puts("6", "1", "3", "2", "5", *(["4"] if side == "account" else []), add=("6",))
+    pair.right()
+    pair.stopped_by(lands=True, rekordbox="skip", move=1)
+    pair.takes_off(side, "5")
+    pair.right()
+    for _ in range(3):
+        exited(sync())
+    _settled_as(pair, "6", "1", "3", "2")
+
+
+# ── the records read together ───────────────────────────────────────────────
+
+
+def _bases(*records: _Record) -> list[str]:
+    return [one.run_id for one in _read(*records).bases]
+
+
+def test_the_bases_are_read_from_the_latest_stop_that_wrote_rekordbox_and_each_since():
+    one, two, three = _Record("one", 0), _Record("two", 1), _Record("three", 2, written=False)
+    four = _Record("four", 3, written=False)
+    beside = _Record("five", 4, written=False, finishes="four", beside=True)
+    assert _bases(one) == ["one"] and _bases(one, two) == ["two"]
+    assert _bases(four, beside, one, three, two) == ["two", "three", "four"]
+    # One read for its moves over later stops is not alone in what it left.
+    assert _bases(_Record("one", 0, moved=True), three) == ["one", "three"]
+    # None wrote rekordbox by the one that stands, so neither base moves.
+    assert _bases(three, four) == [] and _bases(_Record("one", 0, moved=True, written=False), two) == []
+
+
+def test_a_stop_a_later_run_finished_gives_no_base():
+    finished = _Record("two", 1)
+    finished.done["pair"]["done"] = "pair"
+    assert _bases(_Record("one", 0), finished, _Record("three", 2, written=False)) == []
+
+
+def _left(*writes: dict) -> pair_stopped.LeftOnBoth:
+    """What these stops left, a track ``a`` on the account being the row ``a`` in rekordbox."""
+    records = (_Record(f"run-{at}", at, written=not at, **one) for at, one in enumerate(writes))
+    return pair_stopped.left_on_both(_read(*records).bases, track=str, row=str)
+
+
+def test_a_later_stop_moves_only_a_track_both_sides_held_or_neither():
+    first = {
+        "start": ["both", "owed-a", "owed-r", "gone", "a-only"],
+        "target": ["both", "unlanded", "owed-a", "owed-r", "gone", "a-only"],
+        "rekordbox": [("both", "1"), ("owed-a", "2"), ("owed-r", "3"), ("gone", "4"), ("unlanded", "5")],
+    }
+    # Since: "owed-a" off Tidal, "owed-r" off rekordbox, "gone" off both, one new on each side.
+    second = {
+        "start": ["new-a", "both", "owed-r", "a-only", "added"],
+        "target": ["added", "new-a", "both", "owed-r", "a-only"],
+        "rekordbox": [("added", "6"), ("both", "9"), ("owed-a", "2"), ("unlanded", "5"), ("new-r", "7")],
+    }
+    alone = _left(first)
+    assert alone.account == ("both", "owed-a", "owed-r", "gone", "a-only") and not alone.agreed
+    assert alone.rekordbox == tuple(first["rekordbox"])
+    both = _left(first, second)
+    assert both.account == ("added", "both", "owed-a", "owed-r", "a-only")
+    assert both.rekordbox == (("added", "6"), ("both", "9"), ("owed-a", "2"), ("owed-r", "3"), ("unlanded", "5"))
+    assert both.agreed == dict.fromkeys(("added", "both"), NOON + timedelta(minutes=1))
+
+
+@pytest.mark.parametrize("passed", (False, True))
+def test_a_stop_the_pairs_snapshot_has_passed_gives_no_base(passed):
+    """Its own steps can outlive the snapshot that let its carried record go."""
+    write = _read(_Record("one", 0), _Record("two", 2, written=False))
+    reader = SimpleNamespace(stopped=({"pair": (NOON + timedelta(minutes=2), write)}, ()))
+    held = SimpleNamespace(marked="", synced=(NOON + timedelta(minutes=1 if passed else -1)).isoformat())
+    found = pair_read._Reader.stopped_write(reader, "pair", held)
+    assert found.run_id == "two" and bool(found.bases) is not passed
