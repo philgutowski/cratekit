@@ -617,14 +617,16 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     # goes where it lists it. Never beside a stopped write, whose order is finished as it
     # was, nor off a short listing, which moves no snapshot, so the place is not lost.
     followed: Mapping[str, str] = {}
+    unread_reordered = False
     if judging and stopped_write is None and short is None:
+        # R-3054. One with no row here is left out, or its move would read as one beside theirs.
+        rowed = {alias(one) for one in unread if one in links} & unread_keys & set(rekordbox_keys)
+        placing = [one for one in listed_order if alias(one) in readable_keys | rowed]
         followed = _unread_followed(
-            held,
-            order_left,
-            unread={alias(one) for one in unread if one in links} & unread_keys,
-            listed=listed_order,
-            alias=alias,
-            as_key=as_key,
+            held, order_left, unread=rowed, listed=placing, alias=alias, as_key=as_key
+        )
+        unread_reordered = _unread_reordered(
+            held, order_left, followed=frozenset(followed), reads=readable_keys, listed=placing, alias=alias
         )
     merged = pair_merge.merge(
         base,
@@ -641,6 +643,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                 if followed
                 else ()
             ),
+            reordered=unread_reordered,
         ),
         pair_merge.Side(
             tuple(rekordbox_keys),
@@ -849,6 +852,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             if merged.leader == pair_merge.ACCOUNT
             else ()
         ),
+        unread_reordered=unread_reordered,
         relinked=relinked,
         withdrawn=withdrawn,
         own_adds_off=tuple(one for one in account_removes if alias(one) in taken_off),
@@ -1144,6 +1148,32 @@ def _unread_followed(
         owed = frozenset()
     followed = keys - owed
     return {key: here[key] for key in followed}
+
+
+def _unread_reordered(
+    held: Any,
+    kept: Any,
+    *,
+    followed: frozenset[str],
+    reads: Iterable[str],
+    listed: Sequence[str],
+    alias: Callable[[str], str],
+) -> bool:
+    """Whether a person moved a track of ``followed`` on the account since a sync last left it in order (R-3054).
+
+    AGAINST WHAT THAT SYNC LEFT, its own moves in it, so a place only those changed is no
+    move: the snapshot, or the order one since that skipped a side kept (``kept``). Beside
+    the tracks that read (``reads``), whose own moves the merge sees. A move that sync read
+    itself is no change since, as for a track that reads. ONE IT COULD NOT PLACE (R-3042)
+    is left out, unless it knew that one moved, since only then is where it was left known.
+    """
+    left = kept.account if kept is not None else [one for one in held.account or () if one not in held.kept_off]
+    unseen = kept.unseen if kept is not None else ()
+    unplaced = {alias(track) for one in unseen for track in one.tracks}
+    unplaced -= {alias(track) for one in unseen for track in one.moved} & followed
+    beside = (set(reads) | followed) - unplaced
+    now = pair_merge.distinct(key for key in map(alias, listed) if key in beside)
+    return bool(followed) and pair_merge.order_changed(now, pair_merge.distinct(map(alias, left)))
 
 
 def _last_stop(write: pair_stopped.StoppedWrite) -> pair_stopped.StoppedWrite:

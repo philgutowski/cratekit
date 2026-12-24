@@ -54,6 +54,11 @@ led by the account.
 LEADS (R-3043).** ``Side.listed`` is the account's order with such tracks among it. It
 places a row rekordbox holds and decides nothing else, neither what is kept nor who leads.
 
+**A MOVE OF SUCH A TRACK THERE IS A CHANGE OF THE ACCOUNT'S ORDER (R-3054).** ``keys`` cannot
+show one, so the caller says so (``Side.reordered``), and the account leads over an order
+made in rekordbox since, as it does for a track that reads. IT ENDS NO ORDER STILL OWED:
+with rekordbox as it was, the side that leads is the one that would have.
+
 **AFTER A WRITE STOPPED PART WAY THROUGH ITS ORDER, CHANGED SINCE THAT WRITE
 (U225).** The caller hands in what it left (:class:`Stopped`), and each
 side's change of order is measured against that instead of the base, so the
@@ -107,6 +112,8 @@ class Side:
     when, where the side can (U202); a missing key is a moment unknown.
     ``listed`` is ``keys`` with the tracks it lists and cannot read in their
     places (R-3043), read only where it leads; empty says it has none to place.
+    ``reordered`` says a person moved one of those since the order each side's change is
+    measured against (R-3054), read of the account alone.
     """
 
     keys: tuple[str, ...]
@@ -114,6 +121,7 @@ class Side:
     added_at: Mapping[str, datetime] = _NO_MOMENTS
     removed_at: Mapping[str, datetime] = _NO_MOMENTS
     listed: tuple[str, ...] = ()
+    reordered: bool = False
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "keys", distinct(self.keys))
@@ -411,9 +419,10 @@ def merge(
     if stopped is not None:
         # U225. CHANGED SINCE THE STOPPED WRITE, NOT SINCE THE BASE.
         account_moved = stopped.unseen_moved or order_changed(account.keys, stopped.account)
-        if order_changed(rekordbox.keys, stopped.rekordbox) and not account_moved:
+        rekordbox_moved = order_changed(rekordbox.keys, stopped.rekordbox)
+        if rekordbox_moved and not account_moved and not account.reordered:
             leader = REKORDBOX
-        elif not account_moved and stopped.leader == REKORDBOX:
+        elif not rekordbox_moved and not account_moved and stopped.leader == REKORDBOX:
             leader = REKORDBOX
     elif base is None and not order_kept and rekordbox.keys:
         # R-1416. A FIRST SYNC WHOSE ACCOUNT ORDER IS NEVER WRITTEN keeps the
@@ -422,9 +431,9 @@ def merge(
     elif placed_by is not None and not order_changed(account.keys, placed_by.account):
         # R-1404. A BASE WHOSE SIDES DISAGREE ON ORDER HOLDS REKORDBOX'S, so with
         # neither side changed since, rekordbox's order stands.
-        if order_changed(rekordbox.keys, placed_by.rekordbox) or order_changed(
-            placed_by.rekordbox, placed_by.account
-        ):
+        if order_changed(rekordbox.keys, placed_by.rekordbox):
+            leader = ACCOUNT if account.reordered else REKORDBOX
+        elif order_changed(placed_by.rekordbox, placed_by.account):
             leader = REKORDBOX
     leading, other = (
         (rekordbox.keys, account.keys)

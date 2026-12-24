@@ -886,7 +886,10 @@ def _settled(one: PairPlan, kept: Any) -> bool:
     # U1112. With every withdrawn track kept, as ``pair_write._record`` keeps it.
     held = tuple(pair_merge.distinct((*one.account_now, *one.kept_off)))
     # The record keeps the listed order, unread tracks among it (R-1264), which
-    # the plan's own list leaves out and no merge reads, so they are set aside.
+    # the plan's own list leaves out, so they are set aside. R-3054. BUT A MOVE OF ONE THE
+    # MERGE COUNTED is recorded though it left nothing to write, or it reads as new for good.
+    if one.unread_reordered:
+        return False
     unread = {named.remote_id for named in one.unread}
     if kept.account is None or tuple(x for x in kept.account if x not in unread) != held:
         return False
