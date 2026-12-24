@@ -506,6 +506,14 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     # U231, R-1416. Read once, before the merge, so the merge and the account
     # write agree; a first sync whose order is not kept is led by rekordbox.
     order_kept = _keeps_order(cfg, rekordbox, home)
+    taken_off = _own_adds_taken_off(
+        reader.asked_rows(target.account_id, held),
+        rows=frozenset(rows),
+        holding=frozenset(rekordbox_keys),
+        listed=account_now,
+        dates=dates,
+        alias=alias,
+    )
     merged = pair_merge.merge(
         base,
         pair_merge.Side(
@@ -519,14 +527,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         ),
         stopped=stopped,
         order_kept=order_kept,
-        taken_off=_own_adds_taken_off(
-            reader.asked_rows(target.account_id, held),
-            rows=frozenset(rows),
-            holding=frozenset(rekordbox_keys),
-            listed=account_now,
-            dates=dates,
-            alias=alias,
-        ),
+        taken_off=taken_off,
     )
 
     # ── what rekordbox is asked: adds need a live row, never a row without a file
@@ -717,6 +718,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         order_unkept=order_unkept,
         relinked=relinked,
         withdrawn=withdrawn,
+        own_adds_off=tuple(one for one in account_removes if alias(one) in taken_off),
     )
 
 

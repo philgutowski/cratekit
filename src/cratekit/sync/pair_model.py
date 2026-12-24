@@ -626,6 +626,9 @@ class PairPlan:
     #: kept so; each id stays in the recorded base and is recorded kept off,
     #: so no later sync offers it back or asks about it again.
     withdrawn: tuple[Named, ...] = ()
+    #: R-3026. The ``account_removes`` a stopped write asked for and never knew to have
+    #: landed, taken off in rekordbox since, so no write is known to have taken them off.
+    own_adds_off: tuple[str, ...] = ()
     #: U1095. Each membership the rekordbox playlist held that the write moves,
     #: ``(membership id, place now, place after)``, read with the plan
     #: (:func:`cratekit.write.playlist_pair.held_moves`), so a later command

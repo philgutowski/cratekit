@@ -5,21 +5,23 @@ from __future__ import annotations
 import sqlite3
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 
 from cratekit.modules.outbound import tidal_account
-from cratekit.sync import held_plan, pair_merge, pair_plan, pair_stopped
+from cratekit.sync import held_plan, pair_merge, pair_plan, pair_read, pair_stopped
 from cratekit.sync.pair_model import STEP_ASKED_ROWS
 from tests._sync_builders import exited, failed
+from tests.test_outbound_failed_add_read_back import lost
 from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_rebuild import _release_process_locks as _release_process_locks  # noqa: PLC0414
 from tests.test_rebuild import cfg as cfg  # noqa: PLC0414
 from tests.test_rebuild import gates_pass as gates_pass  # noqa: PLC0414
 from tests.test_rebuild import library as library  # noqa: PLC0414
 from tests.test_sync_pair import sync as gated
+from tests.test_sync_pair_discover import LivePlaylist, sync
 from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
-from tests.test_sync_pair_discover import sync
 from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
 from tests.test_sync_pair_failed_add_request import _settled_as
 from tests.test_sync_pair_two_stops import _first_wrote_rekordbox
@@ -243,6 +245,67 @@ def test_a_track_put_back_on_tidal_after_a_whole_sync_is_a_persons(pair):
     _settled_as(pair, "1", "2", "3")
 
 
+def test_what_an_earlier_command_of_the_run_asked_for_is_not_forgotten(pair, monkeypatch):
+    """The continue finds 3 there and stops at 4, so each command knew only its own."""
+    monkeypatch.setattr(tidal_account, "ADD_CHUNK", 1)
+    pair.puts("1", "2", "3", "4", "5", add=("3", "4", "5"))
+    run_id = pair.stopped_by(lands=True, add=1)
+    _dated(pair, "3")
+    pair.right()
+    pair.provider.fails(lost, lands=True, add=1)
+    failed(pair.again("continued", run_id))
+    assert pair.provider.members == ["t1", "t2", "t3", "t4"]
+    _dated(pair, "4")
+    pair.takes_off("rekordbox", "3")
+    pair.takes_off("rekordbox", "4")
+    pair.right()
+    exited(sync())
+    _settled_as(pair, "1", "2", "5")
+
+
+@REKORDBOX
+@pytest.mark.parametrize("answered", (True, False), ids=("answered", "raised"))
+def test_a_playlist_whose_one_track_it_was_is_not_read_as_an_old_list(pair, rekordbox, answered):
+    """The check before the write read it as a track that write took off, and refused every pair for six hours."""
+    pair.takes_off("rekordbox", "2")
+    exited(sync())
+    pair.takes_off("rekordbox", "1")
+    pair.puts("3", add=("3",))
+    if answered:
+        pair.provider.stale, pair.provider.unsaid = True, {"t3"}
+        exited(gated(rekordbox=rekordbox))
+    else:
+        pair.stopped_by(lands=True, rekordbox=rekordbox, add=1)
+    assert pair.provider.members == ["t3"] and pair.pair().left == ()
+    _dated(pair, "3")
+    pair.takes_off("rekordbox", "3")
+    pair.right()
+    pair.provider.unsaid = set()
+    pair.puts("4", add=("4",))
+    exited(sync())
+    _settled_as(pair, "4")
+
+
+def test_a_row_a_sync_took_out_itself_is_no_persons_removal(pair, monkeypatch):
+    """Served the list from before both adds, it read 3 as taken off on Tidal. Nobody took it off."""
+    _asked_for_3(pair)
+    _dated(pair, "3")
+    pair.puts("1", "4", "3", "2", add=("4",))
+    pair.stopped_by(lands=True, add=1)
+    pair.puts("5", "1", "4", "3", "2", add=("5",))
+    old, served = ["t1", "t2"], pair.world.account.served
+    served[pair.account_id] = old
+    declared = property(lambda one: len(old) if served else pair.provider.declared)
+    monkeypatch.setattr(LivePlaylist, "num_tracks", declared)
+    pair.stopped_by(lands=True, add=1)
+    assert "3" not in pair.held and "t3" in pair.provider.members
+    served.clear()
+    pair.right()
+    exited(sync())
+    exited(sync())
+    assert "3" in pair.held and "t3" in pair.provider.members
+
+
 # ── the rule, and the records it reads ──────────────────────────────────────
 
 NOON = datetime(2026, 12, 1, 12, tzinfo=UTC)
@@ -319,3 +382,23 @@ def test_the_merge_takes_off_what_it_is_told_was_and_a_first_sync_nothing():
     assert merged.calls == () and merged.leader == pair_merge.merge(base, account, rekordbox).leader
     first = pair_merge.merge(None, account, rekordbox, taken_off=frozenset({"c"}))
     assert first.remove_account == () and first.add_rekordbox == ("c",)
+
+
+@pytest.mark.parametrize(
+    ("held", "read"),
+    (
+        ({"marked": "", "synced": ""}, True),
+        ({"marked": "", "synced": (NOON - SECOND).isoformat()}, True),
+        ({"marked": "", "synced": NOON.isoformat()}, False),
+        ({"marked": (NOON + SECOND).isoformat(), "synced": ""}, False),
+    ),
+    ids=("never-synced", "synced-before", "synced-since", "marked-since"),
+)
+def test_a_pair_synced_or_marked_again_since_is_told_nothing_of_it(held, read):
+    class Record:
+        done = {"mine": {STEP_ASKED_ROWS: {"t3": pair_stopped.asked_row("3", NOON.isoformat())}}}
+
+    reader = SimpleNamespace(carried=(Record(),))
+    found = pair_read._Reader.asked_rows(reader, "mine", SimpleNamespace(**held))
+    assert found == ((pair_stopped.Asked("t3", "3", NOON),) if read else ())
+    assert pair_read._Reader.asked_rows(reader, "mine", None) == ()

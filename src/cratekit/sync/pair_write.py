@@ -558,6 +558,7 @@ def apply_pair(
             db = rb_writer.open_db(rb_writer.live_db_path(cfg), require_closed=True, cfg=cfg)
             try:
                 if one.rekordbox_writes:
+                    _forget_asked(one.target.account_id, one.change.removes)
                     with rb_writer.adds_only(db, adds_only):
                         written = playlist_pair.apply(
                             cfg,
@@ -682,6 +683,33 @@ def rekordbox_half(cfg: config.Config, db: Any, pairs: Sequence[PairPlan]) -> di
         said["removed"] += written.removed
         said["renumbered"] += written.renumbered
     return said
+
+
+def _forget_asked(playlist_id: str, rows: Sequence[str]) -> None:
+    """Forget that an add asked for the tracks of rows this sync takes out of rekordbox itself (R-3026).
+
+    BEFORE THE COMMIT, since a later plan would read the row it finds gone as taken off by
+    a person, and take its track off the account. Forgotten and not committed, the track
+    is kept, as one nothing is known of is.
+    """
+    from cratekit.sync import held_plan
+
+    going = set(rows)
+    for record in held_plan.carried()[0] if going else ():
+        for key, steps in record.done.items():
+            asked = steps.get(STEP_ASKED_ROWS) if isinstance(steps, Mapping) else None
+            if not isinstance(asked, Mapping) or pair_stopped.account_of(
+                key, steps, new=NEW, made=STEP_MADE
+            ) != playlist_id:
+                continue
+            kept = {track: said for track, said in asked.items() if pair_stopped.row_of(said) not in going}
+            if len(kept) == len(asked):
+                continue
+            left = held_plan.Steps(record.run_id, record.digest, {key: {**steps, STEP_ASKED_ROWS: kept}})
+            try:
+                held_plan.carry(left, key)
+            except OSError as exc:
+                raise steps_unwritten(record.run_id, exc) from None
 
 
 def _asked_lately(cfg: config.Config, playlist_id: str) -> frozenset[str]:

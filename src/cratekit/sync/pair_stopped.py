@@ -302,13 +302,19 @@ def _steps_about(
     """Each record's steps about one account playlist."""
     for record in records:
         for key, steps in record.done.items():
-            if isinstance(steps, Mapping) and _account_of(key, steps, new=new, made=made) == account_id:
+            if isinstance(steps, Mapping) and account_of(key, steps, new=new, made=made) == account_id:
                 yield steps
 
 
 def asked_row(row: str, at: str) -> dict[str, str]:
     """What a write keeps of one track it asked for and never knew to have landed (R-3026)."""
     return {ROW: str(row), AT: str(at)}
+
+
+def row_of(said: Any) -> str:
+    """The rekordbox row :func:`asked_row` kept, or ``""`` where it does not read."""
+    row = said.get(ROW) if isinstance(said, Mapping) else None
+    return row if isinstance(row, str) else ""
 
 
 def asked_rows(
@@ -330,10 +336,9 @@ def asked_rows(
     for steps in _steps_about(records, account_id, new=new, made=made):
         tracks = steps.get(asked)
         for track, said in tracks.items() if isinstance(tracks, Mapping) else ():
-            if not isinstance(said, Mapping):
-                continue
-            row, at = said.get(ROW), placeholders.parse_hearted(said.get(AT))
-            if isinstance(row, str) and row and at is not None and since(at):
+            row = row_of(said)
+            at = placeholders.parse_hearted(said.get(AT)) if row else None
+            if at is not None and since(at):
                 found.append(Asked(str(track), row, at))
     return tuple(found)
 
@@ -441,7 +446,7 @@ def _read(
     )
 
 
-def _account_of(key: str, steps: Mapping[str, Any], *, new: str, made: str) -> str:
+def account_of(key: str, steps: Mapping[str, Any], *, new: str, made: str) -> str:
     """The account playlist one pair's steps are about: its key, or what a new pair was made as."""
     if key.startswith(new):
         return steps.get(made) if isinstance(steps.get(made), str) else ""
@@ -468,7 +473,7 @@ def passed_by(
         for key, steps in record.done.items():
             if not isinstance(steps, Mapping):
                 continue
-            if _account_of(key, steps, new=new, made=made) != account_id:
+            if account_of(key, steps, new=new, made=made) != account_id:
                 continue
             began = placeholders.parse_hearted(steps.get(account))
             if began is not None and not began > moment:
@@ -514,7 +519,7 @@ def stopped_writes(
         for key, steps in record.done.items():
             if not isinstance(steps, Mapping):
                 continue
-            account_id = _account_of(key, steps, new=new, made=made)
+            account_id = account_of(key, steps, new=new, made=made)
             if not account_id:
                 continue
             began = placeholders.parse_hearted(steps.get(account))
@@ -657,7 +662,7 @@ def reordered(kept: Sequence[str], now: Sequence[str]) -> bool:
 
 
 __all__ = [
-    "Asked", "Owed", "StoppedWrite", "asked_lately", "asked_row", "asked_rows", "finished", "front_moves",
-    "moving_step", "shows", "ordering_step",
+    "Asked", "Owed", "StoppedWrite", "account_of", "asked_lately", "asked_row", "asked_rows", "finished",
+    "front_moves", "moving_step", "row_of", "shows", "ordering_step",
     "passed", "passed_by", "positions", "reached", "reordered", "stopped_writes"
 ]

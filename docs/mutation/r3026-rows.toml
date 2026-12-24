@@ -1,0 +1,312 @@
+name = "r3026"
+pass_kind = "light"
+
+[[rows]]
+id = "R1_failed_add_keeps_no_row"
+description = "_write_account: an add that failed with nothing known keeps no row"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+                keep_rows(unanswered)
+'''
+new = '''
+                keep_rows(())
+'''
+
+[[rows]]
+id = "R2_unknown_add_keeps_no_row"
+description = "_write_account: an add answered or part landed and left not known keeps no row"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+        keep_rows(done.unconfirmed)
+'''
+new = '''
+        keep_rows(())
+'''
+
+[[rows]]
+id = "R3_row_over_the_doubt"
+description = "keep_rows: the rows are kept as the failed add's own step, over what R-3021 reads"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+            steps.mark_asked(kept, step=STEP_ASKED_ROWS)
+'''
+new = '''
+            steps.mark_asked(kept)
+'''
+
+[[rows]]
+id = "R4_earlier_command_forgotten"
+description = "mark_asked: what an earlier command of the run asked for is written over"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+            self.steps.mark(self.key, step, {**earlier, **asked})
+'''
+new = '''
+            self.steps.mark(self.key, step, {**asked})
+'''
+
+[[rows]]
+id = "R5_row_still_there"
+description = "_own_adds_taken_off: a row still in the playlist under another key is read as gone"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+        if one.row in rows or key in holding:
+'''
+new = '''
+        if key in holding:
+'''
+
+[[rows]]
+id = "R6_track_still_there"
+description = "_own_adds_taken_off: a track held through another row is read as gone"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+        if one.row in rows or key in holding:
+'''
+new = '''
+        if one.row in rows:
+'''
+
+[[rows]]
+id = "R7_no_date_taken_off"
+description = "_own_adds_taken_off: a track with no date is read as the write's own"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+all(moment is not None and moment <= one.at for moment in moments)'''
+new = '''
+all(moment is None or moment <= one.at for moment in moments)'''
+
+[[rows]]
+id = "R8_same_moment_kept"
+description = "_own_adds_taken_off: a track dated at the very moment of the write is kept"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+moment <= one.at for'''
+new = '''
+moment < one.at for'''
+
+[[rows]]
+id = "R9_any_date"
+description = "_own_adds_taken_off: a track dated after the write is read as its own"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+moment is not None and moment <= one.at for'''
+new = '''
+moment is not None for'''
+
+[[rows]]
+id = "R10_one_release_enough"
+description = "_own_adds_taken_off: one release dated by then takes every release off"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+        if moments and all('''
+new = '''
+        if moments and any('''
+
+[[rows]]
+id = "R11_off_tidal_said"
+description = "_own_adds_taken_off: a track the account does not list is said to be taken off"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+        if moments and all('''
+new = '''
+        if all('''
+
+[[rows]]
+id = "R12_snapshot_ignored"
+description = "asked_rows: what a write asked for is read past the pair's snapshot"
+file = "src/cratekit/sync/pair_read.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+            since=lambda at: since_snapshot(held, at),
+            new=NEW,
+            made=STEP_MADE,
+            asked=STEP_ASKED_ROWS,'''
+new = '''
+            since=lambda at: True,
+            new=NEW,
+            made=STEP_MADE,
+            asked=STEP_ASKED_ROWS,'''
+
+[[rows]]
+id = "R13_since_not_asked"
+description = "asked_rows: a record's moment is never held against the snapshot"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+            if at is not None and since(at):
+                found.append('''
+new = '''
+            if at is not None:
+                found.append('''
+
+[[rows]]
+id = "R14_another_pairs"
+description = "_steps_about: every pair's records are read as this one's"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+            if isinstance(steps, Mapping) and account_of(key, steps, new=new, made=made) == account_id:
+'''
+new = '''
+            if isinstance(steps, Mapping):
+'''
+
+[[rows]]
+id = "R15_empty_row"
+description = "asked_rows: a record with no row is read"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+            at = placeholders.parse_hearted(said.get(AT)) if row else None
+'''
+new = '''
+            at = placeholders.parse_hearted(said.get(AT)) if isinstance(said, Mapping) else None
+'''
+
+[[rows]]
+id = "R16_merge_ignores"
+description = "merge: a track said to be taken off is weighed as an addition"
+file = "src/cratekit/sync/pair_merge.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+        if key in taken_off:
+            continue
+'''
+new = '''
+        if key in taken_off and key in then_account:
+            continue
+'''
+
+[[rows]]
+id = "R17_first_sync_takes_off"
+description = "merge: a first sync takes off what it is told was"
+file = "src/cratekit/sync/pair_merge.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+        if first:
+            kept.add(key)
+'''
+new = '''
+        if first and key not in taken_off:
+            kept.add(key)
+'''
+
+[[rows]]
+id = "R18_plan_never_asks"
+description = "plan_pair: the merge is never told of a track taken off"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+        reader.asked_rows(target.account_id, held),
+'''
+new = '''
+        (),
+'''
+
+[[rows]]
+id = "R19_own_add_read_as_off"
+description = "_left_there: a track the stopped write asked for is read as one it took off"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+    own = frozenset(one.own_adds_off)
+'''
+new = '''
+    own = frozenset()
+'''
+
+[[rows]]
+id = "R20_own_add_not_expected"
+description = "_left_there: that track there is read as a list from before the write"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+        beside=own.union(one.account_adds, (named.remote_id for named in one.unread)),
+'''
+new = '''
+        beside=frozenset(one.account_adds).union(named.remote_id for named in one.unread),
+'''
+
+[[rows]]
+id = "R21_own_adds_not_said"
+description = "plan_pair: the plan does not say which removals are of the write's own adds"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+        own_adds_off=tuple(one for one in account_removes if alias(one) in taken_off),
+'''
+new = '''
+        own_adds_off=(),
+'''
+
+[[rows]]
+id = "R22_own_hand_not_forgotten"
+description = "apply_pair: a row the sync takes out itself is still said to be asked for"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+                    _forget_asked(one.target.account_id, one.change.removes)
+'''
+new = '''
+                    _forget_asked(one.target.account_id, ())
+'''
+
+[[rows]]
+id = "R23_every_ask_forgotten"
+description = "_forget_asked: a removal forgets every track asked for, whichever row it was"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+if pair_stopped.row_of(said) not in going}'''
+new = '''
+if not going}'''
+
+[[rows]]
+id = "R24_another_pairs_forgotten"
+description = "_forget_asked: another pair's record is written over too"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_taken_off.py"]
+old = '''
+            ) != playlist_id:
+                continue
+            kept ='''
+new = '''
+            ) == "":
+                continue
+            kept ='''
