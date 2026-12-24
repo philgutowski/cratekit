@@ -992,13 +992,22 @@ def sync_pair(ctx) -> Envelope:
                 "message": (
                     f"whether {sum(len(one.unconfirmed) for one in unconfirmed)} track(s) were "
                     f"added on the account is not known for {len(unconfirmed)} pair(s): the "
-                    f"provider's answer did not name them and it served the playlist from "
-                    f"before the add, so each pair is pending and nothing is recorded as "
-                    f"synced for it; wait a few minutes, then run crate sync pair again, "
-                    f"which adds only what is not there"
+                    f"provider's answer did not name them and it "
+                    + ("may have " if any(one.asked_before for one in unconfirmed) else "")
+                    + "served the playlist from "
+                    "before the add, so each pair is pending and nothing is recorded as "
+                    "synced for it; wait a few minutes, then run crate sync pair again, "
+                    "which adds only what is not there"
                     + (
                         f" and sends the order of {held_back} of them, not sent now"
                         if (held_back := sum(one.order_held for one in unconfirmed))
+                        else ""
+                    )
+                    + (
+                        f"; an earlier add of {again} of them failed under six hours ago and "
+                        f"may have landed, so one the provider will not add is read as "
+                        f"refused only once that has passed"
+                        if (again := sum(one.asked_before for one in unconfirmed))
                         else ""
                     )
                     + ": "

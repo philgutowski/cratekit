@@ -216,6 +216,10 @@ class Counted:
         """Asked of nobody, so counted as no request (R-2941)."""
         return self._account.unconfirmed(playlist_id)
 
+    def unanswered(self, playlist_id: str) -> tuple[str, ...]:
+        """Asked of nobody, so counted as no request (R-3021)."""
+        return self._account.unanswered(playlist_id)
+
     def lap(self) -> tuple[int, float]:
         """The requests and seconds since the last lap, and a new lap begun."""
         now = time.monotonic()

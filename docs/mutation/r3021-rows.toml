@@ -1,0 +1,224 @@
+name = "r3021"
+pass_kind = "light"
+
+[[rows]]
+id = "R1_refusal_not_doubted"
+description = "_write_account: a refused track is never held against an earlier failed add"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+            maybe = doubted()
+'''
+new = '''
+            maybe = frozenset()
+'''
+
+[[rows]]
+id = "R2b_every_refusal_doubted"
+description = "_write_account: every refused track is left not known, no earlier failed add asked for"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+            before = tuple(track for track in what.refused if track in maybe)
+'''
+new = '''
+            before = tuple(what.refused)
+'''
+
+[[rows]]
+id = "R3_asked_not_recorded"
+description = "_write_account: an add that failed records nothing of what it asked for"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+            if unanswered:
+                # R-3021.'''
+new = '''
+            if False:
+                # R-3021.'''
+
+[[rows]]
+id = "R4_asked_not_carried"
+description = "mark_asked: what a failed add asked for is not carried past its run"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+            held_plan.carry_step(self.steps, self.key, STEP_ASKED)
+'''
+new = '''
+            pass
+'''
+
+[[rows]]
+id = "R5_carried_written_over"
+description = "mark_asked: what an earlier plan of the run kept is written over"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+            held_plan.carry_step(self.steps, self.key, STEP_ASKED)
+'''
+new = '''
+            held_plan.carry(self.steps, self.key)
+'''
+
+[[rows]]
+id = "R6_unkept_hides_the_failure"
+description = "mark_asked: a record that cannot be written stops the run in the failure's place"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+            held_plan.carry_step(self.steps, self.key, STEP_ASKED)
+        except OSError:
+            return
+'''
+new = '''
+            held_plan.carry_step(self.steps, self.key, STEP_ASKED)
+        except OSError as exc:
+            raise steps_unwritten(self.steps.run_id, exc) from None
+'''
+
+[[rows]]
+id = "R7_never_sent_doubted"
+description = "add_tracks: a request our own gate stopped before it went is said to be unanswered"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+    if calls == limited and (calls or isinstance(exc, CratekitError)):
+'''
+new = '''
+    if False:
+'''
+
+[[rows]]
+id = "R8_landed_then_parked"
+description = "add_tracks: an add that landed before the gate stopped the read after it is said to be unsent"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+    if calls == limited and (calls or isinstance(exc, CratekitError)):
+'''
+new = '''
+    if isinstance(exc, CratekitError):
+'''
+
+[[rows]]
+id = "R9b_answered_still_doubted"
+description = "add_tracks: a request answered on a retry is said to be unanswered"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_failed_add_read_back.py"]
+old = '''
+                self._unanswered.pop(playlist_id, None)
+                named'''
+new = '''
+                named'''
+
+[[rows]]
+id = "R14_refusal_doubted"
+description = "_landed_nothing: an add Tidal answered with a refusal is doubted"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+    return isinstance(status, int) and 400 <= status < 500 and method == "POST"
+'''
+new = '''
+    return False
+'''
+
+[[rows]]
+id = "R15_read_refused_taken_for_the_add"
+description = "_landed_nothing: a refusal of the client's read after the add is taken for the add's own"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+    return isinstance(status, int) and 400 <= status < 500 and method == "POST"
+'''
+new = '''
+    return isinstance(status, int) and 400 <= status < 500
+'''
+
+[[rows]]
+id = "R16_server_error_taken_for_a_refusal"
+description = "_landed_nothing: a server error over the add is taken for a refusal"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+400 <= status < 500'''
+new = '''
+400 <= status < 600'''
+
+[[rows]]
+id = "R17_earlier_doubt_forgotten"
+description = "mark_asked: a later failure forgets what an earlier command left in doubt"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+            self.steps.mark(self.key, STEP_ASKED, {**earlier, **asked})
+'''
+new = '''
+            self.steps.mark(self.key, STEP_ASKED, dict(asked))
+'''
+
+[[rows]]
+id = "R10_never_past"
+description = "asked_lately: a failed add is doubted however long ago it was"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+                if moment is not None and since(moment) and lately(moment):
+'''
+new = '''
+                if moment is not None and since(moment):
+'''
+
+[[rows]]
+id = "R11b_past_a_snapshot"
+description = "asked_lately: a failed add from before the pair's last snapshot is doubted"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+                if moment is not None and since(moment) and lately(moment):
+'''
+new = '''
+                if moment is not None and lately(moment):
+'''
+
+[[rows]]
+id = "R12_another_pairs"
+description = "asked_lately: another pair's failed add is read as this one's"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+            if not isinstance(steps, Mapping) or _account_of(key, steps, new=new, made=made) != account_id:
+'''
+new = '''
+            if not isinstance(steps, Mapping):
+'''
+
+[[rows]]
+id = "R13_marked_since"
+description = "since_snapshot: a write from before the pair was marked is read as its own"
+file = "src/cratekit/sync/pair_read.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+    if marked is not None and began < marked:
+'''
+new = '''
+    if False:
+'''

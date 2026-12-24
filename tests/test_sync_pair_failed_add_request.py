@@ -2,13 +2,23 @@
 
 from __future__ import annotations
 
-import pytest
+import os
+from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
+import pytest
+import requests
+from tidalapi import request as tidal_requests
+from tidalapi.exceptions import TooManyRequests
+from tidalapi.playlist import UserPlaylist
+
+from cratekit.cli.output import timestamp
 from cratekit.core import provider_gate
+from cratekit.core.cause import CratekitError
 from cratekit.modules.outbound import account as account_module
-from cratekit.modules.outbound import tidal_account
-from cratekit.sync import held_plan, pair_stopped
-from cratekit.sync.pair_model import STEP_ORDERING
+from cratekit.modules.outbound import pairs, tidal_account
+from cratekit.sync import held_plan, pair_read, pair_stopped, pair_write, unavailable
+from cratekit.sync.pair_model import STEP_ORDERING, UNCONFIRMED
 from tests import outbound_fakes
 from tests._sync_builders import exited, failed
 from tests.cli_drive import drive
@@ -48,6 +58,8 @@ class Dropping(Answering):
             raise self.fault()
         answer = request()
         if failing:
+            # The gate let the request through: its park is the client's read after it.
+            provider_gate._PROCESS_CALLS += 1
             raise self.fault()
         return answer
 
@@ -71,6 +83,10 @@ class Dropped(Sitting):
     """The synced pair of two tracks, over a provider whose later request fails."""
 
     make = Dropping
+
+    def __init__(self, world, monkeypatch) -> None:
+        monkeypatch.setattr(provider_gate, "_PROCESS_CALLS", provider_gate._PROCESS_CALLS)
+        super().__init__(world, monkeypatch)
 
     def another_process(self) -> None:
         adapter = tidal_account.TidalAccount(
@@ -464,3 +480,392 @@ def test_a_stop_with_rekordbox_skipped_hides_no_earlier_one_that_wrote_it(droppe
     exited(sync())
     exited(sync())
     assert "5" not in dropped.held and "t5" not in dropped.provider.members
+
+
+def _in(dropped, hours: float) -> None:
+    """The clock ``hours`` on, for what a stopped write is held to."""
+    moment = datetime.now(UTC) + timedelta(hours=hours)
+    dropped.monkeypatch.setattr(unavailable, "now", lambda: moment)
+
+
+def _pending(dropped, done: dict, *asked: str) -> None:
+    """That sync said the pair pending over ``asked``, sent no move and recorded no snapshot."""
+    before = dropped.base()
+    assert done["data"]["totals"]["pending"] == [dropped.account_id]
+    (said,) = [one["message"] for one in done["warnings"] if one["code"] == UNCONFIRMED]
+    assert f"whether {len(asked)} track(s)" in said and "under six hours ago" in said
+    assert dropped.provider.moves == [] and not {f"t{one}" for one in asked} & set(before)
+
+
+@FAULTS
+@WAYS
+@pytest.mark.parametrize("olds", (1, 2), ids=("one-old", "two-old"))
+@pytest.mark.parametrize("order", (("1", "3", "2"), ("3", "2", "1")), ids=("one-move", "all-move"))
+def test_a_sync_served_the_list_from_before_the_add_records_nothing_and_the_order_is_sent(
+    dropped, fault, way, olds, order
+):
+    """R-3021: that sync said the pair synced without 3, and the next put rekordbox back to 1, 2, 3."""
+    run_id = _owes(dropped, fault, True, *order)
+    before = dropped.base()
+    for at in range(olds):
+        dropped.serves("t1", "t2")
+        _pending(dropped, exited(dropped.again(way if not at else "afresh", run_id)), "3")
+        assert dropped.base() == before and dropped.held == list(order)
+    dropped.right()
+    exited(sync())
+    _settled_as(dropped, *order)
+
+
+@FAULTS
+@WAYS
+def test_the_same_with_no_order_owed_records_nothing_without_the_track(dropped, fault, way):
+    """3 taken off on the account since was put back by the next sync, no base holding it."""
+    dropped.add("3")
+    dropped.provider.fails(fault, lands=True, add=1)
+    run_id = dropped.stops(fault)
+    dropped.serves("t1", "t2")
+    _pending(dropped, exited(dropped.again(way, run_id)), "3")
+    dropped.right()
+    exited(sync())
+    dropped.provider.members.remove("t3")
+    exited(sync())
+    _settled_as(dropped, "1", "2")
+
+
+@WAYS
+def test_a_track_refused_after_its_add_failed_is_said_so_once_six_hours_are_past(dropped, way):
+    """And no sync in between renews the six hours, so a refused track never holds the pair for good."""
+    run_id = _owes(dropped, lost, False, "1", "3", "2")
+    dropped.right()
+    dropped.provider.wont = {"t3"}
+    for hours in (0, 3, 5.9):
+        _in(dropped, hours)
+        _pending(dropped, exited(dropped.again(way if not hours else "afresh", run_id)), "3")
+        assert dropped.held == ["1", "3", "2"]
+    _in(dropped, 6.1)
+    done = exited(sync())
+    assert done["data"]["totals"]["pending"] == []
+    assert not [one for one in done["warnings"] if one["code"] == UNCONFIRMED]
+    assert dropped.base() == ("t1", "t2") == tuple(dropped.provider.members)
+    assert dropped.held == ["1", "3", "2"]
+
+
+def test_a_failure_later_on_starts_the_six_hours_again(dropped):
+    """The add asked again may have landed that time."""
+    _owes(dropped, lost, False, "1", "3", "2")
+    dropped.right()
+    dropped.provider.wont = {"t3"}
+    dropped.monkeypatch.setattr(pair_write, "timestamp", lambda: (datetime.now(UTC) + timedelta(hours=5)).isoformat())
+    dropped.provider.fails(lost, lands=True, add=1)
+    failed(sync())
+    dropped.monkeypatch.setattr(pair_write, "timestamp", timestamp)
+    dropped.right()
+    _in(dropped, 8)
+    _pending(dropped, exited(sync()), "3")
+
+
+def test_a_refused_track_no_earlier_add_asked_for_is_read_as_refused(dropped):
+    """With no stop at all, and beside one: 3 and 4 were asked by the add that failed, 5 by none."""
+    dropped.provider.wont = {"t3"}
+    dropped.add("3")
+    done = exited(sync())
+    assert done["data"]["totals"]["pending"] == [] and dropped.base() == ("t1", "t2")
+    dropped.provider.fails(lost, lands=False, add=1)
+    dropped.add("4")
+    dropped.stops(lost)
+    dropped.right()
+    dropped.provider.wont = {"t3", "t4", "t5"}
+    dropped.add("5")
+    _pending(dropped, exited(sync()), "3", "4")
+
+
+@pytest.mark.parametrize("left", (False, True), ids=("let-go", "not-let-go"))
+def test_a_sync_that_finished_since_the_failed_add_ends_the_doubt(dropped, monkeypatch, left):
+    """3 landed and was recorded; taken off and asked for again within the hour, it is refused as ever.
+
+    Also where what the failed add kept could not be let go of once the pair was done.
+    """
+    if left:
+        monkeypatch.setattr(held_plan, "let_go", lambda run_id, key: False)
+    _owes(dropped, lost, True, "1", "3", "2")
+    dropped.right()
+    exited(sync())
+    dropped.world.rekordbox_remove(dropped.rekordbox, "3")
+    exited(sync())
+    assert dropped.provider.members == ["t1", "t2"]
+    dropped.provider.wont = {"t3"}
+    dropped.add("3")
+    done = exited(sync())
+    assert done["data"]["totals"]["pending"] == [] and dropped.base() == ("t1", "t2")
+
+
+@LANDS
+def test_a_later_requests_tracks_are_not_known_either(dropped, monkeypatch, lands):
+    """4 landed and was named; 3's own request failed, and the next sync is served the list between them."""
+    monkeypatch.setattr(tidal_account, "ADD_CHUNK", 1)
+    dropped.add("3", "4")
+    _reordered(dropped.world, dropped.rekordbox, "4", "1", "3", "2")
+    dropped.provider.fails(lost, lands=lands, add=2)
+    dropped.stops(lost)
+    dropped.serves("t1", "t2", "t4")
+    dropped.provider.wont = set() if lands else {"t3"}
+    _pending(dropped, exited(sync()), "3")
+    dropped.provider.wont = set()
+    dropped.right()
+    exited(sync())
+    _settled_as(dropped, "4", "1", "3", "2")
+
+
+def test_a_removal_that_landed_before_the_failed_add_leaves_it_not_known_too(dropped):
+    dropped.world.rekordbox_remove(dropped.rekordbox, "1")
+    dropped.add("3")
+    dropped.provider.fails(lost, lands=True, add=1)
+    dropped.stops(lost)
+    dropped.serves("t2")
+    _pending(dropped, exited(sync()), "3")
+    dropped.right()
+    exited(sync())
+    _settled_as(dropped, "2", "3")
+
+
+@pytest.mark.parametrize("before", ("open-lost", "open-ceiling", "request-ceiling"))
+def test_an_add_that_was_never_sent_leaves_nothing_in_doubt(dropped, monkeypatch, before):
+    """The playlist's open failed, or our own gate stopped the request: 3 is refused at once, 2 and 1 ordered."""
+    dropped.add("3")
+    _reordered(dropped.world, dropped.rekordbox, "2", "1", "3")
+    fault = lost if before == "open-lost" else ceiling
+    if before == "request-ceiling":
+        dropped.provider.fails(fault, lands=False, add=1)
+        dropped.stops(fault)
+    else:
+        with monkeypatch.context() as closed:
+            def fails(client, playlist_id):
+                raise fault()
+
+            closed.setattr(DroppingClient, "playlist", fails)
+            dropped.stops(fault)
+        assert dropped.provider.asked["add"] == 0
+    dropped.right()
+    dropped.provider.wont = {"t3"}
+    done = exited(sync())
+    assert not [one for one in done["warnings"] if one["code"] == UNCONFIRMED]
+    exited(sync())
+    assert dropped.provider.members == ["t2", "t1"] == list(dropped.base())
+
+
+def test_an_add_answered_when_it_was_sent_again_leaves_nothing_in_doubt(dropped, monkeypatch):
+    """3's request failed, then was answered without it; 4's was stopped by our own gate."""
+    monkeypatch.setattr(tidal_account, "ADD_CHUNK", 1)
+    dropped.add("3", "4")
+    dropped.provider.wont = {"t3"}
+    send, faults = dropped.provider.send, [lost, None]
+
+    def once(kind, request):
+        fault = faults.pop(0) if faults else ceiling
+        if fault is not None:
+            raise fault()
+        return send(kind, request)
+
+    with monkeypatch.context() as failing:
+        failing.setattr(dropped.provider, "send", once)
+        failed(sync())
+    assert faults == [] and dropped.provider.members == ["t1", "t2"]
+    dropped.right()
+    done = exited(sync())
+    assert not [one for one in done["warnings"] if one["code"] == UNCONFIRMED]
+    assert dropped.provider.members == ["t1", "t2", "t4"] == list(dropped.base())
+
+
+def _client(gate, *answers: tuple[str, int]):
+    """The shipped client's own add over a transport giving each ``(method, status)`` in turn, through our gate."""
+    def send(method, url, **kwargs):
+        (wanted, status), waiting[:] = waiting[0], waiting[1:]
+        assert method == wanted
+        response = requests.Response()
+        response.status_code, response._content, response.url = status, b"{}", url
+        response.headers["Retry-After"] = "7200"
+        response.request = requests.Request(method, url).prepare()
+        return response
+
+    waiting = [*answers]
+    session = SimpleNamespace(
+        request_session=SimpleNamespace(request=send), session_id="", country_code="", token_type="",
+        access_token="", refresh_token="", config=SimpleNamespace(item_limit=100, api_v1_location="https://x.invalid/"),
+    )
+    assert gate.attach(session)
+    client = tidal_requests.Requests.__new__(tidal_requests.Requests)
+    client.session, client.config, client.latest_err_response = session, session.config, None
+    client.client_version = client.user_agent = "1"
+    playlist = UserPlaylist.__new__(UserPlaylist)
+    playlist.request, playlist.session, playlist.id = client, session, "pl-1"
+    playlist._base_url, playlist.num_tracks, playlist._etag = "playlists/%s", 2, None
+    return playlist, waiting
+
+
+@pytest.mark.parametrize(
+    ("answers", "doubted"),
+    (
+        ((("POST", 400),), False),
+        ((("POST", 403),), False),
+        ((("POST", 412),), False),
+        ((("POST", 429),), False),
+        ((("POST", 500),), True),
+        ((("POST", 200), ("GET", 403)), True),
+        ((("POST", 200), ("GET", 429)), True),
+    ),
+    ids=("bad", "forbidden", "stale-tag", "limited-and-closed", "server", "read-refused", "read-limited"),
+)
+def test_an_add_tidal_refused_leaves_nothing_in_doubt_and_a_read_refused_after_it_does(
+    dropped, monkeypatch, tmp_path, answers, doubted
+):
+    """Over the client's own add, whose read again after the request fails in the same words."""
+    dropped.add("3")
+    _reordered(dropped.world, dropped.rekordbox, "2", "1", "3")
+    gate = provider_gate.Gate(provider_gate.GateSettings(min_interval_s=0.0), path=tmp_path / "gate.json")
+
+    read: list[bool] = []
+
+    def add(playlist, media_ids, allow_duplicates=False):
+        client, waiting = _client(gate, *answers)
+        with pytest.raises((requests.HTTPError, TooManyRequests, CratekitError)) as raised:
+            client.add(media_ids)
+        read.append(not waiting)
+        raise raised.value
+
+    with monkeypatch.context() as answered:
+        answered.setattr(DroppingPlaylist, "add", add)
+        failed(sync())
+    assert read and all(read), "the failure was not the answer this case is about"
+    dropped.right()
+    dropped.provider.wont = {"t3"}
+    done = exited(sync())
+    assert bool([one for one in done["warnings"] if one["code"] == UNCONFIRMED]) is doubted
+    exited(sync())
+    assert dropped.provider.members == (["t1", "t2"] if doubted else ["t2", "t1"])
+
+
+def test_a_later_requests_failure_forgets_no_track_an_earlier_command_left_in_doubt(dropped, monkeypatch):
+    """The continue is answered over 3, served the old list, and then loses 4's own request."""
+    monkeypatch.setattr(tidal_account, "ADD_CHUNK", 1)
+    dropped.add("3", "4")
+    _reordered(dropped.world, dropped.rekordbox, "1", "3", "4", "2")
+    dropped.provider.fails(lost, lands=True, add=1)
+    run_id = dropped.stops(lost)
+    dropped.serves("t1", "t2")
+    dropped.provider.fails(lost, lands=False, add=2)
+    failed(dropped.again("continued", run_id))
+    dropped.world.rekordbox_remove(dropped.rekordbox, "4")
+    dropped.serves("t1", "t2")
+    _pending(dropped, exited(sync()), "3")
+    dropped.right()
+    exited(sync())
+    _settled_as(dropped, "1", "3", "2")
+
+
+def _answered(run_id: str) -> tuple[int, dict]:
+    """The run continued, each gate it asks at answered again: a plan made again is a new question."""
+    for _ in range(8):
+        code, envelope = drive(["--run", run_id, *VERB])
+        cause = envelope.get("cause") or {}
+        gate = (cause.get("detail") or {}).get("gate")
+        if not gate:
+            return code, envelope
+        drive(["run", "decide", run_id, gate, "apply", "--actor", "a-person"])
+    raise AssertionError("the run asked for ever")
+
+
+@pytest.mark.parametrize("why", ("another-pair", "plan-aged"))
+def test_a_run_planned_again_whose_add_fails_keeps_the_order_its_first_plan_owed(dropped, why):
+    """What the first plan kept past the run is added to, never written over."""
+    run_id = _owes(dropped, lost, False, "1", "3", "2")
+    dropped.right()
+    if why == "another-pair":
+        other = dropped.world.playlist("Closer", "4", "5")
+        dropped.world.account.playlists["pl-other"] = ["t4", "t5"]
+        dropped.world.account.titles["pl-other"] = "Closer"
+        exited(sync(["sync", "pair", "pl-other", "--rekordbox", other]))
+    else:
+        for one in (held_plan.path(run_id), held_plan.steps_path(run_id)):
+            old = one.stat().st_mtime - 2 * held_plan.KEEP.total_seconds()
+            os.utime(one, (old, old))
+    dropped.provider.fails(lost, lands=True, add=1)
+    failed(_answered(run_id))
+    assert "t3" in dropped.provider.members and len(_kept_orders()) == 1
+    dropped.serves("t1", "t2")
+    _pending(dropped, exited(sync()), "3")
+    dropped.right()
+    exited(sync())
+    _settled_as(dropped, "1", "3", "2")
+
+
+def test_a_failed_add_that_cannot_be_kept_still_stops_as_itself(dropped):
+    """The park says how to continue the run, which a refusal over the record would hide."""
+    dropped.add("3")
+    dropped.provider.fails(ceiling, lands=True, add=1)
+    kept = held_plan.carried_dir()
+    kept.parent.mkdir(parents=True, exist_ok=True)
+    kept.write_text("not a directory")
+    dropped.stops(ceiling)
+
+
+def test_a_pair_made_on_the_account_whose_add_failed_is_not_recorded_empty(world, monkeypatch):
+    """A first sync, whose playlist this verb made: its steps are kept under no account playlist's name."""
+    rekordbox = world.in_gig_ready("Closer", "4", "5")
+    whole = type(world.account).add_tracks
+
+    def landing(account, playlist_id, remote_ids):
+        whole(account, playlist_id, remote_ids)
+        account._unanswered[playlist_id] = remote_ids
+        raise lost()
+
+    monkeypatch.setattr(type(world.account), "add_tracks", landing)
+    failed(sync())
+    monkeypatch.setattr(type(world.account), "add_tracks", lambda account, playlist_id, remote_ids: ())
+    account_id = world.titled("GIG READY Closer")
+    there = world.account.playlists[account_id]
+    world.account.playlists[account_id] = []
+    done = exited(sync())
+    assert done["data"]["totals"]["pending"] == [account_id]
+    assert pairs.PairStore(world.cfg).get(account_id).account is None
+    monkeypatch.setattr(type(world.account), "add_tracks", whole)
+    world.account.playlists[account_id] = there
+    exited(sync())
+    assert pairs.PairStore(world.cfg).get(account_id).account == ("t4", "t5")
+    assert world.held(rekordbox) == ["4", "5"]
+
+
+def _recorded(key: str = "pl-1", at: str = "2026-12-01T10:30:00+00:00", **steps) -> SimpleNamespace:
+    return SimpleNamespace(done={key: {"asked": {"t3": at}, **steps}})
+
+
+@pytest.mark.parametrize(
+    ("record", "found"),
+    (
+        (_recorded(), {"t3"}),
+        (_recorded("pl-2"), set()),
+        (_recorded("new:Opener", made="pl-1"), {"t3"}),
+        (_recorded("new:Opener"), set()),
+        (_recorded(at="not a moment"), set()),
+        (_recorded(asked=["t3"]), set()),
+    ),
+    ids=("own", "another-pair", "made-by-it", "never-made", "unread-moment", "unread-tracks"),
+)
+def test_what_a_failed_add_asked_for_is_read_off_this_pairs_records_alone(record, found):
+    """A moment that does not read doubts nothing, or it would hold the pair for good."""
+    asked = pair_stopped.asked_lately(
+        [record], account_id="pl-1", since=lambda at: True, lately=lambda at: True,
+        new="new:", made="made", asked="asked",
+    )
+    assert asked == found
+
+
+@pytest.mark.parametrize(
+    ("marked", "synced", "after"),
+    (("09", "", True), ("11", "", False), ("08", "09", True), ("08", "10", False), ("08", "unread", False)),
+)
+def test_a_write_from_before_the_pairs_mark_or_snapshot_says_nothing_of_it(marked, synced, after):
+    held = SimpleNamespace(
+        marked=f"2026-12-01T{marked}:00:00+00:00",
+        synced=f"2026-12-01T{synced}:00:00+00:00" if synced else "",
+    )
+    assert pair_read.since_snapshot(held, datetime(2026, 12, 1, 10, tzinfo=UTC)) is after

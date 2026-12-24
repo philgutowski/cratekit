@@ -944,6 +944,9 @@ STEP_QUEUED = "queued"
 
 STEP_ACCOUNT = "account"
 
+#: R-3021. The tracks an add request that failed may have landed, each with when; kept apart from the order, which may not be owed.
+STEP_ASKED = "asked"
+
 STEP_ORDERING = "ordering"
 
 
