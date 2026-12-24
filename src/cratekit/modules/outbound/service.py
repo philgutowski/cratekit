@@ -46,7 +46,7 @@ a title back, and ``export set --rename``, which follows a rename in the library
 
 from __future__ import annotations
 
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Protocol
@@ -67,6 +67,16 @@ AGREEING_RELEASES = "of them agree with this row's artist, title and version"
 #: under ``problem``. An outage and a timeout carry the same reason and never the mark,
 #: so a reader that acts on a playlist being gone reads this alone (R-2917).
 ABSENT = "absent"
+
+
+@dataclass(frozen=True, slots=True)
+class Answered:
+    """What the answered requests of one add came to beside its own answer (R-3029)."""
+
+    #: The tracks an answer named, which landed.
+    named: frozenset[str] = frozenset()
+    #: Each track an answer left out that may be there all the same, with the others its request asked for.
+    left: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -236,6 +246,12 @@ class RemoteAccount(Protocol):
 
         Asks the provider nothing. Empty where the failure came before a request was sent,
         where the provider answered it with a refusal, or after every one was answered.
+        """
+
+    def answered(self, playlist_id: str) -> Answered:
+        """What the answered requests of the last :meth:`add_tracks` there said and left in doubt (R-3029).
+
+        Asks the provider nothing.
         """
 
     def folders(self) -> dict[str, str]:

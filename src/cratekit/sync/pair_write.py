@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
@@ -21,6 +21,7 @@ from cratekit.sync.pair_model import (
     PAIR_SOURCE,
     STEP_ACCOUNT,
     STEP_ASKED,
+    STEP_ASKED_ROWS,
     STEP_DONE,
     STEP_MADE,
     STEP_MAKING,
@@ -69,7 +70,7 @@ class Done:
     left: tuple[str, ...] = ()
     #: R-2941. Whether an order was owed beside an add not known whole, and not sent.
     order_held: bool = False
-    #: R-3021. How many of ``unconfirmed`` an earlier add that failed had asked for.
+    #: R-3021, R-3029. How many of ``unconfirmed`` an earlier add, or request, may have landed.
     asked_before: int = 0
 
     @property
@@ -356,8 +357,8 @@ class PairSteps:
         except OSError as exc:
             raise steps_unwritten(self.steps.run_id, exc) from None
 
-    def mark_asked(self, asked: Mapping[str, str]) -> None:
-        """Record and carry what an add that failed asked for (R-3021).
+    def mark_asked(self, asked: Mapping[str, Any], *, step: str = STEP_ASKED) -> None:
+        """Record and carry what an add that failed asked for (R-3021), or an answered one left out (R-3029), as ``step``.
 
         ONE THAT CANNOT BE KEPT IS LEFT, since the add's own failure is what the run
         stops on, a park with how to continue it among them.
@@ -368,10 +369,10 @@ class PairSteps:
 
         try:
             # BESIDE WHAT AN EARLIER COMMAND ASKED FOR, or a later request's failure forgets it.
-            before = self.get(STEP_ASKED) or self.carried(STEP_ASKED)
+            before = self.get(step) or self.carried(step)
             earlier = before if isinstance(before, Mapping) else {}
-            self.steps.mark(self.key, STEP_ASKED, {**earlier, **asked})
-            held_plan.carry_step(self.steps, self.key, STEP_ASKED)
+            self.steps.mark(self.key, step, {**earlier, **asked})
+            held_plan.carry_step(self.steps, self.key, step)
         except OSError:
             return
 
@@ -557,6 +558,7 @@ def apply_pair(
             db = rb_writer.open_db(rb_writer.live_db_path(cfg), require_closed=True, cfg=cfg)
             try:
                 if one.rekordbox_writes:
+                    _forget_asked(one.target.account_id, one.change.removes)
                     with rb_writer.adds_only(db, adds_only):
                         written = playlist_pair.apply(
                             cfg,
@@ -594,7 +596,7 @@ def apply_pair(
                 steps,
                 account_listed=account_listed,
                 rekordbox_after=rekordbox_after,
-                doubted=lambda: _asked_lately(cfg, playlist_id),
+                earlier=Earlier(cfg, playlist_id),
             )
         except Exception:
             if done.pending:
@@ -683,26 +685,161 @@ def rekordbox_half(cfg: config.Config, db: Any, pairs: Sequence[PairPlan]) -> di
     return said
 
 
-def _asked_lately(cfg: config.Config, playlist_id: str) -> frozenset[str]:
-    """The tracks an add on this pair that failed under six hours ago may have landed (R-3021)."""
-    from cratekit.modules.outbound import pairs
-    from cratekit.sync import held_plan, pair_held, pair_read
+def _rewrite_asked(
+    playlist_id: str, now: Callable[[Mapping[str, Any]], Mapping[str, Any]]
+) -> None:
+    """Say anew what each unfinished write on this pair asked for, all else it kept left as it is (R-3026)."""
+    from cratekit.sync import held_plan
 
-    held = pairs.PairStore(cfg).get(playlist_id)
-    if held is None:
-        return frozenset()
-    # EVERY FAILED ADD IS CARRIED, and its own run's steps say no more. One that does
-    # not read is named by the plan (U225).
-    records, _problems = held_plan.carried()
-    return pair_stopped.asked_lately(
-        records,
-        account_id=playlist_id,
-        since=lambda at: pair_read.since_snapshot(held, at),
-        lately=pair_held.lately,
-        new=NEW,
-        made=STEP_MADE,
-        asked=STEP_ASKED,
+    for record in held_plan.carried()[0]:
+        for key, steps in record.done.items():
+            asked = steps.get(STEP_ASKED_ROWS) if isinstance(steps, Mapping) else None
+            if not isinstance(asked, Mapping) or pair_stopped.account_of(
+                key, steps, new=NEW, made=STEP_MADE
+            ) != playlist_id:
+                continue
+            said = dict(now(asked))
+            if said == asked:
+                continue
+            left = held_plan.Steps(record.run_id, record.digest, {key: {**steps, STEP_ASKED_ROWS: said}})
+            try:
+                held_plan.carry(left, key)
+            except OSError as exc:
+                raise steps_unwritten(record.run_id, exc) from None
+
+
+def _forget_asked(playlist_id: str, rows: Sequence[str]) -> None:
+    """Forget that an add asked for the tracks of rows this sync takes out of rekordbox itself (R-3026).
+
+    BEFORE THE COMMIT, since a later plan would read the row it finds gone as taken off by
+    a person, and take its track off the account. Forgotten and not committed, the track
+    is kept, as one nothing is known of is.
+    """
+    going = set(rows)
+    if going:
+        _rewrite_asked(
+            playlist_id,
+            lambda asked: {
+                track: said for track, said in asked.items() if pair_stopped.row_of(said) not in going
+            },
+        )
+
+
+def _say_taken_off(playlist_id: str, tracks: Iterable[str]) -> None:
+    """Say of each of these, put there by a write's own add, that it is known to be off again (R-3026).
+
+    One that cannot be kept is left, since the removal landed and the write goes on.
+    """
+    off, at = set(tracks), timestamp()
+    if not off:
+        return
+    try:
+        _rewrite_asked(
+            playlist_id,
+            lambda asked: {
+                track: {**said, pair_stopped.OFF: at}
+                if track in off and pair_stopped.row_of(said)
+                else said
+                for track, said in asked.items()
+            },
+        )
+    except CratekitError:
+        return
+
+
+class Earlier:
+    """The tracks earlier adds on one pair may have landed all the same (R-3021, R-3029), read once when first asked."""
+
+    def __init__(self, cfg: config.Config | None = None, playlist_id: str = "") -> None:
+        self._cfg = cfg
+        self._playlist_id = playlist_id
+        self._read: tuple[Any, list[Any]] | None = None
+
+    def _which(self) -> tuple[list[Any], dict[str, Any]]:
+        from cratekit.modules.outbound import pairs
+        from cratekit.sync import held_plan, pair_read
+
+        if self._read is None:
+            held = pairs.PairStore(self._cfg).get(self._playlist_id) if self._cfg is not None else None
+            # EVERY SUCH ADD IS CARRIED, and its own run's steps say no more. One that does
+            # not read is named by the plan (U225).
+            self._read = held, held_plan.carried()[0] if held is not None else []
+        held, records = self._read
+        return records, {
+            "account_id": self._playlist_id,
+            "since": lambda at: pair_read.since_snapshot(held, at),
+            "new": NEW,
+            "made": STEP_MADE,
+            "asked": STEP_ASKED,
+        }
+
+    def lately(self, after: Callable[[Collection[str]], bool]) -> frozenset[str]:
+        """Those in doubt under six hours, ``after`` saying what the reading at hand is from after."""
+        from cratekit.sync import pair_held
+
+        records, which = self._which()
+        return pair_stopped.asked_lately(records, lately=pair_held.lately, after=after, **which)
+
+    def ever(self) -> frozenset[str]:
+        """Those asked for at any time since the pair's snapshot."""
+        records, which = self._which()
+        return pair_stopped.asked_lately(records, lately=lambda at: True, **which)
+
+    def since(self) -> dict[str, datetime]:
+        """When the doubt over each an answered add left out began."""
+        records, which = self._which()
+        return pair_stopped.doubted_since(records, **which)
+
+
+def _in_doubt(
+    remote: Any, playlist_id: str, what: Any, steps: PairSteps, earlier: Earlier
+) -> tuple[str, ...]:
+    """The tracks of ``what.refused`` that may be there all the same, keeping what this add leaves in doubt (R-3029).
+
+    A READING FROM AFTER AN ADD SETTLES WHAT THAT ADD LEFT OUT, and one is known by what it
+    shows: another track the same request asked for, unless an earlier add had asked for
+    it and may have landed it, or, for an earlier add, any this command's answers named.
+    """
+    from cratekit.sync import pair_held
+
+    if not what.refused and not what.unconfirmed:
+        return ()
+    answered = remote.answered(playlist_id)
+    ever = earlier.ever() if answered.left else frozenset()
+    since = earlier.since() if answered.left else {}
+    beside = {
+        one: [other for other in others if other in answered.named or other not in ever]
+        for one, others in answered.left.items()
+    }
+    # The right read back that refused these, which the adapter holds: no request.
+    shown = frozenset(remote.playlist_tracks(playlist_id)) if what.refused else frozenset()
+    # R-3021. REFUSED OR ALREADY THERE, one an add asked for just before.
+    maybe = (
+        earlier.lately(lambda others: bool(answered.named) or not shown.isdisjoint(others))
+        if what.refused
+        else frozenset()
     )
+    before = tuple(
+        one
+        for one in what.refused
+        if one in maybe
+        or (
+            one in beside
+            and shown.isdisjoint(beside[one])
+            # NOR PAST THE SIX HOURS of the first such add, or one refused would be held for good.
+            and (one not in since or pair_held.lately(since[one]))
+        )
+    )
+    unknown = {*what.unconfirmed, *before}
+    at = timestamp()
+    left = {
+        one: pair_stopped.left_out(at, since[one].isoformat() if one in since else at, others)
+        for one, others in beside.items()
+        if one in unknown
+    }
+    if left:
+        steps.mark_asked(left)
+    return before
 
 
 def _said_by_the_stopped(one: PairPlan) -> bool:
@@ -721,13 +858,13 @@ def _write_account(
     *,
     account_listed: Sequence[str] | None,
     rekordbox_after: Sequence[playlist_pair.Row] | None = None,
-    doubted: Callable[[], frozenset[str]] = frozenset,
+    earlier: Earlier | None = None,
 ) -> tuple[str, ...] | None:
     """The account side of one pair's write, and the playlist after it, or None when its order stopped (U220).
 
     Apart from :func:`apply_pair` so the adapter's readings are kept however it ends (U226).
-    ``doubted`` answers the tracks an earlier add that failed may have landed (R-3021),
-    asked only where the provider refused one.
+    ``earlier`` answers the tracks an earlier add may have landed (R-3021, R-3029),
+    asked only where this one left a track out.
     """
     from cratekit.favorites import placeholders
     from cratekit.modules.outbound import adds
@@ -783,6 +920,14 @@ def _write_account(
         )
         steps.carry()
 
+    def keep_rows(tracks: Sequence[str]) -> None:
+        """Keep which row each of these was, asked for and not known to have landed (R-3026)."""
+        at = timestamp()
+        rows = {track: one.content_of.get(pair_model.remote_key(track), "") for track in tracks}
+        kept = {track: pair_stopped.asked_row(row, at) for track, row in rows.items() if row}
+        if kept:
+            steps.mark_asked(kept, step=STEP_ASKED_ROWS)
+
     asked = False
     stopped: Exception | None = None
     if held is not None and held.isdisjoint(one.account_removes):
@@ -794,6 +939,7 @@ def _write_account(
             removed = tuple(remote.remove_tracks(playlist_id, one.account_removes))
         except Exception:
             removed = remote.taken_off(playlist_id)
+            _say_taken_off(playlist_id, set(removed).intersection(one.own_adds_off))
             if removed:
                 # R-2996. AN EARLIER REQUEST LANDED. Not one of the rest is said to be
                 # there, or a list from between two requests would read as the playlist
@@ -806,6 +952,7 @@ def _write_account(
                     before, one.account_removes, ()
                 ) or pair_merge.appended(before, removed, ())
             raise
+        _say_taken_off(playlist_id, set(removed).intersection(one.own_adds_off))
         done.account_removed = len(removed)
     if held is not None and held.issuperset(one.account_adds):
         added = one.account_adds
@@ -820,9 +967,10 @@ def _write_account(
             if unanswered:
                 # R-3021. THESE MAY HAVE LANDED, which no later answer tells: a provider
                 # holding a track names nothing, and a list from before the add, as long
-                # as its count, then reads it as refused. NOT ONE THAT WAS ANSWERED, nor
-                # one never sent, which the next right reading refuses as before.
+                # as its count, then reads it as refused. NOT ONE NEVER SENT, which the
+                # next right reading refuses as before.
                 steps.mark_asked(dict.fromkeys(unanswered, timestamp()))
+                keep_rows(unanswered)
             if not came and not removed:
                 if one.account_order and not ordering and not _said_by_the_stopped(one):
                     # R-3011. THE ORDER OWED IS KEPT, AND NOTHING ELSE: the request may have
@@ -836,12 +984,11 @@ def _write_account(
         # With no answer at all, not one of these is known.
         what = came[0] if came else adds.Added(unconfirmed=tuple(one.account_adds))
         added, done.unconfirmed = what.landed, what.unconfirmed
-        if what.refused:
-            # R-3021. REFUSED OR ALREADY THERE, one an add asked for just before it failed.
-            maybe = doubted()
-            before = tuple(track for track in what.refused if track in maybe)
+        if came:
+            before = _in_doubt(remote, playlist_id, what, steps, earlier or Earlier())
             done.unconfirmed, done.asked_before = (*done.unconfirmed, *before), len(before)
         done.account_added = len(set(added))
+        keep_rows(done.unconfirmed)
 
     if one.account_order:
         moving = steps.get(STEP_MOVING)

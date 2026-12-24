@@ -849,11 +849,12 @@ class LeftThere:
     """
 
     tracks: tuple[str, ...]
-    #: The plan's removals that write is known to have landed.
+    #: The plan's removals that write is known to have landed, never one it asked to add (R-3026).
     off: frozenset[str]
     #: The plan's removals it is not, which a right list may hold or lack.
     owed: frozenset[str]
-    #: What a right list may hold beside ``tracks``: the plan's additions and its unread tracks.
+    #: What a right list may hold beside ``tracks``: the plan's additions, its unread
+    #: tracks, and those it takes off that this pair's own add may have landed (R-3026).
     beside: frozenset[str]
     #: Whether this run's account write began, so its moves, or those of a run between
     #: its stop and this continue, may have changed the order.
@@ -900,9 +901,17 @@ def _left_there(one: PairPlan, steps: PairSteps, held: Any) -> LeftThere | None:
     (U225), all a run stopped among its moves has, and the snapshot of a later sync
     that finished the pair, told by its lacking a track this plan takes off.
     """
-    from cratekit.sync import pair_held, pair_read
+    from cratekit.sync import held_plan, pair_held, pair_read
 
-    removes = frozenset(one.account_removes)
+    # R-3026. A TRACK A STOPPED WRITE ASKED FOR IS IN NO RECORD OF WHAT IT LEFT, which
+    # would read as that write having taken it off, and its list as one from before it.
+    # NOT ONE A WRITE SINCE IS KNOWN TO HAVE TAKEN OFF, an earlier command of this run
+    # among them: a list holding that one is from before it, or a person put it back.
+    own = frozenset(one.own_adds_off)
+    if own:
+        records, _problems = held_plan.carried()
+        own -= pair_stopped.known_off(pair_read.asked_rows(records, one.target.account_id, held))
+    removes = frozenset(one.account_removes) - own
 
     def step(name: str) -> Any:
         return steps.get(name) or steps.carried(name)
@@ -928,7 +937,7 @@ def _left_there(one: PairPlan, steps: PairSteps, held: Any) -> LeftThere | None:
         tracks=tracks,
         off=removes.difference(tracks),
         owed=removes.intersection(tracks),
-        beside=frozenset(one.account_adds).union(named.remote_id for named in one.unread),
+        beside=own.union(one.account_adds, (named.remote_id for named in one.unread)),
         moved=moved,
     )
 

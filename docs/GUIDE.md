@@ -3450,16 +3450,24 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   the add landed (R-3011). Where Tidal did not answer that request with a refusal, its tracks may be
   on the playlist though a later sync asks for one again and Tidal neither names nor lists it,
   so for six hours after the last such failure the pair is left pending as above, its order
-  still owed (R-3021). A track Tidal really will not add is read as refused by the first sync
+  still owed (R-3021). So is one Tidal answered without naming, where the list read back after
+  it was from before the add or could not be read, or the request failed once and was answered when
+  sent again (R-3029), for six hours after the first such add since the pair last synced, which a
+  later one does not start again; but a list that shows another track the latest such request asked for,
+  or one a later sync has just added, is from after it and settles the track at once. A track Tidal really will not add is read as refused by the first sync
   after that. The order is kept too where that sync was itself finishing an
   earlier stopped one, stopped among its moves or with rekordbox written where this one
   skipped it: a row put among the others between the two keeps its place, unless you moved
   it past one of them on Tidal since, and a track the first brought into rekordbox, taken off since, stays
   off (R-3020). So does that track where this sync, rekordbox skipped, landed part of its write or came to
   its order before it stopped, and a track this one took off Tidal that you put back there is kept
-  (R-3025). A track whose own add is the one that failed, taken off in
-  rekordbox before the next sync, can come back; take it off again once the pair has
-  synced. Continuing that run,
+  (R-3025). A track whose own add is the one not known to have landed, taken off in
+  rekordbox before the next sync, stays off: that sync takes it off Tidal where the add
+  did land (R-3026). It goes only where Tidal dates it no later than that write. With a
+  later date, or none, you may have added it there since, so it is kept on both sides, and
+  taking it off once more after that sync holds. It is kept too where the pair had never
+  synced whole, since a first sync only adds. Taken off on Tidal instead, it comes
+  back, since nothing tells that from an add that did not land. Continuing that run,
   or one the call ceiling stopped among its order's moves, holds the list Tidal
   serves to what the stopped write left there, or a later sync if one finished the
   pair, for six hours after it (R-2995): one from before that write is asked about once more, and the

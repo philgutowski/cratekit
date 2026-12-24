@@ -26,6 +26,10 @@ before ``Base.synced``, or with no zone, is unknown. Where either moment is
 unknown, as a removal's usually is, the addition wins, and every such call is
 returned (``Merged.calls``) so the gate names it. A tie keeps the track.
 
+**A TRACK THE CALLER KNOWS WAS TAKEN OFF IS (R-3026).** ``taken_off`` names a track the
+last write put on the account itself, unrecorded in either base, that a person took off
+in rekordbox since. It is no addition, so it is not weighed as one.
+
 **THE FIRST SYNC ADDS ONLY.** With no base nothing can have been removed.
 
 **THE ORDER FOLLOWS THE SIDE THAT CHANGED ORDER.** Rekordbox leads when it
@@ -231,11 +235,13 @@ def merge(
     *,
     stopped: Stopped | None = None,
     order_kept: bool = True,
+    taken_off: frozenset[str] = frozenset(),
 ) -> Merged:
     """Decide the list both sides should hold. Pure.
 
-    ``base`` is None on a pair's first sync. ``stopped`` (U225) and
-    ``order_kept`` (U231, R-1416) steer the order rule, as the module says.
+    ``base`` is None on a pair's first sync, which takes nothing off, ``taken_off``
+    (R-3026) included. ``stopped`` (U225) and ``order_kept`` (U231, R-1416) steer the
+    order rule, as the module says.
     """
     held_account = set(account.keys)
     held_rekordbox = set(rekordbox.keys)
@@ -262,6 +268,8 @@ def merge(
     for key in distinct((*account.keys, *rekordbox.keys)):
         if first:
             kept.add(key)
+            continue
+        if key in taken_off:
             continue
         added_account = key in held_account and (
             key not in then_account or key in account.readded

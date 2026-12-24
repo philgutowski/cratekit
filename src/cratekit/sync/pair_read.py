@@ -22,6 +22,7 @@ from cratekit.sync.pair_model import (
     OWNED_STATE,
     PAIR_SOURCE,
     STEP_ACCOUNT,
+    STEP_ASKED_ROWS,
     STEP_DONE,
     STEP_MADE,
     STEP_MOVED,
@@ -46,6 +47,20 @@ def since_snapshot(held: Any, began: datetime) -> bool:
         synced = placeholders.parse_hearted(held.synced)
         return synced is not None and began > synced
     return True
+
+
+def asked_rows(records: Iterable[Any], account_id: str, held: Any) -> tuple[pair_stopped.Asked, ...]:
+    """The tracks this pair's writes asked for since its snapshot and never knew to have landed (R-3026)."""
+    if not account_id or held is None:
+        return ()
+    return pair_stopped.asked_rows(
+        records,
+        account_id=account_id,
+        since=lambda at: since_snapshot(held, at),
+        new=NEW,
+        made=STEP_MADE,
+        asked=STEP_ASKED_ROWS,
+    )
 
 
 @dataclass
@@ -180,6 +195,20 @@ class _Reader:
             ),
             tuple(problems),
         )
+
+    @cached_property
+    def carried(self) -> tuple[Any, ...]:
+        """What every unfinished write carried past its run, read once per plan.
+
+        One that does not read is named by :attr:`stopped`.
+        """
+        from cratekit.sync import held_plan
+
+        return tuple(held_plan.carried()[0])
+
+    def asked_rows(self, account_id: str, held: Any) -> tuple[pair_stopped.Asked, ...]:
+        """:func:`asked_rows` over what every unfinished write carried."""
+        return asked_rows(self.carried, account_id, held)
 
     def stopped_write(self, account_id: str, held: Any) -> Any:
         """The write on this pair that stopped part way through its order since its snapshot, or None (U225).

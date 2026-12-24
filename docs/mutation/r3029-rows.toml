@@ -1,0 +1,243 @@
+name = "r3029"
+pass_kind = "light"
+
+[[rows]]
+id = "R1_sent_again_not_doubted"
+description = "_in_doubt: a track of a request that raised and was answered when sent again is read as refused"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_answered_add.py", "tests/test_sync_pair_failed_add_request.py"]
+old = '''
+            one in beside
+            and shown'''
+new = '''
+            False
+            and shown'''
+
+[[rows]]
+id = "R2_sent_again_never_settled"
+description = "_in_doubt: such a track is doubted though the read back shows another its request asked for"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_answered_add.py", "tests/test_sync_pair_failed_add_request.py"]
+old = '''
+            and shown.isdisjoint(beside[one])
+'''
+new = '''
+'''
+
+[[rows]]
+id = "R3_named_settles_nothing"
+description = "_in_doubt: a track this command's answers named does not settle an earlier add's"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_answered_add.py", "tests/test_sync_pair_failed_add_request.py"]
+old = '''
+        earlier.lately(lambda others: bool(answered.named) or not shown.isdisjoint(others))
+'''
+new = '''
+        earlier.lately(lambda others: not shown.isdisjoint(others))
+'''
+
+[[rows]]
+id = "R4_shown_settles_nothing"
+description = "_in_doubt: a read back showing another track of the earlier add does not settle it"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_answered_add.py", "tests/test_sync_pair_failed_add_request.py"]
+old = '''
+        earlier.lately(lambda others: bool(answered.named) or not shown.isdisjoint(others))
+'''
+new = '''
+        earlier.lately(lambda others: bool(answered.named))
+'''
+
+[[rows]]
+id = "R5_asked_earlier_is_a_witness"
+description = "_in_doubt: a track an earlier add had asked for is kept as proof of a later one"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_answered_add.py", "tests/test_sync_pair_failed_add_request.py"]
+old = '''
+        one: [other for other in others if other in answered.named or other not in ever]
+'''
+new = '''
+        one: list(others)
+'''
+
+[[rows]]
+id = "R6_named_now_is_no_witness"
+description = "_in_doubt: a track asked for earlier and named now is not kept as proof"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_answered_add.py", "tests/test_sync_pair_failed_add_request.py"]
+old = '''
+        one: [other for other in others if other in answered.named or other not in ever]
+'''
+new = '''
+        one: [other for other in others if other not in ever]
+'''
+
+[[rows]]
+id = "R7_every_add_renews"
+description = "_in_doubt: each add that leaves a track not known starts its six hours again"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_answered_add.py", "tests/test_sync_pair_failed_add_request.py"]
+old = '''
+since[one].isoformat() if one in since else at'''
+new = '''
+at'''
+
+[[rows]]
+id = "R8_sent_again_past_six_hours"
+description = "_in_doubt: a request that raises in every sync holds a refused track for good"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_answered_add.py", "tests/test_sync_pair_failed_add_request.py"]
+old = '''
+            and (one not in since or pair_held.lately(since[one]))
+'''
+new = '''
+'''
+
+[[rows]]
+id = "R9_nothing_kept"
+description = "_in_doubt: what an answered add left in doubt is not recorded"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_answered_add.py", "tests/test_sync_pair_failed_add_request.py"]
+old = '''
+    if left:
+        steps.mark_asked(left)
+'''
+new = '''
+    if not left:
+        steps.mark_asked(left)
+'''
+
+[[rows]]
+id = "R10_settled_unread"
+description = "asked_lately: a reading from after the add does not settle what it left out"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_answered_add.py", "tests/test_sync_pair_failed_add_request.py"]
+old = '''
+        if began is not None and lately(began) and not settled:
+'''
+new = '''
+        if began is not None and lately(began):
+'''
+
+[[rows]]
+id = "R11_time_unread"
+description = "asked_lately: what an answered add left out is doubted whatever its age"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_answered_add.py", "tests/test_sync_pair_failed_add_request.py"]
+old = '''
+        if began is not None and lately(began) and not settled:
+'''
+new = '''
+        if began is not None and not settled:
+'''
+
+[[rows]]
+id = "R12_first_add_judges"
+description = "asked_lately: the first answered add, not the latest, says what settles a track"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_answered_add.py", "tests/test_sync_pair_failed_add_request.py"]
+old = '''
+moment > latest[track][0]:'''
+new = '''
+moment < latest[track][0]:'''
+
+[[rows]]
+id = "R13_failure_since_ignored"
+description = "doubted_since: a failed add since does not start the six hours again"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_answered_add.py", "tests/test_sync_pair_failed_add_request.py"]
+old = '''
+    return {track: max(began, failed.get(track, began)) for track, (_at, began) in latest.items()}
+'''
+new = '''
+    return {track: began for track, (_at, began) in latest.items()}
+'''
+
+[[rows]]
+id = "R14_raise_forgotten"
+description = "add_tracks: a request answered when sent again is not remembered as having raised"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_sync_pair_answered_add.py", "tests/test_sync_pair_failed_add_request.py"]
+old = '''
+                raised = self._unanswered.pop(playlist_id, None) is not None
+'''
+new = '''
+                raised = self._unanswered.pop(playlist_id, None) is None and False
+'''
+
+[[rows]]
+id = "R15_later_answer_settles_nothing"
+description = "add_tracks: a later request's named track does not settle one sent again before it"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_sync_pair_answered_add.py", "tests/test_sync_pair_failed_add_request.py"]
+old = '''
+                unsettled = kept if len(left) == len(chunk) else set()
+'''
+new = '''
+                unsettled = kept
+'''
+
+[[rows]]
+id = "R16_unconfirmed_not_said"
+description = "answered: a track left unconfirmed by an answered request is not said to be in doubt"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_sync_pair_answered_add.py", "tests/test_sync_pair_failed_add_request.py"]
+old = '''
+        doubted = {*self._unconfirmed.get(where, ()), *self._unsettled.get(where, ())}
+'''
+new = '''
+        doubted = {*self._unsettled.get(where, ())}
+'''
+
+[[rows]]
+id = "R17_whole_add_beside"
+description = "add_tracks: a track is kept beside the whole add's others, an earlier request's among them"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_sync_pair_answered_add.py", "tests/test_sync_pair_failed_add_request.py"]
+old = '''
+tuple(other for other in chunk if other != one)'''
+new = '''
+tuple(other for other in lacking if other != one)'''
+
+[[rows]]
+id = "R18_last_add_carried_over"
+description = "add_tracks: what the add before it named is said of the next one"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_sync_pair_answered_add.py", "tests/test_sync_pair_failed_add_request.py"]
+old = '''
+        self._named[playlist_id] = frozenset()
+'''
+new = '''
+        self._named.setdefault(playlist_id, frozenset())
+'''
+
+[[rows]]
+id = "R19_first_record_dated"
+description = "doubted_since: the first record's time is read, not the one the latest carried on"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_answered_add.py", "tests/test_sync_pair_failed_add_request.py"]
+old = '''
+            latest[track] = max(latest.get(track, (moment, began)), (moment, began))
+'''
+new = '''
+            latest[track] = min(latest.get(track, (moment, began)), (moment, began))
+'''

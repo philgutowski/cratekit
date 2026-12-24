@@ -88,7 +88,8 @@ class Left:
     #: A write since that stopped part way through its order, which that record is before.
     write: Any = None
     #: R-2995. What the last whole sync recorded there, where a write since recorded
-    #: none: any track that write took off is one of these.
+    #: none, and what a write since put there and another took off (R-3026): any track
+    #: that write took off is one of these.
     before: frozenset[str] = frozenset()
 
     def doubt(self, ids: Sequence[str]) -> int | None:
@@ -166,7 +167,11 @@ def left_by(reader: Any, target: Any, held: Any) -> Left | None:
         if began is None or at is None or at >= began:
             if not lately(at):
                 return None
-            before = frozenset(held.account or ())
+            # R-3026. AND WHAT A WRITE SINCE ASKED FOR AND ANOTHER TOOK OFF, which no
+            # snapshot held: a list of it alone is from between the two.
+            before = pair_stopped.known_off(reader.asked_rows(target.account_id, held)).union(
+                held.account or ()
+            )
             return Left(at=at or unavailable.now(), account=held.left, before=before)
     if held.account is None:
         return None
