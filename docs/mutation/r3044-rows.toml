@@ -1,0 +1,277 @@
+name = "r3044"
+pass_kind = "full"
+
+[[rows]]
+id = "W1_stop_keeps_none"
+description = "apply_pair: a stop keeps an order only where a sync before it did"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''    keeping = kept_before or one.order_judged
+'''
+new = '''    keeping = kept_before
+'''
+
+[[rows]]
+id = "W2_every_pair_keeps"
+description = "apply_pair: a pair whose Tidal order is never written keeps one too"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''    keeping = kept_before or one.order_judged
+'''
+new = '''    keeping = True
+'''
+
+[[rows]]
+id = "W3_after_the_queue"
+description = "apply_pair: the order is kept only after the queue, once rekordbox is written"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''        if not ordered_before:
+            _keep_order(cfg, one, rekordbox_after=rekordbox_after, keep=keeping)
+        done.queued = _queue_once(cfg, one, store, steps)
+'''
+new = '''        done.queued = _queue_once(cfg, one, store, steps)
+        if not ordered_before:
+            _keep_order(cfg, one, rekordbox_after=rekordbox_after, keep=keeping)
+'''
+
+[[rows]]
+id = "W4_rekordbox_skipped"
+description = "apply_pair: a stop that skipped rekordbox keeps no order"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''        if not rekordbox and not ordered_before:
+            _keep_order(cfg, one, rekordbox_after=rekordbox_after, keep=keeping)
+'''
+new = ''''''
+
+[[rows]]
+id = "W5_whole_keeps"
+description = "apply_pair: a sync that neither stopped nor skipped keeps its order too"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''            keep=kept_before or rekordbox_after is None or account_after is None,
+'''
+new = '''            keep=True,
+'''
+
+[[rows]]
+id = "W6_forgets_the_one_before"
+description = "apply_pair: an order kept before a withheld sync is let go"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''            keep=kept_before or rekordbox_after is None or account_after is None,
+'''
+new = '''            keep=rekordbox_after is None or account_after is None,
+'''
+
+[[rows]]
+id = "W7_not_let_go"
+description = "_keep_order: what a whole write kept as it began stays"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''    if held is None or not (keep or held.order_left is not None):
+'''
+new = '''    if held is None or not keep:
+'''
+
+[[rows]]
+id = "W8_no_order_for_what_landed"
+description = "_leave_pending: where a landed add left its track is not kept"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''    if one.order_judged and not one.account_order:
+'''
+new = '''    if False:
+'''
+
+[[rows]]
+id = "W9_over_an_order_owed"
+description = "_leave_pending: it is kept beside an order owed too, later than that order's record"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''    if one.order_judged and not one.account_order:
+'''
+new = '''    if one.order_judged:
+'''
+
+[[rows]]
+id = "W10_as_planned"
+description = "_leave_pending: Tidal is kept as the plan read it, not as the write left it"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''        _keep_order(cfg, one, rekordbox_after=rekordbox_after, account_after=done.left)
+'''
+new = '''        _keep_order(cfg, one, rekordbox_after=rekordbox_after)
+'''
+
+[[rows]]
+id = "W11_continue_keeps_again"
+description = "apply_pair: a continue of a run that recorded its order keeps one again, later than it"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''    ordered_before = bool(steps.get(STEP_ORDERING) or steps.carried(STEP_ORDERING))
+'''
+new = '''    ordered_before = False
+'''
+
+[[rows]]
+id = "P1_from_where_it_began"
+description = "_order_stopped: Tidal is judged from where the only stop began, not from the order owed"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''        account=pair_stopped.account_left(last) if alone else last.start,
+'''
+new = '''        account=last.start,
+'''
+
+[[rows]]
+id = "P1b_always_as_owed"
+description = "_order_stopped: a stop later than the standing one is judged from the order it owed"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''        account=pair_stopped.account_left(last) if alone else last.start,
+'''
+new = '''        account=pair_stopped.account_left(last),
+'''
+
+[[rows]]
+id = "P9_its_leader"
+description = "_order_stopped: the side that led the only stop leads, though Tidal was reordered since"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''        leader=pair_merge.ACCOUNT if alone else last.leader,
+'''
+new = '''        leader=last.leader,
+'''
+
+[[rows]]
+id = "P9b_account_always"
+description = "_order_stopped: Tidal leads a stop later than the standing one"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''        leader=pair_merge.ACCOUNT if alone else last.leader,
+'''
+new = '''        leader=pair_merge.ACCOUNT,
+'''
+
+[[rows]]
+id = "P3_stop_alone_only"
+description = "plan_pair: what a stop with no order record kept is never read"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''        since = order_left or _order_stopped(held, stopped_write)
+'''
+new = '''        since = _order_stopped(held, stopped_write)
+'''
+
+[[rows]]
+id = "P4_one_stop_by_the_snapshot"
+description = "_order_stopped: one stop alone is judged by the snapshot"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''    if write is None or (held.order_left is None and all(one.written for one in write.bases)):
+'''
+new = '''    if write is None or len(write.bases) < 2:
+'''
+
+[[rows]]
+id = "P5_nothing_kept_still_read"
+description = "_order_stopped: a stop is read though nothing was kept as it began"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''    if write is None or (held.order_left is None and all(one.written for one in write.bases)):
+'''
+new = '''    if write is None:
+'''
+
+[[rows]]
+id = "P6_unwritten_order_judged"
+description = "plan_pair: a pair whose Tidal order is never written is judged by it too"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''    judging = order_kept and not first_sync
+'''
+new = '''    judging = not first_sync
+'''
+
+[[rows]]
+id = "P7_kept_over_the_stop"
+description = "_kept_order: what a write kept as it began is read over its own later order record"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''    return kept if at is not None and at >= _last_stop(write).at else None
+'''
+new = '''    return kept
+'''
+
+[[rows]]
+id = "S1_every_kept_asks"
+description = "_as_the_snapshot: any order kept asks a gate"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''    return all(
+        set(then or ())'''
+new = '''    return False and all(
+        set(then or ())'''
+
+[[rows]]
+id = "S3_a_track_it_lacks"
+description = "_as_the_snapshot: a track the kept order does not name is passed over"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''        set(then or ()) <= set(now) and not'''
+new = '''        not'''
+
+[[rows]]
+id = "S4_account_alone"
+description = "_as_the_snapshot: rekordbox's kept order is not read"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''            (left.rekordbox, [member.content_id for member in kept.rekordbox or ()]),
+'''
+new = ''''''
+
+[[rows]]
+id = "S5_rekordbox_alone"
+description = "_as_the_snapshot: Tidal's kept order is not read"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''            (left.account, kept.account),
+'''
+new = ''''''
+
+[[rows]]
+id = "S6_withheld_asks_again"
+description = "_settled: a pair served short asks a gate over any order kept"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_own_add_taken_off.py"]
+old = '''        return _as_the_snapshot(kept) or _said_again(one, kept)
+'''
+new = '''        return kept.order_left is None
+'''

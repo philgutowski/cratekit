@@ -259,14 +259,15 @@ def test_a_stopped_run_continued_and_stopped_again_still_owes_its_order(three, r
     if skip_first:
         three.puts("2", "1", "3")
         _skipping("rekordbox")
-    three.puts("3", "4", "2", "1", add=("4",))
+    order = ("2", "4", "1", "3") if skip_first else ("1", "4", "2", "3")
+    three.puts(*order, add=("4",))
     run_id = three.stopped_by(lands=False, rekordbox=rekordbox, add=1)
     three.right()
     three.provider.fails(lost, lands=True, add=1)
     failed(drive(["--run", run_id, *VERB]))
     three.right()
     exited(sync())
-    _settled_as(three, "3", "4", "2", "1")
+    _settled_as(three, *order)
 
 
 def test_the_store_keeps_what_a_stop_left_until_a_whole_sync(three):
@@ -739,6 +740,18 @@ def test_a_track_not_read_at_one_stop_alone_that_may_have_moved_keeps_the_snapsh
     four.puts("4", "2", "1", "3")
     exited(sync())
     _settled_as(four, "4", "2", "1", "3")
+
+
+def test_tidal_put_back_after_such_a_stop_is_judged_by_the_snapshot_as_it_was(four):
+    """R-3042's cost, which a fix of that changes: nothing was kept, so Tidal reads as never moved."""
+    _served_short(four, "unread")
+    four.puts("2", "1", "3", "4")
+    _on_tidal(four, "3124")
+    _stops_before_a_move(four)
+    four.world.unreadable = set()
+    _on_tidal(four, "1234")
+    exited(sync())
+    _settled_as(four, "2", "1", "3", "4")
 
 
 def test_a_stop_after_a_sync_took_a_reorder_made_after_an_earlier_one_sent_moves_is_finished(three):
