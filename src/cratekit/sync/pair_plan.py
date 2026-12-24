@@ -1089,9 +1089,10 @@ def _unseen_at_stop(
     *,
     alias: Callable[[str], str],
 ) -> bool:
-    """Whether a track of ``left`` that reads now was moved on the account before ``write`` stopped (R-3049).
+    """Whether a track of ``left`` that reads now stood moved on the account where ``write`` began (R-3049).
 
-    JUDGED WHERE THAT WRITE FOUND IT, since its own moves may have reordered the rest since.
+    JUDGED WHERE THAT WRITE FOUND IT, since its own moves may have reordered the rest since, and
+    ``left`` may have been kept by a stop later than it, which knows of moves made after it.
     LED FOR ONLY WHILE IT IS STILL THERE: the account stands in an order those moves can have
     left, or else the track does as one has it and is not back for certain where it was before.
     One moved again since is not, since the order finished would not be where it was put.
@@ -1104,9 +1105,8 @@ def _unseen_at_stop(
         known = [alias(one) for one in unseen.account]
         moved = {alias(one) for one in unseen.moved}
         for track in {alias(one) for one in unseen.tracks} & set(found):
-            passed = pair_merge.passed_by(track, known, began)
             was_moved = (
-                not passed or bool(passed & set(now))
+                bool(pair_merge.passed_by(track, known, began) & set(now))
                 if track in moved
                 else bool(pair_merge.moved_among(known, found, (track,), found))
             )

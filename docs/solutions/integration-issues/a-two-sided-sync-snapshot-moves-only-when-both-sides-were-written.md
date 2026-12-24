@@ -138,4 +138,8 @@ order they left, compared with the order from before them, read a track nobody t
 track is judged where that write found it, and stands moved now only in an order the moves it is known to
 have landed, and the one that may have, can leave (`StoppedWrite.ways`). Whether the account stands
 anywhere on the moves' path does not answer it: a person can put a track back where a move never sent
-would have left it.
+would have left it. Nor is one off that path judged from where the write was taking it: a track put back
+then reads as moved away from there. It was moved only if it was from every one of them, the order known
+before the write and each its moves can have left. The record is also written again by every later stop,
+so one that says moved says it as of then: the plan asks whether the track stood moved where the write it
+finishes began.

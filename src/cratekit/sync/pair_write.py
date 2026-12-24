@@ -194,24 +194,28 @@ def _unseen(one: PairPlan, held: Any, was: Sequence[str]) -> Any:
 
     known: dict[tuple[str, ...], dict[str, bool]] = {unseen.account: {} for unseen in kept}
     moved_before = {track for unseen in kept for track in unseen.moved}
-    as_left = any(not pair_merge.order_changed(listed, way) for way in one.stop_ways)
+    # Only after a sync that skipped a side: a stop with none before it is judged as it always was.
+    ways = one.stop_ways if held.order_left is not None else ()
+    as_left = any(not pair_merge.order_changed(listed, way) for way in ways)
     for track in last_known(was):
         if track not in absent and track not in unread:
             continue
         # R-3049. A STOPPED WRITE'S OWN MOVES ARE NOBODY'S: one standing where they can have left it
-        # is judged where they found it, and one that is not, from where they were taking it.
+        # is judged where they found it, and one that is not was moved only if it was from there too.
         # One known moved is there only where the whole list is, or it may have been put back.
         left = as_left or (
-            track not in moved_before and any(pair_merge.stands_as(track, listed, way) for way in one.stop_ways)
+            track not in moved_before and any(pair_merge.stands_as(track, listed, way) for way in ways)
         )
         there = one.stop_began if left else listed
-        stood = was if left or not any(track in way for way in one.stop_ways) else one.stop_ways[-1]
         before = earlier.get(track)
-        order = last_known(stood) if before is None else before.account
+        order = last_known(was) if before is None else before.account
+        stood = [order]
+        if before is None and not left:
+            stood.extend(last_known(way) for way in ways if track in way)
         moved = track in moved_before
-        if track in unread and not (moved and (left or not one.stop_ways and pair_merge.stands_as(track, listed, was))):
+        if track in unread and not (moved and (left or not ways and pair_merge.stands_as(track, listed, was))):
             # A write of ours since may have reordered the rest, so one is back only where that is sure.
-            moved = bool(pair_merge.moved_among(order, there, (track,), readable, in_doubt=moved))
+            moved = all(pair_merge.moved_among(last, there, (track,), readable, in_doubt=moved) for last in stood)
         if moved or track in absent or pair_merge.moved_among(order, there, (track,), unread):
             known.setdefault(order, {})[track] = moved
     return tuple(

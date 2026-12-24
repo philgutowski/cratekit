@@ -1098,6 +1098,35 @@ def test_a_move_still_there_leads_over_the_order_the_stop_was_making(four, steps
     _settled_as(four, *last)
 
 
+@pytest.mark.parametrize(
+    "steps, last",
+    [
+        # Kept again as moved by the sync that finds it put back, which keeps its order twice.
+        (("unread 4", "account 4123", "rekordbox 2134", "skips account", "rekordbox 3214", "move 1", "account 2134", "syncs", "rekordbox 2314", "skips rekordbox", "rekordbox 1324"), "1324"),
+        # Moved only since the first stop, and kept by the second, which had moved nothing.
+        (("unread 4", "rekordbox 2134", "skips account", "rekordbox 3214", "move 1", "account 4213", "syncs", "before apply", "account 2134", "rekordbox 1324"), "1324"),
+        (("unread 1", "rekordbox 3214", "skips account", "rekordbox 4231", "move 1", "account 4213", "syncs", "rekordbox 4132", "before apply", "account 4123", "syncs", "rekordbox 3241"), "3241"),
+    ],
+)
+def test_a_track_put_back_leads_for_no_order_a_later_sync_kept(four, steps, last):
+    _told(four, *steps, "unread", "syncs", "syncs", "syncs")
+    _settled_as(four, *last)
+
+
+@pytest.mark.parametrize(
+    "steps, last",
+    [
+        (("unread 4", "account 4123", "rekordbox 3214", "move 1", "account 2134", "syncs", "skips account"), "3214"),
+        (("unread 3", "account 1324", "rekordbox 2143", "move 1", "skips rekordbox", "rekordbox 3142"), "3142"),
+        # The write's own moves, read as a person's: as it was before R-3049, and a residual.
+        (("unread 2", "rekordbox 3421", "move 2", "rekordbox 1324", "skips account", "rekordbox 4321"), "3412"),
+    ],
+)
+def test_a_stop_with_no_skipped_sync_before_it_is_read_as_it_was(four, steps, last):
+    _told(four, *steps, "unread", "syncs", "syncs", "syncs")
+    _settled_as(four, *last)
+
+
 def test_a_move_leads_though_the_stopped_run_was_continued_since(four):
     """The continue left the pair pending and kept its order later than the stop."""
     _served_short(four, "unread", "4")
