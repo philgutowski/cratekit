@@ -214,6 +214,17 @@ def test_a_request_that_raised_later_on_starts_the_six_hours_again(leaving):
     assert exited(sync())["data"]["totals"]["pending"] == []
 
 
+def test_an_add_that_leaves_it_not_known_again_once_the_six_hours_are_past_holds_it_no_longer(leaving):
+    """The first add's time stands past its six hours too, or a refused track would be held for good."""
+    leaving.provider.wont = {"t3"}
+    leaving.add("3")
+    leaving.leaves("unread", "3")
+    _in(leaving, 6.1)
+    leaving.monkeypatch.setattr("cratekit.sync.pair_write.timestamp", lambda: _at(6.1))
+    leaving.leaves("unread", "3")
+    assert exited(sync())["data"]["totals"]["pending"] == []
+
+
 @pytest.mark.parametrize("named", (True, False), ids=("named", "unnamed"))
 def test_a_reading_that_shows_the_adds_other_track_settles_the_refused_one_at_once(leaving, named):
     """3 landed, 4 is refused: the list from before the add doubts both, the one after it neither."""
@@ -297,6 +308,31 @@ def test_a_track_an_earlier_add_asked_for_says_nothing_of_a_later_one(leaving):
     leaving.right()
     exited(sync())
     _settled_as(leaving, "4", "1", "3", "2")
+
+
+def test_a_track_an_earlier_add_asked_for_and_this_answer_named_settles_as_any_other(leaving):
+    """Named, 3 landed now whatever the first add did, so a list showing it is from after 4 was refused."""
+    leaving.provider.wont = {"t3"}
+    leaving.add("3")
+    leaving.leaves("unread", "3")
+    leaving.add("4")
+    leaving.provider.wont = {"t4"}
+    leaving.leaves("unread", "4")
+    assert leaving.provider.members == ["t1", "t2", "t3"]
+    assert exited(sync())["data"]["totals"]["pending"] == []
+
+
+def test_an_earlier_requests_track_says_nothing_of_a_later_ones(leaving, monkeypatch):
+    """3 was named, then 4's own request landed it unnamed: the list from between them shows 3 alone."""
+    monkeypatch.setattr(tidal_account, "ADD_CHUNK", 1)
+    leaving.add("3", "4")
+    _reordered(leaving.world, leaving.rekordbox, "4", "3", "2", "1")
+    leaving.leaves("unread", "4")
+    leaving.serves("t1", "t2", "t3")
+    _pending(leaving, exited(sync()), "4")
+    leaving.right()
+    exited(sync())
+    _settled_as(leaving, "4", "3", "2", "1")
 
 
 def test_a_request_answered_before_one_that_failed_leaves_its_track_in_doubt_and_one_never_sent_none(
