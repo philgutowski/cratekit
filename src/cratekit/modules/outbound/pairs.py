@@ -145,6 +145,9 @@ class OrderLeft:
 
     ``finished`` (R-3041) is whether that write, or one before it, finished that run's order
     and read the account back in it. False in a store from before it was kept.
+    ``finished_at`` (R-3061) is when a write last moved the account there and read it back, or
+    when a sync since took a person's order: a list served late may be from before that.
+    Empty where no write is known to have, a store from before it was kept among them.
     """
 
     account: tuple[str, ...]
@@ -154,6 +157,7 @@ class OrderLeft:
     finishing: str = ""
     unseen: tuple[Unseen, ...] = ()
     finished: bool = False
+    finished_at: str = ""
 
     def to_json(self) -> dict[str, Any]:
         return {
@@ -162,6 +166,7 @@ class OrderLeft:
             **({"finishing": self.finishing} if self.finishing else {}),
             **({"unseen": [one.to_json() for one in self.unseen]} if self.unseen else {}),
             **({"finished": True} if self.finished else {}),
+            **({"finished_at": self.finished_at} if self.finished_at else {}),
         }
 
 
@@ -506,6 +511,7 @@ class PairStore:
             and _moment(ordered.get("at"))
             and isinstance(ordered.get("finishing", ""), str)
             and isinstance(ordered.get("finished", False), bool)
+            and isinstance(ordered.get("finished_at", ""), str)
             and isinstance(ordered.get("unseen", []), list)
             and all(
                 isinstance(one, Mapping)
@@ -554,6 +560,7 @@ class PairStore:
                     for one in ordered.get("unseen", [])
                 ),
                 ordered.get("finished", False),
+                ordered.get("finished_at", ""),
             ),
             order_ways=tuple((tuple(start), tuple(end)) for start, end in ways),
             read_past=tuple(tuple(one) for one in past),

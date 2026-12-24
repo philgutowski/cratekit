@@ -1,4 +1,4 @@
-"""R-3041: once a sync that skipped a side finished a stopped order's moves, a person's order since leads. D1 applies."""
+"""R-3041, R-3061: once a sync that skipped a side finished a stopped order's moves, a person's order since leads. D1 applies."""
 
 from __future__ import annotations
 
@@ -9,7 +9,15 @@ import pytest
 
 from cratekit.core.cause import CratekitError
 from cratekit.modules.outbound import pairs, tidal_account
-from cratekit.sync import pair_cli, pair_model, pair_plan, pair_stopped
+from cratekit.sync import (
+    pair_cli,
+    pair_model,
+    pair_plan,
+    pair_read,
+    pair_stopped,
+    pair_write,
+    unavailable,
+)
 from tests._sync_builders import exited
 from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_rebuild import _release_process_locks as _release_process_locks  # noqa: PLC0414
@@ -338,8 +346,8 @@ def test_with_rekordbox_alone_reordered_since_what_leads_is_said_too(four):
 
 
 @pytest.mark.parametrize("last", ("2134", "3214"))
-def test_a_tidal_order_the_stopped_moves_passed_is_still_not_read_as_a_persons(four, last):
-    """What it costs is filed (docs/restart/r3041.md): one a person made is undone. A fix of that changes this."""
+def test_a_tidal_order_the_stopped_moves_passed_is_not_read_as_a_persons_at_once(four, last):
+    """Within six hours of the finishing sync, when it may be an old list (R-3061)."""
     _finished(four)
     _on_tidal(four, last)
     _twice(four)
@@ -663,7 +671,8 @@ def test_the_ways_kept_read_back_and_a_store_that_says_nothing_of_a_finish_is_ju
     assert held["order_left"]["finished"] is True and held["order_ways"] == ways != []
     wrong = [{"order_ways": one} for one in ("4321", ["t4"], [["t4"]], [[["t4"]]], [[["t4"], ["t3", ""]]], [[["t4"], "t3"]], None, {})]
     wrong += [{"read_past": one} for one in ("4321", ["t4"], [["t4", ""]], None, {})]
-    for said in (*wrong, {"order_left": {**held["order_left"], "finished": "yes"}}):
+    wrong += [{"order_left": {**held["order_left"], **one}} for one in ({"finished": "yes"}, {"finished_at": 7})]
+    for said in wrong:
         store.path.write_text(json.dumps({**document, "pairs": {four.account_id: {**held, **said}}}))
         with pytest.raises(CratekitError) as refused:
             store.get(four.account_id)
@@ -674,3 +683,255 @@ def test_the_ways_kept_read_back_and_a_store_that_says_nothing_of_a_finish_is_ju
     _on_tidal(four, "1423")
     _twice(four)
     _settled_as(four, *"4321")
+
+
+# ── R-3061: once a list that old is no longer served ─────────────────────────
+
+
+def _hours_on(pair: Twice, hours: float) -> None:
+    """Every later command runs this long after now, and stamps what it keeps so."""
+    def now() -> datetime:
+        return datetime.now(UTC) + timedelta(hours=hours)
+
+    for module in (pair_plan, pair_read, pair_write, pairs):
+        pair.monkeypatch.setattr(module, "timestamp", lambda: now().isoformat())
+    pair.monkeypatch.setattr(pair_model, "_now", now)
+    pair.monkeypatch.setattr(unavailable, "now", now)
+
+
+def _left_out(pair: Twice) -> str:
+    """One sync leaves the pair out, nothing written to either side, and says why."""
+    moves, held, there = len(pair.provider.moves), list(pair.held), _tidal(pair)
+    pair.right()
+    (said,) = [one["message"] for one in exited(sync())["warnings"] if one["code"] == pair_cli.LEFT_OUT]
+    assert (len(pair.provider.moves), pair.held, _tidal(pair)) == (moves, held, there)
+    return said
+
+
+@pytest.mark.parametrize("rekordbox", ("apply", "skip"))
+@pytest.mark.parametrize("last", ("2134", "3214"))
+def test_six_hours_on_a_tidal_order_the_stopped_moves_passed_leads(four, last, rekordbox):
+    """The card: 2, 1, 3, 4 was made on Tidal, and the next sync left both sides 4, 3, 2, 1."""
+    _finished(four, rekordbox=rekordbox)
+    _hours_on(four, 7)
+    _on_tidal(four, last)
+    _left_out(four)
+    four.right()
+    said = " ".join(one["message"] for one in exited(sync())["warnings"])
+    assert "each side's order is read against the one that sync left it in; order follows the account" in said
+    _settled_as(four, *last)
+
+
+@pytest.mark.parametrize("hours", (1, 5.9))
+def test_within_six_hours_it_is_nobodys_however_long_readings_agree(four, hours):
+    _finished(four)
+    moves = len(four.provider.moves)
+    _hours_on(four, hours)
+    _on_tidal(four, "2134")
+    for _ in range(3):
+        four.right()
+        exited(gated(account="skip"))
+        assert four.held == list("4321") and _tidal(four) == "2134" and len(four.provider.moves) == moves
+    four.right()
+    exited(sync())
+    _settled_as(four, *"4321")
+
+
+def test_two_readings_past_the_six_hours_agree_and_one_from_within_them_does_not(four):
+    """The one kept at five hours may be the old list itself."""
+    _finished(four)
+    _hours_on(four, 5)
+    _on_tidal(four, "3214")
+    _left_out(four)
+    _hours_on(four, 7)
+    assert "order changed since a sync read it settled" in _left_out(four)
+    exited(sync())
+    _settled_as(four, *"3214")
+
+
+def test_past_the_six_hours_the_second_reading_is_five_minutes_later_too(four):
+    _finished(four)
+    four.monkeypatch.setattr(pair_plan, "AGREE_AFTER", timedelta(minutes=5))
+    _hours_on(four, 7)
+    _on_tidal(four, "2134")
+    for _ in range(3):
+        _left_out(four)
+    _hours_on(four, 7.1)
+    four.right()
+    exited(sync())
+    assert four.held == list("2134") and _tidal(four) == "2134"
+
+
+def test_an_old_order_served_once_past_the_six_hours_brings_nothing_into_rekordbox(four):
+    _finished(four)
+    _hours_on(four, 7)
+    _on_tidal(four, "2134")
+    _left_out(four)
+    _on_tidal(four, "4321")
+    exited(sync())
+    _settled_as(four, *"4321")
+
+
+@pytest.mark.parametrize("skipped", SIDES)
+def test_a_sync_that_skipped_a_side_and_wrote_nothing_to_tidal_puts_the_six_hours_off_by_nothing(four, skipped):
+    _finished(four)
+    finished_at = four.pair().order_left.finished_at
+    for hours in (2, 4):
+        _hours_on(four, hours)
+        four.right()
+        _skipping(skipped)
+        assert four.pair().order_left.finished_at == finished_at < four.pair().order_left.at
+    _hours_on(four, 7)
+    _on_tidal(four, "2134")
+    _twice(four)
+    _settled_as(four, *"2134")
+
+
+@pytest.mark.parametrize("old", ("4321", "2134"))
+def test_the_six_hours_are_counted_from_a_later_sync_that_sent_tidal_another_order(four, old):
+    _finished(four)
+    _hours_on(four, 5)
+    four.puts(*"1423")
+    for _ in range(2):
+        four.right()
+        _skipping("rekordbox")
+    assert _tidal(four) == "1423"
+    _hours_on(four, 7)
+    _on_tidal(four, old)
+    for _ in range(3):
+        four.right()
+        exited(gated(account="skip"))
+        assert four.held == list("1423")
+    _hours_on(four, 11.5)
+    _twice(four)
+    _settled_as(four, *old)
+
+
+def test_a_sync_that_sent_the_same_order_again_starts_the_six_hours_again(four):
+    """At five hours a sync moved Tidal from 2, 1, 3, 4 back, so a list from then is two hours old at seven."""
+    _finished(four)
+    _hours_on(four, 5)
+    _on_tidal(four, "2134")
+    for _ in range(2):
+        four.right()
+        _skipping("rekordbox")
+    assert _tidal(four) == "4321"
+    _hours_on(four, 7)
+    _on_tidal(four, "2134")
+    for _ in range(3):
+        four.right()
+        exited(gated(account="skip"))
+        assert four.held == list("4321")
+
+
+def test_six_hours_past_a_second_finished_stop_an_order_the_first_one_passed_leads(four):
+    _a_second_stop_finished(four)
+    _hours_on(four, 7)
+    _on_tidal(four, "2134")
+    _twice(four)
+    _settled_as(four, *"2134")
+
+
+def test_the_snapshots_own_order_leads_past_the_six_hours_where_no_hold_on_the_moves_stands(four):
+    """A skipped sync had moved Tidal past 1, 2, 3, 4 before the stop, so it is off those moves' way."""
+    _on_tidal(four, "2143")
+    _skipping("rekordbox")
+    _finished(four, order="2314")
+    _hours_on(four, 7)
+    _on_tidal(four, "1234")
+    _twice(four)
+    _settled_as(four, *"1234")
+
+
+@pytest.mark.parametrize(
+    "move, last, out", ((1, "1234", "moved off their way"), (3, "2134", "moved off it")), ids=("snapshots", "passed")
+)
+def test_an_order_short_of_the_moves_the_stop_sent_is_still_held_and_the_way_out_is_said(four, move, last, out):
+    """The hold on moves that may not have landed comes first. 1, 2, 3, 4 is the snapshot's. Filed (r3061)."""
+    _finished(four, move=move)
+    _hours_on(four, 7)
+    _on_tidal(four, last)
+    for _ in range(3):
+        said = _left_out(four)
+    assert f"the playlist is {out} in the provider's player" in said and "or the pair is released" in said
+
+
+def test_six_hours_on_a_stop_nothing_finished_is_as_it_was(four):
+    four.puts(*"4321")
+    four.stopped_by(lands=True, move=1)
+    _hours_on(four, 7)
+    _on_tidal(four, "2134")
+    _twice(four)
+    _settled_as(four, *"4321")
+
+
+def test_a_store_that_does_not_say_when_it_was_finished_is_judged_as_it_was(four):
+    _finished(four)
+    store = pairs.PairStore(four.world.cfg)
+    document = json.loads(store.path.read_text())
+    held = document["pairs"][four.account_id]
+    said = held["order_left"].pop("finished_at")
+    assert four.pair().order_left.finished_at == said
+    store.path.write_text(json.dumps(document))
+    _hours_on(four, 7)
+    _on_tidal(four, "2134")
+    _twice(four)
+    _settled_as(four, *"4321")
+
+
+def test_an_order_only_found_finished_says_no_time(four):
+    """The snapshot's 1, 2, 3, 4 was served after a second stop, and rekordbox put to it: nothing was asked."""
+    four.puts(*"4321")
+    four.stopped_by(lands=True, move=1)
+    four.puts(*"1423")
+    four.right()
+    exited(sync())
+    four.stopped_by(lands=True, move=1)
+    half = _tidal(four)
+    four.puts(*"1234")
+    _on_tidal(four, "1234")
+    for _ in range(2):
+        four.right()
+        _skipping("rekordbox")
+    assert _over(four) and four.pair().order_left.finished_at == ""
+    _hours_on(four, 7)
+    _on_tidal(four, half)
+    _twice(four)
+    _settled_as(four, *"1234")
+
+
+@pytest.mark.parametrize("move", (1, 2))
+@pytest.mark.parametrize("second", ("apply", "skip"))
+def test_where_a_later_stops_moves_left_tidal_never_leads_though_an_old_list_showed_the_order_finished(four, second, move):
+    """The finished 4, 3, 2, 1 served again after a stop on the way to 1, 4, 2, 3, and rekordbox put back to it."""
+    _finished(four)
+    _hours_on(four, 7)
+    four.puts(*"1423")
+    four.stopped_by(lands=True, move=move, rekordbox=second)
+    half = _tidal(four)
+    four.puts(*"4321")
+    _on_tidal(four, "4321")
+    _skipping("rekordbox")
+    assert _over(four) and half != "4321"
+    _hours_on(four, 14)
+    _on_tidal(four, half)
+    _twice(four)
+    _settled_as(four, *"4321")
+
+
+def test_six_hours_past_an_order_a_skipped_sync_took_an_older_one_leads(four):
+    """Counted from the sync that took 1, 4, 2, 3, since a list from before it was moved there is as old."""
+    _finished(four)
+    _hours_on(four, 5)
+    _on_tidal(four, "1423")
+    _again(four, "1423")
+    _hours_on(four, 7)
+    _on_tidal(four, "2134")
+    for _ in range(3):
+        four.right()
+        exited(gated(account="skip"))
+        assert four.held in (list("4321"), list("1423"))
+    assert four.held == list("1423")
+    _hours_on(four, 11.5)
+    _twice(four)
+    _settled_as(four, *"2134")

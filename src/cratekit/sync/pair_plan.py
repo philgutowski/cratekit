@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import replace
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from cratekit.acquire import listing as provider_listing
@@ -1074,10 +1074,11 @@ def _since_finished(
 
     ``kept`` is the ``pairs.OrderLeft`` that sync left. THE ORDER IT LEFT IS, and so is
     another only where it is none the account is known to have stood in before, which the
-    provider may serve again. One a person made that is also one the moves passed through
-    cannot be told from those, and is judged as it was. AND ONLY ONCE A READING KEPT SINCE
-    THAT SYNC AGREES, the pair held until then: :func:`_pending` asks that of every order
-    but the one the moves end in, which a track added since can stand anywhere in.
+    provider may serve again for :data:`pair_held.LATELY`. One a person made that is also one
+    the moves passed through cannot be told from those until then, and is judged as it was;
+    past that it is a person's too (R-3061). AND ONLY ONCE A READING KEPT SINCE THAT SYNC,
+    or since those hours, AGREES, the pair held until then: :func:`_pending` asks that of
+    every order but the one the moves end in, which a track added since can stand anywhere in.
     """
     from cratekit.favorites import placeholders
 
@@ -1087,16 +1088,36 @@ def _since_finished(
     ways = [(snapshot, snapshot), *held.order_ways, *((one.start, _toward(one)) for one in write.stops)]
     # A LIST HOLDING A TRACK THAT CAME LATER is from after an order without it.
     here = set(reading) & set(kept.account)
-    if any(
+    known = any(
         here <= {*start, *end} and pair_stopped.reached(start, end, reading) for start, end in ways
-    ):
+    )
+    old_until = _old_until(write, kept)
+    if known and (old_until is None or pair_model._now() < old_until):
         return False
     seen_at = placeholders.parse_hearted(held.seen_at)
+    if known and seen_at is not None and seen_at < old_until:
+        # A READING FROM WITHIN THOSE HOURS may be the old list itself, so it agrees with nothing.
+        seen_at = None
     if seen_at is None or tuple(held.seen or ()) != reading:
         reader.see(target.account_id, reading)
     elif pair_model._now() - seen_at >= AGREE_AFTER:
         return True
     raise _order_moved(target, name, write.run_id, "the account's order is read as yours")
+
+
+def _old_until(write: pair_stopped.StoppedWrite, kept: Any) -> datetime | None:
+    """Until when the provider may serve an order from before the sync that left ``kept``, or None where no time says (R-3061).
+
+    :data:`pair_held.LATELY` past ``finished_at``. NONE WHERE A STOP SINCE SENT MOVES OF ITS
+    OWN that no write finished: a list from before them can show that order again, and where
+    they left the account is no person's however long it stands there.
+    """
+    from cratekit.favorites import placeholders
+
+    finished_at = placeholders.parse_hearted(kept.finished_at)
+    if finished_at is None or any(one.moving_at is not None and one.moving_at > finished_at for one in write.stops):
+        return None
+    return finished_at + pair_held.LATELY
 
 
 def _order_stopped(held: Any, write: pair_stopped.StoppedWrite | None) -> Any:
