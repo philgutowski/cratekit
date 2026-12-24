@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
@@ -69,7 +69,7 @@ class Done:
     left: tuple[str, ...] = ()
     #: R-2941. Whether an order was owed beside an add not known whole, and not sent.
     order_held: bool = False
-    #: R-3021. How many of ``unconfirmed`` an earlier add that failed had asked for.
+    #: R-3021, R-3029. How many of ``unconfirmed`` an earlier add, or request, may have landed.
     asked_before: int = 0
 
     @property
@@ -356,8 +356,8 @@ class PairSteps:
         except OSError as exc:
             raise steps_unwritten(self.steps.run_id, exc) from None
 
-    def mark_asked(self, asked: Mapping[str, str]) -> None:
-        """Record and carry what an add that failed asked for (R-3021).
+    def mark_asked(self, asked: Mapping[str, Any]) -> None:
+        """Record and carry what an add that failed asked for (R-3021), or an answered one left out (R-3029).
 
         ONE THAT CANNOT BE KEPT IS LEFT, since the add's own failure is what the run
         stops on, a park with how to continue it among them.
@@ -594,7 +594,7 @@ def apply_pair(
                 steps,
                 account_listed=account_listed,
                 rekordbox_after=rekordbox_after,
-                doubted=lambda: _asked_lately(cfg, playlist_id),
+                doubted=lambda **how: _asked_lately(cfg, playlist_id, **how),
             )
         except Exception:
             if done.pending:
@@ -683,26 +683,80 @@ def rekordbox_half(cfg: config.Config, db: Any, pairs: Sequence[PairPlan]) -> di
     return said
 
 
-def _asked_lately(cfg: config.Config, playlist_id: str) -> frozenset[str]:
-    """The tracks an add on this pair that failed under six hours ago may have landed (R-3021)."""
+def _asked_lately(
+    cfg: config.Config,
+    playlist_id: str,
+    *,
+    ever: bool = False,
+    after: Callable[[Collection[str]], bool] | None = None,
+) -> frozenset[str]:
+    """The tracks an add on this pair under six hours ago may have landed (R-3021), or any since its snapshot."""
     from cratekit.modules.outbound import pairs
     from cratekit.sync import held_plan, pair_held, pair_read
 
     held = pairs.PairStore(cfg).get(playlist_id)
     if held is None:
         return frozenset()
-    # EVERY FAILED ADD IS CARRIED, and its own run's steps say no more. One that does
+    # EVERY SUCH ADD IS CARRIED, and its own run's steps say no more. One that does
     # not read is named by the plan (U225).
     records, _problems = held_plan.carried()
     return pair_stopped.asked_lately(
         records,
         account_id=playlist_id,
         since=lambda at: pair_read.since_snapshot(held, at),
-        lately=pair_held.lately,
+        lately=(lambda at: True) if ever else pair_held.lately,
         new=NEW,
         made=STEP_MADE,
         asked=STEP_ASKED,
+        after=after,
     )
+
+
+def _in_doubt(
+    remote: Any,
+    playlist_id: str,
+    what: Any,
+    steps: PairSteps,
+    doubted: Callable[..., frozenset[str]],
+) -> tuple[str, ...]:
+    """The tracks of ``what.refused`` that may be there all the same, keeping what this add leaves in doubt (R-3029).
+
+    A READING FROM AFTER AN ADD SETTLES WHAT THAT ADD LEFT OUT, and one is known by what it
+    shows: another track the same request asked for, unless an earlier add had asked for
+    it and may have landed it, or, for an earlier add, any this command's answers named.
+    """
+    if not what.refused and not what.unconfirmed:
+        return ()
+    answered = remote.answered(playlist_id)
+    earlier = doubted(ever=True) if answered.left else frozenset()
+    beside = {
+        one: [other for other in others if other in answered.named or other not in earlier]
+        for one, others in answered.left.items()
+    }
+    # The right read back that refused these, which the adapter holds: no request.
+    shown = frozenset(remote.playlist_tracks(playlist_id)) if what.refused else frozenset()
+
+    # R-3021. REFUSED OR ALREADY THERE, one an add asked for just before.
+    maybe = (
+        doubted(after=lambda others: bool(answered.named) or not shown.isdisjoint(others))
+        if what.refused
+        else frozenset()
+    )
+    before = tuple(
+        one
+        for one in what.refused
+        if one in maybe or (one in beside and shown.isdisjoint(beside[one]))
+    )
+    unknown = {*what.unconfirmed, *before}
+    # THE FIRST SUCH ADD'S TIME STANDS, or a track refused would be held for as long as
+    # syncs leave it not known; a request that raised starts it again, as R-3021 has it.
+    keep = [
+        one for one in beside if one in unknown and (one in answered.sent_again or one not in earlier)
+    ]
+    if keep:
+        at = timestamp()
+        steps.mark_asked({one: pair_stopped.left_out(at, beside[one]) for one in keep})
+    return before
 
 
 def _said_by_the_stopped(one: PairPlan) -> bool:
@@ -721,13 +775,13 @@ def _write_account(
     *,
     account_listed: Sequence[str] | None,
     rekordbox_after: Sequence[playlist_pair.Row] | None = None,
-    doubted: Callable[[], frozenset[str]] = frozenset,
+    doubted: Callable[..., frozenset[str]] = lambda **how: frozenset(),
 ) -> tuple[str, ...] | None:
     """The account side of one pair's write, and the playlist after it, or None when its order stopped (U220).
 
     Apart from :func:`apply_pair` so the adapter's readings are kept however it ends (U226).
-    ``doubted`` answers the tracks an earlier add that failed may have landed (R-3021),
-    asked only where the provider refused one.
+    ``doubted`` answers the tracks an earlier add may have landed (R-3021, R-3029),
+    asked only where this one left a track out.
     """
     from cratekit.favorites import placeholders
     from cratekit.modules.outbound import adds
@@ -820,8 +874,8 @@ def _write_account(
             if unanswered:
                 # R-3021. THESE MAY HAVE LANDED, which no later answer tells: a provider
                 # holding a track names nothing, and a list from before the add, as long
-                # as its count, then reads it as refused. NOT ONE THAT WAS ANSWERED, nor
-                # one never sent, which the next right reading refuses as before.
+                # as its count, then reads it as refused. NOT ONE NEVER SENT, which the
+                # next right reading refuses as before.
                 steps.mark_asked(dict.fromkeys(unanswered, timestamp()))
             if not came and not removed:
                 if one.account_order and not ordering and not _said_by_the_stopped(one):
@@ -836,10 +890,8 @@ def _write_account(
         # With no answer at all, not one of these is known.
         what = came[0] if came else adds.Added(unconfirmed=tuple(one.account_adds))
         added, done.unconfirmed = what.landed, what.unconfirmed
-        if what.refused:
-            # R-3021. REFUSED OR ALREADY THERE, one an add asked for just before it failed.
-            maybe = doubted()
-            before = tuple(track for track in what.refused if track in maybe)
+        if came:
+            before = _in_doubt(remote, playlist_id, what, steps, doubted)
             done.unconfirmed, done.asked_before = (*done.unconfirmed, *before), len(before)
         done.account_added = len(set(added))
 

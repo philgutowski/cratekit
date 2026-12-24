@@ -51,7 +51,7 @@ Pure: it reads and writes nothing. Layer: modules.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any
@@ -81,6 +81,8 @@ ADD_FAILED = "add_failed"
 #: skipped the rekordbox that run wrote, is only ever read beside it.
 FINISHES = "finishes"
 BESIDE = "beside"
+#: R-3029. What a track an answered add left out was asked for with, a reading showing one of which is from after that add.
+WITH = "with"
 
 
 @dataclass(frozen=True, slots=True)
@@ -276,6 +278,11 @@ def began_from(step: Any) -> tuple[datetime | None, tuple[str, ...]] | None:
     return None if start is None else (placeholders.parse_hearted(step.get(AT)), start)
 
 
+def left_out(at: str, beside: Iterable[str]) -> dict[str, Any]:
+    """What is kept of a track an answered add left out: when, and the add's others (R-3029)."""
+    return {AT: str(at), WITH: sorted(beside)}
+
+
 def asked_lately(
     records: Iterable[Any],
     *,
@@ -285,14 +292,16 @@ def asked_lately(
     new: str,
     made: str,
     asked: str,
+    after: Callable[[Collection[str]], bool] | None = None,
 ) -> frozenset[str]:
-    """The tracks a failed add on this account playlist may have landed all the same (R-3021).
+    """The tracks an earlier add on this account playlist may have landed all the same (R-3021).
 
-    ``since`` says whether an add that failed then did so after the pair's snapshot,
+    ``since`` says whether an add made then was made after the pair's snapshot,
     and ``lately`` whether it is still doubted. EVERY RECORD IS READ,
     not the latest alone, since a later sync that asked again and learned nothing says
     nothing of these. A moment that does not read doubts nothing, or the pair would
-    be held for good.
+    be held for good. One an ANSWERED add left out (R-3029, :func:`left_out`) is not doubted
+    where ``after`` says, of the others that add asked for, that the reading is from after it.
     """
     from cratekit.favorites import placeholders
 
@@ -302,8 +311,11 @@ def asked_lately(
             if not isinstance(steps, Mapping) or _account_of(key, steps, new=new, made=made) != account_id:
                 continue
             tracks = steps.get(asked)
-            for track, at in tracks.items() if isinstance(tracks, Mapping) else ():
-                moment = placeholders.parse_hearted(at)
+            for track, kept in tracks.items() if isinstance(tracks, Mapping) else ():
+                answered = isinstance(kept, Mapping)
+                if answered and after is not None and after(_ids(kept.get(WITH)) or ()):
+                    continue
+                moment = placeholders.parse_hearted(kept.get(AT) if answered else kept)
                 if moment is not None and since(moment) and lately(moment):
                     found.add(str(track))
     return frozenset(found)
@@ -598,6 +610,6 @@ def reordered(kept: Sequence[str], now: Sequence[str]) -> bool:
 
 
 __all__ = [
-    "Owed", "StoppedWrite", "asked_lately", "finished", "front_moves", "moving_step", "shows", "ordering_step",
+    "Owed", "StoppedWrite", "asked_lately", "finished", "front_moves", "left_out", "moving_step", "shows", "ordering_step",
     "passed", "passed_by", "positions", "reached", "reordered", "stopped_writes"
 ]

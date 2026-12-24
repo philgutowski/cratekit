@@ -1004,8 +1004,9 @@ def sync_pair(ctx) -> Envelope:
                         else ""
                     )
                     + (
-                        f"; an earlier add of {again} of them failed under six hours ago and "
-                        f"may have landed, so one the provider will not add is read as "
+                        f"; an add of {again} of them under six hours ago failed or was "
+                        f"answered without them and may have landed, so one the provider "
+                        f"will not add is read as "
                         f"refused only once that has passed"
                         if (again := sum(one.asked_before for one in unconfirmed))
                         else ""
