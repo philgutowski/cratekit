@@ -2890,3 +2890,62 @@ back to 1, 2, 3. No track is lost. The lost file was planted; nothing found lose
 
 **Closes when:** a run's fresh steps are read beside what it carried, not in its place. Ledger
 only: it needs a state file lost from under a held plan.
+
+---
+
+## R-3031. A track Tidal refuses, asked for by one sync pair run that was answered, failed and was answered again, holds the pair for six hours from the last of the three
+
+**Found:** at round two's review of R-3029, #1843, 2026-12-24.
+
+**The mechanism.** A run's step keeps one record a track. `mark_asked` writes a failed request's bare
+time over what the run's earlier answered add left there, so where the run is then continued and
+answered, that add reads as the first and takes its own time, not the failure's.
+
+**Measured cost.** Driven on fakes through `sync pair`: 3 refused, its run answered at 0 hours with
+the read back failed, failed at 5 and answered at 10. The pair is pending until 16 hours, where the
+guide's six hours after the failure end at 11. Before R-3029 the first right reading after 10
+settled it. Nothing is lost, and it needs a new failure and two continues of one run.
+
+**Closes when:** a failed request's time is kept beside what an answered add left, not in its place.
+Ledger only.
+
+---
+
+## R-3032. A track Tidal adds without naming, its list read back as old as its count and no request having raised, is still read as refused and its sync pair recorded without it
+
+**Found:** at the build of R-3029, #1843, 2026-12-24.
+
+**The mechanism.** `_added_read_back` knows a list from before the add by its count, by a track the
+answers named, or by one just taken off. Where the add asked for one track, no answer named it, and
+the list and its count are both from before the add, none of these speaks, and a track Tidal really
+refused gives the same answer, count and list. R-3029 holds a track only where an earlier add, or an
+earlier sending of the same request, may have landed it. R-2997 names the same reader for another cause, a read that fails.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-3029: 1, 3, 2 in
+rekordbox, 3 newly added, added by Tidal and not named. That sync said the pair synced without 3 and
+sent no order; the next, served right, put rekordbox back to 1, 2, 3. No track is lost. Whether
+Tidal serves an old count beside an old list there is not measured.
+
+**Closes when:** something tells the two apart, a second reading after a wait for one. Ledger only:
+#1843 asks that a refused track with no earlier stop is read as refused, as before.
+
+---
+
+## R-3033. A sync pair served its old list more than six hours after the first answered add that left a track not known records the pair without it though a later add landed it since
+
+**Found:** at round one's review of R-3029, #1843, 2026-12-24.
+
+**The mechanism.** `doubted_since` keeps the time of the first answered add that left a track out
+since the pair's snapshot, and a later answered add that leaves it out again does not start it anew.
+Otherwise a track Tidal refuses would hold the pair for as long as syncs leave it not known, which
+#1843 forbids. So a later add that does land it is doubted only for what is left of the first's six
+hours, and not at all once they are past.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-3029: 3 refused at one
+add whose read back failed, landed by a second three or seven hours later whose answer left it out,
+and the old list served past the first's six hours. The pair is said to be synced without 3 and the
+order owed is undone. No track is lost. It needs two adds of one track left not known and an old
+list.
+
+**Closes when:** a refusal is told from a landing by more than time. Ledger only: the two
+requirements of #1843 meet here, and the bound was the one kept.
