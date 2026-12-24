@@ -47,6 +47,8 @@ class Dating(Moving):
         self.last: datetime | None = None
         #: The answer inside an add serves the playlist's date from before it, or none.
         self.lags = self.silent = False
+        #: Or the date of a person's add just before it, from between the two, with the count of then.
+        self.between: datetime | None = None
 
     @property
     def now(self) -> datetime:
@@ -70,8 +72,11 @@ class DatingPlaylist(MovingPlaylist):
 
     def add(self, media_ids, allow_duplicates: bool = False) -> list[str]:
         said = super().add(media_ids)
+        self.num_tracks = self.provider.declared
         if not (self.provider.lags or self.provider.silent):
             self.last_item_added_at = self.provider.last
+        if self.provider.between is not None:
+            self.last_item_added_at, self.num_tracks = self.provider.between, self.num_tracks - len(said)
         return said
 
 
@@ -209,6 +214,89 @@ def test_one_refused_that_an_add_just_before_may_have_landed_keeps_the_ten_minut
     pair.provider.wont = {"t5"}
     exited(gated(rekordbox="skip"))
     _held_to(pair, before, "5")
+
+
+def test_a_playlist_served_from_between_a_persons_add_and_the_syncs_own_dates_nothing(pair, monkeypatch):
+    """The playlist opened before that add too, the date read is later than its own and is of the person's 6."""
+    _off_and_asked_for(pair)
+    provider = pair.provider
+    opened = provider.last
+    provider.members.append("t6")
+    provider.between = provider.dates["t6"] = provider.now - timedelta(minutes=12)
+    real = DatingPlaylist.__init__
+
+    def from_before(one, *args) -> None:
+        real(one, *args)
+        one.last_item_added_at = opened
+
+    with monkeypatch.context() as served:
+        served.setattr(DatingPlaylist, "__init__", from_before)
+        exited(gated(rekordbox="skip"))
+    assert timedelta(0) <= datetime.now(UTC) + WITHIN - _held(pair) < timedelta(minutes=2)
+    provider.between = None
+    _off_in_rekordbox(pair, outright=False)
+    _stays_off(pair, "1", "2", "6")
+
+
+def test_a_first_request_that_landed_undated_never_gets_its_old_date_back(pair, monkeypatch):
+    """The second was never sent, and only the first says whether anything landed."""
+    monkeypatch.setattr(tidal_account, "ADD_CHUNK", 1)
+    before = _off_and_asked_for(pair, rows=("2", "5"))
+    pair.provider.lags = True
+    pair.provider.fails(ceiling, lands=False, add=2)
+    failed(gated(rekordbox="skip"))
+    assert pair.provider.members == ["t1", "t2"]
+    _held_to(pair, before, "2", "5")
+    _off_in_rekordbox(pair, outright=False, row="2")
+    pair.right()
+    for _ in range(3):
+        exited(sync())
+    assert "t2" not in pair.provider.members and "2" not in pair.held
+
+
+def test_one_that_landed_and_was_sent_again_never_gets_its_old_date_back(pair):
+    """R-3029. The answer names nothing and the read back is from before the add, so it reads as refused."""
+    before = _off_and_asked_for(pair)
+    provider = pair.provider
+    provider.old_once_added, provider.counted_before, provider.before = ["t1", "t2"], True, None
+
+    def once() -> Exception:
+        provider.fault = None
+        return lost()
+
+    provider.fails(once, lands=True, add=1)
+    exited(gated(rekordbox="skip"))
+    assert "t5" in provider.members
+    _held_to(pair, before, "5")
+    provider.old_once_added = None
+    _off_in_rekordbox(pair, outright=False)
+    pair.right()
+    for _ in range(3):
+        exited(sync())
+    assert "t5" not in provider.members and "5" not in pair.held
+
+
+def test_a_pairs_document_that_cannot_be_read_beside_a_removal_that_landed_keeps_what_it_left(pair, monkeypatch):
+    _off_and_asked_for(pair)
+    pair.takes_off("rekordbox", "1")
+    taken, load, fails = tidal_account.TidalAccount.remove_tracks, pairs.PairStore._load, []
+
+    def removed(*args, **kept):
+        off = taken(*args, **kept)
+        fails.append(1)
+        return off
+
+    def loaded(store):
+        if fails:
+            fails.pop()
+            raise OSError(5, "Input/output error")
+        return load(store)
+
+    with monkeypatch.context() as broken:
+        broken.setattr(tidal_account.TidalAccount, "remove_tracks", removed)
+        broken.setattr(pairs.PairStore, "_load", loaded)
+        assert gated(rekordbox="skip")[0] != 0
+    assert not fails and pair.pair().left == ("t2",) and pair.provider.members == ["t2"]
 
 
 def test_an_add_whose_second_request_is_lost_dates_what_the_first_landed(pair, monkeypatch):

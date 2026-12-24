@@ -1178,10 +1178,11 @@ def _write_account(
     elif one.account_adds:
         asked = True
         came: list[adds.Added] = []
-        pair = pairs.PairStore(cfg).get(playlist_id) if cfg is not None else None
-        was = dict(pair.account_added) if pair is not None else {}
+        was: Mapping[str, str] = {}
         try:
             if cfg is not None:
+                pair = pairs.PairStore(cfg).get(playlist_id)
+                was = pair.account_added if pair is not None else {}
                 # R-3046. THE SNAPSHOT'S DATE OF EACH MOVES ON, before the request, which may land
                 # and say nothing: until a snapshot is recorded, against its older date this
                 # write's own add would read as a person's. The dates alone.

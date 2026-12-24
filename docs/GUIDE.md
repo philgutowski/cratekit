@@ -3212,7 +3212,7 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   or stopped, its add is no change of yours: taken off in rekordbox since, the track stays off both
   sides (R-3046). Take it off both instead and put it back on Tidal yourself, and it is kept where Tidal dates that more than
   a minute after the sync's own add, by the date Tidal's answer gave it (R-3059). Where Tidal refused the track, or the
-  sync's request never went out, any later date is yours. Where the answer was lost or gave no later date, only one more than ten
+  sync's first request put nothing there, any later date is yours. Where the answer was lost or gave no later date, only one more than ten
   minutes after the sync asked is; sooner, or where Tidal had given it no date by the last whole sync, the track is taken off
   there, and added once more after that, it stays. A track new
   since the last whole sync, put on Tidal by a sync that skipped rekordbox and taken off in rekordbox alone, comes back;

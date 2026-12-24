@@ -114,8 +114,10 @@ The bound is only for what the account did not say (R-3059, 2026-12-24). The cli
 again inside the same call, and that answer carries when its last track was added, by the account's own clock:
 later than the one before the add, it dates the add with no request more, and it takes the place of the ten
 minutes. It is the playlist's date and not the track's, and no sitting has compared the two, so a minute is held over
-it. A date no later is a playlist served from before the add, and says nothing. Known to have put nothing there, the
-add dates nothing either, and the date held before goes back.
+it. A date no later is a playlist served from before the add, and says nothing. Nor does a later one beside a count
+short of what is known to be there: served from between a person's add and ours, it is the person's date, and ours
+would then read as put back. Where Tidal refused a track, or the add's first request is known to have put nothing
+there, the date held before goes back.
 
 ## The order has a later base of its own (R-3038, 2026-12-24)
 

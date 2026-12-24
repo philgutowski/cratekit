@@ -24,6 +24,8 @@ class Clocked(Dropping):
         self.last: object = START
         #: What the reading inside an add gives in place of the date.
         self.says = lambda last: last
+        #: And in place of the count beside it.
+        self.counts = lambda count: count
 
     def wrote(self, before: list[str]) -> None:
         super().wrote(before)
@@ -39,6 +41,7 @@ class ClockedPlaylist(DroppingPlaylist):
     def add(self, media_ids, allow_duplicates: bool = False) -> list[str]:
         said = super().add(media_ids)
         self.last_item_added_at = self.provider.says(self.provider.last)
+        self.num_tracks = self.provider.counts(len(self.provider.members))
         return said
 
 
@@ -117,6 +120,26 @@ def test_a_playlist_that_gave_no_date_before_the_add_dates_nothing(before):
     remote = _remote(provider)
     remote.add_tracks("mine", ("t1",))
     assert remote.answered("mine").dated == {}
+
+
+@pytest.mark.parametrize("counts", (lambda count: count - 1, lambda _count: None), ids=("one-short", "none"))
+def test_a_date_beside_a_count_short_of_what_is_there_is_not_said(counts):
+    """Served from between a person's add and this one, it is later than the one before and is the person's."""
+    provider = Clocked(["t0"])
+    provider.counts = counts
+    remote = _remote(provider)
+    remote.add_tracks("mine", ("t1",))
+    assert remote.answered("mine").dated == {}
+
+
+def test_a_count_over_what_is_listed_still_dates_the_add_and_one_from_between_does_not():
+    """A track Tidal withholds is counted and never listed, so the count alone before the add says how many there were."""
+    for short, dated in ((0, {"t1": _hours(1)}), (1, {})):
+        provider = Clocked(["t0", "t9"])
+        provider.hidden, provider.counts = {"t9"}, lambda count, short=short: count - short
+        remote = _remote(provider)
+        remote.add_tracks("mine", ("t1",))
+        assert remote.answered("mine").dated == dated
 
 
 def test_the_date_is_said_in_utc():

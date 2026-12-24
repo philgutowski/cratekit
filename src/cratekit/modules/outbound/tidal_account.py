@@ -643,14 +643,14 @@ class TidalAccount(Reads):
             opened: list[Any] = [self._playlist(playlist_id)]
             doing = f"add {len(lacking)} tracks to the playlist {playlist_id}"
             said: set[str] = set()
-            stood: datetime | None = None
+            stood: tuple[datetime | None, Any] = (None, None)
 
             def attempt(chunk: list[str]) -> Any:
                 nonlocal stood
                 playlist = opened[0]
                 if playlist is None:
                     playlist = opened[0] = self._playlist(playlist_id)
-                stood = _last_added(playlist)
+                stood = _last_added(playlist), getattr(playlist, "num_tracks", None)
                 before = provider_gate.process_spend()
                 try:
                     return playlist.add(chunk)
@@ -682,10 +682,16 @@ class TidalAccount(Reads):
                 said.update(one for one in chunk if one in named)
                 self._named[playlist_id] = frozenset(said)
                 # R-3059. THE CLIENT READS THE PLAYLIST AGAIN INSIDE THE ADD, so this costs no
-                # request. A date no later than the one before the add may be from before it, and
-                # one with none before it cannot be told from that.
-                at = _last_added(opened[0])
-                if at is not None and stood is not None and at > stood:
+                # request. NOT SAID WHERE THAT READING MAY BE FROM BEFORE THE ADD: dated no later
+                # than the one before it, or with none there to tell by, or counting fewer tracks
+                # than are known to be there, as one from between a person's add and this does.
+                at, (was, counted) = _last_added(opened[0]), stood
+                count = getattr(opened[0], "num_tracks", None)
+                if (
+                    at is not None and was is not None and at > was
+                    and _count(count) and _count(counted)
+                    and count >= max(len(members), counted + len(named))
+                ):
                     said_at = at.astimezone(timezone.utc).isoformat()
                     dated.update({one: said_at for one in chunk if one in named})
                 left = [one for one in chunk if one not in named]
