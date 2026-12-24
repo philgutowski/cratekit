@@ -99,6 +99,8 @@ ADD_FAILED = "add_failed"
 #: skipped the rekordbox that run wrote, is only ever read beside it.
 FINISHES = "finishes"
 BESIDE = "beside"
+#: R-3052. The tracks a write that skipped rekordbox could not read and left rekordbox's place.
+KEPT_PLACES = "kept_places"
 #: R-3026. The rekordbox row a track asked for was, beside :data:`AT`.
 ROW = "row"
 #: R-3026. When a later write is known to have taken that track off the account again.
@@ -136,6 +138,7 @@ class Owed:
     target: tuple[str, ...]
     leader: str
     rekordbox: tuple[tuple[str, str], ...]
+    kept_places: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -180,6 +183,9 @@ class StoppedWrite:
     bases: tuple[StoppedWrite, ...] = ()
     #: R-3037. What the account dated each track this write read there (:func:`with_dates`).
     dates: Mapping[str, str] = field(default_factory=dict)
+    #: R-3052. The tracks it could not read whose rows it left where rekordbox had them,
+    #: each other row being owed the account's place; None where it owed no row one, or says not.
+    kept_places: tuple[str, ...] | None = None
 
     def ordered(self, now: Sequence[str]) -> StoppedWrite | Owed:
         """What says the order owed over the account's order ``now``: a later stop's, or this write's own (R-3020).
@@ -274,14 +280,17 @@ def ordering_step(
     add_failed: bool = False,
     finishes: str = "",
     beside: bool = False,
+    kept_places: Sequence[str] | None = None,
 ) -> dict[str, Any]:
     """What a write records as it begins an account order, for a later plan to read.
 
     ``left`` (U1201) and ``add_failed`` (R-3011) are for a continue of the same run
     alone (:func:`left_by`, :func:`begun`). ``finishes`` and ``beside`` (R-3020) say
     which stopped write it was finishing, and that it never stands in that one's place.
+    ``kept_places`` is :class:`StoppedWrite`'s (R-3052).
     """
     return {
+        **({KEPT_PLACES: [str(one) for one in kept_places]} if kept_places is not None else {}),
         **({FINISHES: str(finishes)} if finishes else {}),
         **({BESIDE: True} if beside else {}),
         **({ADD_FAILED: True} if add_failed else {}),
@@ -541,6 +550,7 @@ def _read(
         ),
         finishes=str(value.get(FINISHES) or ""),
         beside=value.get(BESIDE) is True,
+        kept_places=_ids(value.get(KEPT_PLACES)),
     )
 
 
@@ -756,7 +766,8 @@ def _with_owed(write: StoppedWrite, finishing: Iterable[StoppedWrite]) -> Stoppe
     if not later:
         return write
     last = max(later, key=lambda one: one.at)
-    return replace(write, owed=Owed(last.run_id, last.start, last.target, last.leader, last.rekordbox))
+    owed = Owed(last.run_id, last.start, last.target, last.leader, last.rekordbox, last.kept_places)
+    return replace(write, owed=owed)
 
 
 def front_moves(before: Sequence[str], order: Iterable[str]) -> list[str]:

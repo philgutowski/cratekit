@@ -521,6 +521,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     moved_unread: frozenset[str] = frozenset()
     unread_unsent = False
     ordered: pair_stopped.StoppedWrite | pair_stopped.Owed | None = None
+    taking: tuple[str, ...] = ()
     if stopped_write is not None:
         reading = tuple(listed_order or account_now)
         # R-3020. The order a later stop owed while finishing this write, where one did.
@@ -579,6 +580,11 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             moved_nothing = False
             unread_moved = True
     if ordered is not None and not reordered_since_stop:
+        # R-1432: a finish places an unread track where the stopped write was taking it.
+        # R-1446: except one the person moved, and when none can be told apart, all keep place.
+        taking = ordered.target
+        if unread_moved:
+            taking = tuple(one for one in taking if one not in moved_unread) if moved_unread else ()
         holding = set(account_keys)
         finishing_keys = pair_merge.distinct(
             alias(one) for one in ordered.target if alias(one) in holding
@@ -614,18 +620,21 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         since = order_left or _order_stopped(held, stopped_write)
         judged = as_left(since) if since is not None else None
     # R-3043. Where the account's order leads, a row of a track it lists and cannot read
-    # goes where it lists it. Never beside a stopped write, whose order is finished as it
-    # was, nor off a short listing, which moves no snapshot, so the place is not lost.
+    # goes where it lists it. Never off a short listing, which moves no snapshot, so the
+    # place is not lost. R-3052. Where a stopped order is finished, each goes where that
+    # order has it, never where the interrupted moves left it.
     followed: Mapping[str, str] = {}
+    places: Sequence[str] = listed_order
+    unread_rows = {alias(one) for one in unread if one in links} & unread_keys
     if judging and stopped_write is None and short is None:
         followed = _unread_followed(
-            held,
-            order_left,
-            unread={alias(one) for one in unread if one in links} & unread_keys,
-            listed=listed_order,
-            alias=alias,
-            as_key=as_key,
+            held, order_left, unread=unread_rows, listed=listed_order, alias=alias, as_key=as_key
         )
+    elif judging and stopped is not None and ordered is not None and short is None and unread_rows:
+        places = _with_unread_placed(
+            [one for key in account_keys for one in account_now if alias(one) == key], listed_order, taking
+        )
+        followed = _finish_followed(ordered, places, unread=unread_rows, moved=unread_moved, alias=alias)
     merged = pair_merge.merge(
         base,
         pair_merge.Side(
@@ -635,7 +644,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             listed=(
                 tuple(
                     key
-                    for key in map(alias, listed_order)
+                    for key in map(alias, places)
                     if key in readable_keys or key in followed
                 )
                 if followed
@@ -767,21 +776,11 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         # U231. Only a pair that keeps the account's order has it written.
         order_unkept = wanted_keys != firsts and not order_kept
         if wanted_keys != firsts and not order_unkept:
-            # A row's releases move together. R-1432: a finish places an unread
-            # track where the stopped write was taking it. R-1446: except one
-            # the person moved, and when none can be told apart, all keep place.
+            # A row's releases move together.
             account_order = _with_unread_placed(
                 [one for key in wanted_keys for one in after if alias(one) == key],
                 after,
-                (
-                    ordered.target
-                    if not unread_moved
-                    else tuple(one for one in ordered.target if one not in moved_unread)
-                    if moved_unread
-                    else ()
-                )
-                if stopped is not None and ordered is not None
-                else (),
+                taking,
             )
             account_before = tuple(listed_order or account_now)
 
@@ -1144,6 +1143,29 @@ def _unread_followed(
         owed = frozenset()
     followed = keys - owed
     return {key: here[key] for key in followed}
+
+
+def _finish_followed(
+    ordered: pair_stopped.StoppedWrite | pair_stopped.Owed,
+    places: Sequence[str],
+    *,
+    unread: Iterable[str],
+    moved: bool,
+    alias: Callable[[str], str],
+) -> dict[str, str]:
+    """The keys of ``unread`` whose rows go where the finished order ``places`` has them, as :func:`_unread_followed` (R-3052).
+
+    ONLY WHERE THE STOPPED WRITE WAS TAKING THE ACCOUNT'S ORDER TO REKORDBOX AND SKIPPED IT, and
+    not one whose place there it left as rekordbox's own, unless such tracks alone were
+    ``moved`` on the account since. NOR ONE THAT WRITE DID NOT ORDER, or whose first release
+    it ordered is no longer the first.
+    """
+    if ordered.kept_places is None:
+        return {}
+    kept = () if moved else ordered.kept_places
+    then = {alias(one): one for one in reversed(ordered.target)}
+    here = {alias(one): one for one in reversed(places)}
+    return {key: here[key] for key in unread if then.get(key) == here[key] and here[key] not in kept}
 
 
 def _last_stop(write: pair_stopped.StoppedWrite) -> pair_stopped.StoppedWrite:

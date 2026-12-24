@@ -1062,7 +1062,7 @@ def facts(planned: Plan, unsettled: frozenset[str] = frozenset()) -> dict[str, A
                 + (
                     # R-3043. Its order leads, so a linked row takes its place there.
                     f", except that rekordbox holds {len(one.unread_placed)} of them where "
-                    f"the account lists it"
+                    + ("the stopped order has it" if one.finishing_order else "the account lists it")
                     if one.unread_placed and one.rekordbox_writes
                     else ""
                 )
@@ -1366,6 +1366,9 @@ def _warnings(planned: Plan) -> list[dict[str, str]]:
             and (not one.stop_unread_moved or one.stop_unread_others)
             for one, _named in unread
         )
+        rows_placed = {
+            one.finishing_order for one, _named in unread if one.unread_placed and one.rekordbox_writes
+        }
         said.append(
             {
                 "code": UNREAD,
@@ -1375,7 +1378,14 @@ def _warnings(planned: Plan) -> list[dict[str, str]]:
                     + (
                         ", except that where the account's order leads rekordbox holds one "
                         "it already has where the account lists it"
-                        if any(one.unread_placed and one.rekordbox_writes for one, _named in unread)
+                        if False in rows_placed
+                        else ""
+                    )
+                    + (
+                        # R-3052.
+                        ", except that where the account's order led a stopped order "
+                        "rekordbox holds one it already has where the stopped order has it"
+                        if True in rows_placed
                         else ""
                     )
                     + (

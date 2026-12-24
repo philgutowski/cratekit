@@ -1096,6 +1096,12 @@ def _write_account(
                     and one.finishing_folded
                     and rekordbox_after is None
                 ),
+                # R-3052. WHOSE PLACE EACH ROW NOT READ STANDS IN is judged by this plan alone.
+                kept_places=(
+                    [named.remote_id for named in one.unread if named.remote_id not in one.unread_placed]
+                    if rekordbox_after is None and one.merged.leader == pair_merge.ACCOUNT
+                    else None
+                ),
             ),
         )
         steps.carry()
