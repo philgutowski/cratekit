@@ -624,61 +624,25 @@ def apply_pair(
             if done.pending:
                 _leave_pending(cfg, one, done, rekordbox_after)
             return done
-        if one.own_adds_awaited:
-            one = _told_by_its_add(one, remote)
     done.snapshot = _record(
         cfg, one, rekordbox_after=rekordbox_after, account_after=account_after
     )
     if account_after is not None and not done.snapshot and (done.account_added or done.account_removed):
         # R-2941. NOR DOES A SIDE SKIPPED AT ITS GATE move the snapshot over this write.
         pairs.PairStore(cfg).leave(one.target.account_id, account_after, at=timestamp())
-    if account_after is not None and _waits(one, done, rekordbox_after):
+    if one.own_adds_awaited:
+        # R-3035. ITS RUN IS NOT DONE EITHER: a continue's own record is what says what it asked for.
+        done.pending, done.awaited, done.name = True, one.own_adds_awaited, one.name
+        if account:
+            listed = pair_merge.distinct((*one.account_now, *one.kept_off))
+            pairs.PairStore(cfg).date(
+                one.target.account_id, {key: one.account_dates[key] for key in listed if key in one.account_dates}
+            )
         return done
     steps.mark(STEP_DONE, done.account_id or one.target.key)
     steps.let_go()
     return done
 
-
-
-def _told_by_its_add(one: PairPlan, remote: Any, shown: Collection[str] | None = None) -> PairPlan:
-    """``one``, waiting for no track that a list from after this sync's own add leaves out (R-3035).
-
-    Such a list is known by showing a track that add's answers named, so an add made before
-    it that is not there did not land. ``shown`` is a list read since, or one is read now,
-    only where there is such a track to look for. One that cannot be read tells nothing.
-    """
-    from dataclasses import replace
-
-    # THIS SYNC'S OWN ALONE: an adapter kept since holds what an earlier add's answers named,
-    # and the one that failed may have named a track before it.
-    named = remote.answered(one.target.account_id).named.intersection(one.account_adds)
-    if not named:
-        return one
-    if shown is None:
-        try:
-            listing = remote.playlist_listing(one.target.account_id)
-        except (CratekitError, jobs.Parked):
-            return one
-        # ONE SHORT OF ITS COUNT may be leaving that very track out.
-        if listing.stale or listing.short:
-            return one
-        shown = listing.names
-    if named.isdisjoint(shown) or not set(one.own_adds_awaited).isdisjoint(shown):
-        return one
-    return replace(one, own_adds_awaited=())
-
-
-def _waits(
-    one: PairPlan, done: Done, rekordbox_after: Sequence[playlist_pair.Row] | None
-) -> bool:
-    """Whether this pair, written on both sides, waits for a stopped write's own add to show, saying so if it does (R-3035).
-
-    ITS RUN IS THEN NOT DONE, or an order that write still owes would read as finished.
-    """
-    if rekordbox_after is None or not one.own_adds_awaited:
-        return False
-    done.pending, done.awaited, done.name = True, one.own_adds_awaited, one.name
-    return True
 
 
 def _leave_pending(
@@ -1256,8 +1220,6 @@ def _settle(cfg: config.Config, done: Sequence[Done]) -> None:
             # R-2941. A continue's add not known whole, beside moves an earlier command sent.
             and set(one.unconfirmed) <= set(reading)
         ):
-            if settle.one.own_adds_awaited:
-                settle.one = _told_by_its_add(settle.one, remote, reading)
             one.snapshot = _record(
                 cfg,
                 settle.one,
@@ -1267,8 +1229,6 @@ def _settle(cfg: config.Config, done: Sequence[Done]) -> None:
             if not one.snapshot:
                 # R-2941. A side skipped at its gate, as :func:`apply_pair` keeps it.
                 pairs.PairStore(cfg).leave(settle.one.target.account_id, reading, at=timestamp())
-            if _waits(settle.one, one, settle.rekordbox_after):
-                continue
             settle.steps.mark(STEP_DONE, one.account_id or settle.one.target.key)
             settle.steps.let_go()
             continue
