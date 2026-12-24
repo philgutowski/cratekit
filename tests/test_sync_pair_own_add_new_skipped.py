@@ -81,7 +81,7 @@ def test_one_left_in_rekordbox_is_kept_on_both_sides(pair):
     _ends(pair, "1", "2", "6")
 
 
-@pytest.mark.parametrize("dated", ("the-moment-after", "never"))
+@pytest.mark.parametrize("dated", ("at-once", "the-moment-after", "never"))
 @pytest.mark.parametrize("off_tidal", (True, False), ids=("off-both", "off-rekordbox-alone"))
 def test_one_a_person_put_on_tidal_since_is_kept_and_added_to_rekordbox(pair, dated, off_tidal):
     """Tidal dates it past that sync's own add, however little, or does not date it at all."""
@@ -92,6 +92,9 @@ def test_one_a_person_put_on_tidal_since_is_kept_and_added_to_rekordbox(pair, da
         pair.provider.members.append("t6")
     if dated == "never":
         del pair.world.dates["t6"]
+    elif dated == "at-once":
+        # BY THE CLOCK AND NOT BY WHAT IS KEPT, so minutes added to that would fail here.
+        pair.world.dates["t6"] = datetime.now(UTC)
     else:
         pair.world.dates["t6"] = _answered(pair, "6") + timedelta(microseconds=1)
     _ends(pair, "1", "2", "6")
@@ -202,13 +205,23 @@ def test_an_order_that_stops_after_the_add_was_answered_leaves_it_told(pair, rek
     _ends(pair, "2", "1")
 
 
+def test_every_track_one_such_sync_added_is_told(pair):
+    _skipping(pair, "5", "6", "7")
+    for row in ("5", "7"):
+        _off_in_rekordbox(pair, row)
+    _ends(pair, "1", "2", "6")
+
+
+@pytest.mark.parametrize("rekordbox", ("skip", "apply"))
 @pytest.mark.parametrize("lands", (True, False), ids=("landed", "not-landed"))
-def test_the_part_of_an_add_that_was_answered_before_a_later_request_failed_is_told(pair, monkeypatch, lands):
+def test_the_part_of_an_add_that_was_answered_before_a_later_request_failed_is_told(
+    pair, monkeypatch, lands, rekordbox
+):
     monkeypatch.setattr(tidal_account, "ADD_CHUNK", 1)
     pair.right()
     pair.add("6", "7")
     asked = datetime.now(UTC)
-    pair.stopped_by(lands=lands, rekordbox="skip", add=2)
+    pair.stopped_by(lands=lands, rekordbox=rekordbox, add=2)
     assert pair.provider.members == ["t1", "t2", "t6", *(["t7"] if lands else [])]
     assert set(pair.pair().asked) == {"t6"}, "one no answer named is kept as landed"
     pair.world.dates.update(dict.fromkeys(("t6", "t7"), asked))
@@ -291,3 +304,50 @@ def test_one_off_both_sides_over_an_order_refused_is_recorded_beside_one_still_i
     before = pair.pair().synced
     assert exited(sync())["data"]["totals"]["pending"] == []
     assert pair.pair().synced > before and set(pair.pair().asked) == {"t7"}
+
+
+@pytest.mark.parametrize("back", (True, False), ids=("put-back", "left-off"))
+@pytest.mark.parametrize("stop", ("removal-raised", "add-after-it-raised"))
+@pytest.mark.parametrize("way", ("afresh", "continued"))
+def test_one_a_person_puts_back_after_the_sync_that_took_it_off_stopped_is_kept(pair, way, stop, back):
+    """That run's plan asks to take 6 off, so continued it is refused, nothing written: Tidal dates 6 anew."""
+    _skipping(pair, "6")
+    _off_in_rekordbox(pair, "6")
+    pair.right()
+    if stop == "removal-raised":
+        run_id = pair.stopped_by(lands=True, remove=1)
+    else:
+        pair.add("7")
+        run_id = pair.stopped_by(lands=False, add=1)
+    assert pair.provider.members == ["t1", "t2"]
+    if back:
+        pair.provider.members.append("t6")
+        pair.world.dates["t6"] = datetime.now(UTC)
+    pair.right()
+    code, envelope = pair.again(way, run_id)
+    if back and way == "continued":
+        assert code != 0 and envelope["cause"]["reason"] == "decision-stale"
+        assert "put there again since the plan" in envelope["cause"]["message"]
+        assert "t6" in pair.provider.members
+    else:
+        assert code == 0
+    pair.right()
+    exited(sync())
+    pair.right()
+    exited(sync())
+    wanted = {"1", "2", *(("6",) if back else ()), *(("7",) if stop != "removal-raised" else ())}
+    assert set(pair.held) == wanted and set(pair.provider.members) == {f"t{one}" for one in wanted}
+
+
+def test_added_by_two_such_syncs_the_later_answer_stands(pair):
+    """Taken off Tidal between them, 6 is put there twice, and the second add is dated past the first one's answer."""
+    _skipping(pair, "6")
+    pair.takes_off("account", "6")
+    first = _answered(pair, "6")
+    pair.right()
+    asked = datetime.now(UTC)
+    exited(gated(rekordbox="skip"))
+    pair.world.dates["t6"] = asked
+    assert first < asked < _answered(pair, "6")
+    _off_in_rekordbox(pair, "6")
+    _ends(pair, "1", "2")

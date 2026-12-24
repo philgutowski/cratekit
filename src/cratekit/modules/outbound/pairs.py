@@ -625,8 +625,8 @@ class PairStore:
         is MERGED, never replacing: a later sync that did not ask about a track
         learned nothing that undoes its link. The time moves only with a side.
         ``kept_off`` (U1112) replaces the tracks held kept off, and only beside
-        an account side, as the dates do. ``asked`` (R-3040) replaces what a stopped
-        write may have put on the account unlisted, and only with a side.
+        an account side, as the dates do. ``asked`` (R-3040, R-3057) replaces
+        what is kept of the adds of writes before this one, and only with a side.
         """
         with self._locked():
             pairs = self._load()
@@ -729,7 +729,7 @@ class PairStore:
             return pairs[held.account_id]
 
     def ask(self, account_id: str, asked: Mapping[str, Mapping[str, str]]) -> Pair | None:
-        """Say anew what a stopped write may have put on the account unlisted, as :meth:`see` (R-3040)."""
+        """Say anew which of its own adds are kept beside the snapshot, as :meth:`see` (R-3040, R-3057)."""
         return self._replace(account_id, asked=MappingProxyType(dict(asked)))
 
     def unmark(self, account_id: str, rekordbox_id: str) -> Pair | None:

@@ -62,6 +62,8 @@ date of each track it asks for, so over one stop no date of theirs says anything
 account may hold it, where it would read as a person's addition, so the write keeps
 which row it was and when (:func:`asked_row`), an order owed or not, and the next plan
 reads every such record (:func:`asked_rows`), the latest alone never standing for the rest.
+One answered as landed is kept the same way beside the snapshot (:func:`asked_beside`, R-3057),
+since a sync that skips a side records none to hold it.
 
 Pure: it reads and writes nothing. Layer: modules.
 """
@@ -113,11 +115,11 @@ SINCE = "since"
 
 @dataclass(frozen=True, slots=True)
 class Asked:
-    """One track a write asked the account for and never knew to have landed (R-3026).
+    """One track a write asked the account for that no snapshot holds (R-3026, R-3057).
 
     ``row`` is the rekordbox row it was, which its playlist held, and ``at`` when the
     write learned no more. ``off`` is when a later write is known to have taken it off.
-    ``landed`` (R-3057) is one it did know, whose write recorded no snapshot holding it.
+    ``landed`` is one the account answered as there by ``at``; any other may have landed.
     """
 
     track: str
