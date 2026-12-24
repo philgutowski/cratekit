@@ -309,11 +309,10 @@ class TidalAccount(Reads):
         #: R-3021. What the request the last add there failed on may have landed.
         self._unanswered: dict[str, tuple[str, ...]] = {}
         #: R-3029. What the last add's answers there named; each track they left out,
-        #: beside its request's others; which of those an attempt that raised may have
-        #: landed; and which of these no answer from that request on named a track after.
+        #: beside its request's others; and which of those an attempt that raised may have
+        #: landed, no answer from that request on naming a track.
         self._named: dict[str, frozenset[str]] = {}
         self._unnamed: dict[str, dict[str, tuple[str, ...]]] = {}
-        self._sent_again: dict[str, set[str]] = {}
         self._unsettled: dict[str, set[str]] = {}
         #: R-2996. What the last removal from each playlist took off (:meth:`taken_off`).
         self._taken_off: dict[str, tuple[str, ...]] = {}
@@ -620,7 +619,6 @@ class TidalAccount(Reads):
         self._unanswered.pop(playlist_id, None)
         self._named[playlist_id] = frozenset()
         unnamed = self._unnamed[playlist_id] = {}
-        sent_again = self._sent_again[playlist_id] = set()
         unsettled = self._unsettled[playlist_id] = set()
         off = self._off.pop(playlist_id, set())
         wanted = [str(one) for one in dict.fromkeys(remote_ids) if str(one)]
@@ -675,7 +673,6 @@ class TidalAccount(Reads):
                 # sending landed names nothing, in the words it refuses a track in.
                 # A right read back shows what an answer named, so is from after that request
                 # and each before it, and settles what they left out.
-                sent_again.update(left if raised else ())
                 unsettled.update(left if raised else ())
                 if len(left) < len(chunk):
                     unsettled.clear()
@@ -751,7 +748,6 @@ class TidalAccount(Reads):
             left={
                 one: beside for one, beside in self._unnamed.get(where, {}).items() if one in doubted
             },
-            sent_again=frozenset(self._sent_again.get(where, ())),
         )
 
     def taken_off(self, playlist_id: str) -> tuple[str, ...]:

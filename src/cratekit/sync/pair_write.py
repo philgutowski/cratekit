@@ -594,7 +594,7 @@ def apply_pair(
                 steps,
                 account_listed=account_listed,
                 rekordbox_after=rekordbox_after,
-                doubted=lambda **how: _asked_lately(cfg, playlist_id, **how),
+                earlier=Earlier(cfg, playlist_id),
             )
         except Exception:
             if done.pending:
@@ -683,41 +683,52 @@ def rekordbox_half(cfg: config.Config, db: Any, pairs: Sequence[PairPlan]) -> di
     return said
 
 
-def _asked_lately(
-    cfg: config.Config,
-    playlist_id: str,
-    *,
-    ever: bool = False,
-    after: Callable[[Collection[str]], bool] | None = None,
-) -> frozenset[str]:
-    """The tracks an add on this pair under six hours ago may have landed (R-3021), or any since its snapshot."""
-    from cratekit.modules.outbound import pairs
-    from cratekit.sync import held_plan, pair_held, pair_read
+class Earlier:
+    """The tracks earlier adds on one pair may have landed all the same (R-3021, R-3029), read once when first asked."""
 
-    held = pairs.PairStore(cfg).get(playlist_id)
-    if held is None:
-        return frozenset()
-    # EVERY SUCH ADD IS CARRIED, and its own run's steps say no more. One that does
-    # not read is named by the plan (U225).
-    records, _problems = held_plan.carried()
-    return pair_stopped.asked_lately(
-        records,
-        account_id=playlist_id,
-        since=lambda at: pair_read.since_snapshot(held, at),
-        lately=(lambda at: True) if ever else pair_held.lately,
-        new=NEW,
-        made=STEP_MADE,
-        asked=STEP_ASKED,
-        after=after,
-    )
+    def __init__(self, cfg: config.Config | None = None, playlist_id: str = "") -> None:
+        self._cfg = cfg
+        self._playlist_id = playlist_id
+        self._read: tuple[Any, list[Any]] | None = None
+
+    def _which(self) -> tuple[list[Any], dict[str, Any]]:
+        from cratekit.modules.outbound import pairs
+        from cratekit.sync import held_plan, pair_read
+
+        if self._read is None:
+            held = pairs.PairStore(self._cfg).get(self._playlist_id) if self._cfg is not None else None
+            # EVERY SUCH ADD IS CARRIED, and its own run's steps say no more. One that does
+            # not read is named by the plan (U225).
+            self._read = held, held_plan.carried()[0] if held is not None else []
+        held, records = self._read
+        return records, {
+            "account_id": self._playlist_id,
+            "since": lambda at: pair_read.since_snapshot(held, at),
+            "new": NEW,
+            "made": STEP_MADE,
+            "asked": STEP_ASKED,
+        }
+
+    def lately(self, after: Callable[[Collection[str]], bool]) -> frozenset[str]:
+        """Those in doubt under six hours, ``after`` saying what the reading at hand is from after."""
+        from cratekit.sync import pair_held
+
+        records, which = self._which()
+        return pair_stopped.asked_lately(records, lately=pair_held.lately, after=after, **which)
+
+    def ever(self) -> frozenset[str]:
+        """Those asked for at any time since the pair's snapshot."""
+        records, which = self._which()
+        return pair_stopped.asked_lately(records, lately=lambda at: True, **which)
+
+    def since(self) -> dict[str, datetime]:
+        """When the doubt over each an answered add left out began."""
+        records, which = self._which()
+        return pair_stopped.doubted_since(records, **which)
 
 
 def _in_doubt(
-    remote: Any,
-    playlist_id: str,
-    what: Any,
-    steps: PairSteps,
-    doubted: Callable[..., frozenset[str]],
+    remote: Any, playlist_id: str, what: Any, steps: PairSteps, earlier: Earlier
 ) -> tuple[str, ...]:
     """The tracks of ``what.refused`` that may be there all the same, keeping what this add leaves in doubt (R-3029).
 
@@ -725,37 +736,45 @@ def _in_doubt(
     shows: another track the same request asked for, unless an earlier add had asked for
     it and may have landed it, or, for an earlier add, any this command's answers named.
     """
+    from cratekit.sync import pair_held
+
     if not what.refused and not what.unconfirmed:
         return ()
     answered = remote.answered(playlist_id)
-    earlier = doubted(ever=True) if answered.left else frozenset()
+    ever = earlier.ever() if answered.left else frozenset()
+    since = earlier.since() if answered.left else {}
     beside = {
-        one: [other for other in others if other in answered.named or other not in earlier]
+        one: [other for other in others if other in answered.named or other not in ever]
         for one, others in answered.left.items()
     }
     # The right read back that refused these, which the adapter holds: no request.
     shown = frozenset(remote.playlist_tracks(playlist_id)) if what.refused else frozenset()
-
     # R-3021. REFUSED OR ALREADY THERE, one an add asked for just before.
     maybe = (
-        doubted(after=lambda others: bool(answered.named) or not shown.isdisjoint(others))
+        earlier.lately(lambda others: bool(answered.named) or not shown.isdisjoint(others))
         if what.refused
         else frozenset()
     )
     before = tuple(
         one
         for one in what.refused
-        if one in maybe or (one in beside and shown.isdisjoint(beside[one]))
+        if one in maybe
+        or (
+            one in beside
+            and shown.isdisjoint(beside[one])
+            # NOR PAST THE SIX HOURS of the first such add, or one refused would be held for good.
+            and (one not in since or pair_held.lately(since[one]))
+        )
     )
     unknown = {*what.unconfirmed, *before}
-    # THE FIRST SUCH ADD'S TIME STANDS, or a track refused would be held for as long as
-    # syncs leave it not known; a request that raised starts it again, as R-3021 has it.
-    keep = [
-        one for one in beside if one in unknown and (one in answered.sent_again or one not in earlier)
-    ]
-    if keep:
-        at = timestamp()
-        steps.mark_asked({one: pair_stopped.left_out(at, beside[one]) for one in keep})
+    at = timestamp()
+    left = {
+        one: pair_stopped.left_out(at, since[one].isoformat() if one in since else at, others)
+        for one, others in beside.items()
+        if one in unknown
+    }
+    if left:
+        steps.mark_asked(left)
     return before
 
 
@@ -775,12 +794,12 @@ def _write_account(
     *,
     account_listed: Sequence[str] | None,
     rekordbox_after: Sequence[playlist_pair.Row] | None = None,
-    doubted: Callable[..., frozenset[str]] = lambda **how: frozenset(),
+    earlier: Earlier | None = None,
 ) -> tuple[str, ...] | None:
     """The account side of one pair's write, and the playlist after it, or None when its order stopped (U220).
 
     Apart from :func:`apply_pair` so the adapter's readings are kept however it ends (U226).
-    ``doubted`` answers the tracks an earlier add may have landed (R-3021, R-3029),
+    ``earlier`` answers the tracks an earlier add may have landed (R-3021, R-3029),
     asked only where this one left a track out.
     """
     from cratekit.favorites import placeholders
@@ -891,7 +910,7 @@ def _write_account(
         what = came[0] if came else adds.Added(unconfirmed=tuple(one.account_adds))
         added, done.unconfirmed = what.landed, what.unconfirmed
         if came:
-            before = _in_doubt(remote, playlist_id, what, steps, doubted)
+            before = _in_doubt(remote, playlist_id, what, steps, earlier or Earlier())
             done.unconfirmed, done.asked_before = (*done.unconfirmed, *before), len(before)
         done.account_added = len(set(added))
 

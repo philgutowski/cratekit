@@ -3452,9 +3452,9 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   so for six hours after the last such failure the pair is left pending as above, its order
   still owed (R-3021). So is one Tidal answered without naming, where the list read back after
   it was from before the add or could not be read, or the request failed once and was answered when
-  sent again (R-3029), for six hours after the first such add; but a list that shows another track
-  the same add asked for, or one a later sync has just added, is from after it and settles the
-  track at once. A track Tidal really will not add is read as refused by the first sync
+  sent again (R-3029), for six hours after the first such add since the pair last synced, which a
+  later one does not start again; but a list that shows another track the same request asked for,
+  or one a later sync has just added, is from after it and settles the track at once. A track Tidal really will not add is read as refused by the first sync
   after that. The order is kept too where that sync was itself finishing an
   earlier stopped one, stopped among its moves or with rekordbox written where this one
   skipped it: a row put among the others between the two keeps its place, unless you moved

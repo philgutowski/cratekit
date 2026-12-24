@@ -198,20 +198,70 @@ def test_a_track_really_refused_is_said_so_once_six_hours_are_past(leaving, how)
     assert leaving.held == ["1", "3", "2"]
 
 
-def test_a_request_that_raised_later_on_starts_the_six_hours_again(leaving):
-    """That sending may have landed it, as a failed add's may."""
+def test_a_request_that_raises_in_every_sync_holds_a_refused_track_no_longer(leaving):
+    """Answered each time it was sent again, so none of them starts the six hours anew."""
     leaving.provider.wont = {"t3"}
     leaving.add("3")
+    for hours, held in ((0, True), (5, True), (6.1, False)):
+        _in(leaving, hours)
+        leaving.monkeypatch.setattr("cratekit.sync.pair_write.timestamp", lambda at=hours: _at(at))
+        leaving.provider.raising = 1
+        done = exited(sync())
+        assert bool(done["data"]["totals"]["pending"]) is held
+        leaving.right()
+
+
+@pytest.mark.parametrize("hours", (3, 7))
+def test_an_answered_add_has_its_own_six_hours_after_one_that_failed(leaving, hours):
+    """The first request failed and landed nothing; the next was answered without 3, which landed."""
+    leaving.add("3")
+    _reordered(leaving.world, leaving.rekordbox, "1", "3", "2")
+    leaving.provider.fails(lost, lands=False, add=1)
+    leaving.stops(lost)
+    leaving.right()
+    _in(leaving, hours)
+    leaving.monkeypatch.setattr("cratekit.sync.pair_write.timestamp", lambda: _at(hours))
     leaving.leaves("unread", "3")
-    leaving.monkeypatch.setattr("cratekit.sync.pair_write.timestamp", lambda: _at(5))
-    leaving.provider.raising = 1
+    _in(leaving, hours + 4)
+    leaving.serves("t1", "t2")
     _pending(leaving, exited(sync()), "3")
+
+
+def test_a_failed_add_since_starts_the_six_hours_again(leaving):
+    leaving.add("3")
+    leaving.provider.wont = {"t3"}
+    leaving.leaves("unread", "3")
+    _in(leaving, 5)
+    leaving.monkeypatch.setattr("cratekit.sync.pair_write.timestamp", lambda: _at(5))
+    leaving.provider.fails(lost, lands=False, add=1)
+    run_id = leaving.stops(lost)
+    leaving.right()
+    leaving.provider.unread = True
+    failed(drive(["--run", run_id, *VERB]))
     leaving.right()
     _in(leaving, 8)
     _pending(leaving, exited(sync()), "3")
-    leaving.right()
-    _in(leaving, 11.1)
-    assert exited(sync())["data"]["totals"]["pending"] == []
+
+
+@pytest.mark.parametrize("shown", (True, False), ids=("the-latest", "an-earlier"))
+def test_the_latest_answered_add_alone_says_what_settles_the_track(leaving, shown):
+    """What it asked for with 3 is from after every add; what an earlier one did is from after that one."""
+    leaving.provider.wont = {"t3"}
+    if shown:
+        leaving.add("3")
+        leaving.leaves("unread", "3")
+        leaving.add("4")
+        leaving.leaves("unread", "3", "4")
+        assert leaving.provider.members == ["t1", "t2", "t4"]
+        assert exited(sync())["data"]["totals"]["pending"] == []
+        return
+    leaving.add("3", "4")
+    leaving.leaves("unread", "3", "4")
+    leaving.provider.wont = set()
+    leaving.leaves("unread", "3")
+    assert leaving.provider.members == ["t1", "t2", "t4", "t3"]
+    leaving.serves("t1", "t2", "t4")
+    _pending(leaving, exited(sync()), "3")
 
 
 def test_an_add_that_leaves_it_not_known_again_once_the_six_hours_are_past_holds_it_no_longer(leaving):
@@ -376,6 +426,12 @@ def test_the_adapter_says_what_each_answer_named_and_left_in_doubt(cfg, monkeypa
         left={"t5": ("t2",), "t2": ("t5",), "t6": ()}
     )
     assert (provider.asked["add"], provider.reads) == asked
+    # And an adapter kept for another add says nothing of the one before it.
+    provider.unread, provider.unsaid, provider.raising = False, set(), 1
+    remote.add_tracks("mine", ("t2",))
+    assert remote.answered("mine") == service.Answered(left={"t2": ()})
+    remote.add_tracks("mine", ("t2",))
+    assert remote.answered("mine") == service.Answered()
 
 
 AT = "2026-12-01T10:30:00+00:00"
@@ -384,15 +440,16 @@ AT = "2026-12-01T10:30:00+00:00"
 @pytest.mark.parametrize(
     ("kept", "after", "found"),
     (
-        ({"at": AT, "with": ["t4"]}, lambda beside: "t4" in beside, set()),
-        ({"at": AT, "with": ["t4"]}, lambda beside: "t5" in beside, {"t3"}),
-        ({"at": AT, "with": ["t4"]}, None, {"t3"}),
-        ({"at": AT, "with": "t4"}, lambda beside: "t4" in beside, {"t3"}),
+        ({"at": AT, "since": AT, "with": ["t4"]}, lambda beside: "t4" in beside, set()),
+        ({"at": AT, "since": AT, "with": ["t4"]}, lambda beside: "t5" in beside, {"t3"}),
+        ({"at": AT, "since": AT, "with": ["t4"]}, None, {"t3"}),
+        ({"at": AT, "since": AT, "with": "t4"}, lambda beside: "t4" in beside, {"t3"}),
         ({"at": "not a moment", "with": []}, None, set()),
+        ({"at": AT, "with": []}, None, set()),
         ({}, None, set()),
         (AT, lambda beside: True, {"t3"}),
     ),
-    ids=("settled", "not-shown", "not-asked", "unread-beside", "unread-moment", "empty", "failed-request"),
+    ids=("settled", "not-shown", "not-asked", "unread-beside", "unread-moment", "unread-since", "empty", "failed-request"),
 )
 def test_a_track_kept_with_its_adds_others_is_settled_by_them_alone(kept, after, found):
     """One of a failed request carries no others and is settled by time and a snapshot alone."""

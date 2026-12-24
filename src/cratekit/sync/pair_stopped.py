@@ -51,7 +51,7 @@ Pure: it reads and writes nothing. Layer: modules.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any
@@ -81,8 +81,10 @@ ADD_FAILED = "add_failed"
 #: skipped the rekordbox that run wrote, is only ever read beside it.
 FINISHES = "finishes"
 BESIDE = "beside"
-#: R-3029. What a track an answered add left out was asked for with, a reading showing one of which is from after that add.
+#: R-3029. What a track an answered add left out was asked for with, a reading showing one of
+#: which is from after that add, and when its doubt began, which may be an earlier add's.
 WITH = "with"
+SINCE = "since"
 
 
 @dataclass(frozen=True, slots=True)
@@ -278,9 +280,45 @@ def began_from(step: Any) -> tuple[datetime | None, tuple[str, ...]] | None:
     return None if start is None else (placeholders.parse_hearted(step.get(AT)), start)
 
 
-def left_out(at: str, beside: Iterable[str]) -> dict[str, Any]:
-    """What is kept of a track an answered add left out: when, and the add's others (R-3029)."""
-    return {AT: str(at), WITH: sorted(beside)}
+def left_out(at: str, since: str, beside: Iterable[str]) -> dict[str, Any]:
+    """What is kept of a track an answered add left out: when, since when, and its request's others (R-3029)."""
+    return {AT: str(at), SINCE: str(since), WITH: sorted(beside)}
+
+
+def _asked(
+    records: Iterable[Any], *, account_id: str, since: Callable[[datetime], bool], new: str, made: str, asked: str
+) -> Iterator[tuple[str, datetime, Any]]:
+    """Each track kept as asked for on this account playlist after its snapshot, when, and what is kept."""
+    from cratekit.favorites import placeholders
+
+    for record in records:
+        for key, steps in record.done.items():
+            if not isinstance(steps, Mapping) or _account_of(key, steps, new=new, made=made) != account_id:
+                continue
+            tracks = steps.get(asked)
+            for track, kept in tracks.items() if isinstance(tracks, Mapping) else ():
+                moment = placeholders.parse_hearted(kept.get(AT) if isinstance(kept, Mapping) else kept)
+                if moment is not None and since(moment):
+                    yield str(track), moment, kept
+
+
+def doubted_since(records: Iterable[Any], **which: Any) -> dict[str, datetime]:
+    """When the doubt over each track an answered add left out began (R-3029).
+
+    THE FIRST SUCH ADD'S TIME STANDS, or a refused track would hold the pair for as long as
+    adds leave it not known. A failed add since starts it again, as it does its own (R-3021).
+    """
+    from cratekit.favorites import placeholders
+
+    began: dict[str, datetime] = {}
+    failed: dict[str, datetime] = {}
+    for track, moment, kept in _asked(records, **which):
+        if isinstance(kept, Mapping):
+            first = placeholders.parse_hearted(kept.get(SINCE)) or moment
+            began[track] = min(began.get(track, first), first)
+        else:
+            failed[track] = max(failed.get(track, moment), moment)
+    return {track: max(first, failed.get(track, first)) for track, first in began.items()}
 
 
 def asked_lately(
@@ -300,24 +338,27 @@ def asked_lately(
     and ``lately`` whether it is still doubted. EVERY RECORD IS READ,
     not the latest alone, since a later sync that asked again and learned nothing says
     nothing of these. A moment that does not read doubts nothing, or the pair would
-    be held for good. One an ANSWERED add left out (R-3029, :func:`left_out`) is not doubted
-    where ``after`` says, of the others that add asked for, that the reading is from after it.
+    be held for good. ONE AN ANSWERED ADD LEFT OUT (R-3029, :func:`left_out`) is judged by the
+    latest such add alone, a reading from after which is from after the others: it is not
+    doubted where ``after`` says so of what that add asked for with it.
     """
     from cratekit.favorites import placeholders
 
     found: set[str] = set()
-    for record in records:
-        for key, steps in record.done.items():
-            if not isinstance(steps, Mapping) or _account_of(key, steps, new=new, made=made) != account_id:
-                continue
-            tracks = steps.get(asked)
-            for track, kept in tracks.items() if isinstance(tracks, Mapping) else ():
-                answered = isinstance(kept, Mapping)
-                if answered and after is not None and after(_ids(kept.get(WITH)) or ()):
-                    continue
-                moment = placeholders.parse_hearted(kept.get(AT) if answered else kept)
-                if moment is not None and since(moment) and lately(moment):
-                    found.add(str(track))
+    latest: dict[str, tuple[datetime, Mapping[str, Any]]] = {}
+    for track, moment, kept in _asked(
+        records, account_id=account_id, since=since, new=new, made=made, asked=asked
+    ):
+        if not isinstance(kept, Mapping):
+            if lately(moment):
+                found.add(track)
+        elif track not in latest or moment > latest[track][0]:
+            latest[track] = moment, kept
+    for track, (_moment, kept) in latest.items():
+        began = placeholders.parse_hearted(kept.get(SINCE))
+        settled = after is not None and after(_ids(kept.get(WITH)) or ())
+        if began is not None and lately(began) and not settled:
+            found.add(track)
     return frozenset(found)
 
 
@@ -610,6 +651,6 @@ def reordered(kept: Sequence[str], now: Sequence[str]) -> bool:
 
 
 __all__ = [
-    "Owed", "StoppedWrite", "asked_lately", "finished", "front_moves", "left_out", "moving_step", "shows", "ordering_step",
+    "Owed", "StoppedWrite", "asked_lately", "doubted_since", "finished", "front_moves", "left_out", "moving_step", "shows", "ordering_step",
     "passed", "passed_by", "positions", "reached", "reordered", "stopped_writes"
 ]

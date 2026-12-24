@@ -77,8 +77,6 @@ class Answered:
     named: frozenset[str] = frozenset()
     #: Each track an answer left out that may be there all the same, with the others its request asked for.
     left: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
-    #: Those a request asked for that raised, may have landed, and was answered when sent again.
-    sent_again: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True, slots=True)
