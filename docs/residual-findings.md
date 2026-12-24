@@ -3106,6 +3106,8 @@ account unlisted, dropped once one is listed, back in rekordbox or six hours pas
 `sync pair` beside an add, a removal and an order. An issue: a removal a person made is undone and
 the pair said synced.
 
+**Closed 2026-12-24, #1851.** That snapshot keeps each such track beside it with its rekordbox row and when its write learned no more (`pairs.Pair.asked`), read with what a stopped write carries (`pair_read.asked_rows`), so the next right list takes it off both sides by its date. It is dropped once a plan lists it, once its row is back, or by the first sync six hours past whose list lacks it. The wait is not widened. `docs/restart/r3040.md`.
+
 ---
 
 ## R-3041. After a sync pair stopped among the moves it sent, and a later sync that skipped rekordbox finished its order, a Tidal order a person made since is still undone
@@ -3204,3 +3206,21 @@ after that, it stays off.
 
 **Closes when:** the date the snapshot holds of a track such a sync asks Tidal for is forgotten too.
 Earns an issue by the board bar's (b): the gate names as a person's an add Cratekit made.
+
+---
+
+## R-3047. A sync pair whose stopped write's own add a person then took off on both sides is called pending for six hours, where another change was synced since
+
+**Found:** round one's review of R-3040, #1851, 2026-12-24.
+
+**The mechanism.** A track a stopped write asked for, taken off in rekordbox since, is kept beside the
+pair's snapshot while no list shows it (R-3040). A person who then takes it off Tidal too leaves a list
+that lacks it, which nothing tells from one from before that add, so with nothing else to write the pair
+waits as R-3035 has it wait.
+
+**Measured cost.** Driven on fakes through `sync pair`: every sync with nothing to write says the pair is
+pending, that whether the track is on Tidal is not known, until six hours after that write. Before
+R-3040 it said every pair is the same list. No edit is lost, no gate is asked and what it says is true.
+
+**Closes when:** a list known to be from after that write, by another track it shows, ends the wait.
+Ledger only: nothing is undone and nothing false is said.

@@ -3489,9 +3489,9 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   be from before that write, so for six hours after it the pair is left pending with nothing
   recorded as synced, and named as above. That holds only while the pair is otherwise as its
   last sync left it: with any other change to write or to record, on either side, the pair is
-  synced as usual, and the track may then come back once Tidal lists it; taking it off once
-  more holds. The sync after takes the track off Tidal once it is listed, or, those six hours past, records
-  the pair as synced without it (R-3035). One you add on Tidal
+  synced as usual and keeps beside what it recorded that the track may still be on Tidal (R-3040).
+  Either way the sync after takes the track off Tidal once it is listed, or, where the first sync past
+  those six hours still does not list it, takes it as not there (R-3035). One you add on Tidal
   yourself since is not moved to where that write wanted it. It is kept too where the pair had never
   synced whole, since a first sync only adds. Taken off on Tidal instead, it comes
   back, since nothing tells that from an add that did not land. Continuing that run,
