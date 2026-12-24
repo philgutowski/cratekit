@@ -257,8 +257,7 @@ def order_left(
     stamp = timestamp()
     finished_at = held.order_left.finished_at if finished and _was_finished(held, one.finishing) else ""
     read_back = account_after is not None and one.account_writes
-    shown = one.stop_moves_shown and pair_stopped.shows(now, one.account_listed)
-    if finished and (read_back or shown) or (finished_at and pair_stopped.reordered(was, now)):
+    if finished and (read_back or one.stop_moves_shown) or (finished_at and pair_stopped.reordered(was, now)):
         finished_at = stamp
     return pairs.OrderLeft(
         account=now,

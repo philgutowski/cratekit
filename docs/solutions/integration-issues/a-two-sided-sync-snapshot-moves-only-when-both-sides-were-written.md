@@ -141,8 +141,9 @@ agreeing make such an order a person's. The trap is what the hours count from. N
 last order kept, which every skipped sync moves on, so a pair synced hourly would never be past it. And
 not a sync that only found the order there: after a second stop, an old list shows the first one's order
 finished while Tidal stands half way through the second's moves, and six hours later that half done order
-would lead. So the hours count from a write that moved the account and read it back
-(`OrderLeft.finished_at`), and a stop since that sent moves voids them.
+would lead. So the hours count from a write that moved the account and read it back, or from a list in
+an order the account had never stood in before the last move sent (`OrderLeft.finished_at`), and a stop
+since that sent moves voids them.
 
 ## A place not read is not a place unmoved (R-3042, 2026-12-24)
 
