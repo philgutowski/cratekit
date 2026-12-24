@@ -153,8 +153,8 @@ class _Reader:
         return self.landings[0]
 
     @cached_property
-    def recorded(self) -> tuple[list[Any], tuple[str, ...]]:
-        """Every write's steps, and the runs' steps unread.
+    def stopped(self) -> tuple[dict[str, tuple[Any, Any]], tuple[str, ...]]:
+        """Each pair's write stopped part way through its order, and the runs' steps unread (U225).
 
         Read from every run's kept steps and every pair's carried steps
         (R-1372), so a stop is never forgotten while its pair is unfinished. A
@@ -167,12 +167,7 @@ class _Reader:
         kept, unread = held_plan.carried()
         current = {(one.run_id, one.digest) for one in records}
         records = [*records, *(one for one in kept if (one.run_id, one.digest) not in current)]
-        return records, (*problems, *unread)
-
-    @cached_property
-    def stopped(self) -> tuple[dict[str, tuple[Any, Any]], tuple[str, ...]]:
-        """Each pair's write stopped part way through its order, and the runs' steps unread (U225)."""
-        records, problems = self.recorded
+        problems = [*problems, *unread]
         return (
             pair_stopped.stopped_writes(
                 records,
@@ -184,15 +179,25 @@ class _Reader:
                 moving=STEP_MOVING,
                 moved=STEP_MOVED,
             ),
-            problems,
+            tuple(problems),
         )
+
+    @cached_property
+    def carried(self) -> tuple[Any, ...]:
+        """What every unfinished write carried past its run, read once per plan.
+
+        One that does not read is named by :attr:`stopped`.
+        """
+        from cratekit.sync import held_plan
+
+        return tuple(held_plan.carried()[0])
 
     def asked_rows(self, account_id: str, held: Any) -> tuple[pair_stopped.Asked, ...]:
         """The tracks this pair's writes asked for since its snapshot and never knew to have landed (R-3026)."""
         if not account_id or held is None:
             return ()
         return pair_stopped.asked_rows(
-            self.recorded[0],
+            self.carried,
             account_id=account_id,
             since=lambda at: since_snapshot(held, at),
             new=NEW,
