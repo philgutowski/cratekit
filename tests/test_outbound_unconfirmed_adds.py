@@ -261,7 +261,8 @@ def test_an_export_reports_a_refused_track_as_before_over_a_right_read_back(cfg)
 
 
 #: What the shipped adapter answers here; a fake account answers the rest.
-ADAPTED = ("add_tracks", "unconfirmed", "unanswered", "playlist_tracks", "playlist_listing", "remembers")
+ADAPTED = ("add_tracks", "unconfirmed", "unanswered", "answered", "playlist_tracks",
+           "playlist_listing", "remembers")
 
 
 class Real:

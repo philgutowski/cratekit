@@ -52,6 +52,7 @@ from cratekit.modules.outbound.service import (
     ABSENT,
     AGREEING_RELEASES,
     UNREADABLE_CANDIDATE,
+    Answered,
     PlaylistListing,
     RemoteAccount,
 )
@@ -219,6 +220,10 @@ class Counted:
     def unanswered(self, playlist_id: str) -> tuple[str, ...]:
         """Asked of nobody, so counted as no request (R-3021)."""
         return self._account.unanswered(playlist_id)
+
+    def answered(self, playlist_id: str) -> Answered:
+        """Asked of nobody, so counted as no request (R-3029)."""
+        return self._account.answered(playlist_id)
 
     def lap(self) -> tuple[int, float]:
         """The requests and seconds since the last lap, and a new lap begun."""

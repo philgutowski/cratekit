@@ -2872,6 +2872,8 @@ up to six hours a pair whose track Tidal really refused, which the next right re
 today and the suites on R-2982 pin, so the card says which is wanted. An issue: the pair is said
 to be synced and the order a person made is undone.
 
+**Closed 2026-12-24, #1843.** What an answered add left not known is kept beside what its request asked for with it, for six hours after the first such add since the pair's snapshot. A list showing one of those, or a track the new sync's own answer named, settles a refusal at once; one that shows none leaves the pair pending with its order owed (`pair_write._in_doubt`, `docs/restart/r3029.md`). `tests/test_sync_pair_answered_add.py` drives it.
+
 ---
 
 ## R-3030. An order a stopped sync pair kept past its run is not read once that run's steps file is lost and the run is continued

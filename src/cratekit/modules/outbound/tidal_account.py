@@ -308,6 +308,12 @@ class TidalAccount(Reads):
         self._unconfirmed: dict[str, tuple[str, ...]] = {}
         #: R-3021. What the request the last add there failed on may have landed.
         self._unanswered: dict[str, tuple[str, ...]] = {}
+        #: R-3029. What the last add's answers there named; each track they left out,
+        #: beside its request's others; and which of those an attempt that raised may have
+        #: landed, no answer from that request on naming a track.
+        self._named: dict[str, frozenset[str]] = {}
+        self._unnamed: dict[str, dict[str, tuple[str, ...]]] = {}
+        self._unsettled: dict[str, set[str]] = {}
         #: R-2996. What the last removal from each playlist took off (:meth:`taken_off`).
         self._taken_off: dict[str, tuple[str, ...]] = {}
         #: R-2941. What was taken off each playlist since the last add there, which a
@@ -611,6 +617,10 @@ class TidalAccount(Reads):
         """
         self._unconfirmed.pop(playlist_id, None)
         self._unanswered.pop(playlist_id, None)
+        self._named[playlist_id] = frozenset()
+        unnamed = self._unnamed[playlist_id] = {}
+        unsettled: set[str] = set()
+        self._unsettled[playlist_id] = unsettled
         off = self._off.pop(playlist_id, set())
         wanted = [str(one) for one in dict.fromkeys(remote_ids) if str(one)]
         members = self._membership(playlist_id)
@@ -653,10 +663,20 @@ class TidalAccount(Reads):
                             one for one in lacking if one not in said
                         )
                     raise
-                self._unanswered.pop(playlist_id, None)
+                raised = self._unanswered.pop(playlist_id, None) is not None
                 named = {str(item) for item in added or ()}
                 members.extend(one for one in chunk if one in named)
                 said.update(one for one in chunk if one in named)
+                self._named[playlist_id] = frozenset(said)
+                left = [one for one in chunk if one not in named]
+                unnamed.update({one: tuple(other for other in chunk if other != one) for one in left})
+                # R-3029. ANSWERED ONLY WHEN SENT AGAIN: a provider holding what the first
+                # sending landed names nothing, in the words it refuses a track in.
+                # A right read back shows what an answer named, so is from after that request
+                # and each before it, and settles what they left out.
+                kept = unsettled | set(left if raised else ())
+                unsettled = kept if len(left) == len(chunk) else set()
+                self._unsettled[playlist_id] = unsettled
             if len(said) < len(lacking):
                 try:
                     members = self._added_read_back(playlist_id, members, lacking, said, off)
@@ -719,6 +739,17 @@ class TidalAccount(Reads):
     def unanswered(self, playlist_id: str) -> tuple[str, ...]:
         """The tracks of the request the last add there failed on, unless it is known to have landed none (R-3021)."""
         return self._unanswered.get(str(playlist_id), ())
+
+    def answered(self, playlist_id: str) -> service.Answered:
+        """What the last add's answers there named, and each track they left out that may be there (R-3029)."""
+        where = str(playlist_id)
+        doubted = {*self._unconfirmed.get(where, ()), *self._unsettled.get(where, ())}
+        return service.Answered(
+            named=self._named.get(where, frozenset()),
+            left={
+                one: beside for one, beside in self._unnamed.get(where, {}).items() if one in doubted
+            },
+        )
 
     def taken_off(self, playlist_id: str) -> tuple[str, ...]:
         """The tracks the last removal there took off, read back, though it raised since (R-2996)."""
