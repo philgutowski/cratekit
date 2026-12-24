@@ -159,8 +159,8 @@ description = "plan_pair: a track put back is dated from the first stop alone"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''since = was = left.agreed.get(key, synced)'''
-new = '''since = was = synced'''
+old = '''since = left.agreed.get(key, synced)'''
+new = '''since = synced'''
 
 [[rows]]
 id = "R18_undated"
@@ -168,8 +168,18 @@ description = "plan_pair: a track no snapshot dated is never read as put back"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''since = was = left.agreed.get(key, synced)'''
-new = '''since = left.agreed.get(key, synced)'''
+old = '''                    was = was or since
+'''
+new = ''''''
+
+[[rows]]
+id = "R24_snapshots_date"
+description = "plan_pair: the date the snapshot recorded is not asked, so one Tidal dated ahead reads as put back"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''was = was or since'''
+new = '''was = since'''
 
 [[rows]]
 id = "R19_one_stop_dated"

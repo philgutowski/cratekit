@@ -411,8 +411,10 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                 since = synced
                 if left is not None and len(stopped_write.bases) > 1:
                     # R-3025. ONE BOTH SIDES HELD AT A LATER STOP is dated from that stop,
-                    # any other from the stop whose base holds it.
-                    since = was = left.agreed.get(key, synced)
+                    # and one no snapshot dated from the stop whose base holds it. A date
+                    # the snapshot recorded is still no change, whatever Tidal's clock says.
+                    since = left.agreed.get(key, synced)
+                    was = was or since
                 if (
                     key in base_account
                     and was is not None

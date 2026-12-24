@@ -46,10 +46,10 @@ def _drops(*_args, **_order):
     raise lost()
 
 
-def _before_a_move(pair: Twice) -> None:
+def _before_a_move(pair: Twice, *also: str) -> None:
     """Its add landed, and the connection dropped as its order began, no move sent."""
     sent = len(pair.provider.moves)
-    pair.puts("1", "4", "3", "2", "5", add=("4",))
+    pair.puts("1", "4", "3", "2", *also, "5", add=("4",))
     with pair.monkeypatch.context() as dropped:
         dropped.setattr(tidal_account.TidalAccount, "order_tracks", _drops)
         failed(gated(rekordbox="skip"))
@@ -204,7 +204,7 @@ def test_the_gate_names_the_earlier_stop_whose_rekordbox_write_is_read(pair):
     _before_a_move(pair)
     pair.takes_off("rekordbox", "5")
     pair.right()
-    assert f"what run {first} wrote in rekordbox before it" in _line(VERB, pair.account_id)
+    assert f"what run {first} left in rekordbox, stopped too, is read" in _line(VERB, pair.account_id)
 
 
 def test_one_stop_alone_dates_nothing_it_added_as_put_back(pair):
@@ -218,6 +218,23 @@ def test_one_stop_alone_dates_nothing_it_added_as_put_back(pair):
     pair.right()
     exited(sync())
     _settled_as(pair, "1", "2")
+
+
+@pytest.mark.parametrize("ahead", (0, 60))
+def test_a_track_the_snapshot_dated_ahead_of_this_clock_taken_off_since_stays_off(pair, ahead):
+    """Nobody touched 1 on Tidal, so the date the snapshot recorded is no change, however late it reads."""
+    pair.world.dates["t1"] = datetime.now(UTC) + timedelta(seconds=ahead)
+    pair.puts("1", "2", "6", add=("6",))
+    exited(sync())
+    assert pair.pair().account_added["t1"]
+    pair.provider.members.append("t5")
+    pair.puts("1", "3", "2", "6", add=("3",))
+    pair.stopped_by(lands=True, add=1)
+    _before_a_move(pair, "6")
+    pair.takes_off("rekordbox", "1")
+    pair.right()
+    exited(sync())
+    _settled_as(pair, "4", "3", "2", "6", "5")
 
 
 def test_a_row_only_the_first_stop_linked_taken_off_is_read_as_its_track(pair):
