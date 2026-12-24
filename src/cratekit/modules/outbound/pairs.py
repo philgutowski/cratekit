@@ -97,13 +97,31 @@ class StopReading:
 
 
 @dataclass(frozen=True, slots=True)
+class Unseen:
+    """Tracks a write that kept an order could not place on the account, and where each was last known to stand (R-3042).
+
+    ``account`` is the order they were last known to stand in. ``moved`` is the ones that
+    stood elsewhere by then, a move nobody took. The rest the account did not list, or had
+    changed sides only with another not read, so whether they moved is not known.
+    """
+
+    account: tuple[str, ...]
+    tracks: tuple[str, ...]
+    moved: tuple[str, ...] = ()
+
+    def to_json(self) -> dict[str, Any]:
+        return {"account": list(self.account), "tracks": list(self.tracks), "moved": list(self.moved)}
+
+
+@dataclass(frozen=True, slots=True)
 class OrderLeft:
     """The order each side stood in after the last write that moved no snapshot (R-3038).
 
     ``account`` is track ids, ``rekordbox`` content ids, and ``leader`` the side whose
     order that write followed. ITS ORDER ALONE: what each side held stays the snapshot's.
     ``finishing`` is the run whose stopped order that write was finishing, or empty where
-    it took another since, which ends that stop's.
+    it took another since, which ends that stop's. ``unseen`` (R-3042) is the account
+    tracks whose place in ``account`` says nothing of whether a person moved them.
     """
 
     account: tuple[str, ...]
@@ -111,12 +129,14 @@ class OrderLeft:
     leader: str
     at: str
     finishing: str = ""
+    unseen: tuple[Unseen, ...] = ()
 
     def to_json(self) -> dict[str, Any]:
         return {
             "account": list(self.account), "rekordbox": list(self.rekordbox),
             "leader": self.leader, "at": self.at,
             **({"finishing": self.finishing} if self.finishing else {}),
+            **({"unseen": [one.to_json() for one in self.unseen]} if self.unseen else {}),
         }
 
 
@@ -439,6 +459,15 @@ class PairStore:
             and ordered.get("leader") in (ACCOUNT_SIDE, REKORDBOX_SIDE)
             and _moment(ordered.get("at"))
             and isinstance(ordered.get("finishing", ""), str)
+            and isinstance(ordered.get("unseen", []), list)
+            and all(
+                isinstance(one, Mapping)
+                and _ids(one.get("account"))
+                and _ids(one.get("tracks"))
+                and _ids(one.get("moved"))
+                and set(one["moved"]) <= set(one["tracks"]) <= set(one["account"])
+                for one in ordered.get("unseen", [])
+            )
         ):
             raise refused("says the order a write left as something that is not one")
         asked = value.get("asked") or {}
@@ -469,6 +498,10 @@ class PairStore:
             order_left=None if ordered is None else OrderLeft(
                 tuple(ordered["account"]), tuple(ordered["rekordbox"]), ordered["leader"],
                 ordered["at"], ordered.get("finishing", ""),
+                tuple(
+                    Unseen(tuple(one["account"]), tuple(one["tracks"]), tuple(one["moved"]))
+                    for one in ordered.get("unseen", [])
+                ),
             ),
             asked=MappingProxyType({track: dict(said) for track, said in asked.items()}),
         )

@@ -3132,6 +3132,8 @@ the pair said synced.
 
 **Closes when:** the kept order says for each such track where it was last known to stand and whether it was moved since, so a move of it leads once it reads and an order made on the other side leads otherwise, driven through `sync pair`. An issue: the pair is said to be synced and the order a person made is undone.
 
+**Closed 2026-12-24, #1854.** The order is always kept, and beside it each track Tidal did not name or list, with the order it was last known to stand in and whether it had been moved (`pairs.Unseen`). The rest are judged by the kept order without it, and once it reads Tidal's order leads if it was moved and nobody put it back (`docs/restart/r3042.md`). `tests/test_sync_pair_order_since.py` drives it. A stop after the skipped sync, whose own order is finished first, is filed apart.
+
 ---
 
 ## R-3043. A sync pair that takes Tidal's order while one track there has no title or artist leaves that track where rekordbox had it, and once it reads both sides are put in rekordbox's order

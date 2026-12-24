@@ -164,12 +164,52 @@ def _record(
 
 
 
-def _stands_among(track: str, now: Sequence[str], was: Sequence[str]) -> bool:
-    """Whether ``track`` stands after the same tracks in both, of those both hold; one new to ``now`` does."""
-    if track not in now or track not in was:
-        return track in now
-    both = set(now) & set(was)
-    return both.intersection(now[: now.index(track)]) == both.intersection(was[: was.index(track)])
+def _unseen(one: PairPlan, held: Any, was: Sequence[str]) -> Any:
+    """The ``pairs.Unseen`` of the tracks ``one`` could not read, ``was`` the order last kept for the account (R-3042).
+
+    ONE KEPT AS MOVED STAYS SO until a person puts it back, whatever else moved since, and
+    one known not to have moved is said by the order itself. One the account did not list,
+    or that changed sides only with another not read, is kept as it was last known.
+    """
+    from cratekit.modules.outbound import pairs
+
+    listed = one.account_listed
+    # ONE OF TWO RELEASES OF A ROW IS READ where the other is, so its move was taken.
+    read = {
+        one.siblings[track].key if track in one.siblings else pair_model.remote_key(track)
+        for track in one.account_now
+    }
+    unread = {named.remote_id for named in one.unread if named.key not in read}
+    readable = [track for track in listed if track not in unread]
+    absent = set(was) - set(listed) if one.withheld else set()
+    kept = held.order_left.unseen if held.order_left is not None else ()
+    earlier = {track: unseen for unseen in kept for track in unseen.tracks}
+    # A TRACK LAST KNOWN ELSEWHERE THAN IT WAS LEFT stands there for one not read since,
+    # so its move past that one is not lost as it reads and that one does not.
+    last = tuple(was)
+    for unseen in kept:
+        last = pair_merge.placed([track for track in last if track not in unseen.tracks], unseen.account)
+    known: dict[tuple[str, ...], dict[str, bool]] = {unseen.account: {} for unseen in kept}
+    for track in last:
+        if track not in absent and track not in unread:
+            continue
+        before = earlier.get(track)
+        order = last if before is None else before.account
+        moved = before is not None and track in before.moved
+        if track in unread and not (moved and not pair_merge.passed_by(track, listed, was)):
+            # A write of ours since may have reordered the rest, so one is back only where that is sure.
+            moved = bool(pair_merge.moved_among(order, listed, (track,), readable, in_doubt=moved))
+        if moved or track in absent or pair_merge.moved_among(order, listed, (track,), unread):
+            known.setdefault(order, {})[track] = moved
+    return tuple(
+        pairs.Unseen(
+            order,
+            tuple(track for track in order if track in tracks),
+            tuple(track for track in order if tracks.get(track)),
+        )
+        for order, tracks in known.items()
+        if tracks
+    )
 
 
 
@@ -182,23 +222,15 @@ def order_left(
 ) -> Any:
     """The ``pairs.OrderLeft`` a write of ``one`` leaves, a side passed None standing as the plan read it (R-3038).
 
-    None where a track the plan could not read MAY HAVE MOVED: kept where it stands, a
-    move nobody took would never lead. The snapshot judges the pair then, as if no side
-    had been skipped.
+    A TRACK THE PLAN COULD NOT READ MAY HAVE BEEN MOVED, and kept only where it stands that
+    move would never lead, so it is said beside the order (R-3042).
     """
     from cratekit.modules.outbound import pairs
 
     was = held.order_left.account if held.order_left is not None else held.account or ()
     now = tuple(account_after if account_after is not None else one.account_listed)
-    if not all(
-        named.remote_id in now and _stands_among(named.remote_id, one.account_listed, was)
-        for named in one.unread
-    ):
-        return None
     if one.withheld:
-        # Which are not listed is not known, nor where they stand if another moved.
-        if pair_merge.order_changed(one.account_listed, was):
-            return None
+        # Which are not listed is not known, nor where they stand.
         now = pair_merge.placed(now, was)
     return pairs.OrderLeft(
         account=now,
@@ -210,6 +242,7 @@ def order_left(
         leader=one.merged.leader,
         at=timestamp(),
         finishing=one.finishing if one.finishing_order else "",
+        unseen=_unseen(one, held, was),
     )
 
 

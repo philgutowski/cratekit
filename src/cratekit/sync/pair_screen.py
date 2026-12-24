@@ -905,8 +905,7 @@ def _said_again(one: PairPlan, kept: Any) -> bool:
 
     from cratekit.sync import pair_write
 
-    again = pair_write.order_left(one, kept)
-    return again is not None and replace(again, at=kept.order_left.at) == kept.order_left
+    return replace(pair_write.order_left(one, kept), at=kept.order_left.at) == kept.order_left
 
 
 def per_pair(planned: Plan, unsettled: frozenset[str] = frozenset()) -> list[dict[str, Any]]:
