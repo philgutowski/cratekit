@@ -220,6 +220,36 @@ def test_a_row_read_through_another_release_is_not_one_that_does_not_read(four):
     assert four.held == ["4", "1", "2", "3"]
 
 
+def _of_two_releases(pair: Twice, *listed: str) -> None:
+    """Row 4 linked to t4, listed second, and to t24, listed last; then Tidal lists ``listed``."""
+    pair.world.codes["t24"] = pair.world.codes["t4"]
+    pair.puts("1", "4", "2", "3")
+    pair.provider.members[:] = ["t1", "t4", "t2", "t3", "t24"]
+    exited(sync())
+    pair.world.unreadable = {"t4", "t24"}
+    pair.provider.members[:] = listed
+
+
+def test_a_row_whose_first_release_left_tidal_is_not_moved_to_its_second(four):
+    _of_two_releases(four, "t1", "t2", "t3", "t24")
+    exited(sync())
+    assert four.held == ["1", "4", "2", "3"]
+
+
+def test_a_row_of_two_releases_follows_the_first(four):
+    _of_two_releases(four, "t4", "t1", "t2", "t3", "t24")
+    exited(sync())
+    assert four.held == ["4", "1", "2", "3"]
+
+
+def test_a_second_release_moved_after_the_plan_holds_nothing(four):
+    _of_two_releases(four, "t4", "t1", "t2", "t3", "t24")
+    code, asked = drive(["sync", "pair"])
+    assert code == int(ExitCode.DECISION_REQUIRED), asked
+    four.provider.members[:] = ["t4", "t1", "t24", "t2", "t3"]
+    assert not _approved(asked).get("cause")
+
+
 def test_a_track_the_service_withdrew_makes_no_place_look_owed(four):
     """The record keeps 1 last, after 3, where rekordbox holds it first."""
     four.world.account.withdrawn.add("t1")
@@ -266,15 +296,21 @@ def test_another_that_moved_after_the_plan_holds_nothing(four):
     _stands(four, "1432", "14325")
 
 
-def _approved_after(pair: Twice, tidal: str) -> dict:
-    """A plan shown while Tidal was as it is, both gates approved once Tidal was put to ``tidal``."""
-    code, asked = drive(["sync", "pair"])
-    run_id = asked["run_id"]
-    pair.provider.members[:] = [f"t{one}" for one in tidal]
+def _approved(asked: dict) -> dict:
+    """Each gate ``asked`` waits at applied, to the end of its run."""
+    run_id, code = asked["run_id"], int(ExitCode.DECISION_REQUIRED)
     while code == int(ExitCode.DECISION_REQUIRED):
         exited(pair_decide([run_id, asked["cause"]["detail"]["gate"], "apply", "--actor", "a-person"]))
         code, asked = drive(["--run", run_id, "sync", "pair"])
     return asked
+
+
+def _approved_after(pair: Twice, tidal: str) -> dict:
+    """A plan shown while Tidal was as it is, both gates approved once Tidal was put to ``tidal``."""
+    code, asked = drive(["sync", "pair"])
+    assert code == int(ExitCode.DECISION_REQUIRED), asked
+    pair.provider.members[:] = [f"t{one}" for one in tidal]
+    return _approved(asked)
 
 
 def test_one_moved_on_tidal_after_the_plan_placed_it_is_a_list_that_moved(four):

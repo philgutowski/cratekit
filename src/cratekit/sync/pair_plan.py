@@ -601,13 +601,13 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     # R-3043. Where the account's order leads, a row of a track it lists and cannot read
     # goes where it lists it. Never beside a stopped write, whose order is finished as it
     # was, nor off a short listing, which moves no snapshot, so the place is not lost.
-    followed: frozenset[str] = frozenset()
+    followed: Mapping[str, str] = {}
     if judging and stopped_write is None and short is None:
         followed = _unread_followed(
             held,
-            as_left(order_left) if order_left is not None else None,
+            order_left,
             unread={alias(one) for one in unread if one in links} & unread_keys,
-            listed=[alias(one) for one in listed_order],
+            listed=listed_order,
             alias=alias,
             as_key=as_key,
         )
@@ -830,7 +830,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         stop_unread_unsent=unread_unsent,
         order_unkept=order_unkept,
         unread_placed=(
-            tuple(one for one in unread if alias(one) in followed and alias(one) in merged.order)
+            tuple(followed[key] for key in merged.order if key in followed)
             if merged.leader == pair_merge.ACCOUNT
             else ()
         ),
@@ -1045,29 +1045,39 @@ def _order_stopped(held: Any, write: pair_stopped.StoppedWrite | None) -> Any:
 
 def _unread_followed(
     held: Any,
-    kept: pair_merge.Stopped | None,
+    kept: Any,
     *,
     unread: Iterable[str],
     listed: Sequence[str],
     alias: Callable[[str], str],
     as_key: Callable[[str], str],
-) -> frozenset[str]:
-    """The keys of ``unread`` whose rows go where the account lists them, where its order leads (R-3043).
+) -> dict[str, str]:
+    """The keys of ``unread`` whose rows go where the account lists them, and the release that places each (R-3043).
 
-    NOT ONE WHOSE PLACE IN REKORDBOX THE ACCOUNT IS STILL OWED: moved there while it did
+    Read where its order leads. NOT ONE ANOTHER RELEASE PLACED at the last sync, gone from
+    the account or listed further on since: the row then stands elsewhere there though
+    nobody moved it. NOR ONE WHOSE PLACE IN REKORDBOX THE ACCOUNT IS STILL OWED: moved there while it did
     not read, it was left where it was on the account, so the sides stood apart on it at
     the last sync, or at one since that rekordbox led and that skipped a side (``kept``).
     Unless it was moved on the account since, which is then the later change.
     """
-    keys = frozenset(unread)
     if kept is not None and kept.leader == pair_merge.REKORDBOX:
-        account, rekordbox = kept.account, kept.rekordbox
+        was, rows = kept.account, kept.rekordbox
     else:
         # What the service withdrew stands last in the record, where no list held it.
-        account = tuple(alias(one) for one in held.account or () if one not in held.kept_off)
-        rekordbox = tuple(as_key(member.content_id) for member in held.rekordbox or ())
-    owed = pair_merge.moved_among(account, rekordbox, keys)
-    return keys - (owed - pair_merge.moved_among(account, listed, keys))
+        was = tuple(one for one in held.account or () if one not in held.kept_off)
+        rows = tuple(member.content_id for member in held.rekordbox or ())
+
+    def placing(ids: Sequence[str]) -> dict[str, str]:
+        """The release that places each key, its first."""
+        return {alias(one): one for one in reversed(ids)}
+
+    account, now = tuple(alias(one) for one in was), tuple(alias(one) for one in listed)
+    before, here = placing(was), placing(listed)
+    keys = frozenset(key for key in unread if before.get(key, here[key]) == here[key])
+    owed = pair_merge.moved_among(account, tuple(as_key(row) for row in rows), keys)
+    followed = keys - (owed - pair_merge.moved_among(account, now, keys))
+    return {key: here[key] for key in followed}
 
 
 def _last_stop(write: pair_stopped.StoppedWrite) -> pair_stopped.StoppedWrite:
