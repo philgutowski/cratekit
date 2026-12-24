@@ -122,3 +122,7 @@ order made in rekordbox since still leads. Where it skipped rekordbox it is the 
 nothing was brought to agree. And a record now stands beside every stopped pair, so the check for a pair
 with nothing to write must set aside one that says no more than the snapshot, or it asks a gate over
 nothing; one that still holds a track the snapshot lacks says more, or that track put back reads as moved.
+
+And an order kept over R-3037's put back track is a fourth: the provider puts an added track last, so
+one taken off and added back reads as a reorder that ends the stopped order. While that order stands, a
+track the provider dates later than the kept order is left out of what is compared.

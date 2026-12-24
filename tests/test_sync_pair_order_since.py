@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime
 
 import pytest
 
@@ -22,7 +23,7 @@ from tests.test_sync_pair_discover import VERB, LivePlaylist, sync
 from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
 from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
 from tests.test_sync_pair_failed_add_request import _settled_as
-from tests.test_sync_pair_hidden_stop import _drops
+from tests.test_sync_pair_hidden_stop import _drops, _first_brought, _nothing_landed, _put_back
 from tests.test_sync_pair_order import _reordered
 from tests.test_sync_pair_two_stops import Twice
 from tests.test_sync_pair_two_stops import pair as pair  # noqa: PLC0414
@@ -291,6 +292,42 @@ def test_a_stopped_run_continued_and_stopped_again_still_owes_tidals_order(three
     three.right()
     exited(sync())
     _settled_as(three, "3", "4", "2", "1")
+
+
+@pytest.mark.parametrize("last", (None, "1423", "3214"), ids=("neither", "rekordbox", "rekordbox-again"))
+def test_a_track_added_back_on_tidal_after_two_stops_is_no_reorder_of_it(pair, last):
+    """5 comes back last there, which is where Tidal puts an added track and no order a person made."""
+    _first_brought(pair)
+    _nothing_landed(pair)
+    _put_back(pair, "5", datetime.now(UTC))
+    if last is not None:
+        pair.puts(*last)
+    pair.right()
+    for _ in range(2):
+        exited(sync())
+    assert "".join(one for one in pair.held if one != "5") == (last or "1432")
+    assert pair.provider.members == [f"t{one}" for one in pair.held]
+
+
+@pytest.mark.parametrize("since", ("stopped", "skipped"))
+@pytest.mark.parametrize("last", ("5132", "1532"))
+def test_a_track_added_back_on_tidal_and_moved_there_after_a_later_sync_leads(pair, since, last):
+    """Its date is from before that sync, which kept where it stood then, so it leads one in rekordbox too."""
+    _first_brought(pair)
+    _put_back(pair, "5", datetime.now(UTC))
+    pair.right()
+    if since == "stopped":
+        _nothing_landed(pair)
+        last = last.replace("32", "23")
+    else:
+        _skipping("rekordbox")
+    assert pair.provider.members[-1] == "t5"
+    pair.puts(*("2143" if since == "stopped" else "231"))
+    _on_tidal(pair, last)
+    exited(sync())
+    exited(sync())
+    assert "".join(one for one in pair.held if one != "4") == last
+    assert pair.provider.members == [f"t{one}" for one in pair.held]
 
 
 def test_the_store_keeps_what_a_stop_left_until_a_whole_sync(three):
