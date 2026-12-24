@@ -17,6 +17,7 @@ from typing import Any, Callable, Mapping, Sequence
 
 from cratekit.core.cause import refuse
 from cratekit.core.exit_codes import Remedy
+from cratekit.modules.outbound import service
 from tests.modules.test_reports import _close, _collection, _document, _folder, _playlist
 
 #: Every method the ``RemoteAccount`` protocol declares. Derived once here rather
@@ -45,6 +46,8 @@ PROTOCOL_METHODS = frozenset(
         "unconfirmed",
         # R-3021. What the last add there asked for in a request never answered.
         "unanswered",
+        # R-3029. Reads nothing: what the last add's answers there said and left in doubt.
+        "answered",
         "folders",
         "folder_playlists",
         # U216. The same read with when the account says each playlist was made.
@@ -301,6 +304,15 @@ class FakeAccount:
     def unanswered(self, playlist_id: str) -> tuple[str, ...]:
         """R-3021. The tracks of the last add there that failed on its request."""
         return self._unanswered.get(playlist_id, ())
+
+    def answered(self, playlist_id: str) -> service.Answered:
+        """R-3029. What the last add there left unsaid, beside its others."""
+        left = self._unconfirmed.get(playlist_id, ())
+        asked = self.chunks[-1][1] if self.chunks else ()
+        return service.Answered(
+            named=frozenset(one for one in asked if one not in left),
+            left={one: tuple(other for other in asked if other != one) for one in left},
+        )
 
     def folders(self) -> dict[str, str]:
         return {

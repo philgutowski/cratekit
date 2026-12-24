@@ -153,15 +153,15 @@ new = '''
 
 [[rows]]
 id = "R14_another_pairs"
-description = "_steps_about: every pair's records are read as this one's"
+description = "_asked: every pair's records are read as this one's"
 file = "src/cratekit/sync/pair_stopped.py"
 surface = "user"
 tests = ["tests/test_sync_pair_own_add_taken_off.py"]
 old = '''
-            if isinstance(steps, Mapping) and account_of(key, steps, new=new, made=made) == account_id:
+            if not isinstance(steps, Mapping) or account_of(key, steps, new=new, made=made) != account_id:
 '''
 new = '''
-            if isinstance(steps, Mapping):
+            if not isinstance(steps, Mapping):
 '''
 
 [[rows]]
