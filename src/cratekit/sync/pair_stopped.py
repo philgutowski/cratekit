@@ -50,7 +50,8 @@ are judged from, the bases and the links are read without it.
 Where the later one stands, for its moves and what it left on the account, the bases are
 still those of the latest stop that wrote rekordbox, moved on by each stop since
 (:func:`left_on_both`) only for a track both sides held, or neither, as it began. They say
-what each side held and no order: who changed the order is judged as it is without them.
+what each side held and no order: who changed the order since is judged against the last
+stop's own record, or a later sync's (R-3038, ``sync/pair_plan``).
 
 **A TRACK A WRITE ASKED FOR AND NEVER KNEW TO HAVE LANDED IS ITS OWN (R-3026).** The
 account may hold it, where it would read as a person's addition, so the write keeps
@@ -521,8 +522,8 @@ class LeftOnBoth:
     """What stopped writes left on each side, for a plan to merge against (R-3025).
 
     ``account`` is ids and ``rekordbox`` memberships. WHAT EACH SIDE HELD, NEVER ITS
-    ORDER, where more than one stop is read: a change of order is measured as it is
-    without them (``pair_merge.Base.order``). ``agreed`` is when a later stop last found
+    ORDER, where more than one stop is read: who changed the order is told from
+    the last stop alone (``sync/pair_plan``). ``agreed`` is when a later stop last found
     a track on both sides, by key.
     """
 

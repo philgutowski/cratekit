@@ -3364,6 +3364,11 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   playlist on Tidal. A Tidal reorder after the first sync is taken into
   rekordbox, and it brings Tidal's whole order, not only the tracks you
   moved. A rekordbox playlist paired while empty takes Tidal's order.
+- The order you made last leads, on whichever side, also after a sync you answered `skip` on one
+  side of: each side is held against the order that sync left it in, not the one from before it.
+  Where neither side was reordered since, the order still owed to the skipped side is written there,
+  and where both were, Tidal's leads. The same holds after a stopped sync that skipped rekordbox
+  where an earlier one, stopped too, had written it (R-3038).
 - An order is sent in one go, then read once, about 30 seconds later or
   after the other pairs are written. Not served yet, the pair is pending: the
   run ends ok and names it, every track is on Tidal and rekordbox is

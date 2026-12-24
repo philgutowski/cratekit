@@ -14,7 +14,8 @@ Beside the pairs (U198): the root folders a sync made or adopted, with what an
 adopted one held (U216); the rows the account had no track for; and the
 playlists a made pair left behind, so nothing makes their partner again. A pair
 also holds the account's added dates (U202), a twin's hold (U221) and the
-readings an order waits on (U231, U234). Still version 2: a copy that drops a
+readings an order waits on (U231, U234), and the order a sync with a side skipped
+left on each (R-3038). Still version 2: a copy that drops a
 field it does not know costs a pair read by time, never a playlist made twice.
 
 Layer: modules.
