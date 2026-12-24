@@ -101,3 +101,16 @@ So such a sync keeps the order it left on each side, and the side that led it, b
 Two traps. The leader is part of it: the sides stand apart after a skip, and with neither changed
 since, nothing else says which order is still owed. And every later write on that pair says it again
 as soon as rekordbox is written, or an order that write put there reads as a person's at the next.
+
+## A place not read is not a place unmoved (R-3042, 2026-12-24)
+
+A track the listing gave no title for still has a place there, and that place may be a person's move the
+sync could not take. Kept as it stands it reads as unmoved from then on, and the move is lost; keeping no
+order at all loses every order made since instead. So such a track is kept with the order it was last
+known to stand in and whether it had been moved (`pairs.Unseen`), apart from the order of the rest.
+
+Whether it moved is told from the tracks beside it, and two readings of that are both needed
+(`pair_merge.moved_among`). Against an order only people changed since, the fewest moves are the answer,
+or a track others were moved past undoes the next order. Against one our own write reordered since, that
+hides a move, since the change it explains by a move of the rest was ours: there it is put back only
+where every such explanation agrees.

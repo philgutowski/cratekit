@@ -482,14 +482,20 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     # R-3038. Where a sync since the snapshot skipped a side, the order it left on each,
     # unless a stop is later than it. Never for a pair whose account order is not written.
     judging = order_kept and not first_sync
+    listed_keys = tuple(account_keys)
     order_left = _kept_order(held, stopped_write) if judging else None
 
     def as_left(left: Any) -> pair_merge.Stopped:
         """The order ``left`` says each side stood in, as keys."""
+        stood = tuple(alias(one) for one in left.account)
+        unplaced = {alias(one) for unseen in left.unseen for one in unseen.tracks}
         return pair_merge.Stopped(
-            account=tuple(alias(one) for one in left.account),
+            account=tuple(key for key in stood if key not in unplaced),
             rekordbox=tuple(as_key(content_id) for content_id in left.rekordbox),
             leader=left.leader,
+            unseen_moved=any(
+                _unseen_moved(unseen, stood, listed_keys, alias=alias) for unseen in left.unseen
+            ),
         )
 
     # U225. The account's order is read as the stopped write's target, each
@@ -537,7 +543,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             and stopped_write.sent_nothing
             and (
                 not finishing_still
-                or pair_merge.order_changed(account_keys, as_left(order_left).account)
+                or as_left(order_left).account_changed(account_keys)
             )
         )
         moved_nothing = stop_passed or (off_path and stopped_write.sent_nothing)
@@ -589,8 +595,9 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         )
         if finishing_still:
             # R-3038. The sync since that was finishing it may have put that order in rekordbox.
+            kept = as_left(order_left)
             stopped = replace(
-                stopped, rekordbox=as_left(order_left).rekordbox, leader=order_left.leader
+                stopped, rekordbox=kept.rekordbox, leader=kept.leader, unseen_moved=kept.unseen_moved
             )
     judged = stopped
     if judged is None and judging:
@@ -1011,6 +1018,29 @@ def _order_stopped(held: Any, write: pair_stopped.StoppedWrite | None) -> Any:
         rekordbox=tuple(content_id for content_id, _row in last.rekordbox),
         leader=last.leader,
         at=last.at.isoformat(),
+        # R-3042. NOR DOES THAT STOP KNOW of a move no sync before it could read.
+        unseen=held.order_left.unseen if held.order_left is not None else (),
+    )
+
+
+def _unseen_moved(
+    unseen: Any, stood: Sequence[str], now: Sequence[str], *, alias: Callable[[str], str]
+) -> bool:
+    """Whether a track of ``unseen`` that reads now was moved on the account since it was last known to stand (R-3042).
+
+    One known to have been moved was, where it stands as the write left it (``stood``), and
+    where it cannot be said to be back where it was last known to. Any other was where it
+    stands off that place.
+    """
+    reads = {alias(one) for one in unseen.tracks} & set(now)
+    others = [one for one in now if one not in reads]
+    known = [alias(one) for one in unseen.account]
+    moved = {alias(one) for one in unseen.moved} & reads
+    return bool(
+        moved - pair_merge.moved_among(stood, now, moved, others)
+        or pair_merge.moved_among(known, now, moved, others, in_doubt=True)
+        or pair_merge.moved_among(known, now, reads - moved, others)
+        or pair_merge.moved_among(known, now, reads, reads)
     )
 
 
@@ -1092,7 +1122,7 @@ def _stands_as_synced(
     return (
         stopped is not None
         and stopped_write.sent_nothing
-        and not pair_merge.order_changed(account_keys, stopped.account)
+        and not stopped.account_changed(account_keys)
         and not pair_merge.order_changed(rekordbox_keys, stopped.rekordbox)
     )
 
