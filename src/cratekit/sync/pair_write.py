@@ -163,7 +163,7 @@ def _record(
 def _unseen(one: PairPlan, held: Any, was: Sequence[str]) -> Any:
     """The ``pairs.Unseen`` of the tracks ``one`` could not read, ``was`` the order last kept for the account (R-3042).
 
-    ONE KEPT AS MOVED STAYS SO until a person puts it back, whatever else moved since, and
+    ONE KEPT AS MOVED STAYS SO until it is back for certain, whatever else moved since, and
     one known not to have moved is said by the order itself. One the account did not list,
     or that changed sides only with another not read, is kept as it was last known.
     """
@@ -182,7 +182,7 @@ def _unseen(one: PairPlan, held: Any, was: Sequence[str]) -> Any:
         before = earlier.get(track)
         order = tuple(was) if before is None else before.account
         moved = before is not None and track in before.moved
-        if track in unread and (not moved or pair_merge.moved_among(was, listed, (track,), readable)):
+        if track in unread:
             # A write of ours since may have reordered the rest, so one is back only where that is sure.
             moved = bool(pair_merge.moved_among(order, listed, (track,), readable, in_doubt=moved))
         if moved or track in absent or pair_merge.moved_among(order, listed, (track,), unread):
