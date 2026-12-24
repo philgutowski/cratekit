@@ -343,7 +343,8 @@ def _held(monkeypatch, *, synced=None, moved=False, left=None, left_hours=1.0, s
         return (NOW - timedelta(hours=hours)).isoformat() if hours is not None else "never"
 
     one = SimpleNamespace(
-        account_adds=("c", "d"), account_removes=("a", "z"), unread=(SimpleNamespace(remote_id="u"),)
+        account_adds=("c", "d"), account_removes=("a", "z"), own_adds_off=(),
+        unread=(SimpleNamespace(remote_id="u"),),
     )
     ordering = None if start is None else {pair_stopped.START: list(start), pair_stopped.AT: ago(start_hours)}
     steps = SimpleNamespace(
