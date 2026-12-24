@@ -127,4 +127,28 @@ And an order kept over R-3037's put back track is a fourth: the provider puts an
 one taken off and added back reads as a reorder that ends the stopped order. Beside a stopped write a
 track the provider dates later than the kept order is left out of what is compared, but only where it
 still stands after every older one: the first build left it out wherever it stood, and undid a person's move of it.
-A stop with no kept order to read is judged by its own record or the snapshot, where it still counts.
+
+The merge with R-3042 showed a fifth, older than it. Where the ONLY thing moved on the account is a track
+added back or one not read, the rest still stands where the stop began, not in the order owed, so judged
+by that owed order the whole of it reads as a person's and undoes one made in rekordbox. The rest is held
+against where the stop began first, and that stop's own leader then still leads. Two rules for setting a
+track aside, each right alone, owe a test of the plan with nothing but such a track moved.
+
+## A place not read is not a place unmoved (R-3042, 2026-12-24)
+
+A track the listing gave no title for still has a place there, and that place may be a person's move the
+sync could not take. Kept as it stands it reads as unmoved from then on, and the move is lost; keeping no
+order at all loses every order made since instead. So such a track is kept with the order it was last
+known to stand in and whether it had been moved (`pairs.Unseen`), apart from the order of the rest.
+
+Whether it moved is told from the tracks beside it, and two readings of that are both needed
+(`pair_merge.moved_among`). Against an order only people changed since, the fewest moves are the answer,
+or a track others were moved past undoes the next order. Against one our own write reordered since, that
+hides a move, since the change it explains by a move of the rest was ours: there it is put back only
+where every such explanation agrees, and never where it stands just as that write left it.
+
+A move is between two tracks, and is taken only once a sync read both. The first build dropped a moved
+track as soon as it read itself, and the move was lost where the one it had passed was then the one not
+read. So a track newly not read is judged by where the moved ones were last known to stand, not where
+they were left. The other way about, a moved track that reads while none it passed does has changed nothing
+among the tracks that read, and leading for it then undid an order made in rekordbox for no gain.

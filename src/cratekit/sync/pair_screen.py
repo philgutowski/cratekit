@@ -904,7 +904,8 @@ def _as_the_snapshot(kept: Any) -> bool:
 
     As a stop at its first request leaves it, so a pair put back since has nothing to record.
     A TRACK IT HOLDS ON THE ACCOUNT ALONE says more: taken off and put back elsewhere later,
-    it would read as a reorder made there, over one made in rekordbox.
+    it would read as a reorder made there, over one made in rekordbox. So does one the
+    account did not place at that sync, whose move is still to be told (R-3042).
     """
     left = kept.order_left
     if left is None:
@@ -912,7 +913,8 @@ def _as_the_snapshot(kept: Any) -> bool:
     account = kept.account or ()
     rows = [member.content_id for member in kept.rekordbox or ()]
     return (
-        set(left.account) == set(account)
+        not left.unseen
+        and set(left.account) == set(account)
         and set(rows) <= set(left.rekordbox)
         and not pair_merge.order_changed(left.account, account)
         and not pair_merge.order_changed(left.rekordbox, rows)
@@ -925,8 +927,7 @@ def _said_again(one: PairPlan, kept: Any) -> bool:
 
     from cratekit.sync import pair_write
 
-    again = pair_write.order_left(one, kept)
-    return again is not None and replace(again, at=kept.order_left.at) == kept.order_left
+    return replace(pair_write.order_left(one, kept), at=kept.order_left.at) == kept.order_left
 
 
 def per_pair(planned: Plan, unsettled: frozenset[str] = frozenset()) -> list[dict[str, Any]]:
