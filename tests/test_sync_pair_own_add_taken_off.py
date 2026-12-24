@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pytest
 
 from cratekit.modules.outbound import tidal_account
-from cratekit.sync import held_plan, pair_merge, pair_plan, pair_read, pair_stopped
+from cratekit.sync import held_plan, pair_merge, pair_plan, pair_read, pair_stopped, pair_write
 from cratekit.sync.pair_model import STEP_ASKED_ROWS
 from tests._sync_builders import exited, failed
 from tests.test_outbound_failed_add_read_back import lost
@@ -402,3 +402,27 @@ def test_a_pair_synced_or_marked_again_since_is_told_nothing_of_it(held, read):
     found = pair_read._Reader.asked_rows(reader, "mine", SimpleNamespace(**held))
     assert found == ((pair_stopped.Asked("t3", "3", NOON),) if read else ())
     assert pair_read._Reader.asked_rows(reader, "mine", None) == ()
+
+
+def test_only_the_rows_a_sync_takes_out_of_that_playlist_are_forgotten(cfg):
+    at = NOON.isoformat()
+    asked = {"t3": pair_stopped.asked_row("3", at), "t4": pair_stopped.asked_row("4", at)}
+    steps = {"account": at, STEP_ASKED_ROWS: asked}
+    for run_id, key in (("run-1", "mine"), ("run-2", "mine"), ("run-1", "other")):
+        held_plan.carry(held_plan.Steps(run_id, "d1", {key: steps}), key)
+
+    def kept() -> dict:
+        return {
+            (one.run_id, key): sorted(said[STEP_ASKED_ROWS])
+            for one in held_plan.carried()[0]
+            for key, said in one.done.items()
+        }
+
+    before = kept()
+    pair_write._forget_asked("mine", ())
+    pair_write._forget_asked("mine", ("9",))
+    assert kept() == before
+    pair_write._forget_asked("mine", ("3", "9"))
+    assert kept() == {("run-1", "mine"): ["t4"], ("run-2", "mine"): ["t4"], ("run-1", "other"): ["t3", "t4"]}
+    (one, *_rest) = [said for one in held_plan.carried()[0] for said in one.done.values()]
+    assert one["account"] == at, "what else the write kept is lost"
