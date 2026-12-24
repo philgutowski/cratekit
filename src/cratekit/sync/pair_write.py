@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from cratekit.cli.output import timestamp
@@ -164,17 +164,19 @@ def _record(
 
 
 
-def _unseen(one: PairPlan, held: Any, was: Sequence[str], taken: Collection[str]) -> Any:
+def _unseen(
+    one: PairPlan, held: Any, was: Sequence[str], taken: Collection[str], listed: Sequence[str]
+) -> Any:
     """The ``pairs.Unseen`` of the tracks ``one`` could not read, ``was`` the order last kept for the account (R-3042).
 
     ONE KEPT AS MOVED STAYS SO until a person puts it back, whatever else moved since, and
     one known not to have moved is said by the order itself. One the account did not list,
     or that changed sides only with another not read, is kept as it was last known. ``taken``
-    are the ones whose rows this write put where the account lists them (R-3043).
+    are the ones whose rows this write put where the account lists them (R-3043), and
+    ``listed`` the order the account is read as standing in.
     """
     from cratekit.modules.outbound import pairs
 
-    listed = one.account_listed
     # ONE OF TWO RELEASES OF A ROW IS READ where the other is, so its move was taken.
     read = {
         one.siblings[track].key if track in one.siblings else pair_model.remote_key(track)
@@ -182,7 +184,7 @@ def _unseen(one: PairPlan, held: Any, was: Sequence[str], taken: Collection[str]
     }
     unread = {named.remote_id for named in one.unread if named.key not in read and named.remote_id not in taken}
     readable = [track for track in listed if track not in unread]
-    absent = set(was) - set(listed) if one.withheld else set()
+    absent = set(was) - set(one.account_listed) if one.withheld else set()
     kept = held.order_left.unseen if held.order_left is not None else ()
     earlier = {track: unseen for unseen in kept for track in unseen.tracks}
     # A TRACK LAST KNOWN ELSEWHERE THAN IT WAS LEFT stands there for one not read since,
@@ -235,6 +237,19 @@ def order_left(
     if one.withheld:
         # Which are not listed is not known, nor where they stand.
         now = pair_merge.placed(now, was)
+    listed: Sequence[str] = one.account_listed
+    finished = one.stop_finished
+    if one.finishing_order and _was_finished(held, one.finishing):
+        finished = True
+        # R-3041. READ SINCE IN AN ORDER FROM BEFORE THAT, which says nothing of where it
+        # stands, nor of whether a track it does not read was moved.
+        listed = was
+        if account_after is None:
+            now = was
+    elif one.finishing_order and not one.withheld:
+        # R-3041. READ BACK IN THE ORDER OWED by this write, or by its plan where it had
+        # nothing to ask of the account: its moves are over.
+        finished = account_after is not None or not one.account_writes
     return pairs.OrderLeft(
         account=now,
         rekordbox=(
@@ -244,9 +259,46 @@ def order_left(
         ),
         leader=one.merged.leader,
         at=timestamp(),
-        finishing=one.finishing if one.finishing_order else "",
-        unseen=_unseen(one, held, was, taken),
+        finishing=one.finishing if one.over_sent_moves else "",
+        finished=finished,
+        unseen=_unseen(one, held, was, taken, listed),
     )
+
+
+
+def _was_finished(held: Any, run_id: str) -> bool:
+    """Whether a sync before this one finished the order the run ``run_id`` stopped in (R-3041)."""
+    kept = held.order_left
+    return kept is not None and kept.finished and kept.finishing == run_id
+
+
+
+def _order_ways(one: PairPlan, held: Any, left: Any, account_after: Sequence[str] | None) -> list[Any]:
+    """Each way the account's order is known to have gone, once a write of ``one`` left it as ``left`` (R-3041).
+
+    KEPT WHATEVER EACH WRITE FOUND, a stop between two of them too, or an order from before
+    it, which the provider may serve again, would read as a person's. Never one from a list
+    served short, which the account never stood in.
+
+    WHAT EARLIER SYNCS READ AND HELD IS KNOWN TOO, once this one says where the account
+    stands: as this write left it, or as a stopped order was found finished. Where a plan
+    took an order two readings agree on, only what was read before those: the last reading may be
+    a person's order, and this list one served late. Never the order it stands in now.
+    """
+    ways = list(held.order_ways)
+    if not ways and held.order_left is not None:
+        ways.append((held.order_left.account, held.order_left.account))
+    began = tuple(one.account_listed)
+    now = began if account_after is None else tuple(account_after)
+    ended_now = left.finished and not _was_finished(held, left.finishing)
+    read = held.read_past if one.stop_finished else ()
+    if account_after is not None or ended_now:
+        read = (*held.read_past, *held.readings)
+    ways += [(order, order) for order in read if not pair_stopped.shows(now, order)]
+    if not one.withheld:
+        there = set(now)
+        ways.append((pair_merge.appended(began, [x for x in began if x not in there], now), now))
+    return ways
 
 
 
@@ -270,10 +322,8 @@ def _keep_order(
     held = store.get(one.target.account_id)
     if held is None or not (skipped or held.order_left is not None):
         return
-    store.leave_order(
-        one.target.account_id,
-        order_left(one, held, rekordbox_after=rekordbox_after, account_after=account_after),
-    )
+    left = order_left(one, held, rekordbox_after=rekordbox_after, account_after=account_after)
+    store.leave_order(one.target.account_id, left, _order_ways(one, held, left, account_after))
 
 
 
@@ -444,6 +494,11 @@ def _queue(cfg: config.Config, one: PairPlan, store) -> str:
 #: spent on the other pairs' writes and slept only for what is left. Not a
 #: measured fit; an order this window does not cover is left pending.
 SETTLE_SECONDS = 30.0
+
+#: R-3046. How long after a write asks for a track the account may date that add: its
+#: own clock ahead of this one, and a long add's later requests. A choice, not a measured
+#: fit. A date past it is a person's; an own add dated past it comes back, as before.
+OWN_ADD_WITHIN = timedelta(minutes=10)
 
 
 
@@ -749,6 +804,11 @@ def apply_pair(
     if account_after is not None and not done.snapshot and (done.account_added or done.account_removed):
         # R-2941. NOR DOES A SIDE SKIPPED AT ITS GATE move the snapshot over this write.
         pairs.PairStore(cfg).leave(one.target.account_id, account_after, at=timestamp())
+    elif one.stop_finished and not one.withheld and not done.snapshot:
+        # R-3041. NOR THE ORDER A PERSON MADE SINCE, or a list in the finishing sync's own,
+        # served again, would be the one said to have been left and never asked about.
+        there = account_after if account_after is not None else one.account_listed
+        pairs.PairStore(cfg).leave(one.target.account_id, there, at=timestamp())
     if not done.snapshot:
         _keep_order(
             cfg,
@@ -1041,10 +1101,10 @@ def _write_account(
 
     Apart from :func:`apply_pair` so the adapter's readings are kept however it ends (U226).
     ``earlier`` answers the tracks an earlier add may have landed (R-3021, R-3029),
-    asked only where this one left a track out.
+    asked only where this one left a track out. ``cfg`` is where the pair is kept.
     """
     from cratekit.favorites import placeholders
-    from cratekit.modules.outbound import adds
+    from cratekit.modules.outbound import adds, pairs
 
     account_after: tuple[str, ...]
     removed: tuple[str, ...] = ()
@@ -1084,7 +1144,7 @@ def _write_account(
                 links=one.links,
                 left=left,
                 add_failed=add_failed,
-                finishes=one.finishing if one.finishing_order else "",
+                finishes=one.finishing if one.over_sent_moves else "",
                 # R-3020. WHERE THE STOPPED WRITE THIS ONE FINISHES COMMITTED REKORDBOX
                 # AND THIS ONE DID NOT, this order is read beside that write, which stays the
                 # one read for its moves and for what each side held.
@@ -1142,6 +1202,12 @@ def _write_account(
         asked = True
         came: list[adds.Added] = []
         try:
+            if cfg is not None:
+                # R-3046. THE SNAPSHOT'S DATE OF EACH MOVES ON, before the request, which may land
+                # and say nothing: until a snapshot is recorded, against its older date this
+                # write's own add would read as a person's. The dates alone.
+                until = pair_model._now() + OWN_ADD_WITHIN
+                pairs.PairStore(cfg).redate(playlist_id, one.account_adds, until=until.isoformat())
             adds.add(remote, playlist_id, one.account_adds, came.append)
         except Exception as exc:
             unanswered = remote.unanswered(playlist_id)
@@ -1264,7 +1330,7 @@ def _write_account(
             and (
                 steps.has(STEP_ORDER_REFUSED)
                 or (continued and not one.finishing_order)
-                or (one.finishing_order and not (one.account_removes or one.account_adds))
+                or (one.over_sent_moves and not (one.account_removes or one.account_adds))
             )
             else None
         )
@@ -1276,7 +1342,7 @@ def _write_account(
         # reading agrees on no order.
         agreed = (
             {"agreed": tuple(one.account_before)}
-            if one.finishing_order and one.account_before
+            if one.over_sent_moves and one.account_before
             else {}
         )
         # U1201. What this run's own writes left, passed only when known.

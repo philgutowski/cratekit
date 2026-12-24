@@ -98,6 +98,18 @@ A later date is a person's only where no write of ours made it: a sync that then
 track itself, and records no snapshot, forgets the date kept for it before it asks. The first
 build did not, and a track a person had taken off came back.
 
+The snapshot's own dates have the same trap with no stop at all (R-3046, 2026-12-24). A sync that skips
+one side moves no snapshot, so the date it holds of a track that sync then adds itself is older than the
+add's, and the add reads as a person's. So does one of a sync of both sides that raised. The date is
+moved just before the request, and only the date: what each side held stays, or the removal still owed
+on the other side is lost.
+
+The first build forgot the date, and the review showed what that costs: with none to hold a later one to, a
+track a person then put back on Tidal was taken off, which had been kept. Failing by keeping had become
+failing by deleting. The date is replaced instead by the latest moment the add can be dated, this
+machine's clock and ten minutes. That clock is no stand in for the date, and it does for a bound: an own
+add dated past it comes back, as before, and a person's inside it is still taken off, as is one the snapshot never had a date for.
+
 ## The order has a later base of its own (R-3038, 2026-12-24)
 
 Leaving the snapshot where it was is right for what each side held and wrong for who changed the
@@ -109,6 +121,19 @@ So such a sync keeps the order it left on each side, and the side that led it, b
 Two traps. The leader is part of it: the sides stand apart after a skip, and with neither changed
 since, nothing else says which order is still owed. And every later write on that pair says it again
 as soon as rekordbox is written, or an order that write put there reads as a person's at the next.
+
+Where that sync finished an earlier stop's moves, the kept order is not enough (R-3041): the provider
+serves older orders for hours, and against it each reads as a person's. So each way the account is
+known to have gone since the snapshot is kept on the pair itself (`Pair.order_ways`), an order on one
+is nobody's edit, and what a plan finishes from it is the order that sync left, never the stop's own.
+Kept inside the order left, that history was wiped by whichever write came next for another reason:
+a second stop, or a sync skipped before the first. What is known of the past belongs beside the
+record of the last write, never in it.
+
+An old list says as little of one track as of the order (R-3042 beside it): judged by where that list
+has a track not read, one the finished moves had carried is said to be moved by a person, and leads
+over an order made since. So once those moves are finished, such a track is judged by the order they
+left, never by a list from before it.
 
 ## A place not read is not a place unmoved (R-3042, 2026-12-24)
 
