@@ -686,6 +686,7 @@ def apply_pair(
                 account_listed=account_listed,
                 rekordbox_after=rekordbox_after,
                 earlier=Earlier(cfg, playlist_id),
+                cfg=cfg,
             )
         except Exception:
             if done.pending:
@@ -983,15 +984,16 @@ def _write_account(
     account_listed: Sequence[str] | None,
     rekordbox_after: Sequence[playlist_pair.Row] | None = None,
     earlier: Earlier | None = None,
+    cfg: config.Config | None = None,
 ) -> tuple[str, ...] | None:
     """The account side of one pair's write, and the playlist after it, or None when its order stopped (U220).
 
     Apart from :func:`apply_pair` so the adapter's readings are kept however it ends (U226).
     ``earlier`` answers the tracks an earlier add may have landed (R-3021, R-3029),
-    asked only where this one left a track out.
+    asked only where this one left a track out. ``cfg`` is where the pair is kept.
     """
     from cratekit.favorites import placeholders
-    from cratekit.modules.outbound import adds
+    from cratekit.modules.outbound import adds, pairs
 
     account_after: tuple[str, ...]
     removed: tuple[str, ...] = ()
@@ -1089,6 +1091,11 @@ def _write_account(
         asked = True
         came: list[adds.Added] = []
         try:
+            if cfg is not None:
+                # R-3046. THE SNAPSHOT'S DATE OF EACH GOES TOO, before the request, which may land
+                # and say nothing: with a side skipped the snapshot stands, and against its older
+                # date this write's own add would read as a person's. The dates alone.
+                pairs.PairStore(cfg).forget_dates(playlist_id, one.account_adds)
             adds.add(remote, playlist_id, one.account_adds, came.append)
         except Exception as exc:
             unanswered = remote.unanswered(playlist_id)

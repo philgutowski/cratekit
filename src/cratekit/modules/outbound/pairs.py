@@ -146,7 +146,8 @@ class Pair:
     folder: str = ""
     #: U202. When the account says each track of the last whole sync's account
     #: side was added, by remote identifier. A later date on a track the base
-    #: held is that track taken out and put back since (R-990).
+    #: held is that track taken out and put back since (R-990), unless a later sync
+    #: asked for it itself, which forgets the date first (R-3046).
     account_added: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
     #: U221. The account tracks a twin was made without, never queued, remote
     #: identifier to the words a person reads. Empty for a twin holding
@@ -659,6 +660,24 @@ class PairStore:
         return self._replace(
             account_id, account_added=MappingProxyType({str(k): str(v) for k, v in dates.items() if k and v})
         )
+
+    def forget_dates(self, account_id: str, tracks: Sequence[str]) -> Pair | None:
+        """Forget when the account added each of ``tracks``, the rest of the pair as it was (R-3046).
+
+        For a track this product is about to ask the account for: the date its add is
+        given is later than the one held, which would read as a person putting it back.
+        WHAT EACH SIDE HELD STAYS, since a base moved for one side alone reads the
+        other's removals as never made.
+        """
+        with self._locked():
+            pairs = self._load()
+            held = pairs.get(str(account_id))
+            if held is None or held.account_added.keys().isdisjoint(tracks):
+                return held
+            dates = {one: said for one, said in held.account_added.items() if one not in tracks}
+            pairs[held.account_id] = replace(held, account_added=MappingProxyType(dates))
+            self._write(pairs)
+            return pairs[held.account_id]
 
     def unmark(self, account_id: str, rekordbox_id: str) -> Pair | None:
         """Forget one pair, and answer what it was, or None when it is not this pair.
