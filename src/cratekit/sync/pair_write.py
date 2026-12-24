@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from cratekit.cli.output import timestamp
@@ -444,6 +444,11 @@ def _queue(cfg: config.Config, one: PairPlan, store) -> str:
 #: spent on the other pairs' writes and slept only for what is left. Not a
 #: measured fit; an order this window does not cover is left pending.
 SETTLE_SECONDS = 30.0
+
+#: R-3046. How long after a write asks for a track the account may date that add: its
+#: own clock ahead of this one, and a long add's later requests. A choice, not a measured
+#: fit. A date past it is a person's; an own add dated past it comes back, as before.
+OWN_ADD_WITHIN = timedelta(minutes=10)
 
 
 
@@ -1041,10 +1046,10 @@ def _write_account(
 
     Apart from :func:`apply_pair` so the adapter's readings are kept however it ends (U226).
     ``earlier`` answers the tracks an earlier add may have landed (R-3021, R-3029),
-    asked only where this one left a track out.
+    asked only where this one left a track out. ``cfg`` is where the pair is kept.
     """
     from cratekit.favorites import placeholders
-    from cratekit.modules.outbound import adds
+    from cratekit.modules.outbound import adds, pairs
 
     account_after: tuple[str, ...]
     removed: tuple[str, ...] = ()
@@ -1142,6 +1147,12 @@ def _write_account(
         asked = True
         came: list[adds.Added] = []
         try:
+            if cfg is not None:
+                # R-3046. THE SNAPSHOT'S DATE OF EACH MOVES ON, before the request, which may land
+                # and say nothing: until a snapshot is recorded, against its older date this
+                # write's own add would read as a person's. The dates alone.
+                until = pair_model._now() + OWN_ADD_WITHIN
+                pairs.PairStore(cfg).redate(playlist_id, one.account_adds, until=until.isoformat())
             adds.add(remote, playlist_id, one.account_adds, came.append)
         except Exception as exc:
             unanswered = remote.unanswered(playlist_id)

@@ -3209,6 +3209,8 @@ after that, it stays off.
 **Closes when:** the date the snapshot holds of a track such a sync asks Tidal for is forgotten too.
 Earns an issue by the board bar's (b): the gate names as a person's an add Cratekit made.
 
+**Closed 2026-12-24, #1859.** A sync about to ask Tidal for a track moves the date the snapshot holds of it to ten minutes from then by this machine's clock, rather than forget it, so its own add is no person's and a later date still is (`pairs.PairStore.redate`, `pair_write.OWN_ADD_WITHIN`, `docs/restart/r3046.md`). `tests/test_sync_pair_own_add_skipped.py` drives it. A put back inside those minutes, a clock further out, and a track the snapshot never held are filed apart.
+
 ---
 
 ## R-3047. A sync pair whose stopped write's own add a person then took off on both sides is called pending for six hours, where another change was synced since

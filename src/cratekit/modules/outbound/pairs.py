@@ -166,7 +166,8 @@ class Pair:
     folder: str = ""
     #: U202. When the account says each track of the last whole sync's account
     #: side was added, by remote identifier. A later date on a track the base
-    #: held is that track taken out and put back since (R-990).
+    #: held is that track taken out and put back since (R-990). One a
+    #: later sync asked for itself holds the latest its own add can be dated (R-3046).
     account_added: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
     #: U221. The account tracks a twin was made without, never queued, remote
     #: identifier to the words a person reads. Empty for a twin holding
@@ -706,6 +707,25 @@ class PairStore:
         return self._replace(
             account_id, account_added=MappingProxyType({str(k): str(v) for k, v in dates.items() if k and v})
         )
+
+    def redate(self, account_id: str, tracks: Sequence[str], *, until: str) -> Pair | None:
+        """Hold ``until`` in place of the date held of each of ``tracks``, the rest of the pair as it was (R-3046).
+
+        For a track this product is about to ask the account for: its add is dated later
+        than the date held, which would read as a person putting it back. ``until`` is the
+        latest that add can be dated, so a later date still reads as a person's. One with
+        no date held is given none. WHAT EACH SIDE HELD STAYS, since a base moved for one
+        side alone reads the other's removals as never made.
+        """
+        with self._locked():
+            pairs = self._load()
+            held = pairs.get(str(account_id))
+            if held is None or held.account_added.keys().isdisjoint(tracks):
+                return held
+            dates = {one: until if one in tracks else said for one, said in held.account_added.items()}
+            pairs[held.account_id] = replace(held, account_added=MappingProxyType(dates))
+            self._write(pairs)
+            return pairs[held.account_id]
 
     def ask(self, account_id: str, asked: Mapping[str, Mapping[str, str]]) -> Pair | None:
         """Say anew what a stopped write may have put on the account unlisted, as :meth:`see` (R-3040)."""
