@@ -3116,6 +3116,8 @@ the pair said synced.
 
 **Closes when:** a sync that finished a stopped order's moves and read them back ends that stop's order whichever side it skipped, driven through `sync pair`, and an old order the provider serves again is still never read as a person's. An issue: an order a person made is undone and the sync says it is done.
 
+**Closed 2026-12-24, #1853.** Once a sync that skipped a side finished such an order and read the account back in it, that order is over: another order on Tidal is a person's when two readings at least five minutes apart agree on it, unless Tidal is known to have stood in it since the snapshot (`pairs.Pair.order_ways`, `pair_plan._since_finished`, `docs/restart/r3041.md`). `tests/test_sync_pair_order_after_stop.py` drives it. An order a person makes that Tidal stood in before is still undone, filed as a residual of that unit. The last shape above, where nothing finished the stop, is as it was.
+
 ---
 
 ## R-3042. After a sync pair that skipped a side while a track Tidal did not name or list may have moved, an order a person made since is still judged against the snapshot
