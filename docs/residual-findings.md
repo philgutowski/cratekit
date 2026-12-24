@@ -2734,3 +2734,113 @@ rewrites a finished removal's record in that time, and no real coarse volume was
 
 **Closes when:** a step also names what the record holds apart from the step itself.
 Ledger only: the refusal stands, and only who wrote is misnamed.
+
+---
+
+## R-3024. A row a stopped sync pair write added, moved on Tidal since past a reissued track or below one a person added, is put back where a second stop was taking it
+
+**Found:** at round two of the review of R-3020, #1836, 2026-12-23.
+
+**The mechanism.** The later stop's order is read only while each track new since the first
+stop stands where that stop left it (`StoppedWrite.ordered`), compared by Tidal's own ids over
+the tracks that stop knew. A track the service reissued since is not one of them, nor is one a
+person added, so a move past that track alone is not seen.
+
+**Measured cost.** Driven on fakes through `sync pair`, right on `main`. A first stop among its
+moves, 4 put second, the second add landed and raised. With 4 then dragged above 2, and 2
+reissued under another id before the next sync, 4 went back to second; no producer of a
+reissue in that window was driven. With 6 added on Tidal and 4 dragged below it, 4 went to
+second and 6 last. That listing is also what putting 6 above an untouched 4 leaves, where
+`main` sends 4 last, so the order alone cannot tell the two apart. No track is lost.
+
+**Closes when:** the comparison is made by the plan's own key for each track, which settles the
+reissued one; the other needs Tidal's added dates. Ledger only: it needs two stops, an add that
+landed and raised, and then both changes before the next sync.
+
+---
+
+## R-3025. A sync pair write that skipped rekordbox and stopped at its order, or after part of it landed, hides an earlier stopped one that wrote it, so a track taken off since comes back
+
+**Found:** at the build of R-3020, #1836, 2026-12-23.
+
+**The mechanism.** A plan reads one stopped write for its moves and its bases alike. A later
+write that came to its order stands, since only it says what it left there and how far its
+moves got (`pair_stopped.stopped_writes`), and where its rekordbox side was skipped it folds nothing,
+so what the earlier write put in rekordbox reads as a person's addition again.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-3020. A first stop
+brought 5 into rekordbox; a second sync, rekordbox skipped at its gate, landed its add and
+stopped at its last move; 5 was then taken off, on either side, and the next sync put it
+back on both. The same where the second write came to its order and stopped before a move, and where
+its removal, or the first of its add requests, was known to land before the next raised. A
+second stop with nothing known to have landed no longer does this (R-3020). Reading each of
+these beside the first write was built and taken back at R-3020's review: the first write's
+bases do not know a removal the second made, so a track put back on Tidal was taken off.
+
+**Closes when:** the bases are folded from the latest stopped write that wrote rekordbox while
+the moves, and what a write is known to have taken off or added, are read from the later one, driven through `sync pair` with the held
+listing's own check (`pair_held.Left`, which R-3021 names for another cause), which reads
+that same write. An issue: a removal
+a person made is undone and the pair said synced.
+
+---
+
+## R-3026. A track whose own add to a sync pair landed and raised, taken off in rekordbox before the next sync, comes back on both sides
+
+**Found:** at the build of R-3020, #1836, 2026-12-23.
+
+**The mechanism.** A stopped write whose only add request raises says nothing of that track
+landed, since it does not know (R-3011). Taken off in rekordbox before the next sync, the
+track is on Tidal, in no base of the account's, and reads as added there by a person, so
+the merge puts it back in rekordbox.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-3011 and R-3020.
+Order 1, 3, 2 made in rekordbox with 3 newly added, the add landed and raised, then 3 taken
+off in rekordbox: the next sync left both sides 1, 3, 2. The same for a track added at a
+second stop over an earlier one. Taken off once more after that sync, it stays off. An add
+that did not land stays off at once. Taken off on Tidal instead it comes back too, which
+nothing tells from an add that did not land.
+
+**Closes when:** a track the stopped write asked for, held in rekordbox when it stopped, gone
+from there now and on the account under a date no later than that write, is read as that
+write's own and so as taken off. One with no date, or a later one, stays kept, since a person
+may have added it. An issue: a removal a person made is undone and the pair said synced.
+
+---
+
+## R-3027. A row put among a pair's tracks between two stopped syncs still goes last where a person's reorder on Tidal was settled between them
+
+**Found:** at the build of R-3020, #1836, 2026-12-23.
+
+**The mechanism.** Where the first stop's moves were sent and a person has since reordered the
+playlist on Tidal, settled over several syncs (U234), the second sync takes that order and
+finishes nothing, so its record names no write it finishes and is not read beside the first.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-3020: the second
+stop put 4 fourth of five in rekordbox, its add landed and raised, and the sync after the
+next put it last on both sides. The person's order of the other tracks holds, and no track
+is lost.
+
+**Closes when:** a later stop that read the reorder as the person's is read for its order
+too, while the account still stands in the order it read. Ledger only: it needs a stop among
+the moves, a reorder on Tidal settled over at least three syncs, and then an add that landed and raised.
+
+---
+
+## R-3028. The test of a rehearsed landing refused to the app after its twin failed once in a full battery and passes alone
+
+**Found:** at the final battery of R-3020, #1836, 2026-12-24.
+
+**The mechanism.** Not known. `tests/test_u1172_year_folder_once.py::test_a_rehearsed_landing_after_the_twin_is_refused_to_the_app_until_rehearsed_again`
+was the one newly failing test of `cloud_battery.py compare` at `e2f94a541`, the branch with
+`main` at `afb587afd` merged in. It passed alone, with its file under `-n 4`, and 32 times
+over eight processes at once on four cores. It runs no `sync pair`, which is all R-3020
+changed, and `main` had just brought in R-3015's change to
+`src/cratekit/intake/rehearsal_scoped.py`, which a rehearsal's verdict is read through, so that
+is the first place to look; nothing shows it is the cause.
+
+**Measured cost.** One battery run again. `compare` keeps no traceback of a newly failing test,
+so the run that failed cannot say why.
+
+**Closes when:** a failing run's output is kept and the cause it names is fixed. Ledger only
+until it is seen again: one failure, no user facing effect shown.
