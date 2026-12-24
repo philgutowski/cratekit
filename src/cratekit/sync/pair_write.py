@@ -124,8 +124,8 @@ def _record(
     # AN UNREAD TRACK DOES NOT HOLD THE SNAPSHOT BACK (R-1264): the account may
     # list it that way for good, and a base that never moved would read every
     # later removal as an addition.
-    # R-3035. A LIST THAT MAY BE FROM BEFORE A STOPPED WRITE'S OWN ADD does, since the
-    # snapshot of it would end what that write said and leave its track a person's.
+    # R-3035. A LIST THAT MAY BE FROM BEFORE A STOPPED WRITE'S OWN ADD does where the pair
+    # stands as its snapshot, since recording it would say synced over what is not known.
     whole = (
         rekordbox_after is not None
         and account_after is not None
@@ -1193,6 +1193,11 @@ def _write_account(
         return None
     elif account_listed is not None and not (one.account_removes or one.account_adds):
         account_after = tuple(account_listed)
+    elif account_listed is not None and not one.account_adds and set(one.account_removes) <= set(one.own_adds_off):
+        # R-3040. NOTHING BUT A STOPPED WRITE'S OWN ADDS CAME OFF, so the account's side is what
+        # the plan read without them. The list read now may hold a person's later change, which
+        # recorded here and in no plan would be undone by the next.
+        account_after = pair_merge.appended(account_listed, removed, ())
     else:
         account_after = tuple(remote.playlist_tracks(playlist_id))
     return account_after

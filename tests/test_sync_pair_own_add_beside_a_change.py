@@ -4,20 +4,22 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 
 from cratekit.core.cause import CratekitError
 from cratekit.modules.outbound import pairs
-from cratekit.sync import held_plan, pair_read, pair_stopped, pair_write
+from cratekit.sync import held_plan, pair_plan, pair_read, pair_stopped, pair_write
 from tests._sync_builders import exited, failed
+from tests.cli_drive import drive
 from tests.test_outbound_failed_add_read_back import lost
 from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_rebuild import _release_process_locks as _release_process_locks  # noqa: PLC0414
 from tests.test_rebuild import cfg as cfg  # noqa: PLC0414
 from tests.test_rebuild import gates_pass as gates_pass  # noqa: PLC0414
 from tests.test_rebuild import library as library  # noqa: PLC0414
-from tests.test_sync_pair_discover import LivePlaylist, sync
+from tests.test_sync_pair_discover import VERB, LivePlaylist, sync
 from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
 from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
 from tests.test_sync_pair_failed_add_request import _in, _settled_as
@@ -155,6 +157,34 @@ def test_what_a_person_changes_after_that_sync_stands(pair, lands, side, edit):
     _settled_as(pair, *wanted)
 
 
+@pytest.mark.parametrize("edit", ("removal", "removal-of-3-too", "order"))
+@pytest.mark.parametrize("kept", (True, False), ids=("kept-beside", "no-sync-between"))
+def test_a_persons_change_on_tidal_under_a_list_from_before_it_stands(pair, edit, kept):
+    """That list's sync takes 3 off, and recorded what it read after it, the change no plan had read among it."""
+    if kept:
+        _synced_beside(pair, "an-add")
+    else:
+        pair.puts("1", "2", "4", add=("4",))
+        exited(sync())
+        _asked_for_3_in(pair, ("1", "2", "4", "3"))
+        _dated(pair, "3")
+        pair.takes_off("rekordbox", "3")
+    _right(pair)
+    before = list(pair.provider.members)
+    if edit == "order":
+        pair.provider.members.reverse()
+    else:
+        pair.takes_off("account", "1")
+        if edit == "removal-of-3-too":
+            pair.takes_off("account", "3")
+    _serves_the_plan(pair, *before)
+    exited(sync())
+    for _ in range(2):
+        _right(pair)
+        exited(sync())
+    _settled_as(pair, *(("4", "2", "1") if edit == "order" else ("2", "4")))
+
+
 @pytest.mark.parametrize("placed", ("3124", "1324", "1243"))
 @pytest.mark.parametrize("dated", (True, False), ids=("later", "undated"))
 @LANDS
@@ -211,6 +241,43 @@ def test_one_first_listed_after_those_six_hours_goes_by_its_date(pair):
     _right(pair)
     exited(sync())
     _settled_as(pair, *wanted)
+
+
+def test_one_first_listed_then_at_a_gate_left_unanswered_still_stays_off(pair):
+    wanted = _synced_beside(pair, "an-add")
+    _in(pair, 7)
+    _right(pair)
+    code, said = drive(VERB)
+    assert code == 10 and said["cause"]["detail"]["gate"]
+    exited(sync())
+    _settled_as(pair, *wanted)
+
+
+def test_what_a_later_stop_asked_for_is_read_beside_it(pair):
+    _synced_beside(pair, "an-add")
+    _right(pair)
+    pair.puts("1", "2", "4", "6", add=("6",))
+    _serves_the_plan(pair, "t1", "t2", "t4")
+    pair.provider.fails(lost, lands=True, add=1)
+    failed(sync())
+    _right(pair)
+    pair.world.dates["t6"] = _asked_at("6")
+    pair.takes_off("rekordbox", "6")
+    exited(sync())
+    _settled_as(pair, "1", "2", "4")
+
+
+def test_a_removal_goes_on_where_what_the_pair_keeps_cannot_be_written(pair, monkeypatch):
+    _synced_beside(pair, "an-add")
+    _right(pair)
+    pair.puts("1", "2", "4", "6", add=("6",))
+
+    def full(*_said):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(pairs.PairStore, "ask", full)
+    exited(sync())
+    assert pair.provider.members == ["t1", "t2", "t4", "t6"]
 
 
 def test_a_removal_that_landed_and_raised_is_known_and_its_old_list_never_written_from(pair):
@@ -296,10 +363,19 @@ def test_one_that_does_not_read_is_refused(store, asked):
         store.get("mine")
 
 
-def test_it_is_read_beside_what_a_write_since_asked_for(store):
+def test_it_is_read_with_its_row_and_moment_and_one_that_does_not_read_is_left(store):
     store.record("mine", account=["t1"], rekordbox=[], asked={"t3": SAID, "t8": {"row": "8", "at": "never"}})
     assert pair_read.asked_rows((), "mine", store.get("mine")) == (pair_stopped.Asked("t3", "3", NOON),)
     assert pair_read.asked_rows((), "", store.get("mine")) == ()
+
+
+def test_only_the_one_six_hours_past_and_not_listed_is_let_go(store):
+    now = datetime.now(UTC)
+    old, late = (pair_stopped.asked_row(row, (now - timedelta(hours=hours)).isoformat()) for row, hours in (("3", 7), ("4", 1)))
+    store.record("mine", account=["t1"], rekordbox=[], asked={"t3": old, "t4": late, "t6": old})
+    reader = SimpleNamespace(ask=store.ask)
+    pair_plan._let_go_asked(reader, "mine", store.get("mine"), frozenset({"t1", "t6"}))
+    assert store.get("mine").asked == {"t4": late, "t6": old}
 
 
 def test_the_latest_write_that_asked_for_one_is_what_is_kept():

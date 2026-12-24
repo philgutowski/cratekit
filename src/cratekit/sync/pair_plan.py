@@ -955,8 +955,9 @@ def _own_adds_awaited(
 ) -> tuple[str, ...]:
     """The tracks a write put on the account itself, taken off in rekordbox since, that may be there unlisted (R-3035).
 
-    BOTH SIDES THEN READ ALIKE WITHOUT ONE, and a snapshot of that ends what the write said,
-    so the next list to show it would read it as a person's addition. ONLY UNDER SIX HOURS
+    BOTH SIDES THEN READ ALIKE WITHOUT ONE, and unless what the write said is kept, by the pair
+    waiting or beside its snapshot (R-3040), the next list to show it would read it as a
+    person's addition. ONLY UNDER SIX HOURS
     after that write, or an add that did not land would hold the pair for good, and never
     one a write since is known to have taken off.
     """
