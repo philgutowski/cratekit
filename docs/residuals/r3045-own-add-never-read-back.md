@@ -1,0 +1,20 @@
+---
+title: An add a stopped sync pair never read back, taken off both sides since and put back on Tidal, is taken off Tidal again
+found: at the build of R-3045, #1858, 2026-12-24.
+issue: no
+---
+
+**The mechanism.** R-3045 holds a stopped write's own add to the date Tidal gave it in the list
+that write read back after it. Where the write stopped before any such read, the connection lost as
+its order began or as the add itself answered, there is no such date, so over one stop the track
+reads as taken off in rekordbox alone, and over a second stop its date is held to that stop's time
+(R-3025). The same holds where Tidal gave the add no date there, where that list may be from before
+it, and for a track a later sync asked for that it did not read back either.
+
+**Measured cost.** Driven on fakes through `sync pair`: the next sync takes the track off Tidal, and
+added once more after that it stays. Over two stops, one taken off in rekordbox alone comes back
+where Tidal's clock runs ahead by more than the seconds between the add and that stop.
+
+**Closes when:** a write reads the playlist back after an add it could not otherwise date, which costs
+a request on a connection that has just failed. Ledger only: the card for R-3045 ruled that no
+request is added for this.
