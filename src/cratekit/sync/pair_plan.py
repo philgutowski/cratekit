@@ -665,6 +665,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                 {one: content_of.get(alias(one), known[one]) for one in releases}
             ),
             standing=frozenset(rows),
+            matched={content_of[key]: key for key in rekordbox_keys},
             alias=alias,
             as_key=as_key,
         )
@@ -1187,6 +1188,7 @@ def _unread_followed(
     linked: Collection[str],
     certain: Callable[[Collection[str]], Collection[str]],
     standing: Collection[str],
+    matched: Mapping[str, str],
     alias: Callable[[str], str],
     as_key: Callable[[str], str],
 ) -> dict[str, str]:
@@ -1213,8 +1215,10 @@ def _unread_followed(
     rows there now): a track imported again is a new row, and a place owed for the old is owed it.
     R-3070. ONE OWED ITS PLACE AT THE LAST SYNC (``held.owed``) IS OWED IT THOUGH THAT ROW IS GONE and
     another is linked, unless a sync since that skipped a side left the new one where the account
-    has it, or saw it moved there, or such tracks alone moved there after that. No other is: a row
-    the sides agreed on, or one new since, may stand where an import put it.
+    has it, or saw it moved there, or such tracks alone moved there after that, which says nothing of
+    a row never replaced. No other is: a row the sides agreed on, or one new since, may stand where
+    an import put it. That sync's rows are read as the tracks they are ``matched`` to now, since a link
+    may name the row replaced for as long as the collection holds it.
     """
     def placing(ids: Sequence[str]) -> dict[str, str]:
         """The release that places each key, its first."""
@@ -1262,10 +1266,10 @@ def _unread_followed(
         owed = keys - moved if pair_merge.order_changed(rekordbox, account) else frozenset()
     still = keys.difference(rekordbox) & {alias(one) for one in held.owed}
     still &= {alias(one) for one in certain([here[key] for key in still])}
+    left = tuple(map(alias, kept.account)) if kept is not None else account
     if kept is not None and still:
-        left, there = tuple(map(alias, kept.account)), tuple(as_key(row) for row in kept.rekordbox)
+        there = tuple(matched.get(row) or as_key(row) for row in kept.rekordbox)
         still -= moved | (set(there) - pair_merge.out_of_run(left, there, still))
-        orders.append(left)
     owed |= still
     now = tuple(key for key in now if key not in swapped)
     others = [key for key in now if key not in keys]
@@ -1273,6 +1277,8 @@ def _unread_followed(
         orders.extend(tuple(map(alias, one.account)) for one in kept.unseen if one.moved)
     if any(pair_merge.order_changed(now, one) and not pair_merge.order_changed(others, one) for one in orders):
         owed = frozenset()
+    elif pair_merge.order_changed(now, left) and not pair_merge.order_changed(others, left):
+        owed -= still
     followed = keys - owed
     return {key: here[key] for key in followed}
 

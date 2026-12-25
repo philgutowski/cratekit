@@ -368,6 +368,48 @@ def test_a_row_put_in_where_tidal_has_the_track_owes_nothing_after_a_skipped_sid
     _held(placed, "9213", "4213")
 
 
+@pytest.mark.parametrize("skipped", SIDES)
+@pytest.mark.parametrize("tidal", ("4213", "2413"))
+def test_nor_where_the_row_replaced_is_still_in_the_collection(placed, skipped, tidal):
+    """Its link names the old row all along, and the new one is the track in the order that sync kept too."""
+    _replaced(placed, stays=True)
+    exited(sync())
+    placed.puts(*"1239")
+    _skipping(skipped)
+    _on_tidal(placed, tidal)
+    exited(sync())
+    _held(placed, tidal.replace("4", "9"), tidal)
+    _reads_and_stands(placed, tidal.replace("4", "9"))
+
+
+def test_nor_where_it_was_replaced_twice_and_put_there_after(placed):
+    _replaced(placed, stays=True)
+    exited(sync())
+    _replaced(placed, "1238", old="9", new="8")
+    _skipping("rekordbox")
+    _on_tidal(placed, "4213")
+    exited(sync())
+    _held(placed, "8213", "4213")
+
+
+def test_a_place_rekordbox_gave_another_such_track_never_replaced_stands(four):
+    """4 alone moved on Tidal since the skipped sync, which says nothing of 3, its row the same all along."""
+    _reads(four, "3", "4")
+    four.puts(*"4312")
+    exited(sync())
+    _held(four, "4312", "1234")
+    _replaced(four, "9312")
+    _on_tidal(four, "2134")
+    _skipping("rekordbox")
+    _on_tidal(four, "4213")
+    for _ in range(2):
+        exited(sync())
+    _reads(four)
+    for _ in range(2):
+        exited(sync())
+    _held(four, "9321", "4321")
+
+
 def test_a_pair_whose_tidal_order_is_never_written_is_as_it_was(world):
     """No place is owed to a Tidal order nothing writes."""
     rekordbox, account_id = _paired_at_the_root(world)

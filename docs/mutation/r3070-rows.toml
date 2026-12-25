@@ -34,13 +34,34 @@ new = '''    still = keys.difference(rekordbox)
 
 [[rows]]
 id = "R5_kept_order_since"
-description = "_unread_followed: a move on Tidal is not measured from the kept order"
+description = "_unread_followed: a move on Tidal of such tracks alone since the kept order lets no place go"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_replaced.py", "tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py"]
-old = '''        orders.append(left)
+old = '''        owed -= still
 '''
-new = ''''''
+new = '''        pass
+'''
+
+[[rows]]
+id = "R26_all_let_go"
+description = "_unread_followed: that move lets go of the place of a row never replaced too"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_replaced.py", "tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py"]
+old = '''        owed -= still
+'''
+new = '''        owed = frozenset()
+'''
+
+[[rows]]
+id = "R27_matched_now"
+description = "_unread_followed: the kept order's rows are read by the links alone"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_replaced.py", "tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py"]
+old = '''matched.get(row) or as_key(row) for row'''
+new = '''as_key(row) for row'''
 
 [[rows]]
 id = "R12_order_base"
