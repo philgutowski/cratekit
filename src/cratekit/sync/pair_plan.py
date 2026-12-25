@@ -623,6 +623,18 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             stopped = replace(
                 stopped, rekordbox=kept.rekordbox, leader=kept.leader, unseen_moved=kept.unseen_moved
             )
+        elif judging and held.order_left is not None:
+            # R-3049. NOR DOES A STOP LATER THAN THAT SYNC know of a move it could not read. IT LEADS
+            # OVER THE STOPPED ORDER and never ends it, which is finished all the same. A continue
+            # of the stop keeps it later than the stop.
+            stopped = replace(
+                stopped,
+                unseen_moved=(
+                    _unseen_at_stop(held.order_left, stopped_write, listed_keys, alias=alias)
+                    if order_left is None
+                    else as_left(order_left).unseen_moved
+                ),
+            )
     judged = stopped
     if judged is None and judging:
         # R-3038. NOTHING IS LEFT TO FINISH, so who changed the order since is told from
@@ -849,6 +861,13 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         account_dates=dict(dates),
         account_before=account_before,
         account_listed=tuple(listed_order or account_now),
+        # R-3049. Where a later sync kept the order, that says where the account was left.
+        stop_ways=(
+            stopped_write.ways
+            if stopped_write is not None and order_left is None
+            else ()
+        ),
+        stop_began=stopped_write.start if stopped_write is not None else (),
         finishing=(
             stopped_write.run_id
             if (folded or stopped is not None or reordered_since_stop)
@@ -1157,6 +1176,44 @@ def _unseen_moved(
         or bool(pair_merge.moved_among(known, now, moved, now, in_doubt=True))
         or bool(pair_merge.moved_among(known, now, reads - moved, now))
     )
+
+
+def _unseen_at_stop(
+    left: Any,
+    write: pair_stopped.StoppedWrite,
+    now: Sequence[str],
+    *,
+    alias: Callable[[str], str],
+) -> bool:
+    """Whether a track of ``left`` that reads now stood moved on the account where ``write`` began (R-3049).
+
+    JUDGED WHERE THAT WRITE FOUND IT, since its own moves may have reordered the rest since, and
+    ``left`` may have been kept by a stop later than it, which knows of moves made after it.
+    LED FOR ONLY WHILE IT IS STILL THERE: the account stands in an order those moves can have
+    left, or else the track does as one has it and is not back for certain where it was before.
+    One moved again since is not, since the order finished would not be where it was put.
+    """
+    ways = [tuple(alias(one) for one in way) for way in write.ways]
+    began = pair_merge.distinct(alias(one) for one in write.start)
+    reads = set(now)
+    found = [one for one in began if one in reads]
+    as_left = any(not pair_merge.order_changed(now, way) for way in ways)
+    for unseen in left.unseen:
+        known = [alias(one) for one in unseen.account]
+        moved = {alias(one) for one in unseen.moved}
+        for track in {alias(one) for one in unseen.tracks} & set(found):
+            was_moved = (
+                bool(pair_merge.passed_by(track, known, began) & reads)
+                if track in moved
+                else bool(pair_merge.moved_among(known, found, (track,), found))
+            )
+            if was_moved and (
+                as_left
+                or any(pair_merge.stands_as(track, now, way) for way in ways)
+                and pair_merge.moved_among(known, now, (track,), now, in_doubt=True)
+            ):
+                return True
+    return False
 
 
 def _unread_followed(

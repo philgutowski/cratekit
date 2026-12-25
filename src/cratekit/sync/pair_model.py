@@ -597,6 +597,10 @@ class PairPlan:
     account_before: tuple[str, ...] = ()
     #: R-3038. The same whether or not anything is written there.
     account_listed: tuple[str, ...] = ()
+    #: R-3049. The orders a stopped write's own moves can have left the account in, empty where
+    #: a sync since kept an order; and the one a stopped write began from.
+    stop_ways: tuple[tuple[str, ...], ...] = ()
+    stop_began: tuple[str, ...] = ()
     #: U225. The run whose stopped order this plan finishes, or empty; and
     #: whether the account stood where its moves left it, so the order was finished.
     finishing: str = ""
