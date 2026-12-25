@@ -1,0 +1,207 @@
+name = "r3061"
+pass_kind = "full"
+
+[[rows]]
+id = "P1_never_old_enough"
+description = "_since_finished: a known order is never a person's, as before R-3061"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''    if known and (old_until is None or pair_model._now() < old_until):
+'''
+new = '''    if known:
+'''
+
+[[rows]]
+id = "P2_at_once"
+description = "_since_finished: a known order is a person's at once"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''    if known and (old_until is None or pair_model._now() < old_until):
+'''
+new = '''    if known and old_until is None:
+'''
+
+[[rows]]
+id = "P3_no_time_is_old_enough"
+description = "_since_finished: no time said is past the six hours"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''    if known and (old_until is None or pair_model._now() < old_until):
+'''
+new = '''    if known and old_until is not None and pair_model._now() < old_until:
+'''
+
+[[rows]]
+id = "P4_reading_from_within"
+description = "_since_finished: a reading from inside the six hours agrees with one after them"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''        seen_at = None
+    if seen_at is None or tuple'''
+new = '''        pass
+    if seen_at is None or tuple'''
+
+[[rows]]
+id = "P5_unknown_waits_too"
+description = "_since_finished: a reading of an order never known is held to the six hours too"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''    if known and seen_at is not None and seen_at < old_until:
+'''
+new = '''    if seen_at is not None and old_until is not None and seen_at < old_until:
+'''
+
+[[rows]]
+id = "P6_one_hour"
+description = "_old_until: one hour, not six"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''else finished_at + pair_held.LATELY
+'''
+new = '''else finished_at + pair_held.LATELY / 6
+'''
+
+[[rows]]
+id = "P9_counts_from_at"
+description = "_old_until: a store that says no time is counted from when the order was kept"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''parse_hearted(kept.finished_at)
+'''
+new = '''parse_hearted(kept.finished_at or kept.at)
+'''
+
+[[rows]]
+id = "P12_served_short"
+description = "_since_finished: a list served short is enough past the six hours"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''    old_until = _old_until(kept) if whole else None
+'''
+new = '''    old_until = _old_until(kept)
+'''
+
+[[rows]]
+id = "W1_found_says_a_time"
+description = "order_left: any order found finished says a time"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''    if finished and moved'''
+new = '''    if finished and (moved or not finished_at)'''
+
+[[rows]]
+id = "W2_moved_no_time"
+description = "order_left: moves read back say no time"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''    if finished and moved'''
+new = '''    if finished and not moved'''
+
+[[rows]]
+id = "W4_restarts_each_sync"
+description = "order_left: every sync since starts the six hours again"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''    elif finished_at and pair_stopped.reordered(was, now):
+        finished_at = stamp if one.stop_finished else ""
+'''
+new = '''    elif finished_at:
+        finished_at = stamp
+'''
+
+[[rows]]
+id = "W5_another_order"
+description = "order_left: an order taken since does not start them again"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''finished_at = stamp if one.stop_finished else ""
+'''
+new = '''finished_at = finished_at if one.stop_finished else ""
+'''
+
+[[rows]]
+id = "W6_skipped_account"
+description = "order_left: moves planned and not sent, the account skipped, start them again"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''    moved = account_after is not None and one.account_order
+'''
+new = '''    moved = one.account_order
+'''
+
+[[rows]]
+id = "W7_not_kept"
+description = "order_left: the time is lost at the next skipped sync"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''held.order_left.finished_at if finished and _was_finished(held, one.finishing) else ""
+'''
+new = '''""
+'''
+
+[[rows]]
+id = "W8_old_list_restarts"
+description = "order_left: an old order found with nothing sent starts them again"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''finished_at = stamp if one.stop_finished else ""
+'''
+new = '''finished_at = stamp
+'''
+
+[[rows]]
+id = "W9_old_list_keeps"
+description = "order_left: an old order found with nothing sent leaves them running"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''finished_at = stamp if one.stop_finished else ""
+'''
+new = '''finished_at = stamp if one.stop_finished else finished_at
+'''
+
+[[rows]]
+id = "W10_an_add_alone"
+description = "order_left: an add alone counts as the account moved"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''    moved = account_after is not None and one.account_order
+'''
+new = '''    moved = account_after is not None and one.account_writes
+'''
+
+[[rows]]
+id = "O1_not_written"
+description = "OrderLeft: the time is not written to the store"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''            **({"finished_at": self.finished_at} if self.finished_at else {}),
+'''
+new = ''''''
+
+[[rows]]
+id = "O2_not_checked"
+description = "PairStore: a time that is no text is read"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''            and isinstance(ordered.get("finished_at", ""), str)
+'''
+new = ''''''

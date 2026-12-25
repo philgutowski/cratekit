@@ -17,13 +17,13 @@ new = '''            if False
         stop_unread'''
 
 [[rows]]
-id = "N2_stops_before"
-description = "went_since: a stop from before the order last kept is said too"
+id = "N2_all_later"
+description = "went_since: a stop from before the order last kept is read as later than it"
 file = "src/cratekit/sync/pair_stopped.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = ''' for one in since if moment is None or one.at > moment)'''
-new = ''' for one in since)'''
+old = ''' moment is None or one.at > moment)'''
+new = ''' True)'''
 
 [[rows]]
 id = "N4_first_stop_alone"
@@ -31,9 +31,9 @@ description = "went_since: the earliest stop alone"
 file = "src/cratekit/sync/pair_stopped.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''    since = sorted(write.stops, key=lambda one: one.at)
+old = '''sorted(write.stops, key=lambda one: one.at)
 '''
-new = '''    since = sorted(write.stops, key=lambda one: one.at)[:1]
+new = '''sorted(write.stops, key=lambda one: one.at)[:1]
 '''
 
 [[rows]]
@@ -42,9 +42,9 @@ description = "went_since: the latest stop alone"
 file = "src/cratekit/sync/pair_stopped.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''    since = sorted(write.stops, key=lambda one: one.at)
+old = '''sorted(write.stops, key=lambda one: one.at)
 '''
-new = '''    since = sorted(write.stops, key=lambda one: one.at)[-1:]
+new = '''sorted(write.stops, key=lambda one: one.at)[-1:]
 '''
 
 [[rows]]
@@ -53,9 +53,9 @@ description = "went_since: the stops in the other turn"
 file = "src/cratekit/sync/pair_stopped.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''    since = sorted(write.stops, key=lambda one: one.at)
+old = '''sorted(write.stops, key=lambda one: one.at)
 '''
-new = '''    since = sorted(write.stops, key=lambda one: one.at, reverse=True)
+new = '''sorted(write.stops, key=lambda one: one.at, reverse=True)
 '''
 
 [[rows]]
@@ -109,10 +109,8 @@ description = "began_before: an earlier stop is held to the list, not to where t
 file = "src/cratekit/sync/pair_stopped.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''        shown = tuple(one for one in began if one in there)
-'''
-new = '''        shown = tuple(now)
-'''
+old = '''shown = tuple(one for one in start if one in there)'''
+new = '''shown = tuple(now)'''
 
 [[rows]]
 id = "N19_part_way"
@@ -129,16 +127,12 @@ new = '''default=sent + 1) > sent:
 
 [[rows]]
 id = "N18_put_back"
-description = "gone: one moved and left where it stands is not moved"
+description = "_unseen: one moved and left where it stands is not moved"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''        if moved and not pair_merge.passed_by(track, stood, was):
-            return True
-'''
-new = '''        if False:
-            return True
-'''
+old = '''(moved and (left or pair_merge.stands_as(track, place, was)))'''
+new = '''False'''
 
 [[rows]]
 id = "S1_in_doubt"
@@ -146,8 +140,8 @@ description = "sample, R-3042: one moved is put back on the fewest moves alone"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''readable, in_doubt=moved))'''
-new = '''readable))'''
+old = '''readable, in_doubt=moved)'''
+new = '''readable)'''
 
 [[rows]]
 id = "S2_absent_unsaid"
@@ -185,8 +179,8 @@ description = "_unseen: only the tracks that read are asked whether those moves 
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''began_before(one.stop_ways, listed, unread.intersection(last, listed))'''
-new = '''began_before(one.stop_ways, [x for x in listed if x not in unread], ())'''
+old = '''one.stop_went, listed, unread.intersection(last, listed)'''
+new = '''one.stop_went, [x for x in listed if x not in unread], ()'''
 
 [[rows]]
 id = "N13_unmoved_outright"
@@ -194,8 +188,10 @@ description = "_unseen: a track the moves carried is unmoved wherever they began
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''all(gone(track, order, stood, moved) for stood in stands)'''
-new = '''not began and gone(track, order, listed, moved)'''
+old = '''            moved = all(
+'''
+new = '''            moved = not began and all(
+'''
 
 [[rows]]
 id = "N14_never_carried"
@@ -203,10 +199,8 @@ description = "_unseen: a track the moves carried is judged as listed alone"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''    stands = (listed, began) if began else (listed,)
-'''
-new = '''    stands = (listed,)
-'''
+old = '''places = (there, began) if began else (there,)'''
+new = '''places = (there,)'''
 
 [[rows]]
 id = "N15_new_since_asked"
@@ -223,8 +217,8 @@ description = "_unseen: two not read are said to have changed sides by the list 
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''(track,), unread) for stood in stands)'''
-new = '''(track,), unread) for stood in (listed,))'''
+old = '''(track,), unread) for place in places)'''
+new = '''(track,), unread) for place in (there,))'''
 
 [[rows]]
 id = "N17_began_alone"
@@ -232,7 +226,25 @@ description = "_unseen: judged where the moves began alone, whatever the list sa
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''    stands = (listed, began) if began else (listed,)
+old = '''places = (there, began) if began else (there,)'''
+new = '''places = (began,) if began else (there,)'''
+
+[[rows]]
+id = "N20_since_unasked"
+description = "began_before: only the stops later than the order last kept must account for it"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''    for start, target, sent, later in reversed(ways):
 '''
-new = '''    stands = (began,) if began else (listed,)
+new = '''    for start, target, sent, later in [one for one in reversed(ways) if one[3]]:
 '''
+
+[[rows]]
+id = "N21_both_rules"
+description = "_unseen: R-3060's rule is asked after a sync that skipped a side too"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''() if ways else one.stop_went'''
+new = '''one.stop_went'''

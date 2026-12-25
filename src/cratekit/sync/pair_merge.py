@@ -60,11 +60,12 @@ side's change of order is measured against that instead of the base, so the
 write's own moves are never read as a person's reorder. With neither side
 changed since, the side that led it leads again and its order is finished.
 
-**AND THE SAME AFTER A SYNC THAT SKIPPED A SIDE (R-3038).** It moves no base, so
+**AND THE SAME AFTER A SYNC THAT SKIPPED A SIDE (R-3038) OR STOPPED (R-3044).** It moves no base, so
 against the base the order it wrote reads as a person's. The caller hands in the
 order it left on each side the same way, or a later stop's. WHICH TRACKS each
 side held is read against the base still. A track that sync could not read has no
-place there: the caller says whether it was moved (R-3042), and then the account does lead.
+place there: the caller says whether it was moved (R-3042), and then the account does lead,
+over a stopped order still to finish too, which it does not end (R-3049).
 
 Layer: modules.
 """
@@ -307,6 +308,27 @@ def passed_by(track: str, now: Sequence[str], was: Sequence[str]) -> frozenset[s
     return before ^ both.intersection(now[: now.index(track)])
 
 
+def crossed(one: Sequence[str], other: Sequence[str]) -> frozenset[str]:
+    """The keys both orders hold that stand on another side of some such key in each (R-3053)."""
+    place = {key: index for index, key in enumerate(distinct(other))}
+    both = [key for key in distinct(one) if key in place]
+    lowest_after = [len(place)] * (len(both) + 1)
+    for index in range(len(both) - 1, -1, -1):
+        lowest_after[index] = min(lowest_after[index + 1], place[both[index]])
+    found = set()
+    highest = -1
+    for index, key in enumerate(both):
+        if highest > place[key] or lowest_after[index + 1] < place[key]:
+            found.add(key)
+        highest = max(highest, place[key])
+    return frozenset(found)
+
+
+def stands_as(track: str, now: Sequence[str], was: Sequence[str]) -> bool:
+    """Whether both orders hold ``track`` and it changed sides with nothing between them (R-3049)."""
+    return track in now and track in was and not passed_by(track, now, was)
+
+
 def _rising(values: Sequence[int]) -> list[int]:
     """How long the longest rising run ending at each value is."""
     ends: list[int] = []
@@ -463,6 +485,6 @@ def appended(now: Sequence[str], removed: Iterable[str], added: Sequence[str]) -
 
 __all__ = [
     "ACCOUNT", "ADDITION_LATER", "REKORDBOX", "REMOVAL_LATER", "TIME_UNKNOWN", "Base", "Call",
-    "Merged", "Side", "Stopped", "appended", "as_held", "distinct", "merge", "moved_among",
-    "order_changed", "out_of_run", "passed_by", "placed"
+    "Merged", "Side", "Stopped", "appended", "as_held", "crossed", "distinct", "merge", "moved_among",
+    "order_changed", "out_of_run", "passed_by", "placed", "stands_as"
 ]
