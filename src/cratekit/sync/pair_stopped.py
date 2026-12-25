@@ -787,13 +787,14 @@ def began_before(
     began, nor where an earlier stop does not account for where the next began: a person's
     move is in between.
     """
+    there = set(now)
     began: tuple[str, ...] = ()
     shown = tuple(now)
     for start, target, sent in reversed(ways):
         if not set(tracks) <= set(start) or min(positions(start, target, shown), default=sent + 1) > sent:
             return ()
         began = tuple(start)
-        shown = tuple(one for one in began if one in set(now))
+        shown = tuple(one for one in began if one in there)
     return began
 
 

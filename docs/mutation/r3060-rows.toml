@@ -109,7 +109,7 @@ description = "began_before: an earlier stop is held to the list, not to where t
 file = "src/cratekit/sync/pair_stopped.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''        shown = tuple(one for one in began if one in set(now))
+old = '''        shown = tuple(one for one in began if one in there)
 '''
 new = '''        shown = tuple(now)
 '''
