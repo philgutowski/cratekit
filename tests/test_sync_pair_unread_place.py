@@ -1317,7 +1317,7 @@ def test_it_goes_there_over_a_place_rekordbox_gave_it_since_the_stop(four):
     _ends(four, "13425", "13425", "13425")
 
 
-def test_a_second_stop_after_the_reorder_loses_no_place(four):
+def test_a_reorder_after_a_second_stop_loses_no_place(four):
     _stopped(four)
     four.puts("2", "1", "4", "3", "5", "6", add=("6",))
     four.stopped_by(lands=True, rekordbox="skip", add=1)
@@ -1360,6 +1360,20 @@ def test_of_two_owed_a_place_the_one_moved_on_tidal_alone_gives_it_up(four):
     _on_tidal(four, "246315")
     exited(sync())
     _stands(four, "463125", "246315")
+
+
+def test_of_three_owed_a_place_one_moved_past_the_others_alone_keeps_it(four):
+    """1 stands before every track that reads, as it did, so none of those shows it moved."""
+    four.puts("1", "2", "3", "4", "6", add=("6",))
+    exited(sync())
+    _reads(four, "1", "2", "3")
+    four.puts("4", "6", "1", "2", "3")
+    exited(sync())
+    _stands(four, "46123", "12346")
+    _stopped(four, unread="123", rows="465123", tidal="12364")
+    _on_tidal(four, "231465")
+    exited(sync())
+    _stands(four, "465123", "231465")
 
 
 def _settled(pair: Twice, tidal: str) -> None:

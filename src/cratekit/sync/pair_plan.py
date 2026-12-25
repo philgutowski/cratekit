@@ -1505,8 +1505,9 @@ def _since_followed(
     """:func:`_unread_followed` where the account was reordered since ``write`` stopped (R-3082).
 
     A ROW THE ORDER THAT WRITE OWED REKORDBOX HOLDS goes where the account lists its track now.
-    ONE THAT ORDER LEAVES OUT had its place from rekordbox and is owed it still, unless its track
-    moved on the account since, which no move of another's explains as well.
+    ONE THAT ORDER LEAVES OUT stays as rekordbox has it, its place owed the account or whose it is
+    not known, unless its track moved on the account since, past others than such tracks, which no
+    move of another's explains as well.
 
     WHERE THAT WRITE SENT MOVES, they may be what put a track where it stands, half done, so
     only one moved since the reading that ``settled`` after them is followed.
