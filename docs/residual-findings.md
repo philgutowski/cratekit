@@ -2847,11 +2847,17 @@ changed, and `main` had just brought in R-3015's change to
 `src/cratekit/intake/rehearsal_scoped.py`, which a rehearsal's verdict is read through, so that
 is the first place to look; nothing shows it is the cause.
 
+**Seen again, and measured,** at the build of R-3067, #1881, 2026-12-25: in two of seven `compare` runs,
+at `231c2d982` and `096b292f5`, and then, run alone many times over, 10 of 69 on `main` at `0cb144a70` and 14 of 70
+on that branch, the same error each time. The verb exits 42 at the test's line 223, and the one
+field its rehearsal and its live plan differ in is `twins.folder.folder_id`, the id of the
+folder the twin makes. Why the two sometimes differ was not looked for.
+
 **Measured cost.** One battery run again. `compare` keeps no traceback of a newly failing test,
 so the run that failed cannot say why.
 
-**Closes when:** a failing run's output is kept and the cause it names is fixed. Ledger only
-until it is seen again: one failure, no user facing effect shown.
+**Closes when:** the test, or the plan it reads, no longer turns on the id of a folder that is
+yet to be made. Ledger only: seen three times in batteries, no user facing effect shown.
 
 **Amended 2026-12-25, R-3051, #1867: the cause.** Seen again in a battery, and alone in 2 of 20
 runs on `main` at `0cb144a70`. The test rehearses twice, and a kept rehearsal's time is to the second:
@@ -3575,6 +3581,8 @@ Taken off there once more, it stays off both sides.
 
 **Closes when:** a track that sync's add is known to have put on Tidal, gone from a list known to be from after it and its
 row still in rekordbox, is read as taken off. Earns an issue by the board bar's (c): a removal has to be made twice.
+
+**Closed 2026-12-25, #1881.** The pair also keeps which membership of the rekordbox playlist that add was for (`pair_stopped.MEMBER`), and the next plan reads the track as taken off where that membership is still there and the list is known to be from after the add (`pair_plan._own_adds_off_there`, `pair_held.known_gone`, `docs/restart/r3067.md`). `tests/test_sync_pair_own_add_off_on_tidal.py` drives it. Where the list cannot be told from an old one it goes back on Tidal as before, filed apart.
 
 ---
 
