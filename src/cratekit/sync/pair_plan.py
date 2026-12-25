@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import replace
 from datetime import timedelta
@@ -132,13 +133,15 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     # THE ACCOUNT PLAYLIST'S OWN TRACKS FIRST, by ISRC: asking the provider
     # could name another release, which the account would gain beside the first.
     on_account: dict[str, list[str]] = {}
+    codes = {one: match.isrc_token(tracks[one].get("isrc")) for one in account_now}
+    codes.update({one: match.isrc_token(said.isrc) for one, said in unread.items()})
     for remote_id in account_now:
-        code = match.isrc_token(tracks[remote_id].get("isrc"))
+        code = codes[remote_id]
         if code:
             on_account.setdefault(code, []).append(remote_id)
     # R-1264. An unread track is still on the account, so a row is matched to it.
-    for remote_id, one in unread.items():
-        code = match.isrc_token(one.isrc)
+    for remote_id in unread:
+        code = codes[remote_id]
         if code:
             on_account.setdefault(code, []).append(remote_id)
     linked = set(links)
@@ -262,6 +265,36 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         if not remote_id and content_id in stopped_links:
             return alias(stopped_links[content_id])
         return remote_key(remote_id) if remote_id else row_key(content_id)
+
+    def certain(matches: Mapping[str, str]) -> frozenset[str]:
+        """The tracks of ``matches``, each with the row it is read as, no other row or track may be."""
+        return _certain(
+            cfg, matches, links=links, codes=codes, on_account=on_account, rows=rows, identities=identities
+        )
+
+    # R-3070. EACH ROW MATCHED TO A TRACK WHOSE LINK NAMES ANOTHER, left in the collection: the
+    # track and that other row. Never one of two releases, nor where the match is not certain.
+    standing_in: dict[str, tuple[str, str]] = {}
+    if not first_sync and stopped_write is None:
+        named = {remote_of(key): content_of[key] for key in rekordbox_keys}
+        others = {one: row for one, row in named.items() if links.get(one, row) != row}
+        releases = Counter(links.values())
+        standing_in = {
+            others[one]: (one, links[one]) for one in certain(others) if releases[links[one]] == 1
+        }
+
+    def order_keys(content_ids: Sequence[str]) -> tuple[str, ...]:
+        """The keys of rows a side held, for who changed its order alone, never for which it held (R-3070).
+
+        A row standing in for the one its track's link names stood as that track there too,
+        where the linked one did not stand beside it.
+        """
+        return tuple(
+            alias(standing_in[one][0])
+            if one in standing_in and standing_in[one][1] not in content_ids
+            else as_key(one)
+            for one in content_ids
+        )
 
     # R-3025. NOR DOES A STOP THAT SKIPPED REKORDBOX HIDE WHAT AN EARLIER ONE LEFT
     # THERE, so the bases are read from every stop since the last that wrote it.
@@ -495,6 +528,19 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     judging = order_kept and not first_sync
     listed_keys = tuple(account_keys)
     order_left = _kept_order(held, stopped_write) if judging else None
+    if judging and stopped_write is None:
+        # R-3070. WHO CHANGED THE ORDER is judged with each row as the track it is now, which
+        # tracks each side held as ever.
+        stood = _with_owed_placed(
+            order_keys([member.content_id for member in base_members]),
+            held.owed if not {member.content_id for member in base_members} <= set(rows) else (),
+            now=rekordbox_keys,
+            matches=made,
+            certain=certain,
+            alias=alias,
+        )
+        if stood != base_rekordbox:
+            base = replace(base, order=pair_merge.Base(account=base_account, rekordbox=stood))
 
     def as_left(left: Any, now: Sequence[str] = listed_keys) -> pair_merge.Stopped:
         """The order ``left`` says each side stood in, as keys, the account read as standing in ``now``."""
@@ -502,7 +548,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         unplaced = {alias(one) for unseen in left.unseen for one in unseen.tracks}
         return pair_merge.Stopped(
             account=tuple(key for key in stood if key not in unplaced),
-            rekordbox=tuple(as_key(content_id) for content_id in left.rekordbox),
+            rekordbox=order_keys(left.rekordbox),
             leader=left.leader,
             unseen_moved=any(_unseen_moved(one, stood, now, alias=alias) for one in left.unseen),
         )
@@ -641,13 +687,10 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             unread={alias(one) for one in unread if one in known} & unread_keys,
             listed=listed_order,
             linked=frozenset(links),
-            certain=lambda releases: _certain(
-                cfg, releases, links=links, known=known, unread=unread, on_account=on_account,
-                rows=rows, identities=identities,
-            ),
+            certain=lambda releases: certain({one: known[one] for one in releases}),
             standing=frozenset(rows),
             alias=alias,
-            as_key=as_key,
+            order_keys=order_keys,
         )
     merged = pair_merge.merge(
         base,
@@ -1169,7 +1212,7 @@ def _unread_followed(
     certain: Callable[[Collection[str]], Collection[str]],
     standing: Collection[str],
     alias: Callable[[str], str],
-    as_key: Callable[[str], str],
+    order_keys: Callable[[Sequence[str]], tuple[str, ...]],
 ) -> dict[str, str]:
     """The keys of ``unread`` whose rows go where the account lists them, and the release that places each (R-3043).
 
@@ -1192,6 +1235,8 @@ def _unread_followed(
     it. The swap is nobody's move, so it is no reason to follow another. NO ROW MATCHED
     SINCE IS PLACED WHERE ONE THE LAST SYNC HELD IS GONE from rekordbox (``standing`` holds the
     rows there now): a track imported again is a new row, and a place owed for the old is owed it.
+    R-3070. ONCE A SYNC THAT SKIPPED A SIDE HAS LINKED IT, the order that one kept says whether it
+    is still owed, unless it saw the track moved on the account, or such tracks alone moved there since.
     """
     def placing(ids: Sequence[str]) -> dict[str, str]:
         """The release that places each key, its first."""
@@ -1221,7 +1266,8 @@ def _unread_followed(
     if not pair_merge.order_changed(now, (*account, *withdrawn)):
         # Listed where the record keeps what the service withdrew, last, it has not moved.
         unsure.update(one for one in asked if alias(one) in withdrawn)
-    if not standing >= set(rows):
+    gone = not standing >= set(rows)
+    if gone:
         # One put in for a row gone since may be owed the place that one was, and nothing says.
         unsure.update(one for one in asked if alias(one) not in swapped)
     keys = frozenset(
@@ -1229,16 +1275,23 @@ def _unread_followed(
         for key, one in here.items()
         if one not in unsure and (key in swapped or before.get(key, one) == one)
     )
-    rekordbox = tuple(as_key(row) for row in rows)
+    rekordbox = order_keys(rows)
+    # A move no write has taken is measured from where the track was last known to stand.
+    orders = [account]
     if not skipped:
         owed = pair_merge.out_of_run(account, rekordbox, keys)
+        since = keys.difference(rekordbox) if kept is not None and gone else frozenset()
+        since &= {alias(one) for one in certain([here[key] for key in since])}
+        if since:
+            left = tuple(map(alias, kept.account))
+            moved = {alias(one) for unseen in kept.unseen for one in unseen.moved}
+            owed |= pair_merge.out_of_run(left, order_keys(kept.rekordbox), since) - moved
+            orders.append(left)
     else:
         moved = {alias(one) for unseen in kept.unseen for one in unseen.moved}
         owed = keys - moved if pair_merge.order_changed(rekordbox, account) else frozenset()
     now = tuple(key for key in now if key not in swapped)
     others = [key for key in now if key not in keys]
-    # A move no write has taken is measured from where the track was last known to stand.
-    orders = [account]
     if skipped:
         orders.extend(tuple(map(alias, one.account)) for one in kept.unseen if one.moved)
     if any(pair_merge.order_changed(now, one) and not pair_merge.order_changed(others, one) for one in orders):
@@ -1247,23 +1300,43 @@ def _unread_followed(
     return {key: here[key] for key in followed}
 
 
+def _with_owed_placed(
+    stood: tuple[str, ...],
+    owed: Iterable[str],
+    *,
+    now: Sequence[str],
+    matches: Mapping[str, str],
+    certain: Callable[[Mapping[str, str]], Collection[str]],
+    alias: Callable[[str], str],
+) -> tuple[str, ...]:
+    """Rekordbox's order at the last sync, each track ``owed`` its place then where its new row stands (R-3070).
+
+    For one whose row is gone since, matched to another here (``matches``): the sides stood
+    apart on it, which only what that sync kept says. Where it stands NOW, since a person put it there.
+    """
+    new = {one: matches[one] for one in owed if one in matches and alias(one) not in stood}
+    for key in map(alias, certain(new)):
+        if key in now:
+            stood = pair_merge.placed(stood, [one for one in now if one == key or one in stood])
+    return stood
+
+
 def _certain(
     cfg: config.Config,
-    releases: Collection[str],
+    matches: Mapping[str, str],
     *,
     links: Mapping[str, str],
-    known: Mapping[str, str],
-    unread: Mapping[str, Any],
+    codes: Mapping[str, str],
     on_account: Mapping[str, Sequence[str]],
     rows: Mapping[str, Any],
     identities: Mapping[str, tuple[str, str]],
 ) -> frozenset[str]:
-    """Those of the unread ``releases`` that are their row's track and no other's (R-3051).
+    """The tracks of ``matches``, each to the row it is read as, that are that row's and no other's (R-3051).
 
-    By the ISRC each is listed with: no other listed track carries it, and no other row of
-    the playlist. One listed with none is its row's only where a past sync's link says so.
+    By the ISRC each is listed with (``codes``): no other listed track carries it, and no other row of
+    the playlist. One listed with none is its row's only where a past sync's link says that row.
     """
-    if not releases:
+    if not matches:
         return frozenset()
     carriers: dict[str, set[str]] = {}
     for content_id, row in rows.items():
@@ -1274,13 +1347,13 @@ def _certain(
         )
         carriers.setdefault(code, set()).add(content_id)
     sure = set()
-    for one in releases:
-        code = match.isrc_token(unread[one].isrc)
+    for one, row in matches.items():
+        code = codes.get(one, "")
         carrying = carriers.get(code, set()) if code else set()
         if (
             len(on_account.get(code, ())) <= 1
-            and carrying <= {known[one]}
-            and (carrying or one in links)
+            and carrying <= {row}
+            and (carrying or links.get(one) == row)
         ):
             sure.add(one)
     return frozenset(sure)
