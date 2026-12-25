@@ -64,6 +64,7 @@ from cratekit.modules.outbound.tidal_reads import (  # noqa: F401
     NOT_FOUND_NAMES,
     TRACK_HOSTS,
     Reads,
+    _added_at,
     _agrees,
     _album_name,
     _artist_names,
@@ -187,6 +188,16 @@ def _count(value: Any) -> bool:
 def _waited(seconds: float) -> str:
     """Seconds paused, as a refusal names them: ``7`` rather than ``7.0``."""
     return f"{seconds:g}"
+
+
+def _dates_of(tracks: Iterable[Any]) -> dict[str, str]:
+    """When each track read was added, by identifier, the latest of one listed twice (R-3045)."""
+    dates: dict[str, str] = {}
+    for track in tracks:
+        identifier, at = _identifier(track), _added_at(track)
+        if at > dates.get(identifier, ""):
+            dates[identifier] = at
+    return dates
 
 
 def _refused(message: str, step: str, scope: Scope, **detail: Any) -> CratekitError:
@@ -323,6 +334,10 @@ class TidalAccount(Reads):
         self._unsettled: dict[str, set[str]] = {}
         #: R-3059. The playlist's date of its last added track, by each track an answer named.
         self._dated: dict[str, dict[str, str]] = {}
+        #: R-3045. The dates the last reading of each playlist's places gave, and those of a
+        #: right one made since the last add there (:meth:`added_dates`).
+        self._read_dates: dict[str, dict[str, str]] = {}
+        self._added_dates: dict[str, dict[str, str]] = {}
         #: R-2996. What the last removal from each playlist took off (:meth:`taken_off`).
         self._taken_off: dict[str, tuple[str, ...]] = {}
         #: R-2941. What was taken off each playlist since the last add there, which a
@@ -626,6 +641,7 @@ class TidalAccount(Reads):
         """
         self._unconfirmed.pop(playlist_id, None)
         self._unanswered.pop(playlist_id, None)
+        self._added_dates.pop(playlist_id, None)
         self._named[playlist_id] = frozenset()
         dated = self._dated[playlist_id] = {}
         unnamed = self._unnamed[playlist_id] = {}
@@ -739,7 +755,8 @@ class TidalAccount(Reads):
         opened = self._playlist(playlist_id)
         reading = copy.copy(opened)
         pages: list[tuple[int, int]] = []
-        shown = [_identifier(track) for track in self._listed(playlist_id, reading, pages)]
+        tracks = self._listed(playlist_id, reading, pages)
+        shown = [_identifier(track) for track in tracks]
         held = set(shown)
         old = not said <= held or bool(held & (off - set(lacking)))
         if not old and (shown or not getattr(opened, "num_tracks", None)) and not self._read(
@@ -747,6 +764,7 @@ class TidalAccount(Reads):
             lambda: listing.read_is_stale(reading, shown, pages),
         ):
             self._remember(playlist_id, opened, shown)
+            self._added_dates[playlist_id] = _dates_of(tracks)
             if judged:
                 # R-2966. Judged before this account's own add, and now after it.
                 self._judged.add(playlist_id)
@@ -777,6 +795,10 @@ class TidalAccount(Reads):
             },
             dated=dict(self._dated.get(where, {})),
         )
+
+    def added_dates(self, playlist_id: str) -> dict[str, str]:
+        """When each track there was added, as a right reading since the last add there gave it (R-3045)."""
+        return dict(self._added_dates.get(str(playlist_id), {}))
 
     def taken_off(self, playlist_id: str) -> tuple[str, ...]:
         """The tracks the last removal there took off, read back, though it raised since (R-2996)."""
@@ -890,18 +912,20 @@ class TidalAccount(Reads):
         judges the reading by its own rule. ``pages_read`` gains the window's pages.
         """
         pages = pages_read if pages_read is not None else []
-        paged = [listing.row_id(track) for track in self._listed(playlist_id, playlist, pages)]
-        unpaged = [
-            listing.row_id(track)
-            for track in self._read(
-                f"read the playlist {playlist_id}",
-                lambda: listing.playlist_tracks_unpaged(
-                    playlist, beside=len(paged), pages_read=pages, window=paged
-                ),
-            )
-        ]
+        windowed = self._listed(playlist_id, playlist, pages)
+        paged = [listing.row_id(track) for track in windowed]
+        whole = self._read(
+            f"read the playlist {playlist_id}",
+            lambda: listing.playlist_tracks_unpaged(
+                playlist, beside=len(paged), pages_read=pages, window=paged
+            ),
+        )
+        unpaged = [listing.row_id(track) for track in whole]
         declared = getattr(playlist, "num_tracks", None)
         window = listing.judge_window(paged, unpaged, declared)
+        self._read_dates[playlist_id] = _dates_of(
+            whole if window == listing.WINDOW_UNPAGED else windowed
+        )
         return (
             unpaged if window == listing.WINDOW_UNPAGED else paged, declared,
             getattr(playlist, "num_videos", None), window,
@@ -1141,6 +1165,8 @@ class TidalAccount(Reads):
             agreed=tuple(str(one) for one in agreed) if agreed is not None else None,
             left=left,
         )
+        # R-3045. THE LAST READING WAS THE ONE THAT AGREED, so its dates are said as right.
+        self._added_dates[identifier] = self._read_dates.get(identifier, {})
         moves = _to_the_front(before, remote_ids)
         if not moves:
             return tuple(before)

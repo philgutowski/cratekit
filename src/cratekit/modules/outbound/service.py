@@ -258,6 +258,13 @@ class RemoteAccount(Protocol):
         Asks the provider nothing.
         """
 
+    def added_dates(self, playlist_id: str) -> Mapping[str, str]:
+        """When the account says each track there was added, as a right reading made since the last add found it (R-3045).
+
+        ISO 8601 UTC text by track, one it gave no date left out. Empty where no reading
+        was made since, or none that was right. Asked of nobody.
+        """
+
     def folders(self) -> dict[str, str]:
         """Every folder at the root of the account's playlists, identifier to name."""
 

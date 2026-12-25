@@ -225,6 +225,10 @@ class Counted:
         """Asked of nobody, so counted as no request (R-3029)."""
         return self._account.answered(playlist_id)
 
+    def added_dates(self, playlist_id: str) -> Mapping[str, str]:
+        """Asked of nobody, so counted as no request (R-3045)."""
+        return self._account.added_dates(playlist_id)
+
     def lap(self) -> tuple[int, float]:
         """The requests and seconds since the last lap, and a new lap begun."""
         now = time.monotonic()
