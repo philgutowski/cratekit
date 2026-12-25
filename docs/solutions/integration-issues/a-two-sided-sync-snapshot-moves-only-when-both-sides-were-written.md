@@ -255,3 +255,8 @@ a fuzz found that row lost. So the stop also records the order it owed rekordbox
 The trap after that is a row put just before such a track since the stop. Nothing on the account says
 where it goes, since no sync has sent it, so it is read from rekordbox, and it has to pass every other
 track beside it that does not read, one with no row among them.
+
+The same row is lost with no stop at all (R-3081): a sync that finished, rekordbox skipped, added it last
+and sent no order. There the kept order already says the add is ours and not a person's, since
+rekordbox's place is owed for a row the account did not list then. It is owed until a write puts it
+there, so every skipped sync after has to say it again, as R-3053's traps have it.

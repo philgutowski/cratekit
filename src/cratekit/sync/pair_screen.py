@@ -986,7 +986,9 @@ def waiting(planned: Plan, unsettled: frozenset[str] = frozenset()) -> int:
 
 
 def _rows_go(one: PairPlan) -> str:
-    """Where the rows of ``one.unread_placed`` go, as the gate and the warning say it (R-3043, R-3052)."""
+    """Where the rows of ``one.unread_placed`` go, as the gate and the warning say it (R-3043, R-3052, R-3081)."""
+    if one.unread_behind:
+        return "the account lists it, but behind a row put before it here that a sync added last there"
     if not one.finishing_order:
         return "the account lists it"
     if not one.stop_unread_moved:
