@@ -3412,7 +3412,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   order leads though it stands where the older order could have it, as long as the sync you answered
   `skip` on had no order to send Tidal, Tidal still lists it there at the next, and the last sync that
   wrote both sides is over six hours old. Sooner, Tidal may be serving an order from before that sync,
-  which looks the same, so nothing is read from it (R-3096).
+  which looks the same, so nothing is read from it. An order you made on Tidal and undid since that sync, which
+  Tidal still serves, can be taken as yours (R-3096).
 - An order is sent in one go, then read once, about 30 seconds later or
   after the other pairs are written. Not served yet, the pair is pending: the
   run ends ok and names it, every track is on Tidal and rekordbox is

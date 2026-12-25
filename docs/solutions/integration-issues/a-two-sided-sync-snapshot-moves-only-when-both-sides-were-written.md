@@ -192,7 +192,8 @@ the same. The first build put one on both sides; the second marked the record as
 let the next list unsay it, and the review still drove one through: a skipped sync in between took the old
 order, and the record was spent. A doubt carried forward is lost at the first step that acts on it. Time
 settles it instead, before anything is kept: no order from before the snapshot is served once that is six
-hours old (`pair_held.LATELY`), and sooner nothing is kept. The mark stays for an order a person made and
+hours old (`pair_held.LATELY`), and sooner nothing is kept. An order made and undone since, with no sync
+between, is still taken for a person's, a residual. The mark stays for an order a person made and
 put back since (`pairs.Unseen.by_stop`), let go of as soon as one list has the track back. Two more traps, each found by random histories and by an older test. Where the sync
 that finds it sends the rest of the order, the stopped order is what stands on the account, and would lead
 as the person's; the order is kept once before the account is asked, so that is told from the plan, not

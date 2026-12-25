@@ -54,19 +54,6 @@ new = '''
 '''
 
 [[rows]]
-id = "N5_known_not_asked"
-description = "_moved_off: a list in an order Tidal is known to have stood in is a person's move too"
-file = "src/cratekit/sync/pair_write.py"
-surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
-old = '''
-    if not ways or any(pair_stopped.reached(start, end, listed) for start, end in known):
-'''
-new = '''
-    if not ways:
-'''
-
-[[rows]]
 id = "N6_snapshot_not_known"
 description = "_moved_off: the snapshot's own order is not among the known ones"
 file = "src/cratekit/sync/pair_write.py"
@@ -294,7 +281,7 @@ file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
 old = '''
-        if before is not None and before.by_stop and not one.withheld and not pair_merge.moved_among(
+        if before is not None and before.by_stop and track in one.account_listed and not pair_merge.moved_among(
 '''
 new = '''
         if False and not pair_merge.moved_among(
@@ -307,10 +294,23 @@ file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
 old = '''
-        if before is not None and before.by_stop and not one.withheld and not pair_merge.moved_among(
+        if before is not None and before.by_stop and track in one.account_listed and not pair_merge.moved_among(
 '''
 new = '''
-        if before is not None and not one.withheld and not pair_merge.moved_among(
+        if before is not None and track in one.account_listed and not pair_merge.moved_among(
+'''
+
+[[rows]]
+id = "N25_let_go_unlisted"
+description = "_unseen: one a short list leaves out is let go of as listed back"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
+old = '''
+        if before is not None and before.by_stop and track in one.account_listed and not pair_merge.moved_among(
+'''
+new = '''
+        if before is not None and before.by_stop and not pair_merge.moved_among(
 '''
 
 [[rows]]
