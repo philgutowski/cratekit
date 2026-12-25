@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from typing import Any
 
 from cratekit.acquire import listing as provider_listing
@@ -338,26 +339,18 @@ def check(
                 continue
             if listing.window == provider_listing.WINDOW_STALE:
                 # R-2926. Served from before a recent change, so never read as withheld.
-                short = listing.short
-                served = (
-                    f"it declares {short.declared} track(s) and served {short.listed}"
-                    if short is not None
-                    else f"it served the {len(listing.order)} track(s) the plan read"
-                    if one.taken_off_there and tuple(listing.order) == tuple(one.account_listed)
-                    else f"it was synced lately and served {len(listing.order)} track(s) "
-                    f"other than the plan's"
-                    if there is None or there.doubt(listing.order) is None
-                    else f"this pair was written lately and it served "
-                    f"{len(listing.order)} track(s) other than that write left"
-                )
+                since = _written(of(one), document.pairs.get(account_id))
+                gained = _gained(one, listing, since)
                 moved.append(
                     Moved(
                         ACCOUNT_SIDE,
                         account_id,
                         one.name,
-                        f"was served stale: {served}, and a read from further on does "
-                        f"not agree with them, so they are from before a recent change",
-                        lags=True,
+                        _old_said(one, listing, there, since)
+                        + (f", and it has gained {gained} track(s) since the plan" if gained else ""),
+                        # R-3094. A CONTINUE WOULD BE REFUSED over a track put there since.
+                        listed=bool(gained),
+                        lags=not gained,
                     )
                 )
                 continue
@@ -1000,6 +993,66 @@ def _left_there(one: PairPlan, steps: PairSteps, held: Any) -> LeftThere | None:
 
 
 
+def _last_write(steps: PairSteps, held: Any) -> Any:
+    """When this pair was last written, as recorded: by this run, or else by a sync before it."""
+    if steps.has(STEP_ACCOUNT):
+        return steps.get(STEP_ACCOUNT)
+    return (held.left_at or held.synced or None) if held is not None else None
+
+
+def _written(steps: PairSteps, held: Any) -> datetime | None:
+    """That moment, or None where none is recorded or it does not read."""
+    from cratekit.sync import pair_read
+
+    return pair_read.moment(_last_write(steps, held))
+
+
+def _gained(one: PairPlan, listing: intake_cli.Readable, since: datetime | None) -> int:
+    """How many tracks a list read as old holds that were put there since the plan, which refuses a continue (R-3094).
+
+    TOLD BY THE ACCOUNT'S OWN DATE, later than ``since``, the pair's last write: one from
+    before it is on a list from before that write, which a continue waits out. With no date
+    it is not told until six hours past that write, when no such list is served.
+    """
+    from cratekit.favorites import placeholders
+    from cratekit.sync import pair_held
+
+    def anew(track: str) -> bool:
+        put = placeholders.parse_hearted(listing.dates.get(track))
+        if put is None:
+            return not pair_held.lately(since)
+        return since is not None and put > since
+
+    known = {*one.account_listed, *one.account_adds}
+    return sum(track not in known and anew(track) for track in listing.order)
+
+
+def _old_said(
+    one: PairPlan, listing: intake_cli.Readable, there: LeftThere | None, since: datetime | None
+) -> str:
+    """What the check says of a list served from before a recent change, with the hours since the
+    pair was last synced once they are past six (R-3094)."""
+    from cratekit.sync import pair_held
+
+    hours = 0 if pair_held.lately(since) else int((unavailable.now() - since) / timedelta(hours=1))
+    short, count = listing.short, len(listing.order)
+    if short is not None:
+        served = f"it declares {short.declared} track(s) and served {short.listed}"
+    elif one.taken_off_there and tuple(listing.order) == tuple(one.account_listed):
+        served = f"it served the {count} track(s) the plan read" + (
+            f", {hours} hours after the pair was last synced" if hours else ""
+        )
+    elif there is None or there.doubt(listing.order) is None:
+        ago = f"last synced {hours} hours ago" if hours else "synced lately"
+        served = f"it was {ago} and served {count} track(s) other than the plan's"
+    else:
+        served = f"this pair was written lately and it served {count} track(s) other than that write left"
+    return (
+        f"was served stale: {served}, and a read from further on does "
+        f"not agree with them, so they are from before a recent change"
+    )
+
+
 def _as_planned(
     one: PairPlan, steps: PairSteps, held: Any, there: LeftThere | None = None
 ) -> Any:
@@ -1021,12 +1074,7 @@ def _as_planned(
 
     if one.taken_off_there and not steps.has(STEP_ACCOUNT):
         return lambda ids: provider_listing.every_page(len(ids) + 1)
-    if steps.has(STEP_ACCOUNT):
-        written = steps.get(STEP_ACCOUNT)
-    elif held is not None and (held.left_at or held.synced):
-        written = held.left_at or held.synced
-    else:
-        written = None
+    written = _last_write(steps, held)
     if written is None or not pair_held.lately(pair_read.moment(written)):
         return None if there is None else there.doubt
     unread = {named.remote_id for named in one.unread}
