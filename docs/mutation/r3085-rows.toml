@@ -45,9 +45,9 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_settle.py"]
 old = '''
-(snapshot, snapshot), *held.order_ways, *((order'''
+(snapshot, snapshot), *held.order_ways, *landed'''
 new = '''
-(snapshot, snapshot), *((order'''
+(snapshot, snapshot), *landed'''
 
 [[rows]]
 id = "P6_earlier_stops"
@@ -56,11 +56,9 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_settle.py"]
 old = '''
-[: one.landed + 1])
-'''
+[: one.landed + 1][-1]) for'''
 new = '''
-[:0])
-'''
+[:1][-1]) for'''
 
 [[rows]]
 id = "P7_a_move_not_known"
@@ -69,11 +67,9 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_settle.py"]
 old = '''
-[: one.landed + 1])
-'''
+[: one.landed + 1][-1]) for'''
 new = '''
-[: one.sent + 1])
-'''
+[: one.sent + 1][-1]) for'''
 
 [[rows]]
 id = "P8_the_owed_order_read"

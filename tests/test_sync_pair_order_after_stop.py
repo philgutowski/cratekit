@@ -19,6 +19,7 @@ from cratekit.sync import (
     pair_write,
     unavailable,
 )
+from tests import test_sync_pair, test_sync_pair_discover
 from tests._sync_builders import exited, failed
 from tests.test_outbound_failed_add_read_back import lost
 from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
@@ -1396,6 +1397,42 @@ def test_an_order_an_earlier_stops_moves_left_is_known_past_the_sync_that_finish
     four.puts(*"2134")
     four.stopped_by(lands=True, move=1)
     _waits_for_the_old(four, "2134")
+
+
+@pytest.fixture
+def many(monkeypatch) -> list[str]:
+    """Rows enough that one stop's moves outnumber the ways a pair keeps."""
+    rows = [str(one) for one in range(1, pairs.WAYS_KEPT + 6)]
+    for module in (test_sync_pair, test_sync_pair_discover):
+        monkeypatch.setattr(module, "ROWS", tuple(rows))
+    return rows
+
+
+def test_a_stop_of_more_moves_than_ways_are_kept_forgets_no_older_order(many, four):
+    def whole(order):
+        four.puts(*order)
+        _twice(four)
+        assert four.held == order == [one[1:] for one in four.provider.members]
+
+    older = many[1::2] + many[::2]
+    four.puts(*many, add=tuple(many[4:]))
+    _twice(four)
+    whole(older)
+    whole(many)
+    four.puts(*reversed(many))
+    four.stopped_by(lands=True, move=pairs.WAYS_KEPT + 2)
+    _twice(four)
+    assert four.held == many[::-1] == [one[1:] for one in four.base()]
+    four.puts(*older)
+    four.stopped_by(lands=True, move=1)
+    base, really = four.base(), list(four.provider.members)
+    four.right()
+    four.provider.members[:] = [f"t{one}" for one in older]
+    assert pair_cli.LEFT_OUT in _codes(exited(sync()))
+    assert four.base() == base and four.held == older
+    four.provider.members[:] = really
+    _twice(four)
+    assert four.held == older == [one[1:] for one in four.provider.members]
 
 
 def test_an_order_a_person_put_tidal_in_and_took_it_from_during_a_wait_is_known_past_the_snapshot(four):
