@@ -1017,6 +1017,51 @@ def test_known_wrong_an_order_made_in_rekordbox_over_two_skipped_syncs_is_undone
     _settled_as(four, *"2134")
 
 
+def test_known_wrong_a_track_moved_unread_and_put_back_as_it_reads_is_no_order_on_tidal(four):
+    """KNOWN WRONG, pinned so the card that mends it sees it change. It should end 1, 2, 3, 4, both sides reordered.
+
+    Filed as docs/residuals/r3054-an-order-made-on-tidal-after-a-skipped-sync-that-counted-an-unread-move-is-undone.md,
+    whose number the ledger gives.
+    """
+    _reads(four, "3")
+    four.puts("2", "4", "3", "1")
+    _on_tidal(four, "1243")
+    _skipping("rekordbox")
+    four.right()
+    _reads(four)
+    _on_tidal(four, "1234")
+    four.puts("2", "1", "4", "3")
+    exited(sync())
+    _settled_as(four, *"2143")
+
+
+def test_known_wrong_a_move_of_the_other_of_two_unread_tracks_that_passed_is_undone(four):
+    """KNOWN WRONG, and filed with the one above. It should end 4, 1, 3, 2: which had moved first was not known."""
+    _reads(four, "3", "4")
+    four.puts("2", "1", "4", "3")
+    _on_tidal(four, "4123")
+    _skipping("rekordbox")
+    four.right()
+    _on_tidal(four, "4132")
+    four.puts("2", "4", "1", "3")
+    exited(sync())
+    _reads(four)
+    exited(sync())
+    _settled_as(four, *"2413")
+
+
+def test_a_move_beside_a_short_listing_is_counted_once_all_is_listed(four):
+    """R-3054. Off a short listing nothing is said of who moved, so rekordbox's order leads until a whole one."""
+    _reads(four, "1")
+    _on_tidal(four, "2341")
+    four.puts("4", "3", "2", "1")
+    with four.monkeypatch.context() as short:
+        four.provider.members.remove("t3")
+        short.setattr(LivePlaylist, "num_tracks", property(lambda one: len(four.provider.members) + 1))
+        exited(sync())
+    assert four.held == ["4", "3", "2", "1"]
+
+
 def test_one_the_service_withdrew_and_brought_back_is_no_move_on_tidal(four):
     """R-3054. The record keeps 1 last, where no list held it, so 1 back first with no title is nobody's move."""
     four.world.account.withdrawn.add("t1")

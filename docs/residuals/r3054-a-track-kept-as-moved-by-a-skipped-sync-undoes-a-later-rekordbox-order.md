@@ -25,9 +25,9 @@ issue: yes
 
 `main` ends each the same wrong way when it is driven to the state R-3054 reaches.
 
-**Recheck with it, three histories of the fuzz that end otherwise than on `main`.** In each a person both moved the track on Tidal and reordered rekordbox since the last sync, so Tidal's order leads by the standing rule. That they are right is a judgement, not a check that passed: the fuzz moves a track to a place in the list as it then stands, so with every track read an earlier sync had already put it there, and that run ends as `main` does. Driven with the orders as listed instead, seed 1096 with every track read ends as R-3054 does. Rekordbox's order, then Tidal's, at each sync:
+**Recheck with it, three histories of the fuzz that end otherwise than on `main`.** In each a person both moved the track on Tidal and reordered rekordbox since the last sync, so Tidal's order leads by the standing rule. That they are right is a judgement, not a check that passed: the fuzz moves a track to a place in the list as it then stands, so with every track read an earlier sync had already put it there, and that run ends as `main` does. Rekordbox's order, then Tidal's, at each sync, as they stood since R-3054:
 - Seed 1049, 4 not read: 1234 and 1234; 4123 and 1234; 3421 and 4123. Ends 4123, on `main` 3421.
-- Seed 1069, 2 not read: 1234 and 4213; 2413 and 4213; 1432 and 2413 with Tidal skipped. Ends 2413, on `main` 1432.
-- Seed 1096, 1 and 2 not read: 1243 and 2341; 1342 and 2341; 1234 and 3241 with Tidal skipped. Ends 3241, on `main` 1234.
+- Seed 1069, 2 not read: 1234 and 4213; 2413 and 4213; 1432 and 2413 with Tidal skipped. Ends 2413. On `main` 1432 where one more sync runs before 2 reads, else 2413.
+- Seed 1096, 1 and 2 not read: 1243 and 2341; 1342 and 2341; 1234 and 3241 with Tidal skipped. Ends 3241, as with every track read and on `main` driven with these orders. In `main`'s own run of the seed Tidal stood at 2431, then 3214, and it ended 1234.
 
 **Closes when:** a move a skipped sync itself counted leads over no rekordbox order made after that sync, with and without a stop, a track put back since is not kept as moved by the sync that finishes a stopped order, and one no sync knew of still leads, each script above driven through `sync pair` to the end with every track read. An issue: the order a person made is undone and the pair said synced.

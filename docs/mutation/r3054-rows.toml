@@ -139,6 +139,22 @@ old = '''[one for one in held.account or () if one not in held.kept_off]
 new = '''list(held.account or ())
     unseen = kept.unseen'''
 
+[[rows]]
+id = "M16_short_counted"
+description = "plan_pair: a move is counted off a short listing"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''        if short is not None:
+            followed = {}
+    # R-3054. Only a row a past sync linked, and that this playlist holds.
+    counting = {alias(one) for one in unread if one in links} & set(followed) & set(rekordbox_keys)
+'''
+new = '''    counting = {alias(one) for one in unread if one in links} & set(followed) & set(rekordbox_keys)
+    if short is not None:
+        followed = {}
+'''
+
 [[dropped]]
 id = "M8_order_never_written"
 description = "plan_pair: counted for a pair whose Tidal order is never written"
