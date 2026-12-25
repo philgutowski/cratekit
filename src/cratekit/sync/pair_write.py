@@ -240,7 +240,8 @@ def _owed(one: PairPlan, held: Any, account: Sequence[str], rekordbox: Sequence[
 
     Where rekordbox's order led, each on another side of some track than there. WHERE THE
     ACCOUNT'S LED ITS PLACES STAND, taken there yet or not, but for a row owed before that it
-    could not take. WHERE ONE NOT LISTED STANDS IS A GUESS (``withheld``), so a row owed before
+    could not take, and one this write adds there where its order has it elsewhere than the add
+    leaves it (R-3081). WHERE ONE NOT LISTED STANDS IS A GUESS (``withheld``), so a row owed before
     is owed still, and where rekordbox's order led, every row unless the sides read alike.
     None where the plan did not know: a stopped write, or an order never sent.
     """
@@ -253,6 +254,10 @@ def _owed(one: PairPlan, held: Any, account: Sequence[str], rekordbox: Sequence[
         apart = before.union(rekordbox if apart else ())
     if one.merged.leader == pair_merge.ACCOUNT:
         apart &= before
+        if not one.withheld:
+            placed = [one.content_of[key] for key in one.merged.order if key in one.content_of]
+            astray = pair_merge.crossed(placed, [links[track] for track in account if track in links])
+            apart -= {links[track] for track in one.account_adds if track in links} - astray
     return tuple(row for row in dict.fromkeys(rekordbox) if row in apart)
 
 

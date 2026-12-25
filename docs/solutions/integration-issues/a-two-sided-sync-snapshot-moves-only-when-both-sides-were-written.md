@@ -257,6 +257,13 @@ where it goes, since no sync has sent it, so it is read from rekordbox, and it h
 track beside it that does not read, one with no row among them.
 
 The same row is lost with no stop at all (R-3081): a sync that finished, rekordbox skipped, added it last
-and sent no order. There the kept order already says the add is ours and not a person's, since
-rekordbox's place is owed for a row the account did not list then. It is owed until a write puts it
-there, so every skipped sync after has to say it again, as R-3053's traps have it.
+and sent no order. Where the account's order led that sync the kept order says the add is ours and not a
+person's, since rekordbox's place is then owed only for a row the account did not list. Where
+rekordbox's led, it is owed for every row the sides stood apart on, a person's add among them.
+
+Three traps, each found by the review and each a place the first build undid. What rekordbox had is not
+what the skipped sync decided: the account's order, leading it, can have put the row behind that track
+already, so a row is owed its place only where that sync's own order has it elsewhere than the add left
+it. The row must pass no unread track rekordbox has ahead of it. And right in rekordbox alone is
+not done: the snapshot then has the sides apart on a pair of tracks, reads the unread one as the one
+moved, and takes it along at the row's next move, so the order is written on the account too.

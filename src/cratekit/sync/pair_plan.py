@@ -694,13 +694,14 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         )
         if judging:
             # R-3081. A row a sync that skipped a side added last there stays before the one it was put
-            # before, and STILL OWED THAT PLACE, or a second such sync forgets it. A list served short
-            # says nothing of it.
+            # before, and STILL OWED THAT PLACE until Tidal has it, or a sync that skips Tidal forgets
+            # it. A list served short says nothing of it.
             late = _added_last(held, order_left, listed_order, alias=alias, as_key=as_key)
             if late and followed:
-                places = _put_before(
-                    listed_order, account_now, tuple(map(as_key, order_left.rekordbox)), followed, late, alias=alias
-                )
+                stood = tuple(map(as_key, order_left.rekordbox))
+                # A row with no track there stands between two as one not read does.
+                absent = set(stood).difference(map(alias, listed_order))
+                places = _put_before(listed_order, account_now, stood, followed, late | absent, alias=alias)
                 kept_before = _passed(listed_order, places, late, alias=alias)
             owed |= late if short is not None else kept_before
             # R-3053. What a sync that skips a side says again. ONE THE ACCOUNT DOES NOT LIST is
@@ -856,6 +857,11 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         )
         # R-1264. Every listed id, unread ones included, so the order is whole.
         after = pair_merge.appended(listed_order or account_now, account_removes, account_adds)
+        # R-3081. WRITTEN THERE TOO, or the sides are recorded apart on the unread track, which
+        # nobody moved, and the next move of the row there takes that track along.
+        put_before = bool(kept_before) and merged.leader == pair_merge.ACCOUNT
+        if put_before:
+            after = pair_merge.appended(places, account_removes, account_adds)
         if merged.leader == pair_merge.ACCOUNT:
             placing = {
                 key: one
@@ -869,7 +875,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         wanted_keys = pair_merge.as_held(merged.order, set(firsts))
         # U231. Only a pair that keeps the account's order has it written.
         order_unkept = wanted_keys != firsts and not order_kept
-        if wanted_keys != firsts and not order_unkept:
+        if (wanted_keys != firsts or put_before) and not order_unkept:
             # A row's releases move together.
             account_order = _with_unread_placed(
                 [one for key in wanted_keys for one in after if alias(one) == key],
@@ -1493,8 +1499,8 @@ def _put_before(
     """``listed`` with each row of ``late`` that ``rows`` has just before one of ``followed`` put before it (R-3052).
 
     Added last on the account, it stands behind that one there, which is nobody's move. It
-    passes whichever others not read, with a row or none, stand between them there, and no
-    track of ``readable``.
+    passes whichever others not read, with a row or none, stand between them there, but no
+    track of ``readable``, and none ``rows`` has ahead of it.
     """
     places, reads = list(listed), set(readable)
     before: dict[str, set[str]] = {}
@@ -1506,7 +1512,8 @@ def _put_before(
     held = frozenset().union(*before.values())
     for one in (one for one in readable if alias(one) in held):
         at = start = places.index(one)
-        while start and places[start - 1] not in reads:
+        ahead = set(rows[: rows.index(alias(one))])
+        while start and places[start - 1] not in reads and alias(places[start - 1]) not in ahead:
             start -= 1
         to = next((to for to in range(start, at) if alias(one) in before.get(places[to], ())), at)
         places.insert(to, places.pop(at))
@@ -1523,20 +1530,25 @@ def _added_last(
 ) -> frozenset[str]:
     """The keys a sync that skipped a side added last on the account, standing there still (R-3081).
 
-    THE ORDER ``kept`` SAYS WHICH: rekordbox's place is owed for a row the account did not list
-    then, and for none a person added there. NOT ONE THE LAST WHOLE SYNC HELD on the account.
-    AS THAT ADD LEFT IT is behind every track that sync held there, in ``kept`` and in ``listed``.
+    THE ORDER ``kept`` SAYS WHICH, where the account's led that sync: rekordbox's place is then
+    owed for a row it added, and for none a person added there. Where rekordbox's led, it is owed
+    for every row the sides stood apart on, and no unread track among those goes where the account lists it.
+    NOT ONE THE LAST WHOLE SYNC HELD on the account. AS THAT ADD LEFT IT is behind every track that
+    sync held there, in ``kept`` and in ``listed``, and on the same side of each other such row, since
+    which of two that traded places was moved is a guess.
     """
-    if kept is None or kept.owed is None or not held.side_skipped:
+    if kept is None or kept.owed is None or kept.leader != pair_merge.ACCOUNT:
         return frozenset()
-    stood = {alias(one) for one in (*(held.account or ()), *held.kept_off)}
+    stood = {alias(one) for one in held.account or ()}
 
-    def last(ids: Sequence[str]) -> set[str]:
+    def last(ids: Sequence[str]) -> list[str]:
         """The keys ``ids`` lists behind every one of ``stood``."""
         keys = [alias(one) for one in ids]
-        return set(keys[1 + max((at for at, key in enumerate(keys) if key in stood), default=-1) :])
+        return keys[1 + max((at for at, key in enumerate(keys) if key in stood), default=-1) :]
 
-    return frozenset({as_key(row) for row in kept.owed} & last(kept.account) & last(listed))
+    owed = {as_key(row) for row in kept.owed}
+    was, now = ([key for key in last(ids) if key in owed] for ids in (kept.account, listed))
+    return frozenset(set(was) & set(now)) - pair_merge.crossed(was, now)
 
 
 def _passed(

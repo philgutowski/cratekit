@@ -641,7 +641,7 @@ class PairPlan:
     #: or where the stopped order this plan finishes has them (R-3052).
     unread_placed: tuple[str, ...] = ()
     #: R-3081. Whether a row a sync that skipped a side added behind one of those on the account
-    #: stays before it in rekordbox, where it was put.
+    #: goes before it on both sides, where it was put in rekordbox.
     unread_behind: bool = False
     #: R-3052. The order rekordbox's rows are taken to, by the account track that places each,
     #: where the account's order leads; None where it does not, or was served short.
