@@ -982,9 +982,12 @@ def _adds_over_an_old_list(pair: Twice, old: str) -> None:
     there = list(pair.provider.members)
     pair.puts(*old, "5", add=("5",))
     _on_tidal(pair, old)
-    while "t5" not in pair.provider.members:
+    for _ in range(3):  # Bounded, so an add that never lands fails here rather than hanging the suite.
+        if "t5" in pair.provider.members:
+            break
         pair.right()
         _skipping("rekordbox")
+    assert "t5" in pair.provider.members
     pair.provider.members[:] = there
 
 
