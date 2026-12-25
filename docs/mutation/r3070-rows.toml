@@ -241,12 +241,3 @@ old = '''    if judging and stopped_write is None:
         # R-3070.'''
 new = '''    if judging:
         # R-3070.'''
-
-[[rows]]
-id = "R11_whole"
-description = "_record: a sync that records no snapshot works out what is owed"
-file = "src/cratekit/sync/pair_write.py"
-surface = "user"
-tests = ["tests/test_sync_pair_unread_replaced.py", "tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py"]
-old = '''    if whole and one.unread and (held'''
-new = '''    if account_after is not None and rekordbox_after is not None and one.unread and (held'''

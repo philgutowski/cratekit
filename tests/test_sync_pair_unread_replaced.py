@@ -104,10 +104,10 @@ def test_a_row_replaced_again_with_the_first_left_in_the_collection_keeps_it(pla
 @pytest.mark.parametrize("order, tidal", (("1239", "4123"), ("1293", "4123"), ("1239", "4132")))
 def test_a_row_the_sides_agreed_on_put_in_again_elsewhere_undoes_no_place_tidal_has(four, skips, order, tidal):
     """Rekordbox puts an imported file last, and no sync had left 4 anywhere but where Tidal lists it."""
+    _reads(four, "4")
     _on_tidal(four, "4123")
     exited(sync())
-    _reads(four, "4")
-    exited(sync())
+    _held(four, "4123", "4123")
     _replaced(four, order)
     for side in skips:
         _skipping(side)
@@ -232,7 +232,37 @@ def test_a_row_put_in_where_the_sides_agreed_owes_nothing(four):
     _held(four, "1239", "1234")
 
 
+def test_a_new_row_of_a_track_taken_off_tidal_since_puts_it_back_there(placed):
+    """An addition over a removal, as before: the place owed says nothing of which tracks a side held."""
+    _replaced(placed)
+    _reads(placed)
+    placed.takes_off("account", "4")
+    exited(sync())
+    _held(placed, "1923", "1423")
+
+
+@pytest.mark.parametrize("skipped, ends", (("rekordbox", "2143"), ("account", "4213")))
+def test_a_row_never_replaced_is_judged_by_the_last_whole_sync_as_it_was(placed, skipped, ends):
+    """Not by the order the skipped sync kept, against which 4 alone moved on Tidal."""
+    _on_tidal(placed, "2134")
+    _skipping(skipped)
+    _on_tidal(placed, "4213")
+    exited(sync())
+    _held(placed, ends, "4213")
+
+
 # As it was: which row or track it is cannot be told
+
+
+def test_two_rows_put_in_for_one_are_as_they_were(placed):
+    """Either may be the one its place is owed to."""
+    _replaced(placed)
+    _same_isrc(placed.world, isrc("4"), "7")
+    placed.world.account.catalog["7"] = "t4"
+    placed.puts(*"19237", add=("7",))
+    _reads(placed)
+    exited(sync())
+    _held(placed, "12379", "1234")
 
 
 @pytest.mark.parametrize("stays, ends", ((False, "1923"), (True, "1239")))
