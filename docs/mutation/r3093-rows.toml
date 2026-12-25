@@ -1,0 +1,158 @@
+name = "r3093"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_no_hold"
+description = "plan_pair: a list that may be from before the add takes the row out"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+        and pair_held.from_before_its_add('''
+new = '''
+        and False and pair_held.from_before_its_add('''
+
+[[rows]]
+id = "R2_held_wherever_kept"
+description = "plan_pair: a pair waits for a track listed, withdrawn or swapped too"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+        alias(one.track) in there
+'''
+new = '''
+        True
+'''
+
+[[rows]]
+id = "R3_withdrawn_held"
+description = "plan_pair: a pair waits for a track Tidal withdrew"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+        alias(one.track) in there
+'''
+new = '''
+        one.track in off_there
+'''
+
+[[rows]]
+id = "R4_no_dates"
+description = "plan_pair: a track dated since the add is not read"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+from_before_its_add(one, tuple(listed_order or account_now), dates)'''
+new = '''
+from_before_its_add(one, tuple(listed_order or account_now), {})'''
+
+[[rows]]
+id = "R5_never_over"
+description = "from_before_its_add: the wait has no end"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+    if not lately(one.at):
+        return False
+'''
+new = ''''''
+
+[[rows]]
+id = "R6_same_moment"
+description = "from_before_its_add: a date at the very moment of the add reads as later"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+moment is not None and moment > one.at for'''
+new = '''
+moment is not None and moment >= one.at for'''
+
+[[rows]]
+id = "R7_undated_since"
+description = "from_before_its_add: a track with no date reads as put there since"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+moment is not None and moment > one.at for'''
+new = '''
+moment is None or moment > one.at for'''
+
+[[rows]]
+id = "R8_every_track"
+description = "from_before_its_add: every track listed must be dated since"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+    return not any(moment is not None'''
+new = '''
+    return not all(moment is not None'''
+
+[[rows]]
+id = "R9_five_hours"
+description = "LATELY: five hours for six"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+LATELY = timedelta(hours=6)'''
+new = '''
+LATELY = timedelta(hours=5)'''
+
+[[rows]]
+id = "R10_said_as_taken_off"
+description = "_own_add_unsure: the message says the track was taken off"
+file = "src/cratekit/sync/pair_model.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+which is either an old read or that "
+'''
+new = '''
+which is that "
+'''
+
+[[rows]]
+id = "R11_no_hours_in_the_step"
+description = "_own_add_unsure: the step does not say when a removal syncs"
+file = "src/cratekit/sync/pair_model.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+f"once six hours have passed since that sync",
+        ),
+        origin=_ORIGIN,
+        detail={"account_id": target.account_id, "problem": "own-add-unsure"}'''
+new = '''
+f"once some time has passed since that sync",
+        ),
+        origin=_ORIGIN,
+        detail={"account_id": target.account_id, "problem": "own-add-unsure"}'''
+
+[[rows]]
+id = "R12_one_or_none"
+description = "known_gone, a fixed sample: a list of one track or none is known"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+    if held.left is None or len(ids) < 2:'''
+new = '''
+    if held.left is None:'''
+
+[[rows]]
+id = "R13_first_place_unread"
+description = "known_gone, a fixed sample: the order the last write left is not asked"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+    return not set(ahead).isdisjoint(ids[1:])'''
+new = '''
+    return True'''

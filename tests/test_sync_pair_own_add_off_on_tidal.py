@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from cratekit.core.exit_codes import ExitCode
 from cratekit.modules.outbound import pairs
 from cratekit.sync import held_plan, pair_held, pair_plan, pair_stopped
 from tests._sync_builders import exited, failed
@@ -269,7 +270,8 @@ def test_one_tidal_no_longer_offers_is_kept(pair):
     _off_tidal(pair, "6")
     pair.world.account.withdrawn.add("t6")
     pair.right()
-    exited(sync())
+    # NOT LEFT OUT EITHER, the row being kept whichever it is (R-3093).
+    assert pair_cli.LEFT_OUT not in {one["code"] for one in exited(sync())["warnings"]}
     assert pair.held == ["1", "2", "6"] and pair.provider.members == ["t1", "t2"]
     exited(sync())
     assert pair.held == ["1", "2", "6"] and pair.provider.members == ["t1", "t2"]
@@ -355,6 +357,17 @@ def test_one_moved_first_beside_a_removal_is_kept_over_the_list_from_before_its_
     exited(sync())
     assert sorted(pair.held) == ["2", "6"] and sorted(pair.provider.members) == ["t2", "t6"]
     assert not pair.pair().asked
+
+
+def test_a_named_pair_that_waits_refuses_and_says_when_a_removal_syncs(pair):
+    _skipping(pair, "6")
+    _off_tidal(pair, "6")
+    pair.right()
+    cause = exited(sync([*VERB, pair.account_id]), ExitCode.UPSTREAM_UNAVAILABLE)["cause"]
+    assert cause["reason"] == "sync-pair-account-lagging"
+    assert cause["detail"] == {"account_id": pair.account_id, "problem": "own-add-unsure"}
+    (step,) = cause["remediation"]["steps"]
+    assert f"run crate sync pair {pair.account_id}" in step and "six hours" in step
 
 
 def test_the_same_without_the_move_is_left_out_as_an_old_list(pair):
