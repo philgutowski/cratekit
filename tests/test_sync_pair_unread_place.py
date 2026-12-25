@@ -1355,7 +1355,7 @@ def test_a_stop_after_the_reorder_that_owes_tidal_nothing_loses_no_place(four, s
 
 
 @pytest.mark.parametrize("skipped", ("rekordbox", "account"))
-def test_a_side_skipped_by_the_sync_that_reads_the_reorder_loses_no_place(four, skipped):
+def test_a_side_skipped_by_the_sync_that_reads_the_cards_reorder_loses_no_place(four, skipped):
     _stopped(four)
     _on_tidal(four, "13425")
     _skipping(skipped)
@@ -1374,6 +1374,29 @@ def test_a_side_skipped_then_changes_nothing_of_a_place_rekordbox_gave_it(four, 
     _skipping(skipped)
     four.right()
     _ends(four, ends, since, ends)
+
+
+@pytest.mark.parametrize("skipped", (None, "rekordbox", "account"))
+@pytest.mark.parametrize(
+    "unread, first, rows, tidal, since",
+    (
+        ("14", "2314", "23451", "4312", "14235"),
+        ("23", "1324", "51324", "3412", "23145"),
+        ("34", "1423", "14235", "3214", "31254"),
+    ),
+)
+def test_two_that_traded_places_on_tidal_are_placed_together(four, unread, first, rows, tidal, since, skipped):
+    """One is owed rekordbox's place and one is not: half of the trade is an order nobody made."""
+    _reads(four, *unread)
+    four.puts(*first)
+    exited(sync())
+    assert "".join(four.held) == first
+    _stopped(four, unread=unread, rows=rows, tidal=tidal)
+    _on_tidal(four, since)
+    if skipped:
+        _skipping(skipped)
+        four.right()
+    _ends(four, since, since, since)
 
 
 @pytest.mark.parametrize(

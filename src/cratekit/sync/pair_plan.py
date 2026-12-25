@@ -705,7 +705,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             rekordbox_owed = tuple(
                 row for row in rows if (key := as_key(row)) in owed or key not in judged_keys
             )
-        if short is not None or stopped_write is not None and order_left is None:
+        if short is not None:
             followed = {}
     elif judging and stopped is not None and ordered is not None and short is None and unread_rows:
         places, followed = _finish_followed(
@@ -719,14 +719,18 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         )
     if judging and stopped is None and stopped_write is not None and order_left is None and short is None:
         # R-3082. THE ACCOUNT WAS REORDERED SINCE THE STOP, so nothing is finished, and where it
-        # lists a track now is the order that leads.
-        followed = _since_followed(
+        # lists a track now is the order that leads. WHERE A ROW IS PLACED, so is each the rule
+        # above reads as moved beside it: one placed alone of two that traded places is half of
+        # that trade, an order nobody made.
+        placed = _since_followed(
             stopped_write,
             kept_after.order if kept_after is not None else (),
             listed_order,
             unread=unread_rows,
             alias=alias,
         )
+        beside = {key: one for key, one in followed.items() if key in unread_rows}
+        followed = {**beside, **placed} if placed else {}
     merged = pair_merge.merge(
         base,
         pair_merge.Side(
