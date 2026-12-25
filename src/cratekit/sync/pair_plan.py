@@ -582,7 +582,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             # R-3076. NOR IS AN ORDER ITS PATH LEAVES THE WRITE'S where one of its own adds stands
             # before a track it read there, whose move is a person's. As before for one that does
             # not read or passed none that does, one the write no longer places or that is to come
-            # off, and where a sync since says where it stood.
+            # off, and one the account is known to have held there before.
             adds_moved = tuple(
                 one
                 for one in pair_stopped.adds_moved(
@@ -593,7 +593,6 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                 )
                 if one not in theirs
                 and alias(one) not in taken_off
-                and (order_left is None or one not in order_left.account)
                 and not _stood_so(held, one, reading)
             )
         moved_nothing = stop_passed or bool(adds_moved) or (off_path and stopped_write.sent_nothing)
@@ -683,7 +682,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
 
         since = order_left or _order_stopped(held, stopped_write, stands=stands, moved=adds_moved)
         if order_left is not None and adds_moved:
-            # R-3076. It was not listed at that sync, so it stands there as its add left it.
+            # R-3076. One not listed at that sync stands there as its add left it.
             since = replace(order_left, account=(*order_left.account, *adds_moved))
         judged = as_left(since) if since is not None else None
     # R-3043. Where the account's order leads, a row of a track it lists and cannot read

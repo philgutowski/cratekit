@@ -17,6 +17,7 @@ from tests.test_rebuild import _release_process_locks as _release_process_locks 
 from tests.test_rebuild import cfg as cfg  # noqa: PLC0414
 from tests.test_rebuild import gates_pass as gates_pass  # noqa: PLC0414
 from tests.test_rebuild import library as library  # noqa: PLC0414
+from tests.test_sync_pair import sync as gated
 from tests.test_sync_pair_discover import VERB, sync
 from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
 from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
@@ -244,3 +245,30 @@ def test_a_continue_of_that_stop_is_refused_as_moved_and_a_fresh_sync_takes_the_
     assert three.provider.members == ["t1", "t4", "t2", "t3"]
     exited(sync())
     _settled_as(three, *"1423")
+
+
+@pytest.mark.parametrize("dated", ("one-moment", "undated"))
+@WRITES
+def test_an_add_left_out_of_an_answer_that_named_a_later_one_is_no_move(three, rekordbox, dated):
+    """4 stands before 5, which that write knew it had put there itself, after 4."""
+    three.puts("3", "4", "2", "5", "1", add=("4", "5"))
+    three.provider.unsaid, three.provider.stale = {"t4"}, True
+    exited(gated(rekordbox=rekordbox))
+    assert three.provider.members == ["t1", "t2", "t3", "t4", "t5"] and three.provider.moves == []
+    three.provider.unsaid, three.provider.stale = set(), False
+    three.right()
+    if dated == "one-moment":
+        _dates(three, *"123")
+        three.world.dates.update(dict.fromkeys(("t4", "t5"), datetime.now(UTC)))
+    _settles(three, "34251")
+
+
+def test_a_track_moved_there_whose_row_is_gone_stays_where_it_is_and_moves_no_order_of_the_rest(three):
+    """Undated, 4 may be a person's own by now, so it is kept."""
+    _stops_adding(three)
+    _on_tidal(three, "1423")
+    three.takes_off("rekordbox", "4")
+    exited(sync())
+    exited(sync())
+    assert [one for one in three.held if one != "4"] == ["3", "2", "1"]
+    assert three.provider.members == [f"t{one}" for one in three.held]

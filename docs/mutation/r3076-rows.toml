@@ -120,16 +120,6 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_stopped_add_moved.py"]
 old = '''                and alias(one) not in taken_off
-                and (order_left'''
-new = '''                and (order_left'''
-
-[[rows]]
-id = "P6_listed_by_a_later_sync"
-description = "plan_pair: one a sync since listed is asked"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = ["tests/test_sync_pair_stopped_add_moved.py"]
-old = '''                and (order_left is None or one not in order_left.account)
 '''
 new = ''''''
 
