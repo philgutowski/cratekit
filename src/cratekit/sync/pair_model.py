@@ -616,6 +616,9 @@ class PairPlan:
     #: R-3038. Whether a sync since, one side of it skipped, took an order other than that
     #: write's, so each side is read against what that sync left.
     stop_passed: bool = False
+    #: R-3041. Whether that is because a sync since finished that write's moves and read
+    #: them back, so its order is over though it stands until the snapshot passes it.
+    stop_finished: bool = False
     #: R-1446. Whether only unread tracks moved since the stop, so the order
     #: was finished with each moved one kept where the person put it.
     stop_unread_moved: bool = False
@@ -671,6 +674,11 @@ class PairPlan:
     def newly_withdrawn(self) -> tuple[Named, ...]:
         """The withdrawn rows this sync found, not those an earlier sync kept (U1112)."""
         return tuple(named for named in self.withdrawn if named.reason != KEPT_BEFORE)
+
+    @property
+    def over_sent_moves(self) -> bool:
+        """Whether a stopped write's order still stands behind this plan, whose moves an old list may be from before (R-3041)."""
+        return self.finishing_order or self.stop_finished
 
     @property
     def account_writes(self) -> bool:
@@ -970,9 +978,13 @@ STEP_ASKED = "asked"
 STEP_ASKED_ROWS = "asked_rows"
 
 #: R-3037. The date the account gave each track in the listing a write that began an order was
-#: planned from, ``""`` where it gave none. One not here was not listed, or a write has asked for
-#: it since, so its date may be an add's of ours.
+#: planned from, ``""`` where it gave none, and each track it added itself, as the first right
+#: list read since dated it (R-3045). One not here was in neither, or a write has asked for it
+#: since, so its date may be an add's of ours.
 STEP_DATES = "dates"
+
+#: R-3045. Beside those, the dates of the tracks a write has asked for since, a list of no plan's.
+FORGOTTEN = "forgotten"
 
 STEP_ORDERING = "ordering"
 

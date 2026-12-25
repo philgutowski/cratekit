@@ -93,7 +93,10 @@ person. Membership and order need their own bases (`pair_merge.Base.order`).
 A track put back since such a write is told from one never touched only by the
 provider's date, and that date is held to the one the write read, never to this machine's
 clock (R-3037): a person's add seconds before the write reads as later than it where the
-provider's clock is ahead. The write keeps each date it read, and its own adds have none.
+provider's clock is ahead. The write keeps each date it read. Its own adds were not in that list,
+so theirs is taken from the list it reads back after them (R-3045), where it makes one. That list
+may be older than the add, so a date no later than any still known there before it is not kept, one
+forgotten since included; a date no record ever held cannot be told that way.
 A later date is a person's only where no write of ours made it: a sync that then adds such a
 track itself, and records no snapshot, forgets the date kept for it before it asks. The first
 build did not, and a track a person had taken off came back.
@@ -127,6 +130,19 @@ So such a sync keeps the order it left on each side, and the side that led it, b
 Two traps. The leader is part of it: the sides stand apart after a skip, and with neither changed
 since, nothing else says which order is still owed. And every later write on that pair says it again
 as soon as rekordbox is written, or an order that write put there reads as a person's at the next.
+
+Where that sync finished an earlier stop's moves, the kept order is not enough (R-3041): the provider
+serves older orders for hours, and against it each reads as a person's. So each way the account is
+known to have gone since the snapshot is kept on the pair itself (`Pair.order_ways`), an order on one
+is nobody's edit, and what a plan finishes from it is the order that sync left, never the stop's own.
+Kept inside the order left, that history was wiped by whichever write came next for another reason:
+a second stop, or a sync skipped before the first. What is known of the past belongs beside the
+record of the last write, never in it.
+
+An old list says as little of one track as of the order (R-3042 beside it): judged by where that list
+has a track not read, one the finished moves had carried is said to be moved by a person, and leads
+over an order made since. So once those moves are finished, such a track is judged by the order they
+left, never by a list from before it.
 
 ## A place not read is not a place unmoved (R-3042, 2026-12-24)
 
