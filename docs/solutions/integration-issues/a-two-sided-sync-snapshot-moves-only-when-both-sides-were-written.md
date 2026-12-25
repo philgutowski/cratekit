@@ -144,6 +144,30 @@ has a track not read, one the finished moves had carried is said to be moved by 
 over an order made since. So once those moves are finished, such a track is judged by the order they
 left, never by a list from before it.
 
+## A stop leaves an order as a skipped side does (R-3044, 2026-12-24)
+
+A sync that stops moves no snapshot either, so what it wrote in rekordbox, or found on the account
+and took, reads as a person's at the next. Its own order record helps only where an order was owed,
+so the order is kept as soon as rekordbox is written, before the queue and the first account call.
+
+Three traps. Where the stop wrote rekordbox, the account's side of its order is the order OWED, not
+the one it began from: a person who puts the account in that order by hand has changed nothing, and an
+order made in rekordbox since still leads. Where it skipped rekordbox it is the one it began from, as
+nothing was brought to agree. And a record now stands beside every stopped pair, so the check for a pair
+with nothing to write must set aside one that says no more than the snapshot, or it asks a gate over
+nothing; one that still holds a track the snapshot lacks says more, or that track put back reads as moved.
+
+And an order kept over R-3037's put back track is a fourth: the provider puts an added track last, so
+one taken off and added back reads as a reorder that ends the stopped order. Beside a stopped write a
+track the provider dates later than the kept order is left out of what is compared, but only where it
+still stands after every older one: the first build left it out wherever it stood, and undid a person's move of it.
+
+The merge with R-3042 showed a fifth, older than it. Where the ONLY thing moved on the account is a track
+added back or one not read, the rest still stands where the stop began, not in the order owed, so judged
+by that owed order the whole of it reads as a person's and undoes one made in rekordbox. The rest is held
+against where the stop began first, and that stop's own leader then still leads. Two rules for setting a
+track aside, each right alone, owe a test of the plan with nothing but such a track moved.
+
 ## A place not read is not a place unmoved (R-3042, 2026-12-24)
 
 A track the listing gave no title for still has a place there, and that place may be a person's move the

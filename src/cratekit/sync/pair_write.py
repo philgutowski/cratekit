@@ -199,7 +199,7 @@ def _unseen(
     known: dict[tuple[str, ...], dict[str, bool]] = {unseen.account: {} for unseen in kept}
     moved_before = {track for unseen in kept for track in unseen.moved}
     # Only after a sync that skipped a side: a stop with none before it is judged as it always was.
-    ways = one.stop_ways if held.order_left is not None else ()
+    ways = one.stop_ways if held.side_skipped else ()
     as_left = any(not pair_merge.order_changed(listed, way) for way in ways)
     for track in last_known(was):
         if track not in absent and track not in unread:
@@ -241,8 +241,11 @@ def order_left(
     *,
     rekordbox_after: Sequence[playlist_pair.Row] | None = None,
     account_after: Sequence[str] | None = None,
+    skipped: bool = False,
 ) -> Any:
     """The ``pairs.OrderLeft`` a write of ``one`` leaves, a side passed None standing as the plan read it (R-3038).
+
+    ``skipped`` is whether it finished with a side skipped, which no stop does (R-3044).
 
     A TRACK THE PLAN COULD NOT READ MAY HAVE BEEN MOVED, and kept only where it stands that
     move would never lead, so it is said beside the order (R-3042). Not one whose row this
@@ -281,6 +284,7 @@ def order_left(
         finishing=one.finishing if one.over_sent_moves else "",
         finished=finished,
         unseen=_unseen(one, held, was, taken, listed),
+        stops_alone=not skipped and (held.order_left is None or held.order_left.stops_alone),
     )
 
 
@@ -327,22 +331,38 @@ def _keep_order(
     *,
     rekordbox_after: Sequence[playlist_pair.Row] | None,
     account_after: Sequence[str] | None = None,
+    keep: bool = True,
     skipped: bool = False,
 ) -> None:
     """Keep the order this write leaves on each side, for the next plan to tell a person's by (R-3038).
 
-    ONLY FOR A SYNC THAT SKIPPED A SIDE, or where one did since the snapshot: what it
-    kept would otherwise be from before this write, and an order this one put in
-    rekordbox would read as a person's.
+    BEFORE THE ACCOUNT IS ASKED ANYTHING, for a write that may stop there (R-3044), and
+    after one that moved no snapshot. ``keep`` false lets go of what this write itself
+    kept: it neither stopped nor skipped a side, and no sync since the snapshot had.
+    ``skipped`` is :func:`order_left`'s.
     """
     from cratekit.modules.outbound import pairs
 
     store = pairs.PairStore(cfg)
     held = store.get(one.target.account_id)
-    if held is None or not (skipped or held.order_left is not None):
+    if held is None or not (keep or held.order_left is not None):
         return
-    left = order_left(one, held, rekordbox_after=rekordbox_after, account_after=account_after)
+    if not keep:
+        store.leave_order(one.target.account_id, None, held.order_ways)
+        return
+    left = order_left(
+        one, held, rekordbox_after=rekordbox_after, account_after=account_after, skipped=skipped
+    )
     store.leave_order(one.target.account_id, left, _order_ways(one, held, left, account_after))
+
+
+
+def _order_kept(cfg: config.Config, one: PairPlan) -> bool:
+    """Whether a sync since the pair's snapshot already kept the order it left (R-3038)."""
+    from cratekit.modules.outbound import pairs
+
+    held = pairs.PairStore(cfg).get(one.target.account_id)
+    return held is not None and held.order_left is not None
 
 
 
@@ -750,6 +770,12 @@ def apply_pair(
         pairs.PairStore(cfg).mark(one.target.account_id, one.target.rekordbox_id, name=one.name)
         done.marked = not one.target.marked
 
+    # R-3044. A PAIR WHOSE ACCOUNT ORDER IS WRITTEN keeps it whether or not one did before.
+    kept_before = _order_kept(cfg, one)
+    keeping = kept_before or one.order_judged
+    # NOR AGAIN IN A CONTINUE of a run that recorded its order: said later than that
+    # record, it would read as a sync since that took another, and end the order owed.
+    ordered_before = bool(steps.get(STEP_ORDERING) or steps.carried(STEP_ORDERING))
     if rekordbox:
         landed = steps.get(STEP_REKORDBOX)
         if isinstance(landed, dict):
@@ -776,12 +802,16 @@ def apply_pair(
             finally:
                 rb_writer.close_db(db)
             steps.mark(STEP_REKORDBOX, _landed(one.target.rekordbox_id, rekordbox_after))
+        # BEFORE THE QUEUE TOO, which can fail with rekordbox written.
+        if not ordered_before:
+            _keep_order(cfg, one, rekordbox_after=rekordbox_after, keep=keeping)
         done.queued = _queue_once(cfg, one, store, steps)
 
     if account:
         from cratekit.modules.outbound import account as outbound_account
 
-        _keep_order(cfg, one, rekordbox_after=rekordbox_after)
+        if not rekordbox and not ordered_before:
+            _keep_order(cfg, one, rekordbox_after=rekordbox_after, keep=keeping)
         # BEFORE THE FIRST ACCOUNT CALL (U210), so a continue reads the playlist
         # as part written, and WHEN (U225), so a later plan knows the latest write.
         steps.mark(STEP_ACCOUNT, timestamp())
@@ -829,12 +859,14 @@ def apply_pair(
         there = account_after if account_after is not None else one.account_listed
         pairs.PairStore(cfg).leave(one.target.account_id, there, at=timestamp())
     if not done.snapshot:
+        skipped = rekordbox_after is None or account_after is None
         _keep_order(
             cfg,
             one,
             rekordbox_after=rekordbox_after,
             account_after=account_after,
-            skipped=not (rekordbox_after is not None and account_after is not None),
+            keep=kept_before or skipped,
+            skipped=skipped,
         )
     if one.own_adds_awaited:
         # R-3035. ITS RUN IS NOT DONE EITHER: a continue's own record is what says what it asked for.
@@ -866,6 +898,9 @@ def _leave_pending(
     # AND WHAT IT LEFT THERE, beside the snapshot that did not move, so the next
     # plan knows a list from before this write for one (R-2942).
     pairs.PairStore(cfg).leave(one.target.account_id, done.left, at=timestamp())
+    if one.order_judged and not one.account_order:
+        # R-3044. NO ORDER IS OWED, so no record of one says where what it added stands.
+        _keep_order(cfg, one, rekordbox_after=rekordbox_after, account_after=done.left)
 
 
 def rekordbox_half(cfg: config.Config, db: Any, pairs: Sequence[PairPlan]) -> dict[str, Any]:

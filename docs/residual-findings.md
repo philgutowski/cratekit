@@ -3169,6 +3169,8 @@ the pair said synced.
 
 **Closes when:** a stop alone keeps the order it left on each side as a sync that skipped a side does, and each is judged against it, driven through `sync pair`. An issue: the pair is said to be synced and the order a person made is undone.
 
+**Closed 2026-12-24, #1856.** A stop alone keeps the order it left on each side (`pair_write.apply_pair`, `Pair.order_left`) and each side is judged against it (`pair_plan._order_stopped`, `docs/restart/r3044.md`). `tests/test_sync_pair_order_since.py` drives it. Where it owed Tidal an order, a move of the track it was adding alone is filed apart.
+
 ---
 
 ## R-3045. A track a stopped sync pair write itself added to Tidal, taken off both sides since and put back there, is taken off Tidal again
@@ -3647,7 +3649,7 @@ the track. Before R-3057 the next sync added it at once, since the removal had n
 
 **Found:** at the review of R-3049, #1865, 2026-12-24.
 
-**The mechanism.** A skipped sync after a stop compares a track it cannot read with the order from before the stop, and the stop's own moves of the other tracks past it read as a person's move of it. R-3049 judges such a track where the stopped write found it, but only where an earlier sync had skipped a side, since a lone stop was to behave as before (`pair_write._unseen`, `held.order_left is not None`). Where the stopped run was continued, the continue keeps an order later than the stop, so the orders its moves can have left are not asked there either.
+**The mechanism.** A skipped sync after a stop compares a track it cannot read with the order from before the stop, and the stop's own moves of the other tracks past it read as a person's move of it. R-3049 judges such a track where the stopped write found it, but only where an earlier sync had skipped a side, since a lone stop was to behave as before (`pair_write._unseen`, `held.side_skipped`). Where the stopped run was continued, the continue keeps an order later than the stop, so the orders its moves can have left are not asked there either.
 
 **Measured cost.** Driven on fakes through `sync pair`, the same on `main`: a pair synced as 1, 2, 3, 4; 2 served with no title and never moved; rekordbox put to 3, 4, 2, 1, that sync stopped at its second move; rekordbox put to 1, 3, 2, 4 and Tidal skipped; rekordbox put to 4, 3, 2, 1 and 2 read again: the next sync left both sides 3, 4, 1, 2, and the last order made in rekordbox was undone. No track is lost.
 

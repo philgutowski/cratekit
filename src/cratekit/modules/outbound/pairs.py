@@ -14,8 +14,9 @@ Beside the pairs (U198): the root folders a sync made or adopted, with what an
 adopted one held (U216); the rows the account had no track for; and the
 playlists a made pair left behind, so nothing makes their partner again. A pair
 also holds the account's added dates (U202), a twin's hold (U221) and the
-readings an order waits on (U231, U234), and the order a sync with a side skipped
-left on each (R-3038), with the orders it stood in before (R-3041). Still version 2: a copy that drops a
+readings an order waits on (U231, U234), and the order a sync with a side skipped,
+or one that stopped, left on each (R-3038, R-3044), with the orders it stood in
+before (R-3041). Still version 2: a copy that drops a
 field it does not know costs a pair read by time, never a playlist made twice.
 
 Layer: modules.
@@ -145,6 +146,10 @@ class OrderLeft:
 
     ``finished`` (R-3041) is whether that write, or one before it, finished that run's order
     and read the account back in it. False in a store from before it was kept.
+
+    ``stops_alone`` (R-3044) is whether only syncs that stopped kept an order since the
+    snapshot, this one among them. False once one that finished skipped a side, and in a
+    store from before it was kept, when no other kept one.
     """
 
     account: tuple[str, ...]
@@ -154,6 +159,7 @@ class OrderLeft:
     finishing: str = ""
     unseen: tuple[Unseen, ...] = ()
     finished: bool = False
+    stops_alone: bool = False
 
     def to_json(self) -> dict[str, Any]:
         return {
@@ -162,6 +168,7 @@ class OrderLeft:
             **({"finishing": self.finishing} if self.finishing else {}),
             **({"unseen": [one.to_json() for one in self.unseen]} if self.unseen else {}),
             **({"finished": True} if self.finished else {}),
+            **({"stops_alone": True} if self.stops_alone else {}),
         }
 
 
@@ -217,8 +224,8 @@ class Pair:
     #: Cleared once the snapshot moves.
     left: tuple[str, ...] | None = None
     left_at: str = ""
-    #: R-3038. The order a sync with a side skipped left on each, which a later change
-    #: of order is one from. Cleared once the snapshot moves.
+    #: R-3038. The order a sync with a side skipped, or one that stopped (R-3044), left on
+    #: each, which a later change of order is one from. Cleared once the snapshot moves.
     order_left: OrderLeft | None = None
     #: R-3041. Each way the account's order is known to have gone since the snapshot, from
     #: one order to another, the latest last, :data:`WAYS_KEPT` at most: the provider may
@@ -234,6 +241,11 @@ class Pair:
     #: write kept it (``sync/pair_stopped.asked_row``). R-3057. And those a write since this
     #: snapshot put there itself. Replaced by each snapshot.
     asked: Mapping[str, Mapping[str, str]] = field(default_factory=lambda: MappingProxyType({}))
+
+    @property
+    def side_skipped(self) -> bool:
+        """Whether a sync that finished with a side skipped kept an order since the snapshot, a stop since or not (R-3044)."""
+        return self.order_left is not None and not self.order_left.stops_alone
 
     @property
     def readings(self) -> tuple[tuple[str, ...], ...]:
@@ -507,6 +519,7 @@ class PairStore:
             and _moment(ordered.get("at"))
             and isinstance(ordered.get("finishing", ""), str)
             and isinstance(ordered.get("finished", False), bool)
+            and isinstance(ordered.get("stops_alone", False), bool)
             and isinstance(ordered.get("unseen", []), list)
             and all(
                 isinstance(one, Mapping)
@@ -555,6 +568,7 @@ class PairStore:
                     for one in ordered.get("unseen", [])
                 ),
                 ordered.get("finished", False),
+                ordered.get("stops_alone", False),
             ),
             order_ways=tuple((tuple(start), tuple(end)) for start, end in ways),
             read_past=tuple(tuple(one) for one in past),

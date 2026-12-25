@@ -610,11 +610,11 @@ def left_on_both(
     One that a single side held is a change still owed to the other, which its record
     would read as never made, so that track stays as the write before left it.
     """
-    account, rekordbox = _account_left(writes[0]), writes[0].rekordbox
+    account, rekordbox = account_left(writes[0]), writes[0].rekordbox
     agreed: dict[str, datetime] = {}
     dates = dict(writes[0].dates)
     for write in writes[1:]:
-        now = _account_left(write)
+        now = account_left(write)
         there = {track(one) for one in now}
         here = {row(content_id) for content_id, _row in write.rekordbox}
         both, owed = there & here, there ^ here
@@ -631,7 +631,7 @@ def left_on_both(
     return LeftOnBoth(account, rekordbox, agreed, dates)
 
 
-def _account_left(write: StoppedWrite) -> tuple[str, ...]:
+def account_left(write: StoppedWrite) -> tuple[str, ...]:
     """The account as ``write`` left it, in the order it asked: a track that never landed is not there."""
     there = set(write.start)
     return tuple(one for one in pair_merge.placed(write.target, write.start) if one in there)
@@ -878,7 +878,7 @@ def reordered(kept: Sequence[str], now: Sequence[str]) -> bool:
 
 
 __all__ = [
-    "Asked", "LeftOnBoth", "Owed", "StoppedWrite", "account_of", "asked_lately", "asked_row", "asked_rows",
+    "Asked", "LeftOnBoth", "Owed", "StoppedWrite", "account_left", "account_of", "asked_lately", "asked_row", "asked_rows",
     "doubted_since", "finished", "front_moves", "known_off", "left_on_both", "left_out", "moving_step", "row_of",
     "shows", "ordering_step", "passed", "passed_by", "positions", "reached", "reordered", "stopped_writes", "with_dates"
 ]

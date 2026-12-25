@@ -60,7 +60,7 @@ side's change of order is measured against that instead of the base, so the
 write's own moves are never read as a person's reorder. With neither side
 changed since, the side that led it leads again and its order is finished.
 
-**AND THE SAME AFTER A SYNC THAT SKIPPED A SIDE (R-3038).** It moves no base, so
+**AND THE SAME AFTER A SYNC THAT SKIPPED A SIDE (R-3038) OR STOPPED (R-3044).** It moves no base, so
 against the base the order it wrote reads as a person's. The caller hands in the
 order it left on each side the same way, or a later stop's. WHICH TRACKS each
 side held is read against the base still. A track that sync could not read has no

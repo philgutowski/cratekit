@@ -3377,20 +3377,23 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
 - The order you made last leads, on whichever side, also after a sync you answered `skip` on one
   side of: each side is held against the order that sync left it in, not the one from before it.
   Where neither side was reordered since, the order still owed to the skipped side is written there,
-  and where both were, Tidal's leads. The same holds after a stopped sync that skipped rekordbox
-  where an earlier one, stopped too, had written it (R-3038), and after a sync stopped among the
-  moves it sent to Tidal once a later one that skipped a side finished them (R-3041). It does not
-  hold after such a stop that nothing finished, whose own rules are below.
-- A track Tidal did not name or list at the sync you answered `skip` on does not change which order
-  leads until Tidal names it again, and a track you moved it past. If you had moved it on Tidal by
-  then and have not put it back, Tidal's order leads then, over one made in rekordbox since too, as
-  where both sides were reordered. A track you only moved others past is not read as moved. Where
-  more than one move could explain where it stands, the fewest are assumed, so a move beside another
-  can be read as that other alone, a track not listed most of all, whose place was never seen
-  (R-3042). The same holds where a sync stopped after that one with its order still owed: that order
-  is finished, the track you moved kept behind the one it follows on Tidal, and rekordbox takes it.
-  Once that stopped sync had sent moves to Tidal, a track you move again there no longer leads, since
-  the order it finishes would not put it where you did (R-3049).
+  and where both were, Tidal's leads. The same holds after a sync that stopped, whether or not it
+  wrote rekordbox or had an order to send (R-3038, R-3044). Where that sync wrote rekordbox, Tidal
+  put by hand in the order it still owed Tidal is no reorder of yours. It does not hold after a sync
+  stopped among the moves it sent to Tidal, whose own rules are below, until a later one that skipped
+  a side finished them (R-3041), nor where it owed Tidal an order and all you moved there is a track
+  it was adding: that pair is held against the last sync that wrote both sides.
+- A track Tidal did not name or list at the sync you answered `skip` on, or at one that stopped,
+  does not change which order leads until Tidal names it again, and a track you moved it past. If
+  you had moved it on Tidal by then and have not put it back, Tidal's order leads then, over one
+  made in rekordbox since too, as where both sides were reordered. A track you only moved others
+  past is not read as moved. Where more than one move could explain where it stands, the fewest are
+  assumed, so a move beside another can be read as that other alone, a track not listed most of all,
+  whose place was never seen (R-3042). The same holds where a sync stopped after the one you
+  answered `skip` on with its order still owed: that order is finished, the track you moved kept
+  behind the one it follows on Tidal, and rekordbox takes it. Once that stopped sync had sent moves
+  to Tidal, a track you move again there no longer leads, since the order it finishes would not put
+  it where you did (R-3049).
 - An order is sent in one go, then read once, about 30 seconds later or
   after the other pairs are written. Not served yet, the pair is pending: the
   run ends ok and names it, every track is on Tidal and rekordbox is
@@ -3423,7 +3426,7 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   Tidal playlist in rekordbox's order. Where the stopped write is known to
   have sent none of its moves (a write by this version that stopped before
   its first move), any order but the one it began from is yours and leads
-  at once, even one its first moves would have left. Once a later sync, one side of it skipped, has
+  at once, even one its first moves would have left. Once a later sync, stopped too or one side of it skipped, has
   taken another order than the stopped one's, the stopped one's is over, and each side is held
   against what that later sync left. So is one whose moves were sent, once a later sync that skipped
   a side finished them and read Tidal in that order: another order there is then yours, once two
