@@ -3476,7 +3476,12 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   where Tidal's order led it (R-3053). A sync
   by a version before this one, or one made while a stopped sync of the pair is
   not yet passed by a whole one, does not say which led, so there rekordbox's
-  place is kept wherever the two sides differ. Moving one on Tidal while a plan
+  place is kept wherever the two sides differ. Where one such track follows
+  Tidal's order and another keeps rekordbox's place, the second goes in Tidal's
+  order where every other track stands on the side of it rekordbox has it on. Where
+  Tidal's order has no such place, two tracks it stood between having changed sides,
+  it stays behind the one before it in rekordbox, and the gate and the sync's
+  warning name it, since Tidal takes that place too once it reads (R-3080). Moving one on Tidal while a plan
   that places it waits at its gate stops the write as moved. An order written on
   Tidal keeps it behind the track it follows there, except that a sync finishing a stopped order puts it
   where that order was taking it, not where the stopped move left it. Moving
