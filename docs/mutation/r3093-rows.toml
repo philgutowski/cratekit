@@ -118,3 +118,14 @@ old = '''
     return not set(ahead).isdisjoint(ids[1:])'''
 new = '''
     return True'''
+
+[[rows]]
+id = "R11_a_later_date_ends_it"
+description = "plan_pair: a track the list shows dated after the add ends the wait, as round one's fix had it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+any(alias(one.track) in there and pair_held.lately(one.at) for one in pair_stopped.standing(asked_rows))'''
+new = '''
+any(alias(one.track) in there and pair_held.lately(one.at) and not any((placeholders.parse_hearted(dates.get(shown)) or one.at) > one.at for shown in listed_order) for one in pair_stopped.standing(asked_rows))'''
