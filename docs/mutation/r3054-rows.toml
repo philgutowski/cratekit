@@ -124,7 +124,7 @@ id = "M14_unplaced_reader"
 description = "_unread_reordered: a track that reads now and was not placed then is measured beside the rest"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
+tests = ["tests/test_sync_pair_unread_place.py"]
 old = '''key in counted or key in reads and key not in unplaced]'''
 new = '''key in counted or key in reads]'''
 

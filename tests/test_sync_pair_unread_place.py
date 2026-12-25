@@ -548,6 +548,18 @@ def test_a_release_the_service_brought_back_elsewhere_is_no_move_on_tidal(four):
     assert [one for one in four.held if one != "1"] == ["3", "2", "4"]
 
 
+def test_one_put_back_on_tidal_as_it_reads_counts_for_no_other(four):
+    """R-3054. 3 was moved unread and is back; 1, still not read, was never moved, so rekordbox's order leads."""
+    _reads(four, "1", "3")
+    _on_tidal(four, "1243")
+    _skipping("rekordbox")
+    four.puts("4", "2", "1", "3")
+    _on_tidal(four, "1234")
+    _reads(four, "1")
+    exited(sync())
+    assert [one for one in four.held if one != "1"] == ["4", "2", "3"]
+
+
 def test_a_second_release_moved_after_the_plan_holds_nothing(four):
     _of_two_releases(four, "t4", "t1", "t2", "t3", "t24")
     code, asked = drive(["sync", "pair"])
