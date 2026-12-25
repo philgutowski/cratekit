@@ -69,21 +69,21 @@ new = '''    both = list(now)
 
 [[rows]]
 id = "R7_as_tidal_stands"
-description = "_unseen_at_lone_stop: leads though rekordbox stands as Tidal does"
+description = "_unseen_at_lone_stop: leads though rekordbox stands as Tidal does now"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_since.py"]
-old = '''        pair_merge.order_changed(rows, both)
+old = '''        pair_merge.order_changed(rows, [key for key in both if key in then])
         and '''
 new = '''        '''
 
 [[rows]]
 id = "R8_as_the_stop_found"
-description = "_unseen_at_lone_stop: leads though rekordbox stands as Tidal did where the stop began"
+description = "_unseen_at_lone_stop: leads though rekordbox stands as Tidal did when the stop read it"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_since.py"]
-old = '''        and pair_merge.order_changed(rows, began)
+old = '''        and pair_merge.order_changed(rows, found)
 '''
 new = ''''''
 
@@ -136,3 +136,23 @@ old = '''        if not ordered_before:
 new = '''        if False:
             _keep_order(cfg, one, rekordbox_after=rekordbox_after, keep=keeping)
         done.queued'''
+
+[[rows]]
+id = "R13_own_adds_now"
+description = "_unseen_at_lone_stop: the stop's own adds count where Tidal stands now"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''[key for key in both if key in then]'''
+new = '''both'''
+
+[[rows]]
+id = "R14_own_adds_then"
+description = "_unseen_at_lone_stop: the order found is the one its moves began from, its own adds in it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''alias(one) for one in held.order_left.account)
+    then'''
+new = '''alias(one) for one in write.start)
+    then'''
