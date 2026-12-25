@@ -102,13 +102,17 @@ hunt what a green suite cannot see, as METHOD lists.
   step (U173), and a whole sync pass, from the account's new music to filed
   and analysed, follows the project's `crate-sync` skill (U174). A whole
   attended sitting, every open attended card driven with worker sessions,
-  follows the project's `attended-orchestrator` skill (U316).
+  follows the project's `attended-orchestrator` skill (U316). A placeholder
+  track Phillip asks for follows the project's `placeholder-track` skill, which
+  imports the silent file and adds it to the placeholder playlist, and to
+  another only when he names it.
 - **A backup is needed only when the library is more than five days out of
   date, or when Phillip asks for one**, decided by Phillip on 2026-10-10,
   relaxing the one day rule of 2026-09-29; `docs/METHOD-local.md` says how a
   sitting reads the ages. The menu bar app keeps them fresh (U1102): it backs
   up the database when rekordbox quits and the files once a day on its
-  schedule.
+  schedule. The `placeholder-track` skill runs none, whatever the ages, decided
+  by Phillip on 2026-12-24.
 - **A database write is rehearsed on a copy only when it can touch what the
   library already holds, or is large or new**, decided by Phillip on
   2026-12-09, replacing the 2026-09-29 rule that rehearsed every write (U1092):

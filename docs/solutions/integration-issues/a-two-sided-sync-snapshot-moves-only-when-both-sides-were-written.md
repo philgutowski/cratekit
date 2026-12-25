@@ -93,10 +93,31 @@ person. Membership and order need their own bases (`pair_merge.Base.order`).
 A track put back since such a write is told from one never touched only by the
 provider's date, and that date is held to the one the write read, never to this machine's
 clock (R-3037): a person's add seconds before the write reads as later than it where the
-provider's clock is ahead. The write keeps each date it read, and its own adds have none.
+provider's clock is ahead. The write keeps each date it read. Its own adds were not in that list,
+so theirs is taken from the list it reads back after them (R-3045), where it makes one. That list
+may be older than the add, so a date no later than any still known there before it is not kept, one
+forgotten since included; a date no record ever held cannot be told that way.
 A later date is a person's only where no write of ours made it: a sync that then adds such a
 track itself, and records no snapshot, forgets the date kept for it before it asks. The first
 build did not, and a track a person had taken off came back.
+
+The snapshot's own dates have the same trap with no stop at all (R-3046, 2026-12-24). A sync that skips
+one side moves no snapshot, so the date it holds of a track that sync then adds itself is older than the
+add's, and the add reads as a person's. So does one of a sync of both sides that raised. The date is
+moved just before the request, and only the date: what each side held stays, or the removal still owed
+on the other side is lost.
+
+The first build forgot the date, and the review showed what that costs: with none to hold a later one to, a
+track a person then put back on Tidal was taken off, which had been kept. Failing by keeping had become
+failing by deleting. The date is replaced instead by the latest moment the add can be dated, this
+machine's clock and ten minutes. That clock is no stand in for the date, and it does for a bound: an own
+add dated past it comes back, as before, and a person's inside it is still taken off, as is one the snapshot never had a date for.
+
+A track the snapshot never held has no date there to move (R-3057, 2026-12-24). It is on one side with no base, which is
+what a person's addition looks like, so what tells them apart must be kept by the write that added it: the row it was,
+and when the provider answered. The run's own steps cannot hold that, since a run that ends whole lets them go, a side
+skipped at its gate or not. It stands beside the snapshot and the next snapshot replaces it. The provider's date is held to
+that answer with no minutes over it: too tight brings a track back, too loose takes a person's away.
 
 ## The order has a later base of its own (R-3038, 2026-12-24)
 
@@ -109,6 +130,43 @@ So such a sync keeps the order it left on each side, and the side that led it, b
 Two traps. The leader is part of it: the sides stand apart after a skip, and with neither changed
 since, nothing else says which order is still owed. And every later write on that pair says it again
 as soon as rekordbox is written, or an order that write put there reads as a person's at the next.
+
+Where that sync finished an earlier stop's moves, the kept order is not enough (R-3041): the provider
+serves older orders for hours, and against it each reads as a person's. So each way the account is
+known to have gone since the snapshot is kept on the pair itself (`Pair.order_ways`), an order on one
+is nobody's edit, and what a plan finishes from it is the order that sync left, never the stop's own.
+Kept inside the order left, that history was wiped by whichever write came next for another reason:
+a second stop, or a sync skipped before the first. What is known of the past belongs beside the
+record of the last write, never in it.
+
+An old list says as little of one track as of the order (R-3042 beside it): judged by where that list
+has a track not read, one the finished moves had carried is said to be moved by a person, and leads
+over an order made since. So once those moves are finished, such a track is judged by the order they
+left, never by a list from before it.
+
+## A stop leaves an order as a skipped side does (R-3044, 2026-12-24)
+
+A sync that stops moves no snapshot either, so what it wrote in rekordbox, or found on the account
+and took, reads as a person's at the next. Its own order record helps only where an order was owed,
+so the order is kept as soon as rekordbox is written, before the queue and the first account call.
+
+Three traps. Where the stop wrote rekordbox, the account's side of its order is the order OWED, not
+the one it began from: a person who puts the account in that order by hand has changed nothing, and an
+order made in rekordbox since still leads. Where it skipped rekordbox it is the one it began from, as
+nothing was brought to agree. And a record now stands beside every stopped pair, so the check for a pair
+with nothing to write must set aside one that says no more than the snapshot, or it asks a gate over
+nothing; one that still holds a track the snapshot lacks says more, or that track put back reads as moved.
+
+And an order kept over R-3037's put back track is a fourth: the provider puts an added track last, so
+one taken off and added back reads as a reorder that ends the stopped order. Beside a stopped write a
+track the provider dates later than the kept order is left out of what is compared, but only where it
+still stands after every older one: the first build left it out wherever it stood, and undid a person's move of it.
+
+The merge with R-3042 showed a fifth, older than it. Where the ONLY thing moved on the account is a track
+added back or one not read, the rest still stands where the stop began, not in the order owed, so judged
+by that owed order the whole of it reads as a person's and undoes one made in rekordbox. The rest is held
+against where the stop began first, and that stop's own leader then still leads. Two rules for setting a
+track aside, each right alone, owe a test of the plan with nothing but such a track moved.
 
 ## A place not read is not a place unmoved (R-3042, 2026-12-24)
 
@@ -129,6 +187,21 @@ read. So a track newly not read is judged by where the moved ones were last know
 they were left. The other way about, a moved track that reads while none it passed does has changed nothing
 among the tracks that read, and leading for it then undid an order made in rekordbox for no gain.
 
+Where a later sync stopped with its order still owed (R-3049), who leads and what is left to finish are two
+questions, and the kept move answers the first alone. Folded into what ends the stopped order it leaves that order
+half done.
+
+A stopped write's own moves are nobody's, and both ends must know it. A second write that starts on the
+order they left, compared with the order from before them, read a track nobody touched as moved, and the first build then led for it. So the
+track is judged where that write found it, and stands moved now only in an order the moves it is known to
+have landed, and the one that may have, can leave (`StoppedWrite.ways`). Whether the account stands
+anywhere on the moves' path does not answer it: a person can put a track back where a move never sent
+would have left it. Nor is one off that path judged from where the write was taking it: a track put back
+then reads as moved away from there. It was moved only if it was from every one of them, the order known
+before the write and each its moves can have left. The record is also written again by every later stop,
+so one that says moved says it as of then: the plan asks whether the track stood moved where the write it
+finishes began.
+
 ## A track the merge cannot read still has a place (R-3043, 2026-12-24)
 
 A track the account lists with no title is left out of the merge and does not hold the snapshot
@@ -141,6 +214,19 @@ The trap is that the account leads by default when neither side changed. A perso
 rekordbox is never sent while it does not read, so the sides stand apart on it at the snapshot, and
 taking the account's place then undoes that move at the very next sync. A disagreement at the
 snapshot is a place still owed to the account, and only a move on the account since outranks it.
+
+A first sync has no snapshot, so nothing is owed and every such row goes where the account lists it
+(R-3051). There, and for a release the service swapped in, an ISRC is what names the row, and it
+names a recording, not a track. So it places a row only where one listed track and one row carry it.
+A new release of a track the service withdrew is held to where the record keeps a withdrawn one,
+last: listed last, it has not moved, and rekordbox's place stands.
+
+The trap is a row matched afresh that the snapshot knew as another. A track removed from the
+collection and imported again is a new row, so read by its row the snapshot shows nothing owed for
+it, and the first build undid the place a person had given it. The second read the gone row as the
+track its old link named, and was wrong twice: a row can hold the links of several releases, and a
+duplicate kept beside the deleted row is then the same track twice. Which row stands for which is
+not in the record, so where one the snapshot held is gone, a row matched since is left where it is.
 
 ## Where two sides stand says nothing of whose place it is (R-3053, 2026-12-24)
 
