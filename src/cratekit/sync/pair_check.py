@@ -830,12 +830,14 @@ def _landed_moved(db: Any, one: PairPlan, landed: Mapping[str, Any], moved: list
 def _unread_replaced(one: PairPlan, now: Sequence[str]) -> bool:
     """Whether a track whose row the plan puts where the account lists it stands elsewhere there now (R-3043).
 
-    Written anyway, the snapshot would hold the new place beside rekordbox's old one, and
-    the move be undone once the track reads.
+    Or one whose row it leaves because the track had not moved (R-3072). Written anyway, the
+    snapshot would hold the new place beside rekordbox's old one, and the move be undone
+    once the track reads.
     """
-    others = {named.remote_id for named in one.unread} - set(one.unread_placed)
+    judged = (*one.unread_placed, *one.unread_held)
+    others = {named.remote_id for named in one.unread} - set(judged)
     was = [track for track in one.account_listed if track not in others]
-    return bool(pair_merge.out_of_run(was, now, one.unread_placed))
+    return bool(pair_merge.out_of_run(was, now, judged))
 
 
 def _ordered_by_this_run(one: PairPlan, steps: PairSteps) -> bool:

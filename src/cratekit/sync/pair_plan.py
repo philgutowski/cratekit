@@ -649,6 +649,11 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             alias=alias,
             as_key=as_key,
         )
+    # R-3072. One the service withdrew, back where the record keeps it, has not moved.
+    returned: Mapping[str, str] = {}
+    if followed and not first_sync:
+        returned = _returned_unmoved(held, order_left, followed, listed=listed_order, alias=alias)
+        followed = {key: one for key, one in followed.items() if key not in returned}
     merged = pair_merge.merge(
         base,
         pair_merge.Side(
@@ -656,12 +661,13 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             frozenset(account_readded),
             added_at=account_added,
             listed=(
-                tuple(
-                    key
-                    for key in map(alias, listed_order)
-                    if key in readable_keys or key in followed
+                _with_returned_held(
+                    [key for key in map(alias, listed_order) if key in readable_keys or key in followed],
+                    rekordbox_keys,
+                    [alias(one) for one in listed_order],
+                    returned,
                 )
-                if followed
+                if followed or returned
                 else ()
             ),
         ),
@@ -870,6 +876,11 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         order_unkept=order_unkept,
         unread_placed=(
             tuple(followed[key] for key in merged.order if key in followed)
+            if merged.leader == pair_merge.ACCOUNT
+            else ()
+        ),
+        unread_held=(
+            tuple(returned[key] for key in merged.order if key in returned)
             if merged.leader == pair_merge.ACCOUNT
             else ()
         ),
@@ -1245,6 +1256,50 @@ def _unread_followed(
         owed = frozenset()
     followed = keys - owed
     return {key: here[key] for key in followed}
+
+
+def _returned_unmoved(
+    held: Any,
+    kept: Any,
+    followed: Mapping[str, str],
+    *,
+    listed: Sequence[str],
+    alias: Callable[[str], str],
+) -> dict[str, str]:
+    """Those of ``followed`` the service withdrew that nobody moved since it listed them again (R-3072).
+
+    The record keeps what was withdrawn last, where no list held it, so one listed there
+    again has not moved WHERE NOTHING ELSE THE RECORD HOLDS HAS EITHER: rekordbox's place
+    for its row stands, as it does once the track reads. A track added or taken off beside
+    it is no move. Nor may anything have moved since a sync that skipped a side (``kept``),
+    nor that one say the track was.
+    """
+    now = tuple(map(alias, listed))
+    stood = [held.account or (), *([kept.account] if kept is not None else [])]
+    if any(pair_merge.order_changed(pair_merge.distinct(now), pair_merge.distinct(map(alias, one))) for one in stood):
+        return {}
+    moved = {alias(one) for unseen in kept.unseen for one in unseen.moved} if kept is not None else set()
+    return {key: one for key, one in followed.items() if one in held.kept_off and key not in moved}
+
+
+def _with_returned_held(
+    leading: Sequence[str], rows: Sequence[str], listed: Sequence[str], returned: Collection[str]
+) -> tuple[str, ...]:
+    """``leading`` with each key of ``returned`` put behind the row before it in rekordbox (R-3072).
+
+    And behind a track rekordbox does not hold that stands there and is ``listed`` ahead of
+    it, so one put first on the account stays first, as it does once every track reads.
+    """
+    placed = list(pair_merge.distinct(leading))
+    for index, key in enumerate(rows):
+        if key not in returned:
+            continue
+        ahead = set(listed[: listed.index(key)]).difference(rows)
+        at = next((placed.index(one) + 1 for one in reversed(rows[:index]) if one in placed), 0)
+        while at < len(placed) and placed[at] in ahead:
+            at += 1
+        placed.insert(at, key)
+    return tuple(placed)
 
 
 def _certain(
