@@ -149,6 +149,19 @@ def test_the_new_row_moved_after_a_sync_stays_where_it_was_moved(placed):
     _reads_and_stands(placed, "9123")
 
 
+@pytest.mark.parametrize("side", SIDES)
+def test_the_new_row_moved_before_a_sync_that_skipped_a_side_stays_where_it_was_moved(placed, side):
+    """The order that sync kept is a later one than the last whole sync's, and the link names the first row."""
+    _replaced(placed, stays=True)
+    exited(sync())
+    placed.puts(*"9123")
+    _skipping(side)
+    for _ in range(2):
+        exited(sync())
+        _held(placed, "9123", "1234")
+    _reads_and_stands(placed, "9123")
+
+
 def test_a_row_replaced_twice_keeps_it(placed):
     _replaced(placed)
     _skipping("rekordbox")
@@ -217,15 +230,6 @@ def test_a_row_put_in_where_the_sides_agreed_owes_nothing(four):
     _reads(four)
     exited(sync())
     _held(four, "1239", "1234")
-
-
-def test_the_new_row_of_one_that_reads_is_moved_as_any_other(four):
-    """4 is left in the collection, so its link names it still: the move was undone at the next sync."""
-    _replaced(four, "1239", stays=True)
-    exited(sync())
-    four.puts(*"9123")
-    exited(sync())
-    _held(four, "9123", "4123")
 
 
 # As it was: which row or track it is cannot be told
@@ -335,16 +339,22 @@ def test_a_row_put_in_where_tidal_has_the_track_owes_nothing_after_a_skipped_sid
 
 
 def test_a_pair_whose_tidal_order_is_never_written_is_as_it_was(world):
-    """What it costs is filed (docs/restart/r3070.md): the move of 9 is undone. A fix of that changes this."""
-    rekordbox, _account_id = _paired_at_the_root(world)
+    """No place is owed to a Tidal order nothing writes."""
+    rekordbox, account_id = _paired_at_the_root(world)
+    world.unreadable = {"t3"}
+    _reordered(world, rekordbox, "3", "1", "2")
+    exited(sync())
+    assert world.held(rekordbox) == ["3", "1", "2"]
     _same_isrc(world, isrc("3"), "9")
     world.account.catalog["9"] = "t3"
     world.rekordbox_remove(rekordbox, "3")
+    world.sql("UPDATE djmdContent SET rb_local_deleted = 1 WHERE ID = '3'")
     world.rekordbox_add(rekordbox, "9")
-    exited(sync())
     _reordered(world, rekordbox, "9", "1", "2")
+    world.unreadable = set()
     exited(sync())
     assert world.held(rekordbox) == ["1", "2", "9"]
+    assert world.account.playlists[account_id] == ["t1", "t2", "t3"]
 
 
 @pytest.mark.parametrize("skipped", SIDES)
