@@ -106,6 +106,15 @@ def test_more_than_one_of_them_or_beside_them(four, gone, tidal, ends):
     _ends(four, ends, tidal)
 
 
+def test_the_record_says_several_of_them_in_rekordboxs_order(four):
+    """Never in the order a set gives them, which changes from run to run."""
+    _withdrawn(four, "1", "2", "3")
+    _back(four, "4123", "1", "2", "3")
+    exited(sync())
+    assert four.held == ["1", "2", "3", "4"]
+    assert _said(four) == ("t1", "t2", "t3")
+
+
 def test_two_back_last_the_other_way_about_go_where_tidal_lists_them(four):
     _withdrawn(four, "2", "3")
     _back(four, "1432", "2", "3")

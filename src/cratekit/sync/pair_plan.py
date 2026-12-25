@@ -1567,9 +1567,9 @@ def _still_returned(
     back = {key: unread[key] for key in map(alias, held.returned) if key in unread and key not in followed}
     back.update(returned)
     return tuple(
-        one
-        for key, one in back.items()
-        if key in rows
+        back[key]
+        for key in pair_merge.distinct(rows)
+        if key in back
         and key in orders[0]
         and not any(pair_merge.moved_among(was, rows, (key,), rows, in_doubt=True) for was in orders)
     )
