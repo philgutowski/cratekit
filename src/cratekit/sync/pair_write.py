@@ -175,6 +175,10 @@ def _unseen(
     or that changed sides only with another not read, is kept as it was last known. ``taken``
     are the ones whose rows this write put where the account lists them (R-3043), and
     ``listed`` the order the account is read as standing in.
+
+    NOR IS ONE A STOPPED WRITE'S OWN MOVES CARRIED (R-3060): beside the tracks that read, all
+    not read stand where those moves leave them, and where they began it had not been moved.
+    With one of either off that way, each is judged as if there were none.
     """
     from cratekit.modules.outbound import pairs
 
@@ -198,10 +202,16 @@ def _unseen(
 
     known: dict[tuple[str, ...], dict[str, bool]] = {unseen.account: {} for unseen in kept}
     moved_before = {track for unseen in kept for track in unseen.moved}
-    # Only after a sync that skipped a side: a stop with none before it is judged as it always was.
+    # Only after a sync that skipped a side: a stop with none before it is judged by R-3060's rule.
     ways = one.stop_ways if held.side_skipped else ()
     as_left = any(not pair_merge.order_changed(listed, way) for way in ways)
-    for track in last_known(was):
+    last = last_known(was)
+    # R-3060. WHETHER THOSE MOVES PUT THEM ALL THERE, never each alone: where a person moved
+    # one, another can stand on their way and read as the one moved.
+    began = pair_stopped.began_before(
+        () if ways else one.stop_went, listed, unread.intersection(last, listed)
+    )
+    for track in last:
         if track not in absent and track not in unread:
             continue
         # R-3049. A STOPPED WRITE'S OWN MOVES ARE NOBODY'S: one standing where they can have left it
@@ -212,16 +222,21 @@ def _unseen(
             track not in moved_before and any(pair_merge.stands_as(track, listed, way) for way in ways)
         )
         before = earlier.get(track)
-        order = last_known(was) if before is None else before.account
+        order = last if before is None else before.account
         there = listed if not left else order if before is None else one.stop_began
+        places = (there, began) if began else (there,)
         stood = [order]
         if before is None:
             stood.extend(map(last_known, ways))
         moved = track in moved_before
-        if track in unread and not (moved and (left or pair_merge.stands_as(track, listed, was))):
+        if track in unread:
             # A write of ours since may have reordered the rest, so one is back only where that is sure.
-            moved = all(pair_merge.moved_among(last, there, (track,), readable, in_doubt=moved) for last in stood)
-        if moved or track in absent or pair_merge.moved_among(order, there, (track,), unread):
+            moved = all(
+                (moved and (left or pair_merge.stands_as(track, place, was)))
+                or all(pair_merge.moved_among(then, place, (track,), readable, in_doubt=moved) for then in stood)
+                for place in places
+            )
+        if moved or track in absent or all(pair_merge.moved_among(order, place, (track,), unread) for place in places):
             known.setdefault(order, {})[track] = moved
     return tuple(
         pairs.Unseen(

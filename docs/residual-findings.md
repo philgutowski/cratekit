@@ -3449,6 +3449,8 @@ bar's (a): a track a person added is taken off their playlist.
 
 **Closes when:** a track not read at the sync that finishes a stopped order is kept as moved only where it stands off the way those moves went, driven through `sync pair`, and a move a person made of it off that way still leads. An issue: the order a person made is undone and the pair said synced.
 
+**Closed 2026-12-24, #1874.** At a sync that finishes a stopped order, tracks not read are asked together whether the stops' own moves, no more than may have been sent, put them beside the ones that read where they stand; if so each is judged where those moves began too. One off that way is judged as before, and what that leaves is a residual of its own.
+
 ---
 
 ## R-3061. After a sync finished a stopped sync pair's moves with a side skipped, a Tidal order a person makes that Tidal stood in earlier is still undone
@@ -3670,6 +3672,8 @@ the track. Before R-3057 the next sync added it at once, since the removal had n
 **Measured cost.** Driven on fakes through `sync pair`, the same on `main`: a pair synced as 1, 2, 3, 4; 2 served with no title and never moved; rekordbox put to 3, 4, 2, 1, that sync stopped at its second move; rekordbox put to 1, 3, 2, 4 and Tidal skipped; rekordbox put to 4, 3, 2, 1 and 2 read again: the next sync left both sides 3, 4, 1, 2, and the last order made in rekordbox was undone. No track is lost.
 
 R-3050 names the same function for another cause, three skipped syncs in a row with no stop among them. R-3060 is the nearest neighbour: there the skipped sync finishes the stopped order itself, here it leaves Tidal where the stop did or a continue finished it. One change may close both.
+
+**Narrowed by #1874, R-3060, 2026-12-25.** The case measured above ends 4, 3, 2, 1 now: after stops alone, the moves that put every track not read where it stands are asked of whether that sync finished the order or left it. The continued run is as it was, and so is a list where a person moved any one of those tracks or of the ones beside them.
 
 **Closes when:** a skipped sync after any stop, continued or not, judges a track it could not read where the stopped write found it, driven through `sync pair`. An issue: an order a person made in rekordbox is undone and the pair said synced.
 
