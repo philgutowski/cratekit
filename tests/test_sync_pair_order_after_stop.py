@@ -1368,6 +1368,14 @@ def test_a_list_holding_a_track_put_on_tidal_since_the_stop_is_no_old_one(four):
     _settled_as(four, *"43215")
 
 
+def test_a_list_lacking_one_of_the_orders_tracks_is_no_old_one(four):
+    """Tidal held all four before the stop, so a list without one of them was read since."""
+    _stopped_on_the_way_back(four, move=3)
+    four.provider.members.remove("t2")
+    assert pair_cli.LEFT_OUT not in _codes(exited(sync()))
+    _settled_as(four, *"431")
+
+
 @pytest.mark.parametrize("refused_before", (False, True))
 def test_a_track_tidal_refused_beside_the_order_is_no_part_of_it(four, refused_before):
     """The moves end in 4, 3, 2, 1, 5 never having been there."""
