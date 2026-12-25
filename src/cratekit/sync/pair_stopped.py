@@ -93,6 +93,9 @@ LINKS = "links"
 #: R-1394. The moves that may have reached the provider, and the moves it accepted.
 SENT = "sent"
 LANDED = "landed"
+#: R-3084. When the last of the moves that may have reached it was about to be sent, where
+#: :data:`AT` says when the first was: a long order's moves can be sent over hours.
+SENT_AT = "sent_at"
 #: U234. That the write records its moving step before its first move, so an
 #: ordering step with none beside it sent no move. Its absence says nothing.
 MOVES_RECORDED = "moves_recorded"
@@ -204,6 +207,8 @@ class StoppedWrite:
     #: account's order leading; without one it could not read whose row keeps rekordbox's
     #: place. None where it wrote rekordbox, rekordbox led, or it says not.
     row_order: tuple[str, ...] | None = None
+    #: R-3084. :data:`SENT_AT`, None where it sent none or its record does not say.
+    sent_at: datetime | None = None
 
     def ordered(self, now: Sequence[str]) -> StoppedWrite | Owed:
         """What says the order owed over the account's order ``now``: a later stop's, or this write's own (R-3020).
@@ -240,15 +245,24 @@ class StoppedWrite:
         return self.moving_at is not None
 
 
+def last_sent(stops: Iterable[StoppedWrite]) -> str | None:
+    """When the last move of any of ``stops`` was sent, empty where none sent one, None where one does not say (R-3084)."""
+    sent = [one.sent_at for one in stops if not one.sent_nothing]
+    if None in sent:
+        return None
+    return max(sent).isoformat() if sent else ""
+
+
 def moving_step(
-    *, at: str, start: Sequence[str], end: Sequence[str], sent: int = 0, landed: int = 0
+    *, at: str, start: Sequence[str], end: Sequence[str], sent: int = 0, landed: int = 0, sent_at: str = ""
 ) -> dict[str, Any]:
     """What a write records just before its first move is sent (U231), and before each after (R-1394).
 
-    ``sent`` counts the move about to be sent; ``landed`` the moves accepted.
+    ``sent`` counts the move about to be sent, at ``sent_at``; ``landed`` the moves accepted.
     """
     return {
         AT: str(at),
+        SENT_AT: str(sent_at or at),
         START: [str(one) for one in start],
         TARGET: [str(one) for one in end],
         SENT: int(sent),
@@ -601,6 +615,7 @@ def _read(
         finishes=str(value.get(FINISHES) or ""),
         beside=value.get(BESIDE) is True,
         row_order=_ids(value.get(ROW_ORDER)),
+        sent_at=placeholders.parse_hearted(moving.get(SENT_AT)) if sent is not None else None,
     )
 
 
@@ -924,6 +939,6 @@ def reordered(kept: Sequence[str], now: Sequence[str]) -> bool:
 
 __all__ = [
     "Asked", "LeftOnBoth", "Owed", "StoppedWrite", "account_left", "account_of", "asked_lately", "asked_row", "asked_rows",
-    "doubted_since", "finished", "front_moves", "known_off", "left_on_both", "left_out", "moving_step", "row_of",
+    "doubted_since", "finished", "front_moves", "known_off", "last_sent", "left_on_both", "left_out", "moving_step", "row_of",
     "shows", "ordering_step", "passed", "passed_by", "positions", "reached", "reordered", "stopped_writes", "with_dates"
 ]
