@@ -13,15 +13,14 @@ old = '''
 new = ''''''
 
 [[rows]]
-id = "R2_no_membership"
-description = "keep_landed: no membership kept"
-file = "src/cratekit/sync/pair_write.py"
+id = "R2_unreadable"
+description = "plan_pair: read though a stopped write's record did not read"
+file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
 old = '''
-landed=landed, member=member(row)'''
-new = '''
-landed=landed'''
+ and not reader.stopped[1]'''
+new = ''''''
 
 [[rows]]
 id = "R3_twice_kept"
@@ -100,11 +99,9 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
 old = '''
-if not first_sync and stopped_write is None and short is None:
-        off_there'''
+if stopped_write is None and not reader.stopped[1] and short'''
 new = '''
-if not first_sync and short is None:
-        off_there'''
+if not reader.stopped[1] and short'''
 
 [[rows]]
 id = "R10_short"
@@ -113,11 +110,9 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
 old = '''
-if not first_sync and stopped_write is None and short is None:
-        off_there'''
+not reader.stopped[1] and short is None:'''
 new = '''
-if not first_sync and stopped_write is None:
-        off_there'''
+not reader.stopped[1]:'''
 
 [[rows]]
 id = "R11_service_not_asked"
@@ -174,15 +169,16 @@ old = '''
 new = ''''''
 
 [[rows]]
-id = "R16_forgotten"
-description = "apply_pair: forgotten as its row is taken out"
-file = "src/cratekit/sync/pair_write.py"
+id = "R16_check"
+description = "_as_planned: the check takes the plan's own list, old or not"
+file = "src/cratekit/sync/pair_check.py"
 surface = "user"
 tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
 old = '''
-set(one.change.removes).difference(one.taken_off_there)'''
-new = '''
-one.change.removes'''
+    if one.taken_off_there and not steps.has(STEP_ACCOUNT):
+        return lambda ids: provider_listing.every_page(len(ids) + 1)
+'''
+new = ''''''
 
 [[rows]]
 id = "R17_not_asked_again"

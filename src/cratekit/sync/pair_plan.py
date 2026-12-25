@@ -284,7 +284,8 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     # R-3067. READ AS HELD BY THE ACCOUNT, so the service's own edits are told from a person's
     # as they are for a track the snapshot holds.
     off_there: tuple[str, ...] = ()
-    if not first_sync and stopped_write is None and short is None:
+    if stopped_write is None and not reader.stopped[1] and short is None:
+        # NOT WHERE A STOPPED WRITE'S RECORD DID NOT READ, whose moves may have put one first.
         off_there = _own_adds_off_there(
             asked_rows,
             held,

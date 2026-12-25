@@ -741,11 +741,7 @@ def apply_pair(
             db = rb_writer.open_db(rb_writer.live_db_path(cfg), require_closed=True, cfg=cfg)
             try:
                 if one.rekordbox_writes:
-                    # R-3067. BUT ONE A PERSON TOOK OFF THE ACCOUNT IS THEIRS, and with the
-                    # account skipped no snapshot says so: an old list would bring it back.
-                    _forget_asked(
-                        one.target.account_id, set(one.change.removes).difference(one.taken_off_there), cfg
-                    )
+                    _forget_asked(one.target.account_id, one.change.removes, cfg)
                     with rb_writer.adds_only(db, adds_only):
                         written = playlist_pair.apply(
                             cfg,
@@ -932,12 +928,13 @@ def _rewrite_asked(
                 raise steps_unwritten(record.run_id, exc) from None
 
 
-def _forget_asked(playlist_id: str, rows: Iterable[str], cfg: config.Config | None = None) -> None:
+def _forget_asked(playlist_id: str, rows: Sequence[str], cfg: config.Config | None = None) -> None:
     """Forget that an add asked for the tracks of rows this sync takes out of rekordbox itself (R-3026).
 
     BEFORE THE COMMIT, since a later plan would read the row it finds gone as taken off by
     a person, and take its track off the account. Forgotten and not committed, the track
-    is kept, as one nothing is known of is.
+    is kept, as one nothing is known of is. ONE TAKEN OUT FOR THE ACCOUNT LACKING IT IS TOO
+    (R-3067), so where the account holds it after all the next list brings its row back.
     """
     going = set(rows)
     if going:

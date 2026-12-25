@@ -6,8 +6,9 @@ issue: no
 
 **The mechanism.** A list read again past its first track says nothing of that place (R-2964). Where no track that sync
 left ahead of this one is listed past the first place, the list from before the add and a right one can look alike to that
-read, so `pair_held.never_first` answers no and the plan reads the track as added in rekordbox, as before. So also where
-one track or none is left on Tidal, and while a stopped order stands on the pair, whose moves may have put it first.
+read, so `pair_held.known_gone` answers no and the plan reads the track as added in rekordbox, as before. So also where
+one track or none is left on Tidal, where the list shows a track the last write did not leave and Tidal does not date since
+(another release Tidal swapped in, a stopped sync undone by hand), and while a stopped order stands on the pair.
 
 **Measured cost.** Driven on fakes through `sync pair`. 6 put first by that sync and taken off on Tidal: the next sync
 puts it back there and keeps its row. Taken off once more, it stays off both sides. Six hours after the pair's last sync

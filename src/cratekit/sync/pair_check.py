@@ -342,6 +342,8 @@ def check(
                 served = (
                     f"it declares {short.declared} track(s) and served {short.listed}"
                     if short is not None
+                    else f"it served the {len(listing.order)} track(s) the plan read"
+                    if tuple(listing.order) == tuple(one.account_listed)
                     else f"it was synced lately and served {len(listing.order)} track(s) "
                     f"other than the plan's"
                     if there is None or there.doubt(listing.order) is None
@@ -995,9 +997,15 @@ def _as_planned(
 
     ``there`` (R-2995) is what a stopped write of this pair left: one from before that
     write reads as the plan read it, so it is held to that as well, as a new plan is.
+
+    A PLAN THAT TAKES A ROW OUT FOR A TRACK GONE FROM THE ACCOUNT (R-3067) has the list it
+    checks read again on every page past the first track, however long ago the pair was
+    written: one from before a person put that track back is the plan's own.
     """
     from cratekit.sync import pair_held, pair_read
 
+    if one.taken_off_there and not steps.has(STEP_ACCOUNT):
+        return lambda ids: provider_listing.every_page(len(ids) + 1)
     if steps.has(STEP_ACCOUNT):
         written = steps.get(STEP_ACCOUNT)
     elif held is not None and (held.left_at or held.synced):

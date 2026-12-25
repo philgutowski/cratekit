@@ -8,16 +8,19 @@ from types import SimpleNamespace
 import pytest
 
 from cratekit.modules.outbound import pairs
-from cratekit.sync import pair_held, pair_plan, pair_stopped
-from tests._sync_builders import exited
+from cratekit.sync import held_plan, pair_held, pair_plan, pair_stopped
+from tests._sync_builders import exited, failed
+from tests.cli_drive import drive
+from tests.test_outbound_failed_add_read_back import lost
 from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_rebuild import _release_process_locks as _release_process_locks  # noqa: PLC0414
 from tests.test_rebuild import cfg as cfg  # noqa: PLC0414
 from tests.test_rebuild import gates_pass as gates_pass  # noqa: PLC0414
 from tests.test_rebuild import library as library  # noqa: PLC0414
+from tests.test_sync_pair import pair_cli, pair_decide
 from tests.test_sync_pair import sync as gated
+from tests.test_sync_pair_discover import VERB, isrc, sync
 from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
-from tests.test_sync_pair_discover import isrc, sync
 from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
 from tests.test_sync_pair_failed_add_request import _in
 from tests.test_sync_pair_own_add_new_skipped import _ends, _off_in_rekordbox, _skipping
@@ -133,16 +136,12 @@ def test_put_back_on_tidal_after_that_and_an_old_list_served_it_is_kept(pair):
     _ends(pair, "1", "2", "7", "6")
 
 
-def test_with_tidal_skipped_it_leaves_rekordbox_and_an_old_list_brings_it_back_nowhere(pair):
-    """No snapshot is recorded, so what is kept of that add must outlive its row."""
+def test_with_tidal_skipped_it_leaves_rekordbox_and_stays_off(pair):
     _skipping(pair, "6")
     _off_tidal(pair, "6")
     pair.right()
     exited(gated(account="skip"))
-    assert pair.held == ["1", "2"] and pair.provider.members == ["t1", "t2"]
-    pair.serves("t1", "t2", "t6")
-    gated()
-    assert pair.held == ["1", "2"] and pair.provider.members == ["t1", "t2"]
+    assert pair.held == ["1", "2"] and pair.provider.members == ["t1", "t2"] and not pair.pair().asked
     _ends(pair, "1", "2")
 
 
@@ -333,6 +332,68 @@ def test_one_moved_first_beside_a_removal_comes_back_once_the_first_place_is_tol
     assert sorted(pair.held) == ["2", "6"] and sorted(pair.provider.members) == ["t2", "t6"]
 
 
+@pytest.mark.parametrize("beside", ("tidal-skipped", "a-failed-add"))
+def test_one_taken_out_wrongly_beside_an_unfinished_write_comes_back(pair, beside):
+    """Tidal holds 6 and nobody took it off, so no later sync may read its row, which this one took out, as a removal."""
+    _skipping(pair, "6")
+    if beside == "a-failed-add":
+        pair.add("7")
+    pair.provider.members[:] = ["t6", "t2"]
+    pair.serves("t1", "t2")
+    if beside == "a-failed-add":
+        pair.provider.fails(lost, lands=False, add=1)
+        failed(gated())
+    else:
+        exited(gated(account="skip"))
+    assert "6" not in pair.held
+    pair.right()
+    exited(sync())
+    assert "6" in pair.held and "t6" in pair.provider.members
+
+
+@pytest.mark.parametrize("account", ("apply", "skip"))
+@pytest.mark.parametrize("before", ("seven-hours", "a-second-skip"))
+def test_one_put_back_on_tidal_as_the_gate_waits_is_never_taken_out_over_an_old_list(pair, before, account):
+    """The check is served the plan's own list, from before a person put 6 back."""
+    _skipping(pair, "6")
+    if before == "seven-hours":
+        _in(pair, 7)
+    _off_tidal(pair, "6")
+    if before == "a-second-skip":
+        _skipping(pair, "7")
+    pair.right()
+    served = tuple(pair.provider.members)
+    run_id = drive(VERB)[1]["run_id"]
+    exited(pair_decide([run_id, pair_cli.REKORDBOX_GATE, "apply", "--actor", "a-person"]))
+    pair.provider.members.append("t6")
+    pair.world.dates["t6"] = datetime.now(UTC) + timedelta(hours=7)
+    pair.serves(*served)
+    code, said = drive(["--run", run_id, *VERB])
+    if said["cause"]["detail"].get("gate"):
+        exited(pair_decide([run_id, pair_cli.ACCOUNT_GATE, account, "--actor", "a-person"]))
+        code, said = drive(["--run", run_id, *VERB])
+    assert code != 0 and f"it served the {len(served)} track(s) the plan read" in said["cause"]["message"]
+    assert "6" in pair.held and "t6" in pair.provider.members
+
+
+@pytest.mark.parametrize("record", ("read", "unreadable"))
+def test_moves_a_stopped_order_sent_may_have_put_it_first(pair, record):
+    """What the pair last left has 6 last, and the stopped order put it first with 1 taken off since."""
+    _skipping(pair, "6")
+    pair.puts("6", "1", "2")
+    pair.stopped_by(lands=True, rekordbox="skip", move=1)
+    _off_tidal(pair, "1")
+    assert pair.provider.members == ["t6", "t2"]
+    if record == "unreadable":
+        for folder in (held_plan.carried_dir(), held_plan.carried_dir().parent):
+            for kept in folder.glob("*"):
+                if kept.is_file():
+                    kept.write_text("{")
+    pair.serves("t1", "t2")
+    gated()
+    assert "6" in pair.held and "t6" in pair.provider.members
+
+
 def test_the_place_after_a_hundred_tracks_is_asked_about():
     """An old list a person's edits left looking right on its first page still lacks 6 at its end."""
     held = SimpleNamespace(asked={"t6": pair_stopped.asked_row("6", datetime.now(UTC).isoformat(), landed=True, member="m")})
@@ -349,8 +410,8 @@ def test_a_row_that_is_another_track_now_is_never_taken_out_for_it():
     one = pair_stopped.Asked("t6", "6", now, landed=True, member="m6")
     held = SimpleNamespace(left=("t1", "t2", "t6"), left_at=now.isoformat())
     rows = [SimpleNamespace(content_id="6", row_id="m6"), SimpleNamespace(content_id="7", row_id="m7")]
-    for on, off in (("6", ("t6",)), ("7", ())):
+    for on, listed, off in (("6", ("t1", "t2"), ("t6",)), ("7", ("t1", "t2"), ()), ("6", ("t1", "t2", "t6"), ())):
         said = pair_plan._own_adds_off_there(
-            (one,), held, rekordbox=rows, content_of={"t6": on}, listed=("t1", "t2"), dates={}, alias=str
+            (one,), held, rekordbox=rows, content_of={"t6": on}, listed=listed, dates={}, alias=str
         )
         assert said == off
