@@ -1766,6 +1766,24 @@ def test_an_order_made_on_tidal_and_then_in_rekordbox_too_is_undone_on_neither(f
     _settled_as(four, *moved)
 
 
+@pytest.mark.parametrize("stop", (*STOPPED, "pending"))
+@pytest.mark.parametrize("asked, last", (("51324", "51243"), ("15324", "12453"), ("13245", "51243")))
+def test_an_order_made_on_both_sides_stays_though_the_stopped_sync_added_a_track(four, stop, asked, last):
+    """5 lands last on Tidal, by that sync's own add, so where it stands there is no order of a person's."""
+    _told(four, "unread 4", "account 1243")
+    four.puts(*asked, add=("5",))
+    _told(four, stop, f"rekordbox {last}", "unread", "syncs", "syncs", "syncs")
+    _settled_as(four, *last)
+
+
+@pytest.mark.parametrize("stop", ("before apply", "move 1", "pending"))
+def test_a_move_leads_though_the_stopped_sync_added_a_track(four, stop):
+    _told(four, "unread 4", "account 1243")
+    four.puts("5", "1", "3", "2", "4", add=("5",))
+    _told(four, stop, "rekordbox 51432", "unread", "syncs", "syncs", "syncs")
+    _settled_as(four, "5", "1", "3", "2", "4")
+
+
 @pytest.mark.parametrize("stop", ("move 1", "move 1 skip"))
 def test_rekordbox_put_as_the_moves_of_a_stop_left_tidal_is_undone_on_neither(four, stop):
     _told(four, "unread 4", "account 1243", "rekordbox 1324", stop)

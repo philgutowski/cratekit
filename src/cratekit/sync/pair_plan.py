@@ -1276,8 +1276,9 @@ def _unseen_at_lone_stop(
     ours: a later stop's record may hold the first one's own moves (R-3074).
     AMONG THE TRACKS BOTH SIDES STILL HOLD, since a move of one this sync takes off, or past
     one, leaves no order to keep.
-    NOR WHERE REKORDBOX STANDS AS THE ACCOUNT does, or did where that write began: the
-    person has the order they made there on both sides, and the stopped one would undo it on both.
+    NOR WHERE REKORDBOX STANDS AS THE ACCOUNT does, or did as that write found it: the person
+    has the order they made there on both sides, and the stopped one would undo it on both.
+    Asked of the tracks it found there alone, since its own adds land last, where nobody put them.
     """
     if held.order_left is None or len(write.stops) != 1:
         return False
@@ -1285,10 +1286,11 @@ def _unseen_at_lone_stop(
     both = [key for key in now if key in here]
     shown = set(both)
     rows = [key for key in rekordbox if key in shown]
-    began = [alias(one) for one in write.start]
+    found = pair_merge.distinct(alias(one) for one in held.order_left.account)
+    then = set(found)
     return (
-        pair_merge.order_changed(rows, both)
-        and pair_merge.order_changed(rows, began)
+        pair_merge.order_changed(rows, [key for key in both if key in then])
+        and pair_merge.order_changed(rows, found)
         and _unseen_at_stop(held.order_left, write, both, alias=alias)
     )
 
