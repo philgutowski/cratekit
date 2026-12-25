@@ -119,6 +119,14 @@ and when the provider answered. The run's own steps cannot hold that, since a ru
 skipped at its gate or not. It stands beside the snapshot and the next snapshot replaces it. The provider's date is held to
 that answer with no minutes over it: too tight brings a track back, too loose takes a person's away.
 
+Taken off on the provider instead (R-3067, 2026-12-25), nothing on either side carries a date: what tells it is a track missing
+from a list, and a list from before the add lacks it too, letter for letter. So the list has to be proven later than the
+add. A second read of each page from the second place on does that for every place but the first, and there the order the
+last write left says whether the track could stand unseen. A list of one track or none has no second place, so it proves
+nothing, however long after the add: a person may have taken all off and put the track back alone. Expecting the list the last write left is not enough by
+itself: a later write that also skipped rekordbox leaves a list without the track, which an old one equals. And the row
+is told by its membership id, never by its track, since a person who adds the track again leaves the same track there.
+
 A run continued writes the plan its gates showed, so the check before the write has the same question of every track that
 plan takes off (R-3065, 2026-12-25): still listed, is it a removal that never landed or a person's put back? What the
 playlist holds is the same list either way where the track was last on it, since the provider puts one back last. Only the
@@ -150,6 +158,18 @@ An old list says as little of one track as of the order (R-3042 beside it): judg
 has a track not read, one the finished moves had carried is said to be moved by a person, and leads
 over an order made since. So once those moves are finished, such a track is judged by the order they
 left, never by a list from before it.
+
+What was known of the past was at first held against a person for good, so putting Tidal back as it had
+stood was undone days later. It lapses (R-3061): past the six hours a list may be old, two readings
+agreeing make such an order a person's. The trap is what the hours count from. Not the time beside the
+last order kept, which every skipped sync moves on, so a pair synced hourly would never be past it. And
+not a sync that only found the order there: after a second stop, an old list shows the first one's order
+finished while Tidal stands half way through the second's moves, and six hours later that half done order
+would lead. So the hours count from moves sent and read back alone (`OrderLeft.finished_at`), and a sync
+that finds the account in an order it had left, sending no move, ends them, or the order the account
+never left would read as a person's. No list proves its own age. An add does not, being answered over
+whatever list was read, nor does an order never known before, since a snapshot lets go of every order
+from before it: each was built, and the review drove a half done order into rekordbox through it.
 
 ## A stop leaves an order as a skipped side does (R-3044, 2026-12-24)
 

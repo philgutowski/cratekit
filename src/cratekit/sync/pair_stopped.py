@@ -65,7 +65,9 @@ account may hold it, where it would read as a person's addition, so the write ke
 which row it was and when (:func:`asked_row`), an order owed or not, and the next plan
 reads every such record (:func:`asked_rows`), the latest alone never standing for the rest.
 One answered as landed is kept the same way beside the snapshot (:func:`asked_beside`, R-3057),
-since a sync that skips a side records none to hold it.
+since a sync that skips a side records none to hold it. With it goes which membership of the
+rekordbox playlist it was (R-3067), so the same one still there, its track gone from the
+account, is told from a row a person put there anew.
 
 Pure: it reads and writes nothing. Layer: modules.
 """
@@ -111,6 +113,8 @@ ROW = "row"
 OFF = "off"
 #: R-3057. When the account answered that it holds that track, so no list is waited for.
 LANDED = "landed"
+#: R-3067. The one membership of the rekordbox playlist that row was when it was answered.
+MEMBER = "member"
 #: R-3029. What a track an answered add left out was asked for with, a reading showing one of
 #: which is from after that add, and when its doubt began, which may be an earlier add's.
 WITH = "with"
@@ -124,6 +128,7 @@ class Asked:
     ``row`` is the rekordbox row it was, which its playlist held, and ``at`` when the
     write learned no more. ``off`` is when a later write is known to have taken it off.
     ``landed`` is one the account answered as there by ``at``; any other may have landed.
+    ``member`` is the one membership that row was then, empty where it was not kept or not one.
     """
 
     track: str
@@ -131,6 +136,7 @@ class Asked:
     at: datetime
     off: datetime | None = None
     landed: bool = False
+    member: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -390,9 +396,14 @@ def doubted_since(records: Iterable[Any], **which: Any) -> dict[str, datetime]:
     return {track: max(began, failed.get(track, began)) for track, (_at, began) in latest.items()}
 
 
-def asked_row(row: str, at: str, *, landed: bool = False) -> dict[str, str]:
-    """What a write keeps of one track it asked for (R-3026), ``landed`` where it was answered by ``at`` (R-3057)."""
-    return {ROW: str(row), AT: str(at), **({LANDED: str(at)} if landed else {})}
+def asked_row(row: str, at: str, *, landed: bool = False, member: str = "") -> dict[str, str]:
+    """What a write keeps of one track it asked for (R-3026).
+
+    ``landed`` where it was answered by ``at`` (R-3057), ``member`` the membership it was (R-3067).
+    """
+    return {
+        ROW: str(row), AT: str(at), **({LANDED: str(at)} if landed else {}), **({MEMBER: member} if member else {}),
+    }
 
 
 def row_of(said: Any) -> str:
@@ -429,7 +440,14 @@ def asked_beside(kept: Mapping[str, Mapping[str, str]]) -> tuple[Asked, ...]:
     from cratekit.favorites import placeholders
 
     return tuple(
-        Asked(track, row_of(said), at, placeholders.parse_hearted(said.get(OFF)), landed=LANDED in said)
+        Asked(
+            track,
+            row_of(said),
+            at,
+            placeholders.parse_hearted(said.get(OFF)),
+            landed=LANDED in said,
+            member=said.get(MEMBER, ""),
+        )
         for track, said in kept.items()
         if row_of(said) and (at := placeholders.parse_hearted(said.get(AT))) is not None
     )
@@ -442,6 +460,21 @@ def kept_beside(asked: Iterable[Asked], tracks: Collection[str]) -> dict[str, di
         for one in sorted(asked, key=lambda one: one.at)
         if one.track in tracks
     }
+
+
+def standing(asked: Iterable[Asked]) -> tuple[Asked, ...]:
+    """Each track of ``asked`` last known to be on the account, its membership kept (R-3067).
+
+    Not one a write since took off, nor one a write asked for again and never knew to have landed.
+    """
+    every = tuple(asked)
+    return tuple(
+        one
+        for one in every
+        if one.member
+        and one.off is None
+        and not any(other.track == one.track and other.at > one.at for other in every)
+    )
 
 
 def known_off(asked: Iterable[Asked]) -> frozenset[str]:

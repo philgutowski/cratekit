@@ -282,6 +282,11 @@ def order_left(
     A TRACK THE PLAN COULD NOT READ MAY HAVE BEEN MOVED, and kept only where it stands that
     move would never lead, so it is said beside the order (R-3042). Not one whose row this
     write put where the account lists it (R-3043), whose move was taken.
+
+    R-3061. WHEN THE ORDER WAS FINISHED STAYS WHAT IT WAS while each sync since only read the
+    account in it, or a pair synced daily with a side skipped would never be past it. NO TIME
+    IS SAID WHERE A LIST ALONE shows the account in this order, since any may be an old one, and
+    where it stood all along would then be taken as a person's once the hours pass.
     """
     from cratekit.modules.outbound import pairs
 
@@ -309,13 +314,22 @@ def order_left(
         # R-3041. READ BACK IN THE ORDER OWED by this write, or by its plan where it had
         # nothing to ask of the account: its moves are over.
         finished = account_after is not None or not one.account_writes
+    stamp = timestamp()
+    finished_at = held.order_left.finished_at if finished and _was_finished(held, one.finishing) else ""
+    # An add alone moves nothing, and is answered over whatever list the plan read.
+    moved = account_after is not None and one.account_order
+    if finished and moved:
+        finished_at = stamp
+    elif finished_at and pair_stopped.reordered(was, now):
+        finished_at = stamp if one.stop_finished else ""
     return pairs.OrderLeft(
         account=now,
         rekordbox=rekordbox,
         leader=one.merged.leader,
-        at=timestamp(),
+        at=stamp,
         finishing=one.finishing if one.over_sent_moves else "",
         finished=finished,
+        finished_at=finished_at,
         unseen=_unseen(one, held, was, taken, listed),
         owed=_owed(one, held, now, rekordbox),
         stops_alone=not skipped and (held.order_left is None or held.order_left.stops_alone),
@@ -1020,7 +1034,8 @@ def _forget_asked(playlist_id: str, rows: Sequence[str], cfg: config.Config | No
 
     BEFORE THE COMMIT, since a later plan would read the row it finds gone as taken off by
     a person, and take its track off the account. Forgotten and not committed, the track
-    is kept, as one nothing is known of is.
+    is kept, as one nothing is known of is. ONE TAKEN OUT FOR THE ACCOUNT LACKING IT IS TOO
+    (R-3067), so where the account holds it after all the next list brings its row back.
     """
     going = set(rows)
     if going:
@@ -1314,10 +1329,20 @@ def _write_account(
         steps.carry()
 
     def rows_of(tracks: Sequence[str], *, landed: bool = False) -> dict[str, dict[str, str]]:
-        """Which rekordbox row each of these asked for was, as of now."""
+        """Which rekordbox row each of these asked for was, as of now, and the one membership it was where it landed."""
         at = timestamp()
+
+        def member(row: str) -> str:
+            # R-3067. ONE HELD TWICE SAYS NO MEMBERSHIP, so it reads as before.
+            held = [row_id for content_id, row_id in one.rekordbox_before if landed and content_id == row]
+            return held[0] if len(held) == 1 else ""
+
         rows = {track: one.content_of.get(pair_model.remote_key(track), "") for track in tracks}
-        return {track: pair_stopped.asked_row(row, at, landed=landed) for track, row in rows.items() if row}
+        return {
+            track: pair_stopped.asked_row(row, at, landed=landed, member=member(row))
+            for track, row in rows.items()
+            if row
+        }
 
     def keep_rows(tracks: Sequence[str]) -> None:
         """Keep which row each of these was, asked for and not known to have landed (R-3026)."""
