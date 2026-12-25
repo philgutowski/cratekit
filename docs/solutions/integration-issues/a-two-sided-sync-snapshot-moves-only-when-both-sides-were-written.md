@@ -131,6 +131,7 @@ The order the last write left does not say where a person moved the track since 
 first track taken off, and the list from before the add served, the plan is given the same nine answers as where the
 track was taken off and the list is right. No rule on those answers can keep the one row and take out the other, so for the
 six hours an old list was allowed for, the pair waits, unless the list shows a track the provider dates after the add.
+That date proves nothing from a hundred tracks up, where an old first page is joined to the tracks after it as they stand now.
 Another add of the same write is no such proof: a write stamps all it added at one moment, and may have sent them in several requests.
 
 A run continued writes the plan its gates showed, so the check before the write has the same question of every track that

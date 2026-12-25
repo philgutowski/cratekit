@@ -63,14 +63,14 @@ new = ''''''
 
 [[rows]]
 id = "R6_same_moment"
-description = "from_before_its_add: a date at the very moment of the add reads as later"
+description = "from_before_its_add: a date ten minutes after the add to the moment reads as later"
 file = "src/cratekit/sync/pair_held.py"
 surface = "user"
 tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
 old = '''
-moment is not None and moment > one.at for'''
+moment is not None and moment > since for'''
 new = '''
-moment is not None and moment >= one.at for'''
+moment is not None and moment >= since for'''
 
 [[rows]]
 id = "R7_undated_since"
@@ -79,9 +79,9 @@ file = "src/cratekit/sync/pair_held.py"
 surface = "user"
 tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
 old = '''
-moment is not None and moment > one.at for'''
+moment is not None and moment > since for'''
 new = '''
-moment is None or moment > one.at for'''
+moment is None or moment > since for'''
 
 [[rows]]
 id = "R8_every_track"
@@ -156,3 +156,40 @@ old = '''
     return not set(ahead).isdisjoint(ids[1:])'''
 new = '''
     return True'''
+
+[[rows]]
+id = "R14_joined_list"
+description = "from_before_its_add: a date in a list of several answers is read"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+    if len(ids) >= provider_listing.PAGE_SIZES["playlist_tracks"]:
+        return True
+'''
+new = '''
+'''
+
+[[rows]]
+id = "R15_past_a_hundred"
+description = "from_before_its_add: a list of a hundred tracks to the one is read as one answer"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+len(ids) >= provider_listing.PAGE_SIZES["playlist_tracks"]:'''
+new = '''
+len(ids) > provider_listing.PAGE_SIZES["playlist_tracks"]:'''
+
+[[rows]]
+id = "R16_no_minutes"
+description = "from_before_its_add: no minutes allowed for a clock ahead"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+    since = one.at + pair_write.OWN_ADD_WITHIN
+'''
+new = '''
+    since = one.at
+'''

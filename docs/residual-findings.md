@@ -3935,7 +3935,7 @@ takes 1 out. Before R-3067 the row stayed.
 the add within six hours of it or from between a person's own edits at any time, and the track comes back by itself, with a side skipped or a write failed beside it too.
 Earns an issue, #1907: a row a person keeps leaves their rekordbox playlist, which it did not before R-3067.
 
-**Closed 2026-12-25, #1907.** For six hours after the add, a list without the track that shows no track Tidal dates later is not taken as saying it was taken off: the pair is left out, nothing is written, and the warning says why (`pair_held.from_before_its_add`, `docs/restart/r3093.md`). A track a person did take off reads the same, so it leaves rekordbox once those hours are over. The list from between two edits of a person's own, past those hours, is filed apart.
+**Closed 2026-12-25, #1907.** For six hours after the add, a list without the track that shows no track Tidal dates later, or holds a hundred tracks or more, is not taken as saying it was taken off: the pair is left out, nothing is written, and the warning says why (`pair_held.from_before_its_add`, `docs/restart/r3093.md`). A track a person did take off reads the same, so it leaves rekordbox once those hours are over. The list from between two edits of a person's own, past those hours, is filed apart.
 
 ---
 
