@@ -1099,6 +1099,17 @@ def test_a_second_stops_half_done_order_under_such_a_track_never_goes_into_rekor
     _stays(four, f"{old}5")
 
 
+@pytest.mark.parametrize("old", ("1234", "3214"))
+def test_a_half_done_order_a_sync_that_skipped_tidal_kept_never_goes_into_rekordbox_so(four, old):
+    """The add's own sync keeps the old list's order before Tidal is asked, so it says the one kept before then too."""
+    _half_done(four)
+    _twice_skipping_tidal(four)
+    assert "".join(one[1:] for one in four.pair().order_left.account) == "4213" and not _over(four)
+    _five_lands_over(four, old)
+    assert _may_stand(four) == ["42135"]
+    _stays(four, f"{old}5")
+
+
 @pytest.mark.parametrize("last", ("43512", "54321", "43521"))
 def test_a_track_added_over_an_old_list_and_moved_on_tidal_since_leads(four, last):
     _finished(four)
