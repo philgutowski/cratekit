@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -235,21 +237,38 @@ def test_a_list_served_short_says_none_and_the_next_whole_one_does(four):
     assert _hours(_skips(four, 8)) == 8
 
 
-def test_a_stop_from_before_the_last_move_was_timed_says_none(four):
-    """Its record says when its first move went alone."""
+@contextmanager
+def _untimed(pair: Twice) -> Iterator[None]:
+    """Each stop recorded here says when its first move went alone, as every one did before R-3084."""
     moving_step = pair_stopped.moving_step
 
     def untimed(**said):
         return {key: value for key, value in moving_step(**said).items() if key != pair_stopped.SENT_AT}
 
-    with four.monkeypatch.context() as older:
+    with pair.monkeypatch.context() as older:
         older.setattr(pair_stopped, "moving_step", untimed)
+        yield
+
+
+def test_a_stop_from_before_the_last_move_was_timed_says_none(four):
+    with _untimed(four):
         _landed(four)
     assert _skips(four, 7) == ""
     _hours_on(four, 14)
     _on_tidal(four, "1234")
     _twice(four)
     _settled_as(four, *"4321")
+
+
+def test_one_stop_that_does_not_say_is_not_passed_over_for_one_that_does(four):
+    """The second moved Tidal on at three hours, so a list from seven, six past the first's moves, may be from before them."""
+    _landed(four)
+    _hours_on(four, 3)
+    four.puts(*"3421")
+    with _untimed(four):
+        four.stopped_by(lands=True, move=1)
+    assert _tidal(four) == "3421"
+    assert _skips(four, 7) == "" and four.pair().order_left.sent_at is None
 
 
 def _edits(pair: Twice, change) -> None:
