@@ -1398,6 +1398,22 @@ def test_an_order_an_earlier_stops_moves_left_is_known_past_the_sync_that_finish
     _waits_for_the_old(four, "2134")
 
 
+def test_an_order_a_person_put_tidal_in_and_took_it_from_during_a_wait_is_known_past_the_snapshot(four):
+    """A sync held the pair and read it there, and no write went from it."""
+    four.puts(*"2134")
+    four.stopped_by(lands=True, move=1)
+    _on_tidal(four, "4321")
+    _left_out(four)
+    _on_tidal(four, "2134")
+    for _ in range(3):
+        four.right()
+        exited(sync())
+    assert list(four.base()) == ["t2", "t1", "t3", "t4"]
+    four.puts(*"4321")
+    four.stopped_by(lands=True, move=1)
+    _waits_for_the_old(four, "4321")
+
+
 @pytest.mark.parametrize("skipped", (None, "account"))
 def test_an_old_list_that_differs_from_the_owed_order_in_its_first_track_is_still_left_out(four, skipped):
     """R-2964. It was taken for the playlist, 4 going out of rekordbox and off Tidal."""

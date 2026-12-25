@@ -939,8 +939,8 @@ def _passes(start: Sequence[str], end: Sequence[str], wanted: list[str]) -> bool
     """
     there = set(wanted)
     began = [one for one in dict.fromkeys(start) if one in there]
-    if len(began) != len(wanted) or began == wanted:
-        return began == wanted
+    if began == wanted:
+        return True
     moves = [one for one in front_moves(start, end) if one in there]
     if not moves:
         return False
