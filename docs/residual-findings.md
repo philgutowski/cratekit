@@ -3817,6 +3817,8 @@ A rule that took such a list where Tidal was not known to have stood in its orde
 
 **Closes when:** the order kept after an add with no move sent is read back from Tidal, or a list that differs from what is known only by a track that sync added itself is judged with that track left out; driven through `sync pair`, with a track the finishing sync added and a person moved since still leading. An issue: an order made in rekordbox is undone and the pair said synced.
 
+**Closed 2026-12-25, #1904.** A sync that finishes a stopped order and only adds a track keeps, beside the list's order, the others Tidal may stand in with the track last, and none of them is read as a person's until a list holding that track shows none of them (`pairs.OrderLeft.may_stand` and `added`, `pair_stopped.told_since`, `docs/restart/r3086.md`). Tidal is asked for nothing more. After a second stop its half done order stays out of rekordbox, and a track a person moved since still leads. `tests/test_sync_pair_order_after_stop.py` drives it. The same with no stop at all, with moves sent beside the add, or with an old list kept before the add after a second stop is not covered, each filed as a residual of that unit.
+
 ---
 
 ## R-3087. After a sync finished a stopped sync pair's moves with a side skipped, putting Tidal back to an order from before the moves the stop sent leaves the pair out however long you wait
