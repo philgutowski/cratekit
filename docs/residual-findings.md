@@ -3677,7 +3677,7 @@ R-3050 names the same function for another cause, three skipped syncs in a row w
 
 **Closes when:** a skipped sync after any stop, continued or not, judges a track it could not read where the stopped write found it, driven through `sync pair`. An issue: an order a person made in rekordbox is undone and the pair said synced.
 
-**Closed 2026-12-25, #1892.** R-3060 has the case measured above and the continued one right. Where a person moved other tracks on Tidal since, and none of those not read had to be moved from any order the last stop's moves can have left (`StoppedWrite.ways`), R-3060's question is asked of that order and not of the list (`pair_write._unseen`, `docs/restart/r3074.md`). `tests/test_sync_pair_order_since.py` drives it. A move a person made of one not read leads as it did, and with two of them, one moved, both are judged as with no stop.
+**Closed 2026-12-25, #1892.** R-3060 has the case measured above and the continued one right. Where a person moved other tracks on Tidal since, and none of those not read had to be moved from any order the last stop's moves can have left (`StoppedWrite.ways`), R-3060's question is asked of that order and not of the list (`pair_write._unseen`, `docs/restart/r3074.md`). `tests/test_sync_pair_order_since.py` drives it. A move a person made of one not read leads as it did, unless they moved others past it after (a residual of its own), and with two of them, one moved, both are judged as with no stop.
 
 ---
 

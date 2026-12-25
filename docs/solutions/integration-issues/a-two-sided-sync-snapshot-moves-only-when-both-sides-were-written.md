@@ -179,10 +179,11 @@ That explains only a list those moves alone leave, so one track a person moved s
 read judged as with no stop, and one nobody moved led again (R-3074). Where by the fewest moves none of
 them was moved from ANY order the last stop's moves can have left, the question is asked of that order in
 place of the list. A track a person moved alone always was moved from the order the account did stand in,
-so its move is never let go of. Three nearer rules each lost a person's move, driven through the verb:
-asking whether ANY of those orders explains the track undid 19 of 48 single moves; clearing each track
-alone lost the move of one of two not read; and asking the last stop alone lost one made between two
-stops. The last two passed the card's own tests and fell to the ones R-3060 had brought.
+so its move is not let go of unless others are moved past it after. Three nearer rules each lost a
+person's move, driven through the verb: asking whether ANY of those orders explains the track undid 19 of
+48 single moves; clearing each track alone lost the move of one of two not read; and asking the last stop
+alone lost one made between two stops. The second passed this rule's own tests and fell to the ones R-3060
+had brought: two changes to one function are to be run against each other's tests before either lands.
 
 What was known of the past was at first held against a person for good, so putting Tidal back as it had
 stood was undone days later. It lapses (R-3061): past the six hours a list may be old, two readings
