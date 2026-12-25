@@ -248,3 +248,16 @@ until a whole sync, so "a stopped write is on record" is not "its order is being
 that it left every sync after the stop not knowing. What the stop kept before it asked the account
 anything says what was owed then, and holds only while it sent no move: a half done move carries a track
 the merge cannot read past others, and the place that leaves it in is nobody's.
+
+## The order owed one side is not the order owed the other (R-3052, 2026-12-24)
+
+A write that stops after skipping rekordbox records the order it owed the account, and a sync that
+finishes it reads that for the account's own. For a track the listing gave no title for it is the
+wrong order to place its row by: on the account such a track stays behind whichever one it follows,
+while a row a person put in rekordbox between the two belongs before it. The first build read it, and
+a fuzz found that row lost. So the stop also records the order it owed rekordbox's rows
+(`pair_stopped.ROW_ORDER`), which only that plan could judge, and a finish puts them there.
+
+The trap after that is a row put just before such a track since the stop. Nothing on the account says
+where it goes, since no sync has sent it, so it is read from rekordbox, and it has to pass every other
+track beside it that does not read, one with no row among them.

@@ -1298,6 +1298,8 @@ def _write_account(
                     and one.finishing_folded
                     and rekordbox_after is None
                 ),
+                # R-3052. WHERE EACH ROW NOT READ GOES is judged by this plan alone.
+                row_order=one.row_order if rekordbox_after is None else None,
             ),
         )
         steps.carry()
