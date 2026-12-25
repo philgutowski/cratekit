@@ -3555,6 +3555,8 @@ Taken off there once more, it stays off both sides.
 **Closes when:** a track that sync's add is known to have put on Tidal, gone from a list known to be from after it and its
 row still in rekordbox, is read as taken off. Earns an issue by the board bar's (c): a removal has to be made twice.
 
+**Closed 2026-12-25, #1881.** The pair also keeps which membership of the rekordbox playlist that add was for (`pair_stopped.MEMBER`), and the next plan reads the track as taken off where that membership is still there and the list is known to be from after the add (`pair_plan._own_adds_off_there`, `pair_held.known_gone`, `docs/restart/r3067.md`). `tests/test_sync_pair_own_add_off_on_tidal.py` drives it. Where the list cannot be told from an old one it goes back on Tidal as before, filed apart.
+
 ---
 
 ## R-3068. A pair left empty on Tidal by a second sync with rekordbox skipped waits up to six hours for a track a person then puts back there alone
