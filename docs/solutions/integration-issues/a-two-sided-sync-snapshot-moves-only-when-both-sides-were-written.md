@@ -163,6 +163,13 @@ never left would read as a person's. No list proves its own age. An add does not
 whatever list was read, nor does an order never known before, since a snapshot lets go of every order
 from before it: each was built, and the review drove a half done order into rekordbox through it.
 
+A stop's own moves have the same trap at their other end (R-3085, 2026-12-25). A list in the order
+they leave was taken for their landing, since nothing serves an order before it was made. An order
+Tidal had stood in earlier and was moved back from is served by any lag, and taking it ended the stop
+with Tidal half way. The snapshot is what forgot that earlier order, so each one now says what it lets
+go of (`Pair.ways_before`), and the write says beside its moves whether their end is one of those.
+Where every move was accepted no list is needed: the account stands there.
+
 ## A stop leaves an order as a skipped side does (R-3044, 2026-12-24)
 
 A sync that stops moves no snapshot either, so what it wrote in rekordbox, or found on the account

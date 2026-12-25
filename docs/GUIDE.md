@@ -3403,7 +3403,10 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   run ends ok and names it, every track is on Tidal and rekordbox is
   untouched. The next `sync pair` finishes it when Tidal shows the new order,
   and otherwise leaves the pair out until two readings at least 5 minutes
-  apart agree. Nothing is moved again meanwhile, and a continue of a stopped
+  apart agree. Where a stopped sync's moves are not all known to have landed and Tidal
+  stood in that new order before them, under six hours before for one from before the last
+  whole sync, a list showing it may be an old one, so for six hours after the last move it waits
+  for those two readings as well (R-3085). Nothing is moved again meanwhile, and a continue of a stopped
   run only reads the order. A stopped order records how many moves Tidal
   accepted before it stopped; once two readings agree on an order at or past
   those moves, the rest is sent from that reading, and only while Tidal
