@@ -106,15 +106,13 @@ new = '''    for key in map(alias, [one for one in owed if one in matches]):
 '''
 
 [[rows]]
-id = "R19_owed_now"
-description = "_with_owed_placed: one is placed first, not where its row stands"
-file = "src/cratekit/sync/pair_plan.py"
+id = "R19_two_releases_owed"
+description = "_owed_places: a track is kept as owed though its row has several releases"
+file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_replaced.py", "tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py"]
-old = '''        stood = pair_merge.placed(stood, [one for one in now if one == key or one in stood])
-'''
-new = '''        stood = (key, *stood)
-'''
+old = ''' and releases[links.get(track, "")] <= 1'''
+new = ''''''
 
 [[rows]]
 id = "R20_certain_row"
