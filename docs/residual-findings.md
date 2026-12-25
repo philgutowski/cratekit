@@ -3603,6 +3603,8 @@ the track. Before R-3057 the next sync added it at once, since the removal had n
 
 **Closes when:** the place stands in both, driven through `sync pair`. An issue: an order a person made in rekordbox is undone and the pair said synced.
 
+**Closed 2026-12-25, #1883.** A pair's record says which tracks its last whole sync left owed their place in rekordbox (`pairs.Pair.owed`), and one matched for certain to a new row since is still owed it, unless a sync that skipped a side left that row where Tidal has it or Tidal moved it alone (`docs/restart/r3070.md`). `tests/test_sync_pair_unread_replaced.py` drives it.
+
 ---
 
 ## R-3071. A match to a track Tidal lists with no title or artist counts as certain though another row of the playlist has an ISRC that could not be read
