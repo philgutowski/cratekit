@@ -155,6 +155,7 @@ def _record(
         links=one.links,
         name=one.name,
         kept_off=one.kept_off,
+        returned=one.returned,
         # R-3040. WHAT A STOPPED WRITE'S OWN ADD MAY HAVE PUT THERE that the plan's list did
         # not show, or this snapshot ends what that write said and its track reads as a person's.
         asked=one.own_adds_kept,

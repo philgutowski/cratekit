@@ -634,6 +634,8 @@ class PairPlan:
     unread_placed: tuple[str, ...] = ()
     #: R-3072. Those the service withdrew and lists again, unmoved, whose rows stay where rekordbox has them.
     unread_held: tuple[str, ...] = ()
+    #: R-3072. Those the record goes on saying nobody has placed since the service listed them again.
+    returned: tuple[str, ...] = ()
     #: U1112. Rows kept for a release the service swapped in for the one held.
     relinked: tuple[Relinked, ...] = ()
     #: U1112. Rows kept for an account track gone from the playlist that the

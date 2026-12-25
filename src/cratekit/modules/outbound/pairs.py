@@ -212,6 +212,10 @@ class Pair:
     #: than a person taking them off. Kept, never asked about again, until the
     #: account lists them or their row leaves rekordbox.
     kept_off: tuple[str, ...] = ()
+    #: R-3072. Those the account lists again last, where the record kept them, with no title
+    #: to read, whose rows stay where rekordbox has them: no person gave either side that
+    #: place. Replaced by each snapshot.
+    returned: tuple[str, ...] = ()
     #: R-2941. What a write that recorded no snapshot is known to have left on
     #: the account, and when, so a list from before it is told from that one.
     #: Cleared once the snapshot moves.
@@ -274,6 +278,8 @@ class Pair:
             record["stop_seen"] = self.stop_seen.to_json()
         if self.kept_off:
             record["kept_off"] = list(self.kept_off)
+        if self.returned:
+            record["returned"] = list(self.returned)
         if self.left is not None:
             record["left"] = {"tracks": list(self.left), "at": self.left_at}
         if self.order_left is not None:
@@ -493,6 +499,9 @@ class PairStore:
         kept_off = value.get("kept_off") or []
         if not _ids(kept_off):
             raise refused("keeps tracks off the account that are not ids")
+        returned = value.get("returned") or []
+        if not _ids(returned):
+            raise refused("says the account lists tracks again that are not ids")
         left = value.get("left")
         if left is not None and not (
             isinstance(left, Mapping) and _ids(left.get("tracks")) and _moment(left.get("at"))
@@ -545,6 +554,7 @@ class PairStore:
             seen_at="" if seen is None else seen["at"],
             stop_seen=stop_seen,
             kept_off=tuple(kept_off),
+            returned=tuple(returned),
             left=None if left is None else tuple(left["tracks"]),
             left_at="" if left is None else left["at"],
             order_left=None if ordered is None else OrderLeft(
@@ -669,7 +679,8 @@ class PairStore:
         self, account_id: str, *, account: Sequence[str] | None = None,
         rekordbox: Sequence[Membership] | None = None, links: Mapping[str, str] | None = None,
         name: str | None = None, account_added: Mapping[str, str] | None = None,
-        kept_off: Sequence[str] = (), asked: Mapping[str, Mapping[str, str]] | None = None,
+        kept_off: Sequence[str] = (), returned: Sequence[str] = (),
+        asked: Mapping[str, Mapping[str, str]] | None = None,
     ) -> Pair:
         """Record what a side holds now that it was written. A side passed None is kept.
 
@@ -677,7 +688,7 @@ class PairStore:
         side, since a date is about the base it was read with (U202). ``links``
         is MERGED, never replacing: a later sync that did not ask about a track
         learned nothing that undoes its link. The time moves only with a side.
-        ``kept_off`` (U1112) replaces the tracks held kept off, and only beside
+        ``kept_off`` (U1112) and ``returned`` (R-3072) replace what is held, and only beside
         an account side, as the dates do. ``asked`` (R-3040, R-3057) replaces
         what is kept of the adds of writes before this one, and only with a side.
         """
@@ -711,6 +722,7 @@ class PairStore:
                     if account is not None
                     else held.kept_off
                 ),
+                returned=tuple(map(str, returned)) if account is not None else held.returned,
                 left=None if moved else held.left,
                 left_at="" if moved else held.left_at,
                 order_left=None if moved else held.order_left,

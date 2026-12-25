@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
+from cratekit.core.cause import CratekitError
+from cratekit.modules.outbound import pairs
+from cratekit.sync import pair_screen
 from tests._sync_builders import exited
 from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_rebuild import _release_process_locks as _release_process_locks  # noqa: PLC0414
@@ -49,6 +54,16 @@ def _ends(pair: Twice, rekordbox: str, tidal: str) -> None:
     _reads(pair)
     exited(sync())
     _settled_as(pair, *rekordbox)
+
+
+def _said(pair: Twice) -> tuple[str, ...]:
+    """The tracks the record says nobody placed since they came back."""
+    return pair.pair().returned
+
+
+def _stays(pair: Twice, rekordbox: str, tidal: str) -> None:
+    exited(sync())
+    assert "".join(pair.held) == rekordbox and pair.provider.members == [f"t{one}" for one in tidal]
 
 
 @pytest.mark.parametrize("gone", ("3", "1", "2"))
@@ -212,3 +227,151 @@ def test_one_whose_row_is_taken_off_in_rekordbox_is_not_brought_back(four):
     four.takes_off("rekordbox", "3")
     exited(sync())
     assert four.held == ["1", "2", "4"]
+
+
+# While it goes on not reading
+
+
+@pytest.mark.parametrize(
+    ("gone", "tidal", "ends"), (("1", "52341", "51234"), ("3", "51243", "51234"), ("3", "12543", "12534"))
+)
+@pytest.mark.parametrize("syncs", (1, 3))
+def test_a_track_put_on_tidal_a_sync_or_more_after_it_came_back_keeps_its_place(four, gone, tidal, ends, syncs):
+    """The record goes on saying nobody placed it, or it read as a place rekordbox gave it."""
+    _withdrawn(four, gone)
+    was = tidal.replace("5", "")
+    _back(four, was, gone)
+    for _ in range(syncs):
+        _stays(four, "1234", was)
+    _back(four, tidal, gone)
+    _ends(four, ends, tidal)
+
+
+def test_a_track_put_first_on_tidal_that_lands_a_sync_later_ends_first(four):
+    _withdrawn(four, "1")
+    four.world.sql("UPDATE djmdContent SET rb_local_deleted = 1 WHERE ID = '5'")
+    _back(four, "52341", "1")
+    exited(sync())
+    assert four.held == ["1", "2", "3", "4"]
+    four.world.sql("UPDATE djmdContent SET rb_local_deleted = 0 WHERE ID = '5'")
+    four.right()
+    _ends(four, "51234", "52341")
+
+
+@pytest.mark.parametrize("tidal", ("4231", "2143", "2314"))
+def test_another_moved_on_tidal_a_sync_later_takes_it_where_tidal_lists_it(four, tidal):
+    gone = tidal[-1]
+    _withdrawn(four, gone)
+    _back(four, "1234".replace(gone, "") + gone, gone)
+    exited(sync())
+    _back(four, tidal, gone)
+    exited(sync())
+    _settled_as(four, *tidal)
+
+
+def test_a_row_a_person_moves_while_it_does_not_read_keeps_that_place(four):
+    """That place is theirs, owed to Tidal over a move of another there (R-3043)."""
+    _withdrawn(four, "3")
+    _back(four, "1243", "3")
+    exited(sync())
+    four.puts("3", "1", "2", "4")
+    _stays(four, "3124", "1243")
+    _back(four, "2143", "3")
+    _stays(four, "3214", "2143")
+
+
+def test_one_taken_off_tidal_after_it_came_back_is_taken_off_rekordbox(four):
+    """The catalogue offers it, so a person took it off, whatever was withdrawn before."""
+    _withdrawn(four, "3")
+    _back(four, "1243", "3")
+    exited(sync())
+    four.takes_off("account", "3")
+    exited(sync())
+    _settled_as(four, *"124")
+
+
+def test_the_record_says_it_until_it_reads(four):
+    _withdrawn(four, "3")
+    _back(four, "1243", "3")
+    exited(sync())
+    assert _said(four) == ("t3",)
+    exited(sync())
+    assert _said(four) == ("t3",)
+    _reads(four)
+    exited(sync())
+    assert _said(four) == ()
+
+
+def test_a_stopped_sync_finished_since_forgets_none_of_it(four):
+    _withdrawn(four, "1")
+    _back(four, "2341", "1")
+    exited(sync())
+    four.puts("1", "2", "3", "4", "5", add=("5",))
+    four.stopped_by(lands=True, add=1)
+    four.right()
+    exited(sync())
+    exited(sync())
+    assert _said(four) == ("t1",) and four.held == ["1", "2", "3", "4", "5"]
+    _back(four, "6" + "".join(one[1:] for one in four.provider.members), "1")
+    exited(sync())
+    assert four.held == ["6", "1", "2", "3", "4", "5"]
+
+
+def test_a_pair_whose_record_alone_says_it_is_not_settled_once_it_reads(four, monkeypatch):
+    """Its row was last in rekordbox too, so a sync has nothing else to write."""
+    told: list[frozenset[str]] = []
+    real = pair_screen.unsettled
+    monkeypatch.setattr(pair_screen, "unsettled", lambda *said: told.append(real(*said)) or told[-1])
+    _withdrawn(four, "4")
+    _back(four, "1234", "4")
+    for unread, moves in (("4", True), ("4", False), ("", True), ("", False)):
+        _reads(four, *unread)
+        four.right()
+        told.clear()
+        exited(sync())
+        assert bool(told[0]) is moves
+        assert _said(four) == tuple(f"t{one}" for one in unread)
+
+
+@pytest.mark.parametrize("wrong", ("t3", [3], [""]))
+def test_a_record_that_says_it_of_what_is_no_track_refuses(four, wrong):
+    store = pairs.PairStore(four.world.cfg)
+    document = json.loads(store.path.read_text())
+    document["pairs"][four.account_id]["returned"] = wrong
+    store.path.write_text(json.dumps(document))
+    with pytest.raises(CratekitError) as refused:
+        store.get(four.account_id)
+    assert refused.value.cause.reason == "sync-pair-store-unusable"
+
+
+# Beside others
+
+
+@pytest.mark.parametrize("gone, tidal, ends", (("1", "52341", "51234"), ("3", "12543", "12534")))
+def test_a_track_added_on_both_sides_beside_it_takes_tidals_place(four, gone, tidal, ends):
+    _withdrawn(four, gone)
+    four.puts("1", "2", "3", "4", "5", add=("5",))
+    _back(four, tidal, gone)
+    _ends(four, ends, tidal)
+
+
+def test_another_unread_one_added_on_both_sides_goes_where_tidal_lists_it(four):
+    """Tidal placed 5, and nobody 3."""
+    _withdrawn(four, "3")
+    four.puts("1", "2", "3", "4", "5", add=("5",))
+    _back(four, "51243", "3", "5")
+    _ends(four, "51234", "51243")
+
+
+def test_the_gate_counts_none_held_as_put_where_tidal_lists_it(four):
+    _withdrawn(four, "3")
+    _back(four, "51243", "3")
+    assert "where the account lists it" not in _gate(four)
+
+
+def test_a_plan_rekordboxs_order_leads_is_not_refused_for_its_move(four):
+    """As it was: that plan judged nothing by where the track stood."""
+    _withdrawn(four, "3")
+    four.puts("2", "1", "3", "4")
+    _back(four, "1243", "3")
+    assert not _approved_after(four, "3124").get("cause")
