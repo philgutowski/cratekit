@@ -18,7 +18,8 @@ from cratekit.sync import (
     pair_write,
     unavailable,
 )
-from tests._sync_builders import exited
+from tests._sync_builders import exited, failed
+from tests.test_outbound_failed_add_read_back import lost
 from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_rebuild import _release_process_locks as _release_process_locks  # noqa: PLC0414
 from tests.test_rebuild import cfg as cfg  # noqa: PLC0414
@@ -1262,6 +1263,98 @@ def test_with_a_track_the_stop_took_off_a_list_from_before_it_is_not_recorded(fo
     assert four.base() == base and four.held == list("432")
     _twice(four)
     _settled_as(four, *"432")
+
+
+def test_an_order_only_an_earlier_stops_moves_passed_is_one_tidal_stood_in(four):
+    """3, 2, 1, 4 was on its way to 4, 3, 2, 1, two of whose moves are known to have landed."""
+    four.puts(*"4321")
+    four.stopped_by(lands=True, move=3)
+    assert not any("3214" in way for way in _ways(four))
+    four.puts(*"3214")
+    four.right()
+    four.stopped_by(lands=True, move=1)
+    half = _tidal(four)
+    assert half not in ("3214", "4321")
+    synced = four.pair().synced
+    assert pair_cli.LEFT_OUT in _codes(_served(four, "3214", whole=True))
+    assert four.pair().synced == synced
+    _twice(four)
+    _settled_as(four, *"3214")
+
+
+def test_a_stopped_move_not_known_to_have_landed_is_no_order_tidal_is_known_to_have_stood_in(four):
+    """That stop's last move is the one with no answer, so its end is finished at once as before."""
+    four.puts(*"4321")
+    four.stopped_by(lands=False, move=3)
+    _on_tidal(four, "4321")
+    assert pair_cli.LEFT_OUT not in _codes(exited(sync()))
+    assert list(four.base()) == ["t4", "t3", "t2", "t1"]
+
+
+def test_an_order_a_whole_sync_read_tidal_in_and_moved_it_from_is_one_too(four):
+    """2, 1, 3, 4 was the half done order that sync finished, which no snapshot ever held."""
+    four.puts(*"4321")
+    four.stopped_by(lands=True, move=1)
+    _twice(four)
+    assert list(four.base()) == ["t4", "t3", "t2", "t1"]
+    four.puts(*"2134")
+    four.stopped_by(lands=True, move=1)
+    assert _tidal(four) != "2134"
+    synced = four.pair().synced
+    assert pair_cli.LEFT_OUT in _codes(_served(four, "2134", whole=True))
+    assert four.pair().synced == synced
+    _twice(four)
+    _settled_as(four, *"2134")
+
+
+def test_an_order_two_snapshots_back_is_one_too(four):
+    _synced_as(four, "4321", "1423", "1234")
+    four.puts(*"4321")
+    four.stopped_by(lands=True, move=1)
+    synced = four.pair().synced
+    assert pair_cli.LEFT_OUT in _codes(_served(four, "4321", whole=True)) and four.pair().synced == synced
+
+
+def test_the_hours_are_counted_from_the_last_move_not_the_first(four, monkeypatch):
+    """Moves an hour apart, as a provider that slows them down can leave them."""
+    _synced_as(four, "4321", "1234")
+    real = pair_stopped.moving_step
+
+    def began_two_hours_ago(**said):
+        return real(**{**said, "at": (datetime.now(UTC) - timedelta(hours=2)).isoformat()})
+
+    monkeypatch.setattr(pair_stopped, "moving_step", began_two_hours_ago)
+    four.puts(*"4321")
+    four.stopped_by(lands=True, move=3)
+    _hours_on(four, 5)
+    four.right()
+    assert pair_cli.LEFT_OUT in _codes(exited(sync())), "seven hours after the first and five after the last"
+
+
+def test_a_continue_of_a_run_whose_every_move_was_accepted_records_it_at_once(four, monkeypatch):
+    """It stopped at the read after them."""
+    _synced_as(four, "4321", "1234")
+    four.puts(*"4321")
+    real = pair_cli._settle
+
+    def unread(cfg, done):
+        raise lost()
+
+    monkeypatch.setattr(pair_cli, "_settle", unread)
+    run_id = failed(sync())["run_id"]
+    monkeypatch.setattr(pair_cli, "_settle", real)
+    assert _tidal(four) == "4321" and list(four.base()) == ["t1", "t2", "t3", "t4"]
+    four.right()
+    exited(four.again("continued", run_id))
+    assert list(four.base()) == ["t4", "t3", "t2", "t1"]
+
+
+def test_a_continue_past_the_six_hours_records_it_as_before(four):
+    run_id = _stopped_on_the_way_back(four, move=3)
+    _hours_on(four, 7)
+    four.right()
+    exited(four.again("continued", run_id))
+    assert list(four.base()) == ["t4", "t3", "t2", "t1"]
 
 
 def test_a_stop_an_older_version_recorded_is_judged_as_it_was(four, monkeypatch):

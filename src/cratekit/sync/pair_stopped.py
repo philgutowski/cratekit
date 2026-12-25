@@ -894,8 +894,6 @@ def stood_before(ways: Iterable[tuple[Sequence[str], Sequence[str]]], order: Seq
     there = set(wanted)
     held: dict[str, None] = {}
     for start, end in ways:
-        if not there <= {*start, *end}:
-            continue
         for state in passed(start, end):
             if tuple(one for one in dict.fromkeys(state) if one in there) == wanted:
                 held.update(dict.fromkeys(state))
