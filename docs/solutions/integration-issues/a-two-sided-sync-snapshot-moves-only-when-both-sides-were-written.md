@@ -122,8 +122,9 @@ that answer with no minutes over it: too tight brings a track back, too loose ta
 A run continued writes the plan its gates showed, so the check before the write has the same question of every track that
 plan takes off (R-3065, 2026-12-25): still listed, is it a removal that never landed or a person's put back? What the
 playlist holds is the same list either way where the track was last on it, since the provider puts one back last. Only the
-provider's date tells, later than the one the plan read. Elsewhere on the list the put back reads as a reorder, which refused already,
-so a fixture that takes off its first track shows no defect.
+provider's date tells, later than the one the plan read. Put back last from elsewhere on the list, it reads as a reorder, which refused
+already, but only until the run has sent a move, since its order is not read after that. So a fixture that takes off its first
+track and stops before the order shows no defect.
 
 ## The order has a later base of its own (R-3038, 2026-12-24)
 

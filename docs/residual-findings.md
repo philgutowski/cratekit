@@ -3523,6 +3523,8 @@ for it; with none it goes either way, as R-3059 says.
 **Closes when:** the check reads the date of every track the plan takes off, as it does of those. Earns an issue by the board bar's
 (a): a track a person added is taken off their playlist.
 
+**Closed 2026-12-25, #1880.** The check before the write asks the date of every track the plan takes off, and one still listed that Tidal dates later than the plan read refuses the run as stale with nothing written (`pair_check._put_back`, `docs/restart/r3065.md`). With no date on either side it reads as before, and a sync's own add keeps R-3057's rule. `tests/test_sync_pair_put_back_before_a_continue.py` drives it.
+
 ---
 
 ## R-3066. A track a person put on both sides of a pair since the last whole sync, read there by a sync with rekordbox skipped and taken off in rekordbox since, comes back
