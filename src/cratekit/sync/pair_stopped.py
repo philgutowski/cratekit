@@ -67,6 +67,10 @@ reads every such record (:func:`asked_rows`), the latest alone never standing fo
 One answered as landed is kept the same way beside the snapshot (:func:`asked_beside`, R-3057),
 since a sync that skips a side records none to hold it.
 
+**AND WHERE IT STANDS SAYS A PERSON MOVED IT (R-3076).** The account puts an added track last, so
+where the write sent no move, one it asked for standing before a track it read there was put
+there since (:func:`adds_moved`), though whether it landed was never known.
+
 Pure: it reads and writes nothing. Layer: modules.
 """
 
@@ -631,9 +635,12 @@ def left_on_both(
     return LeftOnBoth(account, rekordbox, agreed, dates)
 
 
-def account_left(write: StoppedWrite) -> tuple[str, ...]:
-    """The account as ``write`` left it, in the order it asked: a track that never landed is not there."""
-    there = set(write.start)
+def account_left(write: StoppedWrite, landed: Iterable[str] = ()) -> tuple[str, ...]:
+    """The account as ``write`` left it, in the order it asked: a track that never landed is not there.
+
+    ``landed`` are those read there since that it never knew to have (R-3076).
+    """
+    there = {*write.start, *landed}
     return tuple(one for one in pair_merge.placed(write.target, write.start) if one in there)
 
 
@@ -848,6 +855,43 @@ def positions(start: Sequence[str], target: Sequence[str], now: Sequence[str]) -
     )
 
 
+def adds_moved(
+    write: StoppedWrite,
+    now: Sequence[str],
+    *,
+    added: Callable[[str], datetime | None],
+    own: Collection[str],
+) -> tuple[str, ...]:
+    """The tracks ``write`` asked for and never knew to have landed that a person moved on the account since (R-3076).
+
+    AN ADD LANDS LAST, so one found in ``now`` before a track that write read there was moved.
+    ONLY WHERE THE WRITE SENT NO MOVE, which would have put it there itself. NOT ONE BEFORE A TRACK
+    THE ACCOUNT ``added`` AS LATE OR LATER, put back there since or another of the same write's
+    adds, which stands after it by itself. Where either has no date, only a track of ``own``,
+    which a write asked for, is passed over so. What a later stop added while it finished
+    this one is asked too (R-3020).
+    """
+    if not write.sent_nothing:
+        return ()
+    place = {one: index for index, one in enumerate(dict.fromkeys(now))}
+
+    def was_there(one: str, add: str) -> bool:
+        stood, landed = added(one), added(add)
+        return stood < landed if stood is not None and landed is not None else one not in own
+
+    return tuple(
+        dict.fromkeys(
+            add
+            for stop in (write, write.owed)
+            if stop is not None
+            for add in stop.target
+            if add in place
+            and add not in stop.start
+            and any(place.get(one, -1) > place[add] and was_there(one, add) for one in stop.start)
+        )
+    )
+
+
 def shows(end: Sequence[str], now: Sequence[str]) -> bool:
     """Whether the account's order ``now`` is the order ``end`` a write's moves leave (U231).
 
@@ -878,7 +922,7 @@ def reordered(kept: Sequence[str], now: Sequence[str]) -> bool:
 
 
 __all__ = [
-    "Asked", "LeftOnBoth", "Owed", "StoppedWrite", "account_left", "account_of", "asked_lately", "asked_row", "asked_rows",
+    "Asked", "LeftOnBoth", "Owed", "StoppedWrite", "account_left", "adds_moved", "account_of", "asked_lately", "asked_row", "asked_rows",
     "doubted_since", "finished", "front_moves", "known_off", "left_on_both", "left_out", "moving_step", "row_of",
     "shows", "ordering_step", "passed", "passed_by", "positions", "reached", "reordered", "stopped_writes", "with_dates"
 ]
