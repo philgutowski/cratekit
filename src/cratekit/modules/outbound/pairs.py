@@ -146,6 +146,10 @@ class OrderLeft:
 
     ``finished`` (R-3041) is whether that write, or one before it, finished that run's order
     and read the account back in it. False in a store from before it was kept.
+
+    ``stops_alone`` (R-3044) is whether only syncs that stopped kept an order since the
+    snapshot, this one among them. False once one that finished skipped a side, and in a
+    store from before it was kept, when no other kept one.
     """
 
     account: tuple[str, ...]
@@ -155,6 +159,7 @@ class OrderLeft:
     finishing: str = ""
     unseen: tuple[Unseen, ...] = ()
     finished: bool = False
+    stops_alone: bool = False
 
     def to_json(self) -> dict[str, Any]:
         return {
@@ -163,6 +168,7 @@ class OrderLeft:
             **({"finishing": self.finishing} if self.finishing else {}),
             **({"unseen": [one.to_json() for one in self.unseen]} if self.unseen else {}),
             **({"finished": True} if self.finished else {}),
+            **({"stops_alone": True} if self.stops_alone else {}),
         }
 
 
@@ -507,6 +513,7 @@ class PairStore:
             and _moment(ordered.get("at"))
             and isinstance(ordered.get("finishing", ""), str)
             and isinstance(ordered.get("finished", False), bool)
+            and isinstance(ordered.get("stops_alone", False), bool)
             and isinstance(ordered.get("unseen", []), list)
             and all(
                 isinstance(one, Mapping)
@@ -555,6 +562,7 @@ class PairStore:
                     for one in ordered.get("unseen", [])
                 ),
                 ordered.get("finished", False),
+                ordered.get("stops_alone", False),
             ),
             order_ways=tuple((tuple(start), tuple(end)) for start, end in ways),
             read_past=tuple(tuple(one) for one in past),

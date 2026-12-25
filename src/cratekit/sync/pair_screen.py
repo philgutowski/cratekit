@@ -878,10 +878,10 @@ def _settled(one: PairPlan, kept: Any) -> bool:
     if one.withheld:
         # A short listing records the links alone, and says a kept order again (R-3038).
         return _as_the_snapshot(kept) or _said_again(one, kept)
-    if not _as_the_snapshot(kept):
+    if not (_as_the_snapshot(kept) or (one.own_adds_awaited and _said_again(one, kept))):
         # R-3038. BOTH SIDES CAN STAND AS THE SNAPSHOT SAYS, put back there since a sync
         # that skipped one, or stopped. The order it kept goes only as this sync records, or
-        # keeps this one, where it waits with nothing recorded (R-3035).
+        # is said again by one that waits with nothing recorded (R-3035).
         return False
     # U1112. With every withdrawn track kept, as ``pair_write._record`` keeps it.
     held = tuple(pair_merge.distinct((*one.account_now, *one.kept_off)))
@@ -903,6 +903,7 @@ def _as_the_snapshot(kept: Any) -> bool:
     """Whether the order kept on a pair, if any, says no more than its snapshot does (R-3044).
 
     As a stop at its first request leaves it, so a pair put back since has nothing to record.
+    NEVER ONE A SYNC THAT SKIPPED A SIDE KEPT, which finished, so what it left is still to record.
     A TRACK IT HOLDS ON THE ACCOUNT ALONE says more: taken off and put back elsewhere later,
     it would read as a reorder made there, over one made in rekordbox. So does one the
     account did not place at that sync, whose move is still to be told (R-3042).
@@ -910,6 +911,8 @@ def _as_the_snapshot(kept: Any) -> bool:
     left = kept.order_left
     if left is None:
         return True
+    if not left.stops_alone:
+        return False
     account = kept.account or ()
     rows = [member.content_id for member in kept.rekordbox or ()]
     return (

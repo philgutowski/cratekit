@@ -766,7 +766,9 @@ def test_a_kept_order_reads_back_and_one_that_is_not_one_refuses(three):
     document = json.loads(store.path.read_text())
     held = document["pairs"][three.account_id]
     assert kept is not None and held["order_left"] == kept.to_json()
-    for field, wrong in (("account", ["t1", ""]), ("rekordbox", "132"), ("leader", "both"), ("at", ""), ("finishing", 1)):
+    for field, wrong in (
+        ("account", ["t1", ""]), ("rekordbox", "132"), ("leader", "both"), ("at", ""), ("finishing", 1), ("stops_alone", "no")
+    ):
         said = {**held, "order_left": {**kept.to_json(), field: wrong}}
         store.path.write_text(json.dumps({**document, "pairs": {three.account_id: said}}))
         with pytest.raises(CratekitError) as refused:
@@ -784,6 +786,11 @@ def test_a_kept_order_reads_back_and_one_that_is_not_one_refuses(three):
     store.path.write_text(json.dumps({**document, "pairs": {three.account_id: said}}))
     assert three.pair().order_left.unseen == (pairs.Unseen(("t1", "t2", "t3"), ("t1", "t3"), ("t3",)),)
     assert three.pair().order_left.to_json() == said["order_left"]
+    # R-3044. ONE THAT SAYS NOTHING OF IT was kept before a stop kept any.
+    assert not three.pair().order_left.stops_alone
+    said["order_left"]["stops_alone"] = True
+    store.path.write_text(json.dumps({**document, "pairs": {three.account_id: said}}))
+    assert three.pair().order_left.stops_alone and three.pair().order_left.to_json() == said["order_left"]
     # ONE FROM BEFORE THIS WAS KEPT is judged by the snapshot, as it was.
     del held["order_left"]
     store.path.write_text(json.dumps(document))
@@ -845,6 +852,34 @@ def test_a_pair_put_back_over_a_kept_order_that_lacks_a_track_records_that_once(
     three.takes_off("rekordbox", "4")
     _served_whole(three, "123")
     assert _asked_a_gate(three) and _left(three)[0] == "123"
+    assert not _asked_a_gate(three)
+
+
+def _stops_adding(pair: Twice) -> None:
+    """A sync stopped at its add of 5, which did not land, the row then taken off."""
+    pair.puts("1", "2", "3", "5", add=("5",))
+    pair.stopped_by(lands=False, add=1)
+    pair.takes_off("rekordbox", "5")
+    pair.right()
+
+
+@pytest.mark.parametrize("stop", ("none", "before", "after"))
+def test_an_order_a_skipped_sync_kept_is_recorded_though_it_says_no_more_than_the_snapshot(three, stop):
+    """That sync finished, so what it left is still to record, a stop before it or after it as well."""
+    if stop == "before":
+        _stops_adding(three)
+        assert three.pair().order_left.stops_alone
+    three.puts("1", "2", "3", "4", add=("4",))
+    _skipping("rekordbox")
+    assert not three.pair().order_left.stops_alone
+    for side in SIDES:
+        three.takes_off(side, "4")
+    three.right()
+    _skipping("rekordbox")
+    if stop == "after":
+        _stops_adding(three)
+    assert _left(three)[0] == "123" and not three.pair().order_left.stops_alone
+    assert _asked_a_gate(three) and _left(three) is None
     assert not _asked_a_gate(three)
 
 

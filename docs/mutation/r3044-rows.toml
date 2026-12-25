@@ -39,25 +39,14 @@ old = '''        if not rekordbox and not ordered_before:
 new = ''''''
 
 [[rows]]
-id = "W5_whole_keeps"
-description = "apply_pair: a sync that neither stopped nor skipped keeps its order too"
-file = "src/cratekit/sync/pair_write.py"
-surface = "user"
-tests = ["tests/test_sync_pair_order_since.py"]
-old = '''            keep=kept_before or rekordbox_after is None or account_after is None,
-'''
-new = '''            keep=True,
-'''
-
-[[rows]]
 id = "W6_forgets_the_one_before"
 description = "apply_pair: an order kept before a withheld sync is let go"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_since.py"]
-old = '''            keep=kept_before or rekordbox_after is None or account_after is None,
+old = '''            keep=kept_before or skipped,
 '''
-new = '''            keep=rekordbox_after is None or account_after is None,
+new = '''            keep=skipped,
 '''
 
 [[rows]]
@@ -221,9 +210,23 @@ surface = "user"
 tests = ["tests/test_sync_pair_order_since.py"]
 old = '''    if left is None:
         return True
-    account ='''
-new = '''    return left is None
-    account ='''
+    if not left.stops_alone:
+'''
+new = '''    if True:
+        return left is None
+    if not left.stops_alone:
+'''
+
+[[rows]]
+id = "S8_a_skipped_syncs_as_a_stops"
+description = "_as_the_snapshot: an order a sync that skipped a side kept is set aside as a stop's is"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''    if not left.stops_alone:
+        return False
+'''
+new = ''''''
 
 [[rows]]
 id = "S2_more_on_tidal"
@@ -286,6 +289,11 @@ reason = "at the cap: killed by its own test on 8d948a26b, the guard unchanged s
 id = "P5_nothing_kept_still_read"
 description = "_order_stopped: a stop is read though nothing was kept as it began"
 reason = "no test tells it: 147 sequences on a record an older version left end the same; kept, the line being main's own"
+
+[[dropped]]
+id = "W5_whole_keeps"
+description = "apply_pair: a sync that neither stopped nor skipped keeps its order too"
+reason = "at the cap: killed by its own test on 8d948a26b and by hand since, and its family is measured here"
 
 [[dropped]]
 id = "P11_a_later_stop_as_alone"

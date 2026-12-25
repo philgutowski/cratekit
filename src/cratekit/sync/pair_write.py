@@ -223,8 +223,11 @@ def order_left(
     *,
     rekordbox_after: Sequence[playlist_pair.Row] | None = None,
     account_after: Sequence[str] | None = None,
+    skipped: bool = False,
 ) -> Any:
     """The ``pairs.OrderLeft`` a write of ``one`` leaves, a side passed None standing as the plan read it (R-3038).
+
+    ``skipped`` is whether it finished with a side skipped, which no stop does (R-3044).
 
     A TRACK THE PLAN COULD NOT READ MAY HAVE BEEN MOVED, and kept only where it stands that
     move would never lead, so it is said beside the order (R-3042). Not one whose row this
@@ -263,6 +266,7 @@ def order_left(
         finishing=one.finishing if one.over_sent_moves else "",
         finished=finished,
         unseen=_unseen(one, held, was, taken, listed),
+        stops_alone=not skipped and (held.order_left is None or held.order_left.stops_alone),
     )
 
 
@@ -310,12 +314,14 @@ def _keep_order(
     rekordbox_after: Sequence[playlist_pair.Row] | None,
     account_after: Sequence[str] | None = None,
     keep: bool = True,
+    skipped: bool = False,
 ) -> None:
     """Keep the order this write leaves on each side, for the next plan to tell a person's by (R-3038).
 
     BEFORE THE ACCOUNT IS ASKED ANYTHING, for a write that may stop there (R-3044), and
     after one that moved no snapshot. ``keep`` false lets go of what this write itself
     kept: it neither stopped nor skipped a side, and no sync since the snapshot had.
+    ``skipped`` is :func:`order_left`'s.
     """
     from cratekit.modules.outbound import pairs
 
@@ -326,7 +332,9 @@ def _keep_order(
     if not keep:
         store.leave_order(one.target.account_id, None, held.order_ways)
         return
-    left = order_left(one, held, rekordbox_after=rekordbox_after, account_after=account_after)
+    left = order_left(
+        one, held, rekordbox_after=rekordbox_after, account_after=account_after, skipped=skipped
+    )
     store.leave_order(one.target.account_id, left, _order_ways(one, held, left, account_after))
 
 
@@ -833,12 +841,14 @@ def apply_pair(
         there = account_after if account_after is not None else one.account_listed
         pairs.PairStore(cfg).leave(one.target.account_id, there, at=timestamp())
     if not done.snapshot:
+        skipped = rekordbox_after is None or account_after is None
         _keep_order(
             cfg,
             one,
             rekordbox_after=rekordbox_after,
             account_after=account_after,
-            keep=kept_before or rekordbox_after is None or account_after is None,
+            keep=kept_before or skipped,
+            skipped=skipped,
         )
     if one.own_adds_awaited:
         # R-3035. ITS RUN IS NOT DONE EITHER: a continue's own record is what says what it asked for.
@@ -1571,6 +1581,7 @@ def _settle(cfg: config.Config, done: Sequence[Done]) -> None:
                     settle.one,
                     rekordbox_after=settle.rekordbox_after,
                     account_after=reading,
+                    skipped=settle.rekordbox_after is None,
                 )
             settle.steps.mark(STEP_DONE, one.account_id or settle.one.target.key)
             settle.steps.let_go()
