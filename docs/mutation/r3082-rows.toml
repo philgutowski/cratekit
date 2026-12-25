@@ -158,6 +158,24 @@ old = '''sum(ends.values()) + surely < longest'''
 new = '''sum(ends.values()) + 2 * surely < longest'''
 
 [[rows]]
+id = "R17_half_a_trade"
+description = "plan_pair: a row placed since a stop is placed without the one it traded with"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
+old = '''followed = {**beside, **placed} if placed else {}'''
+new = '''followed = placed'''
+
+[[rows]]
+id = "R18_beside_none"
+description = "plan_pair: what the kept order says is followed though this rule places nothing"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_unread_passed_stop.py"]
+old = '''followed = {**beside, **placed} if placed else {}'''
+new = '''followed = {**beside, **placed}'''
+
+[[rows]]
 id = "S1_not_recorded"
 description = "begin_order: a stop never says the order it owed rekordbox"
 file = "src/cratekit/sync/pair_write.py"
