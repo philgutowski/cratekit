@@ -1670,11 +1670,47 @@ def test_a_track_put_back_leads_for_no_order_a_later_sync_kept(four, steps, last
     [
         (("unread 4", "account 4123", "rekordbox 3214", "move 1", "account 2134", "syncs", "skips account"), "3214"),
         (("unread 3", "account 1324", "rekordbox 2143", "move 1", "skips rekordbox", "rekordbox 3142"), "3142"),
-        # The write's own moves, read as a person's: as it was before R-3049, and a residual.
-        (("unread 2", "rekordbox 3421", "move 2", "rekordbox 1324", "skips account", "rekordbox 4321"), "3412"),
     ],
 )
 def test_a_stop_with_no_skipped_sync_before_it_is_read_as_it_was(four, steps, last):
+    _told(four, *steps, "unread", "syncs", "syncs", "syncs")
+    _settled_as(four, *last)
+
+
+@pytest.mark.parametrize(
+    "steps, last",
+    [
+        # The card: stopped at its second move, and the same stop continued, its order left pending.
+        (("unread 2", "rekordbox 3421", "move 2", "rekordbox 1324", "skips account"), "4321"),
+        (("unread 1", "rekordbox 3421", "move 2", "continued", "rekordbox 1324", "skips account"), "4321"),
+        # Stopped at its first, that stop's own rekordbox side skipped.
+        (("unread 2", "rekordbox 3421", "move 1 skip", "rekordbox 1324", "skips account"), "4321"),
+        # Two not read, neither of them moved.
+        (("unread 34", "rekordbox 2143", "move 2", "syncs", "rekordbox 1432", "skips rekordbox"), "1324"),
+        # A person moved another one on Tidal since, past nothing that says this one moved.
+        (("unread 3", "rekordbox 1423", "move 2", "account 2143", "syncs", "rekordbox 2134", "skips rekordbox"), "1342"),
+    ],
+)
+def test_what_a_stop_alone_moved_itself_is_no_move_of_a_track_not_read(four, steps, last):
+    """R-3074: no sync had skipped a side before the stop, and nobody moved the track on Tidal."""
+    _told(four, *steps, f"rekordbox {last}", "unread", "syncs", "syncs", "syncs")
+    _settled_as(four, *last)
+
+
+@pytest.mark.parametrize(
+    "steps, last",
+    [
+        # Moved before the stop, the run then continued or not.
+        (("unread 2", "account 2134", "rekordbox 4132", "move 1", "continued", "rekordbox 1423", "skips account", "rekordbox 3124"), "2413"),
+        (("unread 3", "account 1324", "rekordbox 4312", "move 1 skip", "skips rekordbox", "rekordbox 3214"), "4132"),
+        # Moved after it, to where only the order its last move may not have left would have it.
+        (("unread 4", "rekordbox 3412", "move 2", "account 4312", "syncs", "rekordbox 3412", "skips account", "rekordbox 2143"), "4312"),
+        # Moved after it, which one of the orders it can have left explains another way and the other does not.
+        (("unread 1", "rekordbox 3142", "move 3", "account 2341", "skips account", "rekordbox 1342", "skips account", "rekordbox 2143"), "1342"),
+        (("unread 24", "rekordbox 3214", "move 2", "account 1324", "skips account", "rekordbox 1342", "skips account", "rekordbox 1432"), "1324"),
+    ],
+)
+def test_a_move_made_before_or_after_a_stop_alone_leads_as_it_did(four, steps, last):
     _told(four, *steps, "unread", "syncs", "syncs", "syncs")
     _settled_as(four, *last)
 

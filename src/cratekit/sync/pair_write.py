@@ -198,8 +198,7 @@ def _unseen(
 
     known: dict[tuple[str, ...], dict[str, bool]] = {unseen.account: {} for unseen in kept}
     moved_before = {track for unseen in kept for track in unseen.moved}
-    # Only after a sync that skipped a side: a stop with none before it is judged as it always was.
-    ways = one.stop_ways if held.side_skipped else ()
+    ways = one.stop_ways
     as_left = any(not pair_merge.order_changed(listed, way) for way in ways)
     for track in last_known(was):
         if track not in absent and track not in unread:
@@ -208,14 +207,19 @@ def _unseen(
         # is judged where they found it, and one that is not was moved only if it was from there too.
         # One known moved is there only where the whole list is, or it may have been put back.
         # A stop since kept the order after some of them, and with it whatever a person had moved.
-        left = as_left or (
-            track not in moved_before and any(pair_merge.stands_as(track, listed, way) for way in ways)
-        )
+        beside = [pair_merge.stands_as(track, listed, way) for way in ways]
+        if held.side_skipped:
+            left = as_left or (track not in moved_before and any(beside))
+        else:
+            # R-3074. AFTER A STOP ALONE only one its moves are sure to account for: the whole list
+            # stands as they can have left it, or the track does whichever of them landed. One that
+            # stop knew to be moved, and any other, is judged as if it had sent none.
+            left = track not in moved_before and (as_left or (bool(ways) and all(beside)))
         before = earlier.get(track)
         order = last_known(was) if before is None else before.account
         there = listed if not left else order if before is None else one.stop_began
         stood = [order]
-        if before is None:
+        if before is None and held.side_skipped:
             stood.extend(map(last_known, ways))
         moved = track in moved_before
         if track in unread and not (moved and (left or pair_merge.stands_as(track, listed, was))):
