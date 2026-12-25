@@ -184,7 +184,9 @@ def test_a_part_written_run_names_a_new_run_only_for_a_track_it_did_not_add(stop
 @pytest.mark.parametrize(("put", "gained"), ((-1, 0), (0, 0), (1, 1), (None, 0)))
 def test_a_track_is_gained_only_where_its_date_is_after_the_plan(put, gained):
     planned = datetime(2026, 1, 2, tzinfo=UTC)
-    dates = {} if put is None else {"t9": (planned + timedelta(seconds=put)).isoformat()}
+    # t1, which the plan read, and t3, which it added, are both dated since: neither is ever a gain
+    dates = dict.fromkeys(("t1", "t3"), (planned + timedelta(hours=1)).isoformat())
+    dates |= {} if put is None else {"t9": (planned + timedelta(seconds=put)).isoformat()}
     one = SimpleNamespace(account_listed=("t1", "t2"), account_adds=("t3",))
     listing = SimpleNamespace(order=("t1", "t3", "t9"), dates=dates)
     assert pair_check._gained(one, listing, planned) == gained
