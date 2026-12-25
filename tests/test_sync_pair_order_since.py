@@ -1708,6 +1708,8 @@ def test_what_a_stop_alone_moved_itself_is_no_move_of_a_track_not_read(four, ste
         (("unread 3", "account 1324", "rekordbox 4312", "move 1 skip", "skips rekordbox", "rekordbox 3214"), "4132"),
         # Moved after it, to where only the order its last move may not have left would have it.
         (("unread 4", "rekordbox 3412", "move 2", "account 4312", "syncs", "rekordbox 3412", "skips account", "rekordbox 2143"), "4312"),
+        # Moved after it, past another one not read.
+        (("unread 12", "rekordbox 4123", "move 1", "account 4213", "syncs", "rekordbox 4321", "skips account", "rekordbox 2431"), "4213"),
         # Moved after it among others, with no order it can have left alone to say so.
         (("unread 24", "rekordbox 3214", "move 2", "account 1324", "skips account", "rekordbox 1342", "skips account", "rekordbox 1432"), "1324"),
     ],
