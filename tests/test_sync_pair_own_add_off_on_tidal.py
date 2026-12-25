@@ -283,8 +283,10 @@ def test_a_list_served_short_takes_nothing_out(pair, monkeypatch):
 def test_one_asked_for_again_since_and_never_answered_is_read_as_before(pair, order):
     """Its later add may be landing, so a list without it says nothing of a person."""
     _skipping(pair, "6", order=("6", "1", "2") if order else ())
-    # LEFT FIRST, OR WITH ONE TRACK THERE, so the next sync reads it as before and asks for it.
-    _off_tidal(pair, "6", *(() if order else ("2",)))
+    _off_tidal(pair, "6")
+    # LEFT FIRST, OR WITH A TRACK NO DATE IS KNOWN OF, so the next sync reads it as before and asks for it.
+    if not order:
+        pair.provider.members.insert(0, "t8")
     pair.right()
     pair.stopped_by(lands=False, rekordbox="skip", add=1)
     _in(pair, 7)
