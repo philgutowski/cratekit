@@ -165,8 +165,34 @@ def _record(
 
 
 
+def _moved_off(
+    one: PairPlan, held: Any, listed: Sequence[str], judged: Collection[str], readable: Sequence[str]
+) -> tuple[tuple[str, ...], frozenset[str]]:
+    """Where the last stop's moves left the account, and which of ``judged``, not read, a person moved off that (R-3096).
+
+    THE TRACKS THAT READ STAND WHERE THOSE MOVES CAN HAVE LEFT THEM and one that does not
+    read is elsewhere, so a person moved it, however few moves say so against the order kept
+    before. NOT IN AN ORDER THE ACCOUNT IS KNOWN TO HAVE STOOD IN, which the provider may
+    serve again, nor off a list served short. Fewer than two that read show no order.
+    """
+    none: tuple[tuple[str, ...], frozenset[str]] = ((), frozenset())
+    if one.withheld:
+        return none
+    ways = [way for way in one.stop_ways if len(set(way).intersection(readable)) > 1 and pair_stopped.shows(way, readable)]
+    snapshot = tuple(held.account or ())
+    known = [(snapshot, snapshot), *held.order_ways, *((start, target) for start, target, _sent, _later in one.stop_went)]
+    if not ways or any(pair_stopped.reached(start, end, listed) for start, end in known):
+        return none
+    return ways[-1], frozenset.intersection(*(pair_merge.moved_among(way, listed, judged, listed) for way in ways))
+
+
 def _unseen(
-    one: PairPlan, held: Any, was: Sequence[str], taken: Collection[str], listed: Sequence[str]
+    one: PairPlan,
+    held: Any,
+    was: Sequence[str],
+    taken: Collection[str],
+    listed: Sequence[str],
+    now: Sequence[str],
 ) -> Any:
     """The ``pairs.Unseen`` of the tracks ``one`` could not read, ``was`` the order last kept for the account (R-3042).
 
@@ -200,7 +226,7 @@ def _unseen(
             last = pair_merge.placed([track for track in last if track not in unseen.tracks], unseen.account)
         return last
 
-    known: dict[tuple[str, ...], dict[str, bool]] = {unseen.account: {} for unseen in kept}
+    known: dict[tuple[tuple[str, ...], bool], dict[str, bool]] = {(one.account, one.by_stop): {} for one in kept}
     moved_before = {track for unseen in kept for track in unseen.moved}
     # Only after a sync that skipped a side: a stop with none before it is judged by R-3060's rule.
     ways = one.stop_ways if held.side_skipped else ()
@@ -216,6 +242,9 @@ def _unseen(
     if one.stop_ways and not any(pair_merge.moved_among(way, listed, judged, listed) for way in one.stop_ways):
         since = one.stop_ways[-1]
     began = pair_stopped.began_before(() if ways else one.stop_went, since, judged)
+    # R-3096. AND ONE OFF WHERE THEY LEFT IT, the ones that read being there, a person moved: kept
+    # from there, so an older list says nothing once the account reads as those moves left it.
+    left_at, off = _moved_off(one, held, listed, judged, readable)
     for track in last:
         if track not in absent and track not in unread:
             continue
@@ -241,15 +270,19 @@ def _unseen(
                 or all(pair_merge.moved_among(then, place, (track,), readable, in_doubt=moved) for then in stood)
                 for place in places
             )
+        if not moved and before is None and track in off and pair_merge.stands_as(track, now, listed):
+            known.setdefault((left_at, True), {})[track] = True
+            continue
         if moved or track in absent or all(pair_merge.moved_among(order, place, (track,), unread) for place in places):
-            known.setdefault(order, {})[track] = moved
+            known.setdefault((order, before is not None and before.by_stop), {})[track] = moved
     return tuple(
         pairs.Unseen(
             order,
             tuple(track for track in order if track in tracks),
             tuple(track for track in order if tracks.get(track)),
+            by_stop,
         )
-        for order, tracks in known.items()
+        for (order, by_stop), tracks in known.items()
         if tracks
     )
 
@@ -340,7 +373,7 @@ def order_left(
         finishing=one.finishing if one.over_sent_moves else "",
         finished=finished,
         finished_at=finished_at,
-        unseen=_unseen(one, held, was, taken, listed),
+        unseen=_unseen(one, held, was, taken, listed, now),
         owed=_owed(one, held, now, rekordbox),
         stops_alone=not skipped and (held.order_left is None or held.order_left.stops_alone),
     )

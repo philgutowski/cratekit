@@ -538,13 +538,16 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             )
         }
         listed = tuple(key for key in now if key not in back)
+        shown = tuple(key for key in listed_keys if key not in back)
         stood = pair_merge.distinct(key for one in left.account if (key := alias(one)) not in back)
         unplaced = {alias(one) for unseen in left.unseen for one in unseen.tracks}
         return pair_merge.Stopped(
             account=tuple(key for key in stood if key not in unplaced),
             rekordbox=tuple(as_key(content_id) for content_id in left.rekordbox),
             leader=left.leader,
-            unseen_moved=any(_unseen_moved(one, stood, listed, alias=alias) for one in left.unseen),
+            unseen_moved=any(
+                _unseen_moved(one, stood, listed, shown=shown, alias=alias) for one in left.unseen
+            ),
         )
 
     # U225. The account's order is read as the stopped write's target, each
@@ -1303,7 +1306,7 @@ def _order_stopped(
 
 
 def _unseen_moved(
-    unseen: Any, stood: Sequence[str], now: Sequence[str], *, alias: Callable[[str], str]
+    unseen: Any, stood: Sequence[str], now: Sequence[str], *, shown: Sequence[str], alias: Callable[[str], str]
 ) -> bool:
     """Whether a track of ``unseen`` that reads now was moved on the account since it was last known to stand (R-3042).
 
@@ -1311,9 +1314,15 @@ def _unseen_moved(
     and where it is not back for certain. Any other was where it stands off where it was
     last known to. NOT WHILE EVERY TRACK IT PASSED STILL DOES NOT READ, since among those
     that do it stands where it did.
+
+    R-3096. ONE KEPT FROM WHERE A STOP LEFT IT (``by_stop``) was told from one list, so it was
+    moved only while the account is read, as ``shown``, off there still: ``now`` may be the
+    order an old list was taken for.
     """
     known = [alias(one) for one in unseen.account]
     reads = {alias(one) for one in unseen.tracks} & set(now)
+    if unseen.by_stop:
+        reads = pair_merge.moved_among(known, shown, reads, shown)
     moved = {alias(one) for one in unseen.moved} & reads
 
     def left_moved(one: str) -> bool:

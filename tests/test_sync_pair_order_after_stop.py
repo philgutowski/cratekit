@@ -1290,3 +1290,72 @@ def test_a_stop_from_before_the_order_last_kept_does_not_hide_what_the_next_ones
 def test_where_the_moves_that_put_a_track_where_it_stands_began(ways, now, tracks, began):
     said = pair_stopped.began_before(ways, [one for one in now], set(tracks))
     assert "".join(said) == began
+
+
+# ── a track not read that a person moved off where a stop left it (R-3096) ───
+
+
+@pytest.mark.parametrize("since", ("", "4123"))
+@pytest.mark.parametrize(
+    "order, move, listed, unread", (
+        ("3142", 3, "2314", "2"),
+        # Neither of the two is where the older order would say it was moved from.
+        ("3142", 3, "2314", "24"),
+        ("4321", 3, "3421", "3"),
+    ),
+)
+def test_a_move_off_where_a_stop_left_it_leads_though_the_older_order_reads_it_unmoved(
+    four, order, move, listed, unread, since
+):
+    _carried_unread(four, *unread, order=order, move=move, listed=listed)
+    assert (order, unread[0], unread[0]) in _said_unseen(four)
+    if since:
+        four.puts(*since)
+    _twice(four)
+    _settled_as(four, *listed)
+
+
+@pytest.mark.parametrize("unread", ("2", "24"))
+def test_with_nobody_having_moved_it_off_there_the_later_rekordbox_order_leads(four, unread):
+    _carried_unread(four, *unread, order="3142", move=3)
+    assert _said_unseen(four) == []
+    four.puts(*"4123")
+    exited(sync())
+    _settled_as(four, *"4123")
+
+
+def _finishes_on_an_old_list(pair: Twice, old: str, *, unread: str = "2") -> None:
+    """The card's stop, then syncs that skip rekordbox while ``old`` is served and ``unread`` does not read, which then does."""
+    pair.puts(*"3142")
+    pair.stopped_by(lands=True, move=3)
+    pair.world.unreadable = {f"t{one}" for one in unread}
+    _on_tidal(pair, old)
+    for _ in range(3):
+        pair.right()
+        _skipping("rekordbox")
+    pair.world.unreadable = set()
+    pair.right()
+
+
+def test_the_order_the_stop_began_from_served_again_keeps_nothing_as_moved(four):
+    _finishes_on_an_old_list(four, "1234")
+    assert _said_unseen(four) == []
+    _on_tidal(four, "3142")
+    four.puts(*"4123")
+    _twice(four)
+    _settled_as(four, *"4123")
+
+
+@pytest.mark.parametrize("unread", ("2", "24"))
+@pytest.mark.parametrize("since, ends", (("4123", "4123"), ("", "3142")))
+def test_an_order_from_before_the_snapshot_served_again_leads_nothing_once_tidal_reads_as_the_stop_left_it(
+    four, since, ends, unread
+):
+    """No sync knows of it, so at that one it is a person's move, and the next list says that it was not."""
+    _finishes_on_an_old_list(four, "2314", unread=unread)
+    assert ("3142", "2", "2") in _said_unseen(four)
+    _on_tidal(four, "3142")
+    if since:
+        four.puts(*since)
+    _twice(four)
+    _settled_as(four, *ends)

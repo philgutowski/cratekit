@@ -776,7 +776,7 @@ def test_a_kept_order_reads_back_and_one_that_is_not_one_refuses(three):
         assert refused.value.cause.reason == "sync-pair-store-unusable"
     unseen = {"account": ["t1", "t2", "t3"], "tracks": ["t1", "t3"], "moved": ["t3"]}
     for wrong in (unseen, [unseen["tracks"]], [{**unseen, "account": ["t1"]}], [{**unseen, "tracks": ["t1"]}],
-                  [{**unseen, "moved": [3]}], [{"account": ["t1"], "tracks": ["t1"]}]):
+                  [{**unseen, "moved": [3]}], [{"account": ["t1"], "tracks": ["t1"]}], [{**unseen, "by_stop": "no"}]):
         said = {**held, "order_left": {**kept.to_json(), "unseen": wrong}}
         store.path.write_text(json.dumps({**document, "pairs": {three.account_id: said}}))
         with pytest.raises(CratekitError) as refused:
@@ -786,6 +786,10 @@ def test_a_kept_order_reads_back_and_one_that_is_not_one_refuses(three):
     store.path.write_text(json.dumps({**document, "pairs": {three.account_id: said}}))
     assert three.pair().order_left.unseen == (pairs.Unseen(("t1", "t2", "t3"), ("t1", "t3"), ("t3",)),)
     assert three.pair().order_left.to_json() == said["order_left"]
+    # R-3096. NOR IS ONE that does not say so read as told from where a stop left it.
+    unseen["by_stop"] = True
+    store.path.write_text(json.dumps({**document, "pairs": {three.account_id: said}}))
+    assert three.pair().order_left.unseen[0].by_stop and three.pair().order_left.to_json() == said["order_left"]
     # R-3044. ONE THAT SAYS NOTHING OF IT was kept before a stop kept any.
     assert not three.pair().order_left.stops_alone
     said["order_left"]["stops_alone"] = True

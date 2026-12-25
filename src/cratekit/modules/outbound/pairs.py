@@ -124,14 +124,22 @@ class Unseen:
     ``account`` is the order they were last known to stand in. ``moved`` is the ones that
     stood elsewhere by then, a move nobody took. The rest the account did not list, or had
     changed sides only with another not read, so whether they moved is not known.
+
+    ``by_stop`` (R-3096) is whether ``account`` is where a stopped write's own moves left it, and
+    ``moved`` is told from one list off that alone, which may have been an old one. So it holds
+    only while the account is still read off there. False in a store from before it was kept.
     """
 
     account: tuple[str, ...]
     tracks: tuple[str, ...]
     moved: tuple[str, ...] = ()
+    by_stop: bool = False
 
     def to_json(self) -> dict[str, Any]:
-        return {"account": list(self.account), "tracks": list(self.tracks), "moved": list(self.moved)}
+        return {
+            "account": list(self.account), "tracks": list(self.tracks), "moved": list(self.moved),
+            **({"by_stop": True} if self.by_stop else {}),
+        }
 
 
 @dataclass(frozen=True, slots=True)
@@ -539,6 +547,7 @@ class PairStore:
                 and _ids(one.get("tracks"))
                 and _ids(one.get("moved"))
                 and set(one["moved"]) <= set(one["tracks"]) <= set(one["account"])
+                and isinstance(one.get("by_stop", False), bool)
                 for one in ordered.get("unseen", [])
             )
         ):
@@ -576,7 +585,9 @@ class PairStore:
                 tuple(ordered["account"]), tuple(ordered["rekordbox"]), ordered["leader"],
                 ordered["at"], ordered.get("finishing", ""),
                 tuple(
-                    Unseen(tuple(one["account"]), tuple(one["tracks"]), tuple(one["moved"]))
+                    Unseen(
+                        tuple(one["account"]), tuple(one["tracks"]), tuple(one["moved"]), one.get("by_stop", False)
+                    )
                     for one in ordered.get("unseen", [])
                 ),
                 tuple(ordered["owed"]) if "owed" in ordered else None,
