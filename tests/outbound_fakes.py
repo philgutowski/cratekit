@@ -46,6 +46,8 @@ PROTOCOL_METHODS = frozenset(
         "unconfirmed",
         # R-3021. What the last add there asked for in a request never answered.
         "unanswered",
+        # R-3045. Asked of nobody: the dates of the list the last add there read back.
+        "added_dates",
         # R-3029. Reads nothing: what the last add's answers there said and left in doubt.
         "answered",
         "folders",
@@ -313,6 +315,11 @@ class FakeAccount:
             named=frozenset(one for one in asked if one not in left),
             left={one: tuple(other for other in asked if other != one) for one in left},
         )
+
+    def added_dates(self, playlist_id: str) -> dict[str, str]:
+        """R-3045. Nothing: this account reads no list back."""
+        del playlist_id
+        return {}
 
     def folders(self) -> dict[str, str]:
         return {

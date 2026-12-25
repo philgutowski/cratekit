@@ -3190,6 +3190,8 @@ by a later sync and put back on Tidal after that: taken off, that request landed
 no request, and both cases are held to it. Earns an issue by the
 board bar's (a): a track a person added is taken off their playlist.
 
+**Closed 2026-12-24, #1858.** A write that reads the playlist back after its own add, as every one does before its order's first move, keeps the date Tidal gave the add there, and both cases are held to it, no request added (`TidalAccount.added_dates`, `pair_write._write_account`, `docs/restart/r3045.md`). `tests/test_sync_pair_hidden_stop.py` drives it. An add never read back is filed apart; a track Tidal listed with no title, and one a later sync asked for and did not read back, are as they were.
+
 ---
 
 ## R-3046. A track a sync with rekordbox skipped put on Tidal itself, taken off in rekordbox since, comes back, read as added on Tidal by a person
