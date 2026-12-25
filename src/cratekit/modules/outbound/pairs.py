@@ -242,6 +242,11 @@ class Pair:
     asked: Mapping[str, Mapping[str, str]] = field(default_factory=lambda: MappingProxyType({}))
 
     @property
+    def side_skipped(self) -> bool:
+        """Whether a sync that finished with a side skipped kept an order since the snapshot, a stop since or not (R-3044)."""
+        return self.order_left is not None and not self.order_left.stops_alone
+
+    @property
     def readings(self) -> tuple[tuple[str, ...], ...]:
         """Each order ``seen`` and ``stop_seen`` hold (R-3041)."""
         stop = self.stop_seen

@@ -210,11 +210,11 @@ surface = "user"
 tests = ["tests/test_sync_pair_order_since.py"]
 old = '''    if left is None:
         return True
-    if not left.stops_alone:
+    if kept.side_skipped:
 '''
 new = '''    if True:
         return left is None
-    if not left.stops_alone:
+    if kept.side_skipped:
 '''
 
 [[rows]]
@@ -223,7 +223,7 @@ description = "_as_the_snapshot: an order a sync that skipped a side kept is set
 file = "src/cratekit/sync/pair_screen.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_since.py"]
-old = '''    if not left.stops_alone:
+old = '''    if kept.side_skipped:
         return False
 '''
 new = ''''''

@@ -911,7 +911,7 @@ def _as_the_snapshot(kept: Any) -> bool:
     left = kept.order_left
     if left is None:
         return True
-    if not left.stops_alone:
+    if kept.side_skipped:
         return False
     account = kept.account or ()
     rows = [member.content_id for member in kept.rekordbox or ()]
