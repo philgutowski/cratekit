@@ -741,7 +741,11 @@ def apply_pair(
             db = rb_writer.open_db(rb_writer.live_db_path(cfg), require_closed=True, cfg=cfg)
             try:
                 if one.rekordbox_writes:
-                    _forget_asked(one.target.account_id, one.change.removes, cfg)
+                    # R-3067. BUT ONE A PERSON TOOK OFF THE ACCOUNT IS THEIRS, and with the
+                    # account skipped no snapshot says so: an old list would bring it back.
+                    _forget_asked(
+                        one.target.account_id, set(one.change.removes).difference(one.taken_off_there), cfg
+                    )
                     with rb_writer.adds_only(db, adds_only):
                         written = playlist_pair.apply(
                             cfg,
@@ -928,7 +932,7 @@ def _rewrite_asked(
                 raise steps_unwritten(record.run_id, exc) from None
 
 
-def _forget_asked(playlist_id: str, rows: Sequence[str], cfg: config.Config | None = None) -> None:
+def _forget_asked(playlist_id: str, rows: Iterable[str], cfg: config.Config | None = None) -> None:
     """Forget that an add asked for the tracks of rows this sync takes out of rekordbox itself (R-3026).
 
     BEFORE THE COMMIT, since a later plan would read the row it finds gone as taken off by
@@ -1225,10 +1229,29 @@ def _write_account(
         steps.carry()
 
     def rows_of(tracks: Sequence[str], *, landed: bool = False) -> dict[str, dict[str, str]]:
-        """Which rekordbox row each of these asked for was, as of now."""
+        """Which rekordbox row each of these asked for was, as of now, and the one membership it was where it landed."""
         at = timestamp()
+        members: dict[str, list[str]] = {}
+        if landed:
+            now = (
+                one.rekordbox_before
+                if rekordbox_after is None
+                else [(row.content_id, row.row_id) for row in rekordbox_after]
+            )
+            for content_id, row_id in now:
+                members.setdefault(content_id, []).append(row_id)
+
+        def member(row: str) -> str:
+            # R-3067. ONE HELD TWICE SAYS NO MEMBERSHIP, so it reads as before.
+            held = members.get(row, ())
+            return held[0] if len(held) == 1 else ""
+
         rows = {track: one.content_of.get(pair_model.remote_key(track), "") for track in tracks}
-        return {track: pair_stopped.asked_row(row, at, landed=landed) for track, row in rows.items() if row}
+        return {
+            track: pair_stopped.asked_row(row, at, landed=landed, member=member(row))
+            for track, row in rows.items()
+            if row
+        }
 
     def keep_rows(tracks: Sequence[str]) -> None:
         """Keep which row each of these was, asked for and not known to have landed (R-3026)."""

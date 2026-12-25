@@ -119,6 +119,13 @@ and when the provider answered. The run's own steps cannot hold that, since a ru
 skipped at its gate or not. It stands beside the snapshot and the next snapshot replaces it. The provider's date is held to
 that answer with no minutes over it: too tight brings a track back, too loose takes a person's away.
 
+Taken off on the provider instead (R-3067, 2026-12-25), nothing on either side carries a date: what tells it is a track missing
+from a list, and a list from before the add lacks it too, letter for letter. So the list has to be proven later than the
+add. A second read of each page from the second place on does that for every place but the first, and there the order the
+last write left says whether the track could stand unseen. Expecting the list the last write left is not enough by
+itself: a later write that also skipped rekordbox leaves a list without the track, which an old one equals. And the row
+is told by its membership id, never by its track, since a person who adds the track again leaves the same track there.
+
 ## The order has a later base of its own (R-3038, 2026-12-24)
 
 Leaving the snapshot where it was is right for what each side held and wrong for who changed the

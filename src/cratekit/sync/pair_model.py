@@ -642,6 +642,9 @@ class PairPlan:
     #: R-3026, R-3057. The ``account_removes`` a write since the snapshot put there itself,
     #: taken off in rekordbox since, so no write is known to have taken them off.
     own_adds_off: tuple[str, ...] = ()
+    #: R-3067. The rows ``change`` takes out whose tracks a write since the snapshot put on the
+    #: account itself, taken off there since.
+    taken_off_there: tuple[str, ...] = ()
     #: R-3035. Tracks a write asked for under six hours ago and never knew to have landed,
     #: taken off in rekordbox since and not listed, so this list may be from before that add.
     own_adds_awaited: tuple[str, ...] = ()

@@ -1,0 +1,17 @@
+---
+title: A track new since the last whole sync, put first or second on Tidal by a sync with rekordbox skipped and taken off on Tidal since, is still put back there for six hours
+found: at the build of R-3067, #1881, 2026-12-25.
+issue: no
+---
+
+**The mechanism.** A list read again past its first track says nothing of that place (R-2964). Where no track that sync
+left ahead of this one is listed past the first place, the list from before the add and a right one can look alike to that
+read, so `pair_held.never_first` answers no and the plan reads the track as added in rekordbox, as before. So also where
+one track or none is left on Tidal, and while a stopped order stands on the pair, whose moves may have put it first.
+
+**Measured cost.** Driven on fakes through `sync pair`. 6 put first by that sync and taken off on Tidal: the next sync
+puts it back there and keeps its row. Taken off once more, it stays off both sides. Six hours after the pair's last sync
+it is read as taken off, except beside a stopped order.
+
+**Closes when:** a read of the first place that no old list answers is found. Ledger only: nothing is lost, the other way
+would take a row out of rekordbox for a track Tidal holds, and it ends by itself.
