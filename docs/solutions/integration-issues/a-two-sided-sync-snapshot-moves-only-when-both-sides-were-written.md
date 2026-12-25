@@ -188,8 +188,13 @@ at the front of Tidal, and once it read that order was sent there. It goes behin
 as it does when every track reads. The first build held it for one sync only. The snapshot that sync took listed the track again, so the
 next read rekordbox's place for it as one a person gave, still owed, and a track put first on Tidal then
 ended second. A snapshot says where the sides stood and never whose place it was, so the pair now
-records which tracks came back so (`pairs.Pair.returned`), until each reads, is placed, or has its row
-moved in rekordbox. Not in `kept_off`, which would keep one a person then takes off Tidal.
+records which tracks came back so (`pairs.Pair.returned`). Not in `kept_off`, which would keep one a
+person then takes off Tidal. That mark at first did two jobs and undid places a person gave in four
+ways. Keeping a new track ahead of the row needs no memory: it holds for every row left where rekordbox
+has it. Letting a later move on Tidal carry the row along is right only where nobody placed it, so the
+mark is taken only where Tidal's order led, follows the track to a new release, and goes at any doubt:
+the row moved since any order known for rekordbox, a skipped sync's and a stopped one's among them, or
+replaced by a new row.
 A row held because its track had not moved needs the same check before
 the write as one placed: a track moved after the plan is then recorded where rekordbox never put it.
 
