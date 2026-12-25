@@ -8,22 +8,20 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
 old = '''
-        and pair_held.from_before_its_add('''
+any(alias(one.track) in there and pair_held.lately(one.at) for one in pair_stopped.standing(asked_rows))'''
 new = '''
-        and False and pair_held.from_before_its_add('''
+False'''
 
 [[rows]]
 id = "R2_held_wherever_kept"
-description = "plan_pair: a pair waits for a track listed, withdrawn or swapped too"
+description = "plan_pair: a pair waits for a track that is listed, too"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
 old = '''
-        alias(one.track) in there
-'''
+any(alias(one.track) in there and pair_held.lately(one.at) for one in pair_stopped.standing(asked_rows))'''
 new = '''
-        True
-'''
+any(pair_held.lately(one.at) for one in pair_stopped.standing(asked_rows))'''
 
 [[rows]]
 id = "R3_withdrawn_held"
@@ -32,70 +30,34 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
 old = '''
-        alias(one.track) in there
-'''
+any(alias(one.track) in there and pair_held.lately(one.at) for one in pair_stopped.standing(asked_rows))'''
 new = '''
-        one.track in off_there
-'''
+any(one.track in off_there and pair_held.lately(one.at) for one in pair_stopped.standing(asked_rows))'''
 
 [[rows]]
-id = "R4_no_dates"
-description = "plan_pair: a track dated since the add is not read"
+id = "R4_never_over"
+description = "plan_pair: the wait has no end"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
 old = '''
-from_before_its_add(one, tuple(listed_order or account_now), dates)'''
+any(alias(one.track) in there and pair_held.lately(one.at) for one in pair_stopped.standing(asked_rows))'''
 new = '''
-from_before_its_add(one, tuple(listed_order or account_now), {})'''
+any(alias(one.track) in there for one in pair_stopped.standing(asked_rows))'''
 
 [[rows]]
-id = "R5_never_over"
-description = "from_before_its_add: the wait has no end"
-file = "src/cratekit/sync/pair_held.py"
+id = "R5_only_where_all_are_late"
+description = "plan_pair: waits only where every add kept is late"
+file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
 old = '''
-    if not lately(one.at):
-        return False
-'''
-new = ''''''
-
-[[rows]]
-id = "R6_same_moment"
-description = "from_before_its_add: a date ten minutes after the add to the moment reads as later"
-file = "src/cratekit/sync/pair_held.py"
-surface = "user"
-tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
-old = '''
-moment is not None and moment > since for'''
+any(alias(one.track) in there and pair_held.lately(one.at) for one in pair_stopped.standing(asked_rows))'''
 new = '''
-moment is not None and moment >= since for'''
+all(alias(one.track) in there and pair_held.lately(one.at) for one in pair_stopped.standing(asked_rows))'''
 
 [[rows]]
-id = "R7_undated_since"
-description = "from_before_its_add: a track with no date reads as put there since"
-file = "src/cratekit/sync/pair_held.py"
-surface = "user"
-tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
-old = '''
-moment is not None and moment > since for'''
-new = '''
-moment is None or moment > since for'''
-
-[[rows]]
-id = "R8_every_track"
-description = "from_before_its_add: every track listed must be dated since"
-file = "src/cratekit/sync/pair_held.py"
-surface = "user"
-tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
-old = '''
-    return not any(moment is not None'''
-new = '''
-    return not all(moment is not None'''
-
-[[rows]]
-id = "R9_five_hours"
+id = "R6_five_hours"
 description = "LATELY: five hours for six"
 file = "src/cratekit/sync/pair_held.py"
 surface = "user"
@@ -106,7 +68,7 @@ new = '''
 LATELY = timedelta(hours=5)'''
 
 [[rows]]
-id = "R10_said_as_taken_off"
+id = "R7_said_as_taken_off"
 description = "_own_add_unsure: the message says the track was taken off"
 file = "src/cratekit/sync/pair_model.py"
 surface = "user"
@@ -119,7 +81,7 @@ which is that "
 '''
 
 [[rows]]
-id = "R11_no_hours_in_the_step"
+id = "R8_no_hours_in_the_step"
 description = "_own_add_unsure: the step does not say when a removal syncs"
 file = "src/cratekit/sync/pair_model.py"
 surface = "user"
@@ -136,7 +98,7 @@ f"once some time has passed since that sync",
         detail={"account_id": target.account_id, "problem": "own-add-unsure"}'''
 
 [[rows]]
-id = "R12_one_or_none"
+id = "R9_one_or_none"
 description = "known_gone, a fixed sample: a list of one track or none is known"
 file = "src/cratekit/sync/pair_held.py"
 surface = "user"
@@ -147,7 +109,7 @@ new = '''
     if held.left is None:'''
 
 [[rows]]
-id = "R13_first_place_unread"
+id = "R10_first_place_unread"
 description = "known_gone, a fixed sample: the order the last write left is not asked"
 file = "src/cratekit/sync/pair_held.py"
 surface = "user"
@@ -156,40 +118,3 @@ old = '''
     return not set(ahead).isdisjoint(ids[1:])'''
 new = '''
     return True'''
-
-[[rows]]
-id = "R14_joined_list"
-description = "from_before_its_add: a date in a list of several answers is read"
-file = "src/cratekit/sync/pair_held.py"
-surface = "user"
-tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
-old = '''
-    if len(ids) >= provider_listing.PAGE_SIZES["playlist_tracks"]:
-        return True
-'''
-new = '''
-'''
-
-[[rows]]
-id = "R15_past_a_hundred"
-description = "from_before_its_add: a list of a hundred tracks to the one is read as one answer"
-file = "src/cratekit/sync/pair_held.py"
-surface = "user"
-tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
-old = '''
-len(ids) >= provider_listing.PAGE_SIZES["playlist_tracks"]:'''
-new = '''
-len(ids) > provider_listing.PAGE_SIZES["playlist_tracks"]:'''
-
-[[rows]]
-id = "R16_no_minutes"
-description = "from_before_its_add: no minutes allowed for a clock ahead"
-file = "src/cratekit/sync/pair_held.py"
-surface = "user"
-tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
-old = '''
-    since = one.at + pair_write.OWN_ADD_WITHIN
-'''
-new = '''
-    since = one.at
-'''

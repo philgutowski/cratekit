@@ -138,8 +138,10 @@ def test_one_a_person_adds_on_tidal_beside_that_is_added_to_rekordbox(pair):
     _skipping(pair, "6")
     _off_tidal(pair, "6")
     pair.provider.members.append("t7")
-    # LATER THAN THE ADD BY MORE THAN A CLOCK MAY BE AHEAD (R-3093).
     pair.world.dates["t7"] = datetime.now(UTC) + timedelta(minutes=11)
+    # 7 IS NO PROOF: it may be read as it stands now beside an old list (R-3093).
+    _waits(pair)
+    _in(pair, 7)
     _ends(pair, "1", "2", "7")
 
 
@@ -373,16 +375,20 @@ def test_a_named_pair_that_waits_refuses_and_says_when_a_removal_syncs(pair):
     assert f"run crate sync pair {pair.account_id}" in step and "six hours" in step
 
 
-def test_a_later_track_joined_to_an_old_first_page_does_not_take_the_row_out(pair, monkeypatch):
+@pytest.mark.parametrize("times", (1, 3), ids=("once-each", "2-listed-three-times"))
+def test_a_later_track_joined_to_an_old_first_page_does_not_take_the_row_out(pair, monkeypatch, times):
     """The review's: 7 put last beside the move and the removal, on a page read as it stands now after an old one."""
-    monkeypatch.setitem(provider_listing.PAGE_SIZES, "playlist_tracks", 2)
+    monkeypatch.setitem(provider_listing.PAGE_SIZES, "playlist_tracks", 1 + times)
+    twos = ["t2"] * times
+    pair.provider.members[:] = ["t1", *twos]
+    exited(sync())
     _skipping(pair, "6")
-    pair.provider.members[:] = ["t6", "t2", "t7"]
+    pair.provider.members[:] = ["t6", *twos, "t7"]
     pair.world.dates["t7"] = datetime.now(UTC) + timedelta(minutes=11)
-    _waits(pair, served=("t1", "t2"))
+    _waits(pair, served=("t1", *twos))
     pair.right()
     exited(sync())
-    assert sorted(pair.held) == ["2", "6", "7"] and sorted(pair.provider.members) == ["t2", "t6", "t7"]
+    assert sorted(pair.held) == ["2", "6", "7"] and set(pair.provider.members) == {"t2", "t6", "t7"}
 
 
 def test_the_same_without_the_move_is_left_out_as_an_old_list(pair):
@@ -394,37 +400,6 @@ def test_the_same_without_the_move_is_left_out_as_an_old_list(pair):
     (one,) = [one["message"] for one in said["warnings"] if one["code"] == pair_cli.LEFT_OUT]
     assert "what it served is from before a recent change" in one
     assert pair.held == ["1", "2", "6"] and pair.provider.members == ["t2", "t6"]
-
-
-@pytest.mark.parametrize(
-    ("asked_ago", "dates", "told"),
-    (
-        (1, {}, True),
-        (5.9, {}, True),
-        (6.1, {}, False),
-        (1, {"t1": 9, "t2": 1.1}, True),
-        (1, {"t2": 5 / 6}, True),
-        (1, {"t2": 0.83}, False),
-        (1, {"t9": 0.5}, True),
-    ),
-    ids=("undated", "under-six-hours", "past-six-hours", "dated-before", "ten-minutes-after", "since", "not-listed"),
-)
-def test_a_list_is_from_after_the_add_where_it_shows_a_track_dated_since(asked_ago, dates, told):
-    now = datetime.now(UTC)
-    one = pair_stopped.Asked("t6", "6", now - timedelta(hours=asked_ago), landed=True, member="m")
-    said = {track: (now - timedelta(hours=ago)).isoformat() for track, ago in dates.items()}
-    assert pair_held.from_before_its_add(one, ("t1", "t2"), said) is told
-
-
-@pytest.mark.parametrize("count", (99, 100, 120))
-def test_from_a_hundred_tracks_a_date_past_the_first_page_proves_nothing(pair, count):
-    """The review's: 6 moved first, 1 taken off and 7 put last; the old first page is joined to 7 as it stands now."""
-    others = [f"t{n}" for n in range(1000, 1000 + count - 2)]
-    now = datetime.now(UTC)
-    one = pair_stopped.Asked("t6", "6", now - timedelta(hours=1), landed=True, member="m")
-    listed = ("t1", *others, "t7")
-    assert len(listed) == count
-    assert pair_held.from_before_its_add(one, listed, {"t7": now.isoformat()}) is (count >= 100)
 
 
 def test_one_put_back_first_beside_a_removal_comes_back_once_the_first_place_is_told(pair):
