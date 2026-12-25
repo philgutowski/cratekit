@@ -3456,8 +3456,9 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   other track Tidal lists carries that ISRC. Not where Tidal
   served the playlist short, where the sync finishes a stopped order, where, of
   several releases of the row, the one Tidal listed first has gone since the last
-  sync, where a new release of a track Tidal had withdrawn is at the end of the
-  playlist and nothing else moved there, where no past sync linked the row and one
+  sync, where a track Tidal had withdrawn, or a new release of it, is back at the
+  end of the playlist and nothing else moved there, which cannot be told from one you
+  put there (a track you added beside it is no move), where no past sync linked the row and one
   the last sync held is gone from the rekordbox playlist, or for a pair whose Tidal
   order `sync pair` never writes:
   there the row stays behind the one before it in rekordbox. Where rekordbox's
@@ -3466,7 +3467,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   rekordbox as it was: Tidal's order then leads. After you reorder rekordbox and
   a sync skips a side, rekordbox's place is kept too where the two sides differ,
   unless that sync saw the track moved on Tidal. Moving one on Tidal while a
-  plan that places it waits at its gate stops the write as moved. An order
+  plan that places it, or leaves it because it was back last, waits at its gate stops
+  the write as moved. An order
   written on Tidal keeps it behind the track
   it follows there, except that a sync finishing a stopped order puts it
   where that order was taking it, not where the stopped move left it. Moving
