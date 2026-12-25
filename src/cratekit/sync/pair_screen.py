@@ -851,7 +851,7 @@ _LISTED_ONLY = frozenset({"merge", "discovery", "account-discovery", "pairs"})
 
 
 def _unplaced(one: PairPlan) -> str:
-    """The rows of ``one`` that neither order places, as rekordbox names them (R-3080)."""
+    """The rows of ``one`` that keep no place of their own there, as rekordbox names them (R-3080)."""
     return "; ".join(f"{named.artist or '?'} - {named.title or '?'}" for named in one.unread_unplaced)
 
 
@@ -1104,7 +1104,7 @@ def facts(planned: Plan, unsettled: frozenset[str] = frozenset()) -> dict[str, A
                     f", and {len(one.unread_unplaced)} of them could not be placed in the account's "
                     f"order where rekordbox has them, so each goes behind the track before it in "
                     f"rekordbox: {_unplaced(one)}"
-                    if one.unread_unplaced and one.rekordbox_writes
+                    if one.unread_unplaced
                     else ""
                 )
                 + (
@@ -1425,7 +1425,7 @@ def _warnings(planned: Plan) -> list[dict[str, str]]:
                         f"order where rekordbox has them, so each goes behind the track before it in "
                         f"rekordbox: {_unplaced(one)}"
                         for one in planned.pairs
-                        if one.unread_unplaced and one.rekordbox_writes
+                        if one.unread_unplaced
                     )
                     + (
                         ", except that a pair finishing a stopped order puts each where "
