@@ -641,10 +641,11 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             stopped = replace(
                 stopped, rekordbox=kept.rekordbox, leader=kept.leader, unseen_moved=kept.unseen_moved
             )
-        elif judging and held.side_skipped:
+        elif judging and (held.side_skipped or (order_left is None and _stopped_once(held, stopped_write))):
             # R-3049. NOR DOES A STOP LATER THAN THAT SYNC know of a move it could not read. IT LEADS
             # OVER THE STOPPED ORDER and never ends it, which is finished all the same. A continue
-            # of the stop keeps it later than the stop.
+            # of the stop keeps it later than the stop. R-3073. THE ONLY STOP SINCE THE SNAPSHOT kept
+            # it itself, as it began.
             stopped = replace(
                 stopped,
                 unseen_moved=(
@@ -1186,6 +1187,15 @@ def _order_stopped(
         account=pair_stopped.account_left(last) if last.written else last.start,
         leader=pair_merge.ACCOUNT,
     )
+
+
+def _stopped_once(held: Any, write: pair_stopped.StoppedWrite) -> bool:
+    """Whether ``write`` is the only stop since the snapshot, and kept the order it found (R-3073).
+
+    What it kept of a track it could not read was judged before any move of ours, so one said to
+    be moved was by a person. A later stop's may be the first one's own moves (R-3074).
+    """
+    return held.order_left is not None and len(write.stops) == 1
 
 
 def _unseen_moved(
