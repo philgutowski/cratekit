@@ -1,0 +1,125 @@
+name = "r3073"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_as_before"
+description = "plan_pair: a move a stop alone kept is not read, as before R-3073"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''        elif judging and (held.side_skipped or (order_left is None and _stopped_once(held, stopped_write))):
+'''
+new = '''        elif judging and held.side_skipped:
+'''
+
+[[rows]]
+id = "R2_never_after_a_skip"
+description = "plan_pair: only a stop alone reads it, no longer one after a skipped sync (R-3049)"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''        elif judging and (held.side_skipped or (order_left is None and _stopped_once(held, stopped_write))):
+'''
+new = '''        elif judging and order_left is None and _stopped_once(held, stopped_write):
+'''
+
+[[rows]]
+id = "R3_order_not_written"
+description = "plan_pair: read for a pair whose Tidal order is not written"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''elif judging and (held.side_skipped or'''
+new = '''elif held is not None and (held.side_skipped or'''
+
+[[rows]]
+id = "R4_any_stops"
+description = "_stopped_once: read after any number of stops, so the first one's own moves lead"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''    return held.order_left is not None and len(write.stops) == 1
+'''
+new = '''    return held.order_left is not None
+'''
+
+[[rows]]
+id = "R5_two_stops"
+description = "_stopped_once: read after two stops"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''    return held.order_left is not None and len(write.stops) == 1
+'''
+new = '''    return held.order_left is not None and len(write.stops) <= 2
+'''
+
+[[rows]]
+id = "R6_nothing_kept"
+description = "_stopped_once: an order never kept is read all the same"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''    return held.order_left is not None and len(write.stops) == 1
+'''
+new = '''    return len(write.stops) == 1
+'''
+
+[[rows]]
+id = "R7_kept_later"
+description = "plan_pair: read though an order was kept later than the stop"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''(order_left is None and _stopped_once(held, stopped_write))'''
+new = '''_stopped_once(held, stopped_write)'''
+
+[[rows]]
+id = "R8_put_back"
+description = "_unseen_at_stop: a track put back since still leads"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''            if was_moved and (
+                as_left
+                or any('''
+new = '''            if was_moved and (
+                True
+                or any('''
+
+[[rows]]
+id = "R9_known_moved_alone"
+description = "_unseen_at_stop: only one standing alone where the moves left it leads, never the whole list"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''            if was_moved and (
+                as_left
+                or any('''
+new = '''            if was_moved and (
+                False
+                or any('''
+
+[[rows]]
+id = "R10_not_kept_where_skipped"
+description = "apply_pair: a stop that skipped rekordbox keeps no order before its first move"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''        if not rekordbox and not ordered_before:
+'''
+new = '''        if False:
+'''
+
+[[rows]]
+id = "R11_not_kept_where_written"
+description = "apply_pair: a stop that wrote rekordbox keeps no order before its first move"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''        if not ordered_before:
+            _keep_order(cfg, one, rekordbox_after=rekordbox_after, keep=keeping)
+        done.queued'''
+new = '''        if False:
+            _keep_order(cfg, one, rekordbox_after=rekordbox_after, keep=keeping)
+        done.queued'''
