@@ -179,3 +179,29 @@ def test_a_list_served_short_after_the_stop_was_passed_keeps_whose_place_it_is(f
     assert _owed(four) == ""
     exited(sync())
     _stands(four, "1432", "1432")
+
+
+def test_a_track_not_listed_as_the_stop_is_passed_is_owed_no_place_the_stop_knew_it_was_not(four):
+    _stops_over(four, "1243")
+    _on_tidal(four, "1432")
+    _short_of(four, "1", skips_rekordbox=True)
+    assert "1" not in _owed(four)
+    exited(sync())
+    _stands(four, "1432", "1432")
+
+
+def test_the_moves_a_second_stop_sent_leave_it_not_known_though_the_first_sent_none(four):
+    """The first wrote rekordbox, so it is the one still read, and the last is the one that sent moves."""
+    _stops_over(four, "1243", rekordbox="apply")
+    _on_tidal(four, "1342")
+    _skipping("rekordbox")
+    assert _owed(four) == ""
+    four.puts("4", "2", "3", "1")
+    four.stopped_by(lands=True, rekordbox="skip", move=1)
+    four.right()
+    for order, readings in (("1324", 3), ("1432", 2)):
+        _on_tidal(four, order)
+        for _ in range(readings):
+            gated(rekordbox="skip", account="skip")
+    _skipping("rekordbox")
+    assert four.pair().order_left.owed is None

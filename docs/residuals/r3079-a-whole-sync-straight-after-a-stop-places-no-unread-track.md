@@ -8,4 +8,6 @@ issue: yes
 
 **Measured cost.** Driven on fakes through `sync pair`, the same on `main`: a pair synced as 1, 2, 3, 4; 1 served with no title, rekordbox put to 1, 2, 4, 3, the sync stopped before its first move with rekordbox skipped; then rekordbox put to 2, 4, 3, 1, Tidal to 1, 4, 3, 2, and a whole sync. It left rekordbox at 4, 3, 1, 2 and Tidal at 1, 4, 3, 2, and with 1 read again the next put Tidal to 4, 3, 1, 2. No track is lost.
 
+The review drove the same with the clause that empties it taken out: both sides ended 1, 4, 3, 2, a place still owed to rekordbox stood, and 432 random scripts showed no loss.
+
 **Closes when:** the sync that passes a stop which sent no move places such a row by what that stop kept as owed, driven through `sync pair`. An issue: an order a person made on Tidal is undone and the pair said synced.
