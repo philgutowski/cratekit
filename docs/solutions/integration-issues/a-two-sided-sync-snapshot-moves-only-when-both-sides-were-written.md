@@ -170,9 +170,11 @@ track aside, each right alone, owe a test of the plan with nothing but such a tr
 
 The last such track is the stop's own add (R-3076). Whether it landed is not known, so it was set aside
 too, and a person's move of it alone was lost. Not knowing whether it landed is not knowing nothing: an
-add lands last, so where no move was sent, one standing before a track that write READ there was moved.
-Not before just any track of the write's start, which holds its other adds, nor before one the provider
-dates as late as the add: those come after it by themselves.
+add lands last, so where no move was sent, one standing before a track that write READ there was moved,
+and leads over that stop's own leader. Not before just any track of the write's start, which holds its
+other adds, nor before one dated as late as the add: those come after it by themselves. And only where
+the provider dates the add from about that write: the first build read a list from before the last whole
+sync, served again with the track in it from another time, as the person's move.
 
 ## A place not read is not a place unmoved (R-3042, 2026-12-24)
 

@@ -69,7 +69,8 @@ since a sync that skips a side records none to hold it.
 
 **AND WHERE IT STANDS SAYS A PERSON MOVED IT (R-3076).** The account puts an added track last, so
 where the write sent no move, one it asked for standing before a track it read there was put
-there since (:func:`adds_moved`), though whether it landed was never known.
+there since (:func:`adds_moved`), though whether it landed was never known. The account's dates
+must show it, since an old list may hold the track from another time.
 
 Pure: it reads and writes nothing. Layer: modules.
 """
@@ -78,11 +79,15 @@ from __future__ import annotations
 
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from cratekit.cli.output import count_of
 from cratekit.sync import pair_merge
+
+#: R-3076. How long before its order was recorded a stop may have asked for a track, by the
+#: account's clock: the request, its retries and the two clocks' difference.
+ADDED_WITHIN = timedelta(minutes=10)
 
 #: The fields an ordering step records, by name.
 AT = "at"
@@ -860,36 +865,36 @@ def adds_moved(
     now: Sequence[str],
     *,
     added: Callable[[str], datetime | None],
+    since: datetime,
     own: Collection[str],
 ) -> tuple[str, ...]:
     """The tracks ``write`` asked for and never knew to have landed that a person moved on the account since (R-3076).
 
     AN ADD LANDS LAST, so one found in ``now`` before a track that write read there was moved.
-    ONLY WHERE THE WRITE SENT NO MOVE, which would have put it there itself. NOT ONE BEFORE A TRACK
-    THE ACCOUNT ``added`` AS LATE OR LATER, put back there since or another of the same write's
-    adds, which stands after it by itself. Where either has no date, only a track of ``own``,
-    which a write asked for, is passed over so. What a later stop added while it finished
-    this one is asked too (R-3020).
+    ONLY WHERE THE WRITE SENT NO MOVE, which would have put it there itself, and only as the
+    account's own dates show it: the track passed was ``added`` before it, so was not put back
+    behind it since, and it was added about when the write asked and after ``since``, the pair's last
+    snapshot, or the list may be an old one served again, holding it from another time. With a
+    date missing nothing is said. Nor of one passed that is a sync's ``own`` add, never read there
+    before it. What a later stop added while it finished this one is asked too (R-3020).
     """
     if not write.sent_nothing:
         return ()
     place = {one: index for index, one in enumerate(dict.fromkeys(now))}
-
-    def was_there(one: str, add: str) -> bool:
-        stood, landed = added(one), added(add)
-        return stood < landed if stood is not None and landed is not None else one not in own
-
-    return tuple(
-        dict.fromkeys(
-            add
-            for stop in (write, write.owed)
-            if stop is not None
-            for add in stop.target
-            if add in place
-            and add not in stop.start
-            and any(place.get(one, -1) > place[add] and was_there(one, add) for one in stop.start)
-        )
-    )
+    moved: list[str] = []
+    for stop in (write, write.owed):
+        if stop is None:
+            continue
+        for add in stop.target:
+            landed = added(add)
+            if add not in place or add in stop.start or landed is None:
+                continue
+            if not landed > max(since, write.at - ADDED_WITHIN):
+                continue
+            passed_over = (one for one in stop.start if place.get(one, -1) > place[add] and one not in own)
+            if any((stood := added(one)) is not None and stood < landed for one in passed_over):
+                moved.append(add)
+    return tuple(dict.fromkeys(moved))
 
 
 def shows(end: Sequence[str], now: Sequence[str]) -> bool:

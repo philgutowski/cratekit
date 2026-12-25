@@ -618,7 +618,8 @@ class PairPlan:
     #: R-3025. The earlier stopped run that wrote rekordbox where that one skipped it,
     #: so what it left there is what the plan merged against, or empty.
     finishing_over: str = ""
-    #: U234. Whether that write sent no move, so an order off its path is the person's.
+    #: U234. Whether that write sent no move, so an order off its path is the person's, or
+    #: one of its own adds moved since (R-3076).
     stop_moved_nothing: bool = False
     #: R-3038. Whether a sync since, one side of it skipped or itself stopped (R-3044), took
     #: an order other than that write's, so each side is read against what that sync left.

@@ -18,8 +18,8 @@ description = "adds_moved: an add standing after every track that stop read is m
 file = "src/cratekit/sync/pair_stopped.py"
 surface = "user"
 tests = ["tests/test_sync_pair_stopped_add_moved.py"]
-old = '''any(place.get(one, -1) > place[add] and'''
-new = '''any(place.get(one, -1) >= 0 and'''
+old = '''if place.get(one, -1) > place[add] and'''
+new = '''if place.get(one, -1) >= 0 and'''
 
 [[rows]]
 id = "S3_before_all"
@@ -27,17 +27,17 @@ description = "adds_moved: only one before every track that stop read is moved"
 file = "src/cratekit/sync/pair_stopped.py"
 surface = "user"
 tests = ["tests/test_sync_pair_stopped_add_moved.py"]
-old = '''            and any(place.get(one, -1) > place[add] and was_there(one, add) for one in stop.start)'''
-new = '''            and all(place.get(one, -1) > place[add] and was_there(one, add) for one in stop.start)'''
+old = '''            if any((stood := added(one))'''
+new = '''            if all((stood := added(one))'''
 
 [[rows]]
-id = "S4_dates_unread"
-description = "adds_moved: the account's dates are not asked"
+id = "S4_passed_undated"
+description = "adds_moved: a track passed that has no date was there before the add"
 file = "src/cratekit/sync/pair_stopped.py"
 surface = "user"
 tests = ["tests/test_sync_pair_stopped_add_moved.py"]
-old = '''        return stood < landed if stood is not None and landed is not None else one not in own'''
-new = '''        return one not in own'''
+old = '''(stood := added(one)) is not None and stood < landed'''
+new = '''(stood := added(one)) is None or stood < landed'''
 
 [[rows]]
 id = "S5_same_moment"
@@ -45,17 +45,17 @@ description = "adds_moved: a track dated the same moment as the add was there be
 file = "src/cratekit/sync/pair_stopped.py"
 surface = "user"
 tests = ["tests/test_sync_pair_stopped_add_moved.py"]
-old = '''stood < landed if'''
-new = '''stood <= landed if'''
+old = '''stood < landed for'''
+new = '''stood <= landed for'''
 
 [[rows]]
-id = "S6_own_undated"
-description = "adds_moved: with no date, a track a write asked for was there before the add"
+id = "S6_own_passed"
+description = "adds_moved: a track a sync added itself was read there before the add"
 file = "src/cratekit/sync/pair_stopped.py"
 surface = "user"
 tests = ["tests/test_sync_pair_stopped_add_moved.py"]
-old = '''is not None else one not in own'''
-new = '''is not None else True'''
+old = ''' and one not in own)'''
+new = ''')'''
 
 [[rows]]
 id = "S7_own_later_stop"
@@ -68,12 +68,30 @@ new = '''for stop in (write,)'''
 
 [[rows]]
 id = "S8_left_without_it"
-description = "account_left: the added track moved is not where the owed order has it"
+description = "account_left: the moved add is not where the owed order has it"
 file = "src/cratekit/sync/pair_stopped.py"
 surface = "user"
 tests = ["tests/test_sync_pair_stopped_add_moved.py"]
 old = '''there = {*write.start, *landed}'''
 new = '''there = set(write.start)'''
+
+[[rows]]
+id = "S9_long_before_the_stop"
+description = "adds_moved: an add dated long before the stop is that stop's"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stopped_add_moved.py"]
+old = '''max(since, write.at - ADDED_WITHIN)'''
+new = '''since'''
+
+[[rows]]
+id = "S10_before_the_snapshot"
+description = "adds_moved: an add dated before the last snapshot is that stop's"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stopped_add_moved.py"]
+old = '''max(since, write.at - ADDED_WITHIN)'''
+new = '''write.at - ADDED_WITHIN'''
 
 [[rows]]
 id = "P1_not_a_reorder"
@@ -124,6 +142,15 @@ old = '''                and alias(one) not in taken_off
 new = ''''''
 
 [[rows]]
+id = "P6_own_adds_not_told"
+description = "plan_pair: no track is said to be a sync's own add"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stopped_add_moved.py"]
+old = '''own=frozenset(one.track for one in asked_rows if one.landed)'''
+new = '''own=frozenset()'''
+
+[[rows]]
 id = "P7_served_again"
 description = "plan_pair: an order the account held it in before is a person's"
 file = "src/cratekit/sync/pair_plan.py"
@@ -159,3 +186,30 @@ surface = "user"
 tests = ["tests/test_sync_pair_stopped_add_moved.py"]
 old = '''account=(*kept, *(one for one in moved if one not in kept)),'''
 new = '''account=kept,'''
+
+[[rows]]
+id = "P11_old_store"
+description = "_order_stopped: with no order kept a moved add leaves the snapshot to judge"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stopped_add_moved.py"]
+old = '''        not moved and held.order_left is None'''
+new = '''        held.order_left is None'''
+
+[[rows]]
+id = "P12_ways_not_known"
+description = "_stood_so: only the snapshot says how the account stood before"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stopped_add_moved.py"]
+old = '''for order in (tuple(held.account or ()), *ways)'''
+new = '''for order in (tuple(held.account or ()),)'''
+
+[[rows]]
+id = "P13_snapshot_not_known"
+description = "_stood_so: the snapshot does not say how the account stood before"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stopped_add_moved.py"]
+old = '''for order in (tuple(held.account or ()), *ways)'''
+new = '''for order in ways'''

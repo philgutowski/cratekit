@@ -578,7 +578,8 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                 or pair_merge.order_changed(account_keys, as_left(order_left).account)
             )
         )
-        if order_kept:
+        snapshot_at = placeholders.parse_hearted(held.synced) if judging else None
+        if snapshot_at is not None:
             # R-3076. NOR IS AN ORDER ITS PATH LEAVES THE WRITE'S where one of its own adds stands
             # before a track it read there, whose move is a person's. As before for one that does
             # not read or passed none that does, one the write no longer places or that is to come
@@ -589,7 +590,8 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                     stopped_write,
                     [one for one in reading if one not in unread],
                     added=lambda one: placeholders.parse_hearted(dates.get(one)),
-                    own=frozenset(one.track for one in asked_rows),
+                    since=snapshot_at,
+                    own=frozenset(one.track for one in asked_rows if one.landed),
                 )
                 if one not in theirs
                 and alias(one) not in taken_off
@@ -1177,13 +1179,10 @@ def _stood_so(held: Any, track: str, reading: Sequence[str]) -> bool:
 
     The provider may serve that list again, so it says nothing of a person's move.
     """
-    if held is None:
-        return False
     ways = [end for way in held.order_ways for end in way]
-    kept = () if held.order_left is None else (held.order_left.account,)
     return any(
         track in order and pair_stopped.shows(order, reading)
-        for order in (tuple(held.account or ()), *ways, *kept)
+        for order in (tuple(held.account or ()), *ways)
     )
 
 
