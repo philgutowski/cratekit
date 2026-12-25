@@ -91,6 +91,8 @@ class Left:
     #: none, and what a write since put there and another took off (R-3026): any track
     #: that write took off is one of these.
     before: frozenset[str] = frozenset()
+    #: R-3085. Whether a list in the order ``write``'s moves leave may still be from before them.
+    old_end: bool = False
 
     def doubt(self, ids: Sequence[str]) -> int | None:
         """Where past its first track a listing of ``ids`` is not the playlist as that write left it, 0 for that track alone, else None."""
@@ -99,6 +101,9 @@ class Left:
             same = tuple(dict.fromkeys(ids)) == self.account
             return None if same else first_difference(ids, self.account)
         there = set(self.write.start)
+        if self.old_end and set(ids) == there and pair_stopped.may_be_from_before(self.write, ids):
+            # R-3085. OLD FROM ITS START ALONE, the read from where the landed moves differ tells it.
+            return first_difference(ids, self.write.ways[0])
         if set(ids) == there and pair_stopped.reached(self.write.start, self.write.target, ids):
             # Its moves may still be landing, which the plan judges by itself (U231).
             return None
@@ -183,7 +188,25 @@ def left_by(reader: Any, target: Any, held: Any) -> Left | None:
         at=at or unavailable.now(),
         account=tuple(one for one in held.account if one not in kept_off),
         write=write,
+        old_end=write is not None and _end_unsure(held, write),
     )
+
+
+def _end_unsure(held: Any, write: Any) -> bool:
+    """Whether the end of ``write``'s moves is not known to be where they left the account (R-3085).
+
+    NOT ONCE A SYNC SINCE finished them and read them back (R-3041), nor :data:`LATELY` past
+    the last of them, nor on a pair with no record to keep a reading on.
+    """
+    if held is None or not write.pending or not lately(write.last_at):
+        return False
+    kept = held.order_left
+    return kept is None or not (kept.finished and kept.finishing == write.run_id)
+
+
+def maybe_old_end(held: Any, write: Any, ids: Sequence[str]) -> bool:
+    """Whether ``ids``, shown as ``write``'s moves leave the account, may be from before them (R-3085)."""
+    return _end_unsure(held, write) and pair_stopped.may_be_from_before(write, ids)
 
 
 def stored(readable: intake_cli.Readable) -> dict[str, Any] | None:
@@ -394,5 +417,5 @@ def read(reader: Any, target: Any, held: Any) -> intake_cli.Readable:
 
 __all__ = [
     "FROM_HELD", "LATELY", "Left", "PAIR_KEY", "PAIR_READER", "PairReads", "UNKEPT", "UNREAD", "fresh_needed",
-    "lately", "left_by", "let_go", "opening_alone", "read", "readable_of", "stored",
+    "lately", "left_by", "let_go", "maybe_old_end", "opening_alone", "read", "readable_of", "stored",
 ]

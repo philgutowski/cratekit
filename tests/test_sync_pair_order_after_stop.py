@@ -927,10 +927,9 @@ def test_an_order_from_before_the_snapshot_served_again_starts_no_hours(four, sk
             exited(sync())
     four.puts(*"4321")
     four.stopped_by(lands=True, move=1)
-    four.right()
-    four.provider.old = ["t4", "t3", "t2", "t1"]
-    _skipping(skipped)
-    four.right()
+    for _ in range(2):  # R-3085. One reading of it finishes nothing.
+        assert not _over(four)
+        _served(four, "4321", whole=True, by=lambda: _skipping(skipped))
     assert _over(four) and _tidal(four) == "2134"
     _hours_on(four, 7)
     _twice(four)
@@ -1047,3 +1046,252 @@ def test_six_hours_past_an_order_a_skipped_sync_took_an_older_one_leads(four):
     _hours_on(four, 11.5)
     _twice(four)
     _settled_as(four, *"2134")
+
+
+# ── R-3085: an old list in the order the stop was moving Tidal to ────────────
+
+
+def _synced_as(pair: Twice, *orders: str) -> None:
+    for order in orders:
+        pair.puts(*order)
+        for _ in range(2):
+            pair.right()
+            exited(sync())
+        assert _tidal(pair) == order == "".join(pair.held)
+
+
+def _stopped_on_the_way_back(pair: Twice, *, move: int = 1, lands: bool = True, rekordbox: str = "apply") -> str:
+    """Synced as 4, 3, 2, 1, then as 1, 2, 3, 4, and a sync stopped among its moves back to the first, its run."""
+    _synced_as(pair, "4321", "1234")
+    pair.puts(*"4321")
+    return pair.stopped_by(lands=lands, move=move, rekordbox=rekordbox)
+
+
+def _served(pair: Twice, order: str, *, whole: bool, by=lambda: exited(sync())) -> dict:
+    """One command served ``order``, from the list's start alone or at every offset, Tidal as it stands after."""
+    pair.right()
+    really, old = list(pair.provider.members), [f"t{one}" for one in order]
+    if whole:
+        pair.provider.members[:] = old
+    else:
+        pair.provider.old = old
+    said = by()
+    assert pair.provider.members == (old if whole else really)
+    pair.provider.members[:] = really
+    pair.right()
+    return said
+
+
+def _codes(said: dict) -> set[str]:
+    return {one["code"] for one in said["warnings"]}
+
+
+@pytest.mark.parametrize("rekordbox", ("apply", "skip"))
+@pytest.mark.parametrize("whole", (True, False), ids=("at-every-offset", "from-its-start"))
+@pytest.mark.parametrize("move, half", ((1, "2134"), (2, "3214")))
+def test_an_old_list_in_the_order_the_stop_was_moving_tidal_to_is_not_recorded(four, move, half, whole, rekordbox):
+    """The card: it was recorded as synced, and the next sync brought 2, 1, 3, 4 into rekordbox."""
+    _stopped_on_the_way_back(four, move=move, rekordbox=rekordbox)
+    assert _tidal(four) == half
+    base, moves = four.base(), len(four.provider.moves)
+    held = list(four.held)
+    assert pair_cli.LEFT_OUT in _codes(_served(four, "4321", whole=whole))
+    assert four.base() == base and four.held == held and len(four.provider.moves) == moves
+    _twice(four)
+    _settled_as(four, *"4321")
+
+
+def test_one_old_from_its_start_alone_is_told_however_many_syncs_read_it(four):
+    """Two readings agree on it, and the read from further on does not."""
+    _stopped_on_the_way_back(four)
+    base = four.base()
+    for _ in range(3):
+        said = _served(four, "4321", whole=False)
+        (left,) = [one["message"] for one in said["warnings"] if one["code"] == pair_cli.LEFT_OUT]
+        assert "a read from further on does not agree with them" in left and four.base() == base
+    _twice(four)
+    _settled_as(four, *"4321")
+
+
+@pytest.mark.parametrize("whole", (True, False), ids=("at-every-offset", "from-its-start"))
+def test_a_continue_of_the_stopped_run_does_not_record_it_either(four, whole):
+    run_id = _stopped_on_the_way_back(four)
+    base = four.base()
+    said = _served(four, "4321", whole=whole, by=lambda: four.again("continued", run_id))
+    assert pair_cli.PENDING in _codes(exited(said)) and four.base() == base and _tidal(four) == "2134"
+    _twice(four)
+    _settled_as(four, *"4321")
+
+
+@pytest.mark.parametrize("way", ("afresh", "continued"))
+def test_an_order_that_landed_in_full_there_is_finished_once_a_second_reading_agrees(four, way):
+    """Only the answer to its last move was lost, which nothing but a reading says."""
+    run_id = _stopped_on_the_way_back(four, move=3)
+    assert _tidal(four) == "4321"
+    four.right()
+    exited(four.again(way, run_id))
+    assert four.pair().seen == tuple(f"t{one}" for one in "4321") and list(four.base()) != ["t4", "t3", "t2", "t1"]
+    four.right()
+    exited(sync())
+    assert list(four.base()) == ["t4", "t3", "t2", "t1"]
+    _settled_as(four, *"4321")
+
+
+def test_that_second_reading_is_five_minutes_later(four):
+    _stopped_on_the_way_back(four, move=3)
+    four.monkeypatch.setattr(pair_plan, "AGREE_AFTER", timedelta(minutes=5))
+    base = four.base()
+    for _ in range(3):
+        _left_out(four)
+        assert four.base() == base
+    _hours_on(four, 0.1)
+    four.right()
+    exited(sync())
+    assert list(four.base()) == ["t4", "t3", "t2", "t1"]
+
+
+@pytest.mark.parametrize("move", (1, 3))
+def test_an_order_tidal_is_not_known_to_have_stood_in_is_finished_at_once_as_before(four, move):
+    """None can be served before every move landed, so the first list in it says so."""
+    four.puts(*"4321")
+    four.stopped_by(lands=True, move=move)
+    _on_tidal(four, "4321")
+    exited(sync())
+    assert list(four.base()) == ["t4", "t3", "t2", "t1"] and four.pair().seen is None
+
+
+def test_an_order_whose_every_move_was_accepted_is_finished_at_once(four, monkeypatch):
+    """Not a stop: the run ended pending, since the list it read back lagged. Tidal stands there whatever the list's age."""
+    _synced_as(four, "4321", "1234")
+    four.puts(*"4321")
+    real = pair_write._settle
+    monkeypatch.setattr(pair_cli, "_settle", lambda cfg, done: _served(four, "1234", whole=False, by=lambda: real(cfg, done)))
+    assert pair_cli.PENDING in _codes(exited(sync()))
+    monkeypatch.setattr(pair_cli, "_settle", real)
+    assert _tidal(four) == "4321" and list(four.base()) == ["t1", "t2", "t3", "t4"]
+    four.right()
+    exited(sync())
+    assert list(four.base()) == ["t4", "t3", "t2", "t1"]
+    _settled_as(four, *"4321")
+
+
+@pytest.mark.parametrize("hours, waits", ((5.9, True), (6.1, False)))
+def test_it_waits_for_six_hours_from_the_last_move_sent(four, hours, waits):
+    """Past them it is taken for the landing, as before."""
+    _stopped_on_the_way_back(four, move=3)
+    _hours_on(four, hours)
+    four.right()
+    said = exited(sync())
+    assert (pair_cli.LEFT_OUT in _codes(said)) is waits
+    assert (list(four.base()) == ["t4", "t3", "t2", "t1"]) is not waits
+
+
+def test_an_order_let_go_of_over_six_hours_before_the_stop_is_not_waited_for(four):
+    """No list is served that late."""
+    _synced_as(four, "4321", "1234")
+    _hours_on(four, 7)
+    four.puts(*"4321")
+    four.stopped_by(lands=True, move=3)
+    four.right()
+    exited(sync())
+    assert list(four.base()) == ["t4", "t3", "t2", "t1"]
+
+
+def test_once_a_sync_since_finished_those_moves_their_end_is_not_waited_for(four):
+    """That sync sent the rest and read Tidal there."""
+    _stopped_on_the_way_back(four)
+    _again(four, "4321")
+    assert pair_cli.LEFT_OUT not in _codes(exited(sync())) and list(four.base()) == ["t4", "t3", "t2", "t1"]
+    _settled_as(four, *"4321")
+
+
+def test_the_snapshots_own_order_is_one_tidal_stood_in_before_the_stop(four):
+    """A sync that skipped rekordbox had moved Tidal off it since."""
+    four.puts(*"4321")
+    _skipping("rekordbox")
+    assert _tidal(four) == "4321"
+    four.puts(*"1234")
+    four.stopped_by(lands=True, move=1)
+    half = _tidal(four)
+    assert half not in ("1234", "4321")
+    base = four.pair().synced
+    assert pair_cli.LEFT_OUT in _codes(_served(four, "1234", whole=True))
+    assert four.pair().synced == base
+    _twice(four)
+    _settled_as(four, *"1234")
+
+
+def test_an_order_a_skipped_sync_had_moved_tidal_past_is_one_too(four):
+    for order in ("4321", "2143"):
+        four.puts(*order)
+        for _ in range(2):
+            four.right()
+            exited(gated(rekordbox="skip"))
+        assert _tidal(four) == order
+    four.puts(*"4321")
+    four.stopped_by(lands=True, move=1)
+    assert _tidal(four) != "4321"
+    synced = four.pair().synced
+    assert pair_cli.LEFT_OUT in _codes(_served(four, "4321", whole=True))
+    assert four.pair().synced == synced
+    _twice(four)
+    _settled_as(four, *"4321")
+
+
+def test_a_list_holding_a_track_tidal_did_not_hold_then_is_no_old_one(four):
+    """5 is new with that order, so a list showing it is from after the add."""
+    _synced_as(four, "4321", "1234")
+    four.puts(*"54321", add=("5",))
+    four.stopped_by(lands=True, move=4)
+    assert _tidal(four) == "54321"
+    four.right()
+    exited(sync())
+    assert list(four.base()) == ["t5", "t4", "t3", "t2", "t1"]
+
+
+def test_with_a_track_the_stop_took_off_a_list_from_before_it_is_not_recorded(four):
+    """That list holds 1 still, and the rest of it in the order the moves leave."""
+    _synced_as(four, "4321", "1234")
+    four.takes_off("rekordbox", "1")
+    four.puts(*"432")
+    four.stopped_by(lands=True, move=1)
+    half = _tidal(four)
+    assert sorted(half) == list("234") and half != "432"
+    base = four.base()
+    assert pair_cli.LEFT_OUT in _codes(_served(four, "4321", whole=True))
+    assert four.base() == base and four.held == list("432")
+    _twice(four)
+    _settled_as(four, *"432")
+
+
+def test_a_stop_an_older_version_recorded_is_judged_as_it_was(four, monkeypatch):
+    real = pair_stopped.moving_step
+    monkeypatch.setattr(pair_stopped, "moving_step", lambda **said: real(**{**said, "last_at": "", "stood": ()}))
+    _stopped_on_the_way_back(four, move=3)
+    four.right()
+    exited(sync())
+    assert list(four.base()) == ["t4", "t3", "t2", "t1"]
+
+
+def test_what_a_snapshot_lets_go_of_is_kept_six_hours_and_reads_back(four):
+    _synced_as(four, "4321")
+    kept = four.pair().ways_before
+    assert ("t1", "t2", "t3", "t4") in {way[0] for _until, way in kept}
+    exited(sync())
+    store = pairs.PairStore(four.world.cfg)
+    document = json.loads(store.path.read_text())
+    held = document["pairs"][four.account_id]
+    assert [[one["until"], one["way"]] for one in held["ways_before"]] == [
+        [until, [list(one) for one in way]] for until, way in four.pair().ways_before
+    ]
+    for said in ("4321", [["t4"]], [{"until": "", "way": [["t4"], ["t4"]]}], [{"until": "x", "way": [["t4"]]}], None):
+        store.path.write_text(json.dumps({**document, "pairs": {four.account_id: {**held, "ways_before": said}}}))
+        with pytest.raises(CratekitError) as refused:
+            store.get(four.account_id)
+        assert refused.value.cause.reason == "sync-pair-store-unusable"
+    store.path.write_text(json.dumps(document))
+    _hours_on(four, 7)
+    four.puts(*"4312")
+    exited(sync())
+    exited(sync())
+    assert {way[0] for _until, way in four.pair().ways_before} == {tuple(f"t{one}" for one in "4321")}

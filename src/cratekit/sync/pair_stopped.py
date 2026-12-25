@@ -39,6 +39,10 @@ the account stands at one of the orders ``landed`` to ``sent`` moves leave
 (:func:`positions`), and a reading before them is a lag however long it
 agrees: moved again from it, the moves land on the wrong tracks.
 
+**NOR IS THEIR END A LANDING WHERE THE ACCOUNT STOOD IN IT BEFORE THEM (R-3085).** A lag
+serves that order as well, so it waits for a second reading as any other does
+(:func:`stood_before`, :func:`may_be_from_before`), unless every move was accepted.
+
 **TWO STOPS IN A ROW ARE READ TOGETHER (R-3020).** An earlier stop stands over a
 later one where only it says how far its moves got, or where only it says what it put
 in rekordbox and nothing of the later one is known to have landed. The
@@ -91,6 +95,10 @@ LINKS = "links"
 #: R-1394. The moves that may have reached the provider, and the moves it accepted.
 SENT = "sent"
 LANDED = "landed"
+#: R-3085. When the last of them was sent, and, where the account is known to have stood
+#: before in the order they leave, the tracks it then held.
+LAST = "last_at"
+STOOD = "stood"
 #: U234. That the write records its moving step before its first move, so an
 #: ordering step with none beside it sent no move. Its absence says nothing.
 MOVES_RECORDED = "moves_recorded"
@@ -178,6 +186,10 @@ class StoppedWrite:
     #: counts missing or unfit read as none landed and every one maybe sent.
     landed: int = 0
     sent: int = 0
+    #: R-3085. :data:`LAST`, and :data:`STOOD`, empty where the account is not known to
+    #: have stood there, as in a record from before it was kept.
+    last_at: datetime | None = None
+    stood: tuple[str, ...] = ()
     #: U234. :data:`MOVES_RECORDED`, true only when the moving step was looked
     #: for and is absent or readable.
     moves_recorded: bool = False
@@ -235,13 +247,23 @@ class StoppedWrite:
 
 
 def moving_step(
-    *, at: str, start: Sequence[str], end: Sequence[str], sent: int = 0, landed: int = 0
+    *,
+    at: str,
+    start: Sequence[str],
+    end: Sequence[str],
+    sent: int = 0,
+    landed: int = 0,
+    last_at: str = "",
+    stood: Sequence[str] = (),
 ) -> dict[str, Any]:
     """What a write records just before its first move is sent (U231), and before each after (R-1394).
 
-    ``sent`` counts the move about to be sent; ``landed`` the moves accepted.
+    ``sent`` counts the move about to be sent, at ``last_at``; ``landed`` the moves accepted.
+    ``stood`` is :class:`StoppedWrite`'s (R-3085).
     """
     return {
+        **({LAST: str(last_at)} if last_at else {}),
+        **({STOOD: [str(one) for one in stood]} if stood else {}),
         AT: str(at),
         START: [str(one) for one in start],
         TARGET: [str(one) for one in end],
@@ -560,6 +582,8 @@ def _read(
         moved=sent is not None and bool(moved),
         landed=landed,
         sent=reached_by,
+        last_at=(placeholders.parse_hearted(moving.get(LAST)) or sent[0]) if sent is not None else None,
+        stood=(_ids(moving.get(STOOD)) or ()) if sent is not None else (),
         moves_recorded=(
             value.get(MOVES_RECORDED) is True
             and moving_read
@@ -860,6 +884,38 @@ def positions(start: Sequence[str], target: Sequence[str], now: Sequence[str]) -
     )
 
 
+def stood_before(ways: Iterable[tuple[Sequence[str], Sequence[str]]], order: Sequence[str]) -> tuple[str, ...]:
+    """The tracks the account held where one of ``ways`` it is known to have gone left it in ``order``, or none (R-3085).
+
+    ONLY WHERE IT THEN HELD EVERY TRACK OF THE ORDER, or it never stood in it. It may have held
+    others, which the write takes off.
+    """
+    wanted = tuple(dict.fromkeys(order))
+    there = set(wanted)
+    held: dict[str, None] = {}
+    for start, end in ways:
+        if not there <= {*start, *end}:
+            continue
+        for state in passed(start, end):
+            if tuple(one for one in dict.fromkeys(state) if one in there) == wanted:
+                held.update(dict.fromkeys(state))
+    return tuple(held)
+
+
+def may_be_from_before(write: StoppedWrite, now: Sequence[str]) -> bool:
+    """Whether a list ``now``, in the order ``write``'s moves leave, may be from before that write (R-3085).
+
+    Only where the account is known to have stood in that order then. NEVER ONCE EVERY MOVE WAS
+    ACCEPTED, which leaves it there whatever the list's age, nor of a list holding a track the
+    account did not hold then, or lacking one of the order's, which it held. How long the provider may serve one that old is the caller's to ask.
+    """
+    return (
+        write.landed < len(front_moves(write.start, write.target))
+        and set(write.end) <= set(now) <= set(write.stood)
+        and shows(write.end, now)
+    )
+
+
 def shows(end: Sequence[str], now: Sequence[str]) -> bool:
     """Whether the account's order ``now`` is the order ``end`` a write's moves leave (U231).
 
@@ -891,6 +947,7 @@ def reordered(kept: Sequence[str], now: Sequence[str]) -> bool:
 
 __all__ = [
     "Asked", "LeftOnBoth", "Owed", "StoppedWrite", "account_left", "account_of", "asked_lately", "asked_row", "asked_rows",
-    "doubted_since", "finished", "front_moves", "known_off", "left_on_both", "left_out", "moving_step", "row_of",
-    "shows", "ordering_step", "passed", "passed_by", "positions", "reached", "reordered", "stopped_writes", "with_dates"
+    "doubted_since", "finished", "front_moves", "known_off", "left_on_both", "left_out", "may_be_from_before",
+    "moving_step", "row_of", "shows", "ordering_step", "passed", "passed_by", "positions", "reached", "reordered",
+    "stood_before", "stopped_writes", "with_dates"
 ]

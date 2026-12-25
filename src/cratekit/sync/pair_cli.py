@@ -1062,7 +1062,7 @@ def sync_pair(ctx) -> Envelope:
                 "code": PENDING,
                 "message": (
                     f"the account order of {len(pending)} pair(s) was sent and the "
-                    f"provider does not yet serve it, so each is pending: every track "
+                    f"provider is not yet known to serve it, so each is pending: every track "
                     f"is on the account, rekordbox's order is untouched, and a later "
                     f"crate sync pair finishes it once the provider's readings agree, "
                     f"moving nothing again: "

@@ -917,6 +917,9 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             else ()
         ),
         stop_began=stopped_write.start if stopped_write is not None else (),
+        order_stood=(
+            pair_stopped.stood_before(_ways_gone(held, stopped_write), account_order) if account_order else ()
+        ),
         finishing=(
             stopped_write.run_id
             if (folded or stopped is not None or reordered_since_stop)
@@ -1185,6 +1188,23 @@ def _since_finished(
     elif pair_model._now() - seen_at >= AGREE_AFTER:
         return True
     raise _order_moved(target, name, write.run_id, "the account's order is read as yours")
+
+
+def _ways_gone(held: Any, write: pair_stopped.StoppedWrite | None) -> list[Any]:
+    """Each way the account's order is known to have gone, the provider still serving it maybe (R-3085).
+
+    The ones since the snapshot, its own order first, and the ones it let go of under
+    :data:`pair_held.LATELY` ago. A stop's moves only so far as they are known to have landed.
+    """
+    from cratekit.favorites import placeholders
+
+    if held is None:
+        return []
+    ways = [way for until, way in held.ways_before if pair_held.lately(placeholders.parse_hearted(until))]
+    snapshot = tuple(held.account or ())
+    stops = write.stops if write is not None else ()
+    landed = (order for one in stops for order in pair_stopped.passed(one.start, one.target)[: one.landed + 1])
+    return [*ways, (snapshot, snapshot), *held.order_ways, *((order, order) for order in landed)]
 
 
 def _old_until(kept: Any) -> datetime | None:
@@ -1787,7 +1807,10 @@ def _pending(
     """Return when this plan may read a pending order's account as it stands, else hold the pair (U231).
 
     SHOWN AS THE MOVES LEAVE IT, the order has landed, since no lag can serve
-    it before every move did.
+    it before every move did. BUT WHERE THE ACCOUNT STOOD IN IT BEFORE THEM (R-3085)
+    one can, for :data:`pair_held.LATELY` after the last was sent, and the sync that took it
+    for a landing would have the next bring the half done order into rekordbox: such a
+    reading must agree too, unless a sync since finished those moves and read them back.
 
     ANY OTHER READING MUST AGREE with one kept by an earlier run, taken after
     the moves were sent and at least :data:`AGREE_AFTER` before it, since the
@@ -1800,7 +1823,7 @@ def _pending(
     and the reading not kept again.
     """
     from cratekit.favorites import placeholders
-    if pair_stopped.shows(write.end, now):
+    if pair_stopped.shows(write.end, now) and not pair_held.maybe_old_end(held, write, now):
         return
     assert write.moving_at is not None
     # R-1376. A first sync by hand has no record to keep a reading on, so it

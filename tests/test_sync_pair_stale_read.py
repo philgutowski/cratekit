@@ -580,7 +580,7 @@ def test_a_stopped_write_is_as_old_as_its_last_move_not_the_sync_before_it(
 ):
     write = SimpleNamespace(
         at=_ago(began), moving_at=None if moving is None else _ago(moving),
-        start=("a", "c", "d"), target=("d", "a", "c"),
+        start=("a", "c", "d"), target=("d", "a", "c"), pending=False,
     )
     left = _left(monkeypatch, synced=_ago(48).isoformat(), write=write)
     assert (left is not None) is doubted
@@ -799,7 +799,7 @@ def test_a_first_track_alone_is_told_from_every_other_difference(monkeypatch):
 
 def test_a_first_track_alone_after_a_stopped_order_is_judged_by_what_its_moves_leave(monkeypatch):
     write = SimpleNamespace(
-        at=_ago(1), moving_at=_ago(1), start=("b", "c", "d"), target=("d", "b", "c")
+        at=_ago(1), moving_at=_ago(1), start=("b", "c", "d"), target=("d", "b", "c"), pending=False
     )
     left = _left(monkeypatch, synced=_ago(48).isoformat(), write=write)
     assert left.opening_alone(["a", "b", "c"]), "the moved track is the one missing"

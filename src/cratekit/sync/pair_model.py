@@ -604,6 +604,9 @@ class PairPlan:
     #: a sync since kept an order; and the one a stopped write began from.
     stop_ways: tuple[tuple[str, ...], ...] = ()
     stop_began: tuple[str, ...] = ()
+    #: R-3085. The tracks the account held where it is known to have stood in ``account_order``
+    #: before this write, whose list the provider may serve again, or empty.
+    order_stood: tuple[str, ...] = ()
     #: U225. The run whose stopped order this plan finishes, or empty; and
     #: whether the account stood where its moves left it, so the order was finished.
     finishing: str = ""
