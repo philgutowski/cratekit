@@ -13,6 +13,17 @@ new = '''    elif False:
 '''
 
 [[rows]]
+id = "W14_not_finished"
+description = "order_left: an order not finished says a time all the same"
+file = "src/cratekit/sync/pair_write.py"
+surface = "maintainer"
+tests = ["tests/test_sync_pair_order_found_finished.py", "tests/test_sync_pair_order_after_stop.py"]
+old = '''    elif finished and read and _since_moves(one, sent_at):
+'''
+new = '''    elif read and _since_moves(one, sent_at):
+'''
+
+[[rows]]
 id = "W2_at_once"
 description = "_since_moves: any list from after the last move was sent says the time"
 file = "src/cratekit/sync/pair_write.py"
@@ -104,10 +115,10 @@ description = "_sent_at: a record that does not say when reads as no move sent"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_found_finished.py", "tests/test_sync_pair_order_after_stop.py"]
-old = '''    if None in said:
-        return None
+old = '''    sent = [placeholders.parse_hearted(at) for at in said if at != ""]
 '''
-new = ''''''
+new = '''    sent = [placeholders.parse_hearted(at) for at in said if at]
+'''
 
 [[rows]]
 id = "W11_own_move_not_kept"

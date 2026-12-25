@@ -340,14 +340,15 @@ def _sent_at(one: PairPlan, held: Any) -> str | None:
     """When any write since the snapshot last sent the account a move, before this one (R-3084).
 
     KEPT WITH THE ORDER, whatever that says: a stop's record is let go with its run, and a move
-    a finished sync sent has none. Empty where none was sent, None where one is not known.
+    a finished sync sent has none. Empty where none was sent, None where one is not known or does not read.
     """
     from cratekit.favorites import placeholders
 
     said = (one.stops_sent_at, held.order_left.sent_at if held.order_left is not None else "")
-    if None in said:
+    sent = [placeholders.parse_hearted(at) for at in said if at != ""]
+    if None in sent:
         return None
-    return max((at for at in said if at), key=placeholders.parse_hearted, default="")
+    return max(sent).isoformat() if sent else ""
 
 
 

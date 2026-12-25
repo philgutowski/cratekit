@@ -267,10 +267,24 @@ def test_an_order_kept_from_before_the_last_move_was_says_none(four):
     assert four.pair().order_left.sent_at is None
     for hours in (7, 9):
         assert _skips(four, hours) == ""
+    _edits(four, lambda kept: kept.update(sent_at="later"))
+    assert _skips(four, 9) == "" and four.pair().order_left.sent_at is None
     _hours_on(four, 16)
     _on_tidal(four, "1234")
     _twice(four)
     _settled_as(four, *"4321")
+
+
+def test_an_order_still_owed_past_the_hours_says_none(four):
+    """The moves the stop had left were never sent, so nothing is finished yet."""
+    four.puts(*"4321")
+    four.stopped_by(lands=True, move=2)
+    _hours_on(four, 7)
+    for _ in range(2):
+        four.right()
+        _skipping("account")
+    kept = four.pair().order_left
+    assert not kept.finished and kept.finished_at == "" and _hours(kept.sent_at) == 0
 
 
 def test_when_the_last_move_was_sent_is_kept_and_a_store_that_garbles_it_is_refused(four):
