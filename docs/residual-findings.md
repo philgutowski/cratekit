@@ -3540,6 +3540,8 @@ for it; with none it goes either way, as R-3059 says.
 **Closes when:** the check reads the date of every track the plan takes off, as it does of those. Earns an issue by the board bar's
 (a): a track a person added is taken off their playlist.
 
+**Closed 2026-12-25, #1880.** The check before the write asks the date of every track the plan takes off, and one still listed that Tidal dates later than the plan read refuses the run as stale with nothing written (`pair_check._put_back`, `docs/restart/r3065.md`). With no date on either side it reads as before, and a sync's own add keeps R-3057's rule. `tests/test_sync_pair_put_back_before_a_continue.py` drives it.
+
 ---
 
 ## R-3066. A track a person put on both sides of a pair since the last whole sync, read there by a sync with rekordbox skipped and taken off in rekordbox since, comes back
@@ -3760,3 +3762,21 @@ R-3050 names the same function for another cause, three skipped syncs in a row w
 **Closes when:** a sync Tidal's order leads after such a stop places the row where Tidal lists it, unless rekordbox's place is still owed to Tidal, driven through `sync pair`. An issue: an order a person made on Tidal is undone and the pair said synced.
 
 **Closed 2026-12-25, #1901.** Where the account was reordered since a stop that says the order it owed rekordbox's rows and sent no move, each row that order holds goes where Tidal lists its track, if the release that placed it is still its first there, and one it leaves out keeps rekordbox's place unless its track surely moved on Tidal since (`pair_plan._since_followed`). After a stop that sent moves only a track surely moved since the settled reading is placed (`docs/restart/r3082.md`).
+
+---
+
+## R-3083. A track Tidal lists twice is dated by its first copy alone, so a sync pair about to take it off refuses where that copy went first, and misses a second copy a person added
+
+**Found:** at the build of R-3065, #1880, 2026-12-25.
+
+**The mechanism.** The listing gives each track one date, its first copy's (`intake/cli._added_dates`). Once that copy is off, the
+copy left gives its own, which the check before the write (`pair_check._put_back`) reads as a put back where it is later. A removal goes by
+fifty places a request, so a stop parts the two copies where a request boundary falls between them and the second request fails. A person who
+takes the first copy off on Tidal between the gates and the write parts them as well. The other way round, a second copy a person adds while the
+first is still listed is not told, since the date given is the first one's, and both are taken off, as before R-3065.
+
+**Measured cost.** Driven on fakes through `sync pair` with one place a request: the continue is refused with nothing written, where before
+R-3065 it finished. A new sync then takes the copy left off where Tidal dates it before the last whole sync. Where it was added since, the new sync
+keeps it and puts the track back in rekordbox. The refusal loses nothing. The copy missed was driven too, and ends as it did before.
+
+**Closes when:** the plan keeps each copy's date. Ledger only: it costs a new sync, and a removal made again.
