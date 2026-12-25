@@ -45,8 +45,10 @@ days; after quitting it, `rekordbox` and `rekordboxAgent` are both confirmed
 gone before any verb runs. Below five days a session opens rekordbox and
 mints the acknowledgment without running `crate backup run` first; at or over
 five days, or with either age unknown, it runs the backup before anything
-else. The menu bar app backs the database up each time it sees rekordbox
-quit and the files once a day from the time its Sync and night pass section
+else. **The `placeholder-track` skill is the exception**, decided by Phillip on
+2026-12-24: it adds silent tracks through rekordbox and runs no backup,
+whatever the ages. The menu bar app backs the database up each time it sees
+rekordbox quit and the files once a day from the time its Sync and night pass section
 keeps (U1102), so a sitting normally finds both ages fresh and runs no
 backup; its Library section says while one runs or what an owed one waits
 for. **The backup acknowledgment** is one

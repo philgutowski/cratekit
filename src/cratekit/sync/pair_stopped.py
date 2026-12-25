@@ -51,17 +51,21 @@ Where the later one stands, for its moves and what it left on the account, the b
 still those of the latest stop that wrote rekordbox, moved on by each stop since
 (:func:`left_on_both`) only for a track both sides held, or neither, as it began. They say
 what each side held and no order: who changed the order since is judged against the last
-stop's own record, or a later sync's (R-3038, ``sync/pair_plan``).
+stop's own record, or a later sync's (R-3038, ``sync/pair_plan``), which one that sent moves
+gives way to only once that sync finished them and read them back (R-3041).
 
 **A TRACK PUT BACK ON THE ACCOUNT SINCE IS TOLD BY ITS DATE (R-3037).** Each write keeps the
 dates it read there (:func:`with_dates`), and a later one is a person's, both being the account's
-own. NOT WHERE A WRITE PUT IT THERE: its own adds it never read, and a later write forgets the
-date of each track it asks for, so over one stop no date of theirs says anything.
+own. ITS OWN ADDS' TOO, where it read the list back after them (R-3045). One it never read
+back has none, and a later write forgets the date of each track it asks for, so over one
+stop no date of those says anything.
 
 **A TRACK A WRITE ASKED FOR AND NEVER KNEW TO HAVE LANDED IS ITS OWN (R-3026).** The
 account may hold it, where it would read as a person's addition, so the write keeps
 which row it was and when (:func:`asked_row`), an order owed or not, and the next plan
 reads every such record (:func:`asked_rows`), the latest alone never standing for the rest.
+One answered as landed is kept the same way beside the snapshot (:func:`asked_beside`, R-3057),
+since a sync that skips a side records none to hold it.
 
 Pure: it reads and writes nothing. Layer: modules.
 """
@@ -105,6 +109,8 @@ ROW_ORDER = "row_order"
 ROW = "row"
 #: R-3026. When a later write is known to have taken that track off the account again.
 OFF = "off"
+#: R-3057. When the account answered that it holds that track, so no list is waited for.
+LANDED = "landed"
 #: R-3029. What a track an answered add left out was asked for with, a reading showing one of
 #: which is from after that add, and when its doubt began, which may be an earlier add's.
 WITH = "with"
@@ -113,16 +119,18 @@ SINCE = "since"
 
 @dataclass(frozen=True, slots=True)
 class Asked:
-    """One track a write asked the account for and never knew to have landed (R-3026).
+    """One track a write asked the account for that no snapshot holds (R-3026, R-3057).
 
     ``row`` is the rekordbox row it was, which its playlist held, and ``at`` when the
     write learned no more. ``off`` is when a later write is known to have taken it off.
+    ``landed`` is one the account answered as there by ``at``; any other may have landed.
     """
 
     track: str
     row: str
     at: datetime
     off: datetime | None = None
+    landed: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -181,6 +189,9 @@ class StoppedWrite:
     #: R-3025. The latest stopped write no later than this one that wrote rekordbox,
     #: then each stop since not read beside another, in turn; empty where none wrote it.
     bases: tuple[StoppedWrite, ...] = ()
+    #: R-3041. Every stopped write since the snapshot, this one among them, whichever is
+    #: read: the account stood where each began and on the way its moves went.
+    stops: tuple[StoppedWrite, ...] = ()
     #: R-3037. What the account dated each track this write read there (:func:`with_dates`).
     dates: Mapping[str, str] = field(default_factory=dict)
     #: R-3052. The order it owed rekordbox's rows, by the account track that places each, the
@@ -211,6 +222,11 @@ class StoppedWrite:
     def sent_nothing(self) -> bool:
         """Whether this write is known to have sent no move: it records its moves, and recorded none (U234)."""
         return self.moves_recorded and self.moving_at is None
+
+    @property
+    def ways(self) -> tuple[tuple[str, ...], ...]:
+        """Each order this write's own moves can have left the account in, its start where it sent none (R-3049)."""
+        return passed(self.start, self.target)[self.landed : self.sent + 1]
 
     @property
     def pending(self) -> bool:
@@ -374,9 +390,9 @@ def doubted_since(records: Iterable[Any], **which: Any) -> dict[str, datetime]:
     return {track: max(began, failed.get(track, began)) for track, (_at, began) in latest.items()}
 
 
-def asked_row(row: str, at: str) -> dict[str, str]:
-    """What a write keeps of one track it asked for and never knew to have landed (R-3026)."""
-    return {ROW: str(row), AT: str(at)}
+def asked_row(row: str, at: str, *, landed: bool = False) -> dict[str, str]:
+    """What a write keeps of one track it asked for (R-3026), ``landed`` where it was answered by ``at`` (R-3057)."""
+    return {ROW: str(row), AT: str(at), **({LANDED: str(at)} if landed else {})}
 
 
 def row_of(said: Any) -> str:
@@ -409,11 +425,11 @@ def asked_rows(
 
 
 def asked_beside(kept: Mapping[str, Mapping[str, str]]) -> tuple[Asked, ...]:
-    """What a pair keeps beside its snapshot of what a write before it asked for, read as :func:`asked_rows` (R-3040)."""
+    """What a pair keeps beside its snapshot of what a write asked for, read as :func:`asked_rows` (R-3040, R-3057)."""
     from cratekit.favorites import placeholders
 
     return tuple(
-        Asked(track, row_of(said), at, placeholders.parse_hearted(said.get(OFF)))
+        Asked(track, row_of(said), at, placeholders.parse_hearted(said.get(OFF)), landed=LANDED in said)
         for track, said in kept.items()
         if row_of(said) and (at := placeholders.parse_hearted(said.get(AT))) is not None
     )
@@ -605,11 +621,11 @@ def left_on_both(
     One that a single side held is a change still owed to the other, which its record
     would read as never made, so that track stays as the write before left it.
     """
-    account, rekordbox = _account_left(writes[0]), writes[0].rekordbox
+    account, rekordbox = account_left(writes[0]), writes[0].rekordbox
     agreed: dict[str, datetime] = {}
     dates = dict(writes[0].dates)
     for write in writes[1:]:
-        now = _account_left(write)
+        now = account_left(write)
         there = {track(one) for one in now}
         here = {row(content_id) for content_id, _row in write.rekordbox}
         both, owed = there & here, there ^ here
@@ -626,7 +642,7 @@ def left_on_both(
     return LeftOnBoth(account, rekordbox, agreed, dates)
 
 
-def _account_left(write: StoppedWrite) -> tuple[str, ...]:
+def account_left(write: StoppedWrite) -> tuple[str, ...]:
     """The account as ``write`` left it, in the order it asked: a track that never landed is not there."""
     there = set(write.start)
     return tuple(one for one in pair_merge.placed(write.target, write.start) if one in there)
@@ -703,6 +719,7 @@ def stopped_writes(
     stopped: dict[str, tuple[datetime, StoppedWrite]] = {}
     finishing: dict[str, list[StoppedWrite]] = {}
     every: dict[str, list[tuple[datetime, StoppedWrite]]] = {}
+    stops: dict[str, list[StoppedWrite]] = {}
     finished: dict[str, datetime] = {}
     for record in records:
         for key, steps in record.done.items():
@@ -728,6 +745,7 @@ def stopped_writes(
             )
             if write is None:
                 continue
+            stops.setdefault(account_id, []).append(write)
             if write.finishes:
                 finishing.setdefault(account_id, []).append(write)
             if write.beside:
@@ -742,6 +760,7 @@ def stopped_writes(
             replace(
                 _with_owed(write, finishing.get(account_id, ())),
                 bases=_bases(write, every[account_id], finished.get(account_id)),
+                stops=tuple(stops[account_id]),
             ),
         )
         for account_id, (began, write) in stopped.items()
@@ -871,7 +890,7 @@ def reordered(kept: Sequence[str], now: Sequence[str]) -> bool:
 
 
 __all__ = [
-    "Asked", "LeftOnBoth", "Owed", "StoppedWrite", "account_of", "asked_lately", "asked_row", "asked_rows",
+    "Asked", "LeftOnBoth", "Owed", "StoppedWrite", "account_left", "account_of", "asked_lately", "asked_row", "asked_rows",
     "doubted_since", "finished", "front_moves", "known_off", "left_on_both", "left_out", "moving_step", "row_of",
     "shows", "ordering_step", "passed", "passed_by", "positions", "reached", "reordered", "stopped_writes", "with_dates"
 ]
