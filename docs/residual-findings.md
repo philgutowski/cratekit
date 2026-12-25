@@ -3643,6 +3643,8 @@ the track. Before R-3057 the next sync added it at once, since the removal had n
 
 **Measured cost.** Driven on fakes through `sync pair`, the same on `main`: a pair synced as 1, 2, 3, 4; 4 served with no title and put before 3 on Tidal; rekordbox put to 1, 3, 2, 4, that sync stopped before a move; rekordbox put to 1, 4, 3, 2 and 4 read again: the next sync left both sides 1, 4, 3, 2, and the move made on Tidal was undone. No track is lost.
 
+**Since R-3054, #1870:** that script reaches no stop, because the move of 4 now lets Tidal's order lead at that sync, and it ends as it does with every track read. What a stop from before R-3054 kept is still read as above.
+
 **Closes when:** a stop keeps, as a sync that skipped a side does, which tracks it could not read had been moved, and the sync that finishes its order reads it, driven through `sync pair`. It builds on R-3044, #1856, which keeps the order each stop leaves. An issue: an order a person made on Tidal is undone and the pair said synced.
 
 ---

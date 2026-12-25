@@ -383,6 +383,20 @@ def test_one_with_no_row_moved_on_tidal_leads_nothing(four):
     exited(sync())
     assert four.held == ["4", "3", "2"]
 
+@pytest.mark.parametrize("skipped", ("rekordbox", ""))
+def test_one_given_its_row_since_the_last_sync_and_moved_on_tidal_leads_nothing(four, skipped):
+    """R-3054. No sync has linked 5 to that row, so rekordbox's order leads as it did."""
+    four.provider.members.append("t5")
+    _reads(four, "5")
+    if skipped:
+        four.puts("2", "1", "3", "4")
+    _skipping(skipped) if skipped else exited(sync())
+    four.puts("4", "3", "2", "1", "5", add=("5",))
+    four.provider.members.remove("t5")
+    four.provider.members.insert(0, "t5")
+    exited(sync())
+    assert [one for one in four.held if one != "5"] == ["4", "3", "2", "1"]
+
 
 def test_one_with_no_row_moved_beside_one_that_has_one_hides_no_move(four):
     four.provider.members.append("t5")
@@ -519,6 +533,19 @@ def test_a_row_whose_first_release_left_tidal_is_not_moved_there(four):
     four.puts("3", "1", "4", "2")
     exited(sync())
     assert four.held == ["3", "1", "4", "2"]
+
+def test_a_release_the_service_brought_back_elsewhere_is_no_move_on_tidal(four):
+    """1 was swapped for another release and back, with no title; the service placed it, so rekordbox's order leads."""
+    world, members = four.world, four.provider.members
+    world.codes["t1r"], world.unreadable = world.codes["t1"], {"t1", "t1r"}
+    members[:] = ["t2", "t3", "t4", "t1r"]
+    exited(sync())
+    assert four.held == ["2", "3", "4", "1"]
+    four.right()
+    members[:] = ["t1", "t2", "t3", "t4"]
+    four.puts("3", "2", "4", "1")
+    exited(sync())
+    assert [one for one in four.held if one != "1"] == ["3", "2", "4"]
 
 
 def test_a_second_release_moved_after_the_plan_holds_nothing(four):

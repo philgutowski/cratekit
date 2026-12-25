@@ -1,0 +1,134 @@
+name = "r3054"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_not_counted"
+description = "plan_pair: the merge is told of no move of an unread track"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''            reordered=unread_reordered,
+'''
+new = '''            reordered=False,
+'''
+
+[[rows]]
+id = "M2_plain_rekordbox_leads"
+description = "merge: with no stop, rekordbox reordered leads over a counted move"
+file = "src/cratekit/sync/pair_merge.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''leader = ACCOUNT if account.reordered else REKORDBOX'''
+new = '''leader = REKORDBOX'''
+
+[[rows]]
+id = "M3_owed_order_ended"
+description = "merge: a counted move ends an order rekordbox was still owed"
+file = "src/cratekit/sync/pair_merge.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''        elif order_changed(placed_by.rekordbox, placed_by.account):
+            leader = REKORDBOX'''
+new = '''        elif order_changed(placed_by.rekordbox, placed_by.account):
+            leader = ACCOUNT if account.reordered else REKORDBOX'''
+
+[[rows]]
+id = "M4_stop_rekordbox_leads"
+description = "merge: after a stop, rekordbox reordered leads over a counted move"
+file = "src/cratekit/sync/pair_merge.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''if rekordbox_moved and not account_moved and not account.reordered:'''
+new = '''if rekordbox_moved and not account_moved:'''
+
+[[rows]]
+id = "M5_stop_order_finished"
+description = "merge: after a stop that made rekordbox's order, that order is finished though both sides moved since"
+file = "src/cratekit/sync/pair_merge.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''elif not rekordbox_moved and not account_moved and stopped.leader == REKORDBOX:'''
+new = '''elif not account_moved and stopped.leader == REKORDBOX:'''
+
+[[rows]]
+id = "M6_unlinked_counted"
+description = "plan_pair: a track no past sync linked to its row is counted"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''{alias(one) for one in unread if one in links} & set(followed)'''
+new = '''{alias(one) for one in unread}'''
+
+[[rows]]
+id = "M7_no_row_counted"
+description = "plan_pair: a track with no row in the pair is counted"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''{alias(one) for one in unread if one in links} & set(followed) & set(rekordbox_keys)'''
+new = '''{alias(one) for one in unread}'''
+
+[[rows]]
+id = "M9_settled_unrecorded"
+description = "_settled: a counted move that left nothing to write moves no snapshot"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''    if one.unread_reordered:
+        return False
+'''
+new = ''''''
+
+[[rows]]
+id = "M10_against_the_snapshot"
+description = "_unread_reordered: judged against the snapshot where a sync since kept an order"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''    left = kept.account if kept is not None else [one for one'''
+new = '''    left = [one for one'''
+
+[[rows]]
+id = "M11_unplaced_counted"
+description = "_unread_reordered: one the last sync could not place is counted"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
+old = '''    unplaced = {alias(track) for one in unseen for track in one.tracks}
+    unplaced -= {alias(track) for one in unseen for track in one.moved} & set(unread)
+    counted ='''
+new = '''    unplaced: set[str] = set()
+    counted ='''
+
+[[rows]]
+id = "M12_known_moved_left_out"
+description = "_unread_reordered: one that sync knew was moved is left out too"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
+old = '''    unplaced -= {alias(track) for one in unseen for track in one.moved} & set(unread)
+    counted ='''
+new = '''    counted ='''
+
+[[rows]]
+id = "M13_other_release_counted"
+description = "_unread_reordered: one another release placed is counted"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''    counted = {key for key in unread if stood.get(key) == here.get(key)} - unplaced'''
+new = '''    counted = set(unread) - unplaced'''
+
+[[rows]]
+id = "M14_unplaced_reader"
+description = "_unread_reordered: a track that reads now and was not placed then is measured beside the rest"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
+old = '''key in counted or key in reads and key not in unplaced]'''
+new = '''key in counted or key in reads]'''
+
+[[dropped]]
+id = "M8_order_never_written"
+description = "plan_pair: counted for a pair whose Tidal order is never written"
+reason = "equivalent: `_unread_followed` is asked only where the order is kept, so nothing is left to count, and a first sync has no snapshot to count against; `judging` there only keeps `held` from being None"
