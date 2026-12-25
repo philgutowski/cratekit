@@ -1388,11 +1388,12 @@ def _says_owed(held: Any, write: pair_stopped.StoppedWrite, kept: Any) -> Any:
     """The ``pairs.OrderLeft`` that says whose place each row stands in beside ``write``, nothing of it left to finish (R-3079).
 
     The one a sync since the last stop ``kept``, or else the one that stop did as it began.
-    THAT ONE ONLY WHERE THE STOP SENT NO MOVE: where the account lists a track may then be
-    where moves half done left it, which nobody chose. None where it does not say, as in a
-    record from before R-3053 or one kept while a stopped order was being finished.
+    THAT ONE ONLY WHERE NO STOP SENT A MOVE, ``write`` being one that did where any has: the
+    account may then list a track where moves half done left it, which nobody chose. None
+    where it does not say, as in a record from before R-3053 or one kept while a stopped
+    order was being finished.
     """
-    if kept is None and _last_stop(write).sent_nothing:
+    if kept is None and write.sent_nothing:
         kept = held.order_left
     return kept if kept is not None and kept.owed is not None else None
 

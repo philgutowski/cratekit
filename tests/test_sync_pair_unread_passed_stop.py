@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from cratekit.modules.outbound import pairs
 from tests._sync_builders import exited
 from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_rebuild import _release_process_locks as _release_process_locks  # noqa: PLC0414
@@ -205,3 +206,16 @@ def test_the_moves_a_second_stop_sent_leave_it_not_known_though_the_first_sent_n
             gated(rekordbox="skip", account="skip")
     _skipping("rekordbox")
     assert four.pair().order_left.owed is None
+
+
+def test_a_pair_released_after_a_stop_and_paired_again_takes_tidals_later_order(four):
+    """Its first sync passes the stop with nothing kept of the pair that stopped."""
+    _stops_over(four, "1243")
+    store = pairs.PairStore(four.world.cfg)
+    rekordbox_id = four.pair().rekordbox_id
+    assert store.release(four.account_id, rekordbox_id, side=pairs.REKORDBOX_SIDE)
+    assert store.get(four.account_id) is None
+    _on_tidal(four, "1432")
+    exited(sync(["sync", "pair", four.account_id, "--rekordbox", rekordbox_id]))
+    assert four.provider.members == ["t1", "t4", "t3", "t2"]
+    assert [one for one in four.held if one != "1"] == ["4", "3", "2"]
