@@ -17,7 +17,8 @@ from tests.test_rebuild import library as library  # noqa: PLC0414
 from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
 from tests.test_sync_pair_discover import isrc, sync
 from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
-from tests.test_sync_pair_order_since import SIDES, _on_tidal, _skipping
+from tests.test_sync_pair_order import _reordered
+from tests.test_sync_pair_order_since import SIDES, _on_tidal, _paired_at_the_root, _skipping
 from tests.test_sync_pair_order_since import four as four  # noqa: PLC0414
 from tests.test_sync_pair_two_stops import Twice
 from tests.test_sync_pair_two_stops import pair as pair  # noqa: PLC0414
@@ -241,21 +242,64 @@ def test_a_duplicate_left_alone_in_the_playlist_stays_as_it_did(four):
         _held(four, "7123", "4123")
 
 
+def _of_two_releases(pair: Twice) -> None:
+    """Row 4 linked to t4 and t4d, neither of which reads, and put second in rekordbox since."""
+    pair.world.codes["t4d"] = isrc("4")
+    pair.provider.members.append("t4d")
+    exited(sync())
+    pair.world.unreadable = {"t4", "t4d"}
+    pair.puts(*"1423")
+    exited(sync())
+
+
 def test_a_row_of_two_releases_with_one_listed_now_is_as_it_was(four):
     """Which of the two its place was is not kept, so the row put beside it is followed as before."""
-    four.world.codes["t4d"] = isrc("4")
-    four.provider.members.append("t4d")
-    exited(sync())
-    four.world.unreadable = {"t4", "t4d"}
-    four.puts(*"1423")
+    _of_two_releases(four)
+    four.provider.members.remove("t4d")
     exited(sync())
     _replaced(four, stays=True)
     exited(sync())
-    four.provider.members.remove("t4d")
-    four.world.account.withdrawn.add("t4d")
     exited(sync())
+    _held(four, "1239", "1234")
+
+
+def test_a_row_of_two_releases_that_read_before_any_sync_saw_the_new_row_is_as_it_was(four):
+    _of_two_releases(four)
+    _replaced(four)
+    _reads(four)
     exited(sync())
-    assert "".join(four.held) == "1239"
+    assert four.held == ["1", "2", "3", "9"]
+
+
+def test_a_duplicate_that_stood_before_the_row_taken_off_is_as_it_was(four):
+    """Both stood at the last sync, and the linked one's place there is the track's."""
+    _with_a_duplicate(four, "71234")
+    _reads(four, "4")
+    four.takes_off("rekordbox", "4")
+    four.provider.members[:] = ["t2", "t4", "t1", "t3"]
+    exited(sync())
+    _held(four, "7213", "2413")
+
+
+def test_a_row_put_in_where_tidal_has_the_track_owes_nothing_after_a_skipped_side(placed):
+    _replaced(placed, "1239")
+    _skipping("rekordbox")
+    _on_tidal(placed, "4213")
+    exited(sync())
+    _held(placed, "9213", "4213")
+
+
+def test_a_pair_whose_tidal_order_is_never_written_is_as_it_was(world):
+    """What it costs is filed (docs/restart/r3070.md): the move of 9 is undone. A fix of that changes this."""
+    rekordbox, _account_id = _paired_at_the_root(world)
+    _same_isrc(world, isrc("3"), "9")
+    world.account.catalog["9"] = "t3"
+    world.rekordbox_remove(rekordbox, "3")
+    world.rekordbox_add(rekordbox, "9")
+    exited(sync())
+    _reordered(world, rekordbox, "9", "1", "2")
+    exited(sync())
+    assert world.held(rekordbox) == ["1", "2", "9"]
 
 
 @pytest.mark.parametrize("skipped", SIDES)
