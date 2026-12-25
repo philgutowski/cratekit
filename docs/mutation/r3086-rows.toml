@@ -1,0 +1,157 @@
+name = "r3086"
+pass_kind = "full"
+
+[[rows]]
+id = "W1_not_said"
+description = "_order_ways: the orders an add may have landed on are not said, as before R-3086"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''    ways += [(order, order) for order in _added_over(one, held)]
+'''
+new = ''''''
+
+[[rows]]
+id = "W2_leading_order_too"
+description = "_added_over: said where a person's order leads too"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''    if not one.finishing_order or one.account_order or not one.account_adds:
+'''
+new = '''    if one.account_order or not one.account_adds:
+'''
+
+[[rows]]
+id = "W3_with_an_order_sent"
+description = "_added_over: said where the write sends an order too"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''    if not one.finishing_order or one.account_order or not one.account_adds:
+'''
+new = '''    if not one.finishing_order or not one.account_adds:
+'''
+
+[[rows]]
+id = "W4_with_nothing_added"
+description = "_added_over: said where nothing is added"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''    if not one.finishing_order or one.account_order or not one.account_adds:
+'''
+new = '''    if not one.finishing_order or one.account_order:
+'''
+
+[[rows]]
+id = "W5_stop_ways_ignored"
+description = "_added_over: after a stop nothing finished, the order last kept is said, never those its moves can have left"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''    return [pair_merge.appended(order, one.account_adds, there) for order in one.stop_ways or (kept,)]
+'''
+new = '''    return [pair_merge.appended(order, one.account_adds, there) for order in (kept,)]
+'''
+
+[[rows]]
+id = "W6_last_way_alone"
+description = "_added_over: only the furthest a stop's moves can have got is said"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''    return [pair_merge.appended(order, one.account_adds, there) for order in one.stop_ways or (kept,)]
+'''
+new = '''    return [pair_merge.appended(order, one.account_adds, there) for order in one.stop_ways[-1:] or (kept,)]
+'''
+
+[[rows]]
+id = "W7_first_way_alone"
+description = "_added_over: only the least a stop's moves can have got is said"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''    return [pair_merge.appended(order, one.account_adds, there) for order in one.stop_ways or (kept,)]
+'''
+new = '''    return [pair_merge.appended(order, one.account_adds, there) for order in one.stop_ways[:1] or (kept,)]
+'''
+
+[[rows]]
+id = "W8_kept_ignored"
+description = "_added_over: with no stop's moves in question nothing is said"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''    return [pair_merge.appended(order, one.account_adds, there) for order in one.stop_ways or (kept,)]
+'''
+new = '''    return [pair_merge.appended(order, one.account_adds, there) for order in one.stop_ways]
+'''
+
+[[rows]]
+id = "W9_added_first"
+description = "_added_over: the additions are said first in the order, where no add puts them"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''    return [pair_merge.appended(order, one.account_adds, there) for order in one.stop_ways or (kept,)]
+'''
+new = '''    return [(*one.account_adds, *(x for x in order if x not in one.account_adds)) for order in one.stop_ways or (kept,)]
+'''
+
+[[rows]]
+id = "W10_without_the_additions"
+description = "_added_over: the order is said without the additions"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''    there = (*one.account_listed, *one.account_adds)
+'''
+new = '''    there = tuple(one.account_listed)
+'''
+
+[[rows]]
+id = "W11_every_known_order"
+description = "_added_over: every order known since the snapshot is said with the additions"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''    return [pair_merge.appended(order, one.account_adds, there) for order in one.stop_ways or (kept,)]
+'''
+new = '''    return [pair_merge.appended(order, one.account_adds, there) for order in (*one.stop_ways, kept, *(end for way in held.order_ways for end in way))]
+'''
+
+[[rows]]
+id = "W12_snapshot_as_kept"
+description = "_added_over: the snapshot's order is taken for the one last kept"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''    kept = held.order_left.account if held.order_left is not None else held.account or ()
+    there'''
+new = '''    kept = held.account or ()
+    there'''
+
+[[rows]]
+id = "P1_known_is_a_persons"
+description = "_since_finished: a known order is a person's at once (R-3041's rule this one feeds)"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''        return False
+    seen_at = placeholders.parse_hearted(held.seen_at)
+'''
+new = '''        return True
+    seen_at = placeholders.parse_hearted(held.seen_at)
+'''
+
+[[rows]]
+id = "P2_no_time_is_old_enough"
+description = "_since_finished: no time said is past the six hours"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''    if known and (old_until is None or pair_model._now() < old_until):
+'''
+new = '''    if known and old_until is not None and pair_model._now() < old_until:
+'''

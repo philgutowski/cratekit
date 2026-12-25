@@ -163,6 +163,14 @@ never left would read as a person's. No list proves its own age. An add does not
 whatever list was read, nor does an order never known before, since a snapshot lets go of every order
 from before it: each was built, and the review drove a half done order into rekordbox through it.
 
+Such an add hides the true order too (R-3086). It lands last on the order the account really holds, and
+the write keeps the list it was answered with, so that order with the track in it was one never known,
+and two readings made it a person's. Which of the two the account stands in cannot be told without
+asking it again, so the write keeps the list's order as the one left and says the other beside it, with
+its own additions last (`pair_write._added_over`). Only the order last kept is said so, or those a stop's
+moves can have left. Every other order known is from before the add, and a list with the track in one of
+those is a person's.
+
 ## A stop leaves an order as a skipped side does (R-3044, 2026-12-24)
 
 A sync that stops moves no snapshot either, so what it wrote in rekordbox, or found on the account
