@@ -176,6 +176,19 @@ def test_one_of_two_put_back_is_counted_alone_and_neither_is_taken_off(pair, mon
     _next_syncs(pair, "1", "2")
 
 
+def test_one_the_plan_keeps_put_back_since_refuses_nothing(pair):
+    """3 is dated anew as well, and the run was never to take it off."""
+    _dated(pair)
+    pair.takes_off("rekordbox", "2")
+    run_id = pair.stopped_by(lands=True, remove=1)
+    assert pair.provider.members == ["t1", "t3"]
+    pair.takes_off("account", "3")
+    _put_back(pair, datetime.now(UTC))
+    pair.right()
+    exited(_continued(run_id))
+    _next_syncs(pair, "1", "3")
+
+
 def test_one_taken_off_and_put_back_between_the_gates_and_the_write_is_kept(pair):
     """No stop at all: the plan its gates showed is as old as a stopped run's."""
     _dated(pair)
