@@ -533,7 +533,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         # tracks each side held as ever.
         stood = _with_owed_placed(
             order_keys([member.content_id for member in base_members]),
-            held.owed if not {member.content_id for member in base_members} <= set(rows) else (),
+            held.owed,
             now=rekordbox_keys,
             matches=made,
             certain=certain,
@@ -1314,10 +1314,8 @@ def _with_owed_placed(
     For one whose row is gone since, matched to another here (``matches``): the sides stood
     apart on it, which only what that sync kept says. Where it stands NOW, since a person put it there.
     """
-    new = {one: matches[one] for one in owed if one in matches and alias(one) not in stood}
-    for key in map(alias, certain(new)):
-        if key in now:
-            stood = pair_merge.placed(stood, [one for one in now if one == key or one in stood])
+    for key in map(alias, certain({one: matches[one] for one in owed if one in matches})):
+        stood = pair_merge.placed(stood, [one for one in now if one == key or one in stood])
     return stood
 
 

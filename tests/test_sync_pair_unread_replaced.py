@@ -231,6 +231,44 @@ def test_a_duplicate_kept_beside_a_row_taken_off_is_as_it_was(four, deleted):
     _held(four, "7123", "4123")
 
 
+def test_a_duplicate_left_alone_in_the_playlist_stays_as_it_did(four):
+    """4 is off the playlist and in the collection."""
+    _with_a_duplicate(four, "71234")
+    _reads(four, "4")
+    four.takes_off("rekordbox", "4")
+    for _ in range(2):
+        exited(sync())
+        _held(four, "7123", "4123")
+
+
+def test_a_row_of_two_releases_with_one_listed_now_is_as_it_was(four):
+    """Which of the two its place was is not kept, so the row put beside it is followed as before."""
+    four.world.codes["t4d"] = isrc("4")
+    four.provider.members.append("t4d")
+    exited(sync())
+    four.world.unreadable = {"t4", "t4d"}
+    four.puts(*"1423")
+    exited(sync())
+    _replaced(four, stays=True)
+    exited(sync())
+    four.provider.members.remove("t4d")
+    four.world.account.withdrawn.add("t4d")
+    exited(sync())
+    exited(sync())
+    assert "".join(four.held) == "1239"
+
+
+@pytest.mark.parametrize("skipped", SIDES)
+def test_a_row_added_on_both_sides_where_none_is_gone_goes_where_tidal_lists_it(four, skipped):
+    """Nothing the last sync held was replaced, so it is judged as any row the skipped sync linked."""
+    _reads(four, "5")
+    four.puts(*"12354", add=("5",))
+    four.provider.members[:] = ["t5", "t1", "t2", "t3", "t4"]
+    _skipping(skipped)
+    exited(sync())
+    _held(four, "51234", "51234")
+
+
 @pytest.mark.parametrize("skipped", SIDES)
 def test_a_new_row_beside_a_duplicate_is_as_it_was(four, skipped):
     """Either may be the track, so the sync after the link puts it where Tidal lists it (R-3069)."""
