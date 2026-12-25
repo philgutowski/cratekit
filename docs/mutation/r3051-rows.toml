@@ -1,0 +1,215 @@
+name = "r3051"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_first_sync"
+description = "plan_pair: a first sync places none, as before"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_relink.py"]
+old = '''if order_kept and stopped_write is None and short is None:'''
+new = '''if judging and stopped_write is None and short is None:'''
+
+[[rows]]
+id = "R2_unkept_order"
+description = "plan_pair: a pair whose Tidal order is never written places one"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_relink.py"]
+old = '''if order_kept and stopped_write is None and short is None:'''
+new = '''if stopped_write is None and short is None:'''
+
+[[rows]]
+id = "R3_beside_a_stop"
+description = "plan_pair: one is placed beside a stopped write, a first sync's too"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_relink.py"]
+old = '''if order_kept and stopped_write is None and short is None:'''
+new = '''if order_kept and short is None:'''
+
+[[rows]]
+id = "R4_short"
+description = "plan_pair: one is placed off a short listing, a first sync's too"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_relink.py"]
+old = '''if order_kept and stopped_write is None and short is None:'''
+new = '''if order_kept and stopped_write is None:'''
+
+[[rows]]
+id = "R5_links_only"
+description = "plan_pair: only a row a past sync linked is placed"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_relink.py"]
+old = '''unread={alias(one) for one in unread if one in known} & unread_keys,'''
+new = '''unread={alias(one) for one in unread if one in links} & unread_keys,'''
+
+[[rows]]
+id = "R6_first_reads_the_record"
+description = "plan_pair: a first sync is read as a later one, against its record"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_relink.py"]
+old = '''            None if first_sync else held,
+            order_left,'''
+new = '''            held,
+            order_left,'''
+
+[[rows]]
+id = "R7_first_unsure"
+description = "_unread_followed: a first sync places a row whose match is not certain"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_relink.py"]
+old = '''return {key: one for key, one in here.items() if one in sure}'''
+new = '''return dict(here)'''
+
+[[rows]]
+id = "R8_no_swap"
+description = "_unread_followed: a release the service swapped in is not placed"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_relink.py"]
+old = '''if one not in unsure and (key in swapped or before.get(key, one) == one)'''
+new = '''if one not in unsure and before.get(key, one) == one'''
+
+[[rows]]
+id = "R9_swap_of_two_then"
+description = "_unread_followed: a row of two releases at the last sync counts as swapped"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_relink.py"]
+old = '''before.get(key, here[key]) != here[key] and account.count(key) == 1'''
+new = '''before.get(key, here[key]) != here[key]'''
+
+[[rows]]
+id = "R11_swap_unasked"
+description = "_unread_followed: a swap's match is not asked to be certain"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_relink.py"]
+old = '''if key in swapped or one not in linked]'''
+new = '''if one not in linked]'''
+
+[[rows]]
+id = "R12_match_unasked"
+description = "_unread_followed: a later sync's own match is not asked to be certain"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_relink.py"]
+old = '''if key in swapped or one not in linked]'''
+new = '''if key in swapped]'''
+
+[[rows]]
+id = "R13_all_asked"
+description = "_unread_followed: a row a past sync linked must be certain too"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_relink.py"]
+old = '''if key in swapped or one not in linked]'''
+new = ''']'''
+
+[[rows]]
+id = "R14_returned_last"
+description = "_unread_followed: a release back where the record keeps the withdrawn one is placed"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_relink.py"]
+old = '''if not pair_merge.order_changed(now, (*account, *withdrawn)):'''
+new = '''if False:'''
+
+[[rows]]
+id = "R15_returned_never"
+description = "_unread_followed: a release back for a withdrawn one is never placed"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_relink.py"]
+old = '''if not pair_merge.order_changed(now, (*account, *withdrawn)):'''
+new = '''if True:'''
+
+[[rows]]
+id = "R16_swap_moves"
+description = "_unread_followed: a swap counts as a move of such tracks alone"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_relink.py"]
+old = '''    now = tuple(key for key in now if key not in swapped)
+'''
+new = ''''''
+
+[[rows]]
+id = "R17_two_tracks"
+description = "_certain: two listed tracks of one ISRC are certain"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_relink.py"]
+old = '''len(on_account.get(code, ())) <= 1
+            and carrying'''
+new = '''carrying'''
+
+[[rows]]
+id = "R18_two_rows"
+description = "_certain: two rows of one ISRC are certain"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_relink.py"]
+old = '''            and carrying <= {known[one]}
+'''
+new = ''''''
+
+[[rows]]
+id = "R19_no_code"
+description = "_certain: a track listed with no ISRC and named by no link is certain"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_relink.py"]
+old = '''            and (carrying or one in links)
+'''
+new = ''''''
+
+[[rows]]
+id = "R20_link_no_code"
+description = "_certain: a track listed with no ISRC is certain by no link"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_relink.py"]
+old = '''and (carrying or one in links)'''
+new = '''and carrying'''
+
+[[rows]]
+id = "R21_file_unread"
+description = "_certain: a linked row's ISRC is read from rekordbox alone"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_relink.py"]
+old = '''else match.isrc_token(row.isrc) or pair_read.file_identity(cfg, row.path)[0]'''
+new = '''else match.isrc_token(row.isrc)'''
+
+[[rows]]
+id = "R22_replaced"
+description = "_unread_followed: a row matched since is placed though one the last sync held is gone"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_relink.py"]
+old = '''    if not standing >= set(rows):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "R23_never_matched_since"
+description = "_unread_followed: no row matched since is ever placed"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_relink.py"]
+old = '''    if not standing >= set(rows):'''
+new = '''    if True:'''
+
+[[rows]]
+id = "R24_swap_beside_a_gone_row"
+description = "_unread_followed: a swap is not placed beside a row that is gone"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_relink.py"]
+old = '''unsure.update(one for one in asked if alias(one) not in swapped)'''
+new = '''unsure.update(asked)'''

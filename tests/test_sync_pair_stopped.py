@@ -138,7 +138,8 @@ def test_a_write_begun_ordered_and_not_finished_is_read_back_whole():
     assert at == _WHEN.replace(second=40)
     # R-3025. It wrote rekordbox, so the bases are read from it alone.
     (alone,) = write.bases
-    assert alone == replace(write, bases=())
+    # R-3041. And it is every stop there is.
+    assert write.stops == (alone,) and alone == replace(write, bases=(), stops=())
     assert alone == pair_stopped.StoppedWrite(
         run_id="run-1",
         account_id="pl-1",

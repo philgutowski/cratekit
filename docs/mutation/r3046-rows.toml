@@ -1,0 +1,212 @@
+name = "r3046"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_not_moved"
+description = "_write_account: the snapshot's dates are never moved"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_skipped.py", "tests/test_sync_pair_hidden_stop.py"]
+old = '''pairs.PairStore(cfg).redate(playlist_id, one.account_adds, until=until.isoformat())'''
+new = '''pairs.PairStore(cfg)'''
+
+[[rows]]
+id = "R2_after_the_request"
+description = "_write_account: they are moved after the request, so not where it raised"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_skipped.py", "tests/test_sync_pair_hidden_stop.py"]
+old = '''            if cfg is not None:
+                # R-3046. THE SNAPSHOT'S DATE OF EACH MOVES ON, before the request, which may land
+                # and say nothing: until a snapshot is recorded, against its older date this
+                # write's own add would read as a person's. The dates alone.
+                until = pair_model._now() + OWN_ADD_WITHIN
+                pairs.PairStore(cfg).redate(playlist_id, one.account_adds, until=until.isoformat())
+            adds.add(remote, playlist_id, one.account_adds, came.append)'''
+new = '''            adds.add(remote, playlist_id, one.account_adds, came.append)
+            if cfg is not None:
+                until = pair_model._now() + OWN_ADD_WITHIN
+                pairs.PairStore(cfg).redate(playlist_id, one.account_adds, until=until.isoformat())'''
+
+[[rows]]
+id = "R3_first_alone"
+description = "_write_account: the first track asked for alone"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_skipped.py", "tests/test_sync_pair_hidden_stop.py"]
+old = '''pairs.PairStore(cfg).redate(playlist_id, one.account_adds, until=until.isoformat())'''
+new = '''pairs.PairStore(cfg).redate(playlist_id, one.account_adds[:1], until=until.isoformat())'''
+
+[[rows]]
+id = "R4_before_the_removals"
+description = "_write_account: before the removals, so where the add is never asked"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_skipped.py", "tests/test_sync_pair_hidden_stop.py"]
+old = '''    _forget_dates(playlist_id, one.account_adds)
+'''
+new = '''    _forget_dates(playlist_id, one.account_adds)
+    if cfg is not None:
+        pairs.PairStore(cfg).redate(playlist_id, one.account_adds, until=(pair_model._now() + OWN_ADD_WITHIN).isoformat())
+'''
+
+[[rows]]
+id = "R5_failure_swallowed"
+description = "_write_account: one that cannot be moved is asked for all the same"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_skipped.py", "tests/test_sync_pair_hidden_stop.py"]
+old = '''                pairs.PairStore(cfg).redate(playlist_id, one.account_adds, until=until.isoformat())'''
+new = '''                try:
+                    pairs.PairStore(cfg).redate(playlist_id, one.account_adds, until=until.isoformat())
+                except OSError:
+                    pass'''
+
+[[rows]]
+id = "R6_no_config"
+description = "apply_pair: the write is not told where the pair is kept"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_skipped.py", "tests/test_sync_pair_hidden_stop.py"]
+old = '''                earlier=Earlier(cfg, playlist_id),
+                cfg=cfg,
+'''
+new = '''                earlier=Earlier(cfg, playlist_id),
+'''
+
+[[rows]]
+id = "R7_no_allowance"
+description = "_write_account: the date is the moment it asked, with nothing for a clock ahead"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_skipped.py", "tests/test_sync_pair_hidden_stop.py"]
+old = '''                until = pair_model._now() + OWN_ADD_WITHIN
+'''
+new = '''                until = pair_model._now()
+'''
+
+[[rows]]
+id = "R8_a_day"
+description = "OWN_ADD_WITHIN: a day, not ten minutes"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_skipped.py", "tests/test_sync_pair_hidden_stop.py"]
+old = '''OWN_ADD_WITHIN = timedelta(minutes=10)'''
+new = '''OWN_ADD_WITHIN = timedelta(days=1)'''
+
+[[rows]]
+id = "R9_skipped_alone"
+description = "_write_account: only where rekordbox was skipped"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_skipped.py", "tests/test_sync_pair_hidden_stop.py"]
+old = '''            if cfg is not None:
+                # R-3046'''
+new = '''            if cfg is not None and rekordbox_after is None:
+                # R-3046'''
+
+[[rows]]
+id = "R10_forgotten"
+description = "redate: the date is dropped, as the first build did"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_skipped.py", "tests/test_sync_pair_hidden_stop.py"]
+old = '''{one: until if one in tracks else said for one, said in held.account_added.items()}'''
+new = '''{one: said for one, said in held.account_added.items() if one not in tracks}'''
+
+[[rows]]
+id = "R11_every_date"
+description = "redate: every date held moves"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_skipped.py", "tests/test_sync_pair_hidden_stop.py"]
+old = '''{one: until if one in tracks else said for one, said in held.account_added.items()}'''
+new = '''dict.fromkeys(held.account_added, until)'''
+
+[[rows]]
+id = "R12_undated_too"
+description = "redate: one with no date held is given one"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_skipped.py", "tests/test_sync_pair_hidden_stop.py"]
+old = '''{one: until if one in tracks else said for one, said in held.account_added.items()}'''
+new = '''{**held.account_added, **dict.fromkeys(tracks, until)}'''
+
+[[rows]]
+id = "R13_the_base_too"
+description = "redate: the tracks leave what the account held"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_skipped.py", "tests/test_sync_pair_hidden_stop.py"]
+old = '''            pairs[held.account_id] = replace(held, account_added=MappingProxyType(dates))
+            self._write(pairs)
+'''
+new = '''            pairs[held.account_id] = replace(held, account=tuple(one for one in held.account or () if one not in tracks), account_added=MappingProxyType(dates))
+            self._write(pairs)
+'''
+
+[[rows]]
+id = "R14_the_moment_too"
+description = "redate: the pair reads as synced now"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_skipped.py", "tests/test_sync_pair_hidden_stop.py"]
+old = '''            pairs[held.account_id] = replace(held, account_added=MappingProxyType(dates))
+            self._write(pairs)
+'''
+new = '''            pairs[held.account_id] = replace(held, synced=timestamp(), account_added=MappingProxyType(dates))
+            self._write(pairs)
+'''
+
+[[rows]]
+id = "R15_the_rest_too"
+description = "redate: what a write left there goes with it"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_skipped.py", "tests/test_sync_pair_hidden_stop.py"]
+old = '''            pairs[held.account_id] = replace(held, account_added=MappingProxyType(dates))
+            self._write(pairs)
+'''
+new = '''            pairs[held.account_id] = replace(held, left=None, left_at="", account_added=MappingProxyType(dates))
+            self._write(pairs)
+'''
+
+[[rows]]
+id = "R16_always_written"
+description = "redate: a pair holding none of the dates is written again"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_skipped.py", "tests/test_sync_pair_hidden_stop.py"]
+old = '''if held is None or held.account_added.keys().isdisjoint(tracks):'''
+new = '''if held is None:'''
+
+[[rows]]
+id = "R17_unmarked"
+description = "redate: a pair that is not marked is not looked for"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_skipped.py", "tests/test_sync_pair_hidden_stop.py"]
+old = '''if held is None or held.account_added.keys().isdisjoint(tracks):'''
+new = '''if held.account_added.keys().isdisjoint(tracks):'''
+
+[[rows]]
+id = "R18_not_kept"
+description = "redate: the pairs are not written"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_skipped.py", "tests/test_sync_pair_hidden_stop.py"]
+old = '''            pairs[held.account_id] = replace(held, account_added=MappingProxyType(dates))
+            self._write(pairs)
+'''
+new = '''            pairs[held.account_id] = replace(held, account_added=MappingProxyType(dates))
+'''
+
+[[rows]]
+id = "R19_a_stops_own"
+description = "_write_account: the dates a stopped write kept are not forgotten (R-3037, the fixed sample)"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_skipped.py", "tests/test_sync_pair_hidden_stop.py"]
+old = '''    _forget_dates(playlist_id, one.account_adds)
+'''
+new = ''''''
