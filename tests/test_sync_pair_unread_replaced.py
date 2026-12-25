@@ -232,9 +232,12 @@ def test_a_row_put_in_where_the_sides_agreed_owes_nothing(four):
     _held(four, "1239", "1234")
 
 
-def test_a_new_row_of_a_track_taken_off_tidal_since_puts_it_back_there(placed):
+@pytest.mark.parametrize("skips", ((), ("rekordbox",), ("account",)))
+def test_a_new_row_of_a_track_taken_off_tidal_since_puts_it_back_there(placed, skips):
     """An addition over a removal, as before: the place owed says nothing of which tracks a side held."""
     _replaced(placed)
+    for side in skips:
+        _skipping(side)
     _reads(placed)
     placed.takes_off("account", "4")
     exited(sync())
