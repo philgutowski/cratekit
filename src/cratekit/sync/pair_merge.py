@@ -316,6 +316,22 @@ def passed_by(track: str, now: Sequence[str], was: Sequence[str]) -> frozenset[s
     return before ^ both.intersection(now[: now.index(track)])
 
 
+def crossed(one: Sequence[str], other: Sequence[str]) -> frozenset[str]:
+    """The keys both orders hold that stand on another side of some such key in each (R-3053)."""
+    place = {key: index for index, key in enumerate(distinct(other))}
+    both = [key for key in distinct(one) if key in place]
+    lowest_after = [len(place)] * (len(both) + 1)
+    for index in range(len(both) - 1, -1, -1):
+        lowest_after[index] = min(lowest_after[index + 1], place[both[index]])
+    found = set()
+    highest = -1
+    for index, key in enumerate(both):
+        if highest > place[key] or lowest_after[index + 1] < place[key]:
+            found.add(key)
+        highest = max(highest, place[key])
+    return frozenset(found)
+
+
 def stands_as(track: str, now: Sequence[str], was: Sequence[str]) -> bool:
     """Whether both orders hold ``track`` and it changed sides with nothing between them (R-3049)."""
     return track in now and track in was and not passed_by(track, now, was)
@@ -478,6 +494,6 @@ def appended(now: Sequence[str], removed: Iterable[str], added: Sequence[str]) -
 
 __all__ = [
     "ACCOUNT", "ADDITION_LATER", "REKORDBOX", "REMOVAL_LATER", "TIME_UNKNOWN", "Base", "Call",
-    "Merged", "Side", "Stopped", "appended", "as_held", "distinct", "merge", "moved_among",
+    "Merged", "Side", "Stopped", "appended", "as_held", "crossed", "distinct", "merge", "moved_among",
     "order_changed", "out_of_run", "passed_by", "placed", "stands_as"
 ]

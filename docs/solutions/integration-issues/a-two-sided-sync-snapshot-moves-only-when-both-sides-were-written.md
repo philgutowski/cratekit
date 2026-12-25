@@ -228,6 +228,21 @@ track its old link named, and was wrong twice: a row can hold the links of sever
 duplicate kept beside the deleted row is then the same track twice. Which row stands for which is
 not in the record, so where one the snapshot held is gone, a row matched since is left where it is.
 
+## Where two sides stand says nothing of whose place it is (R-3053, 2026-12-24)
+
+After a skipped sync the sides stand apart by design, so that same disagreement is no longer a place
+owed to the account: it is one only where rekordbox's order led. Taken for one everywhere, a place a
+person gave such a track on the account was undone. So the kept order says which rows' places in
+rekordbox the account is still owed (`pairs.OrderLeft.owed`), and each later write that keeps an order
+says it again, or the word is lost at the second skip.
+
+Four traps. What one plan follows is not what is owed: the first build let a plan that followed every
+row, or guessed where one not listed stands, clear the record too, and as that sync skipped rekordbox the
+place was forgotten though nothing had taken it. Nor is which of two rows that traded places was moved: the
+plan has to pick one, and a record of that pick settles the other's place for good. A track that read at the skipped sync may not at the next, so it is said of every row and
+not of the unread ones alone. And not knowing, a record from before this or a stop being finished, is
+kept apart from knowing that nothing is owed (None and an empty list), and is judged as it was.
+
 ## And a move of it is a change of the account's order (R-3054, 2026-12-24)
 
 Who changed the order was told from the tracks that read, so a move of one that does not, alone, was no
