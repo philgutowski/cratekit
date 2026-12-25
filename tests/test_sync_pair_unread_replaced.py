@@ -100,6 +100,20 @@ def test_a_row_replaced_again_with_the_first_left_in_the_collection_keeps_it(pla
     _held(placed, order, "1423")
 
 
+def test_a_row_replaced_again_after_a_skipped_sync_kept_an_order_keeps_it(placed):
+    """That order holds neither the link's row nor the one there now, so it ends no place."""
+    _replaced(placed, stays=True)
+    exited(sync())
+    _on_tidal(placed, "2134")
+    _skipping("rekordbox")
+    _replaced(placed, "1823", old="9", new="8", stays=True)
+    exited(sync())
+    _held(placed, "2183", "2134")
+    _reads(placed)
+    exited(sync())
+    _held(placed, "2183", "2143")
+
+
 @pytest.mark.parametrize("skips", (("rekordbox",), ("account",), ("rekordbox", "account")))
 @pytest.mark.parametrize("order, tidal", (("1239", "4123"), ("1293", "4123"), ("1239", "4132")))
 def test_a_row_the_sides_agreed_on_put_in_again_elsewhere_undoes_no_place_tidal_has(four, skips, order, tidal):
