@@ -185,7 +185,12 @@ last: listed last, it has not moved, and rekordbox's place stands. So is the sam
 since both read. Leaving its row out of what the merge is given was not enough: the merge puts a row the
 account's order lacks straight behind its neighbour, so one first in rekordbox went ahead of a track new
 at the front of Tidal, and once it read that order was sent there. It goes behind such a track instead,
-as it does when every track reads. A row held because its track had not moved needs the same check before
+as it does when every track reads. The first build held it for one sync only. The snapshot that sync took listed the track again, so the
+next read rekordbox's place for it as one a person gave, still owed, and a track put first on Tidal then
+ended second. A snapshot says where the sides stood and never whose place it was, so the pair now
+records which tracks came back so (`pairs.Pair.returned`), until each reads, is placed, or has its row
+moved in rekordbox. Not in `kept_off`, which would keep one a person then takes off Tidal.
+A row held because its track had not moved needs the same check before
 the write as one placed: a track moved after the plan is then recorded where rekordbox never put it.
 
 The trap is a row matched afresh that the snapshot knew as another. A track removed from the

@@ -3458,7 +3458,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   several releases of the row, the one Tidal listed first has gone since the last
   sync, where a track Tidal had withdrawn, or a new release of it, is back at the
   end of the playlist and nothing else moved there, which cannot be told from one you
-  put there (a track you added beside it is no move), where no past sync linked the row and one
+  put there (a track you added beside it is no move, and it stays ahead of one Tidal
+  had withdrawn where Tidal lists it ahead), where no past sync linked the row and one
   the last sync held is gone from the rekordbox playlist, or for a pair whose Tidal
   order `sync pair` never writes:
   there the row stays behind the one before it in rekordbox. Where rekordbox's
