@@ -850,6 +850,11 @@ _WRITES = frozenset({"add", "remove", "order", "create", "acquire"})
 _LISTED_ONLY = frozenset({"merge", "discovery", "account-discovery", "pairs"})
 
 
+def _unplaced(one: PairPlan) -> str:
+    """The rows of ``one`` that neither order places, as rekordbox names them (R-3080)."""
+    return "; ".join(f"{named.artist or '?'} - {named.title or '?'}" for named in one.unread_unplaced)
+
+
 def unsettled(planned: Plan, store: Any) -> frozenset[str]:
     """The pairs whose record a sync applied now would move, by key (U1089).
 
@@ -1092,6 +1097,14 @@ def facts(planned: Plan, unsettled: frozenset[str] = frozenset()) -> dict[str, A
                     f", except that rekordbox holds {len(one.unread_placed)} of them where "
                     f"the account lists it"
                     if one.unread_placed and one.rekordbox_writes
+                    else ""
+                )
+                + (
+                    # R-3080. Beside those, one whose own place in rekordbox the new order has not.
+                    f", and {len(one.unread_unplaced)} of them could not be placed in the account's "
+                    f"order where rekordbox has them, so each goes behind the track before it in "
+                    f"rekordbox: {_unplaced(one)}"
+                    if one.unread_unplaced and one.rekordbox_writes
                     else ""
                 )
                 + (
@@ -1405,6 +1418,14 @@ def _warnings(planned: Plan) -> list[dict[str, str]]:
                         "it already has where the account lists it"
                         if any(one.unread_placed and one.rekordbox_writes for one, _named in unread)
                         else ""
+                    )
+                    + "".join(
+                        # R-3080.
+                        f", and in {one.name!r} {len(one.unread_unplaced)} could not be placed in that "
+                        f"order where rekordbox has them, so each goes behind the track before it in "
+                        f"rekordbox: {_unplaced(one)}"
+                        for one in planned.pairs
+                        if one.unread_unplaced and one.rekordbox_writes
                     )
                     + (
                         ", except that a pair finishing a stopped order puts each where "

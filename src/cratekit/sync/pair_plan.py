@@ -692,21 +692,25 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             )
         if short is not None:
             followed = {}
+    # R-3080. BESIDE A ROW THAT FOLLOWS THE ACCOUNT, one that keeps its place in rekordbox is put
+    # where every other track stands on the side of it rekordbox has it on, since the row before
+    # it may itself have moved. One with no such place goes behind that row, and is named.
+    listed_as = [alias(one) for one in listed_order]
+    leading: tuple[str, ...] = ()
+    unplaced: frozenset[str] = frozenset()
+    if followed:
+        leading = tuple(key for key in listed_as if key in readable_keys or key in followed)
+        if followed.keys() & set(rekordbox_keys):
+            leading, unplaced = pair_merge.standing_as(
+                leading, rekordbox_keys, unread_keys - followed.keys(), listed_as
+            )
     merged = pair_merge.merge(
         base,
         pair_merge.Side(
             tuple(account_keys),
             frozenset(account_readded),
             added_at=account_added,
-            listed=(
-                tuple(
-                    key
-                    for key in map(alias, listed_order)
-                    if key in readable_keys or key in followed
-                )
-                if followed
-                else ()
-            ),
+            listed=leading,
         ),
         pair_merge.Side(
             tuple(rekordbox_keys),
@@ -921,6 +925,15 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         order_unkept=order_unkept,
         unread_placed=(
             tuple(followed[key] for key in merged.order if key in followed)
+            if merged.leader == pair_merge.ACCOUNT
+            else ()
+        ),
+        unread_unplaced=(
+            tuple(
+                names[key]
+                for key in merged.order
+                if key in unplaced and pair_merge.passed_by(key, merged.order, listed_as)
+            )
             if merged.leader == pair_merge.ACCOUNT
             else ()
         ),

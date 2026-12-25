@@ -639,6 +639,9 @@ class PairPlan:
     order_unkept: bool = False
     #: R-3043. The unread account tracks whose rows go where the account lists them, its order leading.
     unread_placed: tuple[str, ...] = ()
+    #: R-3080. The rows beside those that keep rekordbox's place and have none in the account's
+    #: order: each goes behind the row before it in rekordbox, and the gate names it.
+    unread_unplaced: tuple[Named, ...] = ()
     #: R-3053. The rows no track that reads names whose place in rekordbox the account was owed
     #: when this was planned, which a write that skips a side says again; None where not known.
     rekordbox_owed: tuple[str, ...] | None = None
