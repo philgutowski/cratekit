@@ -56,8 +56,9 @@ gives way to only once that sync finished them and read them back (R-3041).
 
 **A TRACK PUT BACK ON THE ACCOUNT SINCE IS TOLD BY ITS DATE (R-3037).** Each write keeps the
 dates it read there (:func:`with_dates`), and a later one is a person's, both being the account's
-own. NOT WHERE A WRITE PUT IT THERE: its own adds it never read, and a later write forgets the
-date of each track it asks for, so over one stop no date of theirs says anything.
+own. ITS OWN ADDS' TOO, where it read the list back after them (R-3045). One it never read
+back has none, and a later write forgets the date of each track it asks for, so over one
+stop no date of those says anything.
 
 **A TRACK A WRITE ASKED FOR AND NEVER KNEW TO HAVE LANDED IS ITS OWN (R-3026).** The
 account may hold it, where it would read as a person's addition, so the write keeps
