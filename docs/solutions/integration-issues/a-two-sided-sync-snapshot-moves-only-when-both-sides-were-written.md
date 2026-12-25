@@ -243,6 +243,19 @@ plan has to pick one, and a record of that pick settles the other's place for go
 not of the unread ones alone. And not knowing, a record from before this or a stop being finished, is
 kept apart from knowing that nothing is owed (None and an empty list), and is judged as it was.
 
+## The order owed one side is not the order owed the other (R-3052, 2026-12-24)
+
+A write that stops after skipping rekordbox records the order it owed the account, and a sync that
+finishes it reads that for the account's own. For a track the listing gave no title for it is the
+wrong order to place its row by: on the account such a track stays behind whichever one it follows,
+while a row a person put in rekordbox between the two belongs before it. The first build read it, and
+a fuzz found that row lost. So the stop also records the order it owed rekordbox's rows
+(`pair_stopped.ROW_ORDER`), which only that plan could judge, and a finish puts them there.
+
+The trap after that is a row put just before such a track since the stop. Nothing on the account says
+where it goes, since no sync has sent it, so it is read from rekordbox, and it has to pass every other
+track beside it that does not read, one with no row among them.
+
 ## And a move of it is a change of the account's order (R-3054, 2026-12-24)
 
 Who changed the order was told from the tracks that read, so a move of one that does not, alone, was no

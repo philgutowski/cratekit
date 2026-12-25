@@ -637,8 +637,12 @@ class PairPlan:
     #: U231. Whether a new account order goes unkept, its rekordbox playlist
     #: being outside GIG READY.
     order_unkept: bool = False
-    #: R-3043. The unread account tracks whose rows go where the account lists them, its order leading.
+    #: R-3043. The unread account tracks whose rows go where the account lists them, its order leading,
+    #: or where the stopped order this plan finishes has them (R-3052).
     unread_placed: tuple[str, ...] = ()
+    #: R-3052. The order rekordbox's rows are taken to, by the account track that places each,
+    #: where the account's order leads; None where it does not, or was served short.
+    row_order: tuple[str, ...] | None = None
     #: R-3053. The rows no track that reads names whose place in rekordbox the account was owed
     #: when this was planned, which a write that skips a side says again; None where not known.
     rekordbox_owed: tuple[str, ...] | None = None

@@ -147,13 +147,17 @@ surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py"]
 old = '''        if short is not None:
             followed = {}
-    # R-3054. Only a row a past sync linked, and that this playlist holds.
-    counting = {alias(one) for one in unread if one in links} & set(followed) & set(rekordbox_keys)
-'''
-new = '''    counting = {alias(one) for one in unread if one in links} & set(followed) & set(rekordbox_keys)
-    if short is not None:
-        followed = {}
-'''
+    elif judging and stopped is not None'''
+new = '''    elif judging and stopped is not None'''
+
+[[rows]]
+id = "M17_beside_a_stop"
+description = "plan_pair: a move is counted where a stopped write waits, its own moves on the account"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''judging and stopped_write is None and _unread_reordered('''
+new = '''judging and _unread_reordered('''
 
 [[dropped]]
 id = "M8_order_never_written"
