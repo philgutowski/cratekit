@@ -2847,8 +2847,8 @@ changed, and `main` had just brought in R-3015's change to
 `src/cratekit/intake/rehearsal_scoped.py`, which a rehearsal's verdict is read through, so that
 is the first place to look; nothing shows it is the cause.
 
-**Seen again, and measured,** at the build of R-3067, #1881, 2026-12-25: once in `compare` at
-`231c2d982`, and then, run alone many times over, 10 of 69 on `main` at `0cb144a70` and 14 of 70
+**Seen again, and measured,** at the build of R-3067, #1881, 2026-12-25: in two of five `compare` runs,
+at `231c2d982` and `096b292f5`, and then, run alone many times over, 10 of 69 on `main` at `0cb144a70` and 14 of 70
 on that branch, the same error each time. The verb exits 42 at the test's line 223, and the one
 field its rehearsal and its live plan differ in is `twins.folder.folder_id`, the id of the
 folder the twin makes. Why the two sometimes differ was not looked for.
@@ -2857,7 +2857,7 @@ folder the twin makes. Why the two sometimes differ was not looked for.
 so the run that failed cannot say why.
 
 **Closes when:** the test, or the plan it reads, no longer turns on the id of a folder that is
-yet to be made. Ledger only: seen twice in batteries, no user facing effect shown.
+yet to be made. Ledger only: seen three times in batteries, no user facing effect shown.
 
 ---
 
