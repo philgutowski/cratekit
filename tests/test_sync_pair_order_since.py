@@ -1792,6 +1792,17 @@ def test_rekordbox_put_as_the_moves_of_a_stop_left_tidal_is_undone_on_neither(fo
     _settled_as(four, "3", "1", "2", "4")
 
 
+@pytest.mark.parametrize("stop", ("move 1", "move 1 skip"))
+def test_rekordbox_put_as_a_stop_left_tidal_stays_though_that_sync_added_a_track(four, stop):
+    """All but 5, which that sync's own add put last on Tidal and the person moved in rekordbox alone."""
+    _told(four, "unread 4", "account 1243")
+    four.puts("1", "3", "2", "4", "5", add=("5",))
+    _told(four, stop)
+    assert four.provider.members == ["t3", "t1", "t2", "t4", "t5"]
+    _told(four, "rekordbox 53124", "unread", "syncs", "syncs", "syncs")
+    _settled_as(four, "5", "3", "1", "2", "4")
+
+
 @pytest.mark.parametrize("stop", (*STOPPED, "pending"))
 @pytest.mark.parametrize("off, last", (("4", "321"), ("3", "142")), ids=("the track moved", "the one it passed"))
 def test_a_move_of_or_past_a_track_taken_out_of_rekordbox_leads_nothing(four, stop, off, last):
