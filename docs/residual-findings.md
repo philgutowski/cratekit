@@ -3813,7 +3813,7 @@ A rule that took such a list where Tidal was not known to have stood in its orde
 
 **Closes when:** such a list, within six hours of the last move sent, waits for a second reading or for a read that is not paged to agree, driven through `sync pair`, with an order that did land still finished by the next sync. An issue: an order a person made is undone and the pair said synced.
 
-**Closed 2026-12-25, #1906.** Where Tidal is known to have stood in that order before the stop, such a list within six hours of the last move sent waits for a second reading, and one that a read from further on does not agree with is told as old (`pair_held.maybe_old_end`, `pair_stopped.may_be_from_before`, `docs/restart/r3085.md`). An order that did land is finished by the next sync, and past the six hours it is as before. `tests/test_sync_pair_order_after_stop.py` drives it. A list from before a track the stop added, and one old at every offset twice, are each filed as a residual of that unit.
+**Closed 2026-12-25, #1906.** Where Tidal is known to have stood in that order before the stop, such a list within six hours of the last move sent waits for a second reading, and one that a read from further on does not agree with is told as old (`pair_held.maybe_old_end`, `pair_stopped.may_be_from_before`, `docs/restart/r3085.md`). An order that did land is finished by the next sync that agrees, and past the six hours it is as before. `tests/test_sync_pair_order_after_stop.py` drives it. A list from before a track added since, one old at every offset twice, and an order the moves passed through put back while that wait stands, are each filed as a residual of that unit.
 
 ---
 
