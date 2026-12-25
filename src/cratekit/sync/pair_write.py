@@ -201,8 +201,17 @@ def _unseen(
     # Only after a sync that skipped a side: a stop with none before it is judged as it always was.
     ways = one.stop_ways if held.side_skipped else ()
     as_left = any(not pair_merge.order_changed(listed, way) for way in ways)
+    # R-3054. ONE WHOSE MOVE LED THE LAST SYNC IS NO MOVE AFTER REKORDBOX'S LATER ORDER leads this one,
+    # so once it reads it does not undo that order.
+    passed = (
+        {track for track in moved_before if one.links.get(track, held.links.get(track)) is not None}
+        if held.side_skipped
+        and held.order_left.leader == pair_merge.ACCOUNT
+        and one.merged.leader == pair_merge.REKORDBOX
+        else set()
+    )
     for track in last_known(was):
-        if track not in absent and track not in unread:
+        if track not in absent and track not in unread or track in passed:
             continue
         # R-3049. A STOPPED WRITE'S OWN MOVES ARE NOBODY'S: one standing where they can have left it
         # is judged where they found it, and one that is not was moved only if it was from there too.
