@@ -535,7 +535,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             order_keys([member.content_id for member in base_members]),
             held.owed,
             now=rekordbox_keys,
-            matches=made,
+            matches={remote_of(key): content_of[key] for key in rekordbox_keys},
             certain=certain,
             alias=alias,
         )
@@ -687,7 +687,9 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             unread={alias(one) for one in unread if one in known} & unread_keys,
             listed=listed_order,
             linked=frozenset(links),
-            certain=lambda releases: certain({one: known[one] for one in releases}),
+            certain=lambda releases: certain(
+                {one: content_of.get(alias(one), known[one]) for one in releases}
+            ),
             standing=frozenset(rows),
             alias=alias,
             order_keys=order_keys,
@@ -1235,8 +1237,10 @@ def _unread_followed(
     it. The swap is nobody's move, so it is no reason to follow another. NO ROW MATCHED
     SINCE IS PLACED WHERE ONE THE LAST SYNC HELD IS GONE from rekordbox (``standing`` holds the
     rows there now): a track imported again is a new row, and a place owed for the old is owed it.
-    R-3070. ONCE A SYNC THAT SKIPPED A SIDE HAS LINKED IT, the order that one kept says whether it
-    is still owed, unless it saw the track moved on the account, or such tracks alone moved there since.
+    R-3070. ONE OWED ITS PLACE AT THE LAST SYNC (``held.owed``) IS OWED IT THOUGH THAT ROW IS GONE and
+    another is linked, unless a sync since that skipped a side left the new one where the account
+    has it, or saw it moved there, or such tracks alone moved there after that. No other is: a row
+    the sides agreed on, or one new since, may stand where an import put it.
     """
     def placing(ids: Sequence[str]) -> dict[str, str]:
         """The release that places each key, its first."""
@@ -1266,8 +1270,7 @@ def _unread_followed(
     if not pair_merge.order_changed(now, (*account, *withdrawn)):
         # Listed where the record keeps what the service withdrew, last, it has not moved.
         unsure.update(one for one in asked if alias(one) in withdrawn)
-    gone = not standing >= set(rows)
-    if gone:
+    if not standing >= set(rows):
         # One put in for a row gone since may be owed the place that one was, and nothing says.
         unsure.update(one for one in asked if alias(one) not in swapped)
     keys = frozenset(
@@ -1280,13 +1283,14 @@ def _unread_followed(
     orders = [account]
     if not skipped:
         owed = pair_merge.out_of_run(account, rekordbox, keys)
-        since = keys.difference(rekordbox) if kept is not None and gone else frozenset()
-        since &= {alias(one) for one in certain([here[key] for key in since])}
-        if since:
-            left = tuple(map(alias, kept.account))
+        still = keys.difference(rekordbox) & {alias(one) for one in held.owed}
+        still &= {alias(one) for one in certain([here[key] for key in still])}
+        if kept is not None and still:
+            left, there = tuple(map(alias, kept.account)), order_keys(kept.rekordbox)
             moved = {alias(one) for unseen in kept.unseen for one in unseen.moved}
-            owed |= pair_merge.out_of_run(left, order_keys(kept.rekordbox), since) - moved
+            still -= moved | (set(there) - pair_merge.out_of_run(left, there, still))
             orders.append(left)
+        owed |= still
     else:
         moved = {alias(one) for unseen in kept.unseen for one in unseen.moved}
         owed = keys - moved if pair_merge.order_changed(rekordbox, account) else frozenset()
@@ -1311,7 +1315,7 @@ def _with_owed_placed(
 ) -> tuple[str, ...]:
     """Rekordbox's order at the last sync, each track ``owed`` its place then where its new row stands (R-3070).
 
-    For one whose row is gone since, matched to another here (``matches``): the sides stood
+    For one whose row is gone since, another here read as it (``matches``): the sides stood
     apart on it, which only what that sync kept says. Where it stands NOW, since a person put it there.
     """
     for key in map(alias, certain({one: matches[one] for one in owed if one in matches})):

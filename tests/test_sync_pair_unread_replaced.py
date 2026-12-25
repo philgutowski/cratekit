@@ -83,17 +83,61 @@ def test_the_place_stands_where_it_reads_before_any_sync_saw_the_new_row(placed,
     _reads_and_stands(placed, "1923")
 
 
-@STAYS
-@pytest.mark.parametrize("side", SIDES)
-def test_a_place_given_to_the_new_row_itself_stands_too(four, side, stays):
-    """The sides agreed on 4 at the last sync, and the new row is where a person moved it."""
-    _reads(four, "4")
-    _replaced(four, "9123", stays=stays)
-    _skipping(side)
+@pytest.mark.parametrize("new, order", (("8", "1823"), ("4", "1423")), ids=("another", "the-first-back"))
+@pytest.mark.parametrize("skips", ((), ("rekordbox",), ("account",)))
+def test_a_row_replaced_again_with_the_first_left_in_the_collection_keeps_it(placed, new, order, skips):
+    """The link names the first all along, and the last sync held neither it nor the row there now."""
+    _replaced(placed, stays=True)
+    exited(sync())
+    for side in skips:
+        _skipping(side)
+    _replaced(placed, order, old="9", new=new, stays=True)
     for _ in range(2):
         exited(sync())
-        _held(four, "9123", "1234")
-    _reads_and_stands(four, "9123")
+        _held(placed, order, "1234")
+    _reads(placed)
+    exited(sync())
+    _held(placed, order, "1423")
+
+
+@pytest.mark.parametrize("skips", (("rekordbox",), ("account",), ("rekordbox", "account")))
+@pytest.mark.parametrize("order, tidal", (("1239", "4123"), ("1293", "4123"), ("1239", "4132")))
+def test_a_row_the_sides_agreed_on_put_in_again_elsewhere_undoes_no_place_tidal_has(four, skips, order, tidal):
+    """Rekordbox puts an imported file last, and no sync had left 4 anywhere but where Tidal lists it."""
+    _on_tidal(four, "4123")
+    exited(sync())
+    _reads(four, "4")
+    exited(sync())
+    _replaced(four, order)
+    for side in skips:
+        _skipping(side)
+    _on_tidal(four, tidal)
+    exited(sync())
+    _held(four, tidal.replace("4", "9"), tidal)
+    _reads_and_stands(four, tidal.replace("4", "9"))
+
+
+@pytest.mark.parametrize("skipped", SIDES)
+@pytest.mark.parametrize("off", (True, False), ids=("another-taken-off", "another-replaced"))
+def test_a_row_new_since_undoes_no_place_tidal_has_though_another_is_gone(four, skipped, off):
+    """5 had no row at the last sync, so it was owed no place then."""
+    _reads(four, "5")
+    four.provider.members[:] = ["t5", "t1", "t2", "t3", "t4"]
+    exited(sync())
+    _held(four, "1234", "51234")
+    if off:
+        four.takes_off("rekordbox", "4")
+        four.puts(*"1235", add=("5",))
+    else:
+        _replaced(four, "1239")
+        four.puts(*"12395", add=("5",))
+    _skipping(skipped)
+    exited(sync())
+    exited(sync())
+    assert four.held[0] == "5" and four.provider.members[0] == "t5"
+    _reads(four)
+    exited(sync())
+    assert four.held[0] == "5" and four.provider.members[0] == "t5"
 
 
 def test_the_new_row_moved_after_a_sync_stays_where_it_was_moved(placed):
@@ -141,13 +185,14 @@ def test_tidals_move_of_it_alone_leads_though_others_moved_there_before(placed, 
 
 
 @pytest.mark.parametrize("skipped", SIDES)
-def test_a_move_on_tidal_the_skipped_sync_itself_read_leads(placed, skipped):
+@pytest.mark.parametrize("tidal", ("4123", "4132"), ids=("alone", "among-others"))
+def test_a_move_on_tidal_the_skipped_sync_itself_read_leads(placed, skipped, tidal):
     """That sync kept it as moved there (R-3042), so the place it stands apart in is Tidal's."""
     _replaced(placed)
-    _on_tidal(placed, "4123")
+    _on_tidal(placed, tidal)
     _skipping(skipped)
     exited(sync())
-    _held(placed, "9123", "4123")
+    _held(placed, tidal.replace("4", "9"), tidal)
 
 
 def test_others_moved_on_tidal_leave_the_place_where_it_was_given(placed):
