@@ -23,6 +23,7 @@ from tests.test_sync_pair_order_since import _skipping
 from tests.test_sync_pair_order_since import four as four  # noqa: PLC0414
 from tests.test_sync_pair_two_stops import Twice
 from tests.test_sync_pair_two_stops import pair as pair  # noqa: PLC0414
+from tests.test_sync_pair_unread_first import _replaced, _swapped
 from tests.test_sync_pair_unread_place import _approved_after, _gate, _reads
 
 
@@ -288,6 +289,150 @@ def test_one_taken_off_tidal_after_it_came_back_is_taken_off_rekordbox(four):
     four.takes_off("account", "3")
     exited(sync())
     _settled_as(four, *"124")
+
+
+def _held_once(pair: Twice, gone: str) -> str:
+    """One withdrawn, back last and held by a whole sync, which the record says. What Tidal lists."""
+    tidal = "1234".replace(gone, "") + gone
+    _withdrawn(pair, gone)
+    _back(pair, tidal, gone)
+    exited(sync())
+    assert pair.held == ["1", "2", "3", "4"] and _said(pair) == (f"t{gone}",)
+    return tidal
+
+
+def _reads_as(pair: Twice, rekordbox: str, tidal: str = "") -> None:
+    """Rekordbox in this order once every track reads, and Tidal in it, or in ``tidal``."""
+    _reads(pair)
+    for _ in range(2):
+        pair.right()
+        exited(sync())
+    assert "".join(pair.held) == rekordbox
+    assert pair.provider.members == [f"t{one}" for one in tidal or rekordbox]
+
+
+@pytest.mark.parametrize("gone, puts, first, ends", (("3", "2341", "1", "1234"), ("1", "1243", "3", "1324")))
+def test_rekordbox_reordered_as_it_came_back_leaves_its_place_owed(four, gone, puts, first, ends):
+    """Rekordbox's order led that sync, so its place for the row stands over a later move of another."""
+    _withdrawn(four, gone)
+    four.puts(*puts)
+    _back(four, "1234".replace(gone, "") + gone, gone)
+    exited(sync())
+    assert _said(four) == ()
+    others = "".join(one[1:] for one in four.provider.members).replace(first, "")
+    _back(four, first + others, gone)
+    exited(sync())
+    _reads_as(four, ends)
+
+
+def test_rekordbox_reordered_as_it_came_back_keeps_a_track_put_first_since_first(four):
+    _withdrawn(four, "1")
+    four.puts("1", "2", "4", "3")
+    _back(four, "2341", "1")
+    exited(sync())
+    _back(four, "5" + "".join(one[1:] for one in four.provider.members), "1")
+    exited(sync())
+    _reads_as(four, "51243")
+
+
+@pytest.mark.parametrize("skipped", ("account", "rekordbox"))
+def test_a_row_moved_and_put_back_over_a_skipped_side_keeps_that_place(four, skipped):
+    _held_once(four, "3")
+    four.puts("1", "2", "4", "3")
+    _skipping(skipped)
+    four.puts("1", "2", "3", "4")
+    exited(sync())
+    assert _said(four) == ()
+    _back(four, "2413", "3")
+    exited(sync())
+    _reads_as(four, "2341")
+
+
+@pytest.mark.parametrize("between", ("account", "rekordbox", "a stop"))
+def test_a_row_moved_after_rekordbox_was_reordered_keeps_that_place(four, between):
+    _held_once(four, "1")
+    four.puts("1", "4", "3", "2")
+    if between == "a stop":
+        four.stopped_by(lands=True, move=1)
+    else:
+        _skipping(between)
+    four.puts("4", "3", "1", "2")
+    for _ in range(2):
+        four.right()
+        exited(sync())
+    assert _said(four) == ()
+    _back(four, "2431", "1")
+    exited(sync())
+    _reads_as(four, "2431")
+
+
+def test_a_row_moved_and_put_back_over_a_stopped_sync_is_not_said_unplaced(four):
+    _held_once(four, "3")
+    four.puts("2", "1", "4", "3")
+    four.stopped_by(lands=True, move=1)
+    four.puts("2", "1", "3", "4")
+    for _ in range(2):
+        four.right()
+        exited(sync())
+    assert four.held == ["2", "1", "3", "4"] and _said(four) == ()
+
+
+def test_a_row_imported_again_and_placed_keeps_that_place(four):
+    _held_once(four, "3")
+    _replaced(four, "3", "9", "9", "1", "2", "4")
+    exited(sync())
+    assert _said(four) == ()
+    _back(four, "2143", "3")
+    exited(sync())
+    _reads_as(four, "9214", "3214")
+
+
+@pytest.mark.parametrize("tidal, ends", (("5234", "51234"), ("4231", "4231")))
+@pytest.mark.parametrize("together", (True, False))
+def test_one_swapped_for_a_new_release_since_is_the_same_track(four, tidal, ends, together):
+    _held_once(four, "1")
+    _swapped(four, "1", "1r")
+    if not together:
+        exited(sync())
+        assert _said(four) == ("t1r",)
+    four.right()
+    four.provider.members[:] = [f"t{one}" for one in tidal.replace("1", "")] + ["t1r"]
+    exited(sync())
+    _reads(four)
+    four.right()
+    exited(sync())
+    assert "".join(four.held) == ends and four.provider.members == [f"t{one}".replace("t1", "t1r") for one in ends]
+
+
+@pytest.mark.parametrize("why", ("its row taken off", "moved on Tidal, rekordbox leading"))
+def test_the_record_stops_saying_it_of_one_a_person_placed_or_took_off(four, why):
+    _held_once(four, "3")
+    if why == "its row taken off":
+        four.takes_off("rekordbox", "3")
+    else:
+        four.puts("2", "3", "4", "1")
+        _back(four, "1324", "3")
+    exited(sync())
+    assert _said(four) == ()
+
+
+def test_a_place_a_person_gave_a_row_goes_behind_a_track_new_on_tidal(four):
+    """As it does where every track reads: rekordbox was left at 3, 5, 1, 2, 4."""
+    _reads(four, "3")
+    four.puts("3", "1", "2", "4")
+    exited(sync())
+    _back(four, "51234", "3")
+    exited(sync())
+    _reads_as(four, "53124")
+
+
+def test_a_track_new_on_tidal_goes_ahead_of_a_new_release_back_last(four):
+    _withdrawn(four, "1")
+    four.world.codes["t1r"] = isrc("1")
+    _back(four, "5234", "1r")
+    four.provider.members.append("t1r")
+    exited(sync())
+    assert four.held == ["5", "1", "2", "3", "4"]
 
 
 def test_the_record_says_it_until_it_reads(four):
