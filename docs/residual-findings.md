@@ -3721,6 +3721,8 @@ R-3050 names the same function for another cause, three skipped syncs in a row w
 
 **Closes when:** a sync that skips a side and finishes no stopped order says what is owed though a stop is on record, driven through `sync pair`. An issue: an order a person made on Tidal is undone and the pair said synced. Not the finish of a stop that skipped rekordbox (R-3052).
 
+**Closed 2026-12-25, #1896.** Beside a stop with nothing left to finish, what is owed is read off the order a sync since it kept, or the one the stop kept before it asked Tidal anything, where no stop sent a move (`_says_owed`, `docs/restart/r3079.md`). `tests/test_sync_pair_unread_passed_stop.py` drives it. A whole sync straight after the stop, a stop that sent moves and one tried again are filed apart.
+
 ---
 
 ## R-3080. Where Tidal's order leads a sync pair and one of two tracks Tidal lists with no title or artist follows Tidal while the other keeps its place behind its rekordbox neighbour, rekordbox is put in an order neither side had, and once they read Tidal is put in it too

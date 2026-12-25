@@ -1,0 +1,221 @@
+"""R-3079: a skipped sync that passes a stopped one says whose place an unread track stands in. D1 applies."""
+
+from __future__ import annotations
+
+import pytest
+
+from cratekit.modules.outbound import pairs
+from tests._sync_builders import exited
+from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
+from tests.test_rebuild import _release_process_locks as _release_process_locks  # noqa: PLC0414
+from tests.test_rebuild import cfg as cfg  # noqa: PLC0414
+from tests.test_rebuild import gates_pass as gates_pass  # noqa: PLC0414
+from tests.test_rebuild import library as library  # noqa: PLC0414
+from tests.test_sync_pair import sync as gated
+from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
+from tests.test_sync_pair_discover import sync
+from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
+from tests.test_sync_pair_failed_add_request import _settled_as
+from tests.test_sync_pair_order_since import _on_tidal, _skipping, _stops_before_a_move
+from tests.test_sync_pair_order_since import four as four  # noqa: PLC0414
+from tests.test_sync_pair_two_stops import pair as pair  # noqa: PLC0414
+from tests.test_sync_pair_unread_place import (
+    _forgets_what_is_owed,
+    _owed,
+    _reads,
+    _short_of,
+    _stands,
+)
+
+
+def _stops_over(pair, order: str, *, unread: str = "1", rekordbox: str = "skip") -> None:
+    """These tracks do not read, rekordbox is put in ``order``, and the sync that owes it to Tidal stops before a move."""
+    _reads(pair, *unread)
+    pair.puts(*order)
+    _stops_before_a_move(pair, rekordbox=rekordbox)
+    assert pair.provider.members == ["t1", "t2", "t3", "t4"]
+
+
+WROTE = pytest.mark.parametrize("rekordbox", ("skip", "apply"))
+
+
+@WROTE
+@pytest.mark.parametrize("again", ((), ("rekordbox",), ("account",), ("rekordbox", "account")))
+@pytest.mark.parametrize("skipped", ("rekordbox", "account"))
+def test_tidals_place_stands_after_a_skipped_sync_that_passed_a_stop(four, rekordbox, skipped, again):
+    """The first is the card's: both sides ended 4, 3, 1, 2."""
+    _stops_over(four, "1243", rekordbox=rekordbox)
+    four.puts("2", "4", "3", "1")
+    _on_tidal(four, "1432")
+    _skipping(skipped)
+    assert _owed(four) == ""
+    for side in again:
+        _skipping(side)
+    exited(sync())
+    _stands(four, "1432", "1432")
+    _reads(four)
+    exited(sync())
+    _settled_as(four, *"1432")
+
+
+@WROTE
+@pytest.mark.parametrize("again", ((), ("rekordbox",), ("account",)))
+def test_a_place_rekordbox_gave_it_before_the_stop_is_still_owed(four, rekordbox, again):
+    _stops_over(four, "2431", rekordbox=rekordbox)
+    _on_tidal(four, "1342")
+    _skipping("rekordbox")
+    assert _owed(four) == "1"
+    for side in again:
+        _skipping(side)
+    exited(sync())
+    _stands(four, "3142", "1342")
+    _reads(four)
+    exited(sync())
+    _settled_as(four, *"3142")
+
+
+def test_a_place_owed_before_the_sync_that_stopped_is_still_owed(four):
+    """The last whole sync left it owed, and what stopped was an order of the others."""
+    _reads(four, "1")
+    four.puts("2", "3", "4", "1")
+    exited(sync())
+    _stops_over(four, "3241")
+    _on_tidal(four, "1243")
+    _skipping("rekordbox")
+    assert _owed(four) == "1"
+    exited(sync())
+    _stands(four, "2413", "1243")
+
+
+def test_a_skipped_sync_that_finishes_the_stopped_order_says_nothing_of_what_is_owed(four):
+    _stops_over(four, "1243")
+    four.right()
+    _skipping("rekordbox")
+    kept = four.pair().order_left
+    assert kept.finishing and kept.owed is None
+
+
+@pytest.mark.parametrize("forgets", ("stop", "skip"))
+def test_a_record_from_before_what_is_owed_was_kept_is_judged_as_it_was(four, forgets):
+    """Written by the stop, or by the sync that passed it, and never made known by a later one."""
+    _stops_over(four, "1243")
+    if forgets == "stop":
+        _forgets_what_is_owed(four)
+    four.puts("2", "4", "3", "1")
+    _on_tidal(four, "1432")
+    _skipping("rekordbox")
+    if forgets == "skip":
+        _forgets_what_is_owed(four)
+    _skipping("rekordbox")
+    assert four.pair().order_left.owed is None
+    exited(sync())
+    _stands(four, "4312", "1432")
+
+
+def test_a_stop_that_sent_moves_says_nothing_of_whose_place_it_is(four):
+    """Tidal's place for it may be one those half done moves alone gave it, so it is judged as it was."""
+    _reads(four, "1")
+    four.puts("1", "2", "4", "3")
+    four.stopped_by(lands=True, rekordbox="skip", move=1)
+    four.right()
+    for order, readings in (("1324", 3), ("1432", 2)):
+        # The first is one the moves cannot have left, read until it settles, so the later is a person's.
+        _on_tidal(four, order)
+        for _ in range(readings):
+            gated(rekordbox="skip", account="skip")
+    four.puts("2", "4", "3", "1")
+    _skipping("rekordbox")
+    kept = four.pair().order_left
+    assert not kept.finishing and kept.owed is None
+    exited(sync())
+    _stands(four, "4312", "1432")
+
+
+def test_the_sync_that_passes_the_stop_places_no_such_row_itself(four):
+    """As it was: it says whose place it is, and the one after puts the row there."""
+    _stops_over(four, "1243")
+    four.puts("2", "4", "3", "1")
+    _on_tidal(four, "1432")
+    _skipping("account")
+    assert "".join(four.held) == "4312" and _owed(four) == ""
+
+
+@pytest.mark.parametrize("last", ("1", ""))
+def test_an_order_made_in_rekordbox_after_the_sync_that_passed_the_stop_leads(four, last):
+    _stops_over(four, "1243")
+    four.puts("2", "4", "3", "1")
+    _on_tidal(four, "1432")
+    _skipping("rekordbox")
+    four.puts("3", "4", "2", "1")
+    _reads(four, *last)
+    exited(sync())
+    assert "".join(four.held) == "3421"
+    _reads(four)
+    exited(sync())
+    _settled_as(four, *"3421")
+
+
+@pytest.mark.parametrize("first, owed, ends", (("2431", "1", "2413"), ("1432", "", "1243")))
+def test_what_is_owed_is_said_past_a_second_stop(four, first, owed, ends):
+    """Each stop is passed by a sync that skipped rekordbox, and the second kept what the first left owed."""
+    _stops_over(four, first)
+    _on_tidal(four, "1342")
+    _skipping("rekordbox")
+    assert _owed(four) == owed
+    four.puts(*("3241" if owed else "1324"))
+    _stops_before_a_move(four)
+    _on_tidal(four, "1243")
+    _skipping("rekordbox")
+    assert _owed(four) == owed
+    exited(sync())
+    _stands(four, ends, "1243")
+
+
+def test_a_list_served_short_after_the_stop_was_passed_keeps_whose_place_it_is(four):
+    _stops_over(four, "1243")
+    four.puts("2", "4", "3", "1")
+    _on_tidal(four, "1432")
+    _skipping("rekordbox")
+    _short_of(four, "2", skips_rekordbox=True)
+    assert _owed(four) == ""
+    exited(sync())
+    _stands(four, "1432", "1432")
+
+
+def test_a_track_not_listed_as_the_stop_is_passed_is_owed_no_place_the_stop_knew_it_was_not(four):
+    _stops_over(four, "1243")
+    _on_tidal(four, "1432")
+    _short_of(four, "1", skips_rekordbox=True)
+    assert "1" not in _owed(four)
+    exited(sync())
+    _stands(four, "1432", "1432")
+
+
+def test_the_moves_a_second_stop_sent_leave_it_not_known_though_the_first_sent_none(four):
+    """The first wrote rekordbox, so it is the one still read, and the last is the one that sent moves."""
+    _stops_over(four, "1243", rekordbox="apply")
+    _on_tidal(four, "1342")
+    _skipping("rekordbox")
+    assert _owed(four) == ""
+    four.puts("4", "2", "3", "1")
+    four.stopped_by(lands=True, rekordbox="skip", move=1)
+    four.right()
+    for order, readings in (("1324", 3), ("1432", 2)):
+        _on_tidal(four, order)
+        for _ in range(readings):
+            gated(rekordbox="skip", account="skip")
+    _skipping("rekordbox")
+    assert four.pair().order_left.owed is None
+
+
+def test_a_pair_released_after_a_stop_and_paired_again_takes_tidals_later_order(four):
+    """Its first sync passes the stop with nothing kept of the pair that stopped."""
+    _stops_over(four, "1243")
+    store = pairs.PairStore(four.world.cfg)
+    rekordbox_id = four.pair().rekordbox_id
+    assert store.release(four.account_id, rekordbox_id, side=pairs.REKORDBOX_SIDE)
+    assert store.get(four.account_id) is None
+    _on_tidal(four, "1432")
+    exited(sync(["sync", "pair", four.account_id, "--rekordbox", rekordbox_id]))
+    assert four.provider.members == ["t1", "t4", "t3", "t2"]
+    assert [one for one in four.held if one != "1"] == ["4", "3", "2"]
