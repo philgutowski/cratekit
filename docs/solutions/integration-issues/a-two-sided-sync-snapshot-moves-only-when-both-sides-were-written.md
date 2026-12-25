@@ -207,6 +207,11 @@ the record is there with no skipped sync before it. It is read only while that i
 snapshot, since a second one's record is judged from where the first one's moves left the rest, and it said a
 track nobody touched was moved.
 
+A kept move is a reason to lead only while the two sides disagree about it. The first build led for one the
+person had since made in rekordbox too, and rewrote both sides, which already agreed, to the stopped order;
+and for one of a track the same sync was taking off. So it is judged over the tracks both sides still hold,
+and not at all where rekordbox stands as Tidal does or did.
+
 ## A track the merge cannot read still has a place (R-3043, 2026-12-24)
 
 A track the account lists with no title is left out of the merge and does not hold the snapshot

@@ -3393,8 +3393,11 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   owed, whether or not one you answered `skip` on came before it: that order is finished, the track
   you moved kept behind the one it follows on Tidal, and rekordbox takes it. Once that stopped sync
   had sent moves to Tidal, a track you move again there no longer leads, since the order it finishes
-  would not put it where you did (R-3049, R-3073). It does not hold after two or more stopped syncs
-  with none you answered `skip` on before them: the order made last in rekordbox leads there.
+  would not put it where you did (R-3049). With no sync you answered `skip` on before the stopped
+  one, the order made last in rekordbox still leads where you put rekordbox in the order Tidal
+  stands in, or stood in when that sync stopped, where you have since taken the track you moved, or
+  every one it passed, out of rekordbox, and where Tidal still did not name the track at a second
+  stopped sync (R-3073).
 - An order is sent in one go, then read once, about 30 seconds later or
   after the other pairs are written. Not served yet, the pair is pending: the
   run ends ok and names it, every track is on Tidal and rekordbox is

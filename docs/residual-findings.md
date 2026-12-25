@@ -3643,7 +3643,7 @@ the track. Before R-3057 the next sync added it at once, since the removal had n
 
 **Closes when:** a stop keeps, as a sync that skipped a side does, which tracks it could not read had been moved, and the sync that finishes its order reads it, driven through `sync pair`. It builds on R-3044, #1856, which keeps the order each stop leaves. An issue: an order a person made on Tidal is undone and the pair said synced.
 
-**Closed 2026-12-25, #1891.** Since R-3044 a stop keeps, before it sends a move, which tracks it could not read and which of them had been moved, and the sync that finishes its order now reads that where it is the only stop since the snapshot (`pair_plan._stopped_once`): the order is finished and the track leads where it still stands moved. `docs/restart/r3073.md` has the rest, `tests/test_sync_pair_order_since.py` drives it. Two or more stops in a row with no skipped sync before them are as they were, and filed apart.
+**Closed 2026-12-25, #1891.** Since R-3044 a stop keeps, before it sends a move, which tracks it could not read and which of them had been moved, and the sync that finishes its order now reads that where it is the only stop since the snapshot (`pair_plan._unseen_at_lone_stop`): the order is finished and the track leads where it still stands moved, unless rekordbox was put in Tidal's order since or no longer holds the track or any it passed. `docs/restart/r3073.md` has the rest, `tests/test_sync_pair_order_since.py` drives it. Two or more stops in a row with no skipped sync before them are as they were, and so is a stop after a skipped sync where the sides agree again, each filed apart.
 
 ---
 
