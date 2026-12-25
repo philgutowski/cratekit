@@ -360,6 +360,24 @@ def check(
                 )
                 continue
             now = pair_merge.distinct(listing.tracks)
+            # R-3057. A TRACK A SYNC PUT THERE ITSELF, planned off for the date of that add, and
+            # dated anew since: a person put it back, in this run's stop or before its write.
+            again = [
+                track
+                for track in one.own_adds_off
+                if track in listing.tracks and listing.dates.get(track) != one.account_dates.get(track)
+            ]
+            if again:
+                moved.append(
+                    Moved(
+                        ACCOUNT_SIDE,
+                        account_id,
+                        one.name,
+                        f"holds {len(again)} track(s) put there again since the plan, which takes them off",
+                        listed=True,
+                    )
+                )
+                continue
             withheld = listing.short.block() if listing.short is not None else None
             # AS A SET (R-1264): where an unread track sits decides nothing the merge did,
             # but for one whose row goes where the plan read it listed (R-3043), below.
