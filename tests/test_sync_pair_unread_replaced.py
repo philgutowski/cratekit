@@ -236,6 +236,21 @@ def test_a_tidal_order_made_since_leads_where_it_reads_before_any_sync(placed):
     _reads_and_stands(placed, "2193")
 
 
+@pytest.mark.parametrize("lands, tidal", ((False, "1234"), (True, "12345")))
+def test_an_order_put_back_on_tidal_after_a_stop_leads_as_it_did(placed, lands, tidal):
+    """Beside a stopped write nothing here is judged anew: the order made last was made on Tidal."""
+    _on_tidal(placed, "2134")
+    _replaced(placed)
+    placed.puts(*"19235", add=("5",))
+    _reads(placed)
+    placed.stopped_by(lands=lands, rekordbox="skip", add=1)
+    _on_tidal(placed, tidal)
+    after = ("12395", "12345") if lands else ("12359", "12354")
+    for _ in range(2):
+        exited(sync())
+        _held(placed, *after)
+
+
 def test_a_row_put_in_where_the_sides_agreed_owes_nothing(four):
     """4 stood last on both, so an order made on Tidal once it reads goes to rekordbox."""
     _reads(four, "4")
