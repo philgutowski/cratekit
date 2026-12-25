@@ -53,7 +53,8 @@ def since_snapshot(held: Any, began: datetime) -> bool:
 def asked_rows(records: Iterable[Any], account_id: str, held: Any) -> tuple[pair_stopped.Asked, ...]:
     """The tracks this pair's writes asked for since its snapshot and never knew to have landed (R-3026).
 
-    AND THOSE ITS SNAPSHOT WAS TAKEN WITHOUT, which the pair keeps beside it (R-3040).
+    AND THOSE ITS SNAPSHOT WAS TAKEN WITHOUT (R-3040), or that were answered as landed since it
+    (R-3057), which the pair keeps beside it.
     """
     if not account_id or held is None:
         return ()

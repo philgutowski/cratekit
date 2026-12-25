@@ -3372,6 +3372,8 @@ raised it stays off at once if Tidal dates it no later than that write, and come
 as R-3026 keeps one not known to have landed, or the sides it left agreeing move that track's base as
 R-3025 moves one over a stop. Earns an issue by the board bar's (c): a removal has to be made twice.
 
+**Closed 2026-12-24, #1872.** Once Tidal answers a sync's own add, the pair keeps each track with its rekordbox row and that moment beside its snapshot, which the next snapshot replaces (`Pair.asked`, `pair_stopped.LANDED`, `docs/restart/r3057.md`), and R-3026's rule reads it. `tests/test_sync_pair_own_add_new_skipped.py` drives it. A clock ahead, and the same track taken off on Tidal instead, are filed apart.
+
 ---
 
 ## R-3058. A track put back in rekordbox among others, whose own add landed and raised as a sync of both sides, comes back once taken off in rekordbox where Tidal dates it later than that stop

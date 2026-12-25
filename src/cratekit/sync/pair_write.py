@@ -1224,13 +1224,36 @@ def _write_account(
         )
         steps.carry()
 
-    def keep_rows(tracks: Sequence[str]) -> None:
-        """Keep which row each of these was, asked for and not known to have landed (R-3026)."""
+    def rows_of(tracks: Sequence[str], *, landed: bool = False) -> dict[str, dict[str, str]]:
+        """Which rekordbox row each of these asked for was, as of now."""
         at = timestamp()
         rows = {track: one.content_of.get(pair_model.remote_key(track), "") for track in tracks}
-        kept = {track: pair_stopped.asked_row(row, at) for track, row in rows.items() if row}
+        return {track: pair_stopped.asked_row(row, at, landed=landed) for track, row in rows.items() if row}
+
+    def keep_rows(tracks: Sequence[str]) -> None:
+        """Keep which row each of these was, asked for and not known to have landed (R-3026)."""
+        kept = rows_of(tracks)
         if kept:
             steps.mark_asked(kept, step=STEP_ASKED_ROWS)
+
+    def keep_landed(tracks: Sequence[str]) -> None:
+        """Keep which row each of these was, asked for and answered as there (R-3057).
+
+        BESIDE THE SNAPSHOT, WHICH REPLACES IT: where this write records none, a side
+        skipped or an order stopped, one new since would read as a person's addition once its
+        row is gone. This run's own steps are let go as it ends. One that cannot be kept
+        is left, and reads so.
+        """
+        kept = rows_of(tracks, landed=True)
+        if cfg is None or not kept:
+            return
+        store = pairs.PairStore(cfg)
+        try:
+            held_pair = store.get(playlist_id)
+            if held_pair is not None:
+                store.ask(playlist_id, {**held_pair.asked, **kept})
+        except (CratekitError, OSError):
+            return
 
     earlier = earlier or Earlier()
     adding = bool(one.account_adds) and not (held is not None and held.issuperset(one.account_adds))
@@ -1301,6 +1324,7 @@ def _write_account(
         # With no answer at all, not one of these is known.
         what = came[0] if came else adds.Added(unconfirmed=tuple(one.account_adds))
         added, done.unconfirmed = what.landed, what.unconfirmed
+        keep_landed(added)
         if came:
             before = _in_doubt(remote, playlist_id, what, steps, earlier)
             done.unconfirmed, done.asked_before = (*done.unconfirmed, *before), len(before)

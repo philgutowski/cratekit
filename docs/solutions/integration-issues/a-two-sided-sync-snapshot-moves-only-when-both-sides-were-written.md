@@ -113,6 +113,12 @@ failing by deleting. The date is replaced instead by the latest moment the add c
 machine's clock and ten minutes. That clock is no stand in for the date, and it does for a bound: an own
 add dated past it comes back, as before, and a person's inside it is still taken off, as is one the snapshot never had a date for.
 
+A track the snapshot never held has no date there to move (R-3057, 2026-12-24). It is on one side with no base, which is
+what a person's addition looks like, so what tells them apart must be kept by the write that added it: the row it was,
+and when the provider answered. The run's own steps cannot hold that, since a run that ends whole lets them go, a side
+skipped at its gate or not. It stands beside the snapshot and the next snapshot replaces it. The provider's date is held to
+that answer with no minutes over it: too tight brings a track back, too loose takes a person's away.
+
 ## The order has a later base of its own (R-3038, 2026-12-24)
 
 Leaving the snapshot where it was is right for what each side held and wrong for who changed the
