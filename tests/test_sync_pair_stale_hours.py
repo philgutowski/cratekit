@@ -141,7 +141,7 @@ def test_a_track_put_on_and_taken_off_before_the_plan_is_not_gained_and_the_cont
     _skipping(pair, "6")
     if hours:
         _in(pair, hours)
-    pair.world.dates["t7"] = datetime.now(UTC) - timedelta(seconds=2)  # the plan says its moment in whole seconds
+    pair.world.dates["t7"] = datetime.now(UTC)
     _off_tidal(pair, "6")
     pair.right()
     run_id = drive(VERB)[1]["run_id"]
