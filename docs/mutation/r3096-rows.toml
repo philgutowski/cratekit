@@ -1,0 +1,301 @@
+name = "r3096"
+pass_kind = "full"
+
+[[rows]]
+id = "N1_rule_off"
+description = "_unseen: the rule is never asked, so a track off where the stop left it is judged by the older order alone"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
+old = '''
+        if not moved and before is None and track in off:
+'''
+new = '''
+        if False:
+'''
+
+[[rows]]
+id = "N2_short_list"
+description = "_moved_off: a list served short is asked too"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
+old = '''
+    if one.withheld or one.account_order is not None:
+'''
+new = '''
+    if one.account_order is not None:
+'''
+
+[[rows]]
+id = "N3_one_that_reads"
+description = "_moved_off: a single track that reads is enough to show where the moves left them"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
+old = '''
+    ways = [way for way in one.stop_ways if len(set(way).intersection(readable)) > 1 and pair_stopped.shows(way, readable)]
+'''
+new = '''
+    ways = [way for way in one.stop_ways if len(set(way).intersection(readable)) > 0 and pair_stopped.shows(way, readable)]
+'''
+
+[[rows]]
+id = "N4_ones_that_read_anywhere"
+description = "_moved_off: the ones that read need not stand where the moves can have left them"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
+old = '''
+    ways = [way for way in one.stop_ways if len(set(way).intersection(readable)) > 1 and pair_stopped.shows(way, readable)]
+'''
+new = '''
+    ways = [way for way in one.stop_ways if len(set(way).intersection(readable)) > 1]
+'''
+
+[[rows]]
+id = "N5_known_not_asked"
+description = "_moved_off: a list in an order Tidal is known to have stood in is a person's move too"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
+old = '''
+    if not ways or any(pair_stopped.reached(start, end, listed) for start, end in known):
+'''
+new = '''
+    if not ways:
+'''
+
+[[rows]]
+id = "N6_snapshot_not_known"
+description = "_moved_off: the snapshot's own order is not among the known ones"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
+old = '''
+    known = [(snapshot, snapshot), *held.order_ways, *((start, target) for start, target, _sent, _later in one.stop_went)]
+'''
+new = '''
+    known = [*held.order_ways, *((start, target) for start, target, _sent, _later in one.stop_went)]
+'''
+
+[[rows]]
+id = "N7_order_ways_not_known"
+description = "_moved_off: the orders kept since the snapshot are not among the known ones"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
+old = '''
+    known = [(snapshot, snapshot), *held.order_ways, *((start, target) for start, target, _sent, _later in one.stop_went)]
+'''
+new = '''
+    known = [(snapshot, snapshot), *((start, target) for start, target, _sent, _later in one.stop_went)]
+'''
+
+[[rows]]
+id = "N8_stops_way_not_known"
+description = "_moved_off: the ways the stops' own moves went are not among the known ones"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
+old = '''
+    known = [(snapshot, snapshot), *held.order_ways, *((start, target) for start, target, _sent, _later in one.stop_went)]
+'''
+new = '''
+    known = [(snapshot, snapshot), *held.order_ways]
+'''
+
+[[rows]]
+id = "N8b_owed_not_known"
+description = "_moved_off: an order only moves never sent would leave counts as a person's"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
+old = '''
+    known = [(snapshot, snapshot), *held.order_ways, *((start, target) for start, target, _sent, _later in one.stop_went)]
+'''
+new = '''
+    known = [(snapshot, snapshot), *held.order_ways, *((start, pair_stopped.passed(start, target)[sent]) for start, target, sent, _later in one.stop_went)]
+'''
+
+[[rows]]
+id = "N9_first_way_kept"
+description = "_moved_off: kept from the order with the last move not landed"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
+old = '''
+    return ways[-1], frozenset.intersection(*(pair_merge.moved_among(way, listed, judged, listed) for way in ways))
+'''
+new = '''
+    return ways[0], frozenset.intersection(*(pair_merge.moved_among(way, listed, judged, listed) for way in ways))
+'''
+
+[[rows]]
+id = "N10_any_way"
+description = "_moved_off: moved off any one of the orders the moves can have left is enough"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
+old = '''
+    return ways[-1], frozenset.intersection(*(pair_merge.moved_among(way, listed, judged, listed) for way in ways))
+'''
+new = '''
+    return ways[-1], frozenset().union(*(pair_merge.moved_among(way, listed, judged, listed) for way in ways))
+'''
+
+[[rows]]
+id = "N11_beside_readable"
+description = "_moved_off: judged beside the ones that read alone, never beside another not read"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
+old = '''
+    return ways[-1], frozenset.intersection(*(pair_merge.moved_among(way, listed, judged, listed) for way in ways))
+'''
+new = '''
+    return ways[-1], frozenset.intersection(*(pair_merge.moved_among(way, listed, judged, readable) for way in ways))
+'''
+
+[[rows]]
+id = "N12_sends_ignored"
+description = "_moved_off: kept also where this write has an order of its own to send"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
+old = '''
+    if one.withheld or one.account_order is not None:
+'''
+new = '''
+    if one.withheld:
+'''
+
+[[rows]]
+id = "N14_put_back"
+description = "_unseen: a track an earlier sync kept as moved is asked again, though put back"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
+old = '''
+        if not moved and before is None and track in off:
+'''
+new = '''
+        if not moved and track in off:
+'''
+
+[[rows]]
+id = "N15_not_said_one_list"
+description = "_unseen: the record does not say it was told from one list"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
+old = '''
+            known.setdefault((left_at, True), {})[track] = True
+'''
+new = '''
+            known.setdefault((left_at, False), {})[track] = True
+'''
+
+[[rows]]
+id = "N16_doubt_not_carried"
+description = "_unseen: a record kept again by a later sync no longer says it was told from one list"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
+old = '''
+            known.setdefault((order, before is not None and before.by_stop), {})[track] = moved
+'''
+new = '''
+            known.setdefault((order, False), {})[track] = moved
+'''
+
+[[rows]]
+id = "N17_list_not_asked"
+description = "_unseen_moved: a record told from one list leads whatever Tidal reads now"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
+old = '''
+    if unseen.by_stop:
+'''
+new = '''
+    if False:
+'''
+
+[[rows]]
+id = "N18_asked_of_the_finished_order"
+description = "_unseen_moved: asked of the order an old list was taken for, not of the list as read"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
+old = '''
+        reads = pair_merge.moved_among(known, shown, reads, shown)
+'''
+new = '''
+        reads = pair_merge.moved_among(known, now, reads, now)
+'''
+
+[[rows]]
+id = "N19_not_written"
+description = "Unseen.to_json: the store does not say it"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
+old = '''
+            **({"by_stop": True} if self.by_stop else {}),
+'''
+new = '''
+            **({"by_stop": True} if False else {}),
+'''
+
+[[rows]]
+id = "N20_not_read_back"
+description = "PairStore: the store's word for it is not read back"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
+old = '''
+                        tuple(one["account"]), tuple(one["tracks"]), tuple(one["moved"]), one.get("by_stop", False)
+'''
+new = '''
+                        tuple(one["account"]), tuple(one["tracks"]), tuple(one["moved"]), False
+'''
+
+[[rows]]
+id = "N21_not_checked"
+description = "PairStore: a store that says it with something other than true or false is taken"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
+old = '''
+                and isinstance(one.get("by_stop", False), bool)
+'''
+new = '''
+                and True
+'''
+
+[[rows]]
+id = "S1_r3074_as_listed"
+description = "sample, R-3074: the stop's moves are asked about the list alone"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
+old = '''
+        since = one.stop_ways[-1]
+'''
+new = '''
+        since = listed
+'''
+
+[[rows]]
+id = "S2_r3060_not_asked"
+description = "sample, R-3060: a track the stop's moves carried is judged as if there were none"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
+old = '''
+        places = (there, began) if began else (there,)
+'''
+new = '''
+        places = (there,)
+'''
