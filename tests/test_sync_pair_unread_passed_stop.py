@@ -130,6 +130,15 @@ def test_a_stop_that_sent_moves_says_nothing_of_whose_place_it_is(four):
     _stands(four, "4312", "1432")
 
 
+def test_the_sync_that_passes_the_stop_places_no_such_row_itself(four):
+    """As it was: it says whose place it is, and the one after puts the row there."""
+    _stops_over(four, "1243")
+    four.puts("2", "4", "3", "1")
+    _on_tidal(four, "1432")
+    _skipping("account")
+    assert "".join(four.held) == "4312" and _owed(four) == ""
+
+
 @pytest.mark.parametrize("last", ("1", ""))
 def test_an_order_made_in_rekordbox_after_the_sync_that_passed_the_stop_leads(four, last):
     _stops_over(four, "1243")
