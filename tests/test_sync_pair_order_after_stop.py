@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 
@@ -1286,6 +1287,10 @@ def test_a_stopped_move_not_known_to_have_landed_is_no_order_tidal_is_known_to_h
     """That stop's last move is the one with no answer, so its end is finished at once as before."""
     four.puts(*"4321")
     four.stopped_by(lands=False, move=3)
+    stop = SimpleNamespace(start=tuple(four.base()), target=("t4", "t3", "t2", "t1"), landed=2, sent=3)
+    gone = pair_plan._ways_gone(four.pair(), SimpleNamespace(stops=(stop,)))
+    assert pair_stopped.stood_before(gone, ["t3", "t2", "t1", "t4"]), "its second move was answered"
+    assert not pair_stopped.stood_before(gone, stop.target)
     _on_tidal(four, "4321")
     assert pair_cli.LEFT_OUT not in _codes(exited(sync()))
     assert list(four.base()) == ["t4", "t3", "t2", "t1"]
@@ -1305,6 +1310,52 @@ def test_an_order_a_whole_sync_read_tidal_in_and_moved_it_from_is_one_too(four):
     assert four.pair().synced == synced
     _twice(four)
     _settled_as(four, *"2134")
+
+
+def _waits_for_the_old(pair: Twice, order: str) -> None:
+    """Rekordbox put to ``order``, the stop among the moves there, and an old list in it recorded by nothing."""
+    half, base, held = _tidal(pair), pair.base(), list(pair.held)
+    assert half != order and "".join(held) == order
+    assert pair_cli.LEFT_OUT in _codes(_served(pair, order, whole=True))
+    assert pair.base() == base and pair.held == held and _tidal(pair) == half
+    _twice(pair)
+    _settled_as(pair, *order)
+
+
+def test_an_order_tidal_held_with_a_track_added_there_since_the_snapshot_is_one_too(four):
+    """That sync read Tidal as 1, 2, 3, 4, 5, which no snapshot said, and moved it from there."""
+    four.provider.members.append("t5")
+    four.puts(*"4321")
+    exited(sync())
+    assert _tidal(four) == "45321" == "".join(four.held)
+    four.puts(*"12345")
+    four.stopped_by(lands=True, move=1)
+    _waits_for_the_old(four, "12345")
+
+
+@pytest.mark.parametrize("whole", (True, False), ids=("a-sync-since", "the-stop-alone"))
+def test_a_snapshots_order_a_track_was_taken_off_of_since_is_one_too(four, whole):
+    """No way Tidal went since begins there, 2 being off it by then, and 2 is put back with the order."""
+    four.takes_off("account", "2")
+    four.puts(*"4321")
+    if whole:
+        exited(sync())
+    else:
+        four.stopped_by(lands=True, move=1)
+    assert "".join(four.held) == "431"
+    four.puts(*"1234", add=("2",))
+    if not whole:
+        exited(sync())  # Held until a second reading agrees where the first stop left it.
+        four.right()
+    four.stopped_by(lands=True, move=1)
+    _waits_for_the_old(four, "1234")
+
+
+def test_a_list_holding_a_track_put_on_tidal_since_the_stop_is_no_old_one(four):
+    _stopped_on_the_way_back(four, move=3)
+    four.provider.members.append("t5")
+    assert pair_cli.LEFT_OUT not in _codes(exited(sync()))
+    _settled_as(four, *"43215")
 
 
 def test_an_order_two_snapshots_back_is_one_too(four):

@@ -168,7 +168,7 @@ id = "S3_a_track_lacking"
 description = "may_be_from_before: a list lacking one of the order's tracks waits"
 file = "src/cratekit/sync/pair_stopped.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_settle.py"]
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_settle.py", "tests/test_sync_pair_hidden_stop.py"]
 old = '''
         and set(write.end) <= set(now) <= set(write.stood)
 '''
@@ -181,7 +181,7 @@ id = "S4_the_order_in_part"
 description = "stood_before: standing in part of the order is standing in it"
 file = "src/cratekit/sync/pair_stopped.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_settle.py"]
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_settle.py", "tests/test_sync_pair_hidden_stop.py"]
 old = '''
 if one in there) == wanted:
 '''
