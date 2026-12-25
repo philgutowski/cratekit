@@ -1327,6 +1327,55 @@ def test_a_reorder_after_a_second_stop_loses_no_place(four):
     _ends(four, "134256", "134256", "134256")
 
 
+def _stops_again(pair: Twice, *rows: str) -> None:
+    """Another row put among the others, and its sync stopped at the add, rekordbox skipped."""
+    pair.puts(*rows, add=(max(rows),))
+    pair.stopped_by(lands=True, rekordbox="skip", add=1)
+    pair.right()
+    assert pair.held == list(rows)
+
+
+@pytest.mark.parametrize(
+    "since, rows, last",
+    (
+        # Tidal already stands as the second stop owes it, so that stop records no order of its own.
+        ("13425", ("214356",), "134256"),
+        ("34251", ("216435",), "134256"),
+        ("34251", ("216435",), "314256"),
+        ("34251", ("216435", "2167435"), "1342567"),
+    ),
+)
+def test_a_stop_after_the_reorder_that_owes_tidal_nothing_loses_no_place(four, since, rows, last):
+    _stopped(four)
+    _on_tidal(four, since)
+    for order in rows:
+        _stops_again(four, *order)
+    _on_tidal(four, last)
+    _ends(four, last, last, last)
+
+
+@pytest.mark.parametrize("skipped", ("rekordbox", "account"))
+def test_a_side_skipped_by_the_sync_that_reads_the_reorder_loses_no_place(four, skipped):
+    _stopped(four)
+    _on_tidal(four, "13425")
+    _skipping(skipped)
+    four.right()
+    _ends(four, "13425", "13425", "13425")
+
+
+@pytest.mark.parametrize("skipped", ("rekordbox", "account"))
+@pytest.mark.parametrize("since, ends", (("14325", "41325"), ("42315", "42315")))
+def test_a_side_skipped_then_changes_nothing_of_a_place_rekordbox_gave_it(four, skipped, since, ends):
+    _reads(four, "1")
+    four.puts("2", "3", "4", "1")
+    exited(sync())
+    _stopped(four, rows="23415", tidal="1243")
+    _on_tidal(four, since)
+    _skipping(skipped)
+    four.right()
+    _ends(four, ends, since, ends)
+
+
 @pytest.mark.parametrize(
     "since, ends",
     (
