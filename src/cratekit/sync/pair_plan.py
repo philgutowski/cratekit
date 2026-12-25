@@ -538,7 +538,6 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             )
         }
         listed = tuple(key for key in now if key not in back)
-        shown = tuple(key for key in listed_keys if key not in back)
         stood = pair_merge.distinct(key for one in left.account if (key := alias(one)) not in back)
         unplaced = {alias(one) for unseen in left.unseen for one in unseen.tracks}
         return pair_merge.Stopped(
@@ -546,7 +545,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             rekordbox=tuple(as_key(content_id) for content_id in left.rekordbox),
             leader=left.leader,
             unseen_moved=any(
-                _unseen_moved(one, stood, listed, shown=shown, alias=alias) for one in left.unseen
+                _unseen_moved(one, stood, listed, shown=listed_keys, alias=alias) for one in left.unseen
             ),
         )
 

@@ -181,9 +181,16 @@ def _moved_off(
     nor off a list served short. Fewer than two that read show no order.
     NOR WHERE THIS WRITE HAS AN ORDER TO SEND: what it finishes is then what stands there, and
     would lead in place of the person's.
+    NOR WHILE THE PROVIDER MAY SERVE AN ORDER FROM BEFORE THE SNAPSHOT, which no record knows
+    and nothing in the list tells from a person's: :data:`pair_held.LATELY` from that sync.
     """
+    from cratekit.favorites import placeholders
+    from cratekit.sync import pair_held
+
     none: tuple[tuple[str, ...], frozenset[str]] = ((), frozenset())
     if one.withheld or one.account_order is not None:
+        return none
+    if pair_held.lately(placeholders.parse_hearted(held.synced), pair_model._now()):
         return none
     ways = [way for way in one.stop_ways if len(set(way).intersection(readable)) > 1 and pair_stopped.shows(way, readable)]
     snapshot = tuple(held.account or ())
@@ -258,6 +265,11 @@ def _unseen(
             track not in moved_before and any(pair_merge.stands_as(track, listed, way) for way in ways)
         )
         before = earlier.get(track)
+        if before is not None and before.by_stop and not one.withheld and not pair_merge.moved_among(
+            before.account, one.account_listed, (track,), one.account_listed
+        ):
+            # R-3096. READ BACK WHERE THE STOP LEFT IT, so the list that showed it off there says nothing now.
+            continue
         order = last if before is None else before.account
         there = listed if not left else order if before is None else one.stop_began
         places = (there, began) if began else (there,)
