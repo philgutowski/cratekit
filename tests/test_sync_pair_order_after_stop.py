@@ -1207,6 +1207,21 @@ def test_a_track_two_stops_carried_unread_does_not_undo_an_order_made_since(four
     _settled_as(four, *"2143")
 
 
+@pytest.mark.parametrize("first, second, move", (("4123", "2314", 3), ("3124", "3412", 1)))
+def test_the_last_of_two_stops_alone_says_where_a_track_it_carried_was_since_an_order_was_kept(four, first, second, move):
+    """The second kept the order it began from, so 4 is judged from there, though the first had carried it or not."""
+    four.puts(*first)
+    four.stopped_by(lands=True, move=1)
+    four.right()
+    four.puts(*second)
+    four.stopped_by(lands=True, move=move)
+    _finishes_unread(four, "4")
+    assert _said_unseen(four) == []
+    four.puts(*"2143")
+    exited(sync())
+    _settled_as(four, *"2143")
+
+
 def test_a_move_made_between_two_stops_is_kept_though_the_second_ones_moves_explain_the_rest(four):
     """The first left Tidal 3, 2, 1, 4 and a person put 4 before 1, where the second began."""
     four.puts(*"3214")
