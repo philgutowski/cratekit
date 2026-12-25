@@ -9,7 +9,7 @@ person (`pair_write._unseen`, R-3042). Where the sync that finds it so also send
 order, it puts that track where the stopped order has it, so the person's move is no longer on Tidal, and the
 record still says that one is owed. Once the track reads, Tidal's order leads for it, and that is the stopped
 one. R-3096's own rule asks whether the sync sends an order and keeps nothing where it does; the older one
-does not ask.
+does not ask. R-3050 is of the same function with no stop among its syncs.
 
 **Measured cost.** Driven on fakes through `sync pair`, the same before R-3096. A pair synced as 1, 2, 3, 4;
 rekordbox put to 3, 1, 4, 2 and the sync stopped at its second move; track 2 served with no title and Tidal put
