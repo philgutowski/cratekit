@@ -245,6 +245,28 @@ def _unseen(
 
 
 
+def _owed(one: PairPlan, held: Any, account: Sequence[str], rekordbox: Sequence[str]) -> tuple[str, ...] | None:
+    """The rows whose place in ``rekordbox`` ``account`` is still owed once ``one`` is written, or None (R-3053).
+
+    Where rekordbox's order led, each on another side of some track than there. WHERE THE
+    ACCOUNT'S LED ITS PLACES STAND, taken there yet or not, but for a row owed before that it
+    could not take. WHERE ONE NOT LISTED STANDS IS A GUESS (``withheld``), so a row owed before
+    is owed still, and where rekordbox's order led, every row unless the sides read alike.
+    None where the plan did not know: a stopped write, or an order never sent.
+    """
+    if one.rekordbox_owed is None:
+        return None
+    links = {**held.links, **one.links}
+    apart = pair_merge.crossed(rekordbox, [links[track] for track in account if track in links])
+    before = set(one.rekordbox_owed)
+    if one.withheld:
+        apart = before.union(rekordbox if apart else ())
+    if one.merged.leader == pair_merge.ACCOUNT:
+        apart &= before
+    return tuple(row for row in dict.fromkeys(rekordbox) if row in apart)
+
+
+
 def order_left(
     one: PairPlan,
     held: Any,
@@ -269,6 +291,11 @@ def order_left(
     if one.withheld:
         # Which are not listed is not known, nor where they stand.
         now = pair_merge.placed(now, was)
+    rekordbox = (
+        tuple(row.content_id for row in rekordbox_after)
+        if rekordbox_after is not None
+        else tuple(content_id for content_id, _row in one.rekordbox_before)
+    )
     listed: Sequence[str] = one.account_listed
     finished = one.stop_finished
     if one.finishing_order and _was_finished(held, one.finishing):
@@ -284,16 +311,13 @@ def order_left(
         finished = account_after is not None or not one.account_writes
     return pairs.OrderLeft(
         account=now,
-        rekordbox=(
-            tuple(row.content_id for row in rekordbox_after)
-            if rekordbox_after is not None
-            else tuple(content_id for content_id, _row in one.rekordbox_before)
-        ),
+        rekordbox=rekordbox,
         leader=one.merged.leader,
         at=timestamp(),
         finishing=one.finishing if one.over_sent_moves else "",
         finished=finished,
         unseen=_unseen(one, held, was, taken, listed),
+        owed=_owed(one, held, now, rekordbox),
         stops_alone=not skipped and (held.order_left is None or held.order_left.stops_alone),
     )
 
@@ -1283,6 +1307,8 @@ def _write_account(
                     and one.finishing_folded
                     and rekordbox_after is None
                 ),
+                # R-3052. WHERE EACH ROW NOT READ GOES is judged by this plan alone.
+                row_order=one.row_order if rekordbox_after is None else None,
             ),
         )
         steps.carry()
