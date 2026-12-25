@@ -187,6 +187,21 @@ read. So a track newly not read is judged by where the moved ones were last know
 they were left. The other way about, a moved track that reads while none it passed does has changed nothing
 among the tracks that read, and leading for it then undid an order made in rekordbox for no gain.
 
+Where a later sync stopped with its order still owed (R-3049), who leads and what is left to finish are two
+questions, and the kept move answers the first alone. Folded into what ends the stopped order it leaves that order
+half done.
+
+A stopped write's own moves are nobody's, and both ends must know it. A second write that starts on the
+order they left, compared with the order from before them, read a track nobody touched as moved, and the first build then led for it. So the
+track is judged where that write found it, and stands moved now only in an order the moves it is known to
+have landed, and the one that may have, can leave (`StoppedWrite.ways`). Whether the account stands
+anywhere on the moves' path does not answer it: a person can put a track back where a move never sent
+would have left it. Nor is one off that path judged from where the write was taking it: a track put back
+then reads as moved away from there. It was moved only if it was from every one of them, the order known
+before the write and each its moves can have left. The record is also written again by every later stop,
+so one that says moved says it as of then: the plan asks whether the track stood moved where the write it
+finishes began.
+
 ## A track the merge cannot read still has a place (R-3043, 2026-12-24)
 
 A track the account lists with no title is left out of the merge and does not hold the snapshot

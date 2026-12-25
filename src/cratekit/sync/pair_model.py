@@ -600,6 +600,10 @@ class PairPlan:
     #: R-3044. Whether a later plan tells who changed the order from what this write leaves
     #: on each side: the account's order is written, and a sync has recorded the pair.
     order_judged: bool = False
+    #: R-3049. The orders a stopped write's own moves can have left the account in, empty where
+    #: a sync since kept an order; and the one a stopped write began from.
+    stop_ways: tuple[tuple[str, ...], ...] = ()
+    stop_began: tuple[str, ...] = ()
     #: U225. The run whose stopped order this plan finishes, or empty; and
     #: whether the account stood where its moves left it, so the order was finished.
     finishing: str = ""
