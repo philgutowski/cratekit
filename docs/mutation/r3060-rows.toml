@@ -209,7 +209,7 @@ new = '''    stands = (listed,)
 '''
 
 [[rows]]
-id = "N15_new_asked"
+id = "N15_new_since_asked"
 description = "_unseen: a track not read that is new since is asked too"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"

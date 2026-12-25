@@ -848,12 +848,13 @@ def test_a_move_made_between_two_stops_is_kept_though_the_second_ones_moves_expl
     assert _said_unseen(four) == [("1234", "4", "4")]
 
 
-def test_a_track_added_on_tidal_since_the_stop_hides_nothing_the_moves_carried(four):
+@pytest.mark.parametrize("unread", ("4", "45"))
+def test_a_track_added_on_tidal_since_the_stop_hides_nothing_the_moves_carried(four, unread):
     four.puts(*"2413")
     four.stopped_by(lands=True, move=1)
     four.right()
     four.provider.members.append("t5")
-    _finishes_unread(four, "4")
+    _finishes_unread(four, *unread)
     assert _said_unseen(four) == []
     four.puts(*"2143")
     exited(sync())
