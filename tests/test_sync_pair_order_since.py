@@ -1748,12 +1748,38 @@ def test_a_track_not_moved_or_put_back_leads_nothing_after_a_stop_alone(four, st
     [
         # Nobody touched Tidal: what the second kept as moved, the first one's own moves did.
         (("unread 4", "rekordbox 3124", "move 2 skip", "rekordbox 2431", "pending", "rekordbox 4231"), "4231"),
-        # A person did, and it is as it was too.
+        # A person did, and the move is undone as it was before: a residual.
         (("unread 4", "account 1243", "rekordbox 1324", "move 1", "syncs", "rekordbox 2134", "before apply", "rekordbox 1432"), "1432"),
     ],
 )
 def test_after_two_stops_alone_a_track_not_read_leads_nothing_as_it_did(four, steps, last):
     _told(four, *steps, "unread", "syncs", "syncs", "syncs")
+    _settled_as(four, *last)
+
+
+@pytest.mark.parametrize("stop", (*STOPPED, "pending"))
+@pytest.mark.parametrize("moved", ("1243", "4123"))
+def test_an_order_made_on_tidal_and_then_in_rekordbox_too_is_undone_on_neither(four, stop, moved):
+    """Nothing is in dispute, so the order the stop was making leads nothing."""
+    _told(four, "unread 4", f"account {moved}", "rekordbox 1324", stop, f"rekordbox {moved}")
+    _told(four, "unread", "syncs", "syncs")
+    _settled_as(four, *moved)
+
+
+@pytest.mark.parametrize("stop", ("move 1", "move 1 skip"))
+def test_rekordbox_put_as_the_moves_of_a_stop_left_tidal_is_undone_on_neither(four, stop):
+    _told(four, "unread 4", "account 1243", "rekordbox 1324", stop)
+    assert four.provider.members == ["t3", "t1", "t2", "t4"]
+    _told(four, "rekordbox 3124", "unread", "syncs", "syncs")
+    _settled_as(four, "3", "1", "2", "4")
+
+
+@pytest.mark.parametrize("stop", (*STOPPED, "pending"))
+@pytest.mark.parametrize("off, last", (("4", "321"), ("3", "142")), ids=("the track moved", "the one it passed"))
+def test_a_move_of_or_past_a_track_taken_out_of_rekordbox_leads_nothing(four, stop, off, last):
+    _told(four, "unread 4", "account 1243", "rekordbox 1324", stop)
+    four.takes_off("rekordbox", off)
+    _told(four, f"rekordbox {last}", "unread", "syncs", "syncs")
     _settled_as(four, *last)
 
 

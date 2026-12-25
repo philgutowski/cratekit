@@ -641,17 +641,24 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             stopped = replace(
                 stopped, rekordbox=kept.rekordbox, leader=kept.leader, unseen_moved=kept.unseen_moved
             )
-        elif judging and (held.side_skipped or (order_left is None and _stopped_once(held, stopped_write))):
+        elif judging and held.side_skipped:
             # R-3049. NOR DOES A STOP LATER THAN THAT SYNC know of a move it could not read. IT LEADS
             # OVER THE STOPPED ORDER and never ends it, which is finished all the same. A continue
-            # of the stop keeps it later than the stop. R-3073. THE ONLY STOP SINCE THE SNAPSHOT kept
-            # it itself, as it began.
+            # of the stop keeps it later than the stop.
             stopped = replace(
                 stopped,
                 unseen_moved=(
                     _unseen_at_stop(held.order_left, stopped_write, listed_keys, alias=alias)
                     if order_left is None
                     else as_left(order_left).unseen_moved
+                ),
+            )
+        elif judging:
+            # R-3073. WITH NO SUCH SYNC the stop itself kept what it could not read, as it began.
+            stopped = replace(
+                stopped,
+                unseen_moved=_unseen_at_lone_stop(
+                    held, stopped_write, listed_keys, rekordbox_keys, alias=alias
                 ),
             )
     judged = stopped
@@ -1189,15 +1196,6 @@ def _order_stopped(
     )
 
 
-def _stopped_once(held: Any, write: pair_stopped.StoppedWrite) -> bool:
-    """Whether ``write`` is the only stop since the snapshot, and kept the order it found (R-3073).
-
-    What it kept of a track it could not read was judged before any move of ours, so one said to
-    be moved was by a person. A later stop's may be the first one's own moves (R-3074).
-    """
-    return held.order_left is not None and len(write.stops) == 1
-
-
 def _unseen_moved(
     unseen: Any, stood: Sequence[str], now: Sequence[str], *, alias: Callable[[str], str]
 ) -> bool:
@@ -1262,6 +1260,37 @@ def _unseen_at_stop(
             ):
                 return True
     return False
+
+
+def _unseen_at_lone_stop(
+    held: Any,
+    write: pair_stopped.StoppedWrite,
+    now: Sequence[str],
+    rekordbox: Sequence[str],
+    *,
+    alias: Callable[[str], str],
+) -> bool:
+    """Whether a track ``write`` could not read leads now it reads, no sync before it having skipped a side (R-3073).
+
+    ONLY WHERE IT IS THE ONE STOP SINCE THE SNAPSHOT, which kept that track before any move of
+    ours: a later stop's record may hold the first one's own moves (R-3074).
+    AMONG THE TRACKS BOTH SIDES STILL HOLD, since a move of one this sync takes off, or past
+    one, leaves no order to keep.
+    NOR WHERE REKORDBOX STANDS AS THE ACCOUNT does, or did where that write began: the
+    person has the order they made there on both sides, and the stopped one would undo it on both.
+    """
+    if held.order_left is None or len(write.stops) != 1:
+        return False
+    here = set(rekordbox)
+    both = [key for key in now if key in here]
+    shown = set(both)
+    rows = [key for key in rekordbox if key in shown]
+    began = [alias(one) for one in write.start]
+    return (
+        pair_merge.order_changed(rows, both)
+        and pair_merge.order_changed(rows, began)
+        and _unseen_at_stop(held.order_left, write, both, alias=alias)
+    )
 
 
 def _unread_followed(
