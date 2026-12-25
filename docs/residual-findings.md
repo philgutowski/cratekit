@@ -2853,6 +2853,13 @@ so the run that failed cannot say why.
 **Closes when:** a failing run's output is kept and the cause it names is fixed. Ledger only
 until it is seen again: one failure, no user facing effect shown.
 
+**Amended 2026-12-25, R-3051, #1867: the cause.** Seen again in a battery, and alone in 2 of 20
+runs on `main` at `0cb144a70`. The test rehearses twice, and a kept rehearsal's time is to the second:
+two in one second tie, and `rehearsal_scoped.verdict` takes the first read, which may be the
+older, and refuses the landing. With both times forced equal, all 9 runs that read the older first
+failed and all 8 that read the newer first passed. Only two rehearsals in one second meet it, and
+it refuses, never applies. Closes when the later of two such is known, driven with the times equal.
+
 ---
 
 ## R-3029. A sync pair served its old list after an add that was answered and left not known records the pair without that track and loses the order owed
