@@ -10,6 +10,6 @@ fifty places a request, so the two copies are parted only where a request bounda
 
 **Measured cost.** Driven on fakes through `sync pair` with one place a request: the continue is refused with nothing written, where before
 R-3065 it finished. A new sync then takes the copy left off where Tidal dates it before the last whole sync. Where it was added since, the new sync
-keeps it and puts the track back in rekordbox, and one more removal there holds. Nothing is lost.
+keeps it and puts the track back in rekordbox. Nothing is lost.
 
-**Closes when:** the plan keeps each copy's date. Ledger only: it costs a new sync, and at most one more removal.
+**Closes when:** the plan keeps each copy's date. Ledger only: it costs a new sync, and a removal made again.
