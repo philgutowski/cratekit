@@ -3228,7 +3228,7 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   shows a track the last sync did not leave there and Tidal does not date since, or while a stopped order is still to be
   finished. Past six hours after the pair's last sync only the stopped order and one track or none left count.
   Anywhere else it waits out the six hours after the sync that put it there (R-3093): a list without it reads the same where
-  you moved it first there and took the first track off, so the pair is left out, with nothing written and a warning that
+  you moved it first there and took the first track off, so the pair is left out for up to six hours, with nothing written or lost and a warning that
   says so, unless that list shows a track Tidal dates later than that add. After them it leaves rekordbox, with no second
   removal. Put back
   on Tidal while that sync's gate waits, the sync is refused with nothing written, but where you put it first there and

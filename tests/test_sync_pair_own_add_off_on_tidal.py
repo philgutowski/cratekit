@@ -40,6 +40,7 @@ def _waits(pair, *, served: tuple[str, ...] = (), **sides: str) -> None:
     said = exited(gated(**sides))
     (one,) = [one["message"] for one in said["warnings"] if one["code"] == pair_cli.LEFT_OUT]
     assert "either an old read or that track taken off on the account since" in one
+    assert "waits for the account's list for up to six hours after that sync" in one and "nothing is lost" in one
     assert (pair.held, pair.provider.members, pair.pair()) == before and not said["data"]["items"]
 
 
