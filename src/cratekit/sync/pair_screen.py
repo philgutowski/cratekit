@@ -985,6 +985,17 @@ def waiting(planned: Plan, unsettled: frozenset[str] = frozenset()) -> int:
     return sum(1 for row in rows if row["writes"]) + len(planned.unpaired)
 
 
+def _rows_go(one: PairPlan) -> str:
+    """Where the rows of ``one.unread_placed`` go, as the gate and the warning say it (R-3043, R-3052)."""
+    if not one.finishing_order:
+        return "the account lists it"
+    if not one.stop_unread_moved:
+        return "the stopped order has it"
+    if not one.stop_unread_others:
+        return "it was moved to on the account"
+    return "the stopped order has it, or it was moved to on the account since"
+
+
 def facts(planned: Plan, unsettled: frozenset[str] = frozenset()) -> dict[str, Any]:
     """The facts beside the items on the gate screen, one line per pair."""
     from cratekit.modules.outbound.pairs import REKORDBOX_SIDE
@@ -1090,7 +1101,7 @@ def facts(planned: Plan, unsettled: frozenset[str] = frozenset()) -> dict[str, A
                 + (
                     # R-3043. Its order leads, so a linked row takes its place there.
                     f", except that rekordbox holds {len(one.unread_placed)} of them where "
-                    f"the account lists it"
+                    + _rows_go(one)
                     if one.unread_placed and one.rekordbox_writes
                     else ""
                 )
@@ -1394,17 +1405,19 @@ def _warnings(planned: Plan) -> list[dict[str, str]]:
             and (not one.stop_unread_moved or one.stop_unread_others)
             for one, _named in unread
         )
+        rows_go = sorted(
+            {_rows_go(one) for one, _named in unread if one.unread_placed and one.rekordbox_writes}
+        )
         said.append(
             {
                 "code": UNREAD,
                 "message": (
                     f"the account lists {len(unread)} track(s) that cannot be read, so each "
                     f"stays where it is on both sides until it reads"
-                    + (
+                    + "".join(
                         ", except that where the account's order leads rekordbox holds one "
-                        "it already has where the account lists it"
-                        if any(one.unread_placed and one.rekordbox_writes for one, _named in unread)
-                        else ""
+                        f"it already has where {there}"
+                        for there in rows_go
                     )
                     + (
                         ", except that a pair finishing a stopped order puts each where "
