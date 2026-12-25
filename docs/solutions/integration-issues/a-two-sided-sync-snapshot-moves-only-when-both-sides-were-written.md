@@ -113,6 +113,16 @@ failing by deleting. The date is replaced instead by the latest moment the add c
 machine's clock and ten minutes. That clock is no stand in for the date, and it does for a bound: an own
 add dated past it comes back, as before, and a person's inside it is still taken off, as is one the snapshot never had a date for.
 
+The bound is only for what the account did not say (R-3059, 2026-12-24). The client's add reads the playlist
+again inside the same call, and that answer carries when its last track was added, by the account's own clock:
+later than the one before the add, it dates the add with no request more, and it takes the place of the ten
+minutes. It is the playlist's date and not the track's, and no sitting has compared the two, so a minute is held over
+it. A date no later is a playlist served from before the add, and says nothing. Nor does a later one beside a count
+short of what is known to be there: served from between a person's add and ours, it is the person's date, and ours
+would then read as put back. Where Tidal refused a track, or the add's first request is known to have put nothing
+there, the date held before goes back. A date so held is not the account's, and the snapshot says which are (`added_own`):
+R-3045 holds a later add to the latest date the account gave, and the minute over this one hid an add made inside it.
+
 A track the snapshot never held has no date there to move (R-3057, 2026-12-24). It is on one side with no base, which is
 what a person's addition looks like, so what tells them apart must be kept by the write that added it: the row it was,
 and when the provider answered. The run's own steps cannot hold that, since a run that ends whole lets them go, a side

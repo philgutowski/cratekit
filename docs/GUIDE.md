@@ -3210,9 +3210,11 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   wins; with either time unknown the track stays and is named. A track both sides held at the last whole
   sync, taken off both and put back in rekordbox, is put on Tidal by the next one, and where that sync skipped rekordbox
   or stopped, its add is no change of yours: taken off in rekordbox since, the track stays off both
-  sides (R-3046). Where Tidal had dated it by the last whole sync, a date more than ten minutes after the later sync asked is
-  yours, so one you put on Tidal then is kept; sooner, or with no date to compare, it is taken off there, unless that sync had
-  read the playlist back before it stopped (R-3045), and added once more after that, it stays. A track new
+  sides (R-3046). Take it off both instead and put it back on Tidal yourself, and it is kept where Tidal dates that more than
+  a minute after the sync's own add, by the date Tidal's answer gave it (R-3059). Where Tidal refused the track, or the
+  sync's first request put nothing there, any later date is yours. Where the answer was lost or gave no later date, only one more than ten
+  minutes after the sync asked is; sooner, or where Tidal had given it no date by the last whole sync, the track is taken off
+  there, unless that sync had read the playlist back before it stopped (R-3045), and added once more after that, it stays. A track new
   since the last whole sync, put on Tidal by a sync that skipped rekordbox and taken off in rekordbox since, stays off both
   sides too (R-3057), where Tidal dates it no later than its answer to that sync. With a later date, or none, you may have
   put it there since, so it is kept, and taking it off once more after that holds. Where the sync that takes it off Tidal
@@ -3549,9 +3551,10 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   (R-3025). A track a stopped sync read on Tidal and left on both sides, taken off both since and put back on
   Tidal, is kept as well, since Tidal dates it later than that sync read it (R-3037). So is one that sync
   added to Tidal itself, where it had read the playlist back after adding it, as it does before it puts
-  the playlist in order (R-3045). One it stopped too soon to read back,
-  one a later sync asked Tidal for, or one Tidal gives no later date, is taken off there, as one taken off in rekordbox
-  alone is; added once more after that, it stays. A track whose own add is the one not known to have landed, taken off in
+  the playlist in order (R-3045). So is one it stopped too soon to
+  read back, or one a later sync asked Tidal for, where Tidal had dated it by the last whole sync and dates it now more
+  than a minute after that add, by the date Tidal's answer gave it (R-3059). With no such date to go by, or where Tidal gives
+  no later one, it is taken off there, as one taken off in rekordbox alone is; added once more after that, it stays. A track whose own add is the one not known to have landed, taken off in
   rekordbox before the next sync, stays off: that sync takes it off Tidal where the add
   did land (R-3026). It goes only where Tidal dates it no later than that write. With a
   later date, or none, you may have added it there since, so it is kept on both sides, unless
