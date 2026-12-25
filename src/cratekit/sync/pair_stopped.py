@@ -890,13 +890,18 @@ def reordered(kept: Sequence[str], now: Sequence[str]) -> bool:
 
 
 def told_since(kept: Any, readings: Iterable[Sequence[str]]) -> bool:
-    """Whether one of ``readings`` shows the account in the order ``kept`` says it was left in, its adds landed (R-3086).
+    """Whether one of ``readings`` shows the account in none of the orders ``kept`` leaves in doubt, its adds landed (R-3086).
 
     ``kept`` is a ``pairs.OrderLeft``. ONLY A LIST HOLDING ONE OF ``kept.added`` is from after
-    those adds, so none before them tells which order they landed on.
+    those adds, so none before them tells which order they landed on. ONE IN ANY OTHER ORDER
+    TELLS, a person having moved the account since, and never one short of a track that would
+    tell two of them apart, since it shows both.
     """
     added = set(kept.added)
-    return any(not added.isdisjoint(reading) and shows(kept.account, reading) for reading in readings)
+    return any(
+        not added.isdisjoint(reading) and not any(shows(order, reading) for order in kept.may_stand)
+        for reading in readings
+    )
 
 
 __all__ = [

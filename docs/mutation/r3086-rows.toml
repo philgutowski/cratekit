@@ -213,9 +213,9 @@ description = "told_since: a list without the additions tells too"
 file = "src/cratekit/sync/pair_stopped.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py"]
-old = '''    return any(not added.isdisjoint(reading) and shows(kept.account, reading) for reading in readings)
+old = '''        not added.isdisjoint(reading) and not any(shows(order, reading) for order in kept.may_stand)
 '''
-new = '''    return any(shows(kept.account, reading) for reading in readings)
+new = '''        not any(shows(order, reading) for order in kept.may_stand)
 '''
 
 [[rows]]
@@ -224,9 +224,20 @@ description = "told_since: any list with an addition tells, whatever its order"
 file = "src/cratekit/sync/pair_stopped.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py"]
-old = '''    return any(not added.isdisjoint(reading) and shows(kept.account, reading) for reading in readings)
+old = '''        not added.isdisjoint(reading) and not any(shows(order, reading) for order in kept.may_stand)
 '''
-new = '''    return any(not added.isdisjoint(reading) for reading in readings)
+new = '''        not added.isdisjoint(reading)
+'''
+
+[[rows]]
+id = "S3_the_order_kept_alone_tells"
+description = "told_since: only a list in the order kept tells, one short of a track among them, as round one's fix had it"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''        not added.isdisjoint(reading) and not any(shows(order, reading) for order in kept.may_stand)
+'''
+new = '''        not added.isdisjoint(reading) and shows(kept.account, reading)
 '''
 
 [[rows]]

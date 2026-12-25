@@ -171,7 +171,9 @@ keeps the list's order as the one left and says the other beside it, with its ow
 every other order known is from before the add, and a list with the track in one of those is a person's.
 The trap is keeping that doubt once it is over. Said first among the orders the account is known to have
 stood in, it stood until a whole sync, and undid a person who put that order back after an add over a
-right list. The next list that holds the track is from after the add and tells which it was.
+right list. A list that holds the track is from after the add, and in none of the orders in doubt it
+ends it. Asked instead whether it shows the order kept, one short of the track that tells two orders
+apart ended it wrongly, and one a person had since put in a third order never did.
 
 ## A stop leaves an order as a skipped side does (R-3044, 2026-12-24)
 

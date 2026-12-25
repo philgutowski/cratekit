@@ -341,7 +341,7 @@ def _may_stand(
     last. Finishing a stopped order, that list may be from before the order the account really
     holds, on which they land last too: the one last kept for it (``was``), or, after a stop no
     sync kept one since, any its moves can have left. EACH LATER ADD LANDS ON THEM ALL, until
-    a list shows where the first did (:func:`pair_stopped.told_since`).
+    a list shows them in none of those (:func:`pair_stopped.told_since`).
 
     SAID BEFORE THE ACCOUNT IS ASKED TOO, since the order kept then is that list's, and
     nothing after it says which was kept before. NOTHING where moves were read back, or two

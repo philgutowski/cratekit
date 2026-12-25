@@ -1199,6 +1199,44 @@ def test_once_a_list_shows_where_the_track_was_added_the_order_before_is_a_perso
     _settled_as(four, *"43215")
 
 
+@pytest.mark.parametrize("between", ("skipped", "whole"))
+@pytest.mark.parametrize("old", (False, True))
+@pytest.mark.parametrize("third", ("35214", "51432"))
+def test_once_a_list_shows_another_order_a_person_made_the_order_before_is_theirs_too(four, third, old, between):
+    """Put to a third order after the add, read there once, then back to the one before it."""
+    _finished(four)
+    if old:
+        _five_lands_over(four, "2134")
+    else:
+        _on_tidal(four, "2134")
+        four.puts(*"21345", add=("5",))
+        _adds_five(four)
+    assert _tidal(four) == ("43215" if old else "21345") and _may_stand(four) == ["43215"]
+    _on_tidal(four, third)
+    exited(sync()) if between == "whole" else _skipping("rekordbox")
+    assert _tidal(four) == third and "".join(four.held) == "21345"
+    _on_tidal(four, "43215")
+    _twice(four)
+    _settled_as(four, *"43215")
+
+
+@pytest.mark.parametrize("skipped", ("rekordbox", "account", None))
+@pytest.mark.parametrize("times", (1, 2))
+@pytest.mark.parametrize("half", (False, True))
+def test_a_list_short_of_the_track_that_tells_two_orders_apart_does_not_tell(four, half, times, skipped):
+    """Without 4, both are 3, 2, 1, 5 over one stop. Without 4 or 3, a second stop's are told apart by neither."""
+    _half_done(four) if half else _finished(four)
+    really = f"{_tidal(four)}5"
+    _five_lands_over(four, "3214")
+    _served_short(four, "withheld", "4")
+    for _ in range(times):
+        four.right()
+        exited(sync()) if skipped is None else _skipping(skipped)
+        assert "".join(four.held) == "32145"
+    _served_whole(four, really)
+    _stays(four, "32145")
+
+
 def test_so_it_is_after_a_stop_whose_moves_had_all_landed(four):
     four.puts(*"4321")
     four.stopped_by(lands=True, move=3)
