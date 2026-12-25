@@ -53,7 +53,7 @@ Layer: modules.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -121,7 +121,8 @@ class Left:
             # that write in place of one whose add was not known to have landed.
             return ids[0] in self.before
         members = self.account if self.write is None else self.write.start
-        return opening_alone(ids, self.doubt, members)
+        # R-3085. THE END OF ITS MOVES IS A PLAYLIST IT LEFT here, however old a list in it may be.
+        return opening_alone(ids, replace(self, old_end=False).doubt, members)
 
 
 def first_difference(ids: Sequence[str], expected: Sequence[str]) -> int | None:

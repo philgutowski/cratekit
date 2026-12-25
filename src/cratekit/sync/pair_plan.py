@@ -939,9 +939,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             else ()
         ),
         stop_began=stopped_write.start if stopped_write is not None else (),
-        order_stood=(
-            pair_stopped.stood_before(_ways_gone(held, stopped_write), account_order) if account_order else ()
-        ),
+        ways_gone=_ways_gone(held, stopped_write),
         finishing=(
             stopped_write.run_id
             if (folded or stopped is not None or reordered_since_stop)
@@ -1250,21 +1248,22 @@ def _since_finished(
     raise _order_moved(target, name, write.run_id, "the account's order is read as yours")
 
 
-def _ways_gone(held: Any, write: pair_stopped.StoppedWrite | None) -> list[Any]:
-    """Each way the account's order is known to have gone, the provider still serving it maybe (R-3085).
+def _ways_gone(held: Any, write: pair_stopped.StoppedWrite | None) -> tuple[tuple[str, Any], ...]:
+    """``PairPlan.ways_gone``: each way the account's order is known to have gone, the provider still serving it maybe (R-3085).
 
-    The ones since the snapshot, its own order first, and the ones it let go of under
-    :data:`pair_held.LATELY` ago. A stop's moves only so far as they are known to have landed.
+    The ones a snapshot let go of under :data:`pair_held.LATELY` ago, then those since, its own order
+    first. A stop's moves only so far as they are known to have landed.
     """
     from cratekit.favorites import placeholders
 
     if held is None:
-        return []
-    ways = [way for until, way in held.ways_before if pair_held.lately(placeholders.parse_hearted(until))]
+        return ()
+    before = (one for one in held.ways_before if pair_held.lately(placeholders.parse_hearted(one[0])))
     snapshot = tuple(held.account or ())
     stops = write.stops if write is not None else ()
     landed = (order for one in stops for order in pair_stopped.passed(one.start, one.target)[: one.landed + 1])
-    return [*ways, (snapshot, snapshot), *held.order_ways, *((order, order) for order in landed)]
+    since = ((snapshot, snapshot), *held.order_ways, *((order, order) for order in landed))
+    return (*before, *(("", way) for way in since))
 
 
 def _old_until(kept: Any) -> datetime | None:
@@ -1906,6 +1905,13 @@ def _pending(
         raise _settling(target.account_id, name, write.run_id, lag=True, write=write, at=max(at))
     if not kept:
         reader.see(target.account_id, now)
+        after = _kept_after(held, write)
+        if pair_stopped.shows(write.end, now) and not (after is not None and after.settled):
+            # R-3085. THE ORDER THE STOP OWED, READ THERE. So an order off the moves' path read since is
+            # a person's once it settles, as it was when this reading was itself recorded as synced.
+            from cratekit.modules.outbound import pairs
+
+            reader.see_stop(target.account_id, pairs.StopReading(write.run_id, now, timestamp(), settled=True))
     raise _settling(target.account_id, name, write.run_id, lag=False)
 
 

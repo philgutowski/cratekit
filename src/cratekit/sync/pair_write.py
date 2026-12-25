@@ -419,22 +419,16 @@ def _ways_before(held: Any, one: PairPlan, now: Sequence[str]) -> list[tuple[str
     """What the snapshot this write takes of ``now`` lets go of: each way the account's order went before it (R-3085).
 
     WITH WHEN IT IS LET GO, the latest the account can have left it, since the provider may serve
-    it for :data:`pair_held.LATELY` from then; past that, nothing is said. Not the order it stands in.
+    it for :data:`pair_held.LATELY` from then. Not the order it stands in.
     """
-    from cratekit.favorites import placeholders
-    from cratekit.sync import pair_held
-
     if held is None:
         return []
-    snapshot, stamp = tuple(held.account or ()), timestamp()
-    gone = dict.fromkeys(((snapshot, snapshot), *held.order_ways, _way(one, now)), stamp)
-    earlier = {
-        way: until
-        for until, way in held.ways_before
-        if way not in gone and pair_held.lately(placeholders.parse_hearted(until))
-    }
-    stands = (tuple(now), tuple(now))
-    return [(until, way) for way, until in {**earlier, **gone}.items() if way != stands and way != ((), ())]
+    gone: dict[Any, str] = {}
+    for until, way in (*one.ways_gone, *(("", way) for way in (*held.order_ways, _way(one, now)))):
+        gone.pop(way, None)
+        gone[way] = until
+    stamp, stands = timestamp(), (tuple(now), tuple(now))
+    return [(until or stamp, way) for way, until in gone.items() if way not in (stands, ((), ()))]
 
 
 
@@ -1489,7 +1483,7 @@ def _write_account(
                 end=tuple(str(x) for x in end) if isinstance(end, list) else (),
                 moved_at=began or pair_model._now(),
                 rekordbox_after=None,
-                unsure=_unsure(moving, steps),
+                unsure=_unsure(cfg, one, moving, steps),
             )
             return None
     if done.unconfirmed:
@@ -1592,7 +1586,8 @@ def _write_account(
             # R-3045. The reading these moves are planned from is the first since the add
             # that a write whose adds were all answered makes.
             steps.mark(STEP_DATES, {**own_dates(), **(steps.get(STEP_DATES) or {})})
-            stood = one.order_stood
+            # THE ORDER THESE LEAVE, which has no track the account refused or never took.
+            stood = pair_stopped.stood_before((way for _until, way in one.ways_gone), end)
             steps.mark(STEP_MOVING, pair_stopped.moving_step(at=at, start=start, end=end, stood=stood))
             steps.carry()
             moves_sent.append(end)
@@ -1657,12 +1652,18 @@ def _write_account(
 
 
 
-def _unsure(moving: Mapping[str, Any], steps: PairSteps) -> bool:
-    """:attr:`Settle.unsure` of the moves ``moving`` records (R-3085)."""
+def _unsure(
+    cfg: config.Config | None, one: PairPlan, moving: Mapping[str, Any], steps: PairSteps
+) -> bool:
+    """:attr:`Settle.unsure` of the moves ``moving`` records, never once a sync since finished them (R-3085)."""
     from cratekit.favorites import placeholders
+    from cratekit.modules.outbound import pairs
     from cratekit.sync import pair_held
 
     if not moving.get(pair_stopped.STOOD) or steps.get(STEP_MOVED) or steps.carried(STEP_MOVED):
+        return False
+    held = pairs.PairStore(cfg).get(one.target.account_id) if cfg is not None else None
+    if held is not None and _was_finished(held, steps.steps.run_id):
         return False
     last = moving.get(pair_stopped.LAST) or moving.get(pair_stopped.AT)
     return pair_held.lately(placeholders.parse_hearted(last))

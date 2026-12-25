@@ -1288,7 +1288,7 @@ def test_a_stopped_move_not_known_to_have_landed_is_no_order_tidal_is_known_to_h
     four.puts(*"4321")
     four.stopped_by(lands=False, move=3)
     stop = SimpleNamespace(start=tuple(four.base()), target=("t4", "t3", "t2", "t1"), landed=2, sent=3)
-    gone = pair_plan._ways_gone(four.pair(), SimpleNamespace(stops=(stop,)))
+    gone = [way for _until, way in pair_plan._ways_gone(four.pair(), SimpleNamespace(stops=(stop,)))]
     assert pair_stopped.stood_before(gone, ["t3", "t2", "t1", "t4"]), "its second move was answered"
     assert not pair_stopped.stood_before(gone, stop.target)
     _on_tidal(four, "4321")
@@ -1365,6 +1365,87 @@ def test_a_list_holding_a_track_put_on_tidal_since_the_stop_is_no_old_one(four):
     four.provider.members.append("t5")
     assert pair_cli.LEFT_OUT not in _codes(exited(sync()))
     _settled_as(four, *"43215")
+
+
+@pytest.mark.parametrize("refused_before", (False, True))
+def test_a_track_tidal_refused_beside_the_order_is_no_part_of_it(four, refused_before):
+    """The moves end in 4, 3, 2, 1, 5 never having been there."""
+    _synced_as(four, "4321", "1234")
+    four.provider.wont = {"t5"}
+    if refused_before:
+        four.puts(*"12345", add=("5",))
+        _twice(four)
+        four.puts(*"54321")
+    else:
+        four.puts(*"54321", add=("5",))
+    four.stopped_by(lands=True, move=1)
+    assert _tidal(four) == "2134"
+    base, held = four.base(), list(four.held)
+    assert pair_cli.LEFT_OUT in _codes(_served(four, "4321", whole=True))
+    assert four.base() == base and four.held == held
+    _twice(four)
+    assert _tidal(four) == "4321" and [one for one in four.held if one != "5"] == list("4321")
+
+
+def test_an_order_an_earlier_stops_moves_left_is_known_past_the_sync_that_finished_it(four):
+    """2, 1, 3, 4 and 3, 2, 1, 4 were on that stop's way, and only its own record said so."""
+    four.puts(*"4321")
+    four.stopped_by(lands=True, move=2)
+    _twice(four)
+    assert list(four.base()) == ["t4", "t3", "t2", "t1"]
+    four.puts(*"2134")
+    four.stopped_by(lands=True, move=1)
+    _waits_for_the_old(four, "2134")
+
+
+@pytest.mark.parametrize("skipped", (None, "account"))
+def test_an_old_list_that_differs_from_the_owed_order_in_its_first_track_is_still_left_out(four, skipped):
+    """R-2964. It was taken for the playlist, 4 going out of rekordbox and off Tidal."""
+    _synced_as(four, "4321")
+    four.takes_off("rekordbox", "4")
+    four.puts(*"5321", add=("5",))
+    _twice(four)
+    _synced_as(four, "1235")
+    four.takes_off("rekordbox", "5")
+    four.puts(*"4321", add=("4",))
+    four.stopped_by(lands=True, move=1)
+    base = four.base()
+    by = (lambda: _skipping(skipped) or {"warnings": []}) if skipped else (lambda: exited(sync()))
+    said = _served(four, "5321", whole=True, by=by)
+    assert skipped or pair_cli.LEFT_OUT in _codes(said)
+    assert four.base() == base and four.held == list("4321")
+    _twice(four)
+    _settled_as(four, *"4321")
+
+
+@pytest.mark.parametrize("late", (0, 20))
+def test_an_order_made_on_tidal_once_the_owed_one_was_read_there_leads(four, late):
+    """All of the moves had landed, and the first sync since waits for a second reading of them."""
+    _stopped_on_the_way_back(four, move=3)
+    _left_out(four)
+    _hours_on(four, late)
+    _on_tidal(four, "1423")
+    for _ in range(3):
+        four.right()
+        exited(sync())
+    _settled_as(four, *"1423")
+
+
+def test_a_half_done_order_read_after_an_old_list_in_the_owed_one_never_leads(four):
+    _stopped_on_the_way_back(four, move=2)
+    _served(four, "4321", whole=True)
+    for _ in range(4):
+        four.right()
+        exited(sync())
+        assert "".join(four.held) == "4321" and list(four.base()) != ["t3", "t2", "t1", "t4"]
+    _settled_as(four, *"4321")
+
+
+def test_a_continue_of_a_run_a_sync_since_finished_records_it_at_once(four):
+    run_id = _stopped_on_the_way_back(four)
+    _again(four, "4321")
+    assert pair_cli.PENDING not in _codes(exited(four.again("continued", run_id)))
+    assert list(four.base()) == ["t4", "t3", "t2", "t1"]
 
 
 def test_an_order_two_snapshots_back_is_one_too(four):

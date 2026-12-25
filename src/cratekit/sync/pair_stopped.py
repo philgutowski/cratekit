@@ -923,14 +923,29 @@ def stood_before(ways: Iterable[tuple[Sequence[str], Sequence[str]]], order: Seq
     ONLY WHERE IT THEN HELD EVERY TRACK OF THE ORDER, or it never stood in it. It may have held
     others, which the write takes off.
     """
-    wanted = tuple(dict.fromkeys(order))
-    there = set(wanted)
+    wanted = list(dict.fromkeys(order))
     held: dict[str, None] = {}
     for start, end in ways:
-        for state in passed(start, end):
-            if tuple(one for one in dict.fromkeys(state) if one in there) == wanted:
-                held.update(dict.fromkeys(state))
+        if _passes(start, end, wanted):
+            held.update(dict.fromkeys(start))
     return tuple(held)
+
+
+def _passes(start: Sequence[str], end: Sequence[str], wanted: list[str]) -> bool:
+    """Whether a state of :func:`passed` holds every track of ``wanted``, and in that order (R-3085).
+
+    Its tracks moved so far stand first, the last of them leading, and the others as they began, so
+    the place of the first track moved says how many were. One look at each list however long the way.
+    """
+    there = set(wanted)
+    began = [one for one in dict.fromkeys(start) if one in there]
+    if len(began) != len(wanted) or began == wanted:
+        return began == wanted
+    moves = [one for one in front_moves(start, end) if one in there]
+    if not moves:
+        return False
+    moved = moves[: wanted.index(moves[0]) + 1]
+    return wanted == [*reversed(moved), *(one for one in began if one not in set(moved))]
 
 
 def may_be_from_before(write: StoppedWrite, now: Sequence[str]) -> bool:
