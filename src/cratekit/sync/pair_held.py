@@ -42,6 +42,11 @@ later offset serves the tracks the old list and the new one share. So for the sa
 :data:`LATELY` that pair is left out (:func:`opening_alone`), an old read and a
 person's own swap of that one track alike, since nothing here tells them apart.
 
+A TRACK A SYNC PUT THERE ITSELF AND NO SNAPSHOT HOLDS, gone from a list, IS ASKED ABOUT ON
+EVERY PAGE PAST THE FIRST TRACK (R-3067), whatever the list was expected to be and however
+long ago: only a list that agrees with all of them may take its row out of rekordbox. The first
+place, which no such read shows, is judged by itself (:func:`known_gone`).
+
 Layer: modules.
 """
 
@@ -154,6 +159,53 @@ def opening_alone(
 def lately(at: datetime | None, now: datetime | None = None) -> bool:
     """Whether a write made ``at`` is under :data:`LATELY` old; a moment that does not read is."""
     return at is None or (now or unavailable.now()) - at < LATELY
+
+
+def known_gone(
+    held: Any, one: pair_stopped.Asked, ids: Sequence[str], dates: Mapping[str, str]
+) -> bool:
+    """Whether a list of ``ids`` without ``one``, read again past its first track, is known to be from after its add (R-3067).
+
+    A list read again past its first track says nothing of that place (R-2964), so an old list
+    from before ``one`` was put there would read as right where it stands first. IT CANNOT
+    STAND THERE, NOT MOVED, while a track the pair's last write left ahead of it is listed further
+    on. NOR MAY THE LIST SHOW A TRACK THAT WRITE DID NOT LEAVE, but for one ``dates`` say was put
+    there since: it is what the list from before a write that also took a track off shows. Six
+    hours past that write no such list is served.
+
+    A LIST OF ONE TRACK OR NONE is never known: the read past its first track finds nothing
+    to hold it to, so one from between a person taking the track off and putting it back
+    would read as right, however long ago that write was.
+    """
+    from cratekit.favorites import placeholders
+    from cratekit.sync import pair_read
+
+    if held.left is None or len(ids) < 2:
+        return False
+    at = pair_read.moment(held.left_at)
+    at = one.at if at is None else max(at, one.at)
+    if not lately(at):
+        return True
+    since = (placeholders.parse_hearted(dates.get(track)) for track in ids if track not in held.left)
+    if any(moment is None or moment <= at for moment in since):
+        return False
+    ahead = held.left[: held.left.index(one.track)] if one.track in held.left else held.left
+    return not set(ahead).isdisjoint(ids[1:])
+
+
+def _doubted(held: Any, left: Left | None) -> Callable[[Sequence[str]], int | Iterable[int] | None] | None:
+    """Where a listing of this pair is asked about again: as ``left`` says, and for each track R-3067 names."""
+    ours = {one.track for one in pair_stopped.standing(pair_stopped.asked_beside(held.asked))} if held else set()
+    if not ours:
+        return left.doubt if left is not None else None
+
+    def doubt(ids: Sequence[str]) -> int | Iterable[int] | None:
+        if not ours <= set(ids):
+            # THE PLACE AFTER THE LAST TOO, where an addition goes.
+            return provider_listing.every_page(len(ids) + 1)
+        return left.doubt(ids) if left is not None else None
+
+    return doubt
 
 
 def left_by(reader: Any, target: Any, held: Any) -> Left | None:
@@ -409,7 +461,7 @@ def read(reader: Any, target: Any, held: Any) -> intake_cli.Readable:
         return taken
     found = intake_cli.list_playlist_readable(
         reader.found, target.account_id, current=True,
-        doubt=left.doubt if left is not None else None,
+        doubt=_doubted(held, left),
     )
     reads.stage(target.account_id, shown, found)
     return found
@@ -417,5 +469,6 @@ def read(reader: Any, target: Any, held: Any) -> intake_cli.Readable:
 
 __all__ = [
     "FROM_HELD", "LATELY", "Left", "PAIR_KEY", "PAIR_READER", "PairReads", "UNKEPT", "UNREAD", "fresh_needed",
-    "lately", "left_by", "let_go", "maybe_old_end", "opening_alone", "read", "readable_of", "stored",
+    "known_gone", "lately", "left_by", "let_go", "maybe_old_end", "opening_alone", "read", "readable_of",
+    "stored",
 ]
