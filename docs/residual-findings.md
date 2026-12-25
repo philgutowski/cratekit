@@ -3414,6 +3414,8 @@ Tidal's clock runs from a Mac's was not measured, so the ten minutes are a choic
 minutes are cut to a measured spread. Earns an issue by the board
 bar's (a): a track a person added is taken off their playlist.
 
+**Closed 2026-12-25, #1873.** The date Tidal's own answer to the add carries, and a minute over it, is held in place of the ten minutes, with no request more, and the old date goes back where Tidal refused the track or the add's first request put nothing there (`tidal_account.answered`, `pairs.PairStore.redate`, `pair_write.OWN_ADD_OVER`, `docs/restart/r3059.md`). `tests/test_sync_pair_own_add_dated.py` drives it. An add whose date could not be read keeps the ten minutes, filed apart.
+
 ---
 
 ## R-3060. A track the finished moves of a stopped sync pair carried while Tidal gave it no title is read as moved by a person, and an order made in rekordbox since is undone
