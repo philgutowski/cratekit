@@ -284,7 +284,6 @@ LITERAL_HOLDERS = {
         'intake-list-unusable',
         'label-playlist-unreadable',
         'outbound-remove-refused',
-        'own-add-unsure',  # 2026-12-25, R-3093.
         'sync-pair-account-lagging',
         'sync-pair-account-settling',
         'sync-pair-out-of-scope',
