@@ -1359,3 +1359,66 @@ def test_an_order_from_before_the_snapshot_served_again_leads_nothing_once_tidal
         four.puts(*since)
     _twice(four)
     _settled_as(four, *ends)
+
+
+def _on_both_then_moved_back(pair: Twice, skipped: bool) -> None:
+    """Tidal stood as 2, 3, 1, 4 at the last whole sync, or at a skipped one since it, and as 1, 2, 3, 4 at one after."""
+    _on_tidal(pair, "2314")
+    _skipping("rekordbox") if skipped else exited(sync())
+    _on_tidal(pair, "1234")
+    _skipping("rekordbox")
+
+
+@pytest.mark.parametrize("skipped", (True, False))
+def test_an_order_tidal_is_known_to_have_stood_in_since_the_snapshot_is_no_move_though_served_throughout(four, skipped):
+    _on_both_then_moved_back(four, skipped)
+    _finishes_on_an_old_list(four, "2314")
+    assert not any(one.by_stop for one in four.pair().order_left.unseen)
+    four.puts(*"4123")
+    _twice(four)
+    assert four.held == list("4123")
+
+
+@pytest.mark.parametrize(
+    "order, move, listed, unread, since", (
+        ("2431", 1, "2314", "2", "2143"),
+        # The order put to rekordbox since, which the finishing sync sends, is what stands there.
+        ("4213", 1, "2134", "2", "3412"),
+    ),
+)
+def test_where_the_finishing_sync_sends_the_rest_its_own_order_does_not_lead_as_a_persons(
+    four, order, move, listed, unread, since
+):
+    _carried_unread(four, *unread, order=order, move=move, listed=listed)
+    assert _tidal(four) == order and not any(one.by_stop for one in four.pair().order_left.unseen)
+    four.puts(*since)
+    exited(sync())
+    _settled_as(four, *since)
+
+
+def test_a_move_off_where_a_stop_left_it_leads_where_the_sync_that_kept_it_skipped_tidal(four):
+    four.puts(*"3142")
+    four.stopped_by(lands=True, move=3)
+    four.world.unreadable = {"t2"}
+    _on_tidal(four, "2314")
+    for _ in range(2):
+        four.right()
+        _skipping("account")
+    four.world.unreadable = set()
+    four.right()
+    assert _said_unseen(four) == [("3142", "2", "2")]
+    four.puts(*"4123")
+    _twice(four)
+    _settled_as(four, *"2314")
+
+
+def test_a_list_served_short_says_of_no_track_that_it_was_moved_off_there(four):
+    four.puts(*"3142")
+    four.stopped_by(lands=True, move=3)
+    _served_short(four, "missing", "4")
+    four.world.unreadable = {"t2"}
+    _on_tidal(four, "231")
+    for _ in range(3):
+        four.right()
+        _skipping("rekordbox")
+    assert not any(one.by_stop for one in four.pair().order_left.unseen)

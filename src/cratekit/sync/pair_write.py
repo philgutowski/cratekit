@@ -166,7 +166,11 @@ def _record(
 
 
 def _moved_off(
-    one: PairPlan, held: Any, listed: Sequence[str], judged: Collection[str], readable: Sequence[str]
+    one: PairPlan,
+    held: Any,
+    listed: Sequence[str],
+    judged: Collection[str],
+    readable: Sequence[str],
 ) -> tuple[tuple[str, ...], frozenset[str]]:
     """Where the last stop's moves left the account, and which of ``judged``, not read, a person moved off that (R-3096).
 
@@ -174,6 +178,8 @@ def _moved_off(
     read is elsewhere, so a person moved it, however few moves say so against the order kept
     before. NOT IN AN ORDER THE ACCOUNT IS KNOWN TO HAVE STOOD IN, which the provider may
     serve again, nor off a list served short. Fewer than two that read show no order.
+    NOR WHERE THIS WRITE SENDS AN ORDER, asked by the caller: what it finishes is then what
+    stands there, and would lead in place of the person's.
     """
     none: tuple[tuple[str, ...], frozenset[str]] = ((), frozenset())
     if one.withheld:
@@ -192,7 +198,7 @@ def _unseen(
     was: Sequence[str],
     taken: Collection[str],
     listed: Sequence[str],
-    now: Sequence[str],
+    sends: bool,
 ) -> Any:
     """The ``pairs.Unseen`` of the tracks ``one`` could not read, ``was`` the order last kept for the account (R-3042).
 
@@ -200,7 +206,8 @@ def _unseen(
     one known not to have moved is said by the order itself. One the account did not list,
     or that changed sides only with another not read, is kept as it was last known. ``taken``
     are the ones whose rows this write put where the account lists them (R-3043), and
-    ``listed`` the order the account is read as standing in.
+    ``listed`` the order the account is read as standing in. ``sends`` is whether it moves
+    any there, said before the account is asked as after.
 
     NOR IS ONE A STOPPED WRITE'S OWN MOVES CARRIED (R-3060): beside the tracks that read, all
     not read stand where those moves leave them, and where they began it had not been moved.
@@ -244,7 +251,7 @@ def _unseen(
     began = pair_stopped.began_before(() if ways else one.stop_went, since, judged)
     # R-3096. AND ONE OFF WHERE THEY LEFT IT, the ones that read being there, a person moved: kept
     # from there, so an older list says nothing once the account reads as those moves left it.
-    left_at, off = _moved_off(one, held, listed, judged, readable)
+    left_at, off = ((), frozenset()) if sends else _moved_off(one, held, listed, judged, readable)
     for track in last:
         if track not in absent and track not in unread:
             continue
@@ -270,7 +277,7 @@ def _unseen(
                 or all(pair_merge.moved_among(then, place, (track,), readable, in_doubt=moved) for then in stood)
                 for place in places
             )
-        if not moved and before is None and track in off and pair_merge.stands_as(track, now, listed):
+        if not moved and before is None and track in off:
             known.setdefault((left_at, True), {})[track] = True
             continue
         if moved or track in absent or all(pair_merge.moved_among(order, place, (track,), unread) for place in places):
@@ -373,7 +380,7 @@ def order_left(
         finishing=one.finishing if one.over_sent_moves else "",
         finished=finished,
         finished_at=finished_at,
-        unseen=_unseen(one, held, was, taken, listed, now),
+        unseen=_unseen(one, held, was, taken, listed, one.account_order is not None and not (skipped and account_after is None)),
         owed=_owed(one, held, now, rekordbox),
         stops_alone=not skipped and (held.order_left is None or held.order_left.stops_alone),
     )

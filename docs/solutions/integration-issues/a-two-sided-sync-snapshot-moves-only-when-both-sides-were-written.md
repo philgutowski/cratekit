@@ -185,6 +185,17 @@ person's move, driven through the verb: asking whether ANY of those orders expla
 alone lost one made between two stops. The second passed this rule's own tests and fell to the ones R-3060
 had brought: two changes to one function are to be run against each other's tests before either lands.
 
+Those two only take a move away from a person. The other half (R-3096): where the tracks that read stand
+as the moves left them and one that does not read is elsewhere, a person moved it, though the fewest moves
+against the older order say nothing did. An order from before the snapshot, which no record knows, shows
+the same at that sync, and the first build put one on both sides. So what is kept is that the track was off
+THE ORDER THE MOVES LEFT, marked as told from one list (`pairs.Unseen.by_stop`), and the next plan leads for
+it only while the list as read still shows it off there: a doubt no one list can settle is recorded with
+what would settle it. Two more traps, each found by random histories and by an older test. Where the sync
+that finds it sends the rest of the order, the stopped order is what stands on the account, and would lead
+as the person's; the order is kept once before the account is asked, so that is told from the plan, not
+from where the list ended. And a track an earlier sync had said was moved, put back since, is off that way too.
+
 What was known of the past was at first held against a person for good, so putting Tidal back as it had
 stood was undone days later. It lapses (R-3061): past the six hours a list may be old, two readings
 agreeing make such an order a person's. The trap is what the hours count from. Not the time beside the
