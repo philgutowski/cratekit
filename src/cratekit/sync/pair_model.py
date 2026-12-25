@@ -642,8 +642,8 @@ class PairPlan:
     #: kept so; each id stays in the recorded base and is recorded kept off,
     #: so no later sync offers it back or asks about it again.
     withdrawn: tuple[Named, ...] = ()
-    #: R-3026. The ``account_removes`` a stopped write asked for and never knew to have
-    #: landed, taken off in rekordbox since, so no write is known to have taken them off.
+    #: R-3026, R-3057. The ``account_removes`` a write since the snapshot put there itself,
+    #: taken off in rekordbox since, so no write is known to have taken them off.
     own_adds_off: tuple[str, ...] = ()
     #: R-3035. Tracks a write asked for under six hours ago and never knew to have landed,
     #: taken off in rekordbox since and not listed, so this list may be from before that add.

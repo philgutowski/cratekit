@@ -3213,8 +3213,10 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   sides (R-3046). Where Tidal had dated it by the last whole sync, a date more than ten minutes after the later sync asked is
   yours, so one you put on Tidal then is kept; sooner, or with no date to compare, it is taken off there, unless that sync had
   read the playlist back before it stopped (R-3045), and added once more after that, it stays. A track new
-  since the last whole sync, put on Tidal by a sync that skipped rekordbox and taken off in rekordbox alone, comes back;
-  taking it off once more after that holds.
+  since the last whole sync, put on Tidal by a sync that skipped rekordbox and taken off in rekordbox since, stays off both
+  sides too (R-3057), where Tidal dates it no later than its answer to that sync. With a later date, or none, you may have
+  put it there since, so it is kept, and taking it off once more after that holds. Where the sync that takes it off Tidal
+  stops, and you put it back there, continuing that run is refused with nothing written, and a new sync keeps it.
 - **A track Tidal swaps or withdraws stays in its twin (U1112).** A track
   gone from the Tidal playlist since the last sync leaves its twin only when
   Tidal still offers it, so a person took it off. When Tidal puts another
@@ -3447,11 +3449,19 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   into the new rekordbox playlist.
 - A track Tidal lists with no title or no artist cannot be read, and the pair
   still syncs: the track is never added to rekordbox nor read as taken off,
-  and the gate names it. Where Tidal's order leads, a row a past sync linked to
-  it goes in rekordbox where Tidal lists it, so once it reads the place you gave
-  it on Tidal stands. Not where Tidal served the playlist short, where the sync
-  finishes a stopped order, where the release of it Tidal listed first has gone
-  since the last sync, or for a pair whose Tidal order `sync pair` never writes:
+  and the gate names it. Where Tidal's order leads, a pair's first
+  sync among them, the row of it goes in rekordbox where Tidal lists it, so once
+  it reads the place you gave it on Tidal stands. Its row is the one a past sync
+  linked to it, or the one carrying the ISRC Tidal lists it with. On a pair's
+  first sync, for a row no past sync linked, and for a release Tidal swapped in
+  for the row's own, it is placed only where no other row of the playlist and no
+  other track Tidal lists carries that ISRC. Not where Tidal
+  served the playlist short, where the sync finishes a stopped order, where, of
+  several releases of the row, the one Tidal listed first has gone since the last
+  sync, where a new release of a track Tidal had withdrawn is at the end of the
+  playlist and nothing else moved there, where no past sync linked the row and one
+  the last sync held is gone from the rekordbox playlist, or for a pair whose Tidal
+  order `sync pair` never writes:
   there the row stays behind the one before it in rekordbox. Where rekordbox's
   order leads, rekordbox keeps its own place for it and Tidal takes that once it
   reads, unless a sync before then finds only such tracks moved on Tidal and

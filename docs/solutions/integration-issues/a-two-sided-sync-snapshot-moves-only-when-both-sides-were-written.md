@@ -113,6 +113,12 @@ failing by deleting. The date is replaced instead by the latest moment the add c
 machine's clock and ten minutes. That clock is no stand in for the date, and it does for a bound: an own
 add dated past it comes back, as before, and a person's inside it is still taken off, as is one the snapshot never had a date for.
 
+A track the snapshot never held has no date there to move (R-3057, 2026-12-24). It is on one side with no base, which is
+what a person's addition looks like, so what tells them apart must be kept by the write that added it: the row it was,
+and when the provider answered. The run's own steps cannot hold that, since a run that ends whole lets them go, a side
+skipped at its gate or not. It stands beside the snapshot and the next snapshot replaces it. The provider's date is held to
+that answer with no minutes over it: too tight brings a track back, too loose takes a person's away.
+
 ## The order has a later base of its own (R-3038, 2026-12-24)
 
 Leaving the snapshot where it was is right for what each side held and wrong for who changed the
@@ -193,3 +199,16 @@ The trap is that the account leads by default when neither side changed. A perso
 rekordbox is never sent while it does not read, so the sides stand apart on it at the snapshot, and
 taking the account's place then undoes that move at the very next sync. A disagreement at the
 snapshot is a place still owed to the account, and only a move on the account since outranks it.
+
+A first sync has no snapshot, so nothing is owed and every such row goes where the account lists it
+(R-3051). There, and for a release the service swapped in, an ISRC is what names the row, and it
+names a recording, not a track. So it places a row only where one listed track and one row carry it.
+A new release of a track the service withdrew is held to where the record keeps a withdrawn one,
+last: listed last, it has not moved, and rekordbox's place stands.
+
+The trap is a row matched afresh that the snapshot knew as another. A track removed from the
+collection and imported again is a new row, so read by its row the snapshot shows nothing owed for
+it, and the first build undid the place a person had given it. The second read the gone row as the
+track its old link named, and was wrong twice: a row can hold the links of several releases, and a
+duplicate kept beside the deleted row is then the same track twice. Which row stands for which is
+not in the record, so where one the snapshot held is gone, a row matched since is left where it is.

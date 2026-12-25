@@ -2853,6 +2853,13 @@ so the run that failed cannot say why.
 **Closes when:** a failing run's output is kept and the cause it names is fixed. Ledger only
 until it is seen again: one failure, no user facing effect shown.
 
+**Amended 2026-12-25, R-3051, #1867: the cause.** Seen again in a battery, and alone in 2 of 20
+runs on `main` at `0cb144a70`. The test rehearses twice, and a kept rehearsal's time is to the second:
+two in one second tie, and `rehearsal_scoped.verdict` takes the first read, which may be the
+older, and refuses the landing. With both times forced equal, all 9 runs that read the older first
+failed and all 8 that read the newer first passed. Only two rehearsals in one second meet it, and
+it refuses, never applies. Closes when the later of two such is known, driven with the times equal.
+
 ---
 
 ## R-3029. A sync pair served its old list after an add that was answered and left not known records the pair without that track and loses the order owed
@@ -3283,6 +3290,8 @@ Ledger only: nothing is undone and nothing false is said.
 
 **Closes when:** a first sync Tidal's order leads places a row it matched by ISRC to such a track where Tidal lists it, driven through `sync pair`. An issue: an order a person made on Tidal is undone and the pair said synced.
 
+**Closed 2026-12-25, #1867.** A first sync places such a row where Tidal lists it, where one track listed there and one row of the playlist carry its ISRC, and so does a later sync for a row it matches or relinks (`pair_plan._unread_followed`, `_certain`, `docs/restart/r3051.md`). What it leaves is R-3069 to R-3072.
+
 ---
 
 ## R-3052. A sync pair that finishes a stop which skipped rekordbox, Tidal's order leading, leaves the row of a track Tidal lists with no title or artist where rekordbox had it, and once it reads both sides are put in rekordbox's order
@@ -3373,6 +3382,8 @@ raised it stays off at once if Tidal dates it no later than that write, and come
 **Closes when:** a sync that records no snapshot keeps the row of each track its own answered add put on Tidal,
 as R-3026 keeps one not known to have landed, or the sides it left agreeing move that track's base as
 R-3025 moves one over a stop. Earns an issue by the board bar's (c): a removal has to be made twice.
+
+**Closed 2026-12-24, #1872.** Once Tidal answers a sync's own add, the pair keeps each track with its rekordbox row and that moment beside its snapshot, which the next snapshot replaces (`Pair.asked`, `pair_stopped.LANDED`, `docs/restart/r3057.md`), and R-3026's rule reads it. `tests/test_sync_pair_own_add_new_skipped.py` drives it. A clock ahead, and the same track taken off on Tidal instead, are filed apart.
 
 ---
 
@@ -3473,3 +3484,147 @@ read back until a later reading of that run's dates it.
 **Closes when:** a write reads the playlist back after an add it could not otherwise date, which costs
 a request on a connection that has just failed. Ledger only: the card for R-3045 ruled that no
 request is added for this.
+
+---
+
+## R-3063. A track new since the last whole sync, put on Tidal by a sync with rekordbox skipped and taken off in rekordbox since, still comes back where Tidal dates that add later than its answer reached this machine
+
+**Found:** at the build of R-3057, #1872, 2026-12-24.
+
+**The mechanism.** The pair keeps when that add was answered by this machine's clock, and Tidal dates it by its own. A
+date past that answer reads as a person's, with no minutes over it: ten, as R-3046 allows, take a track a person put
+back inside them off Tidal (R-3059), where it is kept now.
+
+**Measured cost.** Driven on fakes through `sync pair`, as before R-3057: dated 1 or 60 seconds past the answer, the track came back on
+both sides, and taken off once more it stayed off. How far Tidal's clock runs from a Mac's was not measured, nor how long its answer takes.
+
+**Closes when:** the answer is held to a date Tidal itself gives, as R-3059's card reads one off the add's own answer
+and R-3045's off a list read back after it. Ledger only, beside R-3055: it needs a clock ahead, and a second removal holds.
+
+---
+
+## R-3064. A track a person puts on Tidal in the moment between a sync pair's check and its own add of it reads as that sync's own
+
+**Found:** at the review of R-3057, #1872, 2026-12-24.
+
+**The mechanism.** The add answers each asked track the playlist holds, one that was already there among them (`outbound/adds.py`), and
+each is kept as put there by that sync (R-3057). Dated before the answer, it is no person's by that rule.
+
+**Measured cost.** Driven on fakes by a hook on the add, which stands for a person's two acts inside one command: 6 taken off in rekordbox and put on
+Tidal after the check, with rekordbox skipped. The next sync takes 6 off Tidal, where it was kept before. No producer but the hook was driven.
+
+**Closes when:** the adapter says which of the tracks it answers it found there before it asked. Ledger only: it needs both acts within
+the seconds of one write.
+
+---
+
+## R-3065. A track the last whole sync held, taken off Tidal by a sync pair that then stopped and put back there by a person, is taken off again where that run is continued
+
+**Found:** at the review of R-3057, #1872, 2026-12-24.
+
+**The mechanism.** A continued run writes the plan its gates showed. The check before the write (`sync/pair_check.check`) reads what the
+playlist holds, and a track the plan takes off may be there or not, so one put back since is asked off
+again. Since R-3057 a track a sync itself put there is told by Tidal dating it other than the plan read (`own_adds_off`), and the run is refused. No other removal is.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-3057: a track the snapshot held, off in rekordbox, the next
+sync's removal landed and the run stopped after it, the track put back on Tidal, the run continued. It is taken off Tidal and
+is on neither side. The same where that sync's next add failed instead. A new sync in place of the continue keeps it, where the snapshot held a Tidal date
+for it; with none it goes either way, as R-3059 says.
+
+**Closes when:** the check reads the date of every track the plan takes off, as it does of those. Earns an issue by the board bar's
+(a): a track a person added is taken off their playlist.
+
+---
+
+## R-3066. A track a person put on both sides of a pair since the last whole sync, read there by a sync with rekordbox skipped and taken off in rekordbox since, comes back
+
+**Found:** at the build of R-3057, #1872, 2026-12-24.
+
+**The mechanism.** That sync asked Tidal for nothing, so nothing is kept of the track (R-3057 keeps its own adds), and it recorded no
+snapshot. The next plan finds it on Tidal alone and reads it as added there since. With no sync between the two acts it is the same.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-3057: 6 put on both sides by hand, a sync with rekordbox
+skipped that added 7, 6 taken off in rekordbox. The next sync put it back; taken off once more, it stayed off.
+
+**Closes when:** a sync that records no snapshot says which tracks it read on both sides, as R-3025 moves the bases over a stop. Ledger
+only: the person put it on Tidal themselves, and a second removal holds.
+
+---
+
+## R-3067. A track new since the last whole sync, put on Tidal by a sync with rekordbox skipped and taken off on Tidal since, is put back there
+
+**Found:** at the build of R-3057, #1872, 2026-12-24.
+
+**The mechanism.** The snapshot never held the track, so the next plan finds it in rekordbox alone and reads it as added
+there. Since R-3057 the pair keeps that Tidal answered that sync's add (`Pair.asked`, `pair_stopped.LANDED`), and that is not
+asked of a track the list does not show. R-3057 is the other way round, a removal made in rekordbox.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-3057. 6 added in rekordbox, a sync with rekordbox skipped, 6
+taken off on Tidal: the next sync adds it on Tidal again and keeps it in rekordbox, the gate listing an addition.
+Taken off there once more, it stays off both sides.
+
+**Closes when:** a track that sync's add is known to have put on Tidal, gone from a list known to be from after it and its
+row still in rekordbox, is read as taken off. Earns an issue by the board bar's (c): a removal has to be made twice.
+
+---
+
+## R-3068. A pair left empty on Tidal by a second sync with rekordbox skipped waits up to six hours for a track a person then puts back there alone
+
+**Found:** at the review of R-3057, #1872, 2026-12-24.
+
+**The mechanism.** The second sync took off a track the first had put there, the only one on the list. A list of that track alone is
+then the list from before the removal as well, so the plan leaves the pair out for six hours (`pair_held.left_by`, R-3026), as it does where
+that first add raised.
+
+**Measured cost.** Driven on fakes through `sync pair`: the pair is named as not synced, the message is true, nothing is written, and past the six hours both sides hold
+the track. Before R-3057 the next sync added it at once, since the removal had not been made.
+
+**Closes when:** such a list is told by Tidal's date of the track, later than the removal. Ledger only: nothing is lost, and it ends by itself.
+
+---
+
+## R-3069. A row matched to a track Tidal lists with no title or artist, whose ISRC another row carries too, is put where Tidal lists it at the sync after one that skipped rekordbox
+
+**Found:** at the review of R-3051, #1867, 2026-12-24.
+
+**The mechanism.** R-3051 places a row no past sync linked only where its match is certain. A sync that skips rekordbox records the match as a link whatever it rests on, and a later sync of a synced pair places a row a past sync linked (R-3043) without asking again. A first sync asks again.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same on `main`: 5 added on both sides of a synced pair while it does not read, row 3 carrying its ISRC as well, rekordbox skipped once; the next sync put 5 where Tidal lists it.
+
+**Closes when:** a link says whether its match was certain. Ledger only: the place taken is the one Tidal has for the track the pair holds the row to be.
+
+---
+
+## R-3070. Where a track Tidal lists with no title or artist has its row replaced by another of the same recording, the place rekordbox gave it can be undone a sync later
+
+**Found:** at the build and review of R-3051, #1867, 2026-12-24.
+
+**The mechanism.** A place rekordbox gave such a track is owed to Tidal until it reads, and is told from the snapshot, which names the row that held it (`_unread_followed`). R-3051 leaves a row matched since where it is while one the snapshot held is gone. Two ways past that are as they were: a sync that skips a side records the new row's link over the old one's and moves no snapshot, so at the next the row is one a past sync linked and nothing is owed for it; and a row put in while the old one stays in the collection, whose link still names the track. R-3053 is the opposite fault, a place Tidal gave kept from its row after a skipped side.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same on `main`: a pair synced as 1, 2, 3, 4; 4 served with no title, rekordbox put to 1, 4, 2, 3 and synced. Row 4 removed from the collection and imported again as 9 in the same place, with either side skipped at the next sync, the one after left rekordbox at 1, 2, 3, 9, and with 4 read again both sides stayed so. With 9 put in place of 4 and 4 left in the collection, the first sync kept the place and the second left 1, 2, 3, 9. No track is lost.
+
+**Closes when:** the place stands in both, driven through `sync pair`. An issue: an order a person made in rekordbox is undone and the pair said synced.
+
+---
+
+## R-3071. A match to a track Tidal lists with no title or artist counts as certain though another row of the playlist has an ISRC that could not be read
+
+**Found:** at the review of R-3051, #1867, 2026-12-24.
+
+**The mechanism.** `_certain` holds a match certain where no other row carries the ISRC. A row with none in rekordbox is asked of its file, and `pair_read.file_identity` answers the same empty string for a file with no ISRC and for one that is gone or on a volume not mounted, so such a row is read as carrying none. Placing nothing beside any row with no ISRC would leave the rule idle in most playlists that hold an older file.
+
+**Measured cost.** Driven on fakes through `sync pair`: a first sync at 1, 2, 3, 4 with Tidal at 4, 2, 3, 1, 4 with no title and row 3's file gone, put rekordbox at 4, 2, 3, 1, as Tidal; `main` left 2, 3, 4, 1. The match of the row itself has always had the same blindness, and the place taken is Tidal's own, so no order made by a person was driven lost by it.
+
+**Closes when:** the file's reader says a file it could not read apart from one with no ISRC. Ledger only.
+
+---
+
+## R-3072. A track Tidal withdrew that is back at the end of the playlist, with no title or artist, moves its row to the end in rekordbox though nobody moved it
+
+**Found:** at the review of R-3051, #1867, 2026-12-24.
+
+**The mechanism.** A row kept while its track is withdrawn (U1112) stands last in the record's order, where no list held it. A track back at the end stands where the record has it, so once it reads rekordbox's order leads. While it does not read, R-3043 leaves what was withdrawn out of the last sync's order, finds no place owed and puts the row where Tidal lists it. R-3051 holds a new release of it to the record's place and leaves the same release as it was: held the same way, a new track put first on Tidal beside it ended second.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same on `main`: a pair synced as 1, 2, 3, 4, `t3` withdrawn and synced, then listed last with no title. The sync left rekordbox at 1, 2, 4, 3; with every track read it stays 1, 2, 3, 4. No track is lost.
+
+**Closes when:** a track back at the end moves no row while nothing else on Tidal has moved, and one put on Tidal beside it keeps its place, driven through `sync pair`. An issue: an order in rekordbox is undone and the pair said synced.

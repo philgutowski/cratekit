@@ -361,9 +361,9 @@ def test_a_track_with_no_row_in_the_pair_moves_nothing_and_is_not_brought_in(fou
     _stands(four, "4321", "54321")
 
 
-@pytest.mark.parametrize("unread, ends", (("5", "43521"), ("51", "43521")))
-def test_a_row_no_past_sync_linked_to_it_stays_behind_its_neighbour_as_it_did(four, unread, ends):
-    """5 is added on both sides while it does not read, so only its ISRC names its row."""
+@pytest.mark.parametrize("unread, ends", (("5", "54321"), ("51", "54321")))
+def test_a_row_only_its_isrc_names_takes_tidals_place_too(four, unread, ends):
+    """5 is added on both sides while it does not read, and no past sync linked it (R-3051)."""
     _reads(four, *unread)
     four.puts("1", "2", "3", "5", "4", add=("5",))
     four.provider.members[:] = ["t5", "t4", "t3", "t2", "t1"]
