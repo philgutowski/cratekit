@@ -3217,6 +3217,10 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   sides too (R-3057), where Tidal dates it no later than its answer to that sync. With a later date, or none, you may have
   put it there since, so it is kept, and taking it off once more after that holds. Where the sync that takes it off Tidal
   stops, and you put it back there, continuing that run is refused with nothing written, and a new sync keeps it.
+  So is continuing a run that stopped after taking any other track off Tidal, where you put that track back there since and
+  Tidal dates it later than that run's plan read it (R-3065). A new sync then keeps it where Tidal had dated it by the last whole sync; with no
+  date recorded then, it may take the track off once more. The refusal holds with no stop too, for one put back between the gates
+  and the write. With no date on either side the run takes it off again, as its gates showed.
 - **A track Tidal swaps or withdraws stays in its twin (U1112).** A track
   gone from the Tidal playlist since the last sync leaves its twin only when
   Tidal still offers it, so a person took it off. When Tidal puts another
