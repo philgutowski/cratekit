@@ -324,6 +324,32 @@ def _opening_unsure(target: Target, name: str) -> CratekitError:
 
 
 
+def _own_add_unsure(target: Target, name: str) -> CratekitError:
+    """The pair held whole for this run, a track its own sync put on the account lately not listed there (R-3093).
+
+    Held as :func:`_opening_unsure` holds a pair, and NEVER SAID TO BE TAKEN OFF: the list from
+    before that add, served again, reads the same where a person moved the track first.
+    """
+    command = _retry(target)
+    return refuse(
+        LAGGING,
+        f"the account playlist {name or target.account_id} was served without a track this "
+        f"pair's own sync put there under six hours ago, which is either an old read or that "
+        f"track taken off on the account since, and nothing it serves tells which; the pair was "
+        f"not synced this run and nothing was recorded for it, and {command} tries it again in "
+        f"a few minutes. A track taken off on the account leaves rekordbox once six hours have "
+        f"passed since that sync",
+        steps=(
+            f"wait a few minutes for the provider to serve the playlist as it stands, "
+            f"then run {command}; if you took the track off on the account yourself, run it "
+            f"once six hours have passed since that sync",
+        ),
+        origin=_ORIGIN,
+        detail={"account_id": target.account_id, "problem": "own-add-unsure"},
+    )
+
+
+
 def _served_stale(target: Target, name: str, short: Any, listed: int = 0) -> CratekitError:
     """The pair held whole for this run, its account side served from before a change (R-2926).
 

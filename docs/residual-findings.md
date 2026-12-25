@@ -3931,8 +3931,11 @@ from before the add served. 6 leaves the rekordbox playlist, listed at the gate 
 held while the list differs from the record in its first track alone, and six hours on the next sync brings 6 back and
 takes 1 out. Before R-3067 the row stayed.
 
-**Closes when:** R-2964's first place can be read. Ledger only: it takes a move, a removal and an old list, from before
+**Closes when:** R-2964's first place can be read. It takes a move, a removal and an old list, from before
 the add within six hours of it or from between a person's own edits at any time, and the track comes back by itself, with a side skipped or a write failed beside it too.
+Earns an issue, #1907: a row a person keeps leaves their rekordbox playlist, which it did not before R-3067.
+
+**Closed 2026-12-25, #1907.** For six hours after the add, a list without the track that shows no track Tidal dates later is not taken as saying it was taken off: the pair is left out, nothing is written, and the warning says why (`pair_held.from_before_its_add`, `docs/restart/r3093.md`). A track a person did take off reads the same, so it leaves rekordbox once those hours are over. The list from between two edits of a person's own, past those hours, is filed apart.
 
 ---
 

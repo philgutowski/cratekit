@@ -45,7 +45,10 @@ person's own swap of that one track alike, since nothing here tells them apart.
 A TRACK A SYNC PUT THERE ITSELF AND NO SNAPSHOT HOLDS, gone from a list, IS ASKED ABOUT ON
 EVERY PAGE PAST THE FIRST TRACK (R-3067), whatever the list was expected to be and however
 long ago: only a list that agrees with all of them may take its row out of rekordbox. The first
-place, which no such read shows, is judged by itself (:func:`known_gone`).
+place, which no such read shows, is judged by itself (:func:`known_gone`). FOR SIX HOURS AFTER
+THAT ADD the same list is served where a person moved the track first and took the first one
+off, so the pair is left out until the list shows a track put there since (R-3093,
+:func:`from_before_its_add`).
 
 Layer: modules.
 """
@@ -186,6 +189,23 @@ def known_gone(
         return False
     ahead = held.left[: held.left.index(one.track)] if one.track in held.left else held.left
     return not set(ahead).isdisjoint(ids[1:])
+
+
+def from_before_its_add(one: pair_stopped.Asked, ids: Sequence[str], dates: Mapping[str, str]) -> bool:
+    """Whether a list of ``ids`` without ``one`` may be the list from before its add, served again (R-3093).
+
+    A PERSON MAY HAVE MOVED ``one`` FIRST AND TAKEN THE FIRST TRACK OFF: the playlist and that old
+    list then differ in the first place alone, which nothing here can read (R-2964), and a person
+    who took ``one`` off is served the very same. For :data:`LATELY` after the add only a track the
+    account dates later tells them apart, since the list from before the add shows none. NOT ANOTHER
+    ADD OF THE SAME WRITE: a write says one moment for all it added, in however many requests.
+    """
+    from cratekit.favorites import placeholders
+
+    if not lately(one.at):
+        return False
+    moments = (placeholders.parse_hearted(dates.get(track)) for track in ids)
+    return not any(moment is not None and moment > one.at for moment in moments)
 
 
 def _doubted(held: Any, left: Left | None) -> Callable[[Sequence[str]], int | Iterable[int] | None] | None:
@@ -446,5 +466,5 @@ def read(reader: Any, target: Any, held: Any) -> intake_cli.Readable:
 
 __all__ = [
     "FROM_HELD", "LATELY", "Left", "PAIR_KEY", "PAIR_READER", "PairReads", "UNKEPT", "UNREAD", "fresh_needed",
-    "known_gone", "lately", "left_by", "let_go", "opening_alone", "read", "readable_of", "stored",
+    "from_before_its_add", "known_gone", "lately", "left_by", "let_go", "opening_alone", "read", "readable_of", "stored",
 ]

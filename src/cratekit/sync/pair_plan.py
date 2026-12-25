@@ -29,6 +29,7 @@ from cratekit.sync.pair_model import (
     Target,
     _lagging,
     _opening_unsure,
+    _own_add_unsure,
     _scope_account,
     _scope_rekordbox,
     _scope_sift,
@@ -507,6 +508,13 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         for key in map(alias, off_there)
         if key not in kept_keys and key not in readable_keys and key not in unread_keys
     }
+    if any(
+        alias(one.track) in there
+        and pair_held.from_before_its_add(one, tuple(listed_order or account_now), dates)
+        for one in pair_stopped.standing(asked_rows)
+    ):
+        # R-3093. TAKEN OFF, OR MOVED FIRST AND THE LIST AN OLD ONE, and nothing here says which.
+        raise _own_add_unsure(target, name)
     taken_off |= there
 
     # U231, R-1416. Read once, before the merge, so the merge and the account

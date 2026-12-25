@@ -32,10 +32,24 @@ def _off_tidal(pair, *rows: str) -> None:
         pair.takes_off("account", row)
 
 
+def _waits(pair, *, served: tuple[str, ...] = (), **sides: str) -> None:
+    """The next sync leaves the pair out, both sides as they stood, saying it cannot tell (R-3093)."""
+    pair.serves(*served) if served else pair.right()
+    before = pair.held, list(pair.provider.members), pair.pair()
+    said = exited(gated(**sides))
+    (one,) = [one["message"] for one in said["warnings"] if one["code"] == pair_cli.LEFT_OUT]
+    assert "either an old read or that track taken off on the account since" in one
+    assert (pair.held, pair.provider.members, pair.pair()) == before and not said["data"]["items"]
+
+
 def test_one_taken_off_on_tidal_since_stays_off_both_sides(pair):
-    """The card: it was in rekordbox alone, so it read as added there and went back on Tidal."""
+    """R-3067: it read as added in rekordbox and went back on Tidal. R-3093: it waits out the six hours, once taken off."""
     _skipping(pair, "6")
     _off_tidal(pair, "6")
+    _waits(pair)
+    _in(pair, 5.9)
+    _waits(pair)
+    _in(pair, 6.1)
     _ends(pair, "1", "2")
 
 
@@ -111,6 +125,7 @@ def test_a_second_such_sync_that_adds_another_leaves_it_off(pair):
     """What that sync left on Tidal lacks 6, so the list agrees with it and is asked about all the same."""
     _skipping(pair, "6")
     _off_tidal(pair, "6")
+    _in(pair, 7)
     _skipping(pair, "7")
     assert pair.provider.members == ["t1", "t2", "t7"]
     _ends(pair, "1", "2", "7")
@@ -127,6 +142,7 @@ def test_one_a_person_adds_on_tidal_beside_that_is_added_to_rekordbox(pair):
 def test_put_back_on_tidal_after_that_and_an_old_list_served_it_is_kept(pair):
     _skipping(pair, "6")
     _off_tidal(pair, "6")
+    _in(pair, 7)
     _skipping(pair, "7")
     pair.provider.members.append("t6")
     pair.world.dates["t6"] = datetime.now(UTC)
@@ -139,6 +155,8 @@ def test_put_back_on_tidal_after_that_and_an_old_list_served_it_is_kept(pair):
 def test_with_tidal_skipped_it_leaves_rekordbox_and_stays_off(pair):
     _skipping(pair, "6")
     _off_tidal(pair, "6")
+    _waits(pair, account="skip")
+    _in(pair, 7)
     pair.right()
     exited(gated(account="skip"))
     assert pair.held == ["1", "2"] and pair.provider.members == ["t1", "t2"] and not pair.pair().asked
@@ -148,6 +166,7 @@ def test_with_tidal_skipped_it_leaves_rekordbox_and_stays_off(pair):
 def test_with_tidal_skipped_one_put_back_there_since_is_kept(pair):
     _skipping(pair, "6")
     _off_tidal(pair, "6")
+    _in(pair, 7)
     pair.right()
     exited(gated(account="skip"))
     pair.provider.members.append("t6")
@@ -320,17 +339,64 @@ def test_while_an_order_stands_stopped_it_is_read_as_before(pair):
 def test_several_that_one_sync_added_are_each_read_alone(pair):
     _skipping(pair, "5", "6", "7")
     _off_tidal(pair, "5", "7")
+    # 6 IS NO PROOF: one write's adds may be several requests, said at one moment (R-3093).
+    _waits(pair)
+    _in(pair, 7)
     _ends(pair, "1", "2", "6")
 
 
-def test_one_moved_first_beside_a_removal_comes_back_once_the_first_place_is_told(pair):
-    """What the rule cannot see: a person's move there, a removal and an old list take the row out, for six hours."""
+@pytest.mark.parametrize("sides", ({}, {"rekordbox": "skip"}, {"account": "skip"}), ids=("both", "tidal-alone", "rekordbox-alone"))
+def test_one_moved_first_beside_a_removal_is_kept_over_the_list_from_before_its_add(pair, sides):
+    """R-3093's card: 1, 2 and 6, 2 differ in the first place alone, so 6 left rekordbox and came back six hours on."""
     _skipping(pair, "6")
+    pair.provider.members[:] = ["t6", "t2"]
+    _waits(pair, served=("t1", "t2"), **sides)
+    pair.right()
+    exited(sync())
+    assert sorted(pair.held) == ["2", "6"] and sorted(pair.provider.members) == ["t2", "t6"]
+    assert not pair.pair().asked
+
+
+def test_the_same_without_the_move_is_left_out_as_an_old_list(pair):
+    """The read past the first track shows 6, so the list is said to be old, as before R-3093."""
+    _skipping(pair, "6")
+    _off_tidal(pair, "1")
+    pair.serves("t1", "t2")
+    said = exited(gated())
+    (one,) = [one["message"] for one in said["warnings"] if one["code"] == pair_cli.LEFT_OUT]
+    assert "what it served is from before a recent change" in one
+    assert pair.held == ["1", "2", "6"] and pair.provider.members == ["t2", "t6"]
+
+
+@pytest.mark.parametrize(
+    ("asked_ago", "dates", "told"),
+    (
+        (1, {}, True),
+        (5.9, {}, True),
+        (6.1, {}, False),
+        (1, {"t1": 9, "t2": 1.1}, True),
+        (1, {"t2": 1}, True),
+        (1, {"t2": 0.9}, False),
+        (1, {"t9": 0.9}, True),
+    ),
+    ids=("undated", "under-six-hours", "past-six-hours", "dated-before", "that-very-moment", "since", "not-listed"),
+)
+def test_a_list_is_from_after_the_add_where_it_shows_a_track_dated_since(asked_ago, dates, told):
+    now = datetime.now(UTC)
+    one = pair_stopped.Asked("t6", "6", now - timedelta(hours=asked_ago), landed=True, member="m")
+    said = {track: (now - timedelta(hours=ago)).isoformat() for track, ago in dates.items()}
+    assert pair_held.from_before_its_add(one, ("t1", "t2"), said) is told
+
+
+def test_one_put_back_first_beside_a_removal_comes_back_once_the_first_place_is_told(pair):
+    """What the rule cannot see: past those hours, the list from between a person's own edits takes the row out for six."""
+    _skipping(pair, "6")
+    _in(pair, 7)
     pair.provider.members[:] = ["t6", "t2"]
     pair.serves("t1", "t2")
     gated()
     assert pair.held == ["1", "2"] and pair.provider.members == ["t6", "t2"]
-    _in(pair, 7)
+    _in(pair, 14)
     pair.right()
     exited(sync())
     assert sorted(pair.held) == ["2", "6"] and sorted(pair.provider.members) == ["t2", "t6"]
@@ -340,6 +406,7 @@ def test_one_moved_first_beside_a_removal_comes_back_once_the_first_place_is_tol
 def test_one_taken_out_wrongly_beside_an_unfinished_write_comes_back(pair, beside):
     """Tidal holds 6 and nobody took it off, so no later sync may read its row, which this one took out, as a removal."""
     _skipping(pair, "6")
+    _in(pair, 7)
     if beside == "a-failed-add":
         pair.add("7")
     pair.provider.members[:] = ["t6", "t2"]
@@ -360,8 +427,7 @@ def test_one_taken_out_wrongly_beside_an_unfinished_write_comes_back(pair, besid
 def test_one_put_back_on_tidal_as_the_gate_waits_is_never_taken_out_over_an_old_list(pair, before, account):
     """The check is served the plan's own list, from before a person put 6 back."""
     _skipping(pair, "6")
-    if before == "seven-hours":
-        _in(pair, 7)
+    _in(pair, 7)
     _off_tidal(pair, "6")
     if before == "a-second-skip":
         _skipping(pair, "7")
