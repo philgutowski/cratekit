@@ -1687,7 +1687,10 @@ def test_a_stop_with_no_skipped_sync_before_it_is_read_as_it_was(four, steps, la
         (("unread 2", "rekordbox 3421", "move 1 skip", "rekordbox 1324", "skips account"), "4321"),
         # Two not read, neither of them moved.
         (("unread 34", "rekordbox 2143", "move 2", "syncs", "rekordbox 1432", "skips rekordbox"), "1324"),
-        # A person moved another one on Tidal since, past nothing that says this one moved.
+        # A person moved another one on Tidal since, and never this one.
+        (("unread 2", "rekordbox 3421", "move 2", "account 3142", "syncs", "rekordbox 2134", "skips account"), "1432"),
+        (("unread 1", "rekordbox 4312", "move 2", "account 3412", "syncs", "rekordbox 2314", "skips account"), "2134"),
+        (("unread 4", "rekordbox 4321", "move 3", "account 3412", "syncs", "rekordbox 2314", "skips account"), "4213"),
         (("unread 3", "rekordbox 1423", "move 2", "account 2143", "syncs", "rekordbox 2134", "skips rekordbox"), "1342"),
     ],
 )
@@ -1705,8 +1708,7 @@ def test_what_a_stop_alone_moved_itself_is_no_move_of_a_track_not_read(four, ste
         (("unread 3", "account 1324", "rekordbox 4312", "move 1 skip", "skips rekordbox", "rekordbox 3214"), "4132"),
         # Moved after it, to where only the order its last move may not have left would have it.
         (("unread 4", "rekordbox 3412", "move 2", "account 4312", "syncs", "rekordbox 3412", "skips account", "rekordbox 2143"), "4312"),
-        # Moved after it, which one of the orders it can have left explains another way and the other does not.
-        (("unread 1", "rekordbox 3142", "move 3", "account 2341", "skips account", "rekordbox 1342", "skips account", "rekordbox 2143"), "1342"),
+        # Moved after it among others, with no order it can have left alone to say so.
         (("unread 24", "rekordbox 3214", "move 2", "account 1324", "skips account", "rekordbox 1342", "skips account", "rekordbox 1432"), "1324"),
     ],
 )

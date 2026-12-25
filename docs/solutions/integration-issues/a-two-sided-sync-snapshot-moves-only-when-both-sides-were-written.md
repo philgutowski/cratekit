@@ -206,7 +206,11 @@ The same holds after a stop alone (R-3074), but not by the same question. There 
 track still led, read against the order from before the stop, and asking whether ANY order those moves can have
 left explains it undid 19 of 48 such moves: with the last move sent and not known landed there are two such
 orders, and a person's move away from the true one can stand as the other has it. So the track is cleared only
-where the whole list stands in one of them, or where the track stands as EVERY one of them has it.
+where the whole list stands in one of them, or where by the fewest moves it was moved from NONE of them: a
+track a person moved alone always was from the order the account did stand in, so its move is never lost.
+Asking instead that it stand as every one of them has it kept a track as moved where a person moved another
+one since. The whole list is no proof either: a person who makes by hand the very move that never landed
+leaves the same list, and is read as that move.
 
 ## A track the merge cannot read still has a place (R-3043, 2026-12-24)
 

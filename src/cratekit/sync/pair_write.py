@@ -207,14 +207,20 @@ def _unseen(
         # is judged where they found it, and one that is not was moved only if it was from there too.
         # One known moved is there only where the whole list is, or it may have been put back.
         # A stop since kept the order after some of them, and with it whatever a person had moved.
-        beside = [pair_merge.stands_as(track, listed, way) for way in ways]
         if held.side_skipped:
-            left = as_left or (track not in moved_before and any(beside))
+            left = as_left or (
+                track not in moved_before and any(pair_merge.stands_as(track, listed, way) for way in ways)
+            )
         else:
             # R-3074. AFTER A STOP ALONE only one its moves are sure to account for: the whole list
-            # stands as they can have left it, or the track does whichever of them landed. One that
-            # stop knew to be moved, and any other, is judged as if it had sent none.
-            left = track not in moved_before and (as_left or (bool(ways) and all(beside)))
+            # stands as they can have left it, or the track was moved from no order they can have.
+            # Moved alone it always was from the one the account did stand in, so that still leads.
+            # One that stop knew to be moved, and any other, is judged as if it had sent none.
+            left = track not in moved_before and (
+                as_left
+                or bool(ways)
+                and not any(pair_merge.moved_among(way, listed, (track,), listed) for way in ways)
+            )
         before = earlier.get(track)
         order = last_known(was) if before is None else before.account
         there = listed if not left else order if before is None else one.stop_began

@@ -3667,4 +3667,6 @@ R-3050 names the same function for another cause, three skipped syncs in a row w
 
 **Measured cost.** Driven on fakes through `sync pair` by the review: the stopped order is finished and an order made in rekordbox since is undone, where before R-3049 it led. It needs the move not to have landed and the person to have made the same change by hand. No track is lost.
 
+**Amended 2026-12-25, #1892.** Since R-3074 the same listing is read as the stop's own doing after a stop with no skipped sync before it too, for a track that stop had not known to be moved: a person who makes by hand the very move that was sent and never landed no longer leads there, where before it did. The track that nobody moved, whose move did land, leaves the same listing and was R-3074's own case. Driven by the review of #1892.
+
 **Closes when:** never by what Tidal lists, since the two histories leave the same listing. Not an issue: rare, and the order is one move to put right.
