@@ -1,0 +1,4 @@
+# Mutation table r3052: notes
+
+- **A first run was stopped at the two hour limit of a background job**, at row 11 of 25, two of its rows having killed nothing and been measured again on the whole suite. Every row was then tried on its own subset in a clone. One not read where the pair's Tidal order is no longer written, one where the stopped order is not finished and one off a short listing had no test, and have one now. Two rows were taken out: the guard on which side led (the record says why), and one over R-1446's rule for the account's order, which this unit only moved.
+- **A second batch was void.** Its null control killed `tests/test_behaviour_compare.py::test_two_captures_of_one_commit_are_equal`, the intermittent `docs/mutation/u1150-notes.md` records. The test passed alone 3 of 3 and in both of this unit's battery runs, and the whole table was measured again.
