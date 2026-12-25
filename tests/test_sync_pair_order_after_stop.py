@@ -1259,12 +1259,67 @@ def test_an_order_before_leads_where_the_adds_own_sync_took_a_persons_or_sent_on
     _settled_as(four, *last)
 
 
+@pytest.mark.parametrize("between", ("skipped", "whole", "added"))
+def test_a_list_in_the_order_the_stopped_moves_ended_in_tells_too(four, between):
+    """No sync holds the pair over such a list, so none kept it."""
+    _finished(four)
+    _on_tidal(four, "1423")
+    _twice_skipping_tidal(four)
+    assert _tidal(four) == "1423" == "".join(one[1:] for one in four.pair().order_left.account)
+    _on_tidal(four, "4321")
+    four.puts(*"43215", add=("5",))
+    _adds_five(four)
+    assert _tidal(four) == "43215" and _may_stand(four) == ["14235"]
+    if between == "added":
+        four.puts(*"432156", add=("6",))
+    four.right()
+    exited(sync()) if between == "whole" else _skipping("rekordbox")
+    last = "142356" if between == "added" else "14235"
+    _on_tidal(four, last)
+    _twice(four)
+    _settled_as(four, *last)
+
+
+def _twice_skipping(pair: Twice) -> None:
+    for _ in range(2):
+        pair.right()
+        _skipping("rekordbox")
+
+
+def _adds_five(pair: Twice) -> None:
+    for _ in range(3):
+        if "t5" not in pair.provider.members:
+            pair.right()
+            _skipping("rekordbox")
+    assert "t5" in pair.provider.members
+
+
 def test_a_sync_that_skipped_tidal_with_a_track_to_add_leaves_its_order_in_no_doubt(four):
     """Nothing was added, so nothing says that 5 landed anywhere."""
+    _half_done(four)
+    four.puts(*"14235", add=("5",))
+    _twice_skipping_tidal(four)
+    left = four.pair().order_left
+    assert _tidal(four) == "4213" == "".join(one[1:] for one in left.account)
+    assert _may_stand(four) == [] and left.added == ()
+
+
+def _twice_skipping_tidal(pair: Twice) -> None:
+    for _ in range(2):
+        pair.right()
+        _skipping("account")
+
+
+def test_a_sync_that_only_took_a_track_off_over_an_old_list_leaves_its_order_in_no_doubt(four):
+    """Tidal's own order without it is one it is known to have stood in."""
     _finished(four)
-    four.puts(*"21345", add=("5",))
-    _skipping("account")
-    assert _may_stand(four) == [] and four.pair().order_left.added == ()
+    four.puts(*"2134")
+    four.takes_off("rekordbox", "3")
+    _on_tidal(four, "2134")
+    _twice_skipping(four)
+    assert _tidal(four) == "214" and _may_stand(four) == [] and four.pair().order_left.added == ()
+    four.provider.members[:] = ["t4", "t2", "t1"]
+    _stays(four, "214")
 
 
 def test_an_order_tidal_may_stand_in_that_is_no_list_of_tracks_is_refused(four):
