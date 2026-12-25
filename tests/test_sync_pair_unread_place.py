@@ -1492,3 +1492,56 @@ def test_an_order_made_in_rekordbox_since_it_was_added_leads(four):
     _reads(four)
     exited(sync())
     _settled_as(four, *"64321")
+
+
+BEHIND = "the account's order puts a row put just before it in rekordbox, which an earlier sync added after it there, before it"
+
+
+def test_the_gate_says_tidals_order_puts_it_behind_the_row(four):
+    """Rekordbox has it right already, so this is all the sync writes."""
+    _added_behind(four)
+    assert BEHIND in _gate(four)
+    assert BEHIND in _said(exited(sync()))
+    assert BEHIND not in _said(exited(sync()))
+
+
+@pytest.mark.parametrize("rows", ("432561", "432651"))
+def test_a_row_the_same_sync_adds_goes_before_it_too(four, rows):
+    """Added last, 6 would stand behind it on Tidal alone, and take it along when it is moved there."""
+    _added_behind(four, "43251")
+    four.puts(*rows, add=("6",))
+    exited(sync())
+    _stands(four, rows, rows)
+    _on_tidal(four, "643251")
+    _ends(four, "643251", "643251", "643251")
+
+
+@pytest.mark.parametrize("rekordbox", ("skip", "apply"))
+@pytest.mark.parametrize("tidal, ends", (("43215", "43251"), ("54321", "54321"), ("14325", "14325"), ("45321", "45321")))
+def test_a_stop_before_its_first_move_forgets_no_place(four, rekordbox, tidal, ends):
+    """Finished as stopped it sent nothing, the tracks that read standing right, and the pair was said synced."""
+    _added_behind(four, "43251")
+    _stops_before_a_move(four, rekordbox=rekordbox)
+    four.right()
+    _on_tidal(four, tidal)
+    _ends(four, ends, ends, ends)
+
+
+@pytest.mark.parametrize("tidal, ends", (("34215", "34251"), ("53421", "53421")))
+def test_nor_one_that_wrote_rekordbox_first(four, tidal, ends):
+    _added_behind(four, "43251")
+    _on_tidal(four, "34215")
+    _stops_before_a_move(four, rekordbox="apply")
+    assert "".join(four.held) == "34251"
+    four.right()
+    _on_tidal(four, tidal)
+    _ends(four, ends, ends, ends)
+
+
+@pytest.mark.parametrize("landed", (1, 2, 3))
+def test_a_stop_among_its_moves_is_finished(four, landed):
+    _added_behind(four, "43251")
+    four.stopped_by(lands=True, move=landed)
+    four.right()
+    exited(sync())
+    _ends(four, "43251", "43251", "43251")

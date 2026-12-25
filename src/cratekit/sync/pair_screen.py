@@ -998,6 +998,16 @@ def _rows_go(one: PairPlan) -> str:
     return "the stopped order has it, or it was moved to on the account since"
 
 
+def _goes_behind(one: PairPlan) -> str:
+    """What the account's order does to a track not read whose place it changes, or nothing (R-3081)."""
+    if not (one.unread_behind and one.account_order):
+        return ""
+    return (
+        "the account's order puts a row put just before it in rekordbox, which an earlier sync "
+        "added after it there, before it"
+    )
+
+
 def facts(planned: Plan, unsettled: frozenset[str] = frozenset()) -> dict[str, Any]:
     """The facts beside the items on the gate screen, one line per pair."""
     from cratekit.modules.outbound.pairs import REKORDBOX_SIDE
@@ -1107,6 +1117,7 @@ def facts(planned: Plan, unsettled: frozenset[str] = frozenset()) -> dict[str, A
                     if one.unread_placed and one.rekordbox_writes
                     else ""
                 )
+                + (f", except that {behind}" if (behind := _goes_behind(one)) else "")
                 + (
                     # R-1432. A finish puts one back where the stopped order
                     # was taking it, not where an interrupted move left it.
@@ -1420,6 +1431,10 @@ def _warnings(planned: Plan) -> list[dict[str, str]]:
                         ", except that where the account's order leads rekordbox holds one "
                         f"it already has where {there}"
                         for there in rows_go
+                    )
+                    + "".join(
+                        f", except that {behind}"
+                        for behind in sorted({_goes_behind(one) for one, _named in unread} - {""})
                     )
                     + (
                         ", except that a pair finishing a stopped order puts each where "

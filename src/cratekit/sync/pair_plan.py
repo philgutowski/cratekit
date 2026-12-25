@@ -237,6 +237,9 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     first_sync = held is None or held.first
     if stopped_write is None and first_sync:
         stopped_write = reader.first_stop(target.account_id)
+    if stopped_write is not None and not first_sync and _put_before_unsent(stopped_write, held, unread):
+        # R-3081. The kept order still says that row is owed its place, so this plan asks for it as that one did.
+        stopped_write = None
     if stopped_write is not None and stopped_write.pending:
         # U231. An order sent with no read back is pending, so this raises to
         # hold the pair while no reading can be trusted (a first sync too, R-1376).
@@ -860,8 +863,6 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         # R-3081. WRITTEN THERE TOO, or the sides are recorded apart on the unread track, which
         # nobody moved, and the next move of the row there takes that track along.
         put_before = bool(kept_before) and merged.leader == pair_merge.ACCOUNT
-        if put_before:
-            after = pair_merge.appended(places, account_removes, account_adds)
         if merged.leader == pair_merge.ACCOUNT:
             placing = {
                 key: one
@@ -876,9 +877,17 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         # U231. Only a pair that keeps the account's order has it written.
         order_unkept = wanted_keys != firsts and not order_kept
         if (wanted_keys != firsts or put_before) and not order_unkept:
+            if put_before:
+                # Each unread one placed too, so a row this write adds stays on its side of it.
+                wanted_keys = pair_merge.as_held(merged.order, {*firsts, *followed})
             # A row's releases move together.
             account_order = _with_unread_placed(
-                [one for key in wanted_keys for one in after if alias(one) == key],
+                [
+                    one
+                    for key in wanted_keys
+                    for one in after
+                    if alias(one) == key and followed.get(key, one) == one
+                ],
                 after,
                 taking,
             )
@@ -1549,6 +1558,33 @@ def _added_last(
     owed = {as_key(row) for row in kept.owed}
     was, now = ([key for key in last(ids) if key in owed] for ids in (kept.account, listed))
     return frozenset(set(was) & set(now)) - pair_merge.crossed(was, now)
+
+
+def _put_before_unsent(write: pair_stopped.StoppedWrite, held: Any, unread: Collection[str]) -> bool:
+    """Whether every stop since the snapshot only began to put a row before an unread track on the account (R-3081).
+
+    Its order moves no track that reads, so finishing it as stopped would send nothing and
+    record the sides apart there. ONLY WHERE NO MOVE WAS SENT AND IT CHANGED NOTHING ELSE that
+    a snapshot does not hold: no track on the account since the order kept as it began, and in a
+    rekordbox it wrote, none but a row that order says is owed.
+    """
+    kept = held.order_left
+    if kept is None or kept.owed is None or kept.leader != pair_merge.ACCOUNT:
+        return False
+    rows = {member.content_id for member in held.rekordbox or ()}
+
+    def alone(one: pair_stopped.StoppedWrite) -> bool:
+        standing = {content_id for content_id, _row in one.rekordbox}
+        start, target = ([track for track in ids if track not in unread] for ids in (one.start, one.target))
+        return (
+            one.sent_nothing
+            and one.leader == pair_merge.ACCOUNT
+            and start == target
+            and set(one.start) == set(one.target) == set(kept.account)
+            and (not one.written or rows <= standing <= rows.union(kept.owed))
+        )
+
+    return all(map(alone, write.stops or (write,)))
 
 
 def _passed(
