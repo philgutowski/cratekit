@@ -3938,7 +3938,7 @@ the add within six hours of it or from between a person's own edits at any time,
 
 ## R-3094. The check before the write says a pair was synced lately, and to continue, where a person added on Tidal more than six hours after that sync
 
-**Closed 2026-12-25, #1908.** Past six hours the sentence says how many hours ago the pair was synced, and a list that gained a track since the plan names a new run (`docs/restart/r3094.md`).
+**Closed 2026-12-25, #1908.** Past six hours the sentence says how many hours ago the last sync on record was, and a list that shows a track Tidal dates after the plan names a new run (`docs/restart/r3094.md`).
 
 **Found:** at the second review round of R-3067, #1881, 2026-12-25.
 
