@@ -1376,6 +1376,23 @@ def test_a_list_lacking_one_of_the_orders_tracks_is_no_old_one(four):
     _settled_as(four, *"431")
 
 
+def test_an_order_tidal_only_ever_held_in_parts_is_no_old_one(four):
+    """It stood as 4, 3, 2, 1 without 5 and as 5, 4, 3, 1 without 2, never as all five."""
+    _synced_as(four, "4321")
+    four.takes_off("rekordbox", "2")
+    four.puts(*"5431", add=("5",))
+    _twice(four)
+    assert _tidal(four) == "5431"
+    four.puts(*"12345", add=("2",))
+    _twice(four)
+    assert _tidal(four) == "12345" == "".join(four.held)
+    four.puts(*"54321")
+    four.stopped_by(lands=True, move=4)
+    assert _tidal(four) == "54321"
+    assert pair_cli.LEFT_OUT not in _codes(exited(sync()))
+    _settled_as(four, *"54321")
+
+
 @pytest.mark.parametrize("refused_before", (False, True))
 def test_a_track_tidal_refused_beside_the_order_is_no_part_of_it(four, refused_before):
     """The moves end in 4, 3, 2, 1, 5 never having been there."""
