@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from cratekit.core.exit_codes import ExitCode
+from cratekit.modules.outbound import pairs
 from cratekit.sync import pair_read
 from tests._sync_builders import exited
 from tests.cli_drive import drive
@@ -81,6 +82,14 @@ def test_a_first_sync_that_skips_a_side_places_it_at_the_next(world):
     hand.stands("1234", "4213")
     hand.syncs()
     hand.stands("4213", "4213")
+
+
+def test_a_first_sync_that_skips_a_side_says_nothing_of_what_is_owed(world):
+    """No snapshot says how the sides stood, so none of it is known (R-3053)."""
+    hand = Hand(world, "1234", "4213")
+    hand.unread("4")
+    hand.syncs(rekordbox="skip")
+    assert pairs.PairStore(world.cfg).get(hand.tidal).order_left.owed is None
 
 
 def _same_isrc(world, code: str, *rows: str) -> None:

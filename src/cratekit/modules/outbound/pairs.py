@@ -14,8 +14,9 @@ Beside the pairs (U198): the root folders a sync made or adopted, with what an
 adopted one held (U216); the rows the account had no track for; and the
 playlists a made pair left behind, so nothing makes their partner again. A pair
 also holds the account's added dates (U202), a twin's hold (U221) and the
-readings an order waits on (U231, U234), and the order a sync with a side skipped
-left on each (R-3038), with the orders it stood in before (R-3041). Still version 2: a copy that drops a
+readings an order waits on (U231, U234), and the order a sync with a side skipped,
+or one that stopped, left on each (R-3038, R-3044), with the orders it stood in
+before (R-3041). Still version 2: a copy that drops a
 field it does not know costs a pair read by time, never a playlist made twice.
 
 Layer: modules.
@@ -24,7 +25,7 @@ Layer: modules.
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from types import MappingProxyType
@@ -142,9 +143,19 @@ class OrderLeft:
     ``finishing`` is the run whose stopped order that write was finishing, or empty where
     it took another since, which ends that stop's. ``unseen`` (R-3042) is the account
     tracks whose place in ``account`` says nothing of whether a person moved them.
+    ``owed`` (R-3053) is the rows whose place in ``rekordbox`` the account is still owed,
+    or None where that is not known, as in a record from before it was kept.
 
     ``finished`` (R-3041) is whether that write, or one before it, finished that run's order
     and read the account back in it. False in a store from before it was kept.
+    ``finished_at`` (R-3061) is when a write last moved the account there and read it back, or
+    when a sync since took a person's order: a list served late may be from before that.
+    Empty where a list alone shows ``account``, which may be an old one, and in a store from
+    before it was kept.
+
+    ``stops_alone`` (R-3044) is whether only syncs that stopped kept an order since the
+    snapshot, this one among them. False once one that finished skipped a side, and in a
+    store from before it was kept, when no other kept one.
     """
 
     account: tuple[str, ...]
@@ -153,7 +164,10 @@ class OrderLeft:
     at: str
     finishing: str = ""
     unseen: tuple[Unseen, ...] = ()
+    owed: tuple[str, ...] | None = None
     finished: bool = False
+    finished_at: str = ""
+    stops_alone: bool = False
 
     def to_json(self) -> dict[str, Any]:
         return {
@@ -161,7 +175,10 @@ class OrderLeft:
             "leader": self.leader, "at": self.at,
             **({"finishing": self.finishing} if self.finishing else {}),
             **({"unseen": [one.to_json() for one in self.unseen]} if self.unseen else {}),
+            **({"owed": list(self.owed)} if self.owed is not None else {}),
             **({"finished": True} if self.finished else {}),
+            **({"finished_at": self.finished_at} if self.finished_at else {}),
+            **({"stops_alone": True} if self.stops_alone else {}),
         }
 
 
@@ -192,8 +209,12 @@ class Pair:
     #: U202. When the account says each track of the last whole sync's account
     #: side was added, by remote identifier. A later date on a track the base
     #: held is that track taken out and put back since (R-990). One a
-    #: later sync asked for itself holds the latest its own add can be dated (R-3046).
+    #: later sync asked for itself holds the latest its own add can be dated (R-3046), and is
+    #: named in ``added_own``.
     account_added: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
+    #: R-3059. The tracks whose date there is not the account's but what a sync held its own
+    #: add to since (:meth:`PairStore.redate`). Cleared once those dates are replaced.
+    added_own: tuple[str, ...] = ()
     #: U221. The account tracks a twin was made without, never queued, remote
     #: identifier to the words a person reads. Empty for a twin holding
     #: nothing; None when no hold was recorded, which ``sync pair`` reads by time.
@@ -221,8 +242,8 @@ class Pair:
     #: Cleared once the snapshot moves.
     left: tuple[str, ...] | None = None
     left_at: str = ""
-    #: R-3038. The order a sync with a side skipped left on each, which a later change
-    #: of order is one from. Cleared once the snapshot moves.
+    #: R-3038. The order a sync with a side skipped, or one that stopped (R-3044), left on
+    #: each, which a later change of order is one from. Cleared once the snapshot moves.
     order_left: OrderLeft | None = None
     #: R-3041. Each way the account's order is known to have gone since the snapshot, from
     #: one order to another, the latest last, :data:`WAYS_KEPT` at most: the provider may
@@ -238,6 +259,11 @@ class Pair:
     #: write kept it (``sync/pair_stopped.asked_row``). R-3057. And those a write since this
     #: snapshot put there itself. Replaced by each snapshot.
     asked: Mapping[str, Mapping[str, str]] = field(default_factory=lambda: MappingProxyType({}))
+
+    @property
+    def side_skipped(self) -> bool:
+        """Whether a sync that finished with a side skipped kept an order since the snapshot, a stop since or not (R-3044)."""
+        return self.order_left is not None and not self.order_left.stops_alone
 
     @property
     def readings(self) -> tuple[tuple[str, ...], ...]:
@@ -268,6 +294,8 @@ class Pair:
             record["account"] = list(self.account)
         if self.account_added:
             record["account_added"] = dict(sorted(self.account_added.items()))
+        if self.added_own:
+            record["added_own"] = list(self.added_own)
         if self.rekordbox is not None:
             record["rekordbox"] = [member.to_json() for member in self.rekordbox]
         if self.on_hold is not None:
@@ -485,6 +513,9 @@ class PairStore:
         added = value.get("account_added") or {}
         if not _id_map(added):
             raise refused("has added dates that are not dates")
+        added_own = value.get("added_own") or []
+        if not _ids(added_own):
+            raise refused("says which added dates are a sync's own as something that is not tracks")
         on_hold = value.get("on_hold")
         if on_hold is not None and not (_id_map(on_hold, words=True)):
             raise refused("holds tracks that are not ids")
@@ -515,7 +546,10 @@ class PairStore:
             and ordered.get("leader") in (ACCOUNT_SIDE, REKORDBOX_SIDE)
             and _moment(ordered.get("at"))
             and isinstance(ordered.get("finishing", ""), str)
+            and _ids(ordered.get("owed", []))
             and isinstance(ordered.get("finished", False), bool)
+            and isinstance(ordered.get("finished_at", ""), str)
+            and isinstance(ordered.get("stops_alone", False), bool)
             and isinstance(ordered.get("unseen", []), list)
             and all(
                 isinstance(one, Mapping)
@@ -549,6 +583,7 @@ class PairStore:
             made=value.get("made", False),
             folder=folder,
             account_added=MappingProxyType(dict(added)),
+            added_own=tuple(added_own),
             on_hold=None if on_hold is None else MappingProxyType(dict(on_hold)),
             seen=None if seen is None else tuple(seen["order"]),
             seen_at="" if seen is None else seen["at"],
@@ -564,7 +599,10 @@ class PairStore:
                     Unseen(tuple(one["account"]), tuple(one["tracks"]), tuple(one["moved"]))
                     for one in ordered.get("unseen", [])
                 ),
+                tuple(ordered["owed"]) if "owed" in ordered else None,
                 ordered.get("finished", False),
+                ordered.get("finished_at", ""),
+                ordered.get("stops_alone", False),
             ),
             order_ways=tuple((tuple(start), tuple(end)) for start, end in ways),
             read_past=tuple(tuple(one) for one in past),
@@ -709,6 +747,7 @@ class PairStore:
                     if account is not None and account_added is not None
                     else held.account_added
                 ),
+                added_own=() if account is not None and account_added is not None else held.added_own,
                 rekordbox=tuple(rekordbox) if rekordbox is not None else held.rekordbox,
                 links=MappingProxyType(merged),
                 name=held.name if name is None else str(name),
@@ -781,25 +820,31 @@ class PairStore:
         there again is known only by a later date than the one held.
         """
         return self._replace(
-            account_id, account_added=MappingProxyType({str(k): str(v) for k, v in dates.items() if k and v})
+            account_id, account_added=MappingProxyType({str(k): str(v) for k, v in dates.items() if k and v}),
+            added_own=(),
         )
 
-    def redate(self, account_id: str, tracks: Sequence[str], *, until: str) -> Pair | None:
-        """Hold ``until`` in place of the date held of each of ``tracks``, the rest of the pair as it was (R-3046).
+    def redate(self, account_id: str, dates: Mapping[str, str], *, given: Collection[str] = ()) -> Pair | None:
+        """Hold each of ``dates`` in place of the date held of that track, the rest of the pair as it was (R-3046).
 
-        For a track this product is about to ask the account for: its add is dated later
-        than the date held, which would read as a person putting it back. ``until`` is the
-        latest that add can be dated, so a later date still reads as a person's. One with
-        no date held is given none. WHAT EACH SIDE HELD STAYS, since a base moved for one
-        side alone reads the other's removals as never made.
+        For a track this product asks the account for: its add is dated later than the date
+        held, which would read as a person putting it back. Each is the latest that add can
+        be dated, so a later date still reads as a person's, or, for one it is known not to
+        have put there, the date held before it asked (R-3059). One with no date held is given
+        none. Each is kept as this product's own, but those of ``given``, whose date is one the
+        account gave. WHAT EACH SIDE HELD STAYS, since a base moved for one side alone reads the
+        other's removals as never made.
         """
         with self._locked():
             pairs = self._load()
             held = pairs.get(str(account_id))
-            if held is None or held.account_added.keys().isdisjoint(tracks):
+            if held is None or held.account_added.keys().isdisjoint(dates):
                 return held
-            dates = {one: until if one in tracks else said for one, said in held.account_added.items()}
-            pairs[held.account_id] = replace(held, account_added=MappingProxyType(dates))
+            moved = {one: str(dates.get(one, said)) for one, said in held.account_added.items()}
+            own = {*held.added_own, *dates}.intersection(moved).difference(given)
+            pairs[held.account_id] = replace(
+                held, account_added=MappingProxyType(moved), added_own=tuple(sorted(own))
+            )
             self._write(pairs)
             return pairs[held.account_id]
 
