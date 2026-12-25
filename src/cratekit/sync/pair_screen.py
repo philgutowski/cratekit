@@ -1102,8 +1102,8 @@ def facts(planned: Plan, unsettled: frozenset[str] = frozenset()) -> dict[str, A
                 + (
                     # R-3080. Beside those, one whose own place in rekordbox the new order has not.
                     f", and {len(one.unread_unplaced)} of them could not be placed in the account's "
-                    f"order where rekordbox has them, so each goes behind the track before it in "
-                    f"rekordbox: {_unplaced(one)}"
+                    f"order where rekordbox has them, so each goes behind the nearest track before "
+                    f"it in rekordbox that stays: {_unplaced(one)}"
                     if one.unread_unplaced
                     else ""
                 )
@@ -1422,8 +1422,8 @@ def _warnings(planned: Plan) -> list[dict[str, str]]:
                     + "".join(
                         # R-3080.
                         f", and in {one.name!r} {len(one.unread_unplaced)} could not be placed in that "
-                        f"order where rekordbox has them, so each goes behind the track before it in "
-                        f"rekordbox: {_unplaced(one)}"
+                        f"order where rekordbox has them, so each goes behind the nearest track before "
+                        f"it in rekordbox that stays: {_unplaced(one)}"
                         for one in planned.pairs
                         if one.unread_unplaced
                     )

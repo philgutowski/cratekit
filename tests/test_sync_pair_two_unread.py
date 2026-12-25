@@ -11,10 +11,12 @@ from tests.test_rebuild import _release_process_locks as _release_process_locks 
 from tests.test_rebuild import cfg as cfg  # noqa: PLC0414
 from tests.test_rebuild import gates_pass as gates_pass  # noqa: PLC0414
 from tests.test_rebuild import library as library  # noqa: PLC0414
+from tests.test_sync_pair import sync as gated
 from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
 from tests.test_sync_pair_discover import sync
 from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
 from tests.test_sync_pair_failed_add_request import _settled_as
+from tests.test_sync_pair_order import _reordered
 from tests.test_sync_pair_order_since import _on_tidal, _skipping
 from tests.test_sync_pair_order_since import four as four  # noqa: PLC0414
 from tests.test_sync_pair_two_stops import pair as pair  # noqa: PLC0414
@@ -58,6 +60,7 @@ def test_one_with_no_such_place_stays_behind_the_track_before_it_and_is_named(fo
     _on_tidal(four, "2143")
     gate = _gate(four)
     assert UNPLACED in gate and "Title t3" in gate and "Title t4" not in gate
+    assert "behind the nearest track before it in rekordbox that stays" in gate
     said = _said(exited(sync()))
     assert UNPLACED in said and "Title t3" in said
     _stands(four, "2134", "2143")
@@ -78,6 +81,26 @@ def test_two_that_both_keep_their_place_are_placed_as_they_were(four, rekordbox,
     assert UNPLACED not in _gate(four)
     exited(sync())
     _stands(four, ends, "4123")
+
+
+def test_each_is_named_under_its_own_playlist(world):
+    """The first pair places its row, and the second has no place for its own."""
+    under = world.folder("GIG READY")
+    made = []
+    for name in ("First", "Second"):
+        tidal = world.account.create_playlist(f"Theirs {name}")
+        world.account.playlists[tidal] = ["t1", "t2", "t3", "t4"]
+        made.append((tidal, world.playlist(name, *"1234", under=under)))
+        exited(gated(["sync", "pair", tidal, "--rekordbox", made[-1][1]]))
+    world.unreadable = {"t3", "t4"}
+    for (_tidal, rekordbox), order in zip(made, ("1243", "1324"), strict=True):
+        _reordered(world, rekordbox, *order)
+    exited(sync())
+    for tidal, _rekordbox in made:
+        world.account.playlists[tidal] = ["t2", "t1", "t4", "t3"]
+    said = _said(exited(sync()))
+    assert said.count(UNPLACED) == 1
+    assert "in 'Theirs Second' 1 could not be placed" in said, said
 
 
 def test_one_left_where_tidal_lists_it_is_not_named(four):
@@ -153,6 +176,10 @@ def test_a_row_only_rekordbox_holds_stays_behind_the_track_before_it(four):
         ("1245", "123", "3", "12435", "12435", ""),
         ("1245", "312", "3", "41235", "31245", ""),
         ("", "3", "3", "3", "3", ""),
+        # Two kept behind an added one, the second listed before it, keep the order rekordbox has them in.
+        ("125", "1234", "34", "12453", "12534", ""),
+        # One of two releases stands where the first is listed, as each key of the account does.
+        ("15", "13", "3", "1353", "135", ""),
     ),
 )
 def test_where_each_key_kept_stands(leading, other, tracks, listed, order, homeless):

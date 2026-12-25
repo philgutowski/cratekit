@@ -162,3 +162,40 @@ old = '''
 new = '''
                         if False
 '''
+
+[[rows]]
+id = "R14_placed_last_first"
+description = "standing_as: two kept are placed from rekordbox's last to its first"
+file = "src/cratekit/sync/pair_merge.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_place.py"]
+old = '''
+    for key in rows:
+        if key not in wanted'''
+new = '''
+    for key in reversed(rows):
+        if key not in wanted'''
+
+[[rows]]
+id = "R15_last_release"
+description = "standing_as: a track of two releases is read where the last is listed"
+file = "src/cratekit/sync/pair_merge.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_place.py"]
+old = '''
+enumerate(distinct(listed))'''
+new = '''
+enumerate(listed)'''
+
+[[rows]]
+id = "R16_first_pair_alone"
+description = "_warnings: only the first pair's rows with no place are named"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_place.py"]
+old = '''
+                        for one in planned.pairs
+                        if one.unread_unplaced'''
+new = '''
+                        for one in planned.pairs[:1]
+                        if one.unread_unplaced'''
