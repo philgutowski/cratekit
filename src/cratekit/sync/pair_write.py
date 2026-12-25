@@ -208,9 +208,14 @@ def _unseen(
     last = last_known(was)
     # R-3060. WHETHER THOSE MOVES PUT THEM ALL THERE, never each alone: where a person moved
     # one, another can stand on their way and read as the one moved.
-    began = pair_stopped.began_before(
-        () if ways else one.stop_went, listed, unread.intersection(last, listed)
-    )
+    judged = unread.intersection(last, listed)
+    # R-3074. A PERSON MAY HAVE MOVED OTHERS SINCE: where none not read had to move from any order
+    # the last stop's moves can have left, that order is asked about, and one that had to has them
+    # all asked about as listed. The first alone would let go of a move of one of two not read.
+    since = listed
+    if one.stop_ways and not any(pair_merge.moved_among(way, listed, judged, listed) for way in one.stop_ways):
+        since = one.stop_ways[-1]
+    began = pair_stopped.began_before(() if ways else one.stop_went, since, judged)
     for track in last:
         if track not in absent and track not in unread:
             continue
