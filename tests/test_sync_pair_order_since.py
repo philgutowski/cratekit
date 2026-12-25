@@ -1170,6 +1170,13 @@ def test_a_moved_track_put_back_is_not_kept_as_moved_where_it_alone_stands_as_a_
     assert _said_moved(four) == []
 
 
+def test_a_stops_own_moves_judge_no_track_once_a_later_sync_kept_the_order(four):
+    """Two do not read and 4 was moved: 2, which nobody moved, stays known where it was last known to stand."""
+    _told(four, "unread 24", "account 1243", "rekordbox 1324", "skips rekordbox", "rekordbox 3124", "move 1")
+    _told(four, "skips rekordbox", "rekordbox 2314", "skips account")
+    assert _said_moved(four) == [("1234", "4", "4"), ("3412", "2", "")]
+
+
 def test_a_move_leads_though_the_stopped_run_was_continued_since(four):
     """The continue left the pair pending and kept its order later than the stop."""
     _served_short(four, "unread", "4")
