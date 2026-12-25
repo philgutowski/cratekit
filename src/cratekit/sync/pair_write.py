@@ -272,6 +272,11 @@ def order_left(
     A TRACK THE PLAN COULD NOT READ MAY HAVE BEEN MOVED, and kept only where it stands that
     move would never lead, so it is said beside the order (R-3042). Not one whose row this
     write put where the account lists it (R-3043), whose move was taken.
+
+    R-3061. WHEN THE ORDER WAS FINISHED STAYS WHAT IT WAS while each sync since only read the
+    account in it, or a pair synced daily with a side skipped would never be past it. NO TIME
+    IS SAID WHERE A LIST ALONE shows the account in this order, since any may be an old one, and
+    where it stood all along would then be taken as a person's once the hours pass.
     """
     from cratekit.modules.outbound import pairs
 
@@ -299,13 +304,22 @@ def order_left(
         # R-3041. READ BACK IN THE ORDER OWED by this write, or by its plan where it had
         # nothing to ask of the account: its moves are over.
         finished = account_after is not None or not one.account_writes
+    stamp = timestamp()
+    finished_at = held.order_left.finished_at if finished and _was_finished(held, one.finishing) else ""
+    # An add alone moves nothing, and is answered over whatever list the plan read.
+    moved = account_after is not None and one.account_order
+    if finished and moved:
+        finished_at = stamp
+    elif finished_at and pair_stopped.reordered(was, now):
+        finished_at = stamp if one.stop_finished else ""
     return pairs.OrderLeft(
         account=now,
         rekordbox=rekordbox,
         leader=one.merged.leader,
-        at=timestamp(),
+        at=stamp,
         finishing=one.finishing if one.over_sent_moves else "",
         finished=finished,
+        finished_at=finished_at,
         unseen=_unseen(one, held, was, taken, listed),
         owed=_owed(one, held, now, rekordbox),
         stops_alone=not skipped and (held.order_left is None or held.order_left.stops_alone),

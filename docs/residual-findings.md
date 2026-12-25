@@ -3455,6 +3455,8 @@ bar's (a): a track a person added is taken off their playlist.
 
 **Closes when:** a list says when it is from, or six hours past the finishing sync such an order is read as a person's, driven through `sync pair`. An issue: the order a person made is undone and the pair said synced. Until then an old order is never read as a person's, which #1853 asked for.
 
+**Closed 2026-12-24, #1875.** Past six hours from the moves that finished the order, sent and read back, two readings from after them make an order Tidal is known to have stood in a person's (`pairs.OrderLeft.finished_at`, `pair_plan._since_finished`, `docs/restart/r3061.md`). Within them it is nobody's, as before. `tests/test_sync_pair_order_after_stop.py` drives it. An order from before the moves the stop sent is still held, and one put back where the finishing sync sent no move, or while a track is not listed, is still undone, each filed as a residual of that unit.
+
 ---
 
 ## R-3062. An add a stopped sync pair never read back, taken off both sides since and put back on Tidal, is taken off Tidal again
