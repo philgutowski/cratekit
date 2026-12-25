@@ -999,6 +999,24 @@ def test_a_release_the_service_brought_back_elsewhere_is_no_move_on_tidal(four):
     assert [one for one in four.held if one != "1"] == ["3", "2", "4"]
 
 
+def test_known_wrong_an_order_made_in_rekordbox_over_two_skipped_syncs_is_undone(four):
+    """KNOWN WRONG, pinned so the card that mends it sees it change. It should end 3, 2, 1, 4, the order made last.
+
+    Filed as docs/residuals/r3054-a-track-kept-as-moved-by-a-skipped-sync-undoes-a-later-rekordbox-order.md,
+    whose number the ledger gives.
+    """
+    _reads(four, "1")
+    four.puts("1", "3", "2", "4")
+    _on_tidal(four, "2134")
+    _skipping("rekordbox")
+    four.right()
+    four.puts("3", "2", "1", "4")
+    _skipping("account")
+    _reads(four)
+    exited(sync())
+    _settled_as(four, *"2134")
+
+
 def test_one_the_service_withdrew_and_brought_back_is_no_move_on_tidal(four):
     """R-3054. The record keeps 1 last, where no list held it, so 1 back first with no title is nobody's move."""
     four.world.account.withdrawn.add("t1")
