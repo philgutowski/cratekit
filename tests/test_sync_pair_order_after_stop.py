@@ -1405,10 +1405,18 @@ def test_within_six_hours_of_the_snapshot_an_order_from_before_it_served_again_k
     _settled_as(four, *"4123")
 
 
-def test_of_two_not_read_the_one_that_each_order_the_moves_can_have_left_says_was_moved_is_kept(aged):
-    """From 1, 2, 4, 3 it is 2 alone, and from 2, 4, 1, 3, where the last move had not landed, 1 or 2."""
-    _carried_unread(aged, "1", "2", order="1243", move=3, listed="1423")
-    assert _said_unseen(aged) == [("1243", "2", "2")]
+@pytest.mark.parametrize(
+    "listed, said", (
+        # From 1, 2, 4, 3 it is 2 alone, and from 2, 4, 1, 3, where the last move had not landed, 1 or 2.
+        ("1423", [("1243", "2", "2")]),
+        # And the other way about: 1 or 2 from the first, and from the second 1 alone, or 2 alone.
+        ("2143", [("1243", "1", "1"), ("1234", "2", "")]),
+        ("4213", [("1234", "1", ""), ("1243", "2", "2")]),
+    ),
+)
+def test_of_two_not_read_the_one_that_each_order_the_moves_can_have_left_says_was_moved_is_kept(aged, listed, said):
+    _carried_unread(aged, "1", "2", order="1243", move=3, listed=listed)
+    assert _said_unseen(aged) == said
 
 
 def test_a_track_moved_again_after_a_stop_that_carried_its_earlier_move_leads_no_more_than_it_did(aged):
