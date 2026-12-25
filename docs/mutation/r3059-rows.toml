@@ -70,10 +70,10 @@ description = "_date_own_adds: a date that cannot be written after the add stops
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_own_add_dated.py", "tests/test_sync_pair_own_add_skipped.py"]
-old = '''        pairs.PairStore(cfg).redate(playlist_id, dates)
+old = '''        pairs.PairStore(cfg).redate(playlist_id, dates, given=given)
     except (CratekitError, OSError):
         return'''
-new = '''        pairs.PairStore(cfg).redate(playlist_id, dates)
+new = '''        pairs.PairStore(cfg).redate(playlist_id, dates, given=given)
     except CratekitError:
         return'''
 
@@ -202,14 +202,88 @@ description = "_write_account: the pair is read where a failure forgets what a r
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_own_add_dated.py", "tests/test_sync_pair_own_add_skipped.py"]
-old = '''        was: Mapping[str, str] = {}
+old = '''        was: Any = None
         try:
             if cfg is not None:
-                pair = pairs.PairStore(cfg).get(playlist_id)
-                was = pair.account_added if pair is not None else {}
+                was = pairs.PairStore(cfg).get(playlist_id)
 '''
-new = '''        pair = pairs.PairStore(cfg).get(playlist_id) if cfg is not None else None
-        was = pair.account_added if pair is not None else {}
+new = '''        was: Any = pairs.PairStore(cfg).get(playlist_id) if cfg is not None else None
         try:
             if cfg is not None:
 '''
+
+[[rows]]
+id = "R23_own_date_bounds_a_later_add"
+description = "latest_date: a date held of a sync's own add bounds a later add's"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_dated.py", "tests/test_sync_pair_hidden_stop.py"]
+old = '''            if track not in held.added_own
+'''
+new = '''            if track
+'''
+
+[[rows]]
+id = "R24_given_back_still_own"
+description = "_date_own_adds: a date of the account's given back stays marked a sync's own"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_dated.py", "tests/test_sync_pair_hidden_stop.py"]
+old = '''dates, given=given)'''
+new = '''dates)'''
+
+[[rows]]
+id = "R25_own_given_back_as_the_accounts"
+description = "_date_own_adds: a sync's own date given back is taken for the account's"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_dated.py", "tests/test_sync_pair_hidden_stop.py"]
+old = '''given = set(dates).difference(was.added_own if was is not None else ())'''
+new = '''given = set(dates)'''
+
+[[rows]]
+id = "R26_earlier_marks_dropped"
+description = "PairStore.redate: the marks held before are dropped"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_dated.py", "tests/test_sync_pair_hidden_stop.py"]
+old = '''{*held.added_own, *dates}'''
+new = '''{*dates}'''
+
+[[rows]]
+id = "R27_marks_outlive_the_snapshot"
+description = "PairStore.record: the marks outlive the dates a snapshot replaces"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_dated.py", "tests/test_sync_pair_hidden_stop.py"]
+old = '''added_own=() if account is not None and account_added is not None else held.added_own,'''
+new = '''added_own=held.added_own,'''
+
+[[rows]]
+id = "R28_marks_end_with_one_side"
+description = "PairStore.record: a write of the rekordbox side alone ends the marks"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_dated.py", "tests/test_sync_pair_hidden_stop.py"]
+old = '''added_own=() if account is not None and account_added is not None else held.added_own,'''
+new = '''added_own=(),'''
+
+[[rows]]
+id = "R29_marks_outlive_new_dates"
+description = "PairStore.date: the marks outlive the dates it replaces"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_dated.py", "tests/test_sync_pair_hidden_stop.py"]
+old = '''            added_own=(),
+'''
+new = ''''''
+
+[[rows]]
+id = "R30_marks_not_read"
+description = "PairStore: the marks written are not read back"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_dated.py", "tests/test_sync_pair_hidden_stop.py"]
+old = '''            added_own=tuple(added_own),
+'''
+new = ''''''
