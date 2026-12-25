@@ -239,7 +239,8 @@ class Pair:
     order_left: OrderLeft | None = None
     #: R-3041. Each way the account's order is known to have gone since the snapshot, from
     #: one order to another, the latest last, :data:`WAYS_KEPT` at most: the provider may
-    #: serve again any order between the two, which are one where nothing moved it. Kept
+    #: serve again any order between the two, which are one where nothing moved it. Among
+    #: them any it may have been left in by an add over an old list (R-3086). Kept
     #: beside ``order_left`` whatever that says. Cleared once the snapshot moves.
     order_ways: tuple[Way, ...] = ()
     #: R-3041. The readings ``seen`` and ``stop_seen`` held before the ones they hold, the

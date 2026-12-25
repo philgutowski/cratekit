@@ -345,6 +345,9 @@ def _order_ways(one: PairPlan, held: Any, left: Any, account_after: Sequence[str
     stands: as this write left it, or as a stopped order was found finished. Where a plan
     took an order two readings agree on, only what was read before those: the last reading may be
     a person's order, and this list one served late. Never the order it stands in now.
+
+    R-3086. AND EACH ORDER IT MAY STAND IN where this write only added, over what may be an
+    old list (:func:`_added_over`): with its own additions there, it would read as never known.
     """
     ways = list(held.order_ways)
     if not ways and held.order_left is not None:
@@ -356,10 +359,30 @@ def _order_ways(one: PairPlan, held: Any, left: Any, account_after: Sequence[str
     if account_after is not None or ended_now:
         read = (*held.read_past, *held.readings)
     ways += [(order, order) for order in read if not pair_stopped.shows(now, order)]
+    ways += [(order, order) for order in _added_over(one, held)]
     if not one.withheld:
         there = set(now)
         ways.append((pair_merge.appended(began, [x for x in began if x not in there], now), now))
     return ways
+
+
+
+def _added_over(one: PairPlan, held: Any) -> list[tuple[str, ...]]:
+    """Each order the account may stand in once ``one`` only added to it, finishing a stopped order (R-3086).
+
+    AN ADD ALONE MOVES NOTHING, and is answered with the list the plan read, the additions
+    last. That list may be from before the order the account really holds, on which they land
+    last too: the one last kept for it, or, after a stop no sync kept one since, any its moves
+    can have left. Not where a person's order leads, two readings having agreed on it.
+
+    SAID BEFORE THE ACCOUNT IS ASKED TOO, by what is to be added: the order kept then is that
+    list's, and after it nothing says which was kept before.
+    """
+    if not one.finishing_order or one.account_order or not one.account_adds:
+        return []
+    kept = held.order_left.account if held.order_left is not None else held.account or ()
+    there = (*one.account_listed, *one.account_adds)
+    return [pair_merge.appended(order, one.account_adds, there) for order in one.stop_ways or (kept,)]
 
 
 
