@@ -143,6 +143,8 @@ class OrderLeft:
     ``finishing`` is the run whose stopped order that write was finishing, or empty where
     it took another since, which ends that stop's. ``unseen`` (R-3042) is the account
     tracks whose place in ``account`` says nothing of whether a person moved them.
+    ``owed`` (R-3053) is the rows whose place in ``rekordbox`` the account is still owed,
+    or None where that is not known, as in a record from before it was kept.
 
     ``finished`` (R-3041) is whether that write, or one before it, finished that run's order
     and read the account back in it. False in a store from before it was kept.
@@ -158,6 +160,7 @@ class OrderLeft:
     at: str
     finishing: str = ""
     unseen: tuple[Unseen, ...] = ()
+    owed: tuple[str, ...] | None = None
     finished: bool = False
     stops_alone: bool = False
 
@@ -167,6 +170,7 @@ class OrderLeft:
             "leader": self.leader, "at": self.at,
             **({"finishing": self.finishing} if self.finishing else {}),
             **({"unseen": [one.to_json() for one in self.unseen]} if self.unseen else {}),
+            **({"owed": list(self.owed)} if self.owed is not None else {}),
             **({"finished": True} if self.finished else {}),
             **({"stops_alone": True} if self.stops_alone else {}),
         }
@@ -518,6 +522,7 @@ class PairStore:
             and ordered.get("leader") in (ACCOUNT_SIDE, REKORDBOX_SIDE)
             and _moment(ordered.get("at"))
             and isinstance(ordered.get("finishing", ""), str)
+            and _ids(ordered.get("owed", []))
             and isinstance(ordered.get("finished", False), bool)
             and isinstance(ordered.get("stops_alone", False), bool)
             and isinstance(ordered.get("unseen", []), list)
@@ -567,6 +572,7 @@ class PairStore:
                     Unseen(tuple(one["account"]), tuple(one["tracks"]), tuple(one["moved"]))
                     for one in ordered.get("unseen", [])
                 ),
+                tuple(ordered["owed"]) if "owed" in ordered else None,
                 ordered.get("finished", False),
                 ordered.get("stops_alone", False),
             ),
