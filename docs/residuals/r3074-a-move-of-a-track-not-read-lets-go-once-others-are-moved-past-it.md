@@ -7,7 +7,8 @@ issue: no
 **The mechanism.** After a stop with no skipped sync before it, a track not read counts as moved by a person
 only where the fewest moves from an order the stop can have left need it to have moved (`pair_write._unseen`,
 R-3074). A person who moves it alone, and then moves others past it, leaves a list that fewer moves explain by
-the others alone. The syncs in between, ending ok, record nothing about the track.
+the others alone. The syncs in between, ending ok, record nothing about the track. R-3050 is of the same function with no stop among its syncs, and R-3060's
+residual of a move that reads as unmoved against the older order; neither is this one.
 
 **Measured cost.** Driven on fakes through `sync pair`. A pair synced as 1, 2, 3, 4; 4 served with no title;
 rekordbox put to 3, 2, 1, 4 and the sync stopped at its third move; Tidal put to 3, 2, 1, 4 and synced, then to
