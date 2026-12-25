@@ -3318,6 +3318,8 @@ Ledger only: nothing is undone and nothing false is said.
 
 **Closes when:** the kept order says which unread tracks rekordbox's place is still owed for, and each write after says it again, driven through `sync pair`. An issue: an order a person made on Tidal is undone and the pair said synced. Not the one of a pair's first sync filed beside this, which has no link to go by.
 
+**Closed 2026-12-24, #1869.** The order a skipped sync keeps says which rows Tidal is still owed rekordbox's place for (`OrderLeft.owed`), each write after says it again, and a row known not to be owed follows Tidal where its order leads (`docs/restart/r3053.md`). `tests/test_sync_pair_unread_place.py` drives it. A stop not yet passed, and two unread tracks owed to different sides, are filed apart.
+
 ---
 
 ## R-3054. Where only a track Tidal lists with no title or artist was moved on Tidal and rekordbox was reordered too, rekordbox's order leads, and once the track reads the move made on Tidal is undone

@@ -930,7 +930,10 @@ def _said_again(one: PairPlan, kept: Any) -> bool:
 
     from cratekit.sync import pair_write
 
-    return replace(pair_write.order_left(one, kept), at=kept.order_left.at) == kept.order_left
+    # R-3053. WHAT IS OWED IS NO DIFFERENCE where nothing else is one: a record from before it
+    # was kept says nothing of it, and a list served short only guesses at it anew.
+    said = kept.order_left
+    return replace(pair_write.order_left(one, kept), at=said.at, owed=said.owed) == said
 
 
 def per_pair(planned: Plan, unsettled: frozenset[str] = frozenset()) -> list[dict[str, Any]]:

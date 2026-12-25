@@ -667,8 +667,9 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     # order is finished as it was, nor off a short listing, which moves no snapshot, so the
     # place is not lost.
     followed: Mapping[str, str] = {}
-    if order_kept and stopped_write is None and short is None:
-        followed = _unread_followed(
+    rekordbox_owed: tuple[str, ...] | None = None
+    if stopped_write is None and (judging or order_kept and short is None):
+        followed, owed = _unread_followed(
             None if first_sync else held,
             order_left,
             unread={alias(one) for one in unread if one in known} & unread_keys,
@@ -682,6 +683,15 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             alias=alias,
             as_key=as_key,
         )
+        if judging:
+            # R-3053. What a sync that skips a side says again. ONE THE ACCOUNT DOES NOT LIST is
+            # still owed its place unless the order kept before said it was not.
+            judged_keys = readable_keys | followed.keys() | _not_owed(order_left, alias=alias, as_key=as_key)
+            rekordbox_owed = tuple(
+                row for row in rows if (key := as_key(row)) in owed or key not in judged_keys
+            )
+        if short is not None:
+            followed = {}
     merged = pair_merge.merge(
         base,
         pair_merge.Side(
@@ -914,6 +924,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             if merged.leader == pair_merge.ACCOUNT
             else ()
         ),
+        rekordbox_owed=rekordbox_owed,
         relinked=relinked,
         withdrawn=withdrawn,
         own_adds_off=tuple(one for one in account_removes if alias(one) in taken_off),
@@ -1265,7 +1276,7 @@ def _unread_followed(
     standing: Collection[str],
     alias: Callable[[str], str],
     as_key: Callable[[str], str],
-) -> dict[str, str]:
+) -> tuple[dict[str, str], frozenset[str]]:
     """The keys of ``unread`` whose rows go where the account lists them, and the release that places each (R-3043).
 
     Read where its order leads. NOT ONE ANOTHER RELEASE PLACED at the last sync, gone from
@@ -1273,12 +1284,18 @@ def _unread_followed(
     nobody moved it. NOR ONE WHOSE PLACE IN REKORDBOX THE ACCOUNT IS STILL OWED: moved there while it did
     not read, it was left where it was on the account, so the sides stood apart on it at
     the last sync, or at one since that skipped a side (``kept``) if rekordbox's order had
-    changed by then. WHICHEVER SIDE LED THAT ONE: it says how the sides stood, never whose
-    place it was, so where they stood apart at all no row is followed but one it says was
-    moved on the account (R-3042). UNLESS SUCH TRACKS ALONE MOVED ON THE ACCOUNT SINCE: its
+    changed by then. That one says whose place each was (R-3053), a record from before it did
+    only how the sides stood, so where they stood apart at all no row is followed but one it
+    says was moved on the account (R-3042). UNLESS SUCH TRACKS ALONE MOVED ON THE ACCOUNT SINCE: its
     order is then the later one, and every row follows it, since which of two that traded
     places was moved is a guess, and half of a trade is an order nobody made. Among others
     that moved, whether one of these did is a guess too.
+
+    With them, the keys of ``unread`` whose place in rekordbox the account is still owed
+    (R-3053). WHAT THIS PLAN FOLLOWS CHANGES NONE OF IT: one is owed until a write puts its
+    row where the account lists it, or it reads where the account's order leads, since a sync
+    may skip rekordbox, and what reads here as such tracks alone moved may be another's move
+    past them, or be put back.
 
     R-3051. A ROW NO PAST SYNC LINKED IS PLACED THE SAME WAY where its match is ``certain``,
     and on a first sync (``held`` None), where no place is owed, so is every such row. So is
@@ -1296,7 +1313,7 @@ def _unread_followed(
     here = {key: first[key] for key in unread}
     if held is None:
         sure = certain(tuple(here.values()))
-        return {key: one for key, one in here.items() if one in sure}
+        return {key: one for key, one in here.items() if one in sure}, frozenset()
     # What the service withdrew stands last in the record, where no list held it.
     was = tuple(one for one in held.account or () if one not in held.kept_off)
     rows = tuple(member.content_id for member in held.rekordbox or ())
@@ -1325,11 +1342,19 @@ def _unread_followed(
         if one not in unsure and (key in swapped or before.get(key, one) == one)
     )
     rekordbox = tuple(as_key(row) for row in rows)
+    moved: set[str] = set()
+    settled = _not_owed(kept, alias=alias, as_key=as_key)
+    # WHICH OF TWO THAT TRADED PLACES WAS MOVED IS A GUESS, never kept as known, and one the
+    # order kept since contradicts gives way to what that says is owed.
+    still = (keys if kept is not None else keys & pair_merge.crossed(account, rekordbox)) - settled
     if not skipped:
         owed = pair_merge.out_of_run(account, rekordbox, keys)
+        if owed & settled:
+            owed = still
     else:
         moved = {alias(one) for unseen in kept.unseen for one in unseen.moved}
-        owed = keys - moved if pair_merge.order_changed(rekordbox, account) else frozenset()
+        owed = keys if pair_merge.order_changed(rekordbox, account) else frozenset()
+    owed -= settled | moved
     now = tuple(key for key in now if key not in swapped)
     others = [key for key in now if key not in keys]
     # A move no write has taken is measured from where the track was last known to stand.
@@ -1339,7 +1364,18 @@ def _unread_followed(
     if any(pair_merge.order_changed(now, one) and not pair_merge.order_changed(others, one) for one in orders):
         owed = frozenset()
     followed = keys - owed
-    return {key: here[key] for key in followed}
+    return {key: here[key] for key in followed}, still | (frozenset(unread) - keys)
+
+
+def _not_owed(kept: Any, *, alias: Callable[[str], str], as_key: Callable[[str], str]) -> frozenset[str]:
+    """The keys the order ``kept`` by a sync that skipped a side says rekordbox is owed no place for (R-3053).
+
+    None where it does not say, a record from before it did, nor of one it did not know on both sides.
+    """
+    if kept is None or kept.owed is None:
+        return frozenset()
+    both = {alias(one) for one in kept.account} & {as_key(row) for row in kept.rekordbox}
+    return frozenset(both - {as_key(row) for row in kept.owed})
 
 
 def _certain(
