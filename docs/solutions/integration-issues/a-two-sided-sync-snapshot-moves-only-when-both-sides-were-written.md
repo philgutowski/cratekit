@@ -159,9 +159,17 @@ not a sync that only found the order there: after a second stop, an old list sho
 finished while Tidal stands half way through the second's moves, and six hours later that half done order
 would lead. So the hours count from moves sent and read back alone (`OrderLeft.finished_at`), and a sync
 that finds the account in an order it had left, sending no move, ends them, or the order the account
-never left would read as a person's. No list proves its own age. An add does not, being answered over
+never left would read as a person's. Within those hours no list proves its own age. An add does not, being answered over
 whatever list was read, nor does an order never known before, since a snapshot lets go of every order
 from before it: each was built, and the review drove a half done order into rekordbox through it.
+
+Past them a list does (R-3084), or a stop whose every move had landed, finished by a sync that sent
+none, would never start the hours at all. One asked for six hours after the last move ANY write sent
+is from after them all, whatever orders the account ever stood in. Three traps in that bound. A stop
+recorded when its first move went, not its last, and a long order is sent over hours. A sync that
+finished and moved the account leaves no stop, so the bound is kept with the order (`OrderLeft.sent_at`),
+even where a later list ends the hours. And the list's age counts from when it was asked for, not from
+the write, since a gate may be answered hours after its plan.
 
 ## A stop leaves an order as a skipped side does (R-3044, 2026-12-24)
 

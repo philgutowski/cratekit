@@ -25,6 +25,7 @@ from tests.test_sync_pair_order_since import (
     _served_short,
     _served_whole,
     _skipping,
+    _stops_before_a_move,
 )
 from tests.test_sync_pair_order_since import four as four  # noqa: PLC0414
 from tests.test_sync_pair_two_stops import Twice
@@ -143,6 +144,26 @@ def test_the_hours_count_from_the_last_move_a_stop_sent_never_its_first(four):
     assert _tidal(four) == "4321"
     assert _skips(four, 7) == ""
     assert _hours(_skips(four, 9.1)) == 9.1
+
+
+def test_the_hours_count_from_the_last_of_two_stops(four):
+    """The second, three hours later, moved Tidal on to 3, 4, 2, 1, and every move of it landed too."""
+    _landed(four)
+    _hours_on(four, 3)
+    four.puts(*"3421")
+    four.stopped_by(lands=True, move=1)
+    assert _tidal(four) == "3421"
+    assert _skips(four, 7) == ""
+    assert _hours(_skips(four, 9.1)) == 9.1
+
+
+def test_a_later_stop_that_sent_no_move_puts_the_hours_off_by_nothing(four):
+    _landed(four)
+    _hours_on(four, 3)
+    four.puts(*"3421")
+    _stops_before_a_move(four)
+    four.puts(*"4321")
+    assert _tidal(four) == "4321" and _hours(_skips(four, 7)) == 7
 
 
 def test_a_move_a_finished_sync_sent_since_puts_the_hours_off(four):

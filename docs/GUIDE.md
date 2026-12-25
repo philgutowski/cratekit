@@ -3439,10 +3439,13 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   longer, since Tidal can serve that again: for six hours after the sync that finished the moves it
   is not read as yours, and the order that sync left stands, or the one you put rekordbox in since.
   Past six hours it is yours too, once two readings from after them agree (R-3061). The six hours
-  start again at a later sync that moves tracks on Tidal or takes another order from it. It
+  start again at a later sync that moves tracks on Tidal or takes another order from it. Where every
+  move of the stop had landed, so the sync that finished them moved nothing on Tidal itself, or where
+  one since found Tidal in another order, they count from the first sync, a side of it skipped, that
+  reads Tidal in the order kept six hours or more after the last move any sync sent (R-3084), and
+  before such a sync it is not yours. It
   is not yours however long you wait where Tidal reads as from before the moves the stop sent, the
-  pair left out as above, where Tidal serves the playlist short of a track, or where the sync that
-  finished them moved nothing on Tidal itself or one since found Tidal in another order. Until such a sync, a move you make on Tidal leads only
+  pair left out as above, or where Tidal serves the playlist short of a track. Until such a sync, a move you make on Tidal leads only
   when syncs that wrote nothing to the pair (its Tidal side skipped, or the
   pair left out pending) have read the stopped playlist off those moves'
   path in one order at least 5 minutes apart: a later sync that reads

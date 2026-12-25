@@ -3793,6 +3793,8 @@ A rule that took such a list where Tidal was not known to have stood in its orde
 
 **Closes when:** the time is also said by a list read in the owed order six hours past the last move any stop sent, which no list from before them can be, counted from that reading and not again at each sync after it; driven through `sync pair`, with a half done order still never leading. An issue: the order a person made is undone and the pair said synced.
 
+**Closed 2026-12-25, #1905.** A whole list asked for six hours or more after the last move any sync since the snapshot sent says when Tidal came to stand in the order kept, counted from that sync and not again at each one after (`pair_write.order_left`, `pairs.OrderLeft.sent_at`, `docs/restart/r3084.md`). So does one that takes another order past those hours. `tests/test_sync_pair_order_found_finished.py` drives it. Within the hours, and where no sync that skips a side read the order kept past them, it is as before, the second filed by its record.
+
 ---
 
 ## R-3085. A whole sync pair after a stop, served an old list in the order the stop was moving Tidal to, records it as synced, and the half done order then goes into rekordbox
