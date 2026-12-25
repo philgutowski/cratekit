@@ -62,17 +62,15 @@ new = '''
         apart &= before'''
 
 [[rows]]
-id = "R7_rekordbox_led_owes_only_before"
-description = "_owed: a place rekordbox's order just gave is not owed"
-file = "src/cratekit/sync/pair_write.py"
+id = "R26_first_sync_says"
+description = "plan_pair: a first sync says what is owed though no snapshot tells"
+file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
-old = '''
-    if one.merged.leader == pair_merge.ACCOUNT:
-        apart &= before'''
-new = '''
-    if True:
-        apart &= before'''
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_first.py"]
+old = '''        if judging:
+            # R-3053.'''
+new = '''        if True:
+            # R-3053.'''
 
 [[rows]]
 id = "R8_links_of_the_plan"
@@ -194,8 +192,10 @@ description = "plan_pair: a row Tidal does not list is said to be owed no place"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
-old = '''if (key := as_key(row)) in owed or key not in judged_keys)'''
-new = '''if as_key(row) in owed)'''
+old = '''if (key := as_key(row)) in owed or key not in judged_keys
+'''
+new = '''if as_key(row) in owed
+'''
 
 [[rows]]
 id = "R17_unlisted_always"
