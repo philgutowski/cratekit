@@ -1441,6 +1441,21 @@ def test_another_moved_on_tidal_since_leads_and_it_stays_before(four):
     _ends(four, "34261", "34261", "34261")
 
 
+@pytest.mark.parametrize("since", ("64321", "14326", "46321"))
+def test_where_tidals_order_leads_it_stays_where_the_skipped_sync_found_it(four, since):
+    """Both sides were put in another order since, so Tidal's leads and rekordbox's says nothing of either."""
+    _added_behind(four)
+    four.puts(*since)
+    _on_tidal(four, "34216")
+    _ends(four, "34261", "34261", "34261")
+
+
+def test_one_moved_on_tidal_between_two_that_do_not_read_keeps_tidals_place(four):
+    _added_behind(four, "34621", tidal="3421", unread="21")
+    _on_tidal(four, "34261")
+    _ends(four, "34261", "34261", "34261")
+
+
 def test_a_track_a_person_added_on_tidal_since_stays_last(four):
     _added_behind(four)
     four.right()
@@ -1495,6 +1510,14 @@ def test_an_order_made_in_rekordbox_since_it_was_added_leads(four):
 
 
 BEHIND = "the account's order puts a row put just before it in rekordbox, which an earlier sync added after it there, before it"
+
+
+def test_where_rekordboxs_order_leads_the_one_that_does_not_read_is_left_on_tidal(four):
+    _added_behind(four)
+    four.puts("3", "4", "2", "6", "1")
+    assert BEHIND not in _gate(four)
+    assert BEHIND not in _said(exited(sync()))
+    _ends(four, "34261", "34216", "34261")
 
 
 def test_the_gate_says_tidals_order_puts_it_behind_the_row(four):

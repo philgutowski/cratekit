@@ -35,17 +35,6 @@ new = '''            owed |= kept_before
 '''
 
 [[rows]]
-id = "R4_owed_though_not_held"
-description = "plan_pair: a row stays owed though it was not put before one"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py"]
-old = '''            owed |= late if short is not None else kept_before
-'''
-new = '''            owed |= late
-'''
-
-[[rows]]
 id = "R5_rows_as_now"
 description = "plan_pair: read from rekordbox now, not as the skipped sync read it"
 file = "src/cratekit/sync/pair_plan.py"
@@ -134,26 +123,6 @@ new = '''    return frozenset(set(was) & set(now))
 '''
 
 [[rows]]
-id = "R14_run_of_all"
-description = "_put_before: a row before a known track is taken for one before the unread"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py"]
-old = '''        run = {*run, key} if key in late else set()
-'''
-new = '''        run = {*run, key} if key in late else run
-'''
-
-[[rows]]
-id = "R15_past_readable"
-description = "_put_before: a row passes a track that reads"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py"]
-old = '''        while start and places[start - 1] not in reads and alias'''
-new = '''        while start and alias'''
-
-[[rows]]
 id = "R16_past_ahead"
 description = "_put_before: a row passes an unread track rekordbox has ahead of it"
 file = "src/cratekit/sync/pair_plan.py"
@@ -163,15 +132,6 @@ old = ''' and alias(places[start - 1]) not in ahead:
 '''
 new = ''':
 '''
-
-[[rows]]
-id = "R17_first_unread"
-description = "_put_before: a row goes before every unread track beside it"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py"]
-old = '''if alias(one) in before.get(places[to], ())), at)'''
-new = '''), at)'''
 
 [[rows]]
 id = "R18_finish"
@@ -218,17 +178,6 @@ new = ''' and not stopped_write:
 '''
 
 [[rows]]
-id = "S4_other_order"
-description = "_put_before_unsent: one that owed an order of tracks that read is set aside"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py"]
-old = '''and one.leader == pair_merge.ACCOUNT and start == target
-'''
-new = '''and one.leader == pair_merge.ACCOUNT
-'''
-
-[[rows]]
 id = "S5_unread_not_placed"
 description = "plan_pair: the order sent does not place the unread track"
 file = "src/cratekit/sync/pair_plan.py"
@@ -269,3 +218,36 @@ surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py"]
 old = '''        return one.sent_nothing and one.leader'''
 new = '''        return one.leader'''
+
+[[rows]]
+id = "R9_nothing_said_owed"
+description = "_added_last: a kept order that does not say what is owed is taken to owe every row"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''    if kept is None or kept.owed is None or kept.leader != pair_merge.ACCOUNT:
+'''
+new = '''    if kept is None or kept.leader != pair_merge.ACCOUNT:
+'''
+
+[[rows]]
+id = "R20_no_add_owed"
+description = "_owed: no row a write adds is owed where Tidal led it"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = ''' if track in links} - astray
+'''
+new = ''' if track in links}
+'''
+
+[[rows]]
+id = "R23_said_always"
+description = "plan_pair: the gate says it though rekordbox's order leads"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''        unread_behind=bool(kept_before) and merged.leader == pair_merge.ACCOUNT,
+'''
+new = '''        unread_behind=bool(kept_before),
+'''

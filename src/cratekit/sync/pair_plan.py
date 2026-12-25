@@ -969,7 +969,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             if merged.leader == pair_merge.ACCOUNT
             else ()
         ),
-        unread_behind=bool(kept_before),
+        unread_behind=bool(kept_before) and merged.leader == pair_merge.ACCOUNT,
         row_order=row_order,
         rekordbox_owed=rekordbox_owed,
         relinked=relinked,
