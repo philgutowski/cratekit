@@ -3447,11 +3447,19 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   into the new rekordbox playlist.
 - A track Tidal lists with no title or no artist cannot be read, and the pair
   still syncs: the track is never added to rekordbox nor read as taken off,
-  and the gate names it. Where Tidal's order leads, a row a past sync linked to
-  it goes in rekordbox where Tidal lists it, so once it reads the place you gave
-  it on Tidal stands. Not where Tidal served the playlist short, where the sync
-  finishes a stopped order, where the release of it Tidal listed first has gone
-  since the last sync, or for a pair whose Tidal order `sync pair` never writes:
+  and the gate names it. Where Tidal's order leads, a pair's first
+  sync among them, the row of it goes in rekordbox where Tidal lists it, so once
+  it reads the place you gave it on Tidal stands. Its row is the one a past sync
+  linked to it, or the one carrying the ISRC Tidal lists it with. On a pair's
+  first sync, for a row no past sync linked, and for a release Tidal swapped in
+  for the row's own, it is placed only where no other row of the playlist and no
+  other track Tidal lists carries that ISRC. Not where Tidal
+  served the playlist short, where the sync finishes a stopped order, where, of
+  several releases of the row, the one Tidal listed first has gone since the last
+  sync, where a new release of a track Tidal had withdrawn is at the end of the
+  playlist and nothing else moved there, where no past sync linked the row and one
+  the last sync held is gone from the rekordbox playlist, or for a pair whose Tidal
+  order `sync pair` never writes:
   there the row stays behind the one before it in rekordbox. Where rekordbox's
   order leads, rekordbox keeps its own place for it and Tidal takes that once it
   reads, unless a sync before then finds only such tracks moved on Tidal and
