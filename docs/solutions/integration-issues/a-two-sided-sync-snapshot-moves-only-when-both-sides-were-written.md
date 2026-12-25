@@ -165,11 +165,13 @@ from before it: each was built, and the review drove a half done order into reko
 
 Such an add hides the true order too (R-3086). It lands last on the order the account really holds, and
 the write keeps the list it was answered with, so that order with the track in it was one never known,
-and two readings made it a person's. Which of the two the account stands in cannot be told without
-asking it again, so the write keeps the list's order as the one left and says the other beside it, with
-its own additions last (`pair_write._added_over`). Only the order last kept is said so, or those a stop's
-moves can have left. Every other order known is from before the add, and a list with the track in one of
-those is a person's.
+and two readings made it a person's. Which of the two the account stands in the write cannot tell, so it
+keeps the list's order as the one left and says the other beside it, with its own additions last
+(`OrderLeft.may_stand`). Only the order last kept is said so, or those a stop's moves can have left:
+every other order known is from before the add, and a list with the track in one of those is a person's.
+The trap is keeping that doubt once it is over. Said first among the orders the account is known to have
+stood in, it stood until a whole sync, and undid a person who put that order back after an add over a
+right list. The next list that holds the track is from after the add and tells which it was.
 
 ## A stop leaves an order as a skipped side does (R-3044, 2026-12-24)
 
