@@ -889,8 +889,19 @@ def reordered(kept: Sequence[str], now: Sequence[str]) -> bool:
     ]
 
 
+def told_since(kept: Any, readings: Iterable[Sequence[str]]) -> bool:
+    """Whether one of ``readings`` shows the account in the order ``kept`` says it was left in, its adds landed (R-3086).
+
+    ``kept`` is a ``pairs.OrderLeft``. ONLY A LIST HOLDING ONE OF ``kept.added`` is from after
+    those adds, so none before them tells which order they landed on.
+    """
+    added = set(kept.added)
+    return any(not added.isdisjoint(reading) and shows(kept.account, reading) for reading in readings)
+
+
 __all__ = [
     "Asked", "LeftOnBoth", "Owed", "StoppedWrite", "account_left", "account_of", "asked_lately", "asked_row", "asked_rows",
     "doubted_since", "finished", "front_moves", "known_off", "left_on_both", "left_out", "moving_step", "row_of",
-    "shows", "ordering_step", "passed", "passed_by", "positions", "reached", "reordered", "stopped_writes", "with_dates"
+    "shows", "ordering_step", "passed", "passed_by", "positions", "reached", "reordered", "stopped_writes", "told_since",
+    "with_dates"
 ]

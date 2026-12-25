@@ -264,10 +264,12 @@ def order_left(
     rekordbox_after: Sequence[playlist_pair.Row] | None = None,
     account_after: Sequence[str] | None = None,
     skipped: bool = False,
+    asking: bool = False,
 ) -> Any:
     """The ``pairs.OrderLeft`` a write of ``one`` leaves, a side passed None standing as the plan read it (R-3038).
 
-    ``skipped`` is whether it finished with a side skipped, which no stop does (R-3044).
+    ``skipped`` is whether it finished with a side skipped, which no stop does (R-3044), and
+    ``asking`` whether the account is about to be asked for what it adds (R-3086).
 
     A TRACK THE PLAN COULD NOT READ MAY HAVE BEEN MOVED, and kept only where it stands that
     move would never lead, so it is said beside the order (R-3042). Not one whose row this
@@ -312,6 +314,7 @@ def order_left(
         finished_at = stamp
     elif finished_at and pair_stopped.reordered(was, now):
         finished_at = stamp if one.stop_finished else ""
+    may_stand, added = _may_stand(one, held, was, now, moved=moved, asked=asking or account_after is not None)
     return pairs.OrderLeft(
         account=now,
         rekordbox=rekordbox,
@@ -323,7 +326,41 @@ def order_left(
         unseen=_unseen(one, held, was, taken, listed),
         owed=_owed(one, held, now, rekordbox),
         stops_alone=not skipped and (held.order_left is None or held.order_left.stops_alone),
+        may_stand=may_stand,
+        added=added,
     )
+
+
+
+def _may_stand(
+    one: PairPlan, held: Any, was: Sequence[str], now: Sequence[str], *, moved: bool, asked: bool
+) -> tuple[tuple[tuple[str, ...], ...], tuple[str, ...]]:
+    """The orders the account may stand in rather than ``now``, and the tracks whose adds left that in doubt (R-3086).
+
+    AN ADD ALONE MOVES NOTHING, and is answered with the list the plan read, the additions
+    last. Finishing a stopped order, that list may be from before the order the account really
+    holds, on which they land last too: the one last kept for it (``was``), or, after a stop no
+    sync kept one since, any its moves can have left. EACH LATER ADD LANDS ON THEM ALL, until
+    a list shows where the first did (:func:`pair_stopped.told_since`).
+
+    SAID BEFORE THE ACCOUNT IS ASKED TOO, since the order kept then is that list's, and
+    nothing after it says which was kept before. NOTHING where moves were read back, or two
+    readings agreed on an order a person made since that one.
+    """
+    if moved or not (one.finishing_order or one.stop_finished and pair_stopped.shows(was, one.account_listed)):
+        return (), ()
+    kept = held.order_left
+    told = kept is None or pair_stopped.told_since(kept, (one.account_listed, *held.readings, *held.read_past))
+    orders, added = ((), ()) if told else (kept.may_stand, kept.added)
+    if asked and one.account_adds:
+        there = (*one.account_listed, *one.account_adds)
+        orders = tuple(
+            pair_merge.appended(order, one.account_adds, there)
+            for order in one.stop_ways or (tuple(was), *orders)
+        )
+        added = pair_merge.distinct((*added, *one.account_adds))
+    orders = tuple(order for order in dict.fromkeys(orders) if not pair_stopped.shows(now, order))
+    return orders, added if orders else ()
 
 
 
@@ -345,9 +382,6 @@ def _order_ways(one: PairPlan, held: Any, left: Any, account_after: Sequence[str
     stands: as this write left it, or as a stopped order was found finished. Where a plan
     took an order two readings agree on, only what was read before those: the last reading may be
     a person's order, and this list one served late. Never the order it stands in now.
-
-    R-3086. AND EACH ORDER IT MAY STAND IN where this write only added, over what may be an
-    old list (:func:`_added_over`): with its own additions there, it would read as never known.
     """
     ways = list(held.order_ways)
     if not ways and held.order_left is not None:
@@ -359,30 +393,10 @@ def _order_ways(one: PairPlan, held: Any, left: Any, account_after: Sequence[str
     if account_after is not None or ended_now:
         read = (*held.read_past, *held.readings)
     ways += [(order, order) for order in read if not pair_stopped.shows(now, order)]
-    ways += [(order, order) for order in _added_over(one, held)]
     if not one.withheld:
         there = set(now)
         ways.append((pair_merge.appended(began, [x for x in began if x not in there], now), now))
     return ways
-
-
-
-def _added_over(one: PairPlan, held: Any) -> list[tuple[str, ...]]:
-    """Each order the account may stand in once ``one`` only added to it, finishing a stopped order (R-3086).
-
-    AN ADD ALONE MOVES NOTHING, and is answered with the list the plan read, the additions
-    last. That list may be from before the order the account really holds, on which they land
-    last too: the one last kept for it, or, after a stop no sync kept one since, any its moves
-    can have left. Not where a person's order leads, two readings having agreed on it.
-
-    SAID BEFORE THE ACCOUNT IS ASKED TOO, by what is to be added: the order kept then is that
-    list's, and after it nothing says which was kept before.
-    """
-    if not one.finishing_order or one.account_order or not one.account_adds:
-        return []
-    kept = held.order_left.account if held.order_left is not None else held.account or ()
-    there = (*one.account_listed, *one.account_adds)
-    return [pair_merge.appended(order, one.account_adds, there) for order in one.stop_ways or (kept,)]
 
 
 
@@ -394,13 +408,14 @@ def _keep_order(
     account_after: Sequence[str] | None = None,
     keep: bool = True,
     skipped: bool = False,
+    asking: bool = False,
 ) -> None:
     """Keep the order this write leaves on each side, for the next plan to tell a person's by (R-3038).
 
     BEFORE THE ACCOUNT IS ASKED ANYTHING, for a write that may stop there (R-3044), and
     after one that moved no snapshot. ``keep`` false lets go of what this write itself
     kept: it neither stopped nor skipped a side, and no sync since the snapshot had.
-    ``skipped`` is :func:`order_left`'s.
+    ``skipped`` and ``asking`` are :func:`order_left`'s.
     """
     from cratekit.modules.outbound import pairs
 
@@ -412,7 +427,12 @@ def _keep_order(
         store.leave_order(one.target.account_id, None, held.order_ways)
         return
     left = order_left(
-        one, held, rekordbox_after=rekordbox_after, account_after=account_after, skipped=skipped
+        one,
+        held,
+        rekordbox_after=rekordbox_after,
+        account_after=account_after,
+        skipped=skipped,
+        asking=asking,
     )
     store.leave_order(one.target.account_id, left, _order_ways(one, held, left, account_after))
 
@@ -865,14 +885,14 @@ def apply_pair(
             steps.mark(STEP_REKORDBOX, _landed(one.target.rekordbox_id, rekordbox_after))
         # BEFORE THE QUEUE TOO, which can fail with rekordbox written.
         if not ordered_before:
-            _keep_order(cfg, one, rekordbox_after=rekordbox_after, keep=keeping)
+            _keep_order(cfg, one, rekordbox_after=rekordbox_after, keep=keeping, asking=account)
         done.queued = _queue_once(cfg, one, store, steps)
 
     if account:
         from cratekit.modules.outbound import account as outbound_account
 
         if not rekordbox and not ordered_before:
-            _keep_order(cfg, one, rekordbox_after=rekordbox_after, keep=keeping)
+            _keep_order(cfg, one, rekordbox_after=rekordbox_after, keep=keeping, asking=True)
         # BEFORE THE FIRST ACCOUNT CALL (U210), so a continue reads the playlist
         # as part written, and WHEN (U225), so a later plan knows the latest write.
         steps.mark(STEP_ACCOUNT, timestamp())
