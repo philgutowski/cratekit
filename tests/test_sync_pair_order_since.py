@@ -1238,6 +1238,20 @@ def test_a_track_moved_is_told_from_one_others_were_moved_past(was, now, tracks,
     assert pair_merge.moved_among(was, now, tracks, beside, in_doubt=True) == set(in_doubt)
 
 
+@pytest.mark.parametrize(
+    "was, now, tracks, beside, surely",
+    [
+        ("1234", "2314", "1", "234", "1"),
+        # It was moved past 2, or 2 past it.
+        ("1234", "2134", "1", "234", ""),
+        ("1234", "2143", "1", "234", ""),
+        ("1234", "1243", "1", "234", ""),
+    ],
+)
+def test_a_track_no_other_ones_move_explains_was_surely_moved(was, now, tracks, beside, surely):
+    assert pair_merge.moved_among(was, now, tracks, beside, surely=True) == set(surely)
+
+
 def test_a_track_put_back_after_a_stop_since_the_skipped_sync_does_not_undo_an_order_made_after(four):
     """That stop knows where it found 3 and not that a person had moved it there."""
     _moved_unread_at_a_skip(four)
