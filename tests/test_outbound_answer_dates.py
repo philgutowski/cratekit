@@ -26,6 +26,8 @@ class Clocked(Dropping):
         self.says = lambda last: last
         #: And in place of the count beside it.
         self.counts = lambda count: count
+        #: And what an opened playlist says it counts, before any add.
+        self.opens = lambda count: count
 
     def wrote(self, before: list[str]) -> None:
         super().wrote(before)
@@ -37,6 +39,7 @@ class ClockedPlaylist(DroppingPlaylist):
     def __init__(self, *args) -> None:
         super().__init__(*args)
         self.last_item_added_at = self.provider.last
+        self.num_tracks = self.provider.opens(len(self.provider.members))
 
     def add(self, media_ids, allow_duplicates: bool = False) -> list[str]:
         said = super().add(media_ids)
@@ -140,6 +143,15 @@ def test_a_count_over_what_is_listed_still_dates_the_add_and_one_from_between_do
         remote = _remote(provider)
         remote.add_tracks("mine", ("t1",))
         assert remote.answered("mine").dated == dated
+
+
+def test_a_count_short_of_the_listing_is_not_said_where_the_playlist_was_opened_with_an_older_one():
+    """The listing had a person's t9 where the playlist opened beside it did not, so one more than it counted is theirs."""
+    provider = Clocked(["t0", "t9"])
+    provider.opens = provider.counts = lambda count: count - 1
+    remote = _remote(provider)
+    remote.add_tracks("mine", ("t1",))
+    assert remote.answered("mine").dated == {}
 
 
 def test_the_date_is_said_in_utc():
