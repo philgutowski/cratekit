@@ -144,15 +144,6 @@ old = '''readable, in_doubt=moved)'''
 new = '''readable)'''
 
 [[rows]]
-id = "S2_absent_unsaid"
-description = "sample, R-3042: a track not listed is said by the order alone"
-file = "src/cratekit/sync/pair_write.py"
-surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
-old = '''        if moved or track in absent or all('''
-new = '''        if moved or all('''
-
-[[rows]]
 id = "S3_never_ended"
 description = "sample, R-3041: a finished stop's order is never over"
 file = "src/cratekit/sync/pair_plan.py"
@@ -248,3 +239,18 @@ surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
 old = '''() if ways else one.stop_went'''
 new = '''one.stop_went'''
+
+[[rows]]
+id = "N22_one_rule"
+description = "composite of N21: R-3049's rule is off after a sync that skipped a side, and R-3060's asked in its place"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+pairs_with = "N21_both_rules"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''ways = one.stop_ways if held.side_skipped else ()'''
+new = '''ways = ()'''
+
+[[dropped]]
+id = "S2_absent_unsaid"
+description = "sample, R-3042: a track not listed is said by the order alone"
+reason = "over the cap of 25 once N21 needed its composite; tried by hand on the four files it names, where it kills four"
