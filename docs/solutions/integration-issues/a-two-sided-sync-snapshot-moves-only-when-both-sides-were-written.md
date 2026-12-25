@@ -159,6 +159,31 @@ has a track not read, one the finished moves had carried is said to be moved by 
 over an order made since. So once those moves are finished, such a track is judged by the order they
 left, never by a list from before it.
 
+The sync that finishes them has the same trap, and there the list is right (R-3060): between the order
+kept before and that list lie the stop's own moves, so a track they carried reads as moved by a person.
+Such a track is asked first whether those moves alone, no more of them than may have been sent, put it
+beside the tracks that read where it stands (`pair_stopped.began_before`). If so it is judged where they
+began, never as unmoved outright: a person may have moved it before the stop, and the moves then began
+from there. Asking that of each track alone was the defect of the first two builds: with two not read and
+one moved by a person, the other can stand on the way and be the one that reads as moved against the older
+order, so clearing it lost the move. All of them are asked of together, whichever were moved, and of every
+stop back to the order last kept; if those moves do not explain it whole, all are judged as with no stop.
+
+Since each stop keeps an order too (R-3044), "the order last kept" is two things. A track is judged from
+where the moves later than the last record began, but every stop since the snapshot must be explained: a
+stop's own record is the list it read, and a person's move made just before it, of a track that did not
+read, can look there like nobody's. Bounding both by that record lost such a move in the merge of the two.
+After a sync that finished with a side skipped, R-3049's rule is asked instead, and this one is not.
+
+That explains only a list those moves alone leave, so one track a person moved since had every track not
+read judged as with no stop, and one nobody moved led again (R-3074). Where by the fewest moves none of
+them was moved from ANY order the last stop's moves can have left, the question is asked of that order in
+place of the list. A track a person moved alone always was moved from the order the account did stand in,
+so its move is never let go of. Three nearer rules each lost a person's move, driven through the verb:
+asking whether ANY of those orders explains the track undid 19 of 48 single moves; clearing each track
+alone lost the move of one of two not read; and asking the last stop alone lost one made between two
+stops. The last two passed the card's own tests and fell to the ones R-3060 had brought.
+
 What was known of the past was at first held against a person for good, so putting Tidal back as it had
 stood was undone days later. It lapses (R-3061): past the six hours a list may be old, two readings
 agreeing make such an order a person's. The trap is what the hours count from. Not the time beside the
@@ -228,16 +253,6 @@ then reads as moved away from there. It was moved only if it was from every one 
 before the write and each its moves can have left. The record is also written again by every later stop,
 so one that says moved says it as of then: the plan asks whether the track stood moved where the write it
 finishes began.
-
-The same holds after a stop alone (R-3074), but not by the same question. There a move a person made of the
-track still led, read against the order from before the stop, and asking whether ANY order those moves can have
-left explains it undid 19 of 48 such moves: with the last move sent and not known landed there are two such
-orders, and a person's move away from the true one can stand as the other has it. So the track is cleared only
-where the whole list stands in one of them, or where by the fewest moves it was moved from NONE of them: a
-track a person moved alone always was from the order the account did stand in, so its move is never lost.
-Asking instead that it stand as every one of them has it kept a track as moved where a person moved another
-one since. The whole list is no proof either: a person who makes by hand the very move that never landed
-leaves the same list, and is read as that move.
 
 ## A track the merge cannot read still has a place (R-3043, 2026-12-24)
 

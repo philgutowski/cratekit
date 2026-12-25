@@ -2,202 +2,118 @@ name = "r3074"
 pass_kind = "full"
 
 [[rows]]
-id = "N1_only_after_a_skip"
-description = "_unseen: the stop's own moves are asked only after a sync that skipped a side, as before"
+id = "N1_as_listed_only"
+description = "_unseen: where a person moved others since, the stop's moves are asked about the list alone, as before"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_since.py"]
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_order_after_stop.py"]
 old = '''
-    ways = one.stop_ways
+        since = one.stop_ways[-1]
 '''
 new = '''
-    ways = one.stop_ways if held.side_skipped else ()
+        since = listed
 '''
 
 [[rows]]
-id = "N2_known_moved"
-description = "_unseen: after a stop alone, one that stop knew to be moved is cleared too"
+id = "N2_always_the_moves_order"
+description = "_unseen: the order the stop's moves left is asked about whether or not one not read had to move"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_since.py"]
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_order_after_stop.py"]
 old = '''
-            left = track not in moved_before and (
-                as_left
+    if one.stop_ways and not any(pair_merge.moved_among(way, listed, judged, listed) for way in one.stop_ways):
 '''
 new = '''
-            left = (
-                as_left
+    if one.stop_ways:
 '''
 
 [[rows]]
-id = "N3_whole_list"
-description = "_unseen: after a stop alone, the whole list standing as the moves can have left it is not asked"
+id = "N3_from_every_order"
+description = "_unseen: one not read holds the question to the list only where it moved from every order the stop can have left"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_since.py"]
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_order_after_stop.py"]
 old = '''
-                as_left
-                or bool(ways)
+    if one.stop_ways and not any(pair_merge.moved_among(way, listed, judged, listed) for way in one.stop_ways):
 '''
 new = '''
-                bool(ways)
+    if one.stop_ways and not all(pair_merge.moved_among(way, listed, judged, listed) for way in one.stop_ways):
 '''
 
 [[rows]]
-id = "N4_whole_list_alone"
-description = "_unseen: after a stop alone, only the whole list is asked"
+id = "N4_last_order_only"
+description = "_unseen: only the order with every move sent landed is asked"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_since.py"]
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_order_after_stop.py"]
 old = '''
-                and not any(pair_merge.moved_among(way, listed, (track,), listed) for way in ways)
+    if one.stop_ways and not any(pair_merge.moved_among(way, listed, judged, listed) for way in one.stop_ways):
 '''
 new = '''
-                and False
+    if one.stop_ways and not any(pair_merge.moved_among(way, listed, judged, listed) for way in one.stop_ways[-1:]):
 '''
 
 [[rows]]
-id = "N5_one_order"
-description = "_unseen: after a stop alone, any one order the track was not moved from clears it"
+id = "N5_first_order_only"
+description = "_unseen: only the order with no move but the known ones landed is asked"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_since.py"]
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_order_after_stop.py"]
 old = '''
-                and not any(pair_merge.moved_among(way, listed, (track,), listed) for way in ways)
+    if one.stop_ways and not any(pair_merge.moved_among(way, listed, judged, listed) for way in one.stop_ways):
 '''
 new = '''
-                and not all(pair_merge.moved_among(way, listed, (track,), listed) for way in ways)
-'''
-
-[[rows]]
-id = "N6_no_orders"
-description = "_unseen: with no order of a stopped write, every track is cleared"
-file = "src/cratekit/sync/pair_write.py"
-surface = "user"
-tests = ["tests/test_sync_pair_order_since.py"]
-old = '''
-                or bool(ways)
-                and not any'''
-new = '''
-                or not any'''
-
-[[rows]]
-id = "N7_beside_readable"
-description = "_unseen: beside the tracks that read alone, not another one not read"
-file = "src/cratekit/sync/pair_write.py"
-surface = "user"
-tests = ["tests/test_sync_pair_order_since.py"]
-old = '''
-                and not any(pair_merge.moved_among(way, listed, (track,), listed) for way in ways)
-'''
-new = '''
-                and not any(pair_merge.moved_among(way, listed, (track,), readable) for way in ways)
+    if one.stop_ways and not any(pair_merge.moved_among(way, listed, judged, listed) for way in one.stop_ways[:1]):
 '''
 
 [[rows]]
-id = "N8_in_doubt"
-description = "_unseen: a track that only may have been moved from one of them is not cleared"
+id = "N6_beside_what_reads"
+description = "_unseen: a move is told beside the tracks that read alone"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_since.py"]
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_order_after_stop.py"]
 old = '''
-                and not any(pair_merge.moved_among(way, listed, (track,), listed) for way in ways)
+    if one.stop_ways and not any(pair_merge.moved_among(way, listed, judged, listed) for way in one.stop_ways):
 '''
 new = '''
-                and not any(pair_merge.moved_among(way, listed, (track,), listed, in_doubt=True) for way in ways)
-'''
-
-[[rows]]
-id = "N9_other_starts"
-description = "_unseen: after a stop alone, one off those orders is moved only if it was from every one of them"
-file = "src/cratekit/sync/pair_write.py"
-surface = "user"
-tests = ["tests/test_sync_pair_order_since.py"]
-old = '''
-        if before is None and held.side_skipped:
-'''
-new = '''
-        if before is None:
+    if one.stop_ways and not any(pair_merge.moved_among(way, listed, judged, readable) for way in one.stop_ways):
 '''
 
 [[rows]]
-id = "N10_all_alone"
-description = "_unseen: after a sync that skipped a side, judged as after a stop alone"
+id = "N7_a_tie_holds"
+description = "_unseen: one that may or may not have been moved counts as moved"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_since.py"]
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_order_after_stop.py"]
 old = '''
-        if held.side_skipped:
-            left'''
-new = '''
-        if False:
-            left'''
-
-[[rows]]
-id = "N11_all_skipped"
-description = "_unseen: after a stop alone, judged as after a sync that skipped a side"
-file = "src/cratekit/sync/pair_write.py"
-surface = "user"
-tests = ["tests/test_sync_pair_order_since.py"]
-old = '''
-        if held.side_skipped:
-            left'''
-new = '''
-        if True:
-            left'''
-
-[[rows]]
-id = "S1_skip_whole"
-description = "_unseen: after a skip, the whole list is not asked"
-file = "src/cratekit/sync/pair_write.py"
-surface = "user"
-tests = ["tests/test_sync_pair_order_since.py"]
-old = '''
-            left = as_left or (
-                track not in moved_before and any('''
-new = '''
-            left = (
-                track not in moved_before and any('''
-
-[[rows]]
-id = "S2_skip_known"
-description = "_unseen: after a skip, one known moved is cleared by its own place"
-file = "src/cratekit/sync/pair_write.py"
-surface = "user"
-tests = ["tests/test_sync_pair_order_since.py"]
-old = '''
-            left = as_left or (
-                track not in moved_before and any('''
-new = '''
-            left = as_left or (
-                any('''
-
-[[rows]]
-id = "S3_skip_starts"
-description = "_unseen: after a skip, one off those orders is judged from the order kept alone"
-file = "src/cratekit/sync/pair_write.py"
-surface = "user"
-tests = ["tests/test_sync_pair_order_since.py"]
-old = '''
-            stood.extend(map(last_known, ways))
+    if one.stop_ways and not any(pair_merge.moved_among(way, listed, judged, listed) for way in one.stop_ways):
 '''
 new = '''
-            pass
+    if one.stop_ways and not any(pair_merge.moved_among(way, listed, judged, listed, in_doubt=True) for way in one.stop_ways):
 '''
 
 [[rows]]
-id = "S4_later_order"
-description = "plan_pair: the stop's orders are given though a later sync kept one"
-file = "src/cratekit/sync/pair_plan.py"
+id = "N8_none_sent"
+description = "_unseen: a stop that says no order its moves left is asked for one"
+file = "src/cratekit/sync/pair_write.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_since.py"]
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_order_after_stop.py"]
 old = '''
-            if stopped_write is not None and order_left is None
-            else ()
-        ),
-        stop_began'''
+    if one.stop_ways and not any(pair_merge.moved_among(way, listed, judged, listed) for way in one.stop_ways):
+'''
 new = '''
-            if stopped_write is not None
-            else ()
-        ),
-        stop_began'''
+    if not any(pair_merge.moved_among(way, listed, judged, listed) for way in one.stop_ways):
+'''
+
+[[rows]]
+id = "N9_the_last_stop_alone"
+description = "_unseen: where a person moved others since, only the last stop has to account for the order"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_order_after_stop.py"]
+old = '''
+    began = pair_stopped.began_before(() if ways else one.stop_went, since, judged)
+'''
+new = '''
+    began = pair_stopped.began_before(() if ways else one.stop_went if since is listed else one.stop_went[-1:], since, judged)
+'''

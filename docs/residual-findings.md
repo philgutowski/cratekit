@@ -3449,6 +3449,8 @@ bar's (a): a track a person added is taken off their playlist.
 
 **Closes when:** a track not read at the sync that finishes a stopped order is kept as moved only where it stands off the way those moves went, driven through `sync pair`, and a move a person made of it off that way still leads. An issue: the order a person made is undone and the pair said synced.
 
+**Closed 2026-12-24, #1874.** At a sync that finishes a stopped order, tracks not read are asked together whether the stops' own moves, no more than may have been sent, put them beside the ones that read where they stand; if so each is judged where those moves began too. One off that way is judged as before, and what that leaves is a residual of its own.
+
 ---
 
 ## R-3061. After a sync finished a stopped sync pair's moves with a side skipped, a Tidal order a person makes that Tidal stood in earlier is still undone
@@ -3671,9 +3673,11 @@ the track. Before R-3057 the next sync added it at once, since the removal had n
 
 R-3050 names the same function for another cause, three skipped syncs in a row with no stop among them. R-3060 is the nearest neighbour: there the skipped sync finishes the stopped order itself, here it leaves Tidal where the stop did or a continue finished it. One change may close both.
 
+**Narrowed by #1874, R-3060, 2026-12-25.** The case measured above ends 4, 3, 2, 1 now: after stops alone, the moves that put every track not read where it stands are asked of whether that sync finished the order or left it. The continued run is as it was, and so is a list where a person moved any one of those tracks or of the ones beside them.
+
 **Closes when:** a skipped sync after any stop, continued or not, judges a track it could not read where the stopped write found it, driven through `sync pair`. An issue: an order a person made in rekordbox is undone and the pair said synced.
 
-**Closed 2026-12-25, #1892.** A sync that skips a side after a stop with none skipped before it, continued or not, asks the orders the stop's own moves can have left Tidal in (`StoppedWrite.ways`), and a track none of them needs to have moved is no person's (`pair_write._unseen`, `docs/restart/r3074.md`). A move a person made before or after the stop leads as it did. `tests/test_sync_pair_order_since.py` drives it. The one listing it cannot tell apart is R-3075's.
+**Closed 2026-12-25, #1892.** R-3060 has the case measured above and the continued one right. Where a person moved other tracks on Tidal since, and none of those not read had to be moved from any order the last stop's moves can have left (`StoppedWrite.ways`), R-3060's question is asked of that order and not of the list (`pair_write._unseen`, `docs/restart/r3074.md`). `tests/test_sync_pair_order_since.py` drives it. A move a person made of one not read leads as it did, and with two of them, one moved, both are judged as with no stop.
 
 ---
 
@@ -3685,7 +3689,7 @@ R-3050 names the same function for another cause, three skipped syncs in a row w
 
 **Measured cost.** Driven on fakes through `sync pair` by the review: the stopped order is finished and an order made in rekordbox since is undone, where before R-3049 it led. It needs the move not to have landed and the person to have made the same change by hand. No track is lost.
 
-**Amended 2026-12-25, #1892.** Since R-3074 the same listing is read as the stop's own doing after a stop with no skipped sync before it too, for a track that stop had not known to be moved: a person who makes by hand the very move that was sent and never landed no longer leads there, where before it did. The track that nobody moved, whose move did land, leaves the same listing and was R-3074's own case. Driven by the review of #1892.
+**Amended 2026-12-25, #1892.** Since R-3060 the same listing is read as the stop's own doing after a stop with no skipped sync before it too, and since R-3074 also where a person moved other tracks: a person who makes by hand the very move that was sent and never landed no longer leads there. The track nobody moved, whose move did land, leaves the same listing. Nor can a list be told apart where the stop's last move is not known to have landed and another track moved since reads, from the order before that move, as a move of the one not read: that one still leads, though nobody moved it.
 
 **Closes when:** never by what Tidal lists, since the two histories leave the same listing. Not an issue: rare, and the order is one move to put right.
 

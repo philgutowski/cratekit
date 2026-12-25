@@ -954,6 +954,14 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         stop_moved_nothing=moved_nothing,
         stop_passed=stop_passed,
         stop_finished=stop_finished,
+        stop_went=(
+            pair_stopped.went_since(
+                stopped_write,
+                placeholders.parse_hearted(held.order_left.at) if held.order_left is not None else None,
+            )
+            if stopped_write is not None and held is not None
+            else ()
+        ),
         stop_unread_moved=unread_moved,
         stop_unread_others=bool(moved_unread) and bool(set(unread) - moved_unread),
         stop_unread_unsent=unread_unsent,

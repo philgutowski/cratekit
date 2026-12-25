@@ -1,0 +1,250 @@
+name = "r3060"
+pass_kind = "full"
+
+[[rows]]
+id = "N1_ways_unsaid"
+description = "plan_pair: the plan never says how a stop's moves went"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''            if stopped_write is not None and held is not None
+            else ()
+        ),
+        stop_unread'''
+new = '''            if False
+            else ()
+        ),
+        stop_unread'''
+
+[[rows]]
+id = "N2_all_later"
+description = "went_since: a stop from before the order last kept is read as later than it"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = ''' moment is None or one.at > moment)'''
+new = ''' True)'''
+
+[[rows]]
+id = "N4_first_stop_alone"
+description = "went_since: the earliest stop alone"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''sorted(write.stops, key=lambda one: one.at)
+'''
+new = '''sorted(write.stops, key=lambda one: one.at)[:1]
+'''
+
+[[rows]]
+id = "N5_last_stop_alone"
+description = "went_since: the latest stop alone"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''sorted(write.stops, key=lambda one: one.at)
+'''
+new = '''sorted(write.stops, key=lambda one: one.at)[-1:]
+'''
+
+[[rows]]
+id = "N6_out_of_turn"
+description = "went_since: the stops in the other turn"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''sorted(write.stops, key=lambda one: one.at)
+'''
+new = '''sorted(write.stops, key=lambda one: one.at, reverse=True)
+'''
+
+[[rows]]
+id = "N7_past_sent"
+description = "began_before: a step past the moves sent is on the way"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = ''', default=sent + 1) > sent:'''
+new = ''', default=-1) < 0:'''
+
+[[rows]]
+id = "N8_one_more_sent"
+description = "began_before: one move past those sent is on the way"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = ''', default=sent + 1) > sent:'''
+new = ''', default=sent + 2) > sent + 1:'''
+
+[[rows]]
+id = "N9_off_the_way"
+description = "began_before: any order is on the way"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = ''', default=sent + 1) > sent:'''
+new = ''', default=0) > sent:'''
+
+[[rows]]
+id = "N10_not_there"
+description = "began_before: a track that was not there as the moves began is on their way"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''        if not set(tracks) <= set(start) or min('''
+new = '''        if min('''
+
+[[rows]]
+id = "N11_new_beside"
+description = "began_before: a track new since beside it puts all off the way"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''        if not set(tracks) <= set(start) or min('''
+new = '''        if not set(shown) <= set(start) or min('''
+
+[[rows]]
+id = "N12_listed_through"
+description = "began_before: an earlier stop is held to the list, not to where the next began"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''shown = tuple(one for one in start if one in there)'''
+new = '''shown = tuple(now)'''
+
+[[rows]]
+id = "N19_part_way"
+description = "began_before: an earlier stop that does not account for the next one's start is passed over"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''default=sent + 1) > sent:
+            return ()
+'''
+new = '''default=sent + 1) > sent:
+            break
+'''
+
+[[rows]]
+id = "N18_put_back"
+description = "_unseen: one moved and left where it stands is not moved"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''(moved and (left or pair_merge.stands_as(track, place, was)))'''
+new = '''False'''
+
+[[rows]]
+id = "S1_in_doubt"
+description = "sample, R-3042: one moved is put back on the fewest moves alone"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''readable, in_doubt=moved)'''
+new = '''readable)'''
+
+[[rows]]
+id = "S2_absent_unsaid"
+description = "sample, R-3042: a track not listed is said by the order alone"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''        if moved or track in absent or all('''
+new = '''        if moved or all('''
+
+[[rows]]
+id = "S3_never_ended"
+description = "sample, R-3041: a finished stop's order is never over"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''    return write.pending and kept.finished and kept.finishing == write.run_id
+'''
+new = '''    return False
+'''
+
+[[rows]]
+id = "S4_old_list"
+description = "sample, R-3041: once finished, a track not read is judged by an old list"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''        listed = was
+        if account_after'''
+new = '''        if account_after'''
+
+[[rows]]
+id = "N3_read_alone"
+description = "_unseen: only the tracks that read are asked whether those moves explain them"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''one.stop_went, listed, unread.intersection(last, listed)'''
+new = '''one.stop_went, [x for x in listed if x not in unread], ()'''
+
+[[rows]]
+id = "N13_unmoved_outright"
+description = "_unseen: a track the moves carried is unmoved wherever they began"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''            moved = all(
+'''
+new = '''            moved = not began and all(
+'''
+
+[[rows]]
+id = "N14_never_carried"
+description = "_unseen: a track the moves carried is judged as listed alone"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''places = (there, began) if began else (there,)'''
+new = '''places = (there,)'''
+
+[[rows]]
+id = "N15_new_since_asked"
+description = "_unseen: a track not read that is new since is asked too"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''unread.intersection(last, listed)'''
+new = '''unread.intersection(listed)'''
+
+[[rows]]
+id = "N16_pair_as_listed"
+description = "_unseen: two not read are said to have changed sides by the list alone"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''(track,), unread) for place in places)'''
+new = '''(track,), unread) for place in (there,))'''
+
+[[rows]]
+id = "N17_began_alone"
+description = "_unseen: judged where the moves began alone, whatever the list says"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''places = (there, began) if began else (there,)'''
+new = '''places = (began,) if began else (there,)'''
+
+[[rows]]
+id = "N20_since_unasked"
+description = "began_before: only the stops later than the order last kept must account for it"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''    for start, target, sent, later in reversed(ways):
+'''
+new = '''    for start, target, sent, later in [one for one in reversed(ways) if one[3]]:
+'''
+
+[[rows]]
+id = "N21_both_rules"
+description = "_unseen: R-3060's rule is asked after a sync that skipped a side too"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''() if ways else one.stop_went'''
+new = '''one.stop_went'''

@@ -1670,6 +1670,8 @@ def test_a_track_put_back_leads_for_no_order_a_later_sync_kept(four, steps, last
     [
         (("unread 4", "account 4123", "rekordbox 3214", "move 1", "account 2134", "syncs", "skips account"), "3214"),
         (("unread 3", "account 1324", "rekordbox 2143", "move 1", "skips rekordbox", "rekordbox 3142"), "3142"),
+        # The write's own moves alone put 2 where it stands, so the last order leads (R-3060).
+        (("unread 2", "rekordbox 3421", "move 2", "rekordbox 1324", "skips account", "rekordbox 4321"), "4321"),
     ],
 )
 def test_a_stop_with_no_skipped_sync_before_it_is_read_as_it_was(four, steps, last):
@@ -1680,8 +1682,7 @@ def test_a_stop_with_no_skipped_sync_before_it_is_read_as_it_was(four, steps, la
 @pytest.mark.parametrize(
     "steps, last",
     [
-        # The card: stopped at its second move, and the same stop continued, its order left pending.
-        (("unread 2", "rekordbox 3421", "move 2", "rekordbox 1324", "skips account"), "4321"),
+        # The card's second: the stopped run continued first. Its first is a row of the test above.
         (("unread 1", "rekordbox 3421", "move 2", "continued", "rekordbox 1324", "skips account"), "4321"),
         # Stopped at its first, that stop's own rekordbox side skipped.
         (("unread 2", "rekordbox 3421", "move 1 skip", "rekordbox 1324", "skips account"), "4321"),
