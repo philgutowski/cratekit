@@ -276,7 +276,9 @@ def order_left(
     R-3061. WHEN THE ORDER WAS FINISHED STAYS WHAT IT WAS while each sync since only read the
     account in it, or a pair synced daily with a side skipped would never be past it. NO TIME
     IS SAID WHERE A LIST ALONE shows the account in this order, since any may be an old one, and
-    where it stood all along would then be taken as a person's once the hours pass.
+    where it stood all along would then be taken as a person's once the hours pass. BUT ONE NO
+    OLDER THAN EVERY MOVE SENT (R-3084, :func:`_since_moves`) says it, where no time stands for
+    this order: the account did stand in it once they were over.
     """
     from cratekit.modules.outbound import pairs
 
@@ -292,6 +294,8 @@ def order_left(
         else tuple(content_id for content_id, _row in one.rekordbox_before)
     )
     listed: Sequence[str] = one.account_listed
+    #: R-3084. Whether ``now`` is what a list says, whole.
+    read = not one.withheld
     finished = one.stop_finished
     if one.finishing_order and _was_finished(held, one.finishing):
         finished = True
@@ -299,7 +303,7 @@ def order_left(
         # stands, nor of whether a track it does not read was moved.
         listed = was
         if account_after is None:
-            now = was
+            now, read = was, False
     elif one.finishing_order and not one.withheld:
         # R-3041. READ BACK IN THE ORDER OWED by this write, or by its plan where it had
         # nothing to ask of the account: its moves are over.
@@ -308,8 +312,12 @@ def order_left(
     finished_at = held.order_left.finished_at if finished and _was_finished(held, one.finishing) else ""
     # An add alone moves nothing, and is answered over whatever list the plan read.
     moved = account_after is not None and one.account_order
+    sent_at = stamp if moved else _sent_at(one, held)
     if finished and moved:
         finished_at = stamp
+    elif finished and read and _since_moves(one, sent_at):
+        if not finished_at or pair_stopped.reordered(was, now):
+            finished_at = stamp
     elif finished_at and pair_stopped.reordered(was, now):
         finished_at = stamp if one.stop_finished else ""
     return pairs.OrderLeft(
@@ -320,10 +328,40 @@ def order_left(
         finishing=one.finishing if one.over_sent_moves else "",
         finished=finished,
         finished_at=finished_at,
+        sent_at=sent_at,
         unseen=_unseen(one, held, was, taken, listed),
         owed=_owed(one, held, now, rekordbox),
         stops_alone=not skipped and (held.order_left is None or held.order_left.stops_alone),
     )
+
+
+
+def _sent_at(one: PairPlan, held: Any) -> str | None:
+    """When any write since the snapshot last sent the account a move, before this one (R-3084).
+
+    KEPT WITH THE ORDER, whatever that says: a stop's record is let go with its run, and a move
+    a finished sync sent has none. Empty where none was sent, None where one is not known.
+    """
+    from cratekit.favorites import placeholders
+
+    said = (one.stops_sent_at, held.order_left.sent_at if held.order_left is not None else "")
+    if None in said:
+        return None
+    return max((at for at in said if at), key=placeholders.parse_hearted, default="")
+
+
+
+def _since_moves(one: PairPlan, sent_at: str | None) -> bool:
+    """Whether the list ``one`` read cannot be from before the last move sent, at ``sent_at`` (R-3084).
+
+    BY WHEN IT WAS ASKED FOR, never when it is written from, which a gate may be answered hours
+    later. No where either is not known.
+    """
+    from cratekit.favorites import placeholders
+    from cratekit.sync import pair_held
+
+    listed_at, last = placeholders.parse_hearted(one.listed_at), placeholders.parse_hearted(sent_at)
+    return listed_at is not None and last is not None and listed_at - last >= pair_held.LATELY
 
 
 
@@ -1557,7 +1595,7 @@ def _write_account(
                 steps.mark(
                     STEP_MOVING,
                     pair_stopped.moving_step(
-                        at=at, start=start, end=end, sent=sent, landed=landed
+                        at=at, start=start, end=end, sent=sent, landed=landed, sent_at=timestamp()
                     ),
                 )
                 steps.carry()

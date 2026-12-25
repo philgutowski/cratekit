@@ -902,7 +902,7 @@ def test_an_order_only_found_finished_says_no_time(four):
 
 @pytest.mark.parametrize("skipped", SIDES)
 def test_an_order_every_move_had_landed_in_says_no_time_where_nothing_was_sent(four, skipped):
-    """No list proves its own age, so an earlier order is judged as it was. What that costs is filed (r3061)."""
+    """Within the hours no list proves its own age. Past them one does (``test_sync_pair_order_found_finished``)."""
     _on_tidal(four, "2143")
     _skipping("rekordbox")
     four.puts(*"4321")

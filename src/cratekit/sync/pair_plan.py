@@ -75,6 +75,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             reader.sift,
         )
     dates: dict[str, str] = {}
+    listed_at = timestamp()
     #: R-1264. Unreadable account tracks by id, and every listed id once, in order.
     unread: Mapping[str, Any] = {}
     listed_order: tuple[str, ...] = ()
@@ -909,6 +910,8 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         account_dates=dict(dates),
         account_before=account_before,
         account_listed=tuple(listed_order or account_now),
+        listed_at=listed_at if stopped_write is not None else "",
+        stops_sent_at=pair_stopped.last_sent(stopped_write.stops) if stopped_write is not None else "",
         order_judged=judging,
         # R-3049. Where a later sync kept the order, that says where the account was left.
         stop_ways=(
