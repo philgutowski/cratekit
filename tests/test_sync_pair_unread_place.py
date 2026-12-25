@@ -1538,6 +1538,28 @@ def test_nor_one_that_wrote_rekordbox_first(four, tidal, ends):
     _ends(four, ends, ends, ends)
 
 
+@pytest.mark.parametrize("rekordbox", ("skip", "apply"))
+def test_nor_after_a_sync_that_skipped_rekordbox_put_it_there(four, rekordbox):
+    """The stop stays on record until a whole sync, its order long there."""
+    _added_behind(four, "43251")
+    _stops_before_a_move(four, rekordbox=rekordbox)
+    _skipping("rekordbox")
+    assert four.provider.members == ["t4", "t3", "t2", "t5", "t1"]
+    _on_tidal(four, "54321")
+    _ends(four, "54321", "54321", "54321")
+
+
+@pytest.mark.parametrize("side", ("rekordbox", "account"))
+def test_a_row_taken_off_after_a_stop_that_wrote_rekordbox_stays_off(four, side):
+    """Both sides held it at that stop, though its order is set aside."""
+    _added_behind(four, "43251")
+    _stops_before_a_move(four, rekordbox="apply")
+    four.right()
+    four.takes_off(side, "5")
+    exited(sync())
+    _stands(four, "4321", "4321")
+
+
 @pytest.mark.parametrize("landed", (1, 2, 3))
 def test_a_stop_among_its_moves_is_finished(four, landed):
     _added_behind(four, "43251")

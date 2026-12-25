@@ -88,25 +88,16 @@ new = '''        put_before = bool(kept_before)
 '''
 
 [[rows]]
-id = "R9_kept_not_known"
-description = "_added_last: a kept order that does not say what is owed is asked"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py"]
-old = '''    owed = {as_key(row) for row in kept.owed}
-    was, now'''
-new = '''    owed = {as_key(row) for row in kept.owed or kept.rekordbox}
-    was, now'''
-
-[[rows]]
 id = "R10_rekordbox_led"
 description = "_added_last: a sync rekordbox's order led is asked"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py"]
-old = ''' or kept.leader != pair_merge.ACCOUNT:
+old = '''    if kept is None or kept.owed is None or kept.leader != pair_merge.ACCOUNT:
+        return frozenset()
 '''
-new = ''':
+new = '''    if kept is None or kept.owed is None:
+        return frozenset()
 '''
 
 [[rows]]
@@ -205,28 +196,6 @@ new = '''if track in links and not links}
 '''
 
 [[rows]]
-id = "R20_no_add_owed"
-description = "_owed: no row the write adds is owed"
-file = "src/cratekit/sync/pair_write.py"
-surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py"]
-old = '''if track in links} - astray
-'''
-new = '''if track in links}
-'''
-
-[[rows]]
-id = "R21_short_add"
-description = "_owed: a write served short asks it too"
-file = "src/cratekit/sync/pair_write.py"
-surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py"]
-old = '''        if not one.withheld:
-            placed'''
-new = '''        if one.withheld or not one.withheld:
-            placed'''
-
-[[rows]]
 id = "R22_said"
 description = "_rows_go: the gate says the row goes where Tidal lists it"
 file = "src/cratekit/sync/pair_screen.py"
@@ -238,12 +207,65 @@ new = '''    if one.unread_behind and one.finishing_order:
 '''
 
 [[rows]]
-id = "R23_said_always"
-description = "plan_pair: the gate says a row was put before it where none was"
+id = "S1_stop_finished"
+description = "plan_pair: a stop of that write before its first move is finished as any other"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py"]
-old = '''        unread_behind=bool(kept_before),
+old = ''' and _put_before_unsent(stopped_write, held, unread):
 '''
-new = '''        unread_behind=bool(followed),
+new = ''' and not stopped_write:
 '''
+
+[[rows]]
+id = "S4_other_order"
+description = "_put_before_unsent: one that owed an order of tracks that read is set aside"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''and one.leader == pair_merge.ACCOUNT and start == target
+'''
+new = '''and one.leader == pair_merge.ACCOUNT
+'''
+
+[[rows]]
+id = "S5_unread_not_placed"
+description = "plan_pair: the order sent does not place the unread track"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''{*firsts, *followed})'''
+new = '''{*firsts})'''
+
+[[rows]]
+id = "S6_gate"
+description = "_goes_behind: the gate does not say what the account's order does"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''    if not (one.unread_behind and one.account_order):
+'''
+new = '''    if not (one.unread_behind and one.account_order and one.rekordbox_writes):
+'''
+
+[[rows]]
+id = "S2_base_dropped"
+description = "plan_pair: what each side held at that stop is dropped with its order"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''    first_sync = held is None or held.first
+'''
+new = '''    first_sync = held is None or held.first
+    if stopped_write is not None and not first_sync and _put_before_unsent(stopped_write, held, unread):
+        stopped_write = None
+'''
+
+[[rows]]
+id = "S3_sent"
+description = "_put_before_unsent: one that sent a move is set aside"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''        return one.sent_nothing and one.leader'''
+new = '''        return one.leader'''

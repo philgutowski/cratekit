@@ -237,9 +237,6 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     first_sync = held is None or held.first
     if stopped_write is None and first_sync:
         stopped_write = reader.first_stop(target.account_id)
-    if stopped_write is not None and not first_sync and _put_before_unsent(stopped_write, held, unread):
-        # R-3081. The kept order still says that row is owed its place, so this plan asks for it as that one did.
-        stopped_write = None
     if stopped_write is not None and stopped_write.pending:
         # U231. An order sent with no read back is pending, so this raises to
         # hold the pair while no reading can be trusted (a first sync too, R-1376).
@@ -479,6 +476,12 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         base = pair_merge.Base(
             account=base_account, rekordbox=base_rekordbox, synced=synced, order=in_order
         )
+
+    based_on = stopped_write
+    if stopped_write is not None and not first_sync and _put_before_unsent(stopped_write, held, unread):
+        # R-3081. WHAT IT HELD IS READ AS EVER, AND NO ORDER IS LEFT TO FINISH: the kept order still says
+        # the row is owed its place, or that it has it.
+        stopped_write = None
 
     asked_rows = reader.asked_rows(target.account_id, held)
     taken_off = _own_adds_taken_off(
@@ -943,7 +946,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         ),
         stop_began=stopped_write.start if stopped_write is not None else (),
         finishing=(
-            stopped_write.run_id
+            based_on.run_id
             if (folded or stopped is not None or reordered_since_stop)
             else ""
         ),
@@ -952,7 +955,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         reordered_since_stop=reordered_since_stop,
         finishing_folded=folded,
         finishing_over=(
-            stopped_write.bases[0].run_id if left is not None and not folded and not first_sync else ""
+            based_on.bases[0].run_id if left is not None and not folded and not first_sync else ""
         ),
         stop_moved_nothing=moved_nothing,
         stop_passed=stop_passed,
@@ -995,7 +998,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         own=frozenset(alias(one.track) for one in asked_rows),
         readded=bool(readded or account_readded),
         stopped=stopped,
-        stopped_write=stopped_write,
+        stopped_write=based_on,
     ):
         # R-3040. RECORDED AS EVER, and what the write said of these kept beside that snapshot,
         # since a pair left waiting beside another change would undo a person's next edit.
@@ -1563,26 +1566,17 @@ def _added_last(
 def _put_before_unsent(write: pair_stopped.StoppedWrite, held: Any, unread: Collection[str]) -> bool:
     """Whether every stop since the snapshot only began to put a row before an unread track on the account (R-3081).
 
-    Its order moves no track that reads, so finishing it as stopped would send nothing and
-    record the sides apart there. ONLY WHERE NO MOVE WAS SENT AND IT CHANGED NOTHING ELSE that
-    a snapshot does not hold: no track on the account since the order kept as it began, and in a
-    rekordbox it wrote, none but a row that order says is owed.
+    Its order moves no track that reads, so finished as a stopped one it would send nothing, and
+    the sides be recorded apart there. NEVER ONE THAT SENT A MOVE, nor where the order kept since
+    does not say what is owed.
     """
     kept = held.order_left
-    if kept is None or kept.owed is None or kept.leader != pair_merge.ACCOUNT:
+    if kept is None or kept.owed is None:
         return False
-    rows = {member.content_id for member in held.rekordbox or ()}
 
     def alone(one: pair_stopped.StoppedWrite) -> bool:
-        standing = {content_id for content_id, _row in one.rekordbox}
         start, target = ([track for track in ids if track not in unread] for ids in (one.start, one.target))
-        return (
-            one.sent_nothing
-            and one.leader == pair_merge.ACCOUNT
-            and start == target
-            and set(one.start) == set(one.target) == set(kept.account)
-            and (not one.written or rows <= standing <= rows.union(kept.owed))
-        )
+        return one.sent_nothing and one.leader == pair_merge.ACCOUNT and start == target
 
     return all(map(alone, write.stops or (write,)))
 
