@@ -3994,3 +3994,45 @@ later order in rekordbox nothing is lost. No track is lost.
 **Closes when:** a track off the way those moves went, while the ones that read are on it, is kept as moved, and no
 older list Tidal serves again reads so, driven through `sync pair`. An issue: the order a person made on Tidal
 is undone and the pair said synced.
+
+---
+
+## R-3097. A track a sync asked Tidal for itself where no date of that add could be read, taken off both sides and put back on Tidal within ten minutes, is taken off there again
+
+**Found:** at the build of R-3059, #1873, 2026-12-24.
+
+**The mechanism.** What is left of R-3059. A sync's own add is held to the date Tidal's answer gave it. Where there is
+none, the ten minutes of R-3046 stand: the answer was lost, the track was left out of it and found by the read
+back, the playlist was served from before the add or gave no date, or the add was one of a second or later
+request, after 100 tracks, that failed, where the adapter does not tell one never sent from one in doubt.
+
+**Measured cost.** Driven on fakes through `sync pair`: put back on Tidal two minutes on, the next sync takes the
+track off there, as before R-3059, and added once more after that it stays.
+
+**Where the date could be had.** A read back lists each track with its own date, and so does the next sync's listing while the
+track stands on both sides. Neither is held.
+
+**Closes when:** those dates are held in place of the ten minutes. Ledger only: it needs a lost answer or a stale
+one, and then three acts inside ten minutes.
+
+---
+
+## R-3098. The date a sync holds its own add to is the playlist's, and how it stands to the date Tidal gives the track was never seen on a live account
+
+**Found:** at the build of R-3059, #1873, 2026-12-24.
+
+**The mechanism.** `last_item_added_at`, which the client reads inside its add, says when a playlist's last track was
+added. The plan compares it with the date Tidal lists for the track. Nothing here shows the two are the same moment, so
+`OWN_ADD_OVER` holds a minute over it, a choice and not a measured fit.
+
+**Measured cost.** None seen, since no live account was asked. On fakes, a track dated more than a minute after its playlist, taken off
+in rekordbox alone, would come back on both sides, which R-3046 ended. Dated within it, it stays off, driven at 30
+seconds. A person's put back inside the same minute is taken off: with Tidal's clock more than about nine minutes ahead
+that is new, since it is dated past the ten minutes that stood before (4 of 4 at 700 and 3600 seconds ahead).
+
+**A second way in, by old readings.** Where the plan's listing, the adapter's own and the opened playlist all lack a person's add
+from more than a minute before, and the reading inside the sync's add is from between the two, the date is the person's and the count
+beside it agrees. The sync's own add, off in rekordbox alone since, then comes back where Tidal's clock runs ahead, driven at
+300 seconds; clocks level it stays off. The readings were made by a fake; no provider was seen serving them.
+
+**Closes when:** an attended sitting reads both dates of one add, and the minute is cut to what it shows. Ledger only.
