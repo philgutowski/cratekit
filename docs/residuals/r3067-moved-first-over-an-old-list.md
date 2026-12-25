@@ -4,7 +4,7 @@ found: at the build of R-3067, #1881, 2026-12-25.
 issue: no
 ---
 
-**The mechanism.** `pair_held.known_gone` says a track cannot stand at the first place unseen while one left ahead of it is
+**The mechanism.** The rule that keeps a track that stood first or second (`r3067-first-or-second-goes-back.md`) says a track cannot stand at the first place unseen while one left ahead of it is
 listed further on, which holds unless a person moved it. With the first track taken off as well, the old list and the
 right one differ in the first place alone, which the read from the second track agrees with (R-2964).
 

@@ -343,7 +343,7 @@ def check(
                     f"it declares {short.declared} track(s) and served {short.listed}"
                     if short is not None
                     else f"it served the {len(listing.order)} track(s) the plan read"
-                    if tuple(listing.order) == tuple(one.account_listed)
+                    if one.taken_off_there and tuple(listing.order) == tuple(one.account_listed)
                     else f"it was synced lately and served {len(listing.order)} track(s) "
                     f"other than the plan's"
                     if there is None or there.doubt(listing.order) is None
