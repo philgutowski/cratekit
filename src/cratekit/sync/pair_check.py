@@ -362,13 +362,7 @@ def check(
                 )
                 continue
             now = pair_merge.distinct(listing.tracks)
-            # R-3057. A TRACK A SYNC PUT THERE ITSELF, planned off for the date of that add, and
-            # dated anew since: a person put it back, in this run's stop or before its write.
-            again = [
-                track
-                for track in one.own_adds_off
-                if track in listing.tracks and listing.dates.get(track) != one.account_dates.get(track)
-            ]
+            again = _put_back(one, listing)
             if again:
                 moved.append(
                     Moved(
@@ -731,6 +725,27 @@ AGAIN = (
     "run crate sync pair again as a new run, without --run, and answer both gates over "
     "the plan it shows now; a continue of this run reads its held plan and refuses again"
 )
+
+
+def _put_back(one: PairPlan, listing: intake_cli.Readable) -> list[str]:
+    """The tracks the plan takes off that a person put on the account again since, in this run's stop or before its write.
+
+    TOLD BY THE ACCOUNT'S OWN DATE of each one still listed, against the date the plan read
+    (R-3065). A LATER ONE ALONE, and with no date on either side it is not told, so a removal
+    that never landed, or was never dated, is made as the gates showed. ONE A SYNC PUT THERE
+    ITSELF was planned off for the date of that add, so any other date refuses, none among
+    them (R-3057).
+    """
+    from cratekit.favorites import placeholders
+
+    def anew(track: str) -> bool:
+        said, was = listing.dates.get(track), one.account_dates.get(track)
+        if track in one.own_adds_off:
+            return said != was
+        now, then = placeholders.parse_hearted(said), placeholders.parse_hearted(was)
+        return now is not None and then is not None and now > then
+
+    return [track for track in one.account_removes if track in listing.tracks and anew(track)]
 
 
 def refused_stale(exc: CratekitError) -> bool:

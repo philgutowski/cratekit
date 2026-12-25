@@ -105,6 +105,8 @@ ADD_FAILED = "add_failed"
 #: skipped the rekordbox that run wrote, is only ever read beside it.
 FINISHES = "finishes"
 BESIDE = "beside"
+#: R-3052. The order a write that skipped rekordbox was taking its rows to, as account tracks.
+ROW_ORDER = "row_order"
 #: R-3026. The rekordbox row a track asked for was, beside :data:`AT`.
 ROW = "row"
 #: R-3026. When a later write is known to have taken that track off the account again.
@@ -150,6 +152,7 @@ class Owed:
     target: tuple[str, ...]
     leader: str
     rekordbox: tuple[tuple[str, str], ...]
+    row_order: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -197,6 +200,10 @@ class StoppedWrite:
     stops: tuple[StoppedWrite, ...] = ()
     #: R-3037. What the account dated each track this write read there (:func:`with_dates`).
     dates: Mapping[str, str] = field(default_factory=dict)
+    #: R-3052. The order it owed rekordbox's rows, by the account track that places each, the
+    #: account's order leading; without one it could not read whose row keeps rekordbox's
+    #: place. None where it wrote rekordbox, rekordbox led, or it says not.
+    row_order: tuple[str, ...] | None = None
 
     def ordered(self, now: Sequence[str]) -> StoppedWrite | Owed:
         """What says the order owed over the account's order ``now``: a later stop's, or this write's own (R-3020).
@@ -221,6 +228,11 @@ class StoppedWrite:
     def sent_nothing(self) -> bool:
         """Whether this write is known to have sent no move: it records its moves, and recorded none (U234)."""
         return self.moves_recorded and self.moving_at is None
+
+    @property
+    def ways(self) -> tuple[tuple[str, ...], ...]:
+        """Each order this write's own moves can have left the account in, its start where it sent none (R-3049)."""
+        return passed(self.start, self.target)[self.landed : self.sent + 1]
 
     @property
     def pending(self) -> bool:
@@ -291,14 +303,17 @@ def ordering_step(
     add_failed: bool = False,
     finishes: str = "",
     beside: bool = False,
+    row_order: Sequence[str] | None = None,
 ) -> dict[str, Any]:
     """What a write records as it begins an account order, for a later plan to read.
 
     ``left`` (U1201) and ``add_failed`` (R-3011) are for a continue of the same run
     alone (:func:`left_by`, :func:`begun`). ``finishes`` and ``beside`` (R-3020) say
     which stopped write it was finishing, and that it never stands in that one's place.
+    ``row_order`` is :class:`StoppedWrite`'s (R-3052).
     """
     return {
+        **({ROW_ORDER: [str(one) for one in row_order]} if row_order is not None else {}),
         **({FINISHES: str(finishes)} if finishes else {}),
         **({BESIDE: True} if beside else {}),
         **({ADD_FAILED: True} if add_failed else {}),
@@ -585,6 +600,7 @@ def _read(
         ),
         finishes=str(value.get(FINISHES) or ""),
         beside=value.get(BESIDE) is True,
+        row_order=_ids(value.get(ROW_ORDER)),
     )
 
 
@@ -638,11 +654,11 @@ def left_on_both(
     One that a single side held is a change still owed to the other, which its record
     would read as never made, so that track stays as the write before left it.
     """
-    account, rekordbox = _account_left(writes[0]), writes[0].rekordbox
+    account, rekordbox = account_left(writes[0]), writes[0].rekordbox
     agreed: dict[str, datetime] = {}
     dates = dict(writes[0].dates)
     for write in writes[1:]:
-        now = _account_left(write)
+        now = account_left(write)
         there = {track(one) for one in now}
         here = {row(content_id) for content_id, _row in write.rekordbox}
         both, owed = there & here, there ^ here
@@ -659,7 +675,7 @@ def left_on_both(
     return LeftOnBoth(account, rekordbox, agreed, dates)
 
 
-def _account_left(write: StoppedWrite) -> tuple[str, ...]:
+def account_left(write: StoppedWrite) -> tuple[str, ...]:
     """The account as ``write`` left it, in the order it asked: a track that never landed is not there."""
     there = set(write.start)
     return tuple(one for one in pair_merge.placed(write.target, write.start) if one in there)
@@ -803,7 +819,8 @@ def _with_owed(write: StoppedWrite, finishing: Iterable[StoppedWrite]) -> Stoppe
     if not later:
         return write
     last = max(later, key=lambda one: one.at)
-    return replace(write, owed=Owed(last.run_id, last.start, last.target, last.leader, last.rekordbox))
+    owed = Owed(last.run_id, last.start, last.target, last.leader, last.rekordbox, last.row_order)
+    return replace(write, owed=owed)
 
 
 def front_moves(before: Sequence[str], order: Iterable[str]) -> list[str]:
@@ -906,7 +923,7 @@ def reordered(kept: Sequence[str], now: Sequence[str]) -> bool:
 
 
 __all__ = [
-    "Asked", "LeftOnBoth", "Owed", "StoppedWrite", "account_of", "asked_lately", "asked_row", "asked_rows",
+    "Asked", "LeftOnBoth", "Owed", "StoppedWrite", "account_left", "account_of", "asked_lately", "asked_row", "asked_rows",
     "doubted_since", "finished", "front_moves", "known_off", "left_on_both", "left_out", "moving_step", "row_of",
     "shows", "ordering_step", "passed", "passed_by", "positions", "reached", "reordered", "stopped_writes", "with_dates"
 ]

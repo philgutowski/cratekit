@@ -1,0 +1,116 @@
+name = "r3065"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_not_looked_for"
+description = "check: one put back on Tidal since the plan is not looked for"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_put_back_before_a_continue.py", "tests/test_sync_pair_own_add_new_skipped.py"]
+old = '''            again = _put_back(one, listing)
+'''
+new = '''            again = []
+'''
+
+[[rows]]
+id = "R2_own_adds_alone"
+description = "_put_back: only the tracks a sync put there itself, as before the change"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_put_back_before_a_continue.py", "tests/test_sync_pair_own_add_new_skipped.py"]
+old = '''for track in one.account_removes if track in listing.tracks and anew(track)]'''
+new = '''for track in one.own_adds_off if track in listing.tracks and anew(track)]'''
+
+[[rows]]
+id = "R3_any_listed"
+description = "_put_back: any such track still listed, its date not asked"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_put_back_before_a_continue.py", "tests/test_sync_pair_own_add_new_skipped.py"]
+old = '''if track in listing.tracks and anew(track)]'''
+new = '''if track in listing.tracks]'''
+
+[[rows]]
+id = "R4_not_listed_too"
+description = "_put_back: one no longer listed is asked for its date as well"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_put_back_before_a_continue.py", "tests/test_sync_pair_own_add_new_skipped.py"]
+old = '''if track in listing.tracks and anew(track)]'''
+new = '''if anew(track)]'''
+
+[[rows]]
+id = "R5_every_track_listed"
+description = "_put_back: every track the plan read, not those it takes off"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_put_back_before_a_continue.py", "tests/test_sync_pair_own_add_new_skipped.py"]
+old = '''for track in one.account_removes if track in listing.tracks'''
+new = '''for track in one.account_now if track in listing.tracks'''
+
+[[rows]]
+id = "R6_same_date_counts"
+description = "_put_back: the date the plan read counts as later"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_put_back_before_a_continue.py", "tests/test_sync_pair_own_add_new_skipped.py"]
+old = '''then is not None and now > then'''
+new = '''then is not None and now >= then'''
+
+[[rows]]
+id = "R7_any_other_date"
+description = "_put_back: an earlier date counts too"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_put_back_before_a_continue.py", "tests/test_sync_pair_own_add_new_skipped.py"]
+old = '''then is not None and now > then'''
+new = '''then is not None and now != then'''
+
+[[rows]]
+id = "R8_a_second_over"
+description = "_put_back: a date must be a second later than the plan's"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_put_back_before_a_continue.py", "tests/test_sync_pair_own_add_new_skipped.py"]
+old = '''then is not None and now > then'''
+new = '''then is not None and (now - then).total_seconds() >= 1'''
+
+[[rows]]
+id = "R9_plan_undated_refuses"
+description = "_put_back: a date where the plan read none counts as later"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_put_back_before_a_continue.py", "tests/test_sync_pair_own_add_new_skipped.py"]
+old = '''return now is not None and then is not None and now > then'''
+new = '''return now is not None and (then is None or now > then)'''
+
+[[rows]]
+id = "R10_list_undated_refuses"
+description = "_put_back: no date where the plan read one counts as later"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_put_back_before_a_continue.py", "tests/test_sync_pair_own_add_new_skipped.py"]
+old = '''return now is not None and then is not None and now > then'''
+new = '''return then is not None and (now is None or now > then)'''
+
+[[rows]]
+id = "R11_own_add_as_the_rest"
+description = "_put_back: a sync's own add is refused for a later date alone"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_put_back_before_a_continue.py", "tests/test_sync_pair_own_add_new_skipped.py"]
+old = '''        if track in one.own_adds_off:
+            return said != was
+'''
+new = ''''''
+
+[[rows]]
+id = "R12_written_over"
+description = "check: the list put back on is named, and the held read of it kept"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_put_back_before_a_continue.py", "tests/test_sync_pair_own_add_new_skipped.py"]
+old = '''put there again since the plan, which takes them off",
+                        listed=True,'''
+new = '''put there again since the plan, which takes them off",
+                        listed=False,'''
