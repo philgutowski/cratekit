@@ -193,6 +193,15 @@ def load(
     return plan, held, dict(extra) if isinstance(extra, dict) else {}, ""
 
 
+def held_at(run_id: str) -> str:
+    """When this run's plan was held, as written, or the empty string when that does not read."""
+    try:
+        raw = json.loads(path(run_id).read_text())
+    except (OSError, ValueError):
+        return ""
+    return str(raw.get("held") or "") if isinstance(raw, dict) else ""
+
+
 def release(run_id: str) -> None:
     """Let go of a run's held plan and its write's steps (U210), once the run has written or stopped."""
     for one in (path(run_id), steps_path(run_id)):

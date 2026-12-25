@@ -379,7 +379,8 @@ take it as any provider stop, after the hour.
   `remediation.steps`, deleting the store it names. Then plan once more as a
   new run (`crate --output json sync pair`, never `--run` the refused run,
   which refuses again), rehearse and answer as above. When every
-  list was only served stale or lagging, its step names `crate --run RUN sync
+  list was only served stale or lagging, and none is said to have gained a
+  track since the plan (R-3094), its step names `crate --run RUN sync
   pair` instead: run that a few minutes later, and plan a new run only if it
   then says a list moved (R-2926). Report each refusal with its calls; a second
   refusal in a pass stops this step, reported, so the hour is left for the

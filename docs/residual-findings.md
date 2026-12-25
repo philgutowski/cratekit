@@ -3938,6 +3938,8 @@ the add within six hours of it or from between a person's own edits at any time,
 
 ## R-3094. The check before the write says a pair was synced lately, and to continue, where a person added on Tidal more than six hours after that sync
 
+**Closed 2026-12-25, #1908.** Past six hours the sentence says how many hours ago the last sync on record was, and a list that shows a track Tidal dates after the plan names a new run (`docs/restart/r3094.md`).
+
 **Found:** at the second review round of R-3067, #1881, 2026-12-25.
 
 **The mechanism.** A plan that takes a row out for a track gone from Tidal has its list read again before the write,
@@ -3948,7 +3950,7 @@ the sentence for a pair synced lately and advises to continue the run.
 gate waited, the list with 7 alone served. Refused with nothing written, as it must be, but the sentence is wrong and the
 continue it advises is refused in turn, since the list has gained tracks. `main` says so at once and names a new run.
 
-**Closes when:** the sentence reads the hours, and the advice whether the list gained tracks. Ledger only: words, and one wasted continue.
+**Closes when:** the sentence reads the hours, and the advice whether the list gained tracks. Its issue is #1908, since the refusal said something false and advised a step that cannot finish.
 
 ---
 
