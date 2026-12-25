@@ -860,6 +860,19 @@ def test_a_track_added_on_tidal_since_the_stop_hides_nothing_the_moves_carried(f
     assert [one for one in four.held if one != "5"] == list("2143")
 
 
+@pytest.mark.parametrize("move", (1, 3))
+def test_a_stop_from_before_the_order_last_kept_does_not_hide_what_the_next_ones_moves_carried(four, move):
+    """The first left Tidal 4, 3, 2, 1 and that order was kept, so the second alone carried 4 since."""
+    _finished(four, move=move)
+    four.puts(*"3421")
+    four.stopped_by(lands=True, move=1)
+    _finishes_unread(four, "4")
+    assert _said_unseen(four) == []
+    four.puts(*"2143")
+    exited(sync())
+    _settled_as(four, *"2143")
+
+
 @pytest.mark.parametrize(
     "ways, now, tracks, began",
     [

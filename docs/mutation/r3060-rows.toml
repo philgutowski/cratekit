@@ -17,7 +17,7 @@ new = '''            if False
         stop_unread'''
 
 [[rows]]
-id = "N2_every_stop"
+id = "N2_stops_before"
 description = "went_since: a stop from before the order last kept is said too"
 file = "src/cratekit/sync/pair_stopped.py"
 surface = "user"
