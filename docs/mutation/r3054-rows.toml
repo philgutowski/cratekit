@@ -128,6 +128,17 @@ tests = ["tests/test_sync_pair_unread_place.py"]
 old = '''key in counted or key in reads and key not in unplaced]'''
 new = '''key in counted or key in reads]'''
 
+[[rows]]
+id = "M15_withdrawn_place_read"
+description = "_unread_reordered: where the record keeps what the service withdrew is read as its place"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''[one for one in held.account or () if one not in held.kept_off]
+    unseen = kept.unseen'''
+new = '''list(held.account or ())
+    unseen = kept.unseen'''
+
 [[dropped]]
 id = "M8_order_never_written"
 description = "plan_pair: counted for a pair whose Tidal order is never written"

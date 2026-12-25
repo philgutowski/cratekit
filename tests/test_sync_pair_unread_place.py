@@ -613,8 +613,10 @@ def test_a_kept_order_that_lacked_it_on_tidal_says_nothing_of_its_place(four):
 
 def test_a_skipped_sync_finishing_a_stopped_order_does_not_say_what_is_owed(four):
     _reads(four, "3")
-    four.puts("2", "1", "3", "4")
     _on_tidal(four, "3124")
+    _skipping("rekordbox")
+    four.right()
+    four.puts("2", "1", "3", "4")
     _stops_before_a_move(four, rekordbox="apply")
     four.right()
     _skipping("account")
@@ -982,6 +984,7 @@ def test_a_row_whose_first_release_left_tidal_is_not_moved_there(four):
     exited(sync())
     assert four.held == ["3", "1", "4", "2"]
 
+
 def test_a_release_the_service_brought_back_elsewhere_is_no_move_on_tidal(four):
     """1 was swapped for another release and back, with no title; the service placed it, so rekordbox's order leads."""
     world, members = four.world, four.provider.members
@@ -994,6 +997,20 @@ def test_a_release_the_service_brought_back_elsewhere_is_no_move_on_tidal(four):
     four.puts("3", "2", "4", "1")
     exited(sync())
     assert [one for one in four.held if one != "1"] == ["3", "2", "4"]
+
+
+def test_one_the_service_withdrew_and_brought_back_is_no_move_on_tidal(four):
+    """R-3054. The record keeps 1 last, where no list held it, so 1 back first with no title is nobody's move."""
+    four.world.account.withdrawn.add("t1")
+    four.provider.members.remove("t1")
+    exited(sync())
+    four.right()
+    four.world.account.withdrawn.discard("t1")
+    four.provider.members.insert(0, "t1")
+    _reads(four, "1")
+    four.puts("1", "2", "4", "3")
+    exited(sync())
+    assert four.held == ["1", "2", "4", "3"]
 
 
 def test_one_put_back_on_tidal_as_it_reads_counts_for_no_other(four):
