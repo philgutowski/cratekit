@@ -103,15 +103,6 @@ old = '''stop_passed or bool(adds_moved) or (off_path'''
 new = '''stop_passed or (off_path'''
 
 [[rows]]
-id = "P2_unread_moved"
-description = "plan_pair: an unread track on the list or passed counts"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = ["tests/test_sync_pair_stopped_add_moved.py"]
-old = '''[one for one in reading if one not in unread],'''
-new = '''reading,'''
-
-[[rows]]
 id = "P3_unread_beside"
 description = "plan_pair: beside an unread track the move is read as that one's"
 file = "src/cratekit/sync/pair_plan.py"
@@ -202,8 +193,8 @@ description = "_stood_so: only the snapshot says how the account stood before"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_stopped_add_moved.py"]
-old = '''for order in (tuple(held.account or ()), *ways)'''
-new = '''for order in (tuple(held.account or ()),)'''
+old = '''in ((snapshot, snapshot), *held.order_ways)'''
+new = '''in ((snapshot, snapshot),)'''
 
 [[rows]]
 id = "P13_snapshot_not_known"
@@ -211,5 +202,14 @@ description = "_stood_so: the snapshot does not say how the account stood before
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_stopped_add_moved.py"]
-old = '''for order in (tuple(held.account or ()), *ways)'''
-new = '''for order in ways'''
+old = '''in ((snapshot, snapshot), *held.order_ways)'''
+new = '''in held.order_ways'''
+
+[[rows]]
+id = "P14_ends_alone"
+description = "_stood_so: an order between two of a sync's own moves is a person's"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stopped_add_moved.py"]
+old = '''track in start and pair_stopped.reached(start, end, reading)'''
+new = '''track in start and any(pair_stopped.shows(one, reading) for one in (start, end))'''

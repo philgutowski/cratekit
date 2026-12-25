@@ -582,13 +582,14 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         if snapshot_at is not None:
             # R-3076. NOR IS AN ORDER ITS PATH LEAVES THE WRITE'S where one of its own adds stands
             # before a track it read there, whose move is a person's. As before for one that does
-            # not read or passed none that does, one the write no longer places or that is to come
-            # off, and one the account is known to have held there before.
+            # not read or passed none that does, since a listing dates only what it reads, one the
+            # write no longer places or that is to come off, and one the account is known to have
+            # held there before.
             adds_moved = tuple(
                 one
                 for one in pair_stopped.adds_moved(
                     stopped_write,
-                    [one for one in reading if one not in unread],
+                    reading,
                     added=lambda one: placeholders.parse_hearted(dates.get(one)),
                     since=snapshot_at,
                     own=frozenset(one.track for one in asked_rows if one.landed),
@@ -1177,12 +1178,13 @@ def _since_finished(
 def _stood_so(held: Any, track: str, reading: Sequence[str]) -> bool:
     """Whether ``reading`` is an order the account is known to have held ``track`` in before (R-3076).
 
-    The provider may serve that list again, so it says nothing of a person's move.
+    The provider may serve that list again, or one from between two of a sync's own moves, so
+    it says nothing of a person's move.
     """
-    ways = [end for way in held.order_ways for end in way]
+    snapshot = tuple(held.account or ())
     return any(
-        track in order and pair_stopped.shows(order, reading)
-        for order in (tuple(held.account or ()), *ways)
+        track in start and pair_stopped.reached(start, end, reading)
+        for start, end in ((snapshot, snapshot), *held.order_ways)
     )
 
 

@@ -330,18 +330,19 @@ def test_a_list_from_before_the_last_whole_sync_served_again_is_no_move(three, r
 
 
 @WRITES
-def test_an_order_a_skipped_sync_left_served_again_is_no_move(three, rekordbox):
+@pytest.mark.parametrize("old", ("1423", "4123"), ids=("as-it-left-it", "between-its-moves"))
+def test_an_order_a_skipped_sync_left_served_again_is_no_move(three, rekordbox, old):
     """4 was put second there by a sync the snapshot never knew of, minutes before it was added again."""
     three.puts("1", "4", "2", "3", add=("4",))
     _skipping("rekordbox")
     three.right()
-    assert three.provider.members == ["t1", "t4", "t2", "t3"]
+    assert three.provider.members == ["t1", "t4", "t2", "t3"] and len(three.provider.moves) == 2
     _dates(three, *"123", then="4")
     was = dict(three.world.dates)
     three.takes_off("account", "4")
     three.takes_off("rekordbox", "4")
     _stops_adding(three, rekordbox=rekordbox)
-    with _serving(three, "1423", was):
+    with _serving(three, old, was):
         exited(sync())
     _settles(three, "3421")
 
