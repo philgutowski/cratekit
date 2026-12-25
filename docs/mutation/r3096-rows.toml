@@ -275,6 +275,45 @@ new = '''
 '''
 
 [[rows]]
+id = "N22_hours_not_asked"
+description = "_moved_off: kept though the snapshot is recent and an order from before it may be served"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
+old = '''
+    if pair_held.lately(placeholders.parse_hearted(held.synced), pair_model._now()):
+'''
+new = '''
+    if False:
+'''
+
+[[rows]]
+id = "N23_not_let_go"
+description = "_unseen: one listed back where the stop left it is still kept as moved"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
+old = '''
+        if before is not None and before.by_stop and not one.withheld and not pair_merge.moved_among(
+'''
+new = '''
+        if False and not pair_merge.moved_among(
+'''
+
+[[rows]]
+id = "N24_let_go_of_any"
+description = "_unseen: one any sync kept as moved is let go of so, not those told from one list alone"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
+old = '''
+        if before is not None and before.by_stop and not one.withheld and not pair_merge.moved_among(
+'''
+new = '''
+        if before is not None and not one.withheld and not pair_merge.moved_among(
+'''
+
+[[rows]]
 id = "S1_r3074_as_listed"
 description = "sample, R-3074: the stop's moves are asked about the list alone"
 file = "src/cratekit/sync/pair_write.py"
@@ -285,17 +324,4 @@ old = '''
 '''
 new = '''
         since = listed
-'''
-
-[[rows]]
-id = "S2_r3060_not_asked"
-description = "sample, R-3060: a track the stop's moves carried is judged as if there were none"
-file = "src/cratekit/sync/pair_write.py"
-surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
-old = '''
-        places = (there, began) if began else (there,)
-'''
-new = '''
-        places = (there,)
 '''

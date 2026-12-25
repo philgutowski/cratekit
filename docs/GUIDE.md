@@ -3410,7 +3410,9 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   other tracks on Tidal since and never it (R-3074); anywhere else it is judged as said here. Where
   the tracks Tidal names do stand as those moves left them and it does not, you moved it, and Tidal's
   order leads though it stands where the older order could have it, as long as the sync you answered
-  `skip` on had no order to send Tidal and Tidal still lists it there at the next (R-3096).
+  `skip` on had no order to send Tidal, Tidal still lists it there at the next, and the last sync that
+  wrote both sides is over six hours old. Sooner, Tidal may be serving an order from before that sync,
+  which looks the same, so nothing is read from it (R-3096).
 - An order is sent in one go, then read once, about 30 seconds later or
   after the other pairs are written. Not served yet, the pair is pending: the
   run ends ok and names it, every track is on Tidal and rekordbox is

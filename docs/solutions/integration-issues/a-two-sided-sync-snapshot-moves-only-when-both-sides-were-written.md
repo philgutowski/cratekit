@@ -188,10 +188,12 @@ had brought: two changes to one function are to be run against each other's test
 Those two only take a move away from a person. The other half (R-3096): where the tracks that read stand
 as the moves left them and one that does not read is elsewhere, a person moved it, though the fewest moves
 against the older order say nothing did. An order from before the snapshot, which no record knows, shows
-the same at that sync, and the first build put one on both sides. So what is kept is that the track was off
-THE ORDER THE MOVES LEFT, marked as told from one list (`pairs.Unseen.by_stop`), and the next plan leads for
-it only while the list as read still shows it off there: a doubt no one list can settle is recorded with
-what would settle it. Two more traps, each found by random histories and by an older test. Where the sync
+the same. The first build put one on both sides; the second marked the record as told from one list and
+let the next list unsay it, and the review still drove one through: a skipped sync in between took the old
+order, and the record was spent. A doubt carried forward is lost at the first step that acts on it. Time
+settles it instead, before anything is kept: no order from before the snapshot is served once that is six
+hours old (`pair_held.LATELY`), and sooner nothing is kept. The mark stays for an order a person made and
+put back since (`pairs.Unseen.by_stop`), let go of as soon as one list has the track back. Two more traps, each found by random histories and by an older test. Where the sync
 that finds it sends the rest of the order, the stopped order is what stands on the account, and would lead
 as the person's; the order is kept once before the account is asked, so that is told from the plan, not
 from where the list ended. And a track an earlier sync had said was moved, put back since, is off that way too.
