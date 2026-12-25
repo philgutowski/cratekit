@@ -1333,6 +1333,15 @@ def test_an_order_tidal_held_with_a_track_added_there_since_the_snapshot_is_one_
     _waits_for_the_old(four, "12345")
 
 
+def test_an_order_a_whole_syncs_moves_passed_is_one_too(four):
+    """2, 1, 3, 4 is where the first of the moves to 4, 3, 2, 1 left Tidal."""
+    _synced_as(four, "4321")
+    assert "2134" not in {"".join(one[1:] for one in order) for _until, way in four.pair().ways_before for order in way}
+    four.puts(*"2134")
+    four.stopped_by(lands=True, move=1)
+    _waits_for_the_old(four, "2134")
+
+
 @pytest.mark.parametrize("whole", (True, False), ids=("a-sync-since", "the-stop-alone"))
 def test_a_snapshots_order_a_track_was_taken_off_of_since_is_one_too(four, whole):
     """No way Tidal went since begins there, 2 being off it by then, and 2 is put back with the order."""

@@ -191,7 +191,7 @@ if one in there) == tuple(one for one in wanted if one in state):
 
 [[rows]]
 id = "W1_what_was_read"
-description = "_ways_before: the order that sync read Tidal in is not kept"
+description = "_ways_before: the orders that sync's own moves passed are not kept"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_settle.py"]
