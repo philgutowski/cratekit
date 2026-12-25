@@ -971,27 +971,29 @@ def _forget_dates(playlist_id: str, tracks: Sequence[str]) -> None:
 
 
 def _date_own_adds(
-    cfg: config.Config, playlist_id: str, was: Mapping[str, str], *,
+    cfg: config.Config, playlist_id: str, was: Any, *,
     dated: Mapping[str, str], off: Iterable[str],
 ) -> None:
     """Hold what is known now of the adds this write asked for in place of its ten minutes (R-3059).
 
     ``dated`` is when the account said each was added, and ``off`` those known not to have
-    been, which get back the date held before, in ``was``, since one there after is a
+    been, which get back the date held before, in the pair ``was``, since one there after is a
     person's. Any other keeps the ten minutes, and so does each where this cannot be kept,
     since the add landed and the write goes on.
     """
     from cratekit.favorites import placeholders
     from cratekit.modules.outbound import pairs
 
-    dates = {track: was[track] for track in off if track in was}
+    held = was.account_added if was is not None else {}
+    dates = {track: held[track] for track in off if track in held}
+    given = set(dates).difference(was.added_own if was is not None else ())
     for track, said in dated.items():
         if (at := placeholders.parse_hearted(said)) is not None:
             dates[track] = (at + OWN_ADD_OVER).isoformat()
     if not dates:
         return
     try:
-        pairs.PairStore(cfg).redate(playlist_id, dates)
+        pairs.PairStore(cfg).redate(playlist_id, dates, given=given)
     except (CratekitError, OSError):
         return
 
@@ -1024,17 +1026,6 @@ def _latest(said: Iterable[Any]) -> datetime | None:
     from cratekit.favorites import placeholders
 
     return max((at for one in said if (at := placeholders.parse_hearted(one)) is not None), default=None)
-
-
-def _moved_on(said: str, synced: str) -> bool:
-    """Whether a snapshot's date is one a later write put there as it asked, not the account's (R-3046).
-
-    That write asked after the snapshot, so ITS DATE IS PAST THAT MOMENT BY ``OWN_ADD_WITHIN`` or more.
-    """
-    from cratekit.favorites import placeholders
-
-    at, taken = placeholders.parse_hearted(said), placeholders.parse_hearted(synced)
-    return at is not None and taken is not None and at >= taken + OWN_ADD_WITHIN
 
 
 class Earlier:
@@ -1083,7 +1074,7 @@ class Earlier:
     def latest_date(self) -> datetime | None:
         """The latest date the account is known to have given a track there, by the snapshot and each write's record (R-3045).
 
-        A FORGOTTEN ONE TOO, and not one a write moved on in the snapshot (R-3046), which is no
+        A FORGOTTEN ONE TOO, and not one a write moved on in the snapshot (R-3046, R-3059), which is no
         date of the account's. Read now and not kept, before this write says what it asked.
         """
         from cratekit.modules.outbound import pairs
@@ -1092,7 +1083,11 @@ class Earlier:
         if self._cfg is None:
             return None
         held = pairs.PairStore(self._cfg).get(self._playlist_id)
-        said = [at for at in held.account_added.values() if not _moved_on(at, held.synced)] if held is not None else []
+        said = [
+            at
+            for track, at in (held.account_added.items() if held is not None else ())
+            if track not in held.added_own
+        ]
         for record in held_plan.carried()[0]:
             for key, steps in record.done.items():
                 kept = steps.get(STEP_DATES) if isinstance(steps, Mapping) else None
@@ -1326,11 +1321,10 @@ def _write_account(
     else:
         asked = True
         came: list[adds.Added] = []
-        was: Mapping[str, str] = {}
+        was: Any = None
         try:
             if cfg is not None:
-                pair = pairs.PairStore(cfg).get(playlist_id)
-                was = pair.account_added if pair is not None else {}
+                was = pairs.PairStore(cfg).get(playlist_id)
                 # R-3046. THE SNAPSHOT'S DATE OF EACH MOVES ON, before the request, which may land
                 # and say nothing: until a snapshot is recorded, against its older date this
                 # write's own add would read as a person's. The dates alone.

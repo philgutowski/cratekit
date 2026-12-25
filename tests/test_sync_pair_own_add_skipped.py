@@ -242,10 +242,11 @@ def test_the_store_moves_the_dates_named_and_nothing_else(pair, monkeypatch):
     held = store.leave(pair.account_id, ("t1", "t2"), at=_now().isoformat())
     until = _now().isoformat()
     dates = {"t1": until, "t2": held.account_added["t2"], "t5": until}
-    assert store.redate(pair.account_id, dict.fromkeys(("t1", "t5", "t9"), until)) == replace(held, account_added=dates)
-    assert store.get(pair.account_id) == replace(held, account_added=dates)
+    moved = replace(held, account_added=dates, added_own=("t1", "t5"))
+    assert store.redate(pair.account_id, dict.fromkeys(("t1", "t5", "t9"), until)) == moved
+    assert store.get(pair.account_id) == moved
     # NONE HELD WRITES NOTHING, nor does a pair that is not marked.
     monkeypatch.setattr(pairs.PairStore, "_write", lambda *_args: pytest.fail("written with no date held"))
-    assert store.redate(pair.account_id, {"t8": "", "t9": ""}) == replace(held, account_added=dates)
+    assert store.redate(pair.account_id, {"t8": "", "t9": ""}) == moved
     assert store.redate("unmarked", {"t2": ""}) is None
     assert held_plan.carried() == ([], [])

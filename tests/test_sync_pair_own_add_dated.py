@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 
+from cratekit.core.cause import CratekitError
 from cratekit.modules.outbound import pairs, tidal_account
 from cratekit.sync import pair_plan
 from tests import test_sync_pair_failed_add_request as one_stop
@@ -21,6 +24,7 @@ from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
 from tests.test_sync_pair_discover import sync
 from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
 from tests.test_sync_pair_failed_add_request import _settled_as
+from tests.test_sync_pair_hidden_stop import _every_kept_dates
 from tests.test_sync_pair_own_add_skipped import (
     LONG_AGO,
     WITHIN,
@@ -69,6 +73,10 @@ class DatingPlaylist(MovingPlaylist):
     def __init__(self, *args) -> None:
         super().__init__(*args)
         self.last_item_added_at = None if self.provider.silent else self.provider.last
+
+    def tracks(self, limit=None, offset=0):
+        dates = self.provider.dates
+        return [SimpleNamespace(id=one.id, date_added=dates.get(one.id)) for one in super().tracks(limit, offset)]
 
     def add(self, media_ids, allow_duplicates: bool = False) -> list[str]:
         said = super().add(media_ids)
@@ -181,6 +189,7 @@ def test_an_add_known_to_have_put_nothing_there_leaves_the_date_as_it_was(pair, 
     pair.provider.fails(ceiling, lands=False, add=1)
     failed(gated(rekordbox=rekordbox))
     assert "t5" not in pair.provider.members and dict(pair.pair().account_added) == before
+    assert pair.pair().added_own == ()
     _off_in_rekordbox(pair, outright=False)
     _put_back_on_tidal(pair, after=timedelta(minutes=2))
     _kept_and_named(pair, "1", "2", "5")
@@ -323,3 +332,81 @@ def test_a_date_that_cannot_be_written_after_the_add_leaves_the_ten_minutes_and_
     exited(gated(rekordbox="skip"))
     assert len(calls) == 2 and pair.provider.members == ["t1", "t2", "t5"]
     _held_to(pair, before, "5")
+
+
+@pytest.mark.parametrize("back", (False, True), ids=("in-rekordbox-alone", "put-back"))
+@pytest.mark.parametrize("gap", (0, 30, 90))
+@pytest.mark.parametrize("ahead", (0, 5), ids=("clocks-level", "tidal-5-ahead"))
+def test_a_date_held_of_one_add_does_not_hide_the_date_of_a_later_stops(pair, ahead, gap, back):
+    """R-3045 keeps a stop's own add's date only where it is past each one known, and the one held is up to a minute past Tidal's."""
+    clock = timedelta(minutes=ahead)
+    _off_and_asked_for(pair, ahead=clock)
+    exited(gated(rekordbox="skip"))
+    assert pair.pair().added_own == ("t5",)
+    pair.another_process()
+    pair.provider.ahead = clock + timedelta(seconds=gap)
+    pair.puts("1", "7", "2", "5", "8", add=("7", "8"))
+    pair.stopped_by(lands=True, move=1)
+    pair.right()
+    assert any("t7" in one for one in _every_kept_dates())
+    pair.provider.ahead = clock + timedelta(seconds=gap + 120)
+    pair.takes_off("rekordbox", "7")
+    if back:
+        pair.takes_off("account", "7")
+        pair.provider.members.append("t7")
+        pair.provider.stamps("t7")
+    pair.right()
+    for _ in range(3):
+        exited(sync())
+    assert sorted(pair.held) == [*"125", *("7" if back else ""), "8"]
+    assert pair.provider.members == [f"t{one}" for one in pair.held] and pair.pair().added_own == ()
+
+
+def test_which_dates_are_a_syncs_own_is_kept_and_ends_with_those_dates(pair):
+    _synced(pair)
+    store = pairs.PairStore(pair.world.cfg)
+    at, later = (pair.provider.now.isoformat(), (pair.provider.now + WITHIN).isoformat())
+
+    def own() -> tuple[str, ...]:
+        return store.get(pair.account_id).added_own
+
+    before = store.get(pair.account_id)
+    assert own() == () and "added_own" not in before.to_json()
+    store.redate(pair.account_id, {"t1": at, "t9": at})
+    store.redate(pair.account_id, {"t2": at})
+    assert own() == ("t1", "t2")
+    # THE ACCOUNT'S OWN GIVEN BACK is no longer this product's; a later one held in its place still is.
+    store.redate(pair.account_id, {"t1": before.account_added["t1"], "t2": later}, given=("t1",))
+    assert own() == ("t2",)
+    store.record(pair.account_id, rekordbox=before.rekordbox)
+    assert own() == ("t2",)
+    store.date(pair.account_id, before.account_added)
+    assert own() == ()
+    store.redate(pair.account_id, {"t2": at})
+    store.record(pair.account_id, account=before.account, account_added=before.account_added)
+    assert own() == ()
+
+
+@pytest.mark.parametrize("said", ("t5", [""], [5], {"t5": "t5"}))
+def test_a_pairs_document_that_says_that_wrongly_is_refused(pair, said):
+    _synced(pair)
+    store = pairs.PairStore(pair.world.cfg)
+    document = json.loads(store.path.read_text())
+    document["pairs"][pair.account_id]["added_own"] = said
+    store.path.write_text(json.dumps(document))
+    with pytest.raises(CratekitError) as refused:
+        store.get(pair.account_id)
+    assert refused.value.cause.reason == "sync-pair-store-unusable"
+
+
+def test_a_date_held_of_an_add_and_given_back_after_a_second_that_was_refused_is_still_a_syncs_own(pair):
+    """5's add landed and was dated, and it was taken off and asked for again, with nothing put there: the date is no more Tidal's."""
+    _off_and_asked_for(pair)
+    exited(gated(rekordbox="skip"))
+    held = pair.pair()
+    _off_both(pair)
+    pair.right()
+    pair.add("5")
+    pair.provider.fails(ceiling, lands=False, add=1)
+    failed(gated(rekordbox="skip"))
+    assert pair.pair().account_added == held.account_added and pair.pair().added_own == ("t5",)

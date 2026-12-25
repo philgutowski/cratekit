@@ -120,7 +120,8 @@ minutes. It is the playlist's date and not the track's, and no sitting has compa
 it. A date no later is a playlist served from before the add, and says nothing. Nor does a later one beside a count
 short of what is known to be there: served from between a person's add and ours, it is the person's date, and ours
 would then read as put back. Where Tidal refused a track, or the add's first request is known to have put nothing
-there, the date held before goes back.
+there, the date held before goes back. A date so held is not the account's, and the snapshot says which are (`added_own`):
+R-3045 holds a later add to the latest date the account gave, and the minute over this one hid an add made inside it.
 
 A track the snapshot never held has no date there to move (R-3057, 2026-12-24). It is on one side with no base, which is
 what a person's addition looks like, so what tells them apart must be kept by the write that added it: the row it was,
