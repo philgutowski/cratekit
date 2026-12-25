@@ -945,7 +945,8 @@ def _passes(start: Sequence[str], end: Sequence[str], wanted: list[str]) -> bool
     if not moves:
         return False
     moved = moves[: wanted.index(moves[0]) + 1]
-    return wanted == [*reversed(moved), *(one for one in began if one not in set(moved))]
+    gone = set(moved)
+    return wanted == [*reversed(moved), *(one for one in began if one not in gone)]
 
 
 def may_be_from_before(write: StoppedWrite, now: Sequence[str]) -> bool:
