@@ -183,6 +183,8 @@ def _moved_off(
     would lead in place of the person's.
     NOR WHILE THE PROVIDER MAY SERVE AN ORDER FROM BEFORE THE SNAPSHOT, which no record knows
     and nothing in the list tells from a person's: :data:`pair_held.LATELY` from that sync.
+    One a person made and undid since, with no sync between, is not known either, and served
+    again past that it is kept as theirs.
     """
     from cratekit.favorites import placeholders
     from cratekit.sync import pair_held
@@ -265,10 +267,10 @@ def _unseen(
             track not in moved_before and any(pair_merge.stands_as(track, listed, way) for way in ways)
         )
         before = earlier.get(track)
-        if before is not None and before.by_stop and not one.withheld and not pair_merge.moved_among(
+        if before is not None and before.by_stop and track in one.account_listed and not pair_merge.moved_among(
             before.account, one.account_listed, (track,), one.account_listed
         ):
-            # R-3096. READ BACK WHERE THE STOP LEFT IT, so the list that showed it off there says nothing now.
+            # R-3096. LISTED BACK WHERE THE STOP LEFT IT, so the list that showed it off there says nothing now.
             continue
         order = last if before is None else before.account
         there = listed if not left else order if before is None else one.stop_began

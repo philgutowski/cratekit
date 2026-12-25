@@ -1388,6 +1388,39 @@ def test_one_read_back_where_the_stop_left_it_is_let_go_of_though_it_still_does_
     assert _said_unseen(aged) == []
 
 
+@pytest.mark.parametrize(
+    "short, back, said, ends", (("4", "3142", ("3142", "4", ""), "4123"), ("2", "2314", ("3142", "2", "2"), "2314"))
+)
+def test_a_list_served_short_lets_go_only_of_one_it_shows_back_where_the_stop_left_it(aged, short, back, said, ends):
+    """With 4 left out it shows 2 back there, so 2 put off there again is no older move; with 2 left out it shows nothing."""
+    _finishes_on_an_old_list(aged, "2314")
+    aged.world.unreadable = {"t2"}
+    _on_tidal(aged, back)
+    _served_short(aged, "missing", short)
+    for _ in range(2):
+        aged.right()
+        _skipping("rekordbox")
+    assert _said_unseen(aged) == [said]
+    aged.right()
+    _served_whole(aged, "2314")
+    aged.puts(*"4123")
+    _twice(aged)
+    _settled_as(aged, *ends)
+
+
+@pytest.mark.parametrize("said", (None, "soon", "2999-01-01T00:00:00+00:00"))
+def test_a_snapshot_whose_date_does_not_read_or_is_ahead_keeps_nothing_as_moved_off_there(aged, said):
+    path = pairs.PairStore(aged.world.cfg).path
+    document = json.loads(path.read_text())
+    held = document["pairs"][aged.account_id]
+    held["synced"] = said
+    if said is None:
+        del held["synced"]
+    path.write_text(json.dumps(document))
+    _finishes_on_an_old_list(aged, "2314")
+    assert not any(one.by_stop for one in aged.pair().order_left.unseen)
+
+
 @OFF_IT
 @pytest.mark.parametrize("synced", (0, 5.9))
 @pytest.mark.parametrize("still", (True, False))
