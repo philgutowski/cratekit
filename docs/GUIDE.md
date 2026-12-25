@@ -3345,7 +3345,10 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   the write accepts when nothing else moves; a continue of the refused run
   refuses again. When the lists were only served stale or lagging, nothing says
   they moved: the refusal then names the `crate --run RUN sync pair` to run a
-  few minutes later, which asks for a new run if one did move. A write stopped by the call
+  few minutes later, which asks for a new run if one did move. Where a list
+  served stale already holds a track put on Tidal since the plan, the refusal
+  says how many it gained and names the new run at once (R-3094); more than six
+  hours after the pair's last sync it says how many hours ago that was. A write stopped by the call
   ceiling names the `crate --calls N --run RUN sync pair` that finishes it, with
   `--calls-per-hour` beside it when N is above the hour's budget.
 - The gate's screen names, under `calls to continue`, the `--calls` (and

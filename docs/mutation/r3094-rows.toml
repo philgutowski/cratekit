@@ -1,0 +1,142 @@
+name = "r3094"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_lately_always"
+description = "_old_said: a list other than the plan's is said synced lately whatever the hours"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_hours.py"]
+old = '''
+ago = f"last synced {hours} hours ago" if hours else "synced lately"'''
+new = '''
+ago = "synced lately"'''
+
+[[rows]]
+id = "M2_own_no_hours"
+description = "_old_said: the plan's own list never says the hours"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_hours.py"]
+old = '''
+after the pair was last synced" if hours else ""'''
+new = '''
+after the pair was last synced" if False else ""'''
+
+[[rows]]
+id = "M3_days_for_hours"
+description = "_old_said: the hours counted in days"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_hours.py"]
+old = '''
+int((unavailable.now() - since) / timedelta(hours=1))'''
+new = '''
+int((unavailable.now() - since) / timedelta(days=1))'''
+
+[[rows]]
+id = "M4_continue_kept"
+description = "check: a list that gained a track still names a continue"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_hours.py"]
+old = '''
+                        lags=not gained,
+'''
+new = '''
+                        lags=True,
+'''
+
+[[rows]]
+id = "M5_read_kept"
+description = "check: the held read is not let go for the new run"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_hours.py"]
+old = '''
+                        listed=bool(gained),
+'''
+new = '''
+                        listed=False,
+'''
+
+[[rows]]
+id = "M6_gain_unsaid"
+description = "check: the gain is not said"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_hours.py"]
+old = '''
+track(s) since the plan" if gained else ""),'''
+new = '''
+track(s) since the plan" if False else ""),'''
+
+[[rows]]
+id = "M7_old_track_gained"
+description = "_gained: a track dated from before the last write counts"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_hours.py"]
+old = '''
+return since is not None and put > since'''
+new = '''
+return since is not None'''
+
+[[rows]]
+id = "M8_at_that_moment"
+description = "_gained: a track dated at that very moment counts"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_hours.py"]
+old = '''
+return since is not None and put > since'''
+new = '''
+return since is not None and put >= since'''
+
+[[rows]]
+id = "M9_undated_never"
+description = "_gained: an undated track never counts"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_hours.py"]
+old = '''
+            return not pair_held.lately(since)
+'''
+new = '''
+            return False
+'''
+
+[[rows]]
+id = "M10_undated_always"
+description = "_gained: an undated track always counts"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_hours.py"]
+old = '''
+            return not pair_held.lately(since)
+'''
+new = '''
+            return True
+'''
+
+[[rows]]
+id = "M11_own_adds"
+description = "_gained: the run's own additions count"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_hours.py"]
+old = '''
+known = {*one.account_listed, *one.account_adds}'''
+new = '''
+known = {*one.account_listed}'''
+
+[[rows]]
+id = "M12_plans_own"
+description = "_gained: tracks the plan read count"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_hours.py"]
+old = '''
+known = {*one.account_listed, *one.account_adds}'''
+new = '''
+known = {*one.account_adds}'''
