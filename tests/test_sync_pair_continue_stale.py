@@ -326,8 +326,8 @@ def test_what_was_left_is_held_to_whatever_the_age_of_the_sync_before(monkeypatc
     old = SimpleNamespace(synced=(NOW - timedelta(days=1)).isoformat(), left_at="")
     for pair in (old, None):
         steps = SimpleNamespace(has=lambda step: False)
-        assert pair_check._as_planned(SimpleNamespace(unread=()), steps, pair, there) == there.doubt
-        assert pair_check._as_planned(SimpleNamespace(unread=()), steps, pair) is None
+        assert pair_check._as_planned(SimpleNamespace(unread=(), taken_off_there=()), steps, pair, there) == there.doubt
+        assert pair_check._as_planned(SimpleNamespace(unread=(), taken_off_there=()), steps, pair) is None
 
 
 # ── what a list is held to ──────────────────────────────────────────────────
