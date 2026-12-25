@@ -3220,8 +3220,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   Taken off on Tidal instead, it comes out of the rekordbox playlist too (R-3067), so long as its row there is the one
   that sync put on Tidal: taken out and added again since, it is an addition of yours and goes back on Tidal. Tidal can
   serve an old list for hours, so where the list may be from before that add, the row stays and the track is put on
-  Tidal again: when it stood first or second in the Tidal playlist, when one track or none is left there, or while a
-  stopped order is still to be finished. Past six hours after the pair's last sync only the stopped order counts.
+  Tidal again: when it stood first or second in the Tidal playlist, when one track or none is left there, when that list
+  shows a track the last sync did not leave there and Tidal does not date since, or while a stopped order is still to be finished. Past six hours after the pair's last sync only the stopped order counts.
 - **A track Tidal swaps or withdraws stays in its twin (U1112).** A track
   gone from the Tidal playlist since the last sync leaves its twin only when
   Tidal still offers it, so a person took it off. When Tidal puts another

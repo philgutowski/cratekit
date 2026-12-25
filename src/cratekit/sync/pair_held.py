@@ -45,7 +45,7 @@ person's own swap of that one track alike, since nothing here tells them apart.
 A TRACK A SYNC PUT THERE ITSELF AND NO SNAPSHOT HOLDS, gone from a list, IS ASKED ABOUT ON
 EVERY PAGE PAST THE FIRST TRACK (R-3067), whatever the list was expected to be and however
 long ago: only a list that agrees with all of them may take its row out of rekordbox. The first
-place, which no such read shows, is judged by itself (:func:`never_first`).
+place, which no such read shows, is judged by itself (:func:`known_gone`).
 
 Layer: modules.
 """
@@ -156,21 +156,30 @@ def lately(at: datetime | None, now: datetime | None = None) -> bool:
     return at is None or (now or unavailable.now()) - at < LATELY
 
 
-def never_first(held: Any, one: pair_stopped.Asked, ids: Sequence[str]) -> bool:
-    """Whether ``one``, not in ``ids``, can be said not to stand unseen in place of its first track (R-3067).
+def known_gone(
+    held: Any, one: pair_stopped.Asked, ids: Sequence[str], dates: Mapping[str, str]
+) -> bool:
+    """Whether a list of ``ids`` without ``one``, read again past its first track, is known to be from after its add (R-3067).
 
     A list read again past its first track says nothing of that place (R-2964), so an old list
     from before ``one`` was put there would read as right where it stands first. IT CANNOT
     STAND THERE, NOT MOVED, while a track the pair's last write left ahead of it is listed further
-    on. Nor, six hours past that write, is such a list served.
+    on. NOR MAY THE LIST SHOW A TRACK THAT WRITE DID NOT LEAVE, but for one ``dates`` say was put
+    there since: it is what the list from before a write that also took a track off shows. Six
+    hours past that write no such list is served.
     """
+    from cratekit.favorites import placeholders
     from cratekit.sync import pair_read
 
     if held.left is None:
         return False
     at = pair_read.moment(held.left_at)
-    if not lately(at if at is None else max(at, one.at)):
+    at = one.at if at is None else max(at, one.at)
+    if not lately(at):
         return True
+    since = (placeholders.parse_hearted(dates.get(track)) for track in ids if track not in held.left)
+    if any(moment is None or moment <= at for moment in since):
+        return False
     ahead = held.left[: held.left.index(one.track)] if one.track in held.left else held.left
     return not set(ahead).isdisjoint(ids[1:])
 
@@ -433,5 +442,5 @@ def read(reader: Any, target: Any, held: Any) -> intake_cli.Readable:
 
 __all__ = [
     "FROM_HELD", "LATELY", "Left", "PAIR_KEY", "PAIR_READER", "PairReads", "UNKEPT", "UNREAD", "fresh_needed",
-    "lately", "left_by", "let_go", "never_first", "opening_alone", "read", "readable_of", "stored",
+    "known_gone", "lately", "left_by", "let_go", "opening_alone", "read", "readable_of", "stored",
 ]

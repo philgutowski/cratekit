@@ -291,6 +291,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             rekordbox=rekordbox.rows,
             content_of=content_of,
             listed=tuple(listed_order or account_now),
+            dates=dates,
             alias=alias,
         )
         base_ids = pair_merge.distinct((*base_ids, *off_there))
@@ -1081,6 +1082,7 @@ def _own_adds_off_there(
     rekordbox: Sequence[playlist_pair.Row],
     content_of: Mapping[str, str],
     listed: Sequence[str],
+    dates: Mapping[str, str],
     alias: Callable[[str], str],
 ) -> tuple[str, ...]:
     """The tracks a write put on the account itself that a person took off there since (R-3067).
@@ -1088,7 +1090,7 @@ def _own_adds_off_there(
     ONLY WHERE THE ROW IS THE VERY MEMBERSHIP that add was made for, or a person put it there
     since, AND THE LIST IS KNOWN TO BE FROM AFTER THAT ADD, or it would take a row out of
     rekordbox for a track the account holds: one served whole that agreed with every read past its
-    first track (:func:`pair_held.read`), and cannot hide it at that one. Any other reads as before.
+    first track (:func:`pair_held.read`) and that :func:`pair_held.known_gone` takes. Any other reads as before.
     """
     members: dict[str, set[str]] = {}
     for row in rekordbox:
@@ -1100,7 +1102,7 @@ def _own_adds_off_there(
         if members.get(one.row) == {one.member}
         and content_of.get(alias(one.track)) == one.row
         and alias(one.track) not in there
-        and pair_held.never_first(held, one, listed)
+        and pair_held.known_gone(held, one, listed, dates)
     )
 
 
@@ -1300,7 +1302,7 @@ def _own_adds_awaited(
 
 
 def _let_go_asked(
-    reader: _Reader, account_id: str, held: Any, listed: frozenset[str], *, staying: frozenset[str]
+    reader: _Reader, account_id: str, held: Any, listed: frozenset[str], *, staying: frozenset[str] = frozenset()
 ) -> None:
     """Let go of what this pair keeps beside its snapshot six hours past that write (R-3040).
 

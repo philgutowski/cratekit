@@ -1231,19 +1231,10 @@ def _write_account(
     def rows_of(tracks: Sequence[str], *, landed: bool = False) -> dict[str, dict[str, str]]:
         """Which rekordbox row each of these asked for was, as of now, and the one membership it was where it landed."""
         at = timestamp()
-        members: dict[str, list[str]] = {}
-        if landed:
-            now = (
-                one.rekordbox_before
-                if rekordbox_after is None
-                else [(row.content_id, row.row_id) for row in rekordbox_after]
-            )
-            for content_id, row_id in now:
-                members.setdefault(content_id, []).append(row_id)
 
         def member(row: str) -> str:
             # R-3067. ONE HELD TWICE SAYS NO MEMBERSHIP, so it reads as before.
-            held = members.get(row, ())
+            held = [row_id for content_id, row_id in one.rekordbox_before if landed and content_id == row]
             return held[0] if len(held) == 1 else ""
 
         rows = {track: one.content_of.get(pair_model.remote_key(track), "") for track in tracks}

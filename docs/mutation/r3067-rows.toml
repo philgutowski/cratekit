@@ -1,0 +1,294 @@
+name = "r3067"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_no_rule"
+description = "plan_pair: nothing is read as taken off there"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+    taken_off |= there
+'''
+new = ''''''
+
+[[rows]]
+id = "R2_no_membership"
+description = "keep_landed: no membership kept"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+landed=landed, member=member(row)'''
+new = '''
+landed=landed'''
+
+[[rows]]
+id = "R3_twice_kept"
+description = "rows_of: a row held twice says its first membership"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+return held[0] if len(held) == 1 else'''
+new = '''
+return held[0] if held else'''
+
+[[rows]]
+id = "R4_any_membership"
+description = "_own_adds_off_there: a second row beside the one kept"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+if members.get(one.row) == {one.member}
+'''
+new = '''
+if one.member in members.get(one.row, ())
+'''
+
+[[rows]]
+id = "R5_any_row"
+description = "_own_adds_off_there: a row added again since"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+if members.get(one.row) == {one.member}
+'''
+new = '''
+if one.row in members
+'''
+
+[[rows]]
+id = "R6_other_row"
+description = "_own_adds_off_there: its key on another row"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+        and content_of.get(alias(one.track)) == one.row
+'''
+new = ''''''
+
+[[rows]]
+id = "R7_listed"
+description = "_own_adds_off_there: one still listed"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+        and alias(one.track) not in there
+'''
+new = ''''''
+
+[[rows]]
+id = "R8_first_place"
+description = "_own_adds_off_there: the first place never asked about"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+        and pair_held.known_gone(held, one, listed, dates)
+'''
+new = ''''''
+
+[[rows]]
+id = "R9_stopped"
+description = "plan_pair: read beside a stopped order"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+if not first_sync and stopped_write is None and short is None:
+        off_there'''
+new = '''
+if not first_sync and short is None:
+        off_there'''
+
+[[rows]]
+id = "R10_short"
+description = "plan_pair: read off a short list"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+if not first_sync and stopped_write is None and short is None:
+        off_there'''
+new = '''
+if not first_sync and stopped_write is None:
+        off_there'''
+
+[[rows]]
+id = "R11_service_not_asked"
+description = "plan_pair: the service's own edits not told apart"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+        base_ids = pair_merge.distinct((*base_ids, *off_there))
+'''
+new = ''''''
+
+[[rows]]
+id = "R12_withdrawn"
+description = "plan_pair: one Tidal withdrew"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+if key not in kept_keys and key not in readable_keys and key not in unread_keys'''
+new = '''
+if key not in readable_keys and key not in unread_keys'''
+
+[[rows]]
+id = "R13_swapped"
+description = "plan_pair: one Tidal swapped"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+if key not in kept_keys and key not in readable_keys and key not in unread_keys'''
+new = '''
+if key not in kept_keys and key not in unread_keys'''
+
+[[rows]]
+id = "R14_swapped_unread"
+description = "plan_pair: one Tidal swapped for a release with no title"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+if key not in kept_keys and key not in readable_keys and key not in unread_keys'''
+new = '''
+if key not in kept_keys and key not in readable_keys'''
+
+[[rows]]
+id = "R15_let_go"
+description = "_let_go_asked: let go of six hours on, its row still there"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+ and one.member not in staying'''
+new = ''''''
+
+[[rows]]
+id = "R16_forgotten"
+description = "apply_pair: forgotten as its row is taken out"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+set(one.change.removes).difference(one.taken_off_there)'''
+new = '''
+one.change.removes'''
+
+[[rows]]
+id = "R17_not_asked_again"
+description = "_doubted: a list expected without it asked about no more"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+        if not ours <= set(ids):
+            # THE PLACE AFTER THE LAST TOO, where an addition goes.
+            return provider_listing.every_page(len(ids) + 1)
+'''
+new = ''''''
+
+[[rows]]
+id = "R18_place_after"
+description = "_doubted: the place after the last not asked about"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+every_page(len(ids) + 1)'''
+new = '''
+every_page(len(ids))'''
+
+[[rows]]
+id = "R19_no_record"
+description = "known_gone: no record of the last write"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+    if held.left is None:
+        return False
+    at ='''
+new = '''
+    if held.left is None:
+        return True
+    at ='''
+
+[[rows]]
+id = "R20_from_the_add"
+description = "known_gone: six hours from the add alone"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+    at = one.at if at is None else max(at, one.at)
+'''
+new = '''
+    at = one.at
+'''
+
+[[rows]]
+id = "R21_undated"
+description = "known_gone: a track that write did not leave, whatever its date"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+    if any(moment is None or moment <= at for moment in since):
+        return False
+'''
+new = ''''''
+
+[[rows]]
+id = "R22_first_counts"
+description = "known_gone: a track ahead of it listed first counts"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+isdisjoint(ids[1:])'''
+new = '''
+isdisjoint(ids)'''
+
+[[rows]]
+id = "R23_any_beside"
+description = "known_gone: any track left beside it counts"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+ahead = held.left[: held.left.index(one.track)] if one.track in held.left else held.left'''
+new = '''
+ahead = held.left'''
+
+[[rows]]
+id = "R24_taken_off_since"
+description = "standing: one a sync took off since"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+        and one.off is None
+        and not any'''
+new = '''
+        and not any'''
+
+[[rows]]
+id = "R25_asked_again"
+description = "standing: one asked for again and never answered"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+        and not any(other.track == one.track and other.at > one.at for other in every)
+'''
+new = ''''''

@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
 
 from cratekit.modules.outbound import pairs
-from cratekit.sync import pair_held, pair_stopped
+from cratekit.sync import pair_held, pair_plan, pair_stopped
 from tests._sync_builders import exited
 from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_rebuild import _release_process_locks as _release_process_locks  # noqa: PLC0414
@@ -113,6 +113,14 @@ def test_a_second_such_sync_that_adds_another_leaves_it_off(pair):
     _ends(pair, "1", "2", "7")
 
 
+def test_one_a_person_adds_on_tidal_beside_that_is_added_to_rekordbox(pair):
+    _skipping(pair, "6")
+    _off_tidal(pair, "6")
+    pair.provider.members.append("t7")
+    pair.world.dates["t7"] = datetime.now(UTC)
+    _ends(pair, "1", "2", "7")
+
+
 def test_put_back_on_tidal_after_that_and_an_old_list_served_it_is_kept(pair):
     _skipping(pair, "6")
     _off_tidal(pair, "6")
@@ -148,6 +156,26 @@ def test_with_tidal_skipped_one_put_back_there_since_is_kept(pair):
     _ends(pair, "1", "2", "6")
 
 
+@pytest.mark.parametrize("when", ("before-that-sync", "since"))
+def test_one_held_twice_is_read_as_before(pair, when):
+    """Which of its two rows that add was for is not known, nor whether a person put the second there since."""
+    if when == "before-that-sync":
+        pair.add("6")
+    _skipping(pair, "6")
+    _off_tidal(pair, "6")
+    if when == "since":
+        pair.add("6")
+    else:
+        ((last,),) = pair.world.sql(
+            "SELECT ID FROM djmdSongPlaylist WHERE PlaylistID = ? AND ContentID = '6' ORDER BY TrackNo DESC LIMIT 1",
+            pair.rekordbox,
+        )
+        pair.world.sql("DELETE FROM djmdSongPlaylist WHERE ID = ?", last)
+    pair.right()
+    exited(sync())
+    assert "6" in pair.held and pair.provider.members == ["t1", "t2", "t6"]
+
+
 # ── where the first place may hide it ────────────────────────────────────────
 
 
@@ -181,6 +209,40 @@ def test_one_left_first_is_read_as_before_until_no_such_list_is_served(pair, hou
     assert ("6" in pair.held) is ("t6" in pair.provider.members) is (not hours)
 
 
+@pytest.mark.parametrize(
+    ("left", "left_ago", "asked_ago", "told"),
+    (
+        (None, 9, 9, False),
+        (("t1", "t6"), 1, 9, False),
+        (("t1", "t6"), 9, 1, False),
+        (("t1", "t6"), 9, 9, True),
+        (("t1", "t2", "t6"), 1, 1, True),
+        (("t1", "t6", "t2"), 1, 1, False),
+        (("t1", "t2"), 1, 1, True),
+    ),
+    ids=("no-record", "left-lately", "asked-lately", "both-old", "last", "second", "not-left"),
+)
+def test_what_the_first_place_may_hide_is_told_by_the_last_write(left, left_ago, asked_ago, told):
+    """The list served is 1 and 2, whose second place alone is known."""
+    now = datetime.now(UTC)
+    held = SimpleNamespace(left=left, left_at=(now - timedelta(hours=left_ago)).isoformat())
+    one = pair_stopped.Asked("t6", "6", now - timedelta(hours=asked_ago), landed=True, member="m")
+    assert pair_held.known_gone(held, one, ("t1", "t2"), {"t2": now.isoformat()}) is told
+
+
+@pytest.mark.parametrize(
+    ("dated", "ago", "told"), ((1, 2, True), (3, 2, False), (None, 2, False), (None, 9, True)),
+    ids=("since", "before", "undated", "undated-six-hours-on"),
+)
+def test_a_track_the_last_write_did_not_leave_is_told_by_its_date(dated, ago, told):
+    """9 is listed, and that write left 1, 2 and 6: put there since, or the list is from before that write."""
+    now = datetime.now(UTC)
+    held = SimpleNamespace(left=("t1", "t2", "t6"), left_at=(now - timedelta(hours=ago)).isoformat())
+    one = pair_stopped.Asked("t6", "6", now - timedelta(hours=ago), landed=True, member="m")
+    dates = {} if dated is None else {"t9": (now - timedelta(hours=dated)).isoformat()}
+    assert pair_held.known_gone(held, one, ("t1", "t2", "t9"), dates) is told
+
+
 # ── what else says no person took it off ─────────────────────────────────────
 
 
@@ -195,10 +257,15 @@ def test_one_tidal_no_longer_offers_is_kept(pair):
     assert pair.held == ["1", "2", "6"] and pair.provider.members == ["t1", "t2"]
 
 
-def test_one_tidal_swapped_for_another_release_is_kept(pair):
+@pytest.mark.parametrize("read", (True, False), ids=("read", "listed-with-no-title"))
+def test_one_tidal_swapped_for_another_release_is_kept(pair, read):
     _skipping(pair, "6")
+    if not read:
+        pair.world.unreadable.add("t6r")
     pair.world.codes["t6r"] = isrc("6")
     pair.provider.members[-1] = "t6r"
+    # NOT DATED SINCE, so within six hours the list reads as before.
+    _in(pair, 7)
     pair.right()
     exited(sync())
     assert pair.held == ["1", "2", "6"] and pair.provider.members == ["t1", "t2", "t6r"]
@@ -274,3 +341,16 @@ def test_the_place_after_a_hundred_tracks_is_asked_about():
         [1], [1], [1], [1, 101], [1, 101, 201],
     ]
     assert doubt(["t1", "t6"]) is None
+
+
+def test_a_row_that_is_another_track_now_is_never_taken_out_for_it():
+    """The key of 6 stands on another row, so nothing kept of that add speaks for it."""
+    now = datetime.now(UTC)
+    one = pair_stopped.Asked("t6", "6", now, landed=True, member="m6")
+    held = SimpleNamespace(left=("t1", "t2", "t6"), left_at=now.isoformat())
+    rows = [SimpleNamespace(content_id="6", row_id="m6"), SimpleNamespace(content_id="7", row_id="m7")]
+    for on, off in (("6", ("t6",)), ("7", ())):
+        said = pair_plan._own_adds_off_there(
+            (one,), held, rekordbox=rows, content_of={"t6": on}, listed=("t1", "t2"), dates={}, alias=str
+        )
+        assert said == off
