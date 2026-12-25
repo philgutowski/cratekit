@@ -1556,9 +1556,9 @@ def _told(four: Twice, *steps: str) -> None:
             _skipping(how)
         elif what == "pending":
             _left_pending(four)
-        elif what == "move":
+        elif what in ("move", "lost"):  # The move it stopped at landed, or never did.
             move, _, rekordbox = how.partition(" ")
-            stopped = four.stopped_by(lands=True, move=int(move), rekordbox=rekordbox or "apply")
+            stopped = four.stopped_by(lands=what == "move", move=int(move), rekordbox=rekordbox or "apply")
         elif what == "continued":
             exited(four.again("continued", stopped))
         elif what == "before":
@@ -1713,6 +1713,11 @@ def test_what_a_stop_alone_moved_itself_is_no_move_of_a_track_not_read(four, ste
         (("unread 12", "rekordbox 4123", "move 1", "account 4213", "syncs", "rekordbox 4321", "skips account", "rekordbox 2431"), "4213"),
         # Moved after it among others, with no order it can have left alone to say so.
         (("unread 24", "rekordbox 3214", "move 2", "account 1324", "skips account", "rekordbox 1342", "skips account", "rekordbox 1432"), "1324"),
+        # Moved from where the stop's last move never landed, as an order with it landed would not show.
+        (("unread 1", "rekordbox 2413", "lost 2", "account 4213", "syncs", "rekordbox 2431", "skips rekordbox", "rekordbox 4231"), "1243"),
+        # Moved between two stops, and another moved after the second.
+        (("unread 2", "rekordbox 4231", "move 1", "account 3214", "rekordbox 4132", "syncs", "unread", "move 2")
+         + ("unread 2", "account 1432", "syncs", "rekordbox 1243", "skips account", "rekordbox 3142"), "1432"),
     ],
 )
 def test_a_move_made_before_or_after_a_stop_alone_leads_as_it_did(four, steps, last):
