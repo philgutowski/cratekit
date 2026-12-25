@@ -13,5 +13,5 @@ from before the add served. 6 leaves the rekordbox playlist, listed at the gate 
 held while the list differs from the record in its first track alone, and six hours on the next sync brings 6 back and
 takes 1 out. Before R-3067 the row stayed.
 
-**Closes when:** R-2964's first place can be read. Ledger only: it takes a move, a removal and an old list within
-six hours, and the track comes back by itself, with a side skipped or a write failed beside it too.
+**Closes when:** R-2964's first place can be read. Ledger only: it takes a move, a removal and an old list, from before
+the add within six hours of it or from between a person's own edits at any time, and the track comes back by itself, with a side skipped or a write failed beside it too.

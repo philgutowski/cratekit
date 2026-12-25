@@ -3222,8 +3222,9 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   serve an old list for hours, so where the list may be from before that add, the row stays and the track is put on
   Tidal again: when it stood first or second in the Tidal playlist, when one track or none is left there, when that list
   shows a track the last sync did not leave there and Tidal does not date since, or while a stopped order is still to be
-  finished. Past six hours after the pair's last sync only the stopped order counts. Put back on Tidal while that sync's
-  gate waits, the sync is refused with nothing written.
+  finished. Past six hours after the pair's last sync only the stopped order and one track or none left count. Put back
+  on Tidal while that sync's gate waits, the sync is refused with nothing written, but where you put it first there and
+  took the first one off, which no list served tells from one before you did.
 - **A track Tidal swaps or withdraws stays in its twin (U1112).** A track
   gone from the Tidal playlist since the last sync leaves its twin only when
   Tidal still offers it, so a person took it off. When Tidal puts another

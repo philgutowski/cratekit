@@ -378,6 +378,37 @@ def test_one_put_back_on_tidal_as_the_gate_waits_is_never_taken_out_over_an_old_
     assert "6" in pair.held and "t6" in pair.provider.members
 
 
+@pytest.mark.parametrize("old", ((), ("1",)), ids=("none", "one"))
+@pytest.mark.parametrize("hours", (0, 7))
+def test_a_list_of_one_track_or_none_never_takes_the_row_out(pair, old, hours):
+    """All are taken off and 6 is put back alone: the list from between has nothing past its first track to tell it."""
+    _skipping(pair, "6")
+    if hours:
+        _in(pair, hours)
+    _off_tidal(pair, "6", *(one for one in ("1", "2") if one not in old))
+    served = tuple(pair.provider.members)
+    _off_tidal(pair, *old)
+    pair.provider.members.append("t6")
+    pair.world.dates["t6"] = datetime.now(UTC) + timedelta(hours=hours)
+    pair.serves(*served)
+    gated()
+    assert "6" in pair.held and "t6" in pair.provider.members
+
+
+def test_one_of_two_of_its_own_put_back_leaves_that_pair_out_over_an_old_list(pair):
+    """The list still shows 5, the sync's other add, and is asked about for 6 alone."""
+    _skipping(pair, "5", "6")
+    _in(pair, 7)
+    _off_tidal(pair, "6")
+    served = tuple(pair.provider.members)
+    pair.provider.members.append("t6")
+    pair.world.dates["t6"] = datetime.now(UTC) + timedelta(hours=7)
+    pair.serves(*served)
+    code, said = gated()
+    assert code == 0 and "sync-pair-left-out" in {one["code"] for one in said["warnings"]}
+    assert "6" in pair.held and "t6" in pair.provider.members
+
+
 @pytest.mark.parametrize("record", ("read", "unreadable"))
 def test_moves_a_stopped_order_sent_may_have_put_it_first(pair, record):
     """What the pair last left has 6 last, and the stopped order put it first with 1 taken off since."""

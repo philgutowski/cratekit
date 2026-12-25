@@ -167,11 +167,15 @@ def known_gone(
     on. NOR MAY THE LIST SHOW A TRACK THAT WRITE DID NOT LEAVE, but for one ``dates`` say was put
     there since: it is what the list from before a write that also took a track off shows. Six
     hours past that write no such list is served.
+
+    A LIST OF ONE TRACK OR NONE is never known: the read past its first track finds nothing
+    to hold it to, so one from between a person taking the track off and putting it back
+    would read as right, however long ago that write was.
     """
     from cratekit.favorites import placeholders
     from cratekit.sync import pair_read
 
-    if held.left is None:
+    if held.left is None or len(ids) < 2:
         return False
     at = pair_read.moment(held.left_at)
     at = one.at if at is None else max(at, one.at)

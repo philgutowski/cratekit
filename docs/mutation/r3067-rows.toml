@@ -211,13 +211,15 @@ file = "src/cratekit/sync/pair_held.py"
 surface = "user"
 tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
 old = '''
-    if held.left is None:
+held.left is None or len(ids) < 2:
         return False
-    at ='''
+'''
 new = '''
-    if held.left is None:
+held.left is None:
         return True
-    at ='''
+    if len(ids) < 2:
+        return False
+'''
 
 [[rows]]
 id = "R20_from_the_add"
@@ -288,3 +290,29 @@ old = '''
         and not any(other.track == one.track and other.at > one.at for other in every)
 '''
 new = ''''''
+
+[[rows]]
+id = "R26_one_or_none"
+description = "known_gone: a list of one track or none is read as before"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+held.left is None or len(ids) < 2:
+'''
+new = '''
+held.left is None:
+'''
+
+[[rows]]
+id = "R27_any_of_ours"
+description = "_doubted: asked about where any one of its own is lacking"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+        if not ours <= set(ids):
+'''
+new = '''
+        if not ours & set(ids):
+'''
