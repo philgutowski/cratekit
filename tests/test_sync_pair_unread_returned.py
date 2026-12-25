@@ -302,19 +302,19 @@ def test_the_record_says_it_until_it_reads(four):
     assert _said(four) == ()
 
 
-def test_a_stopped_sync_finished_since_forgets_none_of_it(four):
+def test_a_stopped_order_finished_since_forgets_none_of_it(four):
     _withdrawn(four, "1")
     _back(four, "2341", "1")
     exited(sync())
-    four.puts("1", "2", "3", "4", "5", add=("5",))
-    four.stopped_by(lands=True, add=1)
+    four.puts("1", "4", "3", "2")
+    four.stopped_by(lands=True, move=1)
     four.right()
     exited(sync())
     exited(sync())
-    assert _said(four) == ("t1",) and four.held == ["1", "2", "3", "4", "5"]
-    _back(four, "6" + "".join(one[1:] for one in four.provider.members), "1")
+    assert _said(four) == ("t1",) and four.held == ["1", "4", "3", "2"]
+    _back(four, "5" + "".join(one[1:] for one in four.provider.members), "1")
     exited(sync())
-    assert four.held == ["6", "1", "2", "3", "4", "5"]
+    assert four.held == ["5", "1", "4", "3", "2"]
 
 
 def test_a_pair_whose_record_alone_says_it_is_not_settled_once_it_reads(four, monkeypatch):
