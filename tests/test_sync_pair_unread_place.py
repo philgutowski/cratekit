@@ -1663,10 +1663,34 @@ def test_a_place_the_kept_order_says_is_owed_is_held_there(four, order, unread, 
             (("account", "3214", "2341"), ("rekordbox", "2143", ""), ("rekordbox", "4123", "2431"), ("", "4123", "")),
             "2431",
         ),
+        ("1234", "12", (("account", "1234", "2314"), ("rekordbox", "1234", ""), ("", "1243", "3124")), "3124"),
+        (
+            "2413",
+            "34",
+            (("rekordbox", "3421", "1234"), ("rekordbox", "2413", ""), ("rekordbox", "2413", "1342"), ("", "2413", "2341")),
+            "2341",
+        ),
     ),
-    ids=("never-owed", "apart-from-one-moved-there", "traded-there", "one-of-two-moved-there", "rekordbox-moved-since"),
+    ids=(
+        "never-owed",
+        "apart-from-one-moved-there",
+        "traded-there",
+        "one-of-two-moved-there",
+        "rekordbox-moved-since",
+        "one-alone-moved-there",
+        "one-alone-moved-there-before",
+    ),
 )
 def test_a_place_tidal_has_stands_with_rekordbox_back_in_the_last_whole_syncs_order(four, order, unread, steps, tidal):
     """Each as before R-3115."""
     _through(four, order, unread, *steps)
     _stands(four, tidal, tidal)
+
+
+def test_a_place_owed_only_past_a_track_taken_off_tidal_since_is_owed_no_more(four):
+    _through(four, "1234", "1", ("account", "1234", "2134"), ("rekordbox", "1234", ""))
+    assert _owed(four) == "12"
+    four.puts("3", "1", "2", "4")
+    four.provider.members[:] = ["t1", "t4", "t3"]
+    exited(sync())
+    _stands(four, "143", "143")
