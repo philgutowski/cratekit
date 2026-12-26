@@ -2326,3 +2326,18 @@ def test_a_stop_among_the_moves_of_that_order_is_finished(four, unread):
     exited(sync())
     _stands(four, "43261", "43261")
     _reads_again(four, "43261")
+
+
+@pytest.mark.parametrize("absent", ("1", "4"))
+@pytest.mark.parametrize("skips_rekordbox", (False, True))
+@pytest.mark.parametrize("tidal, ends", (("43216", "43261"), ("34216", "34261")))
+def test_a_list_served_short_once_it_reads_forgets_no_place(four, tidal, ends, skips_rekordbox, absent):
+    """Short of another track, that sync put 6 behind 1 in rekordbox, and nothing said it was owed after."""
+    _added_behind(four)
+    _reads(four)
+    _on_tidal(four, tidal)
+    _short_of(four, absent, skips_rekordbox=skips_rekordbox)
+    assert "".join(four.held).index("6") < "".join(four.held).index("1")
+    assert "6" in _owed(four)
+    _on_tidal(four, tidal)
+    _reads_again(four, ends)

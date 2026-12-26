@@ -1,0 +1,118 @@
+name = "r3133"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_never_asked"
+description = "plan_pair: only a track not read asks for the place"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''        if late and (followed or again):
+'''
+new = '''        if late and followed:
+'''
+
+[[rows]]
+id = "R2_not_counted"
+description = "plan_pair: one that reads again is left out of those the row may go before"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''{**again, **followed}, late | absent'''
+new = '''{**followed}, late | absent'''
+
+[[rows]]
+id = "R3_still_reads"
+description = "plan_pair: one that reads again stops the row passing, as any track that reads"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''still = [one for one in account_now if alias(one) not in again]'''
+new = '''still = [one for one in account_now]'''
+
+[[rows]]
+id = "R4_any_reads"
+description = "plan_pair: every track that reads may be passed, moved between them since or not"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''again = {alias(one): one for one in reversed(account_now) if alias(one) in behind}'''
+new = '''again = {alias(one): one for one in reversed(account_now) if alias(one) not in late}'''
+
+[[rows]]
+id = "R5_merge_not_told"
+description = "plan_pair: the order is not handed to the merge where every track reads"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''    if followed or left_there or kept_before:
+'''
+new = '''    if followed or left_there:
+'''
+
+[[rows]]
+id = "R6_unread_said"
+description = "plan_pair: the gate says a track not read goes behind the row where all read"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''            behind_unread = _passed([one for one in listed_order if alias(one) not in again], places, late, alias=alias)
+'''
+new = '''            behind_unread = kept_before
+'''
+
+[[rows]]
+id = "R7_unread_unwritten"
+description = "plan_pair: Tidal is not written the place before a track still not read"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''            behind_unread = _passed([one for one in listed_order if alias(one) not in again], places, late, alias=alias)
+'''
+new = '''            behind_unread = frozenset()
+'''
+
+[[rows]]
+id = "R8_short"
+description = "plan_pair: a sync served a short list does not ask, and writes rekordbox the order Tidal left"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''as_key=as_key) if late else frozenset()'''
+new = '''as_key=as_key) if late and short is None else frozenset()'''
+
+[[rows]]
+id = "R9_past_one_ahead"
+description = "_left_behind: past a track rekordbox has ahead of the row"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''            if rows.get(one, len(rows)) < rows[key]:
+                break
+'''
+new = '''            if rows.get(one, len(rows)) < rows[key]:
+                continue
+'''
+
+[[rows]]
+id = "R10_the_nearest"
+description = "_left_behind: the nearest track alone"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''                break
+            found.add(one)
+'''
+new = '''                break
+            found.add(one)
+            break
+'''
+
+[[rows]]
+id = "R11_no_row"
+description = "_left_behind: one rekordbox has no row for ends it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''rows.get(one, len(rows)) < rows[key]'''
+new = '''rows.get(one, -1) < rows[key]'''

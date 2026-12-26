@@ -832,9 +832,10 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         # R-3081. A row a sync that skipped a side added last there stays before the one it was put
         # before, and STILL OWED THAT PLACE until Tidal has it, or a sync that skips Tidal forgets
         # it. A list served short says nothing of it. R-3133. BEFORE ONE THAT READS NOW TOO, which that
-        # add left it behind: read again, it stands on the account where it did.
+        # add left it behind: read again, it stands on the account where it did. OFF A SHORT LIST AS WELL,
+        # whose order of the tracks that read goes into rekordbox and would undo the place there.
         late = _added_last(held, order_left, listed_order, alias=alias, as_key=as_key)
-        behind = _left_behind(order_left, late, alias=alias, as_key=as_key) if late and short is None else frozenset()
+        behind = _left_behind(order_left, late, alias=alias, as_key=as_key) if late else frozenset()
         again = {alias(one): one for one in reversed(account_now) if alias(one) in behind}
         if late and (followed or again):
             stood = tuple(map(as_key, order_left.rekordbox))
