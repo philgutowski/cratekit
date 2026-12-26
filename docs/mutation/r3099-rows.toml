@@ -1,0 +1,246 @@
+name = "r3099"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_none_since"
+description = "_held_since: no row is held over a skipped side, as before"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''    return frozenset(map(alias, kept.returned))
+'''
+new = '''    return frozenset()
+'''
+
+[[rows]]
+id = "R2_beside_a_move"
+description = "_held_since: the row stays though Tidal was reordered since"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''    if pair_merge.order_changed(pair_merge.distinct(map(alias, listed)), stood):
+        return frozenset()
+'''
+new = '''    if False:
+        return frozenset()
+'''
+
+[[rows]]
+id = "R3_withdrawn_again_no_place"
+description = "_held_since: one withdrawn again has no place in what was kept"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''(*kept.account, *kept.returned)'''
+new = '''(*kept.account,)'''
+
+[[rows]]
+id = "R4_read_not_left"
+description = "plan_pair: one that reads is not among the rows left"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''    stay = since & readable_keys & set(rekordbox_keys)
+'''
+new = '''    stay = frozenset()
+'''
+
+[[rows]]
+id = "R5_placed_by_tidal_too"
+description = "plan_pair: a row that reads and stays is still placed where Tidal lists it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''if key not in stay and (key in readable_keys or key in followed)'''
+new = '''if key in readable_keys or key in followed'''
+
+[[rows]]
+id = "R6_unread_by_the_snapshot"
+description = "_returned_unmoved: one kept unread is let go where our own write moved another"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''        return left
+'''
+new = '''        return {}
+'''
+
+[[rows]]
+id = "R7_not_said_again"
+description = "plan_pair: only what this sync found unmoved is said, not what an earlier skip left"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''since.union(returned).difference('''
+new = '''frozenset(returned).difference('''
+
+[[rows]]
+id = "R8_taken_off_said"
+description = "plan_pair: a row the plan takes out is still said to be held"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''since.union(returned).difference(merged.remove_rekordbox)'''
+new = '''since.union(returned)'''
+
+[[rows]]
+id = "R9_said_where_rekordbox_leads"
+description = "plan_pair: the rows are said though rekordbox's order led"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''if held is not None else (),
+            )
+            if merged.leader == pair_merge.ACCOUNT and stopped_write is None
+'''
+new = '''if held is not None else (),
+            )
+            if stopped_write is None
+'''
+
+[[rows]]
+id = "R10_never_kept"
+description = "order_left: the kept order never names them"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''returned=_left_in_place(one, held, rekordbox) if skipped or held.side_skipped else (),'''
+new = '''returned=(),'''
+
+[[rows]]
+id = "R11_kept_by_any_stop"
+description = "order_left: a stop with no side skipped names them too"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''returned=_left_in_place(one, held, rekordbox) if skipped or held.side_skipped else (),'''
+new = '''returned=_left_in_place(one, held, rekordbox),'''
+
+[[rows]]
+id = "R12_lost_at_a_short_list"
+description = "order_left: only a sync that skipped a side itself names them"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''returned=_left_in_place(one, held, rekordbox) if skipped or held.side_skipped else (),'''
+new = '''returned=_left_in_place(one, held, rekordbox) if skipped else (),'''
+
+[[rows]]
+id = "R13_not_written"
+description = "OrderLeft.to_json: the names are not stored"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''            **({"returned": list(self.returned)} if self.returned else {}),
+        }
+'''
+new = '''        }
+'''
+
+[[rows]]
+id = "R14_not_validated"
+description = "PairStore: a kept order naming what is no track is read"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''            and _ids(ordered.get("returned", []))
+'''
+new = ''''''
+
+[[rows]]
+id = "R15_gate_silent"
+description = "facts: the gate does not say the row stays and Tidal's order changes"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''if one.account_order and (back := set(one.rows_held).intersection(one.account_now))'''
+new = '''if False and (back := set(one.rows_held).intersection(one.account_now))'''
+
+[[rows]]
+id = "R16_unread_held_on_a_short_list"
+description = "plan_pair: the gate and the check hold an unread one on a list served short"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''            if merged.leader == pair_merge.ACCOUNT and short is None
+            else ()'''
+new = '''            if merged.leader == pair_merge.ACCOUNT
+            else ()'''
+
+[[rows]]
+id = "R17_by_the_row_before"
+description = "_with_rows_left: one that reads goes behind the row before it alone"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''        if key in reads:
+            at = _least'''
+new = '''        if False:
+            at = _least'''
+
+[[rows]]
+id = "R18_new_rows_counted"
+description = "_with_rows_left: a row new since the last sync is counted too"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''by = placed if key not in reads else set(held_then).intersection(placed)'''
+new = '''by = placed if key not in reads else set(placed)'''
+
+[[rows]]
+id = "R19_first_of_equal_places"
+description = "_least_apart: of places as good, the first and not the one behind its neighbour"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''key=lambda at: (wrong[at], at != behind, at)'''
+new = '''key=lambda at: (wrong[at], at)'''
+
+[[rows]]
+id = "R20_only_what_stood_before"
+description = "_least_apart: the rows behind it are not counted"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''wrong[-1] - (one in before) + (one in after)'''
+new = '''wrong[-1] - (one in before)'''
+
+[[rows]]
+id = "R21_carried_off_and_named"
+description = "_left_in_place: rows are named though a skipped sync carried one off"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''return () if pair_merge.order_changed(pair_merge.distinct(rekordbox), synced) else one.rows_held'''
+new = '''return one.rows_held'''
+
+[[rows]]
+id = "R22_judged_by_this_write"
+description = "_left_in_place: judged by where this write found the rows, not by the last whole sync"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''synced = pair_merge.distinct(member.content_id for member in held.rekordbox or ())'''
+new = '''synced = pair_merge.distinct(content_id for content_id, _row in one.rekordbox_before)'''
+
+[[rows]]
+id = "R23_a_row_put_in_since"
+description = "_rows_held: one the last whole sync held no row of is named"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''    if any(content_of.get(key) not in known for key in held):
+        return ()
+'''
+new = ''
+
+[[rows]]
+id = "R24_named_beside_a_stop"
+description = "a skipped sync names a row while a stop is on record"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = """            if merged.leader == pair_merge.ACCOUNT and stopped_write is None
+"""
+new = """            if merged.leader == pair_merge.ACCOUNT
+"""

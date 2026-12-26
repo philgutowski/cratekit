@@ -309,6 +309,25 @@ replaced by a new row.
 A row held because its track had not moved needs the same check before
 the write as one placed: a track moved after the plan is then recorded where rekordbox never put it.
 
+A skipped sync's kept order needs the row said in it as well (R-3099, `pairs.OrderLeft.returned`). It
+keeps which side led, and with nothing moved that is the account by default, which nobody chose: once
+the track read, that leader sent its row to the end. Keeping rekordbox as the leader instead was the
+obvious fix and was wrong. A leader speaks for the whole order, so every other place the sides differ on
+went with it, and a track both sides had gained, first on the account, ended last. So the account still
+leads and only the named rows stay. Nor is the snapshot's order what such a row is held against from then on:
+a sync that skipped rekordbox may have moved another returned track on the account itself, and that
+move of ours read as a person's.
+
+Where a row stays is a question about every row, not the one before it. Put straight behind its
+neighbour in rekordbox it went wherever that neighbour stood on the account, so a last track nobody had
+moved ended second behind one new on both sides. A row that reads is put where the fewest of the rows held
+at the last sync stand on the wrong side of it (`pair_plan._least_apart`), one new since not counted.
+And a place is worth holding only while it is still the one the last whole sync left. A skipped sync can carry
+such a row off itself while the track does not read, and naming it then held it where only our own write
+had put it. Judged by what that one write moved, the next skipped sync, which moved nothing, named it again,
+and of two rows the one not carried was placed by the one that was. So none is named once rekordbox's rows
+stand in another order than at the snapshot (`pair_write._left_in_place`).
+
 The trap is a row matched afresh that the snapshot knew as another. A track removed from the
 collection and imported again is a new row, so read by its row the snapshot shows nothing owed for
 it, and the first build undid the place a person had given it. The second read the gone row as the
