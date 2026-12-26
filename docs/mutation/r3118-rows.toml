@@ -1,0 +1,85 @@
+name = "r3118"
+pass_kind = "full"
+
+[[rows]]
+id = "P1_the_sync_that_passes_the_stop_places_none"
+description = "plan_pair: as before R-3118, no row is placed by what the stop says is owed"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_passed_stop.py", "tests/test_sync_pair_unread_place.py"]
+old = '''    places_unread = judges_unread and (not passed_here or says_owed.leader == pair_merge.REKORDBOX)'''
+new = '''    places_unread = judges_unread and not passed_here'''
+
+[[rows]]
+id = "P2_a_stop_the_account_led_places_so_too"
+description = "plan_pair: a stop Tidal's order led places by what it says is owed, as one rekordbox led"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_passed_stop.py", "tests/test_sync_pair_unread_place.py"]
+old = '''    places_unread = judges_unread and (not passed_here or says_owed.leader == pair_merge.REKORDBOX)'''
+new = '''    places_unread = judges_unread'''
+
+[[rows]]
+id = "P3_the_leaders_exchanged"
+description = "plan_pair: only a stop Tidal's order led places by what it says is owed"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_passed_stop.py", "tests/test_sync_pair_unread_place.py"]
+old = '''    places_unread = judges_unread and (not passed_here or says_owed.leader == pair_merge.REKORDBOX)'''
+new = '''    places_unread = judges_unread and (not passed_here or says_owed.leader == pair_merge.ACCOUNT)'''
+
+[[rows]]
+id = "P4_passed_here_after_a_later_sync_too"
+description = "plan_pair: a sync since the stop does not count, so the next is read as straight after it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_passed_stop.py", "tests/test_sync_pair_unread_place.py"]
+old = '''    passed_here = stopped_write is not None and order_left is None'''
+new = '''    passed_here = stopped_write is not None'''
+
+[[rows]]
+id = "P5_the_stops_row_order_asked_as_well"
+description = "plan_pair: R-3082's rule decides after this one and empties it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_passed_stop.py", "tests/test_sync_pair_unread_place.py"]
+old = '''    if judging and stopped is None and passed_here and not places_unread and short is None:'''
+new = '''    if judging and stopped is None and passed_here and short is None:'''
+
+[[rows]]
+id = "P6_a_short_list_places"
+description = "plan_pair: a list served short places the rows"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_passed_stop.py", "tests/test_sync_pair_unread_place.py"]
+old = '''        if short is not None:
+            followed = {}'''
+new = '''        if False:
+            followed = {}'''
+
+[[rows]]
+id = "P7_a_returned_track_is_placed"
+description = "plan_pair: a track the service brought back last is not looked for at the sync that passes the stop"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_passed_stop.py", "tests/test_sync_pair_unread_place.py"]
+old = '''    if order_kept and places_unread and short is None and not first_sync:'''
+new = '''    if order_kept and places_unread and not passed_here and short is None and not first_sync:'''
+
+[[rows]]
+id = "P8_moves_sent_read_as_none"
+description = "_says_owed: a stop that sent moves is read as one that sent none"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_passed_stop.py", "tests/test_sync_pair_unread_place.py"]
+old = '''    if kept is None and write.sent_nothing:'''
+new = '''    if kept is None:'''
+
+[[rows]]
+id = "P9_not_known_read_as_known"
+description = "_says_owed: an order kept that does not say what is owed is judged by"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_passed_stop.py", "tests/test_sync_pair_unread_place.py"]
+old = '''    return kept if kept is not None and kept.owed is not None else None'''
+new = '''    return kept'''
