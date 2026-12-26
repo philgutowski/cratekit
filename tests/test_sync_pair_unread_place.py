@@ -2187,9 +2187,15 @@ def test_a_second_stop_adding_another_forgets_none(four):
     _ends(four, "4325671", "4325671", "4325671")
 
 
-def test_one_that_syncs_own_order_put_behind_it_stays_behind(four):
-    _stopped_adding(four, "432516")
-    _ends(four, "432516", "432516", "432516")
+@pytest.mark.parametrize("tidal", ("425136", "154236"))
+def test_one_the_stopped_syncs_own_order_put_behind_one_stays_behind(four, tidal):
+    """Tidal's order led it and had 3 before 1, the track 6 followed in rekordbox, so 6 was owed no place before 3."""
+    _added_behind(four, "42513", tidal="4213", unread="13")
+    four.puts(*"425163", add=("6",))
+    _on_tidal(four, "42315")
+    _stops_before_a_move(four)
+    _on_tidal(four, tidal)
+    _ends(four, tidal, tidal, tidal)
 
 
 def test_known_wrong_beside_one_a_person_added_on_tidal_the_first_goes_behind_it(four):
