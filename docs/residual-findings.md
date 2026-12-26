@@ -3651,6 +3651,7 @@ the track. Before R-3057 the next sync added it at once, since the removal had n
 
 **Closes when:** a track back at the end moves no row while nothing else on Tidal has moved, and one put on Tidal beside it keeps its place, driven through `sync pair`. An issue: an order in rekordbox is undone and the pair said synced.
 
+**Closed 2026-12-25, #1884.** One back last moves no row where nothing the record holds has moved on Tidal, at every sync while it does not read, and a track put on Tidal beside it, then or since, keeps its place (`pair_plan._returned_unmoved`, `_with_rows_left`, `pairs.Pair.returned`, `docs/restart/r3072.md`). What it leaves is the one filed with it: a side skipped just before it reads.
 ---
 
 ## R-3073. Where a sync pair stops with no skipped sync before it, a move made on Tidal of a track it did not name does not lead once the track reads

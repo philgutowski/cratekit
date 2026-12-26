@@ -272,7 +272,23 @@ A first sync has no snapshot, so nothing is owed and every such row goes where t
 (R-3051). There, and for a release the service swapped in, an ISRC is what names the row, and it
 names a recording, not a track. So it places a row only where one listed track and one row carry it.
 A new release of a track the service withdrew is held to where the record keeps a withdrawn one,
-last: listed last, it has not moved, and rekordbox's place stands.
+last: listed last, it has not moved, and rekordbox's place stands. So is the same release back last
+(R-3072), where nothing else the record holds moved, the last whole sync's record and a skipped sync's
+since both read. Leaving its row out of what the merge is given was not enough: the merge puts a row the
+account's order lacks straight behind its neighbour, so one first in rekordbox went ahead of a track new
+at the front of Tidal, and once it read that order was sent there. It goes behind such a track instead,
+as it does when every track reads. The first build held it for one sync only. The snapshot that sync took listed the track again, so the
+next read rekordbox's place for it as one a person gave, still owed, and a track put first on Tidal then
+ended second. A snapshot says where the sides stood and never whose place it was, so the pair now
+records which tracks came back so (`pairs.Pair.returned`). Not in `kept_off`, which would keep one a
+person then takes off Tidal. That mark at first did two jobs and undid places a person gave in four
+ways. Keeping a new track ahead of the row needs no memory: it holds for every row left where rekordbox
+has it. Letting a later move on Tidal carry the row along is right only where nobody placed it, so the
+mark is taken only where Tidal's order led, follows the track to a new release, and goes at any doubt:
+the row moved since any order known for rekordbox, a skipped sync's and a stopped one's among them, or
+replaced by a new row.
+A row held because its track had not moved needs the same check before
+the write as one placed: a track moved after the plan is then recorded where rekordbox never put it.
 
 The trap is a row matched afresh that the snapshot knew as another. A track removed from the
 collection and imported again is a new row, so read by its row the snapshot shows nothing owed for

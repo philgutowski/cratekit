@@ -644,6 +644,10 @@ class PairPlan:
     #: R-3043. The unread account tracks whose rows go where the account lists them, its order leading,
     #: or where the stopped order this plan finishes has them (R-3052).
     unread_placed: tuple[str, ...] = ()
+    #: R-3072. Those the service withdrew and lists again, unmoved, whose rows stay where rekordbox has them.
+    unread_held: tuple[str, ...] = ()
+    #: R-3072. Those the record goes on saying nobody has placed since the service listed them again.
+    returned: tuple[str, ...] = ()
     #: R-3052. The order rekordbox's rows are taken to, by the account track that places each,
     #: where the account's order leads; None where it does not, or was served short.
     row_order: tuple[str, ...] | None = None

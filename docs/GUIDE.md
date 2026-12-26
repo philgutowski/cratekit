@@ -3485,11 +3485,14 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   a pair's first sync, it is not placed. Nor where Tidal
   served the playlist short, where, of
   several releases of the row, the one Tidal listed first has gone since the last
-  sync or that stop, where a new release of a track Tidal had withdrawn is at the end of the
-  playlist and nothing else moved there, where no past sync linked the row and one
+  sync or that stop, where a track Tidal had withdrawn, or a new release of it, is back at the
+  end of the playlist and nothing else moved there, which cannot be told from one you
+  put there (a track you added beside it is no move), where no past sync linked the row and one
   the last sync held is gone from the rekordbox playlist, or for a pair whose Tidal
   order `sync pair` never writes:
-  there the row stays behind the one before it in rekordbox. Where rekordbox's
+  there the row stays behind the one before it in rekordbox. A track you added on
+  Tidal ahead of it stays ahead of it, unless Tidal served the playlist short, a
+  stopped order is being finished or that Tidal order is never written. Where rekordbox's
   order leads, rekordbox keeps its own place for it and Tidal takes that once it
   reads, unless a sync before then finds only such tracks moved on Tidal and
   rekordbox as it was: Tidal's order then leads. After a sync that
@@ -3500,7 +3503,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   by a version before this one, or one made while a stopped sync of the pair is
   not yet passed by a whole one, does not say which led, so there rekordbox's
   place is kept wherever the two sides differ. Moving one on Tidal while a plan
-  that places it waits at its gate stops the write as moved. An order written on
+  that places it, or leaves it because it was back last, waits at its gate stops the
+  write as moved. An order written on
   Tidal keeps it behind the track it follows there, except that a sync finishing a stopped order puts it
   where that order was taking it, not where the stopped move left it. Moving
   only such tracks on Tidal after a stop is not read as reordering the
