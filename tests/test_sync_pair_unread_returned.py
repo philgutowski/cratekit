@@ -677,8 +677,10 @@ def test_where_a_row_that_reads_is_left_among_the_others(tidal, rows, ends):
     assert "".join(placed) == ends
 
 
-def test_a_row_before_it_whose_place_tidal_was_owed_takes_it_nowhere(four):
-    """Neither row is new there: 1 goes back to Tidal's place as before, and 4 behind it ended second."""
+@pytest.mark.parametrize("says, ends", ((True, "2314"), (False, "1234")), ids=("owed-still", "from-an-older-version"))
+def test_a_row_before_it_whose_place_tidal_was_owed_takes_it_nowhere(four, says, ends):
+    """1 keeps the place a person gave it (R-3114), or goes back to Tidal's where the record does not
+    say it is owed, and 4 behind it, which ended second, is last either way."""
     _reads(four, "1")
     four.puts("2", "3", "1", "4")
     exited(sync())
@@ -687,7 +689,12 @@ def test_a_row_before_it_whose_place_tidal_was_owed_takes_it_nowhere(four):
     exited(sync())
     _back(four, "1234", "1", "4")
     _skipping("rekordbox")
-    _reads_and_settles(four, "1234")
+    if not says:
+        store = pairs.PairStore(four.world.cfg)
+        document = json.loads(store.path.read_text())
+        assert document["pairs"][four.account_id]["order_left"].pop("owed") == ["1"]
+        store.path.write_text(json.dumps(document))
+    _reads_and_settles(four, ends)
 
 
 @pytest.mark.parametrize("skipped", ("rekordbox", "account"))

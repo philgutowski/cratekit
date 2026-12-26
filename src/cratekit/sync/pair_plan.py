@@ -1868,7 +1868,7 @@ def _with_rows_left(
     left: Collection[str],
     *,
     reads: Collection[str],
-    given: Collection[str],
+    given: Collection[str] = (),
     held_then: Collection[str],
 ) -> tuple[str, ...]:
     """``leading`` with each key of ``left`` put behind the row before it in rekordbox, its place there (R-3072).
