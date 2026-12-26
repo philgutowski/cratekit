@@ -4489,3 +4489,55 @@ hours on. The list differs from the one the first sync left past its first place
 
 **Closes when:** R-2964's first place can be read. Ledger only: it takes two different old lists in a row, one move and one
 removal, and the row comes back by itself.
+
+---
+
+## R-3130. Where Tidal's order leads and a sync that skipped rekordbox added a row on Tidal and moved it up its list, the row a person put in rekordbox just before a track Tidal lists with no title or artist goes behind it on both sides
+
+**Found:** at the build of R-3081, #1900, 2026-12-25.
+
+**The mechanism.** An order written on Tidal keeps a track with no title behind the one it follows there (R-1264), so a row put between the two lands behind it. R-3081 puts back before it only a row that still stands last on Tidal, as an add leaves it. One the same sync then moved up stands where our own order put it, not last, and is left.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same on `main`: a pair synced as 4, 1, 3, 2 with 1 served with no title; 6 added in rekordbox between 4 and 1, and a sync with rekordbox skipped leaves Tidal at 4, 1, 6, 3, 2; the whole sync after puts rekordbox there, and both stay so once 1 reads. With every track read they end 4, 6, 1, 3, 2. No track is lost.
+
+**Closes when:** a row a skipped sync added and moved stays before such a track while it stands where that write left it, a person's move of either still followed, driven through `sync pair`. An issue: an order a person made in rekordbox is undone and the pair said synced.
+
+---
+
+## R-3131. Where a row was put in rekordbox just before a track Tidal lists with no title or artist and a whole sync added it last on Tidal, moving that row on Tidal takes the unread track along behind it on both sides
+
+**Found:** at the review of R-3081, #1900, 2026-12-25.
+
+**The mechanism.** The sync that adds the row sends no order, since every track it reads stands right, so the last sync holds the sides apart on the row and the unread track. The plan reads the unread one as the one rekordbox moved, whose place there Tidal is still owed, and so keeps it behind its rekordbox neighbour, which is the row, wherever Tidal's order takes that. R-3081 writes Tidal the order where a skipped sync came between, and so ends right. A sync rekordbox's order leads leaves the sides the same way.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same on `main`: a pair synced as 4, 3, 2, 1 with 1 served with no title; 6 added in rekordbox between 2 and 1, a whole sync, then 6 put to the head on Tidal and a sync: both sides end 6, 1, 4, 3, 2, where they end 6, 4, 3, 2, 1 with every track read. With 1 and then 2 moved on Tidal instead (2, 4, 1, 3, 6) they end 2, 4, 3, 6, 1. No track is lost.
+
+Neither R-3070, a row replaced, nor R-3082, a stop on record.
+
+**Closes when:** the sync that adds such a row puts it before that track on Tidal, or the next one reads the row and not the unread track as the one the sides stand apart on, driven through `sync pair`. An issue: an order a person made on Tidal is undone and the pair said synced.
+
+---
+
+## R-3132. Where a sync that skipped rekordbox added a row last on Tidal and the next one, adding a second row beside it, stops before its first move, both rows a person put in rekordbox just before a track Tidal lists with no title or artist go behind it on both sides
+
+**Found:** at the mutation table of R-3081, #1900, 2026-12-25.
+
+**The mechanism.** The order that stop keeps has both rows in rekordbox's list and says only the first is owed its place there (`pairs.OrderLeft.owed`), the second being one its own order would have put right. The next sync sets that order aside (`pair_plan._put_before_unsent`) and asks `_put_before` for the first row alone; the second, neither owed nor unread, stands between it and the unread track and ends the run.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same on `main`: a pair synced as 4, 3, 2, 1 with 1 served with no title; 5 added in rekordbox between 2 and 1 and rekordbox skipped, 6 added between 5 and 1, a sync that stops before its first move, and a whole one: both sides end 4, 3, 2, 1, 5, 6, where they end 4, 3, 2, 5, 6, 1 with every track read, with no stop, or with the stopped run continued. No track is lost.
+
+Not `r3081-an-unread-track-that-reads-again-before-the-whole-sync`, where the word on the row is kept and no unread track is left to ask it.
+
+**Closes when:** a sync that stops after its adds and before its first move keeps the word that each row it added is owed the place its order had for it, or the next one reads so, driven through `sync pair`. An issue: an order a person made in rekordbox is undone and the pair said synced.
+
+---
+
+## R-3133. Where Tidal's order leads and a sync that skipped rekordbox added a row last on Tidal behind a track it listed with no title or artist, and that track reads again by the next sync, the row a person put in rekordbox just before it goes behind it on both sides
+
+**Found:** at the build of R-3081, #1900, 2026-12-25.
+
+**The mechanism.** R-3081 keeps such a row before a track Tidal still lists with no title. Once the track reads it is merged as any other, and Tidal's order, which leads as the skipped sync left it, has the row last. The order that sync kept says the row's place in rekordbox is still owed (`pairs.OrderLeft.owed`, R-3053), and only a track not read asks it.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same on `main`: a pair synced as 4, 3, 2, 1 with 1 served with no title; 6 added in rekordbox between 2 and 1, rekordbox skipped; then 1 read again, and a whole sync: both sides end 4, 3, 2, 1, 6, where they end 4, 3, 2, 6, 1 had it read all along, or not yet. No track is lost.
+
+**Closes when:** a row the kept order says is owed rekordbox's place, last on Tidal as the skipped sync added it, is put before the track it was put before whether that one reads yet or not, and Tidal is written the order, driven through `sync pair`. An issue: an order a person made in rekordbox is undone and the pair said synced.
