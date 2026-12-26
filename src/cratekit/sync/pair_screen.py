@@ -850,6 +850,11 @@ _WRITES = frozenset({"add", "remove", "order", "create", "acquire"})
 _LISTED_ONLY = frozenset({"merge", "discovery", "account-discovery", "pairs"})
 
 
+def _unplaced(one: PairPlan) -> str:
+    """The rows of ``one`` that keep no place of their own there, as rekordbox names them (R-3080)."""
+    return "; ".join(f"{named.artist or '?'} - {named.title or '?'}" for named in one.unread_unplaced)
+
+
 def unsettled(planned: Plan, store: Any) -> frozenset[str]:
     """The pairs whose record a sync applied now would move, by key (U1089).
 
@@ -886,7 +891,10 @@ def _settled(one: PairPlan, kept: Any) -> bool:
     # U1112. With every withdrawn track kept, as ``pair_write._record`` keeps it.
     held = tuple(pair_merge.distinct((*one.account_now, *one.kept_off)))
     # The record keeps the listed order, unread tracks among it (R-1264), which
-    # the plan's own list leaves out and no merge reads, so they are set aside.
+    # the plan's own list leaves out, so they are set aside. R-3054. BUT A MOVE OF ONE THE
+    # MERGE COUNTED is recorded though it left nothing to write, or it reads as new for good.
+    if one.unread_reordered:
+        return False
     unread = {named.remote_id for named in one.unread}
     if kept.account is None or tuple(x for x in kept.account if x not in unread) != held:
         return False
@@ -894,7 +902,7 @@ def _settled(one: PairPlan, kept: Any) -> bool:
     if kept.rekordbox is None or rows != tuple(tuple(row) for row in one.rekordbox_before):
         return False
     dated = {one_id: one.account_dates[one_id] for one_id in held if one_id in one.account_dates}
-    if set(kept.kept_off) != set(one.kept_off):
+    if set(kept.kept_off) != set(one.kept_off) or set(kept.returned) != set(one.returned):
         return False
     return dict(kept.account_added or {}) == dated
 
@@ -1103,6 +1111,14 @@ def facts(planned: Plan, unsettled: frozenset[str] = frozenset()) -> dict[str, A
                     f", except that rekordbox holds {len(one.unread_placed)} of them where "
                     + _rows_go(one)
                     if one.unread_placed and one.rekordbox_writes
+                    else ""
+                )
+                + (
+                    # R-3080. Beside those, one whose own place in rekordbox the new order has not.
+                    f", and {len(one.unread_unplaced)} of them could not be placed in the account's "
+                    f"order where rekordbox has them, so each goes behind the nearest track before "
+                    f"it in rekordbox that stays: {_unplaced(one)}"
+                    if one.unread_unplaced
                     else ""
                 )
                 + (
@@ -1418,6 +1434,14 @@ def _warnings(planned: Plan) -> list[dict[str, str]]:
                         ", except that where the account's order leads rekordbox holds one "
                         f"it already has where {there}"
                         for there in rows_go
+                    )
+                    + "".join(
+                        # R-3080.
+                        f", and in {one.name!r} {len(one.unread_unplaced)} could not be placed in that "
+                        f"order where rekordbox has them, so each goes behind the nearest track before "
+                        f"it in rekordbox that stays: {_unplaced(one)}"
+                        for one in planned.pairs
+                        if one.unread_unplaced
                     )
                     + (
                         ", except that a pair finishing a stopped order puts each where "
