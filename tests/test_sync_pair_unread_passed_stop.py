@@ -21,10 +21,12 @@ from tests.test_sync_pair_order_since import four as four  # noqa: PLC0414
 from tests.test_sync_pair_two_stops import pair as pair  # noqa: PLC0414
 from tests.test_sync_pair_two_unread import UNPLACED
 from tests.test_sync_pair_unread_place import (
+    BEHIND,
     _forgets_what_is_owed,
     _gate,
     _owed,
     _reads,
+    _said,
     _short_of,
     _stands,
 )
@@ -251,3 +253,36 @@ def test_one_the_service_brought_back_last_moves_no_row_past_a_passed_stop(four)
     _skipping("rekordbox")
     exited(sync())
     _stands(four, "1234", "1342")
+
+
+@WROTE
+@pytest.mark.parametrize("between", (False, True))
+def test_a_row_a_skipped_sync_added_last_past_a_passed_stop_stays_before_it(four, rekordbox, between):
+    """R-3081, with the stopped write still on record: both sides ended 4, 3, 2, 1, 6."""
+    _stops_over(four, "1243", rekordbox=rekordbox)
+    _on_tidal(four, "4321")
+    if between:
+        four.puts("4", "3", "2", "1")
+        _skipping("account")
+    four.puts("4", "3", "2", "6", "1", add=("6",))
+    _skipping("rekordbox")
+    assert _owed(four) == "6"
+    exited(sync())
+    _stands(four, "43261", "43261")
+    _reads(four)
+    exited(sync())
+    _settled_as(four, *"43261")
+
+
+def test_a_row_a_skipped_sync_added_before_one_the_service_brought_back_last_moves_nothing_on_tidal(four):
+    """R-3081 with R-3072: rekordbox's place stands for that one until it reads, so the row is behind nothing."""
+    _withdrawn(four, "4")
+    exited(sync())
+    _back(four, "1234", "4")
+    four.puts("1", "2", "3", "6", "4", add=("6",))
+    _skipping("rekordbox")
+    assert BEHIND not in _said(exited(sync()))
+    _stands(four, "12364", "12346")
+    _reads(four)
+    exited(sync())
+    _settled_as(four, *"12364")

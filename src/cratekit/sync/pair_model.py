@@ -672,6 +672,9 @@ class PairPlan:
     #: R-3043. The unread account tracks whose rows go where the account lists them, its order leading,
     #: or where the stopped order this plan finishes has them (R-3052).
     unread_placed: tuple[str, ...] = ()
+    #: R-3081. Whether a row a sync that skipped a side added behind one of those on the account
+    #: goes before it on both sides, where it was put in rekordbox.
+    unread_behind: bool = False
     #: R-3080. The rows beside those that keep rekordbox's place and have none in the account's
     #: order: each goes behind the row before it in rekordbox, and the gate names it.
     unread_unplaced: tuple[Named, ...] = ()

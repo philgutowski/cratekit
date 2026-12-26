@@ -379,6 +379,20 @@ The trap after that is a row put just before such a track since the stop. Nothin
 where it goes, since no sync has sent it, so it is read from rekordbox, and it has to pass every other
 track beside it that does not read, one with no row among them.
 
+The same row is lost with no stop at all (R-3081): a sync that finished, rekordbox skipped, added it last
+and sent no order. Where the account's order led that sync the kept order says the add is ours and not a
+person's, since rekordbox's place is then owed only for a row the account did not list. Where
+rekordbox's led, it is owed for every row the sides stood apart on, a person's add among them.
+
+Four traps, each found by the review and each a place a build undid. What rekordbox had is not
+what the skipped sync decided: the account's order, leading it, can have put the row behind that track
+already, so a row is owed its place only where that sync's own order has it elsewhere than the add left
+it. The row must pass no unread track rekordbox has ahead of it. And right in rekordbox alone is
+not done: the snapshot then has the sides apart on a pair of tracks, reads the unread one as the one
+moved, and takes it along at the row's next move, so the order is written on the account too. That
+write moves no track that reads, so finished as a stopped order it sends nothing and leaves the sides
+apart after all: stopped before its first move it is planned again from the kept order.
+
 ## And a move of it is a change of the account's order (R-3054, 2026-12-24)
 
 Who changed the order was told from the tracks that read, so a move of one that does not, alone, was no
