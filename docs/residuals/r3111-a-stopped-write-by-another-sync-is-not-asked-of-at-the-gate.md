@@ -8,4 +8,4 @@ issue: no
 
 **Measured cost.** One history in 66 judged of the reviewer's 130 random ones, on fakes through `sync pair`: the run's own rekordbox half written, another sync stopped before its first move, then the release that places a row moved on Tidal, where the row's other release reads. The run stops with nothing more written and names a new run, whose plan finishes the stop led by rekordbox. The cost is one more run, and no order or track is lost. The same stop with a row of one release goes ahead.
 
-**Closes when:** the check asks of the stopped write as a plan does, driven through `sync pair`. Ledger only: the stop is on the safe side and takes two syncs at once.
+**Closes when:** the check asks of the stopped write as a plan does, driven through `sync pair`. Ledger only: the stop is on the safe side and takes two syncs at once. R-3105 names the same function for another case, a plan led by Tidal's order, which this does not touch.
