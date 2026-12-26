@@ -80,19 +80,76 @@ def test_it_stays_where_only_a_sync_that_skipped_a_side_saw_it_put_in(four, skip
     _both(four, "9123")
 
 
-def test_in_a_pair_whose_tidal_order_is_never_written_rekordbox_keeps_it(world):
-    rekordbox, account_id = _paired_at_the_root(world)
-    _same_isrc(world, isrc("3"), "9")
-    world.account.catalog["9"] = "t3"
-    world.rekordbox_remove(rekordbox, "3")
-    world.rekordbox_add(rekordbox, "9")
-    exited(sync())
-    assert world.held(rekordbox) == ["1", "2", "9"]
-    _reordered(world, rekordbox, "9", "1", "2")
-    for _ in range(3):
+class Unordered:
+    """A pair outside GIG READY, whose Tidal order is never written: 1, 2, 3, then 9 put in for 3, which stays, and synced."""
+
+    def __init__(self, world) -> None:
+        self.world = world
+        self.rekordbox, account_id = _paired_at_the_root(world)
+        self.tidal = world.account.playlists[account_id]
+        _same_isrc(world, isrc("3"), "9")
+        world.account.catalog["9"] = "t3"
+        world.rekordbox_remove(self.rekordbox, "3")
+        world.rekordbox_add(self.rekordbox, "9")
         exited(sync())
-        assert world.held(rekordbox) == ["9", "1", "2"]
-        assert world.account.playlists[account_id] == ["t1", "t2", "t3"]
+        self.stands("129", "123")
+
+    def lists(self, order: str) -> None:
+        self.tidal[:] = [f"t{one}" for one in order]
+
+    def puts(self, order: str) -> None:
+        _reordered(self.world, self.rekordbox, *order)
+
+    def stands(self, rekordbox: str, tidal: str) -> None:
+        assert "".join(self.world.held(self.rekordbox)) == rekordbox
+        assert self.tidal == [f"t{one}" for one in tidal]
+
+    def syncs(self, rekordbox: str, tidal: str) -> None:
+        """Two syncs leave each side so."""
+        for _ in range(2):
+            exited(sync())
+            self.stands(rekordbox, tidal)
+
+
+@pytest.fixture
+def unordered(world) -> Unordered:
+    return Unordered(world)
+
+
+def test_in_a_pair_whose_tidal_order_is_never_written_rekordbox_keeps_it(unordered):
+    unordered.puts("912")
+    unordered.syncs("912", "123")
+    unordered.puts("192")
+    unordered.syncs("192", "123")
+    unordered.lists("213")
+    unordered.syncs("219", "213")
+
+
+@pytest.mark.parametrize("unread, tidal, then", (("3", "321", "291"), ("2", "132", "129")))
+def test_tidals_order_there_is_taken_once_every_track_reads(unordered, unread, tidal, then):
+    """The sides stood apart on a track that did not read, which was moved on Tidal and never in rekordbox."""
+    unordered.world.unreadable = {f"t{unread}"}
+    unordered.lists(tidal)
+    exited(sync())
+    unordered.stands(then, tidal)
+    unordered.world.unreadable = set()
+    unordered.syncs(tidal.replace("3", "9"), tidal)
+
+
+def test_tidals_order_there_put_back_after_a_sync_that_skipped_it_leads(unordered):
+    unordered.lists("312")
+    _skipping("account")
+    unordered.stands("912", "312")
+    unordered.lists("123")
+    unordered.syncs("129", "123")
+
+
+@pytest.mark.parametrize("skipped", SIDES)
+def test_moved_there_beside_a_skipped_side_it_goes_back_as_it_did(unordered, skipped):
+    """Whether the sides stand apart by its move or by Tidal's is not known."""
+    unordered.puts("912")
+    _skipping(skipped)
+    unordered.syncs("129", "123")
 
 
 @pytest.mark.parametrize("skipped", (None, *SIDES))
@@ -153,6 +210,16 @@ def test_the_linked_row_beside_it_at_the_last_sync_is_the_track_there(four):
     _held(four, "9123", "4123")
 
 
+def test_nor_does_a_sync_that_skipped_a_side_since_change_it(four):
+    """As it was, over an order made on Tidal since: 4 stood last in the order that sync left."""
+    _with_a_duplicate(four, "71234")
+    _on_tidal(four, "4213")
+    _skipping("rekordbox")
+    four.takes_off("rekordbox", "4")
+    exited(sync())
+    _held(four, "7123", "4123")
+
+
 @pytest.mark.parametrize("deleted", (True, False))
 def test_a_duplicate_kept_beside_a_row_taken_off_is_as_it_was(four, deleted):
     _with_a_duplicate(four, "71234")
@@ -174,6 +241,21 @@ def test_a_row_put_in_for_one_of_two_releases_is_as_it_was(four):
     exited(sync())
     assert "".join(four.held) == "1239"
     assert four.provider.members == ["t1", "t2", "t3", "t4", "t4d"]
+
+
+def test_nor_where_one_of_the_two_was_withdrawn_since(four):
+    """Both releases still link the row left in the collection."""
+    four.world.codes["t4d"] = isrc("4")
+    four.provider.members.append("t4d")
+    exited(sync())
+    four.provider.members.remove("t4d")
+    four.world.account.withdrawn.add("t4d")
+    exited(sync())
+    _replaced(four, "1239", stays=True)
+    exited(sync())
+    four.puts(*"9123")
+    exited(sync())
+    _held(four, "1239", "1234")
 
 
 def test_one_of_two_rows_of_the_recording_is_as_it_was(replaced):

@@ -527,7 +527,9 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     listed_keys = tuple(account_keys)
     order_left = _kept_order(held, stopped_write) if judging else None
     put_in: Mapping[str, tuple[str, str]] = {}
-    if not first_sync and stopped_write is None:
+    # R-3113. WHERE THE ACCOUNT'S ORDER IS NEVER WRITTEN, sides that stand apart may be its own order
+    # never taken, after a sync that could not read a track or skipped a side, and nothing kept says which.
+    if not first_sync and stopped_write is None and (order_kept or not held.owed and held.order_left is None):
         put_in = _put_in_for(content_of, links, certain=certain)
 
     def order_keys(content_ids: Sequence[str]) -> tuple[str, ...]:

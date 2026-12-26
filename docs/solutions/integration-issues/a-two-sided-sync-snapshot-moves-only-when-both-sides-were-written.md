@@ -333,6 +333,12 @@ reading of a gone row by its link that went wrong before: the row is in the play
 certain, its track has one release, and the row the link names did not stand beside it. Which tracks a side
 held is still read by the link, since read otherwise a removal would be decided by a guess.
 
+The trap in it was a pair whose Tidal order is never written. There the sides stand apart after a sync led
+by rekordbox, whose place is then rightly held, and also where Tidal's move of a track that did not read was
+never taken, or a side was skipped. Seeing the new row in the snapshot made all three read as the first, and
+undid an order made on Tidal that the blind reading had let through. So there it is read only where the last
+sync left neither doubt. A row never replaced has that defect still.
+
 ## Where two sides stand says nothing of whose place it is (R-3053, 2026-12-24)
 
 After a skipped sync the sides stand apart by design, so that same disagreement is no longer a place

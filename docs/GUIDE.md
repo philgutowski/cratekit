@@ -3533,9 +3533,11 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   for it at the last sync of both sides stands though you replace the row with
   another of the same recording before the track reads, whether the old one is
   still in your collection or not, unless the row had several releases or
-  another row of the playlist or track Tidal lists carries its ISRC. Under the same limits
-  a row put in for one still in your collection, whether its track reads or not, stays
-  where you then move it in rekordbox, as any row does (R-3113). Where one such track follows
+  another row of the playlist or track Tidal lists carries its ISRC. Under the same limits,
+  and where Tidal lists its track with an ISRC, a row put in for one still in your
+  collection stays where you then move it in rekordbox, whether its track reads or not
+  (R-3113). For a pair whose Tidal order is never written that holds only while the last
+  sync wrote both sides and read every track the sides stood apart on. Where one such track follows
   Tidal's order and another keeps rekordbox's place, and no stopped order is being
   finished, the second goes in Tidal's
   order where every other track stands on the side of it rekordbox has it on. Where
