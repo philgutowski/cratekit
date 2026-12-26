@@ -1009,7 +1009,7 @@ def facts(planned: Plan, unsettled: frozenset[str] = frozenset()) -> dict[str, A
     from cratekit.modules.outbound.pairs import REKORDBOX_SIDE
     shown: dict[str, Any] = {"pairs": len(planned.pairs)}
     for one in planned.pairs:
-        lead = "the account's" if one.merged.leader == pair_merge.ACCOUNT else "rekordbox's"
+        lead = "the account's" if (one.finish_led or one.merged.leader) == pair_merge.ACCOUNT else "rekordbox's"
         made = ""
         if one.place is not None:
             folder = {
@@ -1484,7 +1484,7 @@ def _warnings(planned: Plan) -> list[dict[str, str]]:
                             else ""
                         )
                         + (
-                            f"order follows {'the account' if one.merged.leader == pair_merge.ACCOUNT else 'rekordbox'})"
+                            f"order follows {'the account' if (one.finish_led or one.merged.leader) == pair_merge.ACCOUNT else 'rekordbox'})"
                             if one.finishing_order
                             else "a sync since skipped one side of the pair or stopped, so each side's "
                             "order is read against the one that sync left it in; order "
