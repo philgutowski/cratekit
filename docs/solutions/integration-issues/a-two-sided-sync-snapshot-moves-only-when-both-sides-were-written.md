@@ -340,6 +340,12 @@ plan has to pick one, and a record of that pick settles the other's place for go
 not of the unread ones alone. And not knowing, a record from before this or a stop being finished, is
 kept apart from knowing that nothing is owed (None and an empty list), and is judged as it was.
 
+A stop with nothing left to finish knows as much as a skipped sync does (R-3079). It stays on record
+until a whole sync, so "a stopped write is on record" is not "its order is being finished", and read as
+that it left every sync after the stop not knowing. What the stop kept before it asked the account
+anything says what was owed then, and holds only while it sent no move: a half done move carries a track
+the merge cannot read past others, and the place that leaves it in is nobody's.
+
 ## The order owed one side is not the order owed the other (R-3052, 2026-12-24)
 
 A write that stops after skipping rekordbox records the order it owed the account, and a sync that
