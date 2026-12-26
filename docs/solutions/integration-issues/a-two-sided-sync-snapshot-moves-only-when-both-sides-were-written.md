@@ -362,8 +362,14 @@ kept apart from knowing that nothing is owed (None and an empty list), and is ju
 What is owed was read only while the track did not read (R-3114, 2026-12-26). Once it did, the kept order
 was asked who had led, and the account had, by default: a place given to a track no merge reads moves
 neither side's order. So a row still owed is held where it stands once its track reads, as R-3099 holds
-one, and each sync that skips a side goes on saying it is owed. Not where the kept order alone says so: the
-sides stood apart on it at the snapshot as well, and nothing on the account has moved since either.
+one, and each sync that skips a side goes on saying so.
+
+Two traps, both found by the review. Whether anyone moved something on the account since was first asked of
+the snapshot and the last kept order alone, and a move one skipped sync read and the next saw put back is in
+neither, so a person's last order there was undone. It is asked of every order a sync since found
+(`Pair.order_ways`), a way our own write took it left out. And the account's order written for such a row
+carried a track that does not read along with it, since one of those stays behind the track it follows:
+rekordbox then followed it to a place nobody gave it. It now stays behind the one before that.
 
 ## The order owed one side is not the order owed the other (R-3052, 2026-12-24)
 

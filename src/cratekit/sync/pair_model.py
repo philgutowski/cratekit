@@ -656,6 +656,8 @@ class PairPlan:
     #: R-3114. The account tracks that read since a sync that skipped a side, whose rows keep their
     #: place in rekordbox, still owed to the account, whose order is written to match.
     places_kept: tuple[str, ...] = ()
+    #: R-3114. Those of ``places_kept`` that stand elsewhere on the account, whose order is written for them.
+    places_sent: tuple[str, ...] = ()
     #: R-3072. Those the record goes on saying nobody has placed since the service listed them again.
     returned: tuple[str, ...] = ()
     #: R-3052. The order rekordbox's rows are taken to, by the account track that places each,

@@ -124,18 +124,82 @@ def test_an_order_put_back_on_tidal_since_leads(placed, skipped):
     _reads_and_ends(placed, "12345")
 
 
-@pytest.mark.parametrize("last, ends", (("rekordbox", "12345"), ("account", "14235")))
-def test_a_place_a_skipped_syncs_own_write_carried_the_row_off_is_held_only_once_back(placed, last, ends):
-    """Tidal's 2 went behind 4 and came back. Only a sync that wrote rekordbox since has 4 where it was given its place."""
-    _listed(placed, "13425")
-    _skipping("account")
-    assert "".join(placed.held) == "14325"
+@SKIPPED
+@pytest.mark.parametrize(
+    "first, then",
+    (("1243", "1234"), ("12354", "12345"), ("41235", "12345"), ("21345", "12345"), ("51234", "15234")),
+    ids=("it-put-back", "it-past-a-new-one", "it-first-and-back", "another-put-back", "a-new-one"),
+)
+def test_an_order_made_on_tidal_between_two_skipped_syncs_leads(placed, skipped, first, then):
+    """The second of them reads no move, and the first says there was one."""
+    _listed(placed, first)
+    _skipping(skipped)
+    _listed(placed, then)
+    _skipping(skipped)
+    _reads_and_ends(placed, then)
+
+
+@SKIPPED
+@pytest.mark.parametrize("last", ("12354", "42135"))
+def test_an_order_made_on_tidal_once_it_does_not_read_again_leads(placed, skipped, last):
+    """It read at a skipped sync, which left it in place, and was put there while it did not read once more."""
     _listed(placed, "12345")
-    _skipping(last)
+    _skipping(skipped)
+    _reads(placed)
     placed.right()
+    _skipping("account")
+    _reads(placed, "4")
+    _listed(placed, last)
+    exited(sync())
+    _reads_and_ends(placed, last)
+
+
+def test_a_row_a_skipped_syncs_own_write_carried_is_not_held_there(four):
+    """5, put first in rekordbox and second on Tidal, took 4 behind it from the place it was given."""
+    _reads(four, "3", "4")
+    four.puts(*"4132")
+    exited(sync())
+    four.puts(*"54132", add=("5",))
+    _listed(four, "15234")
+    _skipping("account")
+    assert "".join(four.held) == "15342"
+    _reads_and_ends(four, "15234")
+
+
+@SKIPPED
+@pytest.mark.parametrize(
+    "first, order, then, ends",
+    (("3", "3124", "4", "31245"), ("1", "2341", "2", "23415"), ("4", "1423", "5", "14235")),
+    ids=("listed-behind-it", "first-once-it-goes", "a-new-one"),
+)
+@pytest.mark.parametrize("skips", (True, False))
+def test_one_that_does_not_read_yet_is_not_carried_with_it(four, skipped, first, order, then, ends, skips):
+    """Tidal keeps such a track behind the one it follows, which is now taken to its own place."""
+    _reads(four, first)
+    four.puts(*order)
+    exited(sync())
+    _listed(four, "12345")
+    _skipping(skipped)
+    _reads(four, then)
+    four.right()
+    _skipping("rekordbox") if skips else exited(sync())
+    assert four.provider.members == [f"t{one}" for one in ends]
+    _reads_and_ends(four, ends)
+
+
+@SKIPPED
+def test_a_place_tidal_has_taken_since_is_no_move_of_the_next(four, skipped):
+    """3 reads first and our own write puts it on Tidal, which is no person's order to follow for 4."""
+    _reads(four, "3", "4")
+    four.puts(*"4312")
+    exited(sync())
+    _listed(four, "12345")
+    _skipping(skipped)
+    _reads(four, "4")
+    four.right()
     _skipping("rekordbox")
-    assert ("".join(placed.held) == "14235") is (last == "account")
-    _reads_and_ends(placed, ends)
+    assert four.provider.members[0] == "t3"
+    _reads_and_ends(four, "43125")
 
 
 @SKIPPED
@@ -177,6 +241,25 @@ def test_one_taken_off_a_side_since_comes_off_the_other(placed, skipped, side):
     placed.right()
     placed.takes_off(side, "4")
     _reads_and_ends(placed, "1235")
+
+
+@SKIPPED
+def test_one_that_does_not_read_once_more_beside_one_that_does(four, skipped):
+    """4 read at a skipped sync and does not now, and Tidal's order, written for 3, still holds it."""
+    _reads(four, "3", "4")
+    four.puts(*"4312")
+    exited(sync())
+    _listed(four, "12345")
+    _skipping(skipped)
+    _reads(four, "3")
+    four.right()
+    _skipping("account")
+    _reads(four, "4")
+    four.right()
+    exited(sync())
+    assert "".join(four.held) == "43125"
+    assert four.provider.members == ["t3", "t1", "t2", "t4", "t5"]
+    _reads_and_ends(four, "43125")
 
 
 @SKIPPED
@@ -265,6 +348,17 @@ def test_the_gate_says_nothing_of_it_where_no_order_goes_to_tidal_for_it(placed,
     elif since == "served-short":
         _served_short(placed, "withheld", "2")
     assert "order follows" in (told := _told(placed)) and SAYS not in told
+
+
+@SKIPPED
+def test_the_gate_counts_none_the_skipped_syncs_short_list_left_out(placed, skipped):
+    """That sync said 2 was owed a place too, since where it stood was a guess."""
+    _listed(placed, "12345")
+    _served_short(placed, "withheld", "2")
+    _skipping(skipped)
+    _served_whole(placed, "12345")
+    assert f"1 {SAYS}" in _told(placed)
+    _reads_and_ends(placed, "14235")
 
 
 def test_the_gate_says_nothing_of_it_where_rekordboxs_order_was_still_to_send(placed):

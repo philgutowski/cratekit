@@ -760,14 +760,14 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         if judging and stopped_write is None
         else frozenset()
     )
-    # R-3114. And one a person gave a place there while it did not read.
-    given = (
-        _place_given(
+    # R-3114. And one a person gave a place there while it did not read, first read now or at a sync since.
+    given: frozenset[str] = frozenset()
+    if judging and stopped_write is None:
+        back = {alias(one) for one in (*held.kept_off, *held.returned)}
+        given = _place_given(
             held, order_left, base.order or base, listed=listed_order, rows=rekordbox_keys, alias=alias, as_key=as_key
-        ).intersection(readable_keys, rekordbox_keys)
-        if judging and stopped_write is None
-        else frozenset()
-    )
+        )
+        given = (given | since - back) & readable_keys
     if stopped_write is None and (judging or order_kept and short is None):
         followed, owed = _unread_followed(
             None if first_sync else held,
@@ -788,7 +788,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             # still owed its place unless the order kept before said it was not.
             judged_keys = readable_keys | followed.keys() | _not_owed(order_left, alias=alias, as_key=as_key)
             rekordbox_owed = tuple(
-                row for row in rows if (key := as_key(row)) in owed | given or key not in judged_keys
+                row for row in rows if (key := as_key(row)) in owed or key not in judged_keys
             )
             # R-3072. One the service withdrew, back where the record keeps it, has not moved.
             returned = _returned_unmoved(
@@ -806,7 +806,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             moved=moved_unread,
             alias=alias,
         )
-    stay = since & readable_keys & set(rekordbox_keys) | given
+    stay = (since | given) & readable_keys & set(rekordbox_keys)
     left_there = stay
     if judging and stopped_write is None and short is None:
         followed = {key: one for key, one in followed.items() if key not in returned}
@@ -859,6 +859,13 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         stopped=judged,
         order_kept=order_kept,
         taken_off=taken_off,
+    )
+
+    # Those of ``given`` the account's order is written for, no other track following one there.
+    sent = (
+        pair_merge.out_of_run(listed_as, merged.order, given)
+        if merged.leader == pair_merge.ACCOUNT
+        else frozenset()
     )
 
     # ── what rekordbox is asked: adds need a live row, never a row without a file
@@ -986,7 +993,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             # A row's releases move together.
             account_order = _with_unread_placed(
                 [one for key in wanted_keys for one in after if alias(one) == key],
-                after,
+                [one for one in after if alias(one) not in sent],
                 taking,
             )
             account_before = tuple(listed_order or account_now)
@@ -1089,7 +1096,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         rows_held=(
             _rows_held(
                 order_left,
-                since.union(returned).difference(merged.remove_rekordbox),
+                since.union(returned, given).difference(merged.remove_rekordbox),
                 listed=listed_order,
                 rows=rekordbox_keys,
                 alias=alias,
@@ -1104,6 +1111,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             if merged.leader == pair_merge.ACCOUNT
             else ()
         ),
+        places_sent=tuple(remote_of(key) for key in merged.order if key in sent),
         returned=(
             ()
             if first_sync
@@ -1729,18 +1737,33 @@ def _place_given(
     """The keys whose place in ``rows`` a sync that skipped a side (``kept``) says the account is still owed (R-3114).
 
     ONLY WHERE THE SIDES STOOD APART ON IT at the last whole sync too (``base``), so a person gave
-    that place, and nothing has moved on either side since that sync or the one that skipped a
-    side, whose own write may have carried the row: an order made on the account leads.
+    that place, and nobody has moved anything on the account since, or it leads. NOR WHERE
+    REKORDBOX'S ROWS STAND ELSEWHERE than that sync left them: our own write may have carried it.
     """
-    if kept is None or not kept.owed:
-        return frozenset()
-    now = pair_merge.distinct(map(alias, listed))
-    stood = (held.account or (), kept.account)
-    if any(pair_merge.order_changed(now, pair_merge.distinct(map(alias, one))) for one in stood):
+    if kept is None or not kept.owed or _moved_since_whole(held, kept, listed, alias=alias):
         return frozenset()
     if pair_merge.order_changed(rows, base.rekordbox):
         return frozenset()
-    return pair_merge.crossed(base.account, base.rekordbox) & {as_key(row) for row in kept.owed}
+    return pair_merge.out_of_run(base.account, base.rekordbox, {as_key(row) for row in kept.owed})
+
+
+def _moved_since_whole(held: Any, kept: Any, listed: Sequence[str], *, alias: Callable[[str], str]) -> bool:
+    """Whether a person has moved anything on the account since the last whole sync, put back since or not (R-3114).
+
+    BY EVERY ORDER A SYNC SINCE FOUND IT IN, never the last alone, which says nothing of a move
+    before it. A way one of our own writes took it is no person's, and what comes after is read
+    against where that write left it.
+    """
+    def keys(ids: Sequence[str]) -> tuple[str, ...]:
+        return pair_merge.distinct(map(alias, ids))
+
+    stood = [keys(held.account or ())]
+    for began, ended in (*held.order_ways, (kept.account, kept.account), (listed, listed)):
+        found, left = keys(began), keys(ended)
+        if any(pair_merge.order_changed(found, one) for one in stood):
+            return True
+        stood = [left] if pair_merge.order_changed(left, found) else [*stood, left]
+    return False
 
 
 def _rows_held(
