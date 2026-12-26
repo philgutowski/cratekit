@@ -1,0 +1,215 @@
+name = "r3076"
+pass_kind = "full"
+
+[[rows]]
+id = "S1_after_a_sent_move"
+description = "adds_moved: a stop that sent a move is asked too"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stopped_add_moved.py"]
+old = '''    if not write.sent_nothing:
+        return ()
+    place'''
+new = '''    place'''
+
+[[rows]]
+id = "S2_after_any"
+description = "adds_moved: an add standing after every track that stop read is moved too"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stopped_add_moved.py"]
+old = '''if place.get(one, -1) > place[add] and'''
+new = '''if place.get(one, -1) >= 0 and'''
+
+[[rows]]
+id = "S3_before_all"
+description = "adds_moved: only one before every track that stop read is moved"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stopped_add_moved.py"]
+old = '''            if any((stood := added(one))'''
+new = '''            if all((stood := added(one))'''
+
+[[rows]]
+id = "S4_passed_undated"
+description = "adds_moved: a track passed that has no date was there before the add"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stopped_add_moved.py"]
+old = '''(stood := added(one)) is not None and stood < landed'''
+new = '''(stood := added(one)) is None or stood < landed'''
+
+[[rows]]
+id = "S5_same_moment"
+description = "adds_moved: a track dated the same moment as the add was there before it"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stopped_add_moved.py"]
+old = '''stood < landed for'''
+new = '''stood <= landed for'''
+
+[[rows]]
+id = "S6_own_passed"
+description = "adds_moved: a track a sync added itself was read there before the add"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stopped_add_moved.py"]
+old = ''' and one not in own)'''
+new = ''')'''
+
+[[rows]]
+id = "S7_own_later_stop"
+description = "adds_moved: what a later stop added while finishing this one is not asked"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stopped_add_moved.py"]
+old = '''for stop in (write, write.owed)'''
+new = '''for stop in (write,)'''
+
+[[rows]]
+id = "S8_left_without_it"
+description = "account_left: the moved add is not where the owed order has it"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stopped_add_moved.py"]
+old = '''there = {*write.start, *landed}'''
+new = '''there = set(write.start)'''
+
+[[rows]]
+id = "S9_long_before_the_stop"
+description = "adds_moved: an add dated long before the stop is that stop's"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stopped_add_moved.py"]
+old = '''max(since, write.at - ADDED_WITHIN)'''
+new = '''since'''
+
+[[rows]]
+id = "S10_before_the_snapshot"
+description = "adds_moved: an add dated before the last snapshot is that stop's"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stopped_add_moved.py"]
+old = '''max(since, write.at - ADDED_WITHIN)'''
+new = '''write.at - ADDED_WITHIN'''
+
+[[rows]]
+id = "P1_not_a_reorder"
+description = "plan_pair: a moved add does not say the account was reordered"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stopped_add_moved.py"]
+old = '''stop_passed or bool(adds_moved) or (off_path'''
+new = '''stop_passed or (off_path'''
+
+[[rows]]
+id = "P3_unread_beside"
+description = "plan_pair: beside an unread track the move is read as that one's"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stopped_add_moved.py"]
+old = '''            and not adds_moved
+'''
+new = ''''''
+
+[[rows]]
+id = "P4_row_gone"
+description = "plan_pair: one the write no longer places is asked"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stopped_add_moved.py"]
+old = '''if one not in theirs
+                and alias(one) not in taken_off'''
+new = '''if alias(one) not in taken_off'''
+
+[[rows]]
+id = "P5_coming_off"
+description = "plan_pair: one that is to come off the account is asked"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stopped_add_moved.py"]
+old = '''                and alias(one) not in taken_off
+'''
+new = ''''''
+
+[[rows]]
+id = "P6_own_adds_not_told"
+description = "plan_pair: no track is said to be a sync's own add"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stopped_add_moved.py"]
+old = '''own=frozenset(one.track for one in asked_rows if one.landed)'''
+new = '''own=frozenset()'''
+
+[[rows]]
+id = "P7_served_again"
+description = "plan_pair: an order the account held it in before is a person's"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stopped_add_moved.py"]
+old = '''                and not _stood_so(held, one, reading)
+'''
+new = ''''''
+
+[[rows]]
+id = "P8_after_a_later_sync"
+description = "plan_pair: not listed at a sync since, it is not said to stand last there"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stopped_add_moved.py"]
+old = '''account=(*order_left.account, *adds_moved)'''
+new = '''account=order_left.account'''
+
+[[rows]]
+id = "P9_stop_still_stands"
+description = "_order_stopped: the rest standing as the stop left it, the stop still leads"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stopped_add_moved.py"]
+old = '''(not moved and stands(began))'''
+new = '''stands(began)'''
+
+[[rows]]
+id = "P10_skipped_last"
+description = "_order_stopped: a moved add is not said to have been left last"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stopped_add_moved.py"]
+old = '''account=(*kept, *(one for one in moved if one not in kept)),'''
+new = '''account=kept,'''
+
+[[rows]]
+id = "P11_old_store"
+description = "_order_stopped: with no order kept a moved add leaves the snapshot to judge"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stopped_add_moved.py"]
+old = '''        not moved and held.order_left is None'''
+new = '''        held.order_left is None'''
+
+[[rows]]
+id = "P12_ways_not_known"
+description = "_stood_so: only the snapshot says how the account stood before"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stopped_add_moved.py"]
+old = '''in ((snapshot, snapshot), *held.order_ways)'''
+new = '''in ((snapshot, snapshot),)'''
+
+[[rows]]
+id = "P13_snapshot_not_known"
+description = "_stood_so: the snapshot does not say how the account stood before"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stopped_add_moved.py"]
+old = '''in ((snapshot, snapshot), *held.order_ways)'''
+new = '''in held.order_ways'''
+
+[[rows]]
+id = "P14_ends_alone"
+description = "_stood_so: an order between two of a sync's own moves is a person's"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stopped_add_moved.py"]
+old = '''track in start and pair_stopped.reached(start, end, reading)'''
+new = '''track in start and any(pair_stopped.shows(one, reading) for one in (start, end))'''

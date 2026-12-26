@@ -221,6 +221,14 @@ by that owed order the whole of it reads as a person's and undoes one made in re
 against where the stop began first, and that stop's own leader then still leads. Two rules for setting a
 track aside, each right alone, owe a test of the plan with nothing but such a track moved.
 
+The last such track is the stop's own add (R-3076). Whether it landed is not known, so it was set aside
+too, and a person's move of it alone was lost. Not knowing whether it landed is not knowing nothing: an
+add lands last, so where no move was sent, one standing before a track that write READ there was moved,
+and leads over that stop's own leader. Not before just any track of the write's start, which holds its
+other adds, nor before one dated as late as the add: those come after it by themselves. And only where
+the provider dates the add from about that write: the first build read a list from before the last whole
+sync, served again with the track in it from another time, as the person's move.
+
 ## A place not read is not a place unmoved (R-3042, 2026-12-24)
 
 A track the listing gave no title for still has a place there, and that place may be a person's move the
@@ -254,6 +262,17 @@ then reads as moved away from there. It was moved only if it was from every one 
 before the write and each its moves can have left. The record is also written again by every later stop,
 so one that says moved says it as of then: the plan asks whether the track stood moved where the write it
 finishes began.
+
+A stop keeps this for itself too (R-3073): before its first move it writes down what it could not read, so
+the record is there with no skipped sync before it. It is read only while that is the one stop since the
+snapshot, since a second one's record is judged from where the first one's moves left the rest, and it said a
+track nobody touched was moved.
+
+A kept move is a reason to lead only while the two sides disagree about it. The first build led for one the
+person had since made in rekordbox too, and rewrote both sides, which already agreed, to the stopped order;
+and for one of a track the same sync was taking off. So it is judged over the tracks both sides still hold,
+and not at all where rekordbox stands as Tidal does or did. That is asked of the tracks the stopped write
+found on Tidal, or its own add, which lands last, reads as the disagreement.
 
 ## A track the merge cannot read still has a place (R-3043, 2026-12-24)
 

@@ -618,7 +618,8 @@ class PairPlan:
     #: R-3025. The earlier stopped run that wrote rekordbox where that one skipped it,
     #: so what it left there is what the plan merged against, or empty.
     finishing_over: str = ""
-    #: U234. Whether that write sent no move, so an order off its path is the person's.
+    #: U234. Whether that write sent no move, so an order off its path is the person's, or
+    #: one of its own adds moved since (R-3076).
     stop_moved_nothing: bool = False
     #: R-3038. Whether a sync since, one side of it skipped or itself stopped (R-3044), took
     #: an order other than that write's, so each side is read against what that sync left.
@@ -644,6 +645,9 @@ class PairPlan:
     #: R-3043. The unread account tracks whose rows go where the account lists them, its order leading,
     #: or where the stopped order this plan finishes has them (R-3052).
     unread_placed: tuple[str, ...] = ()
+    #: R-3080. The rows beside those that keep rekordbox's place and have none in the account's
+    #: order: each goes behind the row before it in rekordbox, and the gate names it.
+    unread_unplaced: tuple[Named, ...] = ()
     #: R-3072. Those the service withdrew and lists again, unmoved, whose rows stay where rekordbox has them.
     unread_held: tuple[str, ...] = ()
     #: R-3072. Those the record goes on saying nobody has placed since the service listed them again.
