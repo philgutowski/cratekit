@@ -526,8 +526,8 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     listed_keys = tuple(account_keys)
     order_left = _kept_order(held, stopped_write) if judging else None
     stood_before = None
-    if order_left is not None and stopped_write is None:
-        # R-3126. WHERE THE ACCOUNT STILL STANDS AS IT DID BEFORE AN ADD over a list that was an old
+    if order_left is not None:
+        # R-3126. NONE IS KEPT WHERE A STOP STANDS BEHIND THE PAIR. WHERE THE ACCOUNT STILL STANDS AS IT DID BEFORE AN ADD over a list that was an old
         # one, what was kept before that add says who changed the order since, and the add's nothing.
         stood_before = _stood_before(order_left, listed_order or account_now)
         if stood_before is not None:

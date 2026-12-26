@@ -396,7 +396,7 @@ def _judged_from(one: PairPlan, held: Any) -> Any:
 
     for was in held.order_left.before if held.order_left is not None and one.stood_before else ():
         if was.account == one.stood_before:
-            return replace(held, order_left=was if was.leader else None)
+            return replace(held, order_left=was)
     return held
 
 
