@@ -339,6 +339,7 @@ def order_left(
         unseen=_unseen(one, held, was, taken, listed),
         owed=_owed(one, held, now, rekordbox),
         stops_alone=not skipped and (held.order_left is None or held.order_left.stops_alone),
+        returned=one.rows_held if skipped or held.side_skipped else (),
     )
 
 

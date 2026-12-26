@@ -1119,6 +1119,13 @@ def facts(planned: Plan, unsettled: frozenset[str] = frozenset()) -> dict[str, A
                 else ""
             )
             + (
+                # R-3099. It follows the account's but for these, whose place there nobody gave them.
+                f"; the account withdrew {len(back)} track(s) and lists each again last, so the row of each "
+                f"stays where rekordbox has it and the account's order is changed to match"
+                if one.account_order and (back := set(one.rows_held).intersection(one.account_now))
+                else ""
+            )
+            + (
                 f"; {len(one.tied)} row(s) matched as one of several releases that all "
                 f"agree with it, the hearted one or else the lowest numbered"
                 if one.tied
