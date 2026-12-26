@@ -757,11 +757,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             added_at=account_added,
             listed=(
                 _with_rows_left(
-                    [
-                        key
-                        for key in map(alias, places)
-                        if (key in readable_keys or key in followed) and key not in stay
-                    ],
+                    [key for key in map(alias, places) if key in readable_keys or key in followed],
                     rekordbox_keys,
                     [alias(one) for one in listed_order],
                     left_there,
@@ -1649,7 +1645,7 @@ def _with_rows_left(
     does once every track reads. One that ``reads`` goes by every row held then and not by the
     one before it alone, which may be new or stand elsewhere on the account (R-3099).
     """
-    placed = list(pair_merge.distinct(leading))
+    placed = [key for key in pair_merge.distinct(leading) if key not in left]
     for index, key in enumerate(rows):
         if key not in left:
             continue

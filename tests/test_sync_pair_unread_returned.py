@@ -8,7 +8,7 @@ import pytest
 
 from cratekit.core.cause import CratekitError
 from cratekit.modules.outbound import pairs
-from cratekit.sync import pair_screen
+from cratekit.sync import pair_plan, pair_screen
 from tests._sync_builders import exited
 from tests.cli_drive import drive
 from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
@@ -629,15 +629,30 @@ def test_a_track_put_beside_its_row_and_elsewhere_on_tidal_takes_the_row_nowhere
     _reads_and_settles(four, ends)
 
 
-def test_one_a_skipped_sync_moved_itself_is_not_held_there(four):
+@pytest.mark.parametrize("gone, puts, moved", (("4", "12354", "54123"), ("234", "15234", "52341")))
+def test_one_a_skipped_sync_moved_itself_is_not_held_there(four, gone, puts, moved):
     """With no title it goes behind 5, which goes first, so its place there is nobody's: Tidal's stands, as before."""
-    _withdrawn(four, "4")
-    four.puts("1", "2", "3", "5", "4", add=("5",))
-    _back(four, "51234", "4")
+    _withdrawn(four, *gone)
+    four.puts(*puts, add=("5",))
+    _back(four, "51234", *gone)
     _skipping("account")
-    assert four.held == ["5", "4", "1", "2", "3"]
+    assert "".join(four.held) == moved
     assert four.pair().order_left.returned == ()
     _reads_and_settles(four, "51234")
+
+
+@pytest.mark.parametrize(
+    ("tidal", "rows", "ends"),
+    (
+        ("xab", "abx", "abx"),
+        ("bcax", "axbc", "xbca"),
+        ("bax", "axb", "bax"),
+    ),
+    ids=("where Tidal lists it is not read", "the rows behind it count too", "behind the row before it where as good"),
+)
+def test_where_a_row_that_reads_is_left_among_the_others(tidal, rows, ends):
+    placed = pair_plan._with_rows_left(tidal, rows, tidal, {"x"}, reads={"x"}, held_then=set(rows))
+    assert "".join(placed) == ends
 
 
 def test_a_row_before_it_whose_place_tidal_was_owed_takes_it_nowhere(four):

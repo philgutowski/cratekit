@@ -274,16 +274,17 @@ def _owed(one: PairPlan, held: Any, account: Sequence[str], rekordbox: Sequence[
 
 
 def _left_in_place(one: PairPlan, held: Any, rekordbox: Sequence[str]) -> tuple[str, ...]:
-    """Those of ``one.rows_held`` whose row this write moved past none the last sync held, by the fewest moves (R-3099).
+    """Those of ``one.rows_held`` whose row this write moved past no other the last sync held, by the fewest moves (R-3099).
 
     One that does not read goes behind the row before it, which may stand elsewhere on the
     account, so its place in ``rekordbox`` is then nobody's and no later sync is held to it.
     """
     links = {**held.links, **one.links}
     before = [content_id for content_id, _row in one.rekordbox_before]
-    known = [member.content_id for member in held.rekordbox or ()]
     rows = {track: links.get(track, "") for track in one.rows_held}
-    moved = pair_merge.moved_among(before, rekordbox, rows.values(), known)
+    # Never beside one another: carried along together, each would say the rest stood still.
+    others = {member.content_id for member in held.rekordbox or ()}.difference(rows.values())
+    moved = pair_merge.moved_among(before, rekordbox, rows.values(), others)
     return tuple(track for track, row in rows.items() if row not in moved)
 
 

@@ -51,9 +51,9 @@ description = "plan_pair: a row left is still placed where Tidal lists it"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_returned.py"]
-old = ''' and key not in stay
+old = '''    placed = [key for key in pair_merge.distinct(leading) if key not in left]
 '''
-new = '''
+new = '''    placed = list(pair_merge.distinct(leading))
 '''
 
 [[rows]]
@@ -222,5 +222,14 @@ description = "_left_in_place: moves are judged beside every row, new ones too"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_returned.py"]
-old = '''moved = pair_merge.moved_among(before, rekordbox, rows.values(), known)'''
+old = '''moved = pair_merge.moved_among(before, rekordbox, rows.values(), others)'''
 new = '''moved = pair_merge.moved_among(before, rekordbox, rows.values(), before)'''
+
+[[rows]]
+id = "R23_beside_one_another"
+description = "_left_in_place: rows held together are judged beside one another"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''.difference(rows.values())'''
+new = ''''''
