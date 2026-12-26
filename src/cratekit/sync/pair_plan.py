@@ -1571,8 +1571,8 @@ def _unread_followed(
     R-3115. ONE ``kept`` SAYS IS OWED ITS PLACE IS HELD THOUGH REKORDBOX'S ORDER THERE IS THE LAST
     SYNC'S, put back since: a write led by rekordbox may have moved the others on the account and
     left that one, where nobody put it. OF TWO THAT STAND APART ONLY ON EACH OTHER, one, as at the
-    last sync. Not one read since as moved there itself, for certain, nor one whose row the last
-    sync did not hold, which may stand where an import put it.
+    last sync. Not where such tracks alone moved there since, nor one read as moved there itself, for
+    certain, nor one whose row the last sync did not hold, which may stand where an import put it.
 
     With them, the keys of ``unread`` whose place in rekordbox the account is still owed
     (R-3053). WHAT THIS PLAN FOLLOWS CHANGES NONE OF IT: one is owed until a write puts its
@@ -1655,16 +1655,24 @@ def _unread_followed(
     owed = (owed | replaced) - settled
     now = tuple(key for key in now if key not in swapped)
     others = [key for key in now if key not in keys]
+    since = [left]
+    if kept is not None:
+        since.extend(tuple(map(alias, one.account)) for one in kept.unseen if one.moved)
     if skipped:
-        orders.extend(tuple(map(alias, one.account)) for one in kept.unseen if one.moved)
-    if any(pair_merge.order_changed(now, one) and not pair_merge.order_changed(others, one) for one in orders):
+        orders.extend(since[1:])
+
+    def alone(stood: Sequence[str]) -> bool:
+        return pair_merge.order_changed(now, stood) and not pair_merge.order_changed(others, stood)
+
+    if any(map(alone, orders)):
         owed = frozenset()
-    elif pair_merge.order_changed(now, left) and not pair_merge.order_changed(others, left):
+    elif alone(left):
         owed -= replaced
-    if kept is not None and kept.owed is not None and not skipped:
-        # Apart from a track moved on the account alone is that move, never a place owed.
+    if kept is not None and kept.owed is not None and not skipped and not any(map(alone, since)):
+        # Apart from a track moved on the account alone, or gone from it, is that, never a place owed.
+        here_still = set(now) - moved
         there, stood = (
-            tuple(key for key in one if key not in moved) for one in (left, map(as_key, kept.rekordbox))
+            tuple(key for key in one if key in here_still) for one in (left, map(as_key, kept.rekordbox))
         )
         named = keys.intersection(there, stood) & {as_key(row) for row in kept.owed if row in rows}
         apart = pair_merge.out_of_run(there, stood, named)
