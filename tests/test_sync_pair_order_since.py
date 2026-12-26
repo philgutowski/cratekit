@@ -1629,7 +1629,7 @@ def test_a_track_put_back_after_the_stop_is_told_from_one_its_moves_put_there(fo
         # Neither of two not read that traded places is known to be the one moved.
         (("unread 12", "account 2134", "rekordbox 4123", "skips rekordbox", "rekordbox 1234", "move 2", "rekordbox 1432"), "2134"),
         # Another track was moved since the stop, which took this one nowhere.
-        (("unread 2", "account 1324", "rekordbox 1243", "skips account", "rekordbox 1432", "move 1", "account 4312", "rekordbox 4312"), "1432"),
+        (("unread 2", "account 1324", "rekordbox 1243", "skips account", "rekordbox 1432", "move 1", "account 4312", "rekordbox 4321"), "1432"),
         # Two orders in a row left it back where it began, by the moves of the first alone.
         (("unread 4", "account 1423", "rekordbox 2314", "skips rekordbox", "rekordbox 1432", "pending", "rekordbox 2143", "move 1", "rekordbox 1243"), "2143"),
         # Known from what the first said, not from where the last of several put it back.
@@ -1913,3 +1913,10 @@ def test_an_order_made_on_both_sides_after_a_skipped_sync_and_two_stops_is_undon
     _told(four, *SKIPPED_THEN, "before apply", "rekordbox 2314", "before skip", "rekordbox 1243")
     _told(four, "unread", "syncs", "syncs")
     _settled_as(four, "1", "2", "4", "3")
+
+
+def test_an_order_made_on_both_sides_since_a_stop_that_sent_moves_is_undone_on_neither(four):
+    """Tidal put in another order after the stop, and rekordbox in that one too: both ended 1, 4, 3, 2 before."""
+    _told(four, "unread 2", "account 1324", "rekordbox 1243", "skips account", "rekordbox 1432", "move 1")
+    _told(four, "account 4312", "rekordbox 4312", "unread", "syncs", "syncs", "syncs")
+    _settled_as(four, "4", "3", "1", "2")
