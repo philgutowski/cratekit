@@ -49,7 +49,22 @@ def _lands(pair: Twice, new: str) -> None:
 
 def _before(pair: Twice) -> list[str]:
     """Each order Tidal may still stand in from before an add, as the pair keeps them."""
-    return ["".join(track[1:] for track in one.account) for one in pair.pair().order_left.before]
+    left = pair.pair().order_left
+    assert bool(left.added) == bool(left.before)
+    return ["".join(track[1:] for track in one.account) for one in left.before]
+
+
+def _served(pair: Twice, old: str, sync_once) -> None:
+    """One sync served ``old``, Tidal then as it truly stands with what that sync added last."""
+    pair.right()
+    really = list(pair.provider.members)
+    served = [f"t{one}" for one in old]
+    pair.provider.members[:] = served
+    moves = len(pair.provider.moves)
+    sync_once()
+    assert len(pair.provider.moves) == moves, "moves were sent from an old list"
+    added = [one for one in pair.provider.members if one not in served and one not in really]
+    pair.provider.members[:] = [*really, *added]
 
 
 @pytest.mark.parametrize("whole", (False, True))
@@ -226,6 +241,74 @@ def test_a_second_track_added_once_a_list_shows_tidals_own_order_leaves_nothing_
     _settled_as(four, *"432156")
 
 
+@pytest.mark.parametrize("whole", (False, True))
+@pytest.mark.parametrize("skipped", ("rekordbox", None))
+def test_an_old_list_without_the_new_track_is_no_sign_of_where_tidal_stands(four, whole, skipped):
+    """The add was made over the right list. The order before it, served again without 5, had moves sent from it."""
+    _sent(four, whole=whole)
+    _on_tidal(four, "2134")
+    _adds(four, "5", "21345")
+    _served(four, "4321", lambda: exited(sync()) if skipped is None else _skipping(skipped))
+    assert _tidal(four) == "21345"
+    _stays(four, "21345")
+
+
+def test_nor_is_one_from_between_two_adds(four):
+    _sent(four)
+    _five_lands_over(four, "1234")
+    _on_tidal(four, "21435")
+    four.puts(*"123456", add=("6",))
+    _served(four, "1234", lambda: _skipping("rekordbox"))
+    assert _tidal(four) == "214356" and "432156" in _before(four)
+    _served(four, "43215", lambda: _skipping("rekordbox"))
+    for _ in range(2):
+        four.right()
+        exited(sync())
+    _settled_as(four, *"214356")
+
+
+def test_an_order_made_in_rekordbox_beside_such_a_list_stands_once_tidal_is_read_right(four):
+    _sent(four)
+    _on_tidal(four, "2134")
+    _adds(four, "5", "21345")
+    four.puts(*"432156", add=("6",))
+    _served(four, "4321", lambda: _skipping("rekordbox"))
+    assert _tidal(four) == "213456"
+    _stays(four, "432156")
+
+
+def test_with_the_new_track_taken_off_tidal_an_order_put_back_there_is_a_persons(four):
+    _sent(four)
+    _on_tidal(four, "2134")
+    _adds(four, "5", "21345")
+    for order in ("3142", "4321"):
+        four.right()
+        four.provider.members[:] = [f"t{one}" for one in order]
+        _skipping("rekordbox")
+    exited(sync())
+    _settled_as(four, *"4321")
+
+
+@pytest.mark.parametrize("hidden", ("unread", "withheld"))
+def test_the_new_track_itself_not_read_or_not_listed_changes_nothing(four, hidden):
+    _sent(four)
+    _five_lands_over(four, "2134")
+    _served_short(four, hidden, "5")
+    four.right()
+    exited(sync())
+    assert four.held == list("21345")
+    _served_whole(four, "".join(four.provider.members).replace("t", "").replace("5", "") + "5")
+    _stays(four, "21345")
+
+
+def test_a_sync_that_skipped_tidal_with_a_track_to_add_says_nothing_of_where_it_would_land(four):
+    _sent(four)
+    four.puts(*"21345", add=("5",))
+    four.provider.members[:] = ["t2", "t1", "t3", "t4"]
+    _skipping("account")
+    assert _tidal(four) == "2134" and _before(four) == []
+
+
 @pytest.mark.parametrize("served", ("2134", "43215"))
 def test_a_second_track_added_over_an_old_list_is_under_tidals_own_order_too(four, served):
     """Over a list from before the first add again, or one that shows where that one landed."""
@@ -265,6 +348,10 @@ def test_what_was_kept_before_the_add_reads_back_and_one_that_is_no_order_is_ref
         store.path.write_text(json.dumps(written), encoding="utf-8")
         with pytest.raises(CratekitError):
             store.get("pl-1")
+    said.update(before=[kept], leader="")
+    store.path.write_text(json.dumps(written), encoding="utf-8")
+    with pytest.raises(CratekitError):
+        store.get("pl-1")
 
 
 def test_a_store_from_before_this_was_kept_is_judged_as_it_was(four):

@@ -529,7 +529,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     if order_left is not None:
         # R-3126. NONE IS KEPT WHERE A STOP STANDS BEHIND THE PAIR. WHERE THE ACCOUNT STILL STANDS AS IT DID BEFORE AN ADD over a list that was an old
         # one, what was kept before that add says who changed the order since, and the add's nothing.
-        stood_before = _stood_before(order_left, listed_order or account_now)
+        stood_before = _stood_before(order_left, listed_order or account_now, whole=short is None)
         if stood_before is not None:
             order_left = stood_before if stood_before.leader else None
     if judging and stopped_write is None:
@@ -1343,15 +1343,19 @@ def _kept_order(held: Any, write: pair_stopped.StoppedWrite | None) -> Any:
     return kept if at is not None and at >= _last_stop(write).at else None
 
 
-def _stood_before(kept: Any, reading: Sequence[str]) -> Any:
+def _stood_before(kept: Any, reading: Sequence[str], *, whole: bool) -> Any:
     """What was kept before the add that left ``kept``, where ``reading`` shows the account still in its order, or None (R-3126).
 
     WITHIN THE HOURS THE PROVIDER MAY HAVE SERVED THAT ADD AN OLD LIST, asked from when it was
     asked for. Past them such an order is a person's, as any but the one kept is.
+
+    ONLY A LIST HOLDING EVERY TRACK SO ADDED, where it is ``whole``: one without is from before an
+    add, so says nothing of where the account stands since, and moves planned from it would land on
+    another order. One served short may lack the very track, and no move is sent over it.
     """
     from cratekit.favorites import placeholders
 
-    if pair_stopped.shows(kept.account, reading):
+    if pair_stopped.shows(kept.account, reading) or whole and not set(kept.added) <= set(reading):
         return None
     return next(
         (

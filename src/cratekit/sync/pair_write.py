@@ -408,7 +408,8 @@ def _before_adds(
     AS :func:`_may_stand` HAS IT, with no stopped write behind the pair: an add alone lands last
     on the order the account really holds, and the list it is answered over may be from before
     that one. ONLY WHILE THAT LIST MAY BE SO OLD, so not of what was kept longer ago. An earlier
-    add's is kept until a list tells, or a write moves the account or gives rekordbox an order.
+    add's is kept until a list tells, a write moves the account or gives rekordbox an order, or
+    the order now kept is that one.
     """
     from dataclasses import replace
 

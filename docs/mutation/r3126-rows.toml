@@ -2,18 +2,6 @@ name = "r3126"
 pass_kind = "full"
 
 [[rows]]
-id = "W1_not_said"
-description = "order_left: what was kept before the add is not said, as before R-3126"
-file = "src/cratekit/sync/pair_write.py"
-surface = "user"
-tests = ["tests/test_sync_pair_add_over_old_list.py", "tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
-old = '''        before=before,
-    )
-'''
-new = '''    )
-'''
-
-[[rows]]
 id = "W2_beside_a_stop"
 description = "order_left: said beside a stopped write too"
 file = "src/cratekit/sync/pair_write.py"
@@ -98,26 +86,6 @@ new = '''            for was in (last, *before)
 '''
 
 [[rows]]
-id = "W11_a_right_list_too"
-description = "_before_adds: an order the list itself shows is said too"
-file = "src/cratekit/sync/pair_write.py"
-surface = "user"
-tests = ["tests/test_sync_pair_add_over_old_list.py", "tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
-old = '''    before = tuple(was for was in before if not pair_stopped.shows(now, was.account))
-'''
-new = ''''''
-
-[[rows]]
-id = "W12_adds_not_said"
-description = "_before_adds: the added tracks are not said"
-file = "src/cratekit/sync/pair_write.py"
-surface = "user"
-tests = ["tests/test_sync_pair_add_over_old_list.py", "tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
-old = '''        added = pair_merge.distinct((*added, *one.account_adds))
-    before ='''
-new = '''    before ='''
-
-[[rows]]
 id = "W13_the_records_own_time"
 description = "_before_adds: the hours count from the record, not the add"
 file = "src/cratekit/sync/pair_write.py"
@@ -126,16 +94,6 @@ tests = ["tests/test_sync_pair_add_over_old_list.py", "tests/test_sync_pair_orde
 old = '''                at=stamp,
                 may_stand=(),'''
 new = '''                may_stand=(),'''
-
-[[rows]]
-id = "W14_adds_left_out"
-description = "_before_adds: the order is said without the added track"
-file = "src/cratekit/sync/pair_write.py"
-surface = "user"
-tests = ["tests/test_sync_pair_add_over_old_list.py", "tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
-old = '''                account=pair_merge.appended(was.account, one.account_adds, there),
-'''
-new = ''''''
 
 [[rows]]
 id = "W15_stops_alone"
@@ -156,7 +114,7 @@ description = "plan_pair: a list in the order before is a person's, as before R-
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_add_over_old_list.py", "tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
-old = '''        stood_before = _stood_before(order_left, listed_order or account_now)
+old = '''        stood_before = _stood_before(order_left, listed_order or account_now, whole=short is None)
 '''
 new = '''        stood_before = None
 '''
@@ -171,16 +129,6 @@ old = '''            order_left = stood_before if stood_before.leader else None
 '''
 new = '''            order_left = replace(order_left, account=stood_before.account)
 '''
-
-[[rows]]
-id = "P4_not_carried"
-description = "plan_pair: the write is not told which record judged"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = ["tests/test_sync_pair_add_over_old_list.py", "tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
-old = '''        stood_before=stood_before.account if stood_before is not None else (),
-'''
-new = ''''''
 
 [[rows]]
 id = "P5_however_long"
@@ -200,10 +148,88 @@ description = "_stood_before: a list that shows the order kept too is read as th
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_add_over_old_list.py", "tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
-old = '''    if pair_stopped.shows(kept.account, reading):
-        return None
-    return next('''
-new = '''    return next('''
+old = '''    if pair_stopped.shows(kept.account, reading) or whole and'''
+new = '''    if whole and'''
+
+[[rows]]
+id = "P7_a_list_from_before"
+description = "_stood_before: a whole list without the added track too, as round one had it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_add_over_old_list.py", "tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
+old = ''' or whole and not set(kept.added) <= set(reading):'''
+new = ''':'''
+
+[[rows]]
+id = "P8_short_too"
+description = "_stood_before: a short list must hold it as well"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_add_over_old_list.py", "tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
+old = ''' or whole and not set(kept.added) <= set(reading):'''
+new = ''' or not set(kept.added) <= set(reading):'''
+
+[[rows]]
+id = "P9_any_added"
+description = "_stood_before: a list from between two adds too"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_add_over_old_list.py", "tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
+old = ''' or whole and not set(kept.added) <= set(reading):'''
+new = ''' or whole and set(kept.added).isdisjoint(reading):'''
+
+[[rows]]
+id = "P10_read_tracks_alone"
+description = "plan_pair: asked over the tracks that read alone"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_add_over_old_list.py", "tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
+old = '''_stood_before(order_left, listed_order or account_now, whole'''
+new = '''_stood_before(order_left, account_now, whole'''
+
+[[rows]]
+id = "W16_not_asked"
+description = "_before_adds: said where the account is not asked for the add"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_add_over_old_list.py", "tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
+old = '''    if asked and one.account_adds:
+        there = (*one.account_listed, *one.account_adds)
+        last'''
+new = '''    if one.account_adds:
+        there = (*one.account_listed, *one.account_adds)
+        last'''
+
+[[rows]]
+id = "W17_adds_outlive"
+description = "_before_adds: the added tracks are said with no order in doubt"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_add_over_old_list.py", "tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
+old = '''    return before, added if before else ()
+'''
+new = '''    return before, added
+'''
+
+[[rows]]
+id = "W18_latest_add_alone"
+description = "_before_adds: only the last add's tracks are said"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_add_over_old_list.py", "tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
+old = '''        added = pair_merge.distinct((*added, *one.account_adds))
+    before ='''
+new = '''        added = tuple(one.account_adds)
+    before ='''
+
+[[rows]]
+id = "M4_no_leader"
+description = "PairStore: a kept order with no leader is read"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_add_over_old_list.py", "tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
+old = '''*(("",) if within else ())'''
+new = '''""'''
 
 [[rows]]
 id = "S1_told_by_any"
@@ -233,15 +259,5 @@ file = "src/cratekit/modules/outbound/pairs.py"
 surface = "user"
 tests = ["tests/test_sync_pair_add_over_old_list.py", "tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
 old = '''        and all(_is_order(one, within=True) for one in said.get("before", []))
-'''
-new = ''''''
-
-[[rows]]
-id = "M3_nested_read"
-description = "PairStore: one that holds another is read"
-file = "src/cratekit/modules/outbound/pairs.py"
-surface = "user"
-tests = ["tests/test_sync_pair_add_over_old_list.py", "tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
-old = '''        and not (within and said.get("before"))
 '''
 new = ''''''
