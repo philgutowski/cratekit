@@ -20,7 +20,7 @@ from tests.test_sync_pair_order import _reordered
 from tests.test_sync_pair_order_since import _on_tidal, _skipping
 from tests.test_sync_pair_order_since import four as four  # noqa: PLC0414
 from tests.test_sync_pair_two_stops import pair as pair  # noqa: PLC0414
-from tests.test_sync_pair_unread_place import _gate, _reads, _said, _stands
+from tests.test_sync_pair_unread_place import _gate, _reads, _said, _stands, _stopped
 
 UNPLACED = "could not be placed"
 
@@ -163,6 +163,24 @@ def test_a_row_only_rekordbox_holds_stays_behind_the_track_before_it(four):
     _on_tidal(four, "4123")
     exited(sync())
     _stands(four, "46123", "4123")
+
+
+def test_the_order_a_stopped_sync_owes_tidal_places_it_so_too(four):
+    """1 goes behind 2, 3 and 4 in that order, where Tidal lists 5 last, so a move of 3 since is nobody's finish."""
+    _reads(four, "1", "3")
+    four.puts("2", "3", "4", "1")
+    exited(sync())
+    _stopped(four, unread="13", rows="23415", tidal="1432")
+    assert four.provider.members == ["t1", "t4", "t3", "t2", "t5"]
+    _on_tidal(four, "14253")
+    # 5 is ahead of 3 there since, and 1 stood between them, so it keeps behind 4 and is named.
+    assert UNPLACED in _gate(four)
+    for _ in range(2):
+        exited(sync())
+        _stands(four, "41253", "14253")
+    _reads(four)
+    exited(sync())
+    _settled_as(four, *"41253")
 
 
 @pytest.mark.parametrize(

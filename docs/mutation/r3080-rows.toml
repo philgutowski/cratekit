@@ -8,7 +8,7 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_place.py"]
 old = '''
-        if followed.keys() & set(rekordbox_keys):
+        if stopped_write is None and followed.keys() & set(rekordbox_keys):
 '''
 new = '''
         if False:
@@ -21,10 +21,10 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_place.py"]
 old = '''
-        if followed.keys() & set(rekordbox_keys):
+stopped_write is None and followed.keys() & set(rekordbox_keys):
 '''
 new = '''
-        if True:
+stopped_write is None and followed:
 '''
 
 [[rows]]
@@ -186,6 +186,32 @@ old = '''
 enumerate(distinct(listed))'''
 new = '''
 enumerate(listed)'''
+
+[[rows]]
+id = "R17_at_a_finish"
+description = "plan_pair: the finish of a stopped order places one so too"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_place.py"]
+old = '''
+        if stopped_write is None and followed.keys() & set(rekordbox_keys):
+'''
+new = '''
+        if followed.keys() & set(rekordbox_keys):
+'''
+
+[[rows]]
+id = "R18_placed_twice"
+description = "plan_pair: one placed is put behind the row before it all the same"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_place.py"]
+old = '''
+            left_there.difference(leading),
+'''
+new = '''
+            left_there,
+'''
 
 [[rows]]
 id = "R16_first_pair_alone"
