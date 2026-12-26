@@ -1572,7 +1572,7 @@ def _unread_followed(
     SYNC'S, put back since: a write led by rekordbox may have moved the others on the account and
     left that one, where nobody put it. OF TWO THAT STAND APART ONLY ON EACH OTHER, one, as at the
     last sync. Not one read since as moved there itself, for certain, nor one whose row the last
-    sync did not hold or is gone, since a new one may stand where an import put it.
+    sync did not hold, which may stand where an import put it.
 
     With them, the keys of ``unread`` whose place in rekordbox the account is still owed
     (R-3053). WHAT THIS PLAN FOLLOWS CHANGES NONE OF IT: one is owed until a write puts its
@@ -1666,7 +1666,7 @@ def _unread_followed(
         there, stood = (
             tuple(key for key in one if key not in moved) for one in (left, map(as_key, kept.rekordbox))
         )
-        named = keys.intersection(there, stood) & {as_key(row) for row in kept.owed if row in standing and row in rows}
+        named = keys.intersection(there, stood) & {as_key(row) for row in kept.owed if row in rows}
         apart = pair_merge.out_of_run(there, stood, named)
         apart |= {key for key in named if pair_merge.passed_by(key, there, stood) - named}
         owed |= apart - pair_merge.moved_among(left, now, named, now)

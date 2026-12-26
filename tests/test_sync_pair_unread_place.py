@@ -1634,7 +1634,7 @@ def _through(pair: Twice, order: str, unread: str, *steps: tuple[str, str, str])
             ("4123", "4312"),
         ),
         # Neither 3 nor 4 stands apart from a track that reads, and one of them is held.
-        ("1243", "34", (("account", "1243", "2134"), ("rekordbox", "1243", ""), ("", "1243", "2134")), ("2143", "2134")),
+        ("4312", "34", (("account", "4312", "3421"), ("rekordbox", "4312", ""), ("", "4312", "3421")), ("4321", "3421")),
     ),
     ids=("another-moved-past-it", "between-two-moved", "apart-from-each-other"),
 )
