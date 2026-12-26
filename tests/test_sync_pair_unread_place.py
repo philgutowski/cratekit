@@ -1990,6 +1990,33 @@ def test_one_put_back_the_same_after_a_stop_rekordbox_led(four):
     _ends(four, "124635", "124635", "124635")
 
 
+def test_one_put_back_exactly_where_that_stop_had_it_goes_back(four):
+    """Tidal then stands as that stop left it, so nothing was moved since the stop, only since that sync."""
+    _reads(four, "2")
+    four.provider.members.append("t6")
+    four.puts("5", "2", "4", "3", "1", add=("5",))
+    four.stopped_by(lands=True, add=1)
+    four.right()
+    assert "".join(four.held) == "524631" and four.provider.members == ["t1", "t2", "t3", "t4", "t6", "t5"]
+    _on_tidal(four, "134265")
+    _skipping("account")
+    assert "".join(four.held) == "546312"
+    _on_tidal(four, "123465")
+    _ends(four, "254631", "254631", "254631")
+
+
+def test_a_track_taken_off_in_rekordbox_has_no_say_in_where_the_moved_one_goes(four):
+    """2 stood before 1 there, and 4, put behind 1, was put before 2 and so before 1 on both sides."""
+    _reads(four, "4")
+    four.provider.members.append("t6")
+    four.puts("2", "1", "4", "5", "3", add=("5",))
+    four.stopped_by(lands=True, add=1)
+    four.right()
+    _on_tidal(four, "142365")
+    four.takes_off("rekordbox", "2")
+    _ends(four, "14536", "14536", "14536")
+
+
 def test_one_put_back_after_a_second_stop_that_skipped_rekordbox_leaves_its_row(four):
     """That stop never wrote the row there, so nothing owes it the place it was put back from."""
     _stopped(four, rekordbox="apply")

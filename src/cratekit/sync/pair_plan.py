@@ -816,9 +816,11 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                 # Tidal's is then the later order, though rekordbox's led the one it finishes.
                 judged = stopped = replace(stopped, leader=pair_merge.ACCOUNT)
                 # AND WHERE IT GOES ON BOTH SIDES is told by the tracks beside it, never by one the
-                # stop added there, which stands last until this order is written. Where this order
-                # puts those so that it has no place among them, by the ones it was moved past.
-                held_then = [one for one in listed_order if one in since[0]]
+                # stop added there, which stands last until this order is written, nor by one taken
+                # off in rekordbox since, which leaves. Where this order puts those so that it has no
+                # place among them, by the ones it was moved past.
+                gone = set(base.rekordbox).difference(rekordbox_keys)
+                held_then = [one for one in listed_order if one in stopped_write.start and alias(one) not in gone]
                 placing = [one for one in held_then if one in followed.values()]
                 places = _with_unread_placed(finished, [one for one in listed_order if one not in placing], taking)
                 for one in placing:
