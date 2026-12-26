@@ -787,12 +787,17 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             followed = {}
     elif judging and stopped is not None and ordered is not None and short is None and unread_rows:
         finished = [one for key in account_keys for one in account_now if alias(one) == key]
-        if ordered.written:
+        if ordered.written and not (finishing_still and stopped.leader == pair_merge.REKORDBOX):
             # R-3121. WHAT IT PUT IN REKORDBOX STANDS, but for a row whose track surely moved since.
+            # Not after a sync that finished it by rekordbox's order, which is then the one owed.
             places = _with_unread_placed(finished, listed_order, taking)
+            # SINCE THE STOP: from where its moves settled, or it began. Since a later stop read beside
+            # it began, too.
+            since = [stopped_write.start if unread_unsent else kept_after.order if moved_unread else ()]
+            if ordered is stopped_write.owed:
+                since.append(ordered.start)
             followed = _finish_moved(
-                ordered,
-                stopped_write.start if unread_unsent else kept_after.order if moved_unread else (),
+                since,
                 listed_order,
                 unread=unread_rows,
                 moved=moved_unread,
@@ -1947,8 +1952,7 @@ def _finish_followed(
 
 
 def _finish_moved(
-    ordered: pair_stopped.StoppedWrite | pair_stopped.Owed,
-    settled: Sequence[str],
+    since: Iterable[Sequence[str]],
     listed: Sequence[str],
     *,
     unread: Collection[str],
@@ -1960,15 +1964,13 @@ def _finish_moved(
 
     That write put every other row where it goes, so only these follow the account. MOVED PAST
     TRACKS THAT READ (``reads``), whose own moves would show, by more than a move of one of those
-    explains, and since the reading that ``settled`` after its moves, which may be what put a
-    track where it stands. Since a later stop read beside it began, too, where that one's order
-    is the one finished. Not one whose first release then is not the first now.
+    explains, from each order the account is known to have stood in ``since``. Not one whose
+    first release then is not the first now.
     """
-    orders = [settled, *([ordered.start] if isinstance(ordered, pair_stopped.Owed) else [])]
     here = {alias(one): one for one in reversed(listed)}
     now = pair_merge.distinct(map(alias, listed))
     surely = {key for key in unread if here[key] in moved}
-    for ids in orders:
+    for ids in since:
         then = {alias(one): one for one in reversed(ids)}
         surely &= pair_merge.moved_among(pair_merge.distinct(map(alias, ids)), now, surely, reads, surely=True)
         surely = {key for key in surely if then[key] == here[key]}

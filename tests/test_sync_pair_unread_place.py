@@ -1934,6 +1934,28 @@ def test_an_order_made_in_rekordbox_since_a_stop_that_wrote_it_leads(four):
     assert "".join(four.held) == "54321"
 
 
+@pytest.mark.parametrize("skipped", ("rekordbox", "account"))
+def test_nor_is_that_order_undone_after_a_sync_that_skipped_a_side(four, skipped):
+    """It finished the stop by rekordbox's order, made after 1 was moved."""
+    _stopped(four, rekordbox="apply")
+    _on_tidal(four, "43125")
+    four.puts("5", "4", "3", "2", "1")
+    _skipping(skipped)
+    four.right()
+    _ends(four, "54321", "54312", "54321")
+
+
+def test_one_moved_after_a_sync_that_finished_by_rekordboxs_order_stays_as_it_did(four):
+    """The order owed is then that one, never the stop's."""
+    _stopped(four, rekordbox="apply")
+    four.puts("5", "4", "3", "2", "1")
+    _skipping("account")
+    assert four.pair().order_left.leader == pair_merge.REKORDBOX
+    _on_tidal(four, "43125")
+    exited(sync())
+    _stands(four, "54321", "54312")
+
+
 def test_a_finish_of_a_stop_that_wrote_rekordbox_off_a_short_listing_places_nothing(four):
     _stopped(four, rekordbox="apply")
     _on_tidal(four, "43125")
