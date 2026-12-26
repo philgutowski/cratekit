@@ -23,7 +23,7 @@ from tests.test_sync_pair_order_since import SIDES, _on_tidal, _paired_at_the_ro
 from tests.test_sync_pair_order_since import four as four  # noqa: PLC0414
 from tests.test_sync_pair_two_stops import Twice
 from tests.test_sync_pair_two_stops import pair as pair  # noqa: PLC0414
-from tests.test_sync_pair_unread_first import _same_isrc
+from tests.test_sync_pair_unread_first import Hand, _same_isrc
 from tests.test_sync_pair_unread_replaced import _held, _replaced, _with_a_duplicate
 
 
@@ -116,6 +116,14 @@ class Unordered:
 
     def puts(self, order: str) -> None:
         _reordered(self.world, self.rekordbox, *order)
+
+    def not_told(self) -> None:
+        """The pair as a version before R-3113 left it, whose record does not say whose order it holds."""
+        store = pairs.PairStore(self.world.cfg)
+        document = json.loads(store.path.read_text())
+        for held in document["pairs"].values():
+            assert held.pop("order_told") is True
+        store.path.write_text(json.dumps(document))
 
     def stands(self, rekordbox: str, tidal: Sequence[str]) -> None:
         assert "".join(self.world.held(self.rekordbox)) == rekordbox
@@ -220,6 +228,77 @@ def test_moved_there_after_a_sync_that_wrote_rekordbox_alone_it_goes_back_as_it_
     unordered.stands("219", "213")
     unordered.puts("921")
     unordered.syncs("219", "213")
+
+
+# Whose order the snapshot holds, where only the row put in stands apart on the two sides
+
+
+def test_rekordboxs_order_is_told_again_at_each_sync_that_leaves_it(unordered):
+    unordered.puts("912")
+    exited(sync())
+    unordered.world.rekordbox_remove(unordered.rekordbox, "2")
+    unordered.syncs("91", "13")
+
+
+def test_rekordboxs_order_is_told_by_its_own_change_where_it_was_not_before(unordered):
+    unordered.not_told()
+    unordered.puts("921")
+    unordered.syncs("921", "123")
+    unordered.world.rekordbox_remove(unordered.rekordbox, "2")
+    unordered.syncs("91", "13")
+
+
+def test_the_order_rekordbox_stood_in_at_the_first_sync_is_told(world):
+    hand = Hand(world, "312", "123", under="Elsewhere")
+    hand.syncs()
+    hand.stands("312", "123")
+    _same_isrc(world, isrc("3"), "9")
+    world.account.catalog["9"] = "t3"
+    world.rekordbox_remove(hand.rekordbox, "3")
+    world.rekordbox_add(hand.rekordbox, "9")
+    _reordered(world, hand.rekordbox, "9", "1", "2")
+    for _ in range(3):
+        hand.syncs()
+        hand.stands("912", "123")
+
+
+def test_an_order_rekordbox_leads_while_another_track_does_not_read_is_not_told(unordered):
+    """Both sides were reordered, 2 on Tidal unseen, so Tidal's leads once it reads."""
+    unordered.unreads("2")
+    unordered.lists("132")
+    unordered.puts("912")
+    exited(sync())
+    unordered.stands("912", "132")
+    unordered.unreads()
+    unordered.syncs("192", "132")
+
+
+def test_nor_one_rekordbox_leads_over_a_doubt_left_before(unordered):
+    """Tidal's order of 2 and 3 was never taken, and 1 and 2 standing apart had rekordbox lead since."""
+    unordered.unreads("2", "3")
+    unordered.lists("3215")
+    exited(sync())
+    unordered.stands("1295", "3215")
+    unordered.unreads()
+    unordered.world.rekordbox_add(unordered.rekordbox, "6")
+    exited(sync())
+    unordered.stands("12956", "32156")
+    unordered.world.rekordbox_remove(unordered.rekordbox, "2")
+    exited(sync())
+    unordered.stands("1956", "3156")
+    unordered.syncs("9156", "3156")
+
+
+def test_nor_one_tidal_led_over_a_row_added_among_the_others(unordered):
+    """Tidal has 5 last, where an add goes, and with 2 gone only the row put in stands apart from it."""
+    unordered.world.rekordbox_add(unordered.rekordbox, "5")
+    unordered.puts("1529")
+    exited(sync())
+    unordered.stands("1529", "1235")
+    unordered.world.rekordbox_remove(unordered.rekordbox, "2")
+    exited(sync())
+    unordered.stands("159", "135")
+    unordered.syncs("195", "135")
 
 
 @pytest.mark.parametrize("hidden", ("whole", "short"))
