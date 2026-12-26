@@ -411,7 +411,7 @@ def test_finishing_the_stopped_order_leaves_a_row_no_sync_linked_where_that_orde
     four.puts(*"123564", add=("5", "6"))
     four.provider.members[:] = ["t5", "t4", "t3", "t2", "t1"]
     _stops_before_a_move(four, rekordbox="apply")
-    _stands(four, "564321", "543216")
+    assert "".join(four.held) == "564321" and four.provider.members == [f"t{one}" for one in "543216"]
     four.right()
     exited(sync())
     _stands(four, "564321", "564321")
