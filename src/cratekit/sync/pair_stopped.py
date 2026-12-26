@@ -69,6 +69,11 @@ since a sync that skips a side records none to hold it. With it goes which membe
 rekordbox playlist it was (R-3067), so the same one still there, its track gone from the
 account, is told from a row a person put there anew.
 
+**AND WHERE IT STANDS SAYS A PERSON MOVED IT (R-3076).** The account puts an added track last, so
+where the write sent no move, one it asked for standing before a track it read there was put
+there since (:func:`adds_moved`), though whether it landed was never known. The account's dates
+must show it, since an old list may hold the track from another time.
+
 Pure: it reads and writes nothing. Layer: modules.
 """
 
@@ -76,11 +81,15 @@ from __future__ import annotations
 
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from cratekit.cli.output import count_of
 from cratekit.sync import pair_merge
+
+#: R-3076. How long before its order was recorded a stop may have asked for a track, by the
+#: account's clock: the request, its retries and the two clocks' difference.
+ADDED_WITHIN = timedelta(minutes=10)
 
 #: The fields an ordering step records, by name.
 AT = "at"
@@ -675,9 +684,12 @@ def left_on_both(
     return LeftOnBoth(account, rekordbox, agreed, dates)
 
 
-def account_left(write: StoppedWrite) -> tuple[str, ...]:
-    """The account as ``write`` left it, in the order it asked: a track that never landed is not there."""
-    there = set(write.start)
+def account_left(write: StoppedWrite, landed: Iterable[str] = ()) -> tuple[str, ...]:
+    """The account as ``write`` left it, in the order it asked: a track that never landed is not there.
+
+    ``landed`` are those read there since that it never knew to have (R-3076).
+    """
+    there = {*write.start, *landed}
     return tuple(one for one in pair_merge.placed(write.target, write.start) if one in there)
 
 
@@ -823,6 +835,42 @@ def _with_owed(write: StoppedWrite, finishing: Iterable[StoppedWrite]) -> Stoppe
     return replace(write, owed=owed)
 
 
+def went_since(
+    write: StoppedWrite, moment: datetime | None
+) -> tuple[tuple[tuple[str, ...], tuple[str, ...], int, bool], ...]:
+    """The way the moves of each stop beside ``write`` went, in turn (R-3060).
+
+    Each is where they began, where they were going, how many may have been sent, and
+    whether that is later than ``moment``, when an order was last kept. ONE THAT IS NOT IS
+    SAID TOO: a stop keeps an order as well, as it read it, which does not say whether the
+    moves before it put it there.
+    """
+    in_turn = sorted(write.stops, key=lambda one: one.at)
+    return tuple((one.start, one.target, one.sent, moment is None or one.at > moment) for one in in_turn)
+
+
+def began_before(
+    ways: Sequence[tuple[Sequence[str], Sequence[str], int, bool]], now: Sequence[str], tracks: Collection[str]
+) -> tuple[str, ...]:
+    """The order the moves of ``ways`` since one was last kept began from, where they all account for ``now``, or empty (R-3060).
+
+    ``now`` is some of the account's tracks as listed, and ``tracks`` the ones of it judged.
+    NOT PAST THE MOVES THAT MAY HAVE BEEN SENT, nor where one judged was not there as they
+    began, nor where an earlier stop does not account for where the next began: a person's
+    move is in between.
+    """
+    there = set(now)
+    began: tuple[str, ...] = ()
+    shown = tuple(now)
+    for start, target, sent, later in reversed(ways):
+        if not set(tracks) <= set(start) or min(positions(start, target, shown), default=sent + 1) > sent:
+            return ()
+        if later:
+            began = tuple(start)
+        shown = tuple(one for one in start if one in there)
+    return began
+
+
 def front_moves(before: Sequence[str], order: Iterable[str]) -> list[str]:
     """The tracks the account adapter moves to the front, in the order it moves them (U220).
 
@@ -893,6 +941,43 @@ def positions(start: Sequence[str], target: Sequence[str], now: Sequence[str]) -
     )
 
 
+def adds_moved(
+    write: StoppedWrite,
+    now: Sequence[str],
+    *,
+    added: Callable[[str], datetime | None],
+    since: datetime,
+    own: Collection[str],
+) -> tuple[str, ...]:
+    """The tracks ``write`` asked for and never knew to have landed that a person moved on the account since (R-3076).
+
+    AN ADD LANDS LAST, so one found in ``now`` before a track that write read there was moved.
+    ONLY WHERE THE WRITE SENT NO MOVE, which would have put it there itself, and only as the
+    account's own dates show it: the track passed was ``added`` before it, so was not put back
+    behind it since, and it was added about when the write asked and after ``since``, the pair's last
+    snapshot, or the list may be an old one served again, holding it from another time. With a
+    date missing nothing is said. Nor of one passed that is a sync's ``own`` add, never read there
+    before it. What a later stop added while it finished this one is asked too (R-3020).
+    """
+    if not write.sent_nothing:
+        return ()
+    place = {one: index for index, one in enumerate(dict.fromkeys(now))}
+    moved: list[str] = []
+    for stop in (write, write.owed):
+        if stop is None:
+            continue
+        for add in stop.target:
+            landed = added(add)
+            if add not in place or add in stop.start or landed is None:
+                continue
+            if not landed > max(since, write.at - ADDED_WITHIN):
+                continue
+            passed_over = (one for one in stop.start if place.get(one, -1) > place[add] and one not in own)
+            if any((stood := added(one)) is not None and stood < landed for one in passed_over):
+                moved.append(add)
+    return tuple(dict.fromkeys(moved))
+
+
 def shows(end: Sequence[str], now: Sequence[str]) -> bool:
     """Whether the account's order ``now`` is the order ``end`` a write's moves leave (U231).
 
@@ -922,8 +1007,24 @@ def reordered(kept: Sequence[str], now: Sequence[str]) -> bool:
     ]
 
 
+def told_since(kept: Any, readings: Iterable[Sequence[str]]) -> bool:
+    """Whether one of ``readings`` shows the account in none of the orders ``kept`` leaves in doubt, its adds landed (R-3086).
+
+    ``kept`` is a ``pairs.OrderLeft``. ONLY A LIST HOLDING ONE OF ``kept.added`` is from after
+    those adds, so none before them tells which order they landed on. ONE IN ANY OTHER ORDER
+    TELLS, a person having moved the account since, and never one short of a track that would
+    tell two of them apart, since it shows both.
+    """
+    added = set(kept.added)
+    return any(
+        not added.isdisjoint(reading) and not any(shows(order, reading) for order in kept.may_stand)
+        for reading in readings
+    )
+
+
 __all__ = [
-    "Asked", "LeftOnBoth", "Owed", "StoppedWrite", "account_left", "account_of", "asked_lately", "asked_row", "asked_rows",
-    "doubted_since", "finished", "front_moves", "known_off", "left_on_both", "left_out", "moving_step", "row_of",
-    "shows", "ordering_step", "passed", "passed_by", "positions", "reached", "reordered", "stopped_writes", "with_dates"
+    "Asked", "LeftOnBoth", "Owed", "StoppedWrite", "account_left", "adds_moved", "account_of", "asked_lately", "asked_row", "asked_rows",
+    "began_before", "doubted_since", "finished", "front_moves", "known_off", "left_on_both", "left_out", "moving_step", "row_of",
+    "shows", "ordering_step", "passed", "passed_by", "positions", "reached", "reordered", "stopped_writes", "told_since", "went_since",
+    "with_dates"
 ]
