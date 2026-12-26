@@ -125,16 +125,20 @@ def test_one_a_person_adds_on_tidal_beside_that_is_added_to_rekordbox(pair):
     _ends(pair, "1", "2", "7")
 
 
-def test_put_back_while_the_gate_waits_it_is_kept_though_an_old_list_has_one_with_no_title_elsewhere(pair):
+@pytest.mark.parametrize("hours", (0, 24))
+def test_put_back_while_the_gate_waits_it_is_kept_though_an_old_list_has_one_with_no_title_elsewhere(pair, hours):
     """R-3111. That list hides 6 put back, so it is waited on, never read as the plan's own."""
     _skipping(pair, "6")
     _off_tidal(pair, "6")
+    if hours:
+        _in(pair, hours)
     pair.world.unreadable = {"t1"}
     pair.puts("2", "6", "1")
     code, asked = drive(VERB)
     assert code == int(ExitCode.DECISION_REQUIRED), asked
     pair.provider.members.append("t6")
     pair.serves("t2", "t1")
+    pair.provider.before, pair.provider.counted_before = 2, True
     for _ in range(2):
         exited(pair_decide([asked["run_id"], asked["cause"]["detail"]["gate"], "apply", "--actor", "a-person"]))
         code, asked = drive(["--run", asked["run_id"], *VERB])

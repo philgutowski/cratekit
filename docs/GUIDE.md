@@ -3536,9 +3536,10 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   that places it, or leaves it because it was back last, waits at its gate stops the
   write as moved. So does moving one while a plan that rekordbox's order leads waits
   there, where Tidal's order would lead a plan made after the move: nothing is written,
-  and `crate sync pair` run again as a new run shows the plan that takes it. Not once
-  that run has written rekordbox, nor where Tidal is found serving an older order, asked
-  for six hours after the pair's last sync. An older order Tidal serves in every read
+  and `crate sync pair` run again as a new run shows the plan that takes it. Not while
+  Tidal is still owed rekordbox's order, as once that run has written rekordbox, nor
+  where Tidal is found serving an older order, asked for six hours after the pair's last
+  sync. An older order Tidal serves in every read
   cannot be told from a move, so it stops the write too (R-3111). An order written on
   Tidal keeps it behind the track it follows there, except that a sync finishing a stopped order puts it
   where that order was taking it, not where the stopped move left it. Moving

@@ -780,6 +780,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                 known=known, unread=unread, on_account=on_account, rows=rows, identities=identities,
             ),
             standing=frozenset(rows),
+            unseen=frozenset(unread_keys | kept_keys),
             aliased=dict(aliased),
             canon={row: one for row, one in canon.items() if one},
         )
@@ -1720,7 +1721,7 @@ def unread_move_leads(one: PairPlan, held: Any, listed: Sequence[str]) -> bool:
         return False
     reads = tuple(key for key in now if key in move.reads)
     base = pair_merge.Base(
-        account=pair_merge.distinct(map(alias, held.account or ())),
+        account=pair_merge.distinct(key for track in held.account or () if (key := alias(track)) not in move.unseen),
         rekordbox=tuple(as_key(member.content_id) for member in held.rekordbox or ()),
     )
     left = held.order_left

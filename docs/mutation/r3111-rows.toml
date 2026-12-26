@@ -151,9 +151,9 @@ description = "_old_place_alone: a plan that takes a row out for a track gone go
 file = "src/cratekit/sync/pair_check.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_own_add_off_on_tidal.py"]
-old = '''        not one.taken_off_there
-        and pair_merge'''
-new = '''        pair_merge'''
+old = '''        and not one.taken_off_there
+'''
+new = ''''''
 
 [[rows]]
 id = "M17_first_release_unseen"
@@ -193,3 +193,34 @@ tests = ["tests/test_sync_pair_unread_place.py"]
 old = '''return remote_key(move.canon[content_id]) if content_id in move.canon else row_key(content_id)'''
 new = '''return row_key(content_id)'''
 
+
+[[rows]]
+id = "M21_unread_in_the_base"
+description = "unread_move_leads: the record's order is read with the tracks the merge is not told of"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''if (key := alias(track)) not in move.unseen)'''
+new = '''if (key := alias(track)))'''
+
+[[rows]]
+id = "M22_before_another_syncs_write"
+description = "_old_place_alone: a list from before a write the pair records is taken as no move"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''        and (there is None or there.doubt(listing.order) is None)
+'''
+new = ''''''
+
+[[rows]]
+id = "M23_old_and_short"
+description = "_old_place_alone: a short old list is taken as no move"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''        listing.short is None
+        and not one.taken_off_there
+'''
+new = '''        not one.taken_off_there
+'''

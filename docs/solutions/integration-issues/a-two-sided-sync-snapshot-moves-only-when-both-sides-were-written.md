@@ -361,4 +361,6 @@ again (R-3111). It asks the plan's own functions and the merge of the list it ha
 (`pair_model.UnreadMove`). The first build held the answer to half of it, whether such a move would
 have Tidal's order lead, as the plan found the pair. Another sync may skip a side while the gate waits
 and change that answer both ways, so who leads is asked of the record as it stands at the check. It also
-asked only of keys no release of which reads, and an unread release listed first places its row's key.
+asked only of keys no release of which reads, and an unread release listed first places its row's key. A later
+trim then gave the merge the record with the unread tracks in it, and it read an order still owed that
+no plan would: whatever a plan leaves out of a merge, one asked again must leave out too.

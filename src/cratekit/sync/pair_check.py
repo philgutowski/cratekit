@@ -339,7 +339,7 @@ def check(
                 )
                 continue
             if listing.window == provider_listing.WINDOW_STALE and _old_place_alone(
-                one, document.pairs.get(account_id), listing
+                one, document.pairs.get(account_id), there, listing
             ):
                 # R-3111. NO MOVE, so the write goes on from the order the plan read.
                 listing = replace(
@@ -888,15 +888,19 @@ def _unread_leads(one: PairPlan, held: Any, now: Sequence[str]) -> bool:
     return held is not None and pair_plan.unread_move_leads(one, held, now)
 
 
-def _old_place_alone(one: PairPlan, held: Any, listing: intake_cli.Readable) -> bool:
+def _old_place_alone(one: PairPlan, held: Any, there: Any, listing: intake_cli.Readable) -> bool:
     """Whether an old listing differs from the plan's only in where such a track stands (R-3111).
 
     It was asked about again for that alone (:func:`_as_planned`), so where the track stands
     in it says nothing of a move since the plan. Not where every such plan's list is asked
-    about, since a track put back may be what it hides (R-3067).
+    about, since a track put back may be what it hides (R-3067). NOR WHERE IT IS FROM BEFORE
+    A WRITE THE PAIR RECORDS (``there``), another sync's while the gate waited, whose order
+    the plan's would undo.
     """
     return (
-        not one.taken_off_there
+        listing.short is None
+        and not one.taken_off_there
+        and (there is None or there.doubt(listing.order) is None)
         and pair_merge.distinct(listing.tracks) == tuple(one.account_now)
         and _unread_leads(one, held, listing.order)
     )
