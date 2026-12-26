@@ -897,7 +897,7 @@ def _settled(one: PairPlan, kept: Any) -> bool:
     if kept.rekordbox is None or rows != tuple(tuple(row) for row in one.rekordbox_before):
         return False
     dated = {one_id: one.account_dates[one_id] for one_id in held if one_id in one.account_dates}
-    if set(kept.kept_off) != set(one.kept_off):
+    if set(kept.kept_off) != set(one.kept_off) or set(kept.returned) != set(one.returned):
         return False
     return dict(kept.account_added or {}) == dated
 
