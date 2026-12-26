@@ -1934,3 +1934,16 @@ def test_moves_sent_with_no_track_added_leave_no_order_in_doubt(four):
     four.puts(*"1342")
     _twice_skipping(four)
     assert _tidal(four) == "1342" and _may_stand(four) == [] == list(four.pair().order_left.added)
+
+
+def test_moves_sent_over_an_order_in_doubt_end_the_doubt(four):
+    """Tidal is known to have left it, so put back there past the hours it is a person's."""
+    _finished(four)
+    assert _five_goes_over(four, "2134", "52134") == "54321"
+    four.right()
+    _skipping("rekordbox")
+    assert _tidal(four) == "52134" and _may_stand(four) == []
+    _hours_on(four, 7)
+    _on_tidal(four, "54321")
+    _twice(four)
+    _settled_as(four, *"54321")

@@ -220,7 +220,7 @@ against the list with the track in it. But where a person took it off since, it 
 are said: the first build said the old place alone, and the review drove an order nobody made into
 rekordbox through it. Nor may only a list holding the track end the doubt: with the track off both sides
 none ever comes, and an order a person made days later was undone, so a list read past the six hours after
-the moves ends it too. And a reading kept from before the moves ends nothing they left, though it holds a track
+the moves ends it too, by when it was read: a gate can be answered hours after its plan was made. And a reading kept from before the moves ends nothing they left, though it holds a track
 added earlier. Moves sent with no track added leave the same
 doubt and are not said, since only a list that holds an added track is known to be from after them.
 
