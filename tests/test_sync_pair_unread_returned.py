@@ -629,15 +629,23 @@ def test_a_track_put_beside_its_row_and_elsewhere_on_tidal_takes_the_row_nowhere
     _reads_and_settles(four, ends)
 
 
-@pytest.mark.parametrize("gone, puts, moved", (("4", "12354", "54123"), ("234", "15234", "52341")))
-def test_one_a_skipped_sync_moved_itself_is_not_held_there(four, gone, puts, moved):
-    """With no title it goes behind 5, which goes first, so its place there is nobody's: Tidal's stands, as before."""
+@pytest.mark.parametrize("times", (1, 2))
+@pytest.mark.parametrize(
+    "gone, puts, moved", (("4", "12354", "54123"), ("34", "12354", "54123"), ("234", "15234", "52341"))
+)
+def test_one_a_skipped_sync_moved_itself_is_not_held_there(four, gone, puts, moved, times):
+    """With no title it goes behind 5, which goes first, so its place there is nobody's: Tidal's stands, as before.
+
+    At a second skipped sync that finds it there too, and for 3, left behind 2 while 4 was carried off.
+    """
     _withdrawn(four, *gone)
     four.puts(*puts, add=("5",))
     _back(four, "51234", *gone)
-    _skipping("account")
-    assert "".join(four.held) == moved
-    assert four.pair().order_left.returned == ()
+    for _ in range(times):
+        four.right()
+        _skipping("account")
+        assert "".join(four.held) == moved
+        assert four.pair().order_left.returned == ()
     _reads_and_settles(four, "51234")
 
 

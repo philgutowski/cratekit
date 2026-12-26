@@ -274,18 +274,14 @@ def _owed(one: PairPlan, held: Any, account: Sequence[str], rekordbox: Sequence[
 
 
 def _left_in_place(one: PairPlan, held: Any, rekordbox: Sequence[str]) -> tuple[str, ...]:
-    """Those of ``one.rows_held`` whose row this write moved past no other the last sync held, by the fewest moves (R-3099).
+    """``one.rows_held``, or none where the rows the last whole sync held stand in another order in ``rekordbox`` (R-3099).
 
-    One that does not read goes behind the row before it, which may stand elsewhere on the
-    account, so its place in ``rekordbox`` is then nobody's and no later sync is held to it.
+    AT THIS WRITE OR ONE BEFORE IT: a row with no title goes behind the one before it, which may
+    stand elsewhere on the account, so the place it was carried to is nobody's. NONE, never the
+    others alone: each is placed by where the rest stand, the one carried off among them.
     """
-    links = {**held.links, **one.links}
-    before = [content_id for content_id, _row in one.rekordbox_before]
-    rows = {track: links.get(track, "") for track in one.rows_held}
-    # Never beside one another: carried along together, each would say the rest stood still.
-    others = {member.content_id for member in held.rekordbox or ()}.difference(rows.values())
-    moved = pair_merge.moved_among(before, rekordbox, rows.values(), others)
-    return tuple(track for track, row in rows.items() if row not in moved)
+    synced = pair_merge.distinct(member.content_id for member in held.rekordbox or ())
+    return () if pair_merge.order_changed(pair_merge.distinct(rekordbox), synced) else one.rows_held
 
 
 

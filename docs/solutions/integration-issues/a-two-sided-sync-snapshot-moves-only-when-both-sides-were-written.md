@@ -303,6 +303,11 @@ Where a row stays is a question about every row, not the one before it. Put stra
 neighbour in rekordbox it went wherever that neighbour stood on the account, so a last track nobody had
 moved ended second behind one new on both sides. A row that reads is put where the fewest of the rows held
 at the last sync stand on the wrong side of it (`pair_plan._least_apart`), one new since not counted.
+And a place is worth holding only while it is still the one the last whole sync left. A skipped sync can carry
+such a row off itself while the track does not read, and naming it then held it where only our own write
+had put it. Judged by what that one write moved, the next skipped sync, which moved nothing, named it again,
+and of two rows the one not carried was placed by the one that was. So none is named once rekordbox's rows
+stand in another order than at the snapshot (`pair_write._left_in_place`).
 
 The trap is a row matched afresh that the snapshot knew as another. A track removed from the
 collection and imported again is a new row, so read by its row the snapshot shows nothing owed for

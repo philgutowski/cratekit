@@ -208,28 +208,19 @@ old = '''wrong[-1] - (one in before) + (one in after)'''
 new = '''wrong[-1] - (one in before)'''
 
 [[rows]]
-id = "R21_moved_and_named"
-description = "_left_in_place: a row the skipped sync moved itself is still named"
+id = "R21_carried_off_and_named"
+description = "_left_in_place: rows are named though a skipped sync carried one off"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_returned.py"]
-old = '''for track, row in rows.items() if row not in moved)'''
-new = '''for track, row in rows.items())'''
+old = '''return () if pair_merge.order_changed(pair_merge.distinct(rekordbox), synced) else one.rows_held'''
+new = '''return one.rows_held'''
 
 [[rows]]
-id = "R22_moved_past_a_new_row"
-description = "_left_in_place: moves are judged beside every row, new ones too"
+id = "R22_judged_by_this_write"
+description = "_left_in_place: judged by where this write found the rows, not by the last whole sync"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_returned.py"]
-old = '''moved = pair_merge.moved_among(before, rekordbox, rows.values(), others)'''
-new = '''moved = pair_merge.moved_among(before, rekordbox, rows.values(), before)'''
-
-[[rows]]
-id = "R23_beside_one_another"
-description = "_left_in_place: rows held together are judged beside one another"
-file = "src/cratekit/sync/pair_write.py"
-surface = "user"
-tests = ["tests/test_sync_pair_unread_returned.py"]
-old = '''.difference(rows.values())'''
-new = ''''''
+old = '''synced = pair_merge.distinct(member.content_id for member in held.rekordbox or ())'''
+new = '''synced = pair_merge.distinct(content_id for content_id, _row in one.rekordbox_before)'''
