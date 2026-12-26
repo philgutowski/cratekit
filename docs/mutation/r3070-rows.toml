@@ -7,9 +7,10 @@ description = "_unread_followed: a place owed at the last sync is let go once an
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_replaced.py", "tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py"]
-old = '''    owed |= still
+old = '''    owed = (owed | replaced) - settled
 '''
-new = ''''''
+new = '''    owed -= settled
+'''
 
 [[rows]]
 id = "R2_still_certain"
@@ -17,7 +18,7 @@ description = "_unread_followed: it is held where the match is not certain"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_replaced.py", "tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py"]
-old = '''    still &= {alias(one) for one in certain([here[key] for key in still])}
+old = '''    replaced &= {alias(one) for one in certain([here[key] for key in replaced])}
 '''
 new = ''''''
 
@@ -27,9 +28,9 @@ description = "_unread_followed: any row the snapshot did not hold is held, owed
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_replaced.py", "tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py"]
-old = '''    still = keys.difference(rekordbox) & {alias(one) for one in held.owed}
+old = '''    replaced = keys.difference(rekordbox) & {alias(one) for one in held.owed}
 '''
-new = '''    still = keys.difference(rekordbox)
+new = '''    replaced = keys.difference(rekordbox)
 '''
 
 [[rows]]
@@ -38,7 +39,7 @@ description = "_unread_followed: a move on Tidal of such tracks alone since the 
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_replaced.py", "tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py"]
-old = '''        owed -= still
+old = '''        owed -= replaced
 '''
 new = '''        pass
 '''
@@ -49,7 +50,7 @@ description = "_unread_followed: that move lets go of the place of a row never r
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_replaced.py", "tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py"]
-old = '''        owed -= still
+old = '''        owed -= replaced
 '''
 new = '''        owed = frozenset()
 '''
@@ -192,9 +193,9 @@ description = "_unread_followed: one the skipped sync saw moved on Tidal is owed
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_replaced.py", "tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py"]
-old = '''        still -= moved | (set(there) - pair_merge.out_of_run(left, there, still))
+old = '''        replaced -= moved | (set(there) - pair_merge.out_of_run(left, there, replaced))
 '''
-new = '''        still -= set(there) - pair_merge.out_of_run(left, there, still)
+new = '''        replaced -= set(there) - pair_merge.out_of_run(left, there, replaced)
 '''
 
 [[rows]]
@@ -203,9 +204,9 @@ description = "_unread_followed: one the skipped sync left where Tidal has it is
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_replaced.py", "tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py"]
-old = '''        still -= moved | (set(there) - pair_merge.out_of_run(left, there, still))
+old = '''        replaced -= moved | (set(there) - pair_merge.out_of_run(left, there, replaced))
 '''
-new = '''        still -= moved
+new = '''        replaced -= moved
 '''
 
 [[rows]]
@@ -214,9 +215,9 @@ description = "_unread_followed: one the kept order does not hold is let go"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_replaced.py", "tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py"]
-old = '''        still -= moved | (set(there) - pair_merge.out_of_run(left, there, still))
+old = '''        replaced -= moved | (set(there) - pair_merge.out_of_run(left, there, replaced))
 '''
-new = '''        still -= moved | (still - pair_merge.out_of_run(left, there, still))
+new = '''        replaced -= moved | (replaced - pair_merge.out_of_run(left, there, replaced))
 '''
 
 [[rows]]
@@ -225,9 +226,9 @@ description = "_unread_followed: a track whose row stood at the last sync is owe
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_replaced.py", "tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py"]
-old = '''    still = keys.difference(rekordbox) & {alias(one) for one in held.owed}
+old = '''    replaced = keys.difference(rekordbox) & {alias(one) for one in held.owed}
 '''
-new = '''    still = keys & {alias(one) for one in held.owed}
+new = '''    replaced = keys & {alias(one) for one in held.owed}
 '''
 
 [[rows]]
@@ -236,9 +237,9 @@ description = "_unread_followed: a place is held after a skipped sync only where
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_replaced.py", "tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py"]
-old = '''    owed |= still
+old = '''    owed = (owed | replaced) - settled
 '''
-new = '''    owed |= still if not skipped else frozenset()
+new = '''    owed = (owed | (replaced if not skipped else frozenset())) - settled
 '''
 
 [[rows]]

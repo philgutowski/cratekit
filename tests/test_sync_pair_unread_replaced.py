@@ -24,6 +24,7 @@ from tests.test_sync_pair_two_stops import Twice
 from tests.test_sync_pair_two_stops import pair as pair  # noqa: PLC0414
 from tests.test_sync_pair_unread_first import _same_isrc
 from tests.test_sync_pair_unread_place import _reads
+from tests.test_sync_pair_unread_returned import _back, _withdrawn
 
 #: Whether the row replaced stays in the collection.
 STAYS = pytest.mark.parametrize("stays", (False, True), ids=("removed", "left-in-the-collection"))
@@ -236,14 +237,26 @@ def test_a_tidal_order_made_since_leads_where_it_reads_before_any_sync(placed):
     _reads_and_stands(placed, "2193")
 
 
+def _kept_no_order(pair: Twice) -> None:
+    """The pair as a version before R-3044 left it, whose stops kept no order."""
+    store = pairs.PairStore(pair.world.cfg)
+    document = json.loads(store.path.read_text())
+    del document["pairs"][pair.account_id]["order_left"]
+    store.path.write_text(json.dumps(document))
+    assert pair.pair().order_left is None
+
+
+@pytest.mark.parametrize("older", (False, True), ids=("as-kept-now", "from-an-older-version"))
 @pytest.mark.parametrize("lands, tidal", ((False, "1234"), (True, "12345")))
-def test_an_order_put_back_on_tidal_after_a_stop_leads_as_it_did(placed, lands, tidal):
+def test_an_order_put_back_on_tidal_after_a_stop_leads_as_it_did(placed, lands, tidal, older):
     """Beside a stopped write nothing here is judged anew: the order made last was made on Tidal."""
     _on_tidal(placed, "2134")
     _replaced(placed)
     placed.puts(*"19235", add=("5",))
     _reads(placed)
     placed.stopped_by(lands=lands, rekordbox="skip", add=1)
+    if older:
+        _kept_no_order(placed)
     _on_tidal(placed, tidal)
     after = ("12395", "12345") if lands else ("12359", "12354")
     for _ in range(2):
@@ -513,3 +526,18 @@ def test_a_record_that_says_it_otherwise_is_refused(placed, said):
     store.path.write_text(json.dumps(whole))
     with pytest.raises(CratekitError, match="owed a place"):
         store.all()
+
+
+@STAYS
+@pytest.mark.parametrize("skips", ((), ("rekordbox",), ("account",)))
+def test_a_row_put_in_for_one_tidal_withdrew_and_listed_again_keeps_its_place(four, skips, stays):
+    """R-3072 leaves the row where it is while no person placed it, and one put in for it is a person's."""
+    _withdrawn(four, "4")
+    _back(four, "1234", "4")
+    _replaced(four, stays=stays)
+    for side in skips:
+        _skipping(side)
+    for _ in range(3):
+        exited(sync())
+        _held(four, "1923", "1234")
+    _reads_and_stands(four, "1923")

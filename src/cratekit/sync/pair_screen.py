@@ -850,6 +850,11 @@ _WRITES = frozenset({"add", "remove", "order", "create", "acquire"})
 _LISTED_ONLY = frozenset({"merge", "discovery", "account-discovery", "pairs"})
 
 
+def _unplaced(one: PairPlan) -> str:
+    """The rows of ``one`` that keep no place of their own there, as rekordbox names them (R-3080)."""
+    return "; ".join(f"{named.artist or '?'} - {named.title or '?'}" for named in one.unread_unplaced)
+
+
 def unsettled(planned: Plan, store: Any) -> frozenset[str]:
     """The pairs whose record a sync applied now would move, by key (U1089).
 
@@ -877,16 +882,19 @@ def _settled(one: PairPlan, kept: Any) -> bool:
         return False
     if one.withheld:
         # A short listing records the links alone, and says a kept order again (R-3038).
-        return kept.order_left is None or _said_again(one, kept)
-    if kept.order_left is not None and not (one.own_adds_awaited and _said_again(one, kept)):
+        return _as_the_snapshot(kept) or _said_again(one, kept)
+    if not (_as_the_snapshot(kept) or (one.own_adds_awaited and _said_again(one, kept))):
         # R-3038. BOTH SIDES CAN STAND AS THE SNAPSHOT SAYS, put back there since a sync
-        # that skipped one. The order it kept goes only as this sync records, or is said
-        # again by one that waits with nothing recorded (R-3035).
+        # that skipped one, or stopped. The order it kept goes only as this sync records, or
+        # is said again by one that waits with nothing recorded (R-3035).
         return False
     # U1112. With every withdrawn track kept, as ``pair_write._record`` keeps it.
     held = tuple(pair_merge.distinct((*one.account_now, *one.kept_off)))
     # The record keeps the listed order, unread tracks among it (R-1264), which
-    # the plan's own list leaves out and no merge reads, so they are set aside.
+    # the plan's own list leaves out, so they are set aside. R-3054. BUT A MOVE OF ONE THE
+    # MERGE COUNTED is recorded though it left nothing to write, or it reads as new for good.
+    if one.unread_reordered:
+        return False
     unread = {named.remote_id for named in one.unread}
     if kept.account is None or tuple(x for x in kept.account if x not in unread) != held:
         return False
@@ -894,9 +902,34 @@ def _settled(one: PairPlan, kept: Any) -> bool:
     if kept.rekordbox is None or rows != tuple(tuple(row) for row in one.rekordbox_before):
         return False
     dated = {one_id: one.account_dates[one_id] for one_id in held if one_id in one.account_dates}
-    if set(kept.kept_off) != set(one.kept_off):
+    if set(kept.kept_off) != set(one.kept_off) or set(kept.returned) != set(one.returned):
         return False
     return dict(kept.account_added or {}) == dated
+
+
+def _as_the_snapshot(kept: Any) -> bool:
+    """Whether the order kept on a pair, if any, says no more than its snapshot does (R-3044).
+
+    As a stop at its first request leaves it, so a pair put back since has nothing to record.
+    NEVER ONE A SYNC THAT SKIPPED A SIDE KEPT, which finished, so what it left is still to record.
+    A TRACK IT HOLDS ON THE ACCOUNT ALONE says more: taken off and put back elsewhere later,
+    it would read as a reorder made there, over one made in rekordbox. So does one the
+    account did not place at that sync, whose move is still to be told (R-3042).
+    """
+    left = kept.order_left
+    if left is None:
+        return True
+    if kept.side_skipped:
+        return False
+    account = kept.account or ()
+    rows = [member.content_id for member in kept.rekordbox or ()]
+    return (
+        not left.unseen
+        and set(left.account) == set(account)
+        and set(rows) <= set(left.rekordbox)
+        and not pair_merge.order_changed(left.account, account)
+        and not pair_merge.order_changed(left.rekordbox, rows)
+    )
 
 
 def _said_again(one: PairPlan, kept: Any) -> bool:
@@ -905,7 +938,10 @@ def _said_again(one: PairPlan, kept: Any) -> bool:
 
     from cratekit.sync import pair_write
 
-    return replace(pair_write.order_left(one, kept), at=kept.order_left.at) == kept.order_left
+    # R-3053. WHAT IS OWED IS NO DIFFERENCE where nothing else is one: a record from before it
+    # was kept says nothing of it, and a list served short only guesses at it anew.
+    said = kept.order_left
+    return replace(pair_write.order_left(one, kept), at=said.at, owed=said.owed) == said
 
 
 def per_pair(planned: Plan, unsettled: frozenset[str] = frozenset()) -> list[dict[str, Any]]:
@@ -955,6 +991,17 @@ def waiting(planned: Plan, unsettled: frozenset[str] = frozenset()) -> int:
     """How many pairs this plan writes or unpairs: none means no gate is asked (U1089)."""
     rows = per_pair(planned, unsettled)
     return sum(1 for row in rows if row["writes"]) + len(planned.unpaired)
+
+
+def _rows_go(one: PairPlan) -> str:
+    """Where the rows of ``one.unread_placed`` go, as the gate and the warning say it (R-3043, R-3052)."""
+    if not one.finishing_order:
+        return "the account lists it"
+    if not one.stop_unread_moved:
+        return "the stopped order has it"
+    if not one.stop_unread_others:
+        return "it was moved to on the account"
+    return "the stopped order has it, or it was moved to on the account since"
 
 
 def facts(planned: Plan, unsettled: frozenset[str] = frozenset()) -> dict[str, Any]:
@@ -1024,8 +1071,8 @@ def facts(planned: Plan, unsettled: frozenset[str] = frozenset()) -> dict[str, A
                         else ""
                     )
                     + (
-                        "a sync since skipped one side of the pair, so each side's order "
-                        "is read against the one that sync left it in; "
+                        "a sync since skipped one side of the pair or stopped, so each side's "
+                        "order is read against the one that sync left it in; "
                         if one.stop_passed
                         else "none of its moves was sent, so the account's order is read "
                         "as yours; "
@@ -1062,8 +1109,16 @@ def facts(planned: Plan, unsettled: frozenset[str] = frozenset()) -> dict[str, A
                 + (
                     # R-3043. Its order leads, so a linked row takes its place there.
                     f", except that rekordbox holds {len(one.unread_placed)} of them where "
-                    f"the account lists it"
+                    + _rows_go(one)
                     if one.unread_placed and one.rekordbox_writes
+                    else ""
+                )
+                + (
+                    # R-3080. Beside those, one whose own place in rekordbox the new order has not.
+                    f", and {len(one.unread_unplaced)} of them could not be placed in the account's "
+                    f"order where rekordbox has them, so each goes behind the nearest track before "
+                    f"it in rekordbox that stays: {_unplaced(one)}"
+                    if one.unread_unplaced
                     else ""
                 )
                 + (
@@ -1366,17 +1421,27 @@ def _warnings(planned: Plan) -> list[dict[str, str]]:
             and (not one.stop_unread_moved or one.stop_unread_others)
             for one, _named in unread
         )
+        rows_go = sorted(
+            {_rows_go(one) for one, _named in unread if one.unread_placed and one.rekordbox_writes}
+        )
         said.append(
             {
                 "code": UNREAD,
                 "message": (
                     f"the account lists {len(unread)} track(s) that cannot be read, so each "
                     f"stays where it is on both sides until it reads"
-                    + (
+                    + "".join(
                         ", except that where the account's order leads rekordbox holds one "
-                        "it already has where the account lists it"
-                        if any(one.unread_placed and one.rekordbox_writes for one, _named in unread)
-                        else ""
+                        f"it already has where {there}"
+                        for there in rows_go
+                    )
+                    + "".join(
+                        # R-3080.
+                        f", and in {one.name!r} {len(one.unread_unplaced)} could not be placed in that "
+                        f"order where rekordbox has them, so each goes behind the nearest track before "
+                        f"it in rekordbox that stays: {_unplaced(one)}"
+                        for one in planned.pairs
+                        if one.unread_unplaced
                     )
                     + (
                         ", except that a pair finishing a stopped order puts each where "
@@ -1421,7 +1486,7 @@ def _warnings(planned: Plan) -> list[dict[str, str]]:
                         + (
                             f"order follows {'the account' if one.merged.leader == pair_merge.ACCOUNT else 'rekordbox'})"
                             if one.finishing_order
-                            else "a sync since skipped one side of the pair, so each side's "
+                            else "a sync since skipped one side of the pair or stopped, so each side's "
                             "order is read against the one that sync left it in; order "
                             f"follows {'the account' if one.merged.leader == pair_merge.ACCOUNT else 'rekordbox'})"
                             if one.stop_passed

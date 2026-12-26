@@ -597,6 +597,13 @@ class PairPlan:
     account_before: tuple[str, ...] = ()
     #: R-3038. The same whether or not anything is written there.
     account_listed: tuple[str, ...] = ()
+    #: R-3044. Whether a later plan tells who changed the order from what this write leaves
+    #: on each side: the account's order is written, and a sync has recorded the pair.
+    order_judged: bool = False
+    #: R-3049. The orders a stopped write's own moves can have left the account in, empty where
+    #: a sync since kept an order; and the one a stopped write began from.
+    stop_ways: tuple[tuple[str, ...], ...] = ()
+    stop_began: tuple[str, ...] = ()
     #: U225. The run whose stopped order this plan finishes, or empty; and
     #: whether the account stood where its moves left it, so the order was finished.
     finishing: str = ""
@@ -611,14 +618,19 @@ class PairPlan:
     #: R-3025. The earlier stopped run that wrote rekordbox where that one skipped it,
     #: so what it left there is what the plan merged against, or empty.
     finishing_over: str = ""
-    #: U234. Whether that write sent no move, so an order off its path is the person's.
+    #: U234. Whether that write sent no move, so an order off its path is the person's, or
+    #: one of its own adds moved since (R-3076).
     stop_moved_nothing: bool = False
-    #: R-3038. Whether a sync since, one side of it skipped, took an order other than that
-    #: write's, so each side is read against what that sync left.
+    #: R-3038. Whether a sync since, one side of it skipped or itself stopped (R-3044), took
+    #: an order other than that write's, so each side is read against what that sync left.
     stop_passed: bool = False
     #: R-3041. Whether that is because a sync since finished that write's moves and read
     #: them back, so its order is over though it stands until the snapshot passes it.
     stop_finished: bool = False
+    #: R-3060. The way the moves of each stop since the snapshot went, in turn: where they
+    #: began, where they were going, how many may have been sent, and whether that is later
+    #: than the order last kept on this pair, which a stop keeps too.
+    stop_went: tuple[tuple[tuple[str, ...], tuple[str, ...], int, bool], ...] = ()
     #: R-1446. Whether only unread tracks moved since the stop, so the order
     #: was finished with each moved one kept where the person put it.
     stop_unread_moved: bool = False
@@ -630,8 +642,24 @@ class PairPlan:
     #: U231. Whether a new account order goes unkept, its rekordbox playlist
     #: being outside GIG READY.
     order_unkept: bool = False
-    #: R-3043. The unread account tracks whose rows go where the account lists them, its order leading.
+    #: R-3043. The unread account tracks whose rows go where the account lists them, its order leading,
+    #: or where the stopped order this plan finishes has them (R-3052).
     unread_placed: tuple[str, ...] = ()
+    #: R-3080. The rows beside those that keep rekordbox's place and have none in the account's
+    #: order: each goes behind the row before it in rekordbox, and the gate names it.
+    unread_unplaced: tuple[Named, ...] = ()
+    #: R-3072. Those the service withdrew and lists again, unmoved, whose rows stay where rekordbox has them.
+    unread_held: tuple[str, ...] = ()
+    #: R-3072. Those the record goes on saying nobody has placed since the service listed them again.
+    returned: tuple[str, ...] = ()
+    #: R-3052. The order rekordbox's rows are taken to, by the account track that places each,
+    #: where the account's order leads; None where it does not, or was served short.
+    row_order: tuple[str, ...] | None = None
+    #: R-3053. The rows no track that reads names whose place in rekordbox the account was owed
+    #: when this was planned, which a write that skips a side says again; None where not known.
+    rekordbox_owed: tuple[str, ...] | None = None
+    #: R-3054. Whether a person moved one with a row here on the account since it was last left in order.
+    unread_reordered: bool = False
     #: U1112. Rows kept for a release the service swapped in for the one held.
     relinked: tuple[Relinked, ...] = ()
     #: U1112. Rows kept for an account track gone from the playlist that the
@@ -642,6 +670,9 @@ class PairPlan:
     #: R-3026, R-3057. The ``account_removes`` a write since the snapshot put there itself,
     #: taken off in rekordbox since, so no write is known to have taken them off.
     own_adds_off: tuple[str, ...] = ()
+    #: R-3067. The rows ``change`` takes out whose tracks a write since the snapshot put on the
+    #: account itself, taken off there since.
+    taken_off_there: tuple[str, ...] = ()
     #: R-3035. Tracks a write asked for under six hours ago and never knew to have landed,
     #: taken off in rekordbox since and not listed, so this list may be from before that add.
     own_adds_awaited: tuple[str, ...] = ()

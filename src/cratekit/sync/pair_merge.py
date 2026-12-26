@@ -53,6 +53,13 @@ led by the account.
 **A TRACK THE ACCOUNT LISTS AND CANNOT READ GOES WHERE IT LISTS IT, WHERE THE ACCOUNT
 LEADS (R-3043).** ``Side.listed`` is the account's order with such tracks among it. It
 places a row rekordbox holds and decides nothing else, neither what is kept nor who leads.
+Beside one so placed the caller puts one that keeps rekordbox's place there too (R-3080,
+:func:`standing_as`), since the row before it may itself have moved.
+
+**A MOVE OF SUCH A TRACK THERE IS A CHANGE OF THE ACCOUNT'S ORDER (R-3054).** ``keys`` cannot
+show one, so the caller says so (``Side.reordered``), and the account leads over an order
+made in rekordbox since, as it does for a track that reads. IT ENDS NO ORDER STILL OWED:
+with rekordbox as it was, the side that leads is the one that would have.
 
 **AFTER A WRITE STOPPED PART WAY THROUGH ITS ORDER, CHANGED SINCE THAT WRITE
 (U225).** The caller hands in what it left (:class:`Stopped`), and each
@@ -60,11 +67,12 @@ side's change of order is measured against that instead of the base, so the
 write's own moves are never read as a person's reorder. With neither side
 changed since, the side that led it leads again and its order is finished.
 
-**AND THE SAME AFTER A SYNC THAT SKIPPED A SIDE (R-3038).** It moves no base, so
+**AND THE SAME AFTER A SYNC THAT SKIPPED A SIDE (R-3038) OR STOPPED (R-3044).** It moves no base, so
 against the base the order it wrote reads as a person's. The caller hands in the
 order it left on each side the same way, or a later stop's. WHICH TRACKS each
 side held is read against the base still. A track that sync could not read has no
-place there: the caller says whether it was moved (R-3042), and then the account does lead.
+place there: the caller says whether it was moved (R-3042), and then the account does lead,
+over a stopped order still to finish too, which it does not end (R-3049).
 
 Layer: modules.
 """
@@ -107,6 +115,8 @@ class Side:
     when, where the side can (U202); a missing key is a moment unknown.
     ``listed`` is ``keys`` with the tracks it lists and cannot read in their
     places (R-3043), read only where it leads; empty says it has none to place.
+    ``reordered`` says a person moved one of those since the order each side's change is
+    measured against (R-3054), read of the account alone.
     """
 
     keys: tuple[str, ...]
@@ -114,6 +124,7 @@ class Side:
     added_at: Mapping[str, datetime] = _NO_MOMENTS
     removed_at: Mapping[str, datetime] = _NO_MOMENTS
     listed: tuple[str, ...] = ()
+    reordered: bool = False
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "keys", distinct(self.keys))
@@ -307,6 +318,27 @@ def passed_by(track: str, now: Sequence[str], was: Sequence[str]) -> frozenset[s
     return before ^ both.intersection(now[: now.index(track)])
 
 
+def crossed(one: Sequence[str], other: Sequence[str]) -> frozenset[str]:
+    """The keys both orders hold that stand on another side of some such key in each (R-3053)."""
+    place = {key: index for index, key in enumerate(distinct(other))}
+    both = [key for key in distinct(one) if key in place]
+    lowest_after = [len(place)] * (len(both) + 1)
+    for index in range(len(both) - 1, -1, -1):
+        lowest_after[index] = min(lowest_after[index + 1], place[both[index]])
+    found = set()
+    highest = -1
+    for index, key in enumerate(both):
+        if highest > place[key] or lowest_after[index + 1] < place[key]:
+            found.add(key)
+        highest = max(highest, place[key])
+    return frozenset(found)
+
+
+def stands_as(track: str, now: Sequence[str], was: Sequence[str]) -> bool:
+    """Whether both orders hold ``track`` and it changed sides with nothing between them (R-3049)."""
+    return track in now and track in was and not passed_by(track, now, was)
+
+
 def _rising(values: Sequence[int]) -> list[int]:
     """How long the longest rising run ending at each value is."""
     ends: list[int] = []
@@ -335,6 +367,36 @@ def placed(leading: Sequence[str], other: Sequence[str]) -> tuple[str, ...]:
         result.insert(anchor, key)
         at = {held: index for index, held in enumerate(result)}
     return tuple(result)
+
+
+def standing_as(
+    leading: Sequence[str], other: Sequence[str], tracks: Iterable[str], listed: Sequence[str]
+) -> tuple[tuple[str, ...], frozenset[str]]:
+    """``leading`` with each of ``tracks`` put on the side of every key it is on in ``other``, and those with no such place (R-3080).
+
+    ``other`` holds every one. The rest of ``leading`` stands. One has no such place where
+    ``leading`` has a key ``other`` puts behind it ahead of one it puts before it, and is left
+    out. A key ``other`` lacks goes on the side of it ``listed``, the account's own order, has.
+    """
+    result = list(distinct(leading))
+    rows = distinct(other)
+    place = {key: index for index, key in enumerate(rows)}
+    first = {key: index for index, key in enumerate(distinct(listed))}
+    wanted = set(tracks)
+    homeless = set()
+    for key in rows:
+        if key not in wanted:
+            continue
+        before = [index for index, one in enumerate(result) if place.get(one, len(rows)) < place[key]]
+        after = [index for index, one in enumerate(result) if place.get(one, -1) > place[key]]
+        at = max(before, default=-1) + 1
+        if at > min(after, default=len(result)):
+            homeless.add(key)
+            continue
+        while at < len(result) and result[at] not in place and first.get(result[at], -1) < first.get(key, -1):
+            at += 1
+        result.insert(at, key)
+    return tuple(result), frozenset(homeless)
 
 
 def merge(
@@ -411,9 +473,10 @@ def merge(
     if stopped is not None:
         # U225. CHANGED SINCE THE STOPPED WRITE, NOT SINCE THE BASE.
         account_moved = stopped.unseen_moved or order_changed(account.keys, stopped.account)
-        if order_changed(rekordbox.keys, stopped.rekordbox) and not account_moved:
+        rekordbox_moved = order_changed(rekordbox.keys, stopped.rekordbox)
+        if rekordbox_moved and not account_moved and not account.reordered:
             leader = REKORDBOX
-        elif not account_moved and stopped.leader == REKORDBOX:
+        elif not rekordbox_moved and not account_moved and stopped.leader == REKORDBOX:
             leader = REKORDBOX
     elif base is None and not order_kept and rekordbox.keys:
         # R-1416. A FIRST SYNC WHOSE ACCOUNT ORDER IS NEVER WRITTEN keeps the
@@ -422,9 +485,9 @@ def merge(
     elif placed_by is not None and not order_changed(account.keys, placed_by.account):
         # R-1404. A BASE WHOSE SIDES DISAGREE ON ORDER HOLDS REKORDBOX'S, so with
         # neither side changed since, rekordbox's order stands.
-        if order_changed(rekordbox.keys, placed_by.rekordbox) or order_changed(
-            placed_by.rekordbox, placed_by.account
-        ):
+        if order_changed(rekordbox.keys, placed_by.rekordbox):
+            leader = ACCOUNT if account.reordered else REKORDBOX
+        elif order_changed(placed_by.rekordbox, placed_by.account):
             leader = REKORDBOX
     leading, other = (
         (rekordbox.keys, account.keys)
@@ -463,6 +526,6 @@ def appended(now: Sequence[str], removed: Iterable[str], added: Sequence[str]) -
 
 __all__ = [
     "ACCOUNT", "ADDITION_LATER", "REKORDBOX", "REMOVAL_LATER", "TIME_UNKNOWN", "Base", "Call",
-    "Merged", "Side", "Stopped", "appended", "as_held", "distinct", "merge", "moved_among",
-    "order_changed", "out_of_run", "passed_by", "placed"
+    "Merged", "Side", "Stopped", "appended", "as_held", "crossed", "distinct", "merge", "moved_among",
+    "order_changed", "out_of_run", "passed_by", "placed", "standing_as", "stands_as"
 ]
