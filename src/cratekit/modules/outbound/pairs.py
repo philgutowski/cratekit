@@ -158,9 +158,9 @@ class OrderLeft:
     store from before it was kept, when no other kept one.
 
     ``may_stand`` (R-3086) is each other order the account may stand in, where the last write
-    only added to it over a list that may be an old one, and ``added`` the tracks so added: a
-    list holding one is from after that, and in none of those orders ends the doubt. Empty in a
-    store from before it was kept.
+    added to it over a list that may be an old one, moves sent beside the add in it too (R-3123),
+    and ``added`` the tracks so added: a list holding one is from after that, and in none of
+    those orders ends the doubt. Empty in a store from before it was kept.
     """
 
     account: tuple[str, ...]

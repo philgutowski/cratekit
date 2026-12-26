@@ -394,23 +394,51 @@ def _may_stand(
     a list shows them in none of those (:func:`pair_stopped.told_since`).
 
     SAID BEFORE THE ACCOUNT IS ASKED TOO, since the order kept then is that list's, and
-    nothing after it says which was kept before. NOTHING where moves were read back, or two
-    readings agreed on an order a person made since that one.
+    nothing after it says which was kept before. NOTHING where two readings agreed on an
+    order a person made since that one.
+
+    R-3123. NOR DO MOVES SENT BESIDE THE ADD SETTLE IT, planned from that list and read back
+    in one as old: each order in doubt is said as they leave it. NOTHING where moves were
+    sent and no track added, since no list would then end the doubt.
     """
-    if moved or not (one.finishing_order or one.stop_finished and pair_stopped.shows(was, one.account_listed)):
+    if moved and not one.account_adds:
+        return (), ()
+    if not (one.finishing_order or one.stop_finished and pair_stopped.shows(was, one.account_listed)):
         return (), ()
     kept = held.order_left
     told = kept is None or pair_stopped.told_since(kept, (one.account_listed, *held.readings, *held.read_past))
     orders, added = ((), ()) if told else (kept.may_stand, kept.added)
     if asked and one.account_adds:
         there = (*one.account_listed, *one.account_adds)
+        # R-3123. ONE ASKED FOR AGAIN over a list from before its add is there, and stays where it stands.
+        fresh = set(one.account_adds).difference(added)
         orders = tuple(
-            pair_merge.appended(order, one.account_adds, there)
+            pair_merge.appended(order, fresh, there)
             for order in one.stop_ways or (tuple(was), *orders)
         )
         added = pair_merge.distinct((*added, *one.account_adds))
+        if moved:
+            orders = _as_moved(one, now, orders)
     orders = tuple(order for order in dict.fromkeys(orders) if not pair_stopped.shows(now, order))
     return orders, added if orders else ()
+
+
+
+def _as_moved(one: PairPlan, now: Sequence[str], orders: Iterable[Sequence[str]]) -> tuple[tuple[str, ...], ...]:
+    """Each of ``orders`` the account may have stood in as this write's moves leave it, ``now`` read back after them (R-3123).
+
+    Each as holding what the list they were planned from did, one it lacked last.
+    """
+    held = set(now)
+    start = [track for track in pair_merge.appended(one.account_listed, (), one.account_adds) if track in held]
+    return tuple(
+        pair_stopped.carried(
+            start,
+            one.account_order or (),
+            pair_merge.appended([track for track in order if track in held], (), start),
+        )
+        for order in orders
+    )
 
 
 

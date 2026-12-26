@@ -209,6 +209,14 @@ right list. A list that holds the track is from after the add, and in none of th
 ends it. Asked instead whether it shows the order kept, one short of the track that tells two orders
 apart ended it wrongly, and one a person had since put in a third order never did.
 
+Moves sent beside the add do not settle it (R-3123), though read back they seem to: planned from that old
+list, they are read back in one as old. The trap is what they made of the order really there. The adapter
+sends a move by its place in the list it read and names no track, so there it moves whatever stands at that
+place: each order in doubt is taken through the same places (`pair_stopped.carried`), never through the same
+tracks. A later sync over the same old list asks for that track again, which is there already and stays where
+it is, so said as last it is once more an order nobody knows. Moves sent with no track added leave the same
+doubt and are not said, since only a list that holds an added track is known to be from after them.
+
 ## A stop leaves an order as a skipped side does (R-3044, 2026-12-24)
 
 A sync that stops moves no snapshot either, so what it wrote in rekordbox, or found on the account
