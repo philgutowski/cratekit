@@ -354,3 +354,17 @@ Two traps. A plan decides who leads before either gate is answered, so it cannot
 skip a side otherwise. And once a fact is judged against the snapshot, a sync with nothing to write must
 still move the snapshot when that fact changed: `pair_screen._settled` set an unread track's place aside
 since no merge read it, and a move already matched in rekordbox would have read as new at every later sync.
+
+## And one a sync took is not one to keep (R-3108, 2026-12-26)
+
+R-3042 kept a track not read as moved since the sync could not know of the move. Once a sync counts it and
+the account's order leads, that sync does know, and the order it keeps says where the track stands. Kept as
+moved too, the move led again over an order made in rekordbox after it (R-3108), and a later move on the
+account was judged against the place from before it (R-3109). So what a sync keeps of a track it could not
+read depends on what led it, not only on what it could read.
+
+Two traps. Counting is not leading: where rekordbox's order was still owed it leads all the same, no write
+took the move, and it must be kept. And one fact had two readers. The kept move also says a row is owed no
+place in rekordbox, so letting go of it gave a row half of an order nobody made. The two are kept apart
+now, `OrderLeft.unseen` for where a row is placed and `may_lead` for who leads, and only the second lets go.
+It took 680 random histories to show it once: every script of the finding ended right without it.

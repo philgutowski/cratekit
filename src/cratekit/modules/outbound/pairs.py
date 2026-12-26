@@ -134,6 +134,11 @@ class Unseen:
         return {"account": list(self.account), "tracks": list(self.tracks), "moved": list(self.moved)}
 
 
+def _unseen(said: Iterable[Mapping[str, Any]]) -> tuple[Unseen, ...]:
+    """The tracks a kept order could not place, read back from what :meth:`Unseen.to_json` said."""
+    return tuple(Unseen(tuple(one["account"]), tuple(one["tracks"]), tuple(one["moved"])) for one in said)
+
+
 @dataclass(frozen=True, slots=True)
 class OrderLeft:
     """The order each side stood in after the last write that moved no snapshot (R-3038).
@@ -145,6 +150,9 @@ class OrderLeft:
     tracks whose place in ``account`` says nothing of whether a person moved them.
     ``owed`` (R-3053) is the rows whose place in ``rekordbox`` the account is still owed,
     or None where that is not known, as in a record from before it was kept.
+    ``leading`` (R-3108) is what of ``unseen`` may still have the account's order lead once it
+    reads, without the moves a sync has already let lead, or None where that is all of it, as in
+    a store from before it was kept. A row is placed by ``unseen`` all the same.
 
     ``finished`` (R-3041) is whether that write, or one before it, finished that run's order
     and read the account back in it. False in a store from before it was kept.
@@ -168,6 +176,12 @@ class OrderLeft:
     finished: bool = False
     finished_at: str = ""
     stops_alone: bool = False
+    leading: tuple[Unseen, ...] | None = None
+
+    @property
+    def may_lead(self) -> tuple[Unseen, ...]:
+        """The tracks not placed whose move may still lead once they read (R-3108)."""
+        return self.unseen if self.leading is None else self.leading
 
     def to_json(self) -> dict[str, Any]:
         return {
@@ -179,6 +193,7 @@ class OrderLeft:
             **({"finished": True} if self.finished else {}),
             **({"finished_at": self.finished_at} if self.finished_at else {}),
             **({"stops_alone": True} if self.stops_alone else {}),
+            **({"leading": [one.to_json() for one in self.leading]} if self.leading is not None else {}),
         }
 
 
@@ -551,13 +566,14 @@ class PairStore:
             and isinstance(ordered.get("finished_at", ""), str)
             and isinstance(ordered.get("stops_alone", False), bool)
             and isinstance(ordered.get("unseen", []), list)
+            and isinstance(ordered.get("leading", []), list)
             and all(
                 isinstance(one, Mapping)
                 and _ids(one.get("account"))
                 and _ids(one.get("tracks"))
                 and _ids(one.get("moved"))
                 and set(one["moved"]) <= set(one["tracks"]) <= set(one["account"])
-                for one in ordered.get("unseen", [])
+                for one in (*ordered.get("unseen", []), *ordered.get("leading", []))
             )
         ):
             raise refused("says the order a write left as something that is not one")
@@ -595,14 +611,12 @@ class PairStore:
             order_left=None if ordered is None else OrderLeft(
                 tuple(ordered["account"]), tuple(ordered["rekordbox"]), ordered["leader"],
                 ordered["at"], ordered.get("finishing", ""),
-                tuple(
-                    Unseen(tuple(one["account"]), tuple(one["tracks"]), tuple(one["moved"]))
-                    for one in ordered.get("unseen", [])
-                ),
+                _unseen(ordered.get("unseen", [])),
                 tuple(ordered["owed"]) if "owed" in ordered else None,
                 ordered.get("finished", False),
                 ordered.get("finished_at", ""),
                 ordered.get("stops_alone", False),
+                _unseen(ordered["leading"]) if "leading" in ordered else None,
             ),
             order_ways=tuple((tuple(start), tuple(end)) for start, end in ways),
             read_past=tuple(tuple(one) for one in past),

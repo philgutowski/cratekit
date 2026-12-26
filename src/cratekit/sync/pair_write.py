@@ -167,7 +167,13 @@ def _record(
 
 
 def _unseen(
-    one: PairPlan, held: Any, was: Sequence[str], taken: Collection[str], listed: Sequence[str]
+    one: PairPlan,
+    held: Any,
+    was: Sequence[str],
+    taken: Collection[str],
+    listed: Sequence[str],
+    kept: Sequence[Any],
+    lets_go: Callable[[str, Sequence[str], bool], bool] = lambda *_said: False,
 ) -> Any:
     """The ``pairs.Unseen`` of the tracks ``one`` could not read, ``was`` the order last kept for the account (R-3042).
 
@@ -180,6 +186,9 @@ def _unseen(
     NOR IS ONE A STOPPED WRITE'S OWN MOVES CARRIED (R-3060): beside the tracks that read, all
     not read stand where those moves leave them, and where they began it had not been moved.
     With one of either off that way, each is judged as if there were none.
+
+    ``kept`` is what the last such order said of them, and ``lets_go`` whether one is left out
+    (R-3108), asked its last known order and whether it was moved from there.
     """
     from cratekit.modules.outbound import pairs
 
@@ -191,7 +200,6 @@ def _unseen(
     unread = {named.remote_id for named in one.unread if named.key not in read and named.remote_id not in taken}
     readable = [track for track in listed if track not in unread]
     absent = set(was) - set(one.account_listed) if one.withheld else set()
-    kept = held.order_left.unseen if held.order_left is not None else ()
     earlier = {track: unseen for unseen in kept for track in unseen.tracks}
     # A TRACK LAST KNOWN ELSEWHERE THAN IT WAS LEFT stands there for one not read since,
     # so its move past that one is not lost as it reads and that one does not.
@@ -237,6 +245,8 @@ def _unseen(
                 or all(pair_merge.moved_among(then, place, (track,), readable, in_doubt=moved) for then in stood)
                 for place in places
             )
+        if lets_go(track, order, moved):
+            continue
         if moved or track in absent or all(pair_merge.moved_among(order, place, (track,), unread) for place in places):
             known.setdefault(order, {})[track] = moved
     return tuple(
@@ -248,6 +258,40 @@ def _unseen(
         for order, tracks in known.items()
         if tracks
     )
+
+
+
+def _leading(
+    one: PairPlan,
+    held: Any,
+    was: Sequence[str],
+    taken: Collection[str],
+    listed: Sequence[str],
+    finished_as: Sequence[str],
+) -> Any:
+    """What :func:`_unseen` says without the moves already let lead, which lead over no order made since (R-3108).
+
+    WHERE THIS SYNC COUNTED ONE and the account's order led, the order it keeps says where every
+    track with a row stands. Not where rekordbox's led all the same, still owed from the last sync:
+    no write took that move. WHERE THE LAST SYNC'S LED and rekordbox's leads now, that is the
+    later order, so what had been moved by then was. NOR ONE MOVED SINCE A STOP that the write
+    which finished its order took back where that stop found it, ``finished_as`` being the order
+    it left there, else empty.
+    """
+    kept = held.order_left
+    counted = one.unread_reordered and one.merged.leader == pair_merge.ACCOUNT
+    before: set[str] = set()
+    if kept is not None and kept.leader == pair_merge.ACCOUNT and one.merged.leader == pair_merge.REKORDBOX:
+        before = {track for unseen in kept.may_lead for track in unseen.moved}
+
+    def lets_go(track: str, known: Sequence[str], moved: bool) -> bool:
+        if track in held.links and (counted or track in before):
+            return True
+        return moved and track in finished_as and not any(
+            pair_merge.moved_among(known, stood, (track,), one.account_now) for stood in (one.stop_began, finished_as)
+        )
+
+    return _unseen(one, held, was, taken, listed, kept.may_lead if kept is not None else (), lets_go)
 
 
 
@@ -328,6 +372,8 @@ def order_left(
         finished_at = stamp
     elif finished_at and pair_stopped.reordered(was, now):
         finished_at = stamp if one.stop_finished else ""
+    unseen = _unseen(one, held, was, taken, listed, held.order_left.unseen if held.order_left is not None else ())
+    leading = _leading(one, held, was, taken, listed, now if moved and one.over_sent_moves else ())
     return pairs.OrderLeft(
         account=now,
         rekordbox=rekordbox,
@@ -336,9 +382,10 @@ def order_left(
         finishing=one.finishing if one.over_sent_moves else "",
         finished=finished,
         finished_at=finished_at,
-        unseen=_unseen(one, held, was, taken, listed),
+        unseen=unseen,
         owed=_owed(one, held, now, rekordbox),
         stops_alone=not skipped and (held.order_left is None or held.order_left.stops_alone),
+        leading=None if leading == unseen else leading,
     )
 
 

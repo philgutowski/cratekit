@@ -539,12 +539,12 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         }
         listed = tuple(key for key in now if key not in back)
         stood = pair_merge.distinct(key for one in left.account if (key := alias(one)) not in back)
-        unplaced = {alias(one) for unseen in left.unseen for one in unseen.tracks}
+        unplaced = {alias(one) for unseen in left.may_lead for one in unseen.tracks}
         return pair_merge.Stopped(
             account=tuple(key for key in stood if key not in unplaced),
             rekordbox=tuple(as_key(content_id) for content_id in left.rekordbox),
             leader=left.leader,
-            unseen_moved=any(_unseen_moved(one, stood, listed, alias=alias) for one in left.unseen),
+            unseen_moved=any(_unseen_moved(one, stood, listed, alias=alias) for one in left.may_lead),
         )
 
     # U225. The account's order is read as the stopped write's target, each
@@ -1402,7 +1402,7 @@ def _order_stopped(
         leader=last.leader,
         at=last.at.isoformat(),
         # R-3042. NOR DOES THAT STOP KNOW of a move no sync before it could read.
-        unseen=held.order_left.unseen if held.order_left is not None else (),
+        unseen=held.order_left.may_lead if held.order_left is not None else (),
     )
     if last.run_id != write.run_id or (not moved and stands(began)):
         return began
@@ -1462,7 +1462,7 @@ def _unseen_at_stop(
     reads = set(now)
     found = [one for one in began if one in reads]
     as_left = any(not pair_merge.order_changed(now, way) for way in ways)
-    for unseen in left.unseen:
+    for unseen in left.may_lead:
         known = [alias(one) for one in unseen.account]
         moved = {alias(one) for one in unseen.moved}
         for track in {alias(one) for one in unseen.tracks} & set(found):
@@ -1647,7 +1647,7 @@ def _unread_reordered(
     one moved, since only then is where it was left known.
     """
     left = kept.account if kept is not None else [one for one in held.account or () if one not in held.kept_off]
-    unseen = kept.unseen if kept is not None else ()
+    unseen = kept.may_lead if kept is not None else ()
     stood, here = ({alias(one): one for one in reversed(ids)} for ids in (left, listed))
     unplaced = {alias(track) for one in unseen for track in one.tracks}
     unplaced -= {alias(track) for one in unseen for track in one.moved} & set(unread)
