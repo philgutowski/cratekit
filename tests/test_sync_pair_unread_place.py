@@ -2341,3 +2341,41 @@ def test_a_list_served_short_once_it_reads_forgets_no_place(four, tidal, ends, s
     assert "6" in _owed(four)
     _on_tidal(four, tidal)
     _reads_again(four, ends)
+
+
+@pytest.mark.parametrize("absent", ("1", "2", "3", "4"))
+@pytest.mark.parametrize("skips_rekordbox", (False, True))
+def test_a_list_served_short_takes_no_row_out_and_sends_tidal_nothing(four, skips_rekordbox, absent):
+    """Beside a row owed its place, as beside none: only the order rekordbox is given is another."""
+    _added_behind(four)
+    _reads(four)
+    _on_tidal(four, "34216")
+    listed = [one for one in four.provider.members if one != f"t{absent}"]
+    four.provider.members[:] = listed
+    with four.monkeypatch.context() as short:
+        short.setattr(LivePlaylist, "num_tracks", property(lambda one: len(four.provider.members) + 1))
+        _skipping("rekordbox") if skips_rekordbox else exited(sync())
+    assert sorted(four.held) == ["1", "2", "3", "4", "6"]
+    assert four.provider.members == listed
+
+
+@pytest.mark.parametrize("why, held", (("a person's", "43216"), ("moved", "64321"), ("reordered", "63421")))
+def test_a_list_served_short_places_no_other_row(four, why, held):
+    """A row a person added on Tidal, one moved there since and an order made in rekordbox since end as they did."""
+    if why == "a person's":
+        _reads(four, "1")
+        _on_tidal(four, "4321")
+        exited(sync())
+        four.provider.members.append("t6")
+        four.puts("4", "3", "2", "6", "1", add=("6",))
+        _skipping("rekordbox")
+    else:
+        _added_behind(four)
+        if why == "moved":
+            _on_tidal(four, "36421")
+        else:
+            four.puts("6", "3", "4", "2", "1")
+    _reads(four)
+    four.right()
+    _short_of(four, "3", skips_rekordbox=False)
+    assert "".join(four.held) == held
