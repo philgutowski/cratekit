@@ -4212,6 +4212,8 @@ beside it agrees. The sync's own add, off in rekordbox alone since, then comes b
 
 **How often.** Of 999 random histories of up to two skipped syncs, one or two tracks not read and both sides reordered, R-3054 ended 216 better than `main` and 3 worse: two were the second shape, and the third passed through the first.
 
+**At the build of R-3110, #1928:** the second shape with rekordbox as it was, the same on `main`: `("unread 12", "rekordbox 1423", "skips rekordbox", "account 2143", "skips rekordbox", "syncs")` ends 1423, should be 2143. Two of 206 random histories.
+
 **Depends on** R-3108, whose issue comes first: one fix serves both. The whole one of its two tested starts ends all three scripts above right; the narrow one, which ended all 45 of its two skip histories right, ends none of these. `test_a_track_moved_unread_and_put_back_does_not_undo_an_order_made_since` pins the end of the first shape's kin and is one of those that start changes.
 
 **Closes when:** each script above ends as it should through `sync pair`, the tests that pin them changed to say so, and a put back that no sync counted still leads nothing. An issue: the order a person made on Tidal is undone and the pair said synced.
@@ -4227,6 +4229,8 @@ beside it agrees. The sync's own add, off in rekordbox alone since, then comes b
 **Measured cost.** Driven on fakes through `sync pair`, the same on `main`: a pair synced as 1, 2, 3, 4; 1 served with no title, rekordbox put to 2, 3, 4, 1 and rekordbox skipped at its gate; Tidal put to 2, 1, 3, 4. The next sync left rekordbox at 2, 3, 4, 1 and Tidal at 2, 1, 3, 4, and with 1 read again the one after put Tidal to 2, 3, 4, 1. No track is lost.
 
 **Closes when:** a move made on Tidal after the skipped sync leads over the order that sync left owed, driven through `sync pair`, as it does for a track that reads. An issue: an order a person made on Tidal is undone and the pair said synced.
+
+**Closed 2026-12-26, #1928.** Such a move leads over the order the last sync left owed where the list is in no order Tidal is known to have had since the last whole sync (`pair_merge.Side.newer`, `pair_plan._listed_since`), after a stop that sent no move too (`docs/restart/r3110.md`). `tests/test_sync_pair_unread_place.py` drives it. A move to an order Tidal is known to have had, an old list no sync since the last whole one read, and a move beside one of a track that reads, are filed apart.
 
 ---
 

@@ -800,6 +800,15 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     unread_reordered = judging and stopped_write is None and _unread_reordered(
         held, order_left, unread=counting, reads=readable_keys, listed=listed_order, alias=alias
     )
+    # R-3110. OVER AN ORDER STILL OWED IT LEADS only where this list is from after the sync that left it.
+    unread_newer = unread_reordered and order_left is not None and _listed_since(
+        held,
+        order_left,
+        listed_order,
+        moved={one for one in unread if alias(one) in counting},
+        asked=asked_rows,
+        dates=dates,
+    )
     # R-3080. BESIDE A ROW THAT FOLLOWS THE ACCOUNT, one that keeps its place in rekordbox is put
     # where every other track stands on the side of it rekordbox has it on, since the row before
     # it may itself have moved. One with no such place goes behind that row, and is named. Never
@@ -828,6 +837,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             added_at=account_added,
             listed=leading,
             reordered=unread_reordered,
+            newer=unread_newer,
         ),
         pair_merge.Side(
             tuple(rekordbox_keys),
@@ -1688,6 +1698,55 @@ def _unread_reordered(
     counted = {key for key in unread if stood.get(key) == here.get(key)} - unplaced
     now = [key for key in pair_merge.distinct(map(alias, listed)) if key in counted or key in reads and key not in unplaced]
     return bool(counted) and pair_merge.order_changed(now, pair_merge.distinct(map(alias, left)))
+
+
+def _listed_since(
+    held: Any,
+    kept: Any,
+    reading: Sequence[str],
+    *,
+    moved: Collection[str],
+    asked: Iterable[pair_stopped.Asked],
+    dates: Mapping[str, str],
+) -> bool:
+    """Whether ``reading`` is known to show a move made since the sync that left ``kept`` (R-3110).
+
+    NEVER WHERE THE TRACKS THAT DO NOT READ (``moved``) STAND as in an order the account is known
+    to have had since the snapshot, whatever the time: the provider may serve an old list again,
+    and a sync that read one kept it as the order it left, so the one the account stood in all
+    along would read as a move. For :data:`pair_held.LATELY` after that sync the list may also be
+    from before a track it asked for and then stopped, so it must hold each, dated about then, or
+    from before one it took off, or had still to take off when it stopped, so it must hold none. An order
+    no sync since the snapshot read is not known here.
+    """
+    from cratekit.favorites import placeholders
+
+    at = placeholders.parse_hearted(kept.at)
+    snapshot_at = placeholders.parse_hearted(held.synced)
+    if at is None or snapshot_at is None:
+        return False
+    snapshot = tuple(held.account or ())
+    if any(
+        set(moved) <= set(start) and pair_stopped.reached(start, end, reading)
+        for start, end in ((snapshot, snapshot), *held.order_ways)
+    ):
+        return False
+    if not pair_held.lately(at, pair_model._now()):
+        return True
+    for one in asked:
+        if one.at < at:
+            continue
+        added = placeholders.parse_hearted(dates.get(one.track))
+        if one.track not in reading or added is None or not added > max(snapshot_at, one.at - pair_stopped.ADDED_WITHIN):
+            return False
+    # A STOP KEEPS ITS ORDER BEFORE IT ASKS, with what it was to take off still on the account. Only
+    # where no side was skipped since the snapshot is that known to be a stop's.
+    rows = {row.content_id for row in held.rekordbox or ()}.difference(kept.rekordbox)
+    off = {
+        track for track in snapshot
+        if track not in kept.account or kept.stops_alone and held.links.get(track) in rows
+    }
+    return off.isdisjoint(reading)
 
 
 def _returned_unmoved(
