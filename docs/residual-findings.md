@@ -4292,7 +4292,7 @@ R-3070 names the same function and is another fault, a row replaced by one of th
 
 **Closes when:** a row the kept order says is owed is held there too, driven through `sync pair`. An issue: a place a person gave a track is undone and the pair said synced.
 
-**Closed 2026-12-26, #1935.** With rekordbox back in the last whole sync's order, a row the kept order says is owed is held where the sides stood apart on it at that sync that skipped one, unless it was moved on Tidal (`_unread_followed`, `docs/restart/r3115.md`). `tests/test_sync_pair_unread_place.py` drives it. A row the last whole sync did not hold is judged as it was.
+**Closed 2026-12-26, #1935.** With rekordbox back in the last whole sync's order, a row the kept order says is owed is held where the sides stood apart on it at that sync that skipped one, unless it, or such tracks alone, moved on Tidal since (`_unread_followed`, `docs/restart/r3115.md`). `tests/test_sync_pair_unread_place.py` drives it. A row the last whole sync did not hold is judged as it was.
 
 ---
 
