@@ -1820,3 +1820,44 @@ def test_a_store_from_before_where_a_stop_left_tidal_was_kept_is_judged_as_it_wa
     assert _stop_left(four) == []
     _five_lands_over(four, "3214")
     assert _may_stand(four) == []
+
+
+def test_a_stop_that_sent_no_move_says_nothing_of_where_moves_left_tidal(four):
+    """Two stops, each at its add: none of either's moves was sent."""
+    for order, new in (("54321", "5"), ("654321", "6")):
+        four.puts(*order, add=(new,))
+        four.stopped_by(lands=False, add=1)
+    assert _tidal(four) == "1234" and len(_kept_orders()) == 2 and four.provider.moves == []
+    _twice_skipping_tidal(four)
+    assert four.pair().order_left is not None and _stop_left(four) == []
+
+
+@pytest.mark.parametrize("theirs", (False, True))
+def test_where_a_second_stop_can_have_left_tidal_is_over_once_moves_or_a_persons_order_say(four, theirs):
+    """The next sync's own moves were read back, or two readings agreed on an order a person made."""
+    _half_done(four)
+    _keeps_an_old_list(four, "3214", 3)
+    assert _stop_left(four) == ["2134", "4213"]
+    if theirs:
+        _on_tidal(four, "2431")
+    _twice_skipping(four)
+    _skipping("rekordbox")
+    left = four.pair().order_left
+    assert "".join(one[1:] for one in left.account) == _tidal(four) == ("2431" if theirs else "1423")
+    assert _stop_left(four) == []
+
+
+def test_a_track_whose_add_leaves_no_doubt_is_not_said_with_the_next(four):
+    """A list with 5 and not 6 is from before 6 was added, so it must not tell where 6 landed."""
+    _finished(four)
+    _five_lands_over(four, "2134")
+    _on_tidal(four, "35214")
+    _twice_skipping_tidal(four)
+    assert _may_stand(four) == [] and "".join(one[1:] for one in four.pair().order_left.account) == "35214"
+    four.puts(*"213456", add=("6",))
+    _on_tidal(four, "21345")
+    for _ in range(3):
+        if "t6" not in four.provider.members:
+            four.right()
+            _skipping("rekordbox")
+    assert _may_stand(four) == ["352146"] and four.pair().order_left.added == ("t6",)
