@@ -1101,17 +1101,18 @@ def test_a_move_a_sync_took_as_tidals_order_leads_over_none_made_since(four, ste
     _settled_as(four, *last)
 
 
-def test_a_move_kept_by_a_sync_from_before_this_is_let_go_by_the_next_rekordboxs_order_leads(four):
-    """R-3108. Such a sync said nothing of what may lead, so all it kept as moved would."""
-    def said(one, held, was, taken, listed, _sent):
+@pytest.mark.parametrize("synced, last", (((), "2134"), (("skips account",), "3214")), ids=("read-at-once", "synced-first"))
+def test_an_order_kept_by_a_sync_from_before_this_reads_as_it_did(four, synced, last):
+    """R-3108. It says nothing of what may lead, so all it kept as moved does, until a sync since lets go of it."""
+    def said(one, held, was, taken, listed, _now):
         return pair_write._unseen(one, held, was, taken, listed, held.order_left.unseen if held.order_left else ())
 
     with four.monkeypatch.context() as older:
         older.setattr(pair_write, "_leading", said)
         _told(four, "unread 1", "rekordbox 1324", "account 2134", "skips rekordbox")
-    assert four.pair().order_left.leading is None
-    _told(four, "rekordbox 3214", "skips account", "unread", "syncs", "syncs")
-    _settled_as(four, *"3214")
+    assert "leading" not in four.pair().order_left.to_json()
+    _told(four, "rekordbox 3214", *synced, "unread", "syncs", "syncs")
+    _settled_as(four, *last)
 
 
 def test_a_place_guessed_for_a_track_a_sync_did_not_list_is_no_move_of_it(four):
