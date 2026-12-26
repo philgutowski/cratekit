@@ -769,31 +769,27 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         )
     # R-3072. One the service withdrew, back where the record keeps it, has not moved.
     returned: Mapping[str, str] = {}
-    left_there: frozenset[str] = frozenset()
     if order_kept and stopped_write is None and short is None and not first_sync:
         returned = _returned_unmoved(held, order_left, followed, listed=listed_order, alias=alias)
         followed = {key: one for key, one in followed.items() if key not in returned}
-        left_there = frozenset(unread_keys.intersection(rekordbox_keys).difference(followed))
-    # R-3080. BESIDE A ROW THAT FOLLOWS THE ACCOUNT, one that keeps its place in rekordbox is put
-    # where every other track stands on the side of it rekordbox has it on, since the row before
-    # it may itself have moved. One with no such place goes behind that row, and is named. Never
-    # while a stopped order is finished, which places its own.
+    # R-3080, R-3106. ONE THAT KEEPS ITS PLACE in rekordbox, whether or not another follows the
+    # account, is put where every other track stands on the side of it rekordbox has it on, since
+    # the row before it may itself have moved. One with no such place goes behind that row, and is
+    # named. Never while a stopped order is finished, which places its own.
     listed_as = [alias(one) for one in listed_order]
     leading: tuple[str, ...] = ()
     unplaced: frozenset[str] = frozenset()
-    if followed or left_there:
+    keeping = (unread_keys & set(rekordbox_keys)) - followed.keys() if stopped is None else frozenset()
+    # What rekordbox held at the last sync, or at one since that skipped a side. A first sync has none.
+    held_then = frozenset(rekordbox_keys) if first_sync else frozenset(base.rekordbox)
+    if order_left is not None:
+        held_then |= {as_key(content_id) for content_id in order_left.rekordbox}
+    if followed or keeping:
         leading = tuple(key for key in map(alias, places) if key in readable_keys or key in followed)
-        if stopped_write is None and followed.keys() & set(rekordbox_keys):
-            leading, unplaced = pair_merge.standing_as(
-                leading, rekordbox_keys, unread_keys - followed.keys(), listed_as
-            )
-        leading = _with_rows_left(
-            leading,
-            rekordbox_keys,
-            listed_as,
-            left_there.difference(leading),
-            held_then=frozenset() if first_sync else frozenset(base.rekordbox),
+        leading, unplaced = pair_merge.standing_as(
+            leading, rekordbox_keys, keeping, listed_as, set(rekordbox_keys).difference(held_then)
         )
+        leading = _with_rows_left(leading, rekordbox_keys, listed_as, unplaced, held_then=held_then)
     merged = pair_merge.merge(
         base,
         pair_merge.Side(

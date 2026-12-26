@@ -1111,7 +1111,7 @@ def facts(planned: Plan, unsettled: frozenset[str] = frozenset()) -> dict[str, A
                     else ""
                 )
                 + (
-                    # R-3080. Beside those, one whose own place in rekordbox the new order has not.
+                    # R-3080. One that keeps rekordbox's place, which the new order has not.
                     f", and {len(one.unread_unplaced)} of them could not be placed in the account's "
                     f"order where rekordbox has them, so each goes behind the nearest track before "
                     f"it in rekordbox that stays: {_unplaced(one)}"

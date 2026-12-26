@@ -3500,11 +3500,7 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   put there (a track you added beside it is no move), where no past sync linked the row and one
   the last sync held is gone from the rekordbox playlist, or for a pair whose Tidal
   order `sync pair` never writes:
-  there the row stays behind the one before it in rekordbox, or, beside
-  another that follows Tidal, goes where the rule for such a pair below puts it.
-  A track you added on Tidal ahead of it stays ahead of it, unless Tidal served the
-  playlist short, a stopped order is being finished or that Tidal order is never
-  written. Where rekordbox's
+  there the row keeps rekordbox's place, by the rule below. Where rekordbox's
   order leads, rekordbox keeps its own place for it and Tidal takes that once it
   reads, unless a sync before then finds only such tracks moved on Tidal and
   rekordbox as it was: Tidal's order then leads. After a sync that
@@ -3514,14 +3510,16 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   where Tidal's order led it (R-3053). A sync
   by a version before this one, or one made while a stopped sync of the pair is
   not yet passed by a whole one, does not say which led, so there rekordbox's
-  place is kept wherever the two sides differ. Where one such track follows
-  Tidal's order and another keeps rekordbox's place, and no stopped order is being
-  finished, the second goes in Tidal's
-  order where every other track stands on the side of it rekordbox has it on. Where
+  place is kept wherever the two sides differ. Where Tidal's order leads and such a
+  track keeps rekordbox's place, it goes in Tidal's order where every other track
+  stands on the side of it rekordbox has it on, whether or not another such track
+  follows Tidal. A track you added on Tidal ahead of it stays ahead of it, also where
+  you added it in rekordbox behind it since the last sync. Where
   Tidal's order has no such place, two tracks it stood between having changed sides,
   it stays behind the nearest one before it in rekordbox that stays, and unless
   that is where Tidal lists it, the gate and the sync's warning name it, since once
-  it reads Tidal may take that place too (R-3080). Moving one on Tidal while a plan
+  it reads Tidal may take that place too (R-3080, R-3106). While a stopped order is
+  being finished it stays behind that nearest one, and nothing names it. Moving one on Tidal while a plan
   that places it, or leaves it because it was back last, waits at its gate stops the
   write as moved. An order written on
   Tidal keeps it behind the track it follows there, except that a sync finishing a stopped order puts it

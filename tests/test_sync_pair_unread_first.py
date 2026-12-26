@@ -107,7 +107,7 @@ def test_a_first_sync_places_no_row_of_two_with_its_isrc(world, again):
     if again:
         hand.syncs(rekordbox="skip")
     hand.syncs()
-    assert "".join(world.held(hand.rekordbox)) == "2341"
+    assert "".join(world.held(hand.rekordbox)) == "2134"
 
 
 @pytest.mark.parametrize("again", (False, True))

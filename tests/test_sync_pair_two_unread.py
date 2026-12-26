@@ -71,16 +71,21 @@ def test_one_with_no_such_place_stays_behind_the_track_before_it_and_is_named(fo
     _settled_as(four, *"2134")
 
 
-@pytest.mark.parametrize("rekordbox, ends", (("2341", "4123"), ("3124", "3142")))
-def test_two_that_both_keep_their_place_are_placed_as_they_were(four, rekordbox, ends):
-    """The sync that skipped rekordbox kept both as owed, so neither follows Tidal."""
+@pytest.mark.parametrize("rekordbox, ends, named", (("2341", "4231", "3"), ("3124", "3142", "")))
+def test_two_that_both_keep_their_place_go_where_rekordbox_has_them_or_are_named(four, rekordbox, ends, named):
+    """R-3106. The sync that skipped rekordbox kept both as owed, so neither follows Tidal, whose 4 and 2 stand."""
     _reads(four, "1", "3")
     four.puts(*rekordbox)
     _skipping("rekordbox")
     _on_tidal(four, "4123")
-    assert UNPLACED not in _gate(four)
+    gate = _gate(four)
+    assert [one for one in "1234" if UNPLACED in gate and f"Title t{one}" in gate] == list(named)
+    for _ in range(2):
+        exited(sync())
+        _stands(four, ends, "4123")
+    _reads(four)
     exited(sync())
-    _stands(four, ends, "4123")
+    _settled_as(four, *ends)
 
 
 def test_each_is_named_under_its_own_playlist(world):
@@ -124,24 +129,28 @@ def test_none_is_named_where_rekordboxs_order_leads(four):
     assert "".join(four.held) == "2314"
 
 
-def test_one_alone_is_placed_as_it_was_and_not_named(four):
+def test_one_alone_with_no_such_place_is_named_too(four):
+    """R-3106."""
     _reads(four, "3")
     four.puts("1", "3", "2", "4")
     exited(sync())
     _on_tidal(four, "2143")
-    assert UNPLACED not in _gate(four)
-    exited(sync())
+    gate = _gate(four)
+    assert UNPLACED in gate and "Title t3" in gate
+    said = _said(exited(sync()))
+    assert UNPLACED in said and "Title t3" in said
     _stands(four, "2134", "2143")
+    assert UNPLACED not in _said(exited(sync()))
 
 
-def test_one_beside_another_no_longer_in_the_rekordbox_playlist_is_one_alone(four):
+def test_one_beside_another_no_longer_in_the_rekordbox_playlist_is_placed_so_too(four):
     _reads(four, "1", "3")
     four.puts("1", "2", "4", "3")
     exited(sync())
     four.takes_off("rekordbox", "1")
     _on_tidal(four, "4123")
     exited(sync())
-    assert four.held == ["4", "3", "2"]
+    assert four.held == ["4", "2", "3"]
 
 
 @pytest.mark.parametrize("tidal, ends", (("41253", "41253"), ("41235", "41235"), ("54123", "54123")))
@@ -184,21 +193,29 @@ def test_the_order_a_stopped_sync_owes_tidal_places_it_so_too(four):
 
 
 @pytest.mark.parametrize(
-    "leading, other, tracks, listed, order, homeless",
+    "leading, other, tracks, listed, late, order, homeless",
     (
-        ("412", "1243", "3", "4123", "4123", ""),
-        ("214", "1324", "3", "2143", "214", "3"),
-        ("4", "4321", "321", "1234", "4321", ""),
-        ("214", "13524", "35", "21435", "214", "35"),
-        ("12", "123", "3", "3124", "123", ""),
-        ("1245", "123", "3", "12435", "12435", ""),
-        ("1245", "312", "3", "41235", "31245", ""),
-        ("", "3", "3", "3", "3", ""),
+        ("412", "1243", "3", "4123", "", "4123", ""),
+        ("214", "1324", "3", "2143", "", "214", "3"),
+        ("4", "4321", "321", "1234", "", "4321", ""),
+        ("214", "13524", "35", "21435", "", "214", "35"),
+        ("12", "123", "3", "3124", "", "123", ""),
+        ("1245", "123", "3", "12435", "", "12435", ""),
+        ("1245", "312", "3", "41235", "", "31245", ""),
+        ("", "3", "3", "3", "", "3", ""),
         # Two kept behind an added one, the second listed before it, keep the order rekordbox has them in.
-        ("125", "1234", "34", "12453", "12534", ""),
+        ("125", "1234", "34", "12453", "", "12534", ""),
         # One of two releases stands where the first is listed, as each key of the account does.
-        ("15", "13", "3", "1353", "135", ""),
+        ("15", "13", "3", "1353", "", "135", ""),
+        # R-3106. One rekordbox gained since the last sync, which it has behind and Tidal ahead.
+        ("5412", "12435", "3", "54123", "5", "54123", ""),
+        ("5412", "12435", "3", "54123", "", "5412", "3"),
+        ("1254", "13245", "3", "12534", "5", "13254", ""),
+        # It keeps rekordbox's side where Tidal has it behind, and where rekordbox has it ahead.
+        ("1245", "12435", "3", "12435", "5", "12435", ""),
+        ("1245", "12453", "3", "12435", "5", "12453", ""),
+        ("1254", "15324", "3", "12534", "5", "1254", "3"),
     ),
 )
-def test_where_each_key_kept_stands(leading, other, tracks, listed, order, homeless):
-    assert pair_merge.standing_as(leading, other, tracks, listed) == (tuple(order), frozenset(homeless))
+def test_where_each_key_kept_stands(leading, other, tracks, listed, late, order, homeless):
+    assert pair_merge.standing_as(leading, other, tracks, listed, late) == (tuple(order), frozenset(homeless))
