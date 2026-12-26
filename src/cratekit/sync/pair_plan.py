@@ -1658,10 +1658,7 @@ def _unread_followed(
         if owed & settled:
             owed = still
     else:
-        owed = keys if pair_merge.order_changed(rekordbox, account) else frozenset()
-    # R-3120. One moved on the account since the last sync, by the word of one that skipped a side,
-    # stands there by the later move, whichever others moved after it. PUT BACK, it is owed again.
-    owed -= moved
+        owed = (keys if pair_merge.order_changed(rekordbox, account) else frozenset()) - moved
     replaced = keys.difference(rekordbox) & {alias(one) for one in held.owed}
     replaced &= {alias(one) for one in certain([here[key] for key in replaced])}
     left = tuple(map(alias, kept.account)) if kept is not None else account

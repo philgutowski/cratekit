@@ -4360,7 +4360,7 @@ R-3118 names the same function and is another loss, after a stop that rekordbox'
 
 **Closes when:** a sync that skips a side says a row is owed rekordbox's place only where the stop before it did not follow Tidal for it, driven through `sync pair`. An issue: an order a person made on Tidal is undone and the pair said synced.
 
-**Closed 2026-12-26, #1941.** A row the order the stop owed rekordbox holds is no longer said to be owed rekordbox's place, if the release that placed it is still its first on Tidal; one that order leaves out is owed still (`pair_plan._says_owed`). Two skipped syncs and no stop are mended by a clause beside it: a track the order kept since says was moved on Tidal is owed no place until it is put back (`pair_plan._unread_followed`, `docs/restart/r3120.md`).
+**Closed 2026-12-26, #1941.** A row the order the stop owed rekordbox holds is no longer said to be owed rekordbox's place, if the release that placed it is still its first on Tidal; one that order leaves out is owed still (`pair_plan._says_owed`). Two skipped syncs and no stop, which lose it the same way, are a residual of their own (`docs/restart/r3120.md`).
 
 ---
 
