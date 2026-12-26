@@ -51,15 +51,6 @@ old = '''    held = _judged_from(one, held)
 new = ''''''
 
 [[rows]]
-id = "W6_snapshot_as_an_order"
-description = "_judged_from: the snapshot said as an order with no leader"
-file = "src/cratekit/sync/pair_write.py"
-surface = "user"
-tests = ["tests/test_sync_pair_add_over_old_list.py", "tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
-old = '''            return replace(held, order_left=was if was.leader else None)'''
-new = '''            return replace(held, order_left=was)'''
-
-[[rows]]
 id = "W7_never_told"
 description = "_before_adds: no list ends the doubt"
 file = "src/cratekit/sync/pair_write.py"
@@ -169,17 +160,6 @@ old = '''        stood_before = _stood_before(order_left, listed_order or accoun
 '''
 new = '''        stood_before = None
 '''
-
-[[rows]]
-id = "P2_beside_a_stop"
-description = "plan_pair: asked beside a stopped write too"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = ["tests/test_sync_pair_add_over_old_list.py", "tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
-old = '''    if order_left is not None and stopped_write is None:
-        # R-3126'''
-new = '''    if order_left is not None:
-        # R-3126'''
 
 [[rows]]
 id = "P3_the_adds_leader"

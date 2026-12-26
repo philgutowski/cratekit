@@ -147,6 +147,15 @@ def test_past_six_hours_after_the_add_the_order_before_is_a_persons(four):
     _settled_as(four, *"43215")
 
 
+def test_the_six_hours_are_counted_from_the_add(four):
+    """Two hours after it, and seven after Tidal was last put in order."""
+    _sent(four)
+    _hours_on(four, 5)
+    _five_lands_over(four, "2134")
+    _hours_on(four, 7)
+    _stays(four, "21345")
+
+
 @pytest.mark.parametrize("whole", (False, True))
 def test_a_list_served_six_hours_after_the_order_was_kept_is_no_old_one(four, whole):
     """So the add over it leaves nothing in doubt, and that order put back at once is a person's."""
@@ -173,6 +182,48 @@ def test_a_list_short_of_the_track_that_tells_the_two_orders_apart_does_not_tell
         assert "".join(four.held) == "32145" and _before(four) == ["43215"]
     _served_whole(four, "43215")
     _stays(four, "32145")
+
+
+@pytest.mark.parametrize("skipped", ("rekordbox", "account"))
+@pytest.mark.parametrize("whole", (False, True))
+def test_a_track_not_listed_where_tidal_reads_in_its_own_order_is_kept_where_it_stood_there(four, whole, skipped):
+    """3 put where the add's own record has it would make Tidal's order one more nobody knows."""
+    _sent(four, whole=whole)
+    _five_lands_over(four, "2134")
+    _served_short(four, "withheld", "3")
+    four.right()
+    _skipping(skipped)
+    assert "".join(track[1:] for track in four.pair().order_left.account) == "43215" and _before(four) == []
+    _served_whole(four, "43215")
+    _stays(four, "21345")
+
+
+@pytest.mark.parametrize("skipped", ("account", None))
+def test_once_a_sync_gave_rekordbox_the_old_lists_order_tidals_own_leads_as_it_did(four, skipped):
+    """Over a list short of 4, which tells nothing. Rekordbox then holds no order a person made."""
+    _sent(four)
+    four.puts(*"23145", add=("5",))
+    four.provider.members[:] = ["t3", "t2", "t1", "t4"]
+    _skipping("rekordbox")
+    assert _tidal(four) == "32145" and _before(four) == ["43215"]
+    _served_short(four, "withheld", "4")
+    four.right()
+    exited(sync()) if skipped is None else _skipping(skipped)
+    assert "".join(four.held) == "32145" and _before(four) == []
+    _served_whole(four, "43215")
+    exited(sync())
+    _settled_as(four, *"43215")
+
+
+def test_a_second_track_added_once_a_list_shows_tidals_own_order_leaves_nothing_in_doubt(four):
+    """With that order still owed to rekordbox, no move is sent beside the add."""
+    _on_tidal(four, "4321")
+    _skipping("rekordbox")
+    _five_lands_over(four, "1234")
+    _adds(four, "6", "123456")
+    assert _tidal(four) == "432156" and _before(four) == []
+    exited(sync())
+    _settled_as(four, *"432156")
 
 
 @pytest.mark.parametrize("served", ("2134", "43215"))
