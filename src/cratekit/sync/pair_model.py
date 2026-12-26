@@ -661,6 +661,8 @@ class PairPlan:
     #: R-3053. The rows no track that reads names whose place in rekordbox the account was owed
     #: when this was planned, which a write that skips a side says again; None where not known.
     rekordbox_owed: tuple[str, ...] | None = None
+    #: R-3054. Whether a person moved one with a row here on the account since it was last left in order.
+    unread_reordered: bool = False
     #: U1112. Rows kept for a release the service swapped in for the one held.
     relinked: tuple[Relinked, ...] = ()
     #: U1112. Rows kept for an account track gone from the playlist that the
