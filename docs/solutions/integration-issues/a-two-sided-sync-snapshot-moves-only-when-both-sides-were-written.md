@@ -197,6 +197,18 @@ never left would read as a person's. No list proves its own age. An add does not
 whatever list was read, nor does an order never known before, since a snapshot lets go of every order
 from before it: each was built, and the review drove a half done order into rekordbox through it.
 
+Such an add hides the true order too (R-3086). It lands last on the order the account really holds, and
+the write keeps the list it was answered with, so that order with the track in it was one never known,
+and two readings made it a person's. Which of the two the account stands in the write cannot tell, so it
+keeps the list's order as the one left and says the other beside it, with its own additions last
+(`OrderLeft.may_stand`). Only the order last kept is said so, or those a stop's moves can have left:
+every other order known is from before the add, and a list with the track in one of those is a person's.
+The trap is keeping that doubt once it is over. Said first among the orders the account is known to have
+stood in, it stood until a whole sync, and undid a person who put that order back after an add over a
+right list. A list that holds the track is from after the add, and in none of the orders in doubt it
+ends it. Asked instead whether it shows the order kept, one short of the track that tells two orders
+apart ended it wrongly, and one a person had since put in a third order never did.
+
 ## A stop leaves an order as a skipped side does (R-3044, 2026-12-24)
 
 A sync that stops moves no snapshot either, so what it wrote in rekordbox, or found on the account
