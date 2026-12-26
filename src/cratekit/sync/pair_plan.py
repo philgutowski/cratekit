@@ -762,10 +762,11 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         judges_unread = says_owed is not None
     places_unread = judges_unread and (stopped_write is None or order_left is not None)
     returned: Mapping[str, str] = {}
-    # R-3099. And one whose row a sync that skipped a side left so stays there once it reads.
+    # R-3099. And one whose row a sync that skipped a side left so stays there once it reads. NEVER
+    # WHILE A STOP IS ON RECORD: the sync that passes it does not say who moved the track since.
     since = (
         _held_since(order_left, listed=listed_order, alias=alias)
-        if judging and places_unread
+        if judging and stopped_write is None
         else frozenset()
     )
     if judges_unread:
@@ -1096,7 +1097,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                 content_of=content_of,
                 known={member.content_id for member in held.rekordbox or ()} if held is not None else (),
             )
-            if merged.leader == pair_merge.ACCOUNT
+            if merged.leader == pair_merge.ACCOUNT and stopped_write is None
             else ()
         ),
         returned=(

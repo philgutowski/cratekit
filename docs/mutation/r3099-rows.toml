@@ -91,11 +91,11 @@ surface = "user"
 tests = ["tests/test_sync_pair_unread_returned.py"]
 old = '''if held is not None else (),
             )
-            if merged.leader == pair_merge.ACCOUNT
+            if merged.leader == pair_merge.ACCOUNT and stopped_write is None
 '''
 new = '''if held is not None else (),
             )
-            if True
+            if stopped_write is None
 '''
 
 [[rows]]
@@ -235,23 +235,12 @@ old = '''    if any(content_of.get(key) not in known for key in held):
 new = ''
 
 [[rows]]
-id = "R24_not_past_a_passed_stop"
-description = "a row a skipped sync named is not kept while a passed stop is on record"
+id = "R24_named_beside_a_stop"
+description = "a skipped sync names a row while a stop is on record"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_returned.py"]
-old = """        if judging and places_unread
-        else frozenset()"""
-new = """        if judging and stopped_write is None
-        else frozenset()"""
-
-[[rows]]
-id = "R25_named_as_the_stop_is_passed"
-description = "the sync that passes a stop names a row it does not place"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = ["tests/test_sync_pair_unread_returned.py"]
-old = """            if places_unread:
+old = """            if merged.leader == pair_merge.ACCOUNT and stopped_write is None
 """
-new = """            if True:
+new = """            if merged.leader == pair_merge.ACCOUNT
 """

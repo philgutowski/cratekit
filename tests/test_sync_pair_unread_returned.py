@@ -839,9 +839,8 @@ def test_a_kept_order_from_before_it_said_so_learns_it_at_the_next_sync_and_read
 
 
 @pytest.mark.parametrize("skipped", ("rekordbox", "account"))
-@pytest.mark.parametrize("again", (0, 1))
-def test_a_passed_stop_still_on_record_changes_nothing_once_a_sync_since_named_the_row(four, skipped, again):
-    """R-3079: with nothing of the stop left to finish, the row is judged as it is with no stop."""
+def test_a_stop_still_on_record_names_no_row_so_it_reads_where_tidal_lists_it(four, skipped):
+    """As it was: which track a person moved between the stop and the sync that passed it is not known."""
     _withdrawn(four, "2")
     _back(four, "1342", "2")
     four.puts("4", "2", "3", "1")
@@ -849,9 +848,22 @@ def test_a_passed_stop_still_on_record_changes_nothing_once_a_sync_since_named_t
     four.puts("1", "2", "3", "4")
     _stops_before_a_move(four)
     _on_tidal(four, "1342")
+    for side in ("rekordbox", skipped, skipped):
+        _skipping(side)
+        assert four.pair().order_left.returned == ()
+    _reads_and_settles(four, "1342")
+
+
+def test_an_order_made_on_tidal_after_a_stop_leads_though_it_is_the_one_the_track_came_back_in(four):
+    """A sync had put it elsewhere on Tidal, so a person put it last, and the service did not."""
+    _withdrawn(four, "3")
+    _back(four, "1243", "3")
+    four.puts("4", "3", "2", "1")
     _skipping("rekordbox")
-    assert four.pair().order_left.returned == ()
-    for _ in range(1 + again):
-        _skipping(skipped)
-        assert four.pair().order_left.returned == ("t2",)
-    _reads_and_settles(four, "1234")
+    assert four.provider.members == ["t4", "t3", "t2", "t1"]
+    four.puts("1", "2", "3", "4")
+    _stops_before_a_move(four, rekordbox="apply")
+    _on_tidal(four, "1243")
+    _skipping("account")
+    _skipping("rekordbox")
+    _reads_and_settles(four, "1243")
