@@ -946,18 +946,20 @@ def may_have_placed(
     now: Sequence[str],
     tracks: Iterable[str],
     *,
+    whole: bool,
     alias: Callable[[str], str],
 ) -> bool:
     """Whether the moves of ``stops`` may be why one of ``tracks``, by key, stands where ``now`` lists it (R-3116).
 
     HALF DONE MOVES CARRY A TRACK PAST OTHERS where nobody chose, so one still on that side of
     any they took it past, in some order they went through, may stand where they left it. Not
-    where the track itself was moved since, however the two orders are read
-    (``pair_merge.surely_moved``): that place is a person's. Nor where it is back on the side
-    it was on before them.
+    where every reading of the fewest moves since has the track itself moved
+    (``pair_merge.surely_moved``): that place is read as a person's. Nor where it is back on the
+    side it was on before them.
 
     EVERY MOVE THAT MAY HAVE BEEN SENT COUNTS, landed or not. One of ``tracks`` those moves
-    knew and ``now`` does not list may stand anywhere, and a stop that does not say whether it
+    knew and ``now`` does not list may stand anywhere, and so may any where the list is not
+    ``whole``, a row or none. A stop that does not say whether it
     sent a move may have sent any.
     """
     asked = tuple(tracks)
@@ -971,6 +973,8 @@ def may_have_placed(
             pair_merge.distinct(map(alias, way))
             for way in passed(stop.start, stop.target)[: stop.sent + 1]
         ]
+        if not whole and not set(began) <= set(listed):
+            return True
         for one in set(asked).intersection(began):
             if one not in listed:
                 return True

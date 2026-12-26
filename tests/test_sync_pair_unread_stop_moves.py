@@ -15,12 +15,13 @@ from tests.test_rebuild import gates_pass as gates_pass  # noqa: PLC0414
 from tests.test_rebuild import library as library  # noqa: PLC0414
 from tests.test_sync_pair import sync as gated
 from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
-from tests.test_sync_pair_discover import sync
+from tests.test_sync_pair_discover import isrc, sync
 from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
 from tests.test_sync_pair_failed_add_request import _settled_as
 from tests.test_sync_pair_order_since import _on_tidal, _skipping, _stops_before_a_move
 from tests.test_sync_pair_order_since import four as four  # noqa: PLC0414
 from tests.test_sync_pair_two_stops import pair as pair  # noqa: PLC0414
+from tests.test_sync_pair_unread_first import _same_isrc
 from tests.test_sync_pair_unread_place import _owed, _reads, _short_of, _stands
 
 
@@ -153,6 +154,54 @@ def test_a_track_the_moves_knew_and_tidal_does_not_list_leaves_it_as_it_was(four
     assert kept.account == ("t1", "t4", "t3", "t2") and kept.owed is None
 
 
+def _only_another_moved(pair, *, rekordbox: str) -> None:
+    """The move put 4 before 1, and a person has moved 3 alone on Tidal since, to stand after 1."""
+    _stops_among(pair, "1243", rekordbox=rekordbox)
+    _reordered_since(pair, "3412", "4132")
+
+
+@WROTE
+@pytest.mark.parametrize("skipped", ("rekordbox", "account"))
+@pytest.mark.parametrize("order, ends", (("9234", "9432"), ("2934", "4329")))
+def test_a_row_put_in_for_its_own_takes_no_place_the_moves_gave_it(four, rekordbox, skipped, order, ends):
+    """The old row stays in the collection, so Tidal's track is still known by it, and it is on no playlist."""
+    _only_another_moved(four, rekordbox=rekordbox)
+    _same_isrc(four.world, isrc("1"), "9")
+    four.world.account.catalog["9"] = "t1"
+    four.takes_off("rekordbox", "1")
+    four.puts(*order, add=("9",))
+    _skipping(skipped)
+    assert four.pair().order_left.owed is None
+    exited(sync())
+    _reads(four)
+    exited(sync())
+    exited(sync())
+    assert "".join(four.held) == ends and _tidal(four) == ends.replace("9", "1")
+
+
+@WROTE
+def test_a_row_off_the_playlist_as_the_stop_is_passed_takes_no_place_the_moves_gave_it(four, rekordbox):
+    _only_another_moved(four, rekordbox=rekordbox)
+    four.takes_off("rekordbox", "1")
+    _skipping("account")
+    assert four.pair().order_left.owed is None
+    four.puts("1", *four.held, add=("1",))
+    exited(sync())
+    _reads(four)
+    exited(sync())
+    _settled_as(four, *"1432")
+
+
+def test_a_list_served_short_of_a_track_with_no_row_says_nothing(four):
+    """Neither side shows it then, and both may again."""
+    _only_another_moved(four, rekordbox="skip")
+    four.takes_off("rekordbox", "1")
+    for _ in range(2):
+        _short_of(four, "1", skips_rekordbox=True)
+    kept = four.pair().order_left
+    assert not kept.finishing and kept.owed is None
+
+
 def test_a_row_never_on_tidal_is_no_reason_to_say_nothing(four):
     """No move carried it, so what is known of the others is said."""
     _stops_among(four, "1243")
@@ -232,11 +281,18 @@ def _stop(start: str, target: str, sent: int, **said) -> pair_stopped.StoppedWri
     ),
 )
 def test_whether_a_stops_moves_may_have_placed_a_track(stops, now, tracks, may):
-    assert pair_stopped.may_have_placed(stops, tuple(now), tuple(tracks), alias=str) is may
+    assert pair_stopped.may_have_placed(stops, tuple(now), tuple(tracks), whole=True, alias=str) is may
+
+
+def test_a_list_not_whole_may_hide_any_track_the_moves_knew():
+    stops = (_stop("1234", "1243", 1),)
+    assert pair_stopped.may_have_placed(stops, tuple("432"), (), whole=False, alias=str)
+    assert not pair_stopped.may_have_placed(stops, tuple("432"), (), whole=True, alias=str)
+    assert not pair_stopped.may_have_placed(stops, tuple("1432"), ("1",), whole=False, alias=str)
 
 
 def test_a_release_tidal_swapped_since_is_the_track_the_moves_carried():
     stops = (_stop("1234", "1243", 1),)
     alias = {"9": "1"}
-    assert pair_stopped.may_have_placed(stops, tuple("4932"), ("1",), alias=lambda one: alias.get(one, one))
-    assert not pair_stopped.may_have_placed(stops, tuple("9432"), ("1",), alias=lambda one: alias.get(one, one))
+    assert pair_stopped.may_have_placed(stops, tuple("4932"), ("1",), whole=True, alias=lambda one: alias.get(one, one))
+    assert not pair_stopped.may_have_placed(stops, tuple("9432"), ("1",), whole=True, alias=lambda one: alias.get(one, one))

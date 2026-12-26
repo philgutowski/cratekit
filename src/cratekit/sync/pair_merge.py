@@ -340,10 +340,10 @@ def stands_as(track: str, now: Sequence[str], was: Sequence[str]) -> bool:
 
 
 def surely_moved(track: str, was: Sequence[str], now: Sequence[str]) -> bool:
-    """Whether ``track``, which both orders hold, was itself moved between them however that is read (R-3116).
+    """Whether ``track``, which both orders hold, is itself moved in every reading of the fewest moves between them (R-3116).
 
     No longest run that kept its order holds it. One that may as well have stood while others
-    were moved past it is not.
+    were moved past it is not. More moves than the fewest may have been made, which no order says.
     """
     then = {key: index for index, key in enumerate(distinct(was))}
     shown = [key for key in distinct(now) if key in then]

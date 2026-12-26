@@ -3527,7 +3527,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   than the stopped one, counts the same, where the stop came before its first
   move on Tidal (R-3079), or where none of the moves it had sent can be why such
   a track stands where Tidal lists it: each track they took it past is back on
-  its old side of it, or it was plainly moved itself since (R-3116). A sync by a
+  its old side of it, or the fewest moves that explain the order since have it moved
+  itself (R-3116). A sync by a
   version before these, one that finishes a
   stopped order, or stops while finishing one, and any after it until a whole
   sync, one after a stop whose moves may have put any such track where it stands

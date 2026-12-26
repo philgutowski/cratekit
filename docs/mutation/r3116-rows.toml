@@ -7,7 +7,9 @@ description = "_says_owed: what the stop kept is read whatever its moves may hav
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_stop_moves.py", "tests/test_sync_pair_unread_passed_stop.py"]
-old = '''    if kept is None and not pair_stopped.may_have_placed(write.stops, listed, unread, alias=alias):'''
+old = '''    if kept is None and not pair_stopped.may_have_placed(
+        write.stops, listed, unread, whole=whole, alias=alias
+    ):'''
 new = '''    if kept is None:'''
 
 [[rows]]
@@ -16,7 +18,9 @@ description = "_says_owed: what the stop kept is never read"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_stop_moves.py", "tests/test_sync_pair_unread_passed_stop.py"]
-old = '''    if kept is None and not pair_stopped.may_have_placed(write.stops, listed, unread, alias=alias):'''
+old = '''    if kept is None and not pair_stopped.may_have_placed(
+        write.stops, listed, unread, whole=whole, alias=alias
+    ):'''
 new = '''    if False:'''
 
 [[rows]]
@@ -25,8 +29,8 @@ description = "_says_owed: only the stop still read is asked of, not every one o
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_stop_moves.py", "tests/test_sync_pair_unread_passed_stop.py"]
-old = '''may_have_placed(write.stops, listed,'''
-new = '''may_have_placed((write,), listed,'''
+old = '''        write.stops, listed, unread, whole=whole'''
+new = '''        (write,), listed, unread, whole=whole'''
 
 [[rows]]
 id = "R4_a_later_sync_gives_way"
@@ -52,8 +56,8 @@ description = "plan_pair: rows that read are asked of too"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_stop_moves.py", "tests/test_sync_pair_unread_passed_stop.py"]
-old = '''unread=[key for row in rows if (key := as_key(row)) not in readable_keys],'''
-new = '''unread=[as_key(row) for row in rows],'''
+old = '''unread=unread_keys.union(key for row in rows if (key := as_key(row)) not in readable_keys),'''
+new = '''unread=unread_keys.union(as_key(row) for row in rows),'''
 
 [[rows]]
 id = "R7_a_finish_says_it"
@@ -172,3 +176,41 @@ surface = "user"
 tests = ["tests/test_sync_pair_unread_stop_moves.py", "tests/test_sync_pair_unread_passed_stop.py"]
 old = '''    beside = [key for index, key in enumerate(shown) if (index < at) == (then[key] < then[track])]'''
 new = '''    beside = shown[: at + 1]'''
+
+[[rows]]
+id = "R19_only_rows_asked"
+description = "plan_pair: a track Tidal lists whose own row is off the playlist is not asked about"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_stop_moves.py", "tests/test_sync_pair_unread_passed_stop.py"]
+old = '''unread=unread_keys.union(key for row in rows if (key := as_key(row)) not in readable_keys),'''
+new = '''unread=[key for row in rows if (key := as_key(row)) not in readable_keys],'''
+
+[[rows]]
+id = "R20_only_listed_asked"
+description = "plan_pair: a row whose track Tidal does not list is not asked about"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_stop_moves.py", "tests/test_sync_pair_unread_passed_stop.py"]
+old = '''unread=unread_keys.union(key for row in rows if (key := as_key(row)) not in readable_keys),'''
+new = '''unread=unread_keys,'''
+
+[[rows]]
+id = "R21_short_read_as_whole"
+description = "plan_pair: a list served short is asked of as a whole one"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_stop_moves.py", "tests/test_sync_pair_unread_passed_stop.py"]
+old = '''                whole=short is None,
+                alias=alias,'''
+new = '''                whole=True,
+                alias=alias,'''
+
+[[rows]]
+id = "R22_short_list_passed_over"
+description = "may_have_placed: a list not whole hides nothing"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_stop_moves.py", "tests/test_sync_pair_unread_passed_stop.py"]
+old = '''        if not whole and not set(began) <= set(listed):'''
+new = '''        if False:'''

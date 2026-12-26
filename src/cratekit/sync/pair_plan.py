@@ -765,7 +765,9 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                 stopped_write,
                 order_left,
                 listed=listed_order,
-                unread=[key for row in rows if (key := as_key(row)) not in readable_keys],
+                # With no row, or another in for it, a track Tidal lists stands where it does all the same.
+                unread=unread_keys.union(key for row in rows if (key := as_key(row)) not in readable_keys),
+                whole=short is None,
                 alias=alias,
             )
         judges_unread = says_owed is not None
@@ -1686,18 +1688,22 @@ def _says_owed(
     *,
     listed: Sequence[str],
     unread: Collection[str],
+    whole: bool,
     alias: Callable[[str], str],
 ) -> Any:
     """The ``pairs.OrderLeft`` that says whose place each row stands in beside ``write``, nothing of it left to finish (R-3079).
 
     The one a sync since the last stop ``kept``, or else the one that stop did as it began.
-    THAT ONE ONLY WHERE NO STOP'S OWN MOVES may be why one of ``unread``, the keys of the rows
-    that do not read, stands where the account has it ``listed`` (R-3116): moves half done
-    carry a track where nobody chose. Asked of them all together, since what is kept is known
-    of every row or of none. None where it does not say, as in a record from before R-3053 or
+    THAT ONE ONLY WHERE NO STOP'S OWN MOVES may be why one of ``unread``, the keys that do
+    not read of the rows and of what the account has ``listed``, stands where it does (R-3116):
+    moves half done carry a track where nobody chose, and its row may be off the playlist now
+    and put back after, or another be in for it. Asked of them all together, since what is kept
+    is known of every row or of none. None where it does not say, as in a record from before R-3053 or
     one kept while a stopped order was being finished.
     """
-    if kept is None and not pair_stopped.may_have_placed(write.stops, listed, unread, alias=alias):
+    if kept is None and not pair_stopped.may_have_placed(
+        write.stops, listed, unread, whole=whole, alias=alias
+    ):
         kept = held.order_left
     return kept if kept is not None and kept.owed is not None else None
 
