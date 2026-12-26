@@ -4518,7 +4518,7 @@ Neither R-3070, a row replaced, nor R-3082, a stop on record.
 
 ---
 
-## R-3132. Where a sync that skipped rekordbox added a row last on Tidal and the next one, adding a second row beside it, stops before its first move, both rows a person put in rekordbox just before a track Tidal lists with no title or artist go behind it on both sides
+## R-3132. Where a sync that skipped rekordbox added a row last on Tidal and the next, adding a second beside it, stops before its first move, both rows a person put in rekordbox just before a track Tidal lists with no title or artist go behind it
 
 **Found:** at the mutation table of R-3081, #1900, 2026-12-25.
 
@@ -4532,7 +4532,7 @@ Not `r3081-an-unread-track-that-reads-again-before-the-whole-sync`, where the wo
 
 ---
 
-## R-3133. Where Tidal's order leads and a sync that skipped rekordbox added a row last on Tidal behind a track it listed with no title or artist, and that track reads again by the next sync, the row a person put in rekordbox just before it goes behind it on both sides
+## R-3133. Where Tidal's order leads and a sync that skipped rekordbox added a row last on Tidal behind a track listed with no title or artist, which reads again by the next sync, the row a person put in rekordbox just before it goes behind it
 
 **Found:** at the build of R-3081, #1900, 2026-12-25.
 
