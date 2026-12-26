@@ -24,6 +24,7 @@ from tests.test_sync_pair_order_since import (
 from tests.test_sync_pair_order_since import four as four  # noqa: PLC0414
 from tests.test_sync_pair_two_stops import Twice
 from tests.test_sync_pair_two_stops import pair as pair  # noqa: PLC0414
+from tests.test_sync_pair_unread_first import Hand
 from tests.test_sync_pair_unread_place import _ends, _gate, _reads, _said, _stands
 
 
@@ -145,7 +146,7 @@ def test_a_pair_whose_tidal_order_is_never_written_is_added_last_as_it_was(world
     assert world.account.playlists[account_id] == ["t1", "t2", "t3", "t4"]
 
 
-ADDS = "the account's order puts a row this sync adds there before the one it stands just before in rekordbox"
+ADDS = "the account's order puts a row a sync adds there before the one it stands just before in rekordbox"
 
 
 def test_the_gate_says_so(four):
@@ -207,3 +208,13 @@ def test_a_stop_among_its_moves_is_finished(four, rows, move, way):
     four.right()
     four.again(way, run_id)
     _ends(four, rows, rows, rows)
+
+
+def test_a_first_sync_puts_it_there_too(world):
+    hand = Hand(world, "43261", "4321")
+    hand.unread("1")
+    hand.syncs()
+    hand.stands("43261", "43261")
+    hand.lists("64321")
+    hand.syncs()
+    hand.stands("64321", "64321")

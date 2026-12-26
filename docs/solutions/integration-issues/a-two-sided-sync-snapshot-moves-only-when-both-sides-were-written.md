@@ -393,6 +393,11 @@ moved, and takes it along at the row's next move, so the order is written on the
 write moves no track that reads, so finished as a stopped order it sends nothing and leaves the sides
 apart after all: stopped before its first move it is planned again from the kept order.
 
+Nor does it take a skipped side (R-3131): any sync that adds such a row last records the sides apart
+the same way, so it sends that order with the add, whichever side leads. One that skips rekordbox does
+not, since the place it keeps as owed is what the next one reads. The kept order of a stop says nothing
+of a row that stop was adding itself, so there its place is read from the stopped write's own order.
+
 ## And a move of it is a change of the account's order (R-3054, 2026-12-24)
 
 Who changed the order was told from the tracks that read, so a move of one that does not, alone, was no

@@ -2017,10 +2017,10 @@ def _added_unsent(
     *,
     alias: Callable[[str], str],
 ) -> frozenset[str]:
-    """The keys the stops of ``write``, none of which sent a move, were to put before an unread track, last there still (R-3131).
+    """The keys an order of ``write`` or a stop beside it puts before an unread track, last on the account still (R-3131).
 
-    Each added its row last, and its own order alone says where that row goes. One a person
-    moved since keeps where it was moved, as :func:`_last_still` has it.
+    The sync that stopped added each last, and its own order alone says where that row goes.
+    One moved since, by a person or by the moves that write sent, is left where it stands.
     """
     stood = {alias(one) for one in held.account or ()}
     asked, started = set(), ()
@@ -2077,7 +2077,8 @@ def _put_before_unsent(write: pair_stopped.StoppedWrite, held: Any, unread: Coll
 
     Its order moves no track that reads, so finished as a stopped one it would send nothing, and
     the sides be recorded apart there. NEVER ONE THAT SENT A MOVE, nor where the order kept since
-    does not say what is owed.
+    does not say what is owed. Where no sync before it skipped a side the row is one it was adding
+    itself (R-3131), whichever side led, and one not known to have landed is last in its order.
     """
     kept = held.order_left
     if kept is None or kept.owed is None:
@@ -2086,7 +2087,6 @@ def _put_before_unsent(write: pair_stopped.StoppedWrite, held: Any, unread: Coll
     def alone(one: pair_stopped.StoppedWrite) -> bool:
         start, target = ([track for track in ids if track not in unread] for ids in (one.start, one.target))
         if kept.stops_alone:
-            # R-3131. Whichever side led, and an add not known to have landed is last there.
             return one.sent_nothing and start == target[: len(start)]
         return one.sent_nothing and one.leader == pair_merge.ACCOUNT and start == target
 
