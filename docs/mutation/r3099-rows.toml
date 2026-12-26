@@ -47,14 +47,12 @@ new = '''    stay = frozenset()
 
 [[rows]]
 id = "R5_placed_by_tidal_too"
-description = "plan_pair: a row left is still placed where Tidal lists it"
+description = "plan_pair: a row that reads and stays is still placed where Tidal lists it"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_returned.py"]
-old = '''    placed = [key for key in pair_merge.distinct(leading) if key not in left]
-'''
-new = '''    placed = list(pair_merge.distinct(leading))
-'''
+old = '''if key not in stay and (key in readable_keys or key in followed)'''
+new = '''if key in readable_keys or key in followed'''
 
 [[rows]]
 id = "R6_unread_by_the_snapshot"

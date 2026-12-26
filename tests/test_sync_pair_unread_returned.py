@@ -673,7 +673,7 @@ def test_a_row_put_in_for_one_left_in_place_is_named_by_no_sync_that_skips_a_sid
     ids=("where Tidal lists it is not read", "the rows behind it count too", "behind the row before it where as good"),
 )
 def test_where_a_row_that_reads_is_left_among_the_others(tidal, rows, ends):
-    placed = pair_plan._with_rows_left(tidal, rows, tidal, {"x"}, reads={"x"}, held_then=set(rows))
+    placed = pair_plan._with_rows_left(tidal.replace("x", ""), rows, tidal, {"x"}, reads={"x"}, held_then=set(rows))
     assert "".join(placed) == ends
 
 
@@ -777,14 +777,18 @@ def test_one_swapped_for_a_new_release_since_the_skipped_sync_keeps_its_place(fo
     assert four.held == ["1", "2", "3", "4"] and four.provider.members == ["t1", "t2", "t3r", "t4"]
 
 
-def test_the_gate_says_the_row_stays_and_tidals_order_changes_for_it(four):
+@pytest.mark.parametrize("says", (True, False))
+def test_the_gate_says_the_row_stays_and_tidals_order_changes_for_it(four, says):
+    """And not where rekordbox's order leads, which every row there keeps its place by."""
     _back_over_a_skip(four, "3", "1243", "rekordbox")
     said = "keeps its place in rekordbox and the account's order is written to match"
     assert said not in _gate(four)
     _reads(four)
+    if not says:
+        four.puts("2", "1", "3", "4")
     _code, asked = drive(["sync", "pair"])
     (fact,) = [str(one) for key, one in asked["cause"]["detail"]["shown"].items() if key.startswith("pair ")]
-    assert said in fact and "withdrew 1 track(s)" in fact
+    assert (said in fact, "withdrew 1 track(s)" in fact) == (says, says)
 
 
 @pytest.mark.parametrize("skipped", ("rekordbox", "account"))
