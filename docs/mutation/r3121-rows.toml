@@ -7,8 +7,8 @@ description = "plan_pair: a finish of a stop that wrote rekordbox follows none"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py"]
-old = '''        if ordered.written and not (finishing_still and stopped.leader == pair_merge.REKORDBOX):'''
-new = '''        if False and not (finishing_still and stopped.leader == pair_merge.REKORDBOX):'''
+old = '''if ordered.written and not (finishing_still and stopped.leader == pair_merge.REKORDBOX):'''
+new = '''if False and not (finishing_still and stopped.leader == pair_merge.REKORDBOX):'''
 
 [[rows]]
 id = "R2_after_a_later_sync"
@@ -16,8 +16,8 @@ description = "plan_pair: asked after a sync that finished the stop by rekordbox
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py"]
-old = '''        if ordered.written and not (finishing_still and stopped.leader == pair_merge.REKORDBOX):'''
-new = '''        if ordered.written:'''
+old = '''if ordered.written and not (finishing_still and stopped.leader == pair_merge.REKORDBOX):'''
+new = '''if ordered.written:'''
 
 [[rows]]
 id = "R3_since_the_start"
@@ -40,7 +40,16 @@ new = '''            if False:
 '''
 
 [[rows]]
-id = "R5_leader"
+id = "R5_since_the_skip"
+description = "plan_pair: one put back since a sync that skipped a side is not followed"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py"]
+old = '''since_left = judge([order_left.account]) if finishing_still else {}'''
+new = '''since_left = {}'''
+
+[[rows]]
+id = "R6_leader"
 description = "plan_pair: rekordbox's order leads still where it led that stop"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
@@ -49,25 +58,36 @@ old = '''judged = stopped = replace(stopped, leader=pair_merge.ACCOUNT)'''
 new = '''judged = stopped'''
 
 [[rows]]
-id = "R6_by_the_stops_add"
+id = "R7_by_the_stops_add"
 description = "plan_pair: the moved track is placed by the track the stop added too"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py"]
-old = '''[one for one in listed_order if one in since[0]],'''
-new = '''listed_order,'''
+old = '''held_then = [one for one in listed_order if one in since[0]]'''
+new = '''held_then = list(listed_order)'''
 
 [[rows]]
-id = "R7_tidal_place"
+id = "R8_moved_past"
+description = "plan_pair: one with no such place is not placed by the tracks it was moved past"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py"]
+old = '''(held_then, [x for x in held_then if x in past])'''
+new = '''(held_then,)'''
+
+[[rows]]
+id = "R9_tidal_place"
 description = "plan_pair: Tidal's order keeps the moved track behind its neighbour, whatever rekordbox does"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py"]
-old = '''places = taking = _placed_beside('''
-new = '''places = _placed_beside('''
+old = '''                taking = places
+'''
+new = '''                pass
+'''
 
 [[rows]]
-id = "R8_carried_off"
+id = "R10_carried_off"
 description = "plan_pair: a row that did not move is placed by the row before it, one moved among them"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
@@ -76,7 +96,7 @@ old = '''reads, staying, set(staying).difference(reads), placed_as'''
 new = '''reads, staying, (), placed_as'''
 
 [[rows]]
-id = "R9_not_lifted"
+id = "R11_not_lifted"
 description = "plan_pair: the moved are not lifted out of rekordbox's order first"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
@@ -85,7 +105,16 @@ old = '''staying = [key for key in rekordbox_keys if key not in followed]'''
 new = '''staying = list(rekordbox_keys)'''
 
 [[rows]]
-id = "R10_not_surely"
+id = "R12_owed_by_the_next_stop"
+description = "plan_pair: a stop that skips rekordbox says it owes a row followed for a move"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py"]
+old = '''or key in followed and key not in moved_since'''
+new = '''or key in followed'''
+
+[[rows]]
+id = "R13_not_surely"
 description = "_finish_moved: one another's move explains as well is followed"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
@@ -94,22 +123,16 @@ old = '''now, surely, reads, surely=True)'''
 new = '''now, surely, reads, in_doubt=True)'''
 
 [[rows]]
-id = "R11_beside_unread"
+id = "R14_beside_unread"
 description = "_finish_moved: judged by tracks that do not read too"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py"]
-old = '''reads={alias(one) for one in finished},
-                alias=alias,
-            )
-            if'''
-new = '''reads={alias(one) for one in listed_order},
-                alias=alias,
-            )
-            if'''
+old = '''reads={alias(one) for one in finished},'''
+new = '''reads={alias(one) for one in listed_order},'''
 
 [[rows]]
-id = "R12_first_release"
+id = "R15_first_release"
 description = "_finish_moved: placed by another release than the first then"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
@@ -119,19 +142,19 @@ old = '''        surely = {key for key in surely if then[key] == here[key]}
 new = ''''''
 
 [[rows]]
-id = "R13_no_such_place"
-description = "_placed_beside: one with no such place is left out"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py"]
-old = '''[one for one in other if one in placed or one in homeless])'''
-new = '''[one for one in other if one in placed])'''
-
-[[rows]]
-id = "R14_written_unsaid"
+id = "R16_written_unsaid"
 description = "_with_owed: the second stop does not say it wrote rekordbox"
 file = "src/cratekit/sync/pair_stopped.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py"]
 old = '''last.row_order, last.written)'''
 new = '''last.row_order)'''
+
+[[rows]]
+id = "R17_gate_leader"
+description = "facts: the gate says the finish is of Tidal's order"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py"]
+old = '''lead = "the account's" if (one.finish_led or one.merged.leader)'''
+new = '''lead = "the account's" if (one.merged.leader)'''
