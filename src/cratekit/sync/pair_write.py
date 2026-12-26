@@ -427,16 +427,13 @@ def _may_stand(
 def _as_moved(one: PairPlan, now: Sequence[str], orders: Iterable[Sequence[str]]) -> tuple[tuple[str, ...], ...]:
     """Each of ``orders`` the account may have stood in as this write's moves leave it, ``now`` read back after them (R-3123).
 
-    Each as holding what the list they were planned from did, one it lacked last.
+    Each holds every track the moves were planned over, and one no longer there is left out,
+    since a move is sent by its place.
     """
     held = set(now)
     start = [track for track in pair_merge.appended(one.account_listed, (), one.account_adds) if track in held]
     return tuple(
-        pair_stopped.carried(
-            start,
-            one.account_order or (),
-            pair_merge.appended([track for track in order if track in held], (), start),
-        )
+        pair_stopped.carried(start, one.account_order or (), [track for track in order if track in held])
         for order in orders
     )
 

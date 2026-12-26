@@ -4400,6 +4400,8 @@ R-3107 names the same function and is another fault, of two such tracks at the f
 
 **Closes when:** an order such moves can have made of the one last kept for Tidal is not read as a person's; driven through `sync pair`. An issue: an order nobody made goes into rekordbox and the pair is said synced.
 
+**Closed 2026-12-26, #1948.** A sync that finishes a stopped order and moves tracks on Tidal beside one it adds says each order Tidal may stand in as those moves leave it, and none of them is read as a person's until a list holding that track shows none of them (`pair_write._as_moved`, `pair_stopped.carried`, `docs/restart/r3123.md`). THE MECHANISM ABOVE IS NOT QUITE WHAT HAPPENS: a move is sent by its place in the list read, so over an old one it moves whatever Tidal has there, not always the track it was meant for. A sync that moves tracks and adds none is filed apart.
+
 ---
 
 ## R-3124. After a sync pair stopped among its moves a second time, two syncs that skip Tidal over an old list, or an add that failed there, before a track is added still let the half done order into rekordbox
@@ -4423,6 +4425,8 @@ R-3107 names the same function and is another fault, of two such tracks at the f
 **Measured cost.** Driven on fakes through `sync pair`. Finished as 4, 3, 2, 1; Tidal and rekordbox both put to 2, 1, 3, 4 with 5 new in rekordbox; a sync that skipped rekordbox added 5; Tidal then put to 4, 3, 2, 1, 5 with no sync between: the next sync leaves both sides 2, 1, 3, 4, 5, where before R-3086 the order on Tidal led. With a plain sync between that read Tidal, or one that skipped rekordbox alone, it leads. A sync with both sides skipped keeps nothing of a list in the order the stopped moves ended in, so after one it can still be undone: stopped on the way to 4, 3, 2, 1, finished as 1, 3, 4, 2, both sides put back to 4, 3, 2, 1 with 5 added, both sides skipped once, then Tidal put to 1, 3, 4, 2, 5 ends 4, 3, 2, 1, 5. An order Tidal had not stood in just before the add leads as it did.
 
 **Closes when:** the write reads Tidal back once after such an add, one more request than it makes today, which the card declined. Ledger only: it takes an order made on both sides and then put back on one, between two syncs.
+
+**Wider since 2026-12-26, #1948.** Where that sync moved tracks too, the order undone is the one before as those moves would have left it: both sides put to 2, 1, 3, 4 with 5 put first, Tidal then put to 5, 4, 3, 2, 1 ahead of the next sync is undone, however long after, where before R-3123 it led.
 
 ---
 

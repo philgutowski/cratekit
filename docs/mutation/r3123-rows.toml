@@ -1,0 +1,297 @@
+name = "r3123"
+pass_kind = "full"
+
+[[rows]]
+id = "N1_not_after_moves"
+description = "_may_stand: nothing in doubt once moves were read back, as before R-3123"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+    if moved and not one.account_adds:
+'''
+new = '''
+    if moved:
+'''
+
+[[rows]]
+id = "N2_moves_forgotten"
+description = "_may_stand: an order in doubt is said as before the moves"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+        if moved:
+            orders = _as_moved(one, now, orders)
+'''
+new = '''
+'''
+
+[[rows]]
+id = "N3_moves_with_no_add"
+description = "_may_stand: carried on where moves were sent and no track added"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+    if moved and not one.account_adds:
+        return (), ()
+'''
+new = '''
+'''
+
+[[rows]]
+id = "N4_asked_again_is_last"
+description = "_may_stand: a track asked for again is said to stand last"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+        fresh = set(one.account_adds).difference(added)
+'''
+new = '''
+        fresh = set(one.account_adds)
+'''
+
+[[rows]]
+id = "N5_none_goes_last"
+description = "_may_stand: a track asked for stays where the order kept has it, whoever put it there"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+        fresh = set(one.account_adds).difference(added)
+'''
+new = '''
+        fresh = set()
+'''
+
+[[rows]]
+id = "N6_gone_track_counts_in_the_start"
+description = "_as_moved: the places are read off a list still holding what this write took off"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+(one.account_listed, (), one.account_adds) if track in held]'''
+new = '''
+(one.account_listed, (), one.account_adds)]'''
+
+[[rows]]
+id = "N7_gone_track_counts_in_the_doubt"
+description = "_as_moved: an order in doubt keeps what this write took off, which shifts its places"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+[track for track in order if track in held])
+'''
+new = '''
+list(order))
+'''
+
+[[rows]]
+id = "N8_adds_not_in_the_start"
+description = "_as_moved: the moves are planned from the list without the additions"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+pair_merge.appended(one.account_listed, (), one.account_adds) if'''
+new = '''
+one.account_listed if'''
+
+[[rows]]
+id = "C1_by_the_track"
+description = "carried: each move takes the track it names, wherever that stands"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+        result.insert(0, result.pop(at))
+'''
+new = '''
+        result.insert(0, result.pop(result.index(one)))
+'''
+
+[[rows]]
+id = "C2_places_of_the_first_list"
+description = "carried: each place is read off the list before any move"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+        now.insert(0, now.pop(at))
+        result'''
+new = '''
+        result'''
+
+[[rows]]
+id = "C3_first_move_alone"
+description = "carried: only the first move is followed"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+    for one in front_moves(now, order):
+        at = now.index(one)
+        now.insert(0, now.pop(at))
+        result'''
+new = '''
+    for one in front_moves(now, order)[:1]:
+        at = now.index(one)
+        now.insert(0, now.pop(at))
+        result'''
+
+[[rows]]
+id = "P1_the_hours_end_it"
+description = "_since_finished: an order in doubt is a person's past the six hours"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+        # however long since: it is where the account stands, not a list served late.
+        return False
+'''
+new = '''
+        # however long since: it is where the account stands, not a list served late.
+        return _old_until(kept) is not None and pair_model._now() >= _old_until(kept)
+'''
+
+[[rows]]
+id = "P2_doubt_ignored"
+description = "_since_finished: an order the account may stand in is a person's"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+    if any(pair_stopped.shows(order, reading) for order in kept.may_stand) and not'''
+new = '''
+    if False and not'''
+
+[[rows]]
+id = "P3_told_ignored"
+description = "_since_finished: an order in doubt stays so though a kept reading tells"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+for order in kept.may_stand) and not pair_stopped.told_since(
+        kept, (*held.readings, *held.read_past)
+    ):'''
+new = '''
+for order in kept.may_stand):'''
+
+[[rows]]
+id = "P4_past_readings_ignored"
+description = "_since_finished: only the readings held now tell, none before them"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+        kept, (*held.readings, *held.read_past)
+    ):'''
+new = '''
+        kept, held.readings
+    ):'''
+
+[[rows]]
+id = "W1_stop_ways_ignored"
+description = "sample, _may_stand: after a stop, only the order last kept is said"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+            for order in one.stop_ways or (tuple(was), *orders)
+'''
+new = '''
+            for order in (tuple(was), *orders)
+'''
+
+[[rows]]
+id = "W2_first_add_forgotten"
+description = "sample, _may_stand: a second add forgets the orders the first left in doubt"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+            for order in one.stop_ways or (tuple(was), *orders)
+'''
+new = '''
+            for order in one.stop_ways or (tuple(was),)
+'''
+
+[[rows]]
+id = "W3_its_own_order_too"
+description = "sample, _may_stand: the order left is said among the others"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+    orders = tuple(order for order in dict.fromkeys(orders) if not pair_stopped.shows(now, order))
+'''
+new = '''
+    orders = tuple(dict.fromkeys(orders))
+'''
+
+[[rows]]
+id = "W4_not_before_asking"
+description = "sample, apply_pair: not said before the account is asked"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+            _keep_order(cfg, one, rekordbox_after=rekordbox_after, keep=keeping, asking=True)
+'''
+new = '''
+            _keep_order(cfg, one, rekordbox_after=rekordbox_after, keep=keeping)
+'''
+
+[[rows]]
+id = "W5_while_a_persons"
+description = "sample, _may_stand: said where two readings agreed on a person's order"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+one.stop_finished and pair_stopped.shows(was, one.account_listed)):'''
+new = '''
+one.stop_finished):'''
+
+[[rows]]
+id = "S1_any_list_tells"
+description = "sample, told_since: a list without the additions tells too"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+        not added.isdisjoint(reading) and not any(shows(order, reading) for order in kept.may_stand)
+'''
+new = '''
+        not any(shows(order, reading) for order in kept.may_stand)
+'''
+
+[[rows]]
+id = "S2_any_order_tells"
+description = "sample, told_since: any list with an addition tells, whatever its order"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+        not added.isdisjoint(reading) and not any(shows(order, reading) for order in kept.may_stand)
+'''
+new = '''
+        not added.isdisjoint(reading)
+'''
+
+[[rows]]
+id = "M1_not_kept"
+description = "sample, OrderLeft: the orders are not written to the store"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+            **({"may_stand": [list(one) for one in self.may_stand]} if self.may_stand else {}),
+'''
+new = '''
+'''

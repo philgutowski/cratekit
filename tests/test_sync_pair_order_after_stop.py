@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections import Counter
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -1634,8 +1635,8 @@ def test_an_order_tidal_may_stand_in_that_is_no_list_of_tracks_is_refused(four):
             store.get("pl-1")
 
 
-@pytest.mark.parametrize("read", ("4321", "2134"))
-def test_adding_over_an_old_list_asks_tidal_for_what_adding_over_a_right_one_does(four, monkeypatch, read):
+def _counted(monkeypatch) -> list[str]:
+    """Each request made of Tidal from now on, by name."""
     asked: list[str] = []
 
     def counted(cls, name: str) -> None:
@@ -1650,12 +1651,31 @@ def test_adding_over_an_old_list_asks_tidal_for_what_adding_over_a_right_one_doe
     counted(MovingClient, "playlist")
     for name in ("tracks", "add", "move_by_indices", "remove_by_indices"):
         counted(MovingPlaylist, name)
+    return asked
+
+
+@pytest.mark.parametrize("read", ("4321", "2134"))
+def test_adding_over_an_old_list_asks_tidal_for_what_adding_over_a_right_one_does(four, monkeypatch, read):
+    asked = _counted(monkeypatch)
     _finished(four)
     four.puts(*read, "5", add=("5",))
     _on_tidal(four, read)
     asked.clear()
     _skipping("rekordbox")
     assert "t5" in four.provider.members and sorted(asked) == ["add", "playlist", "playlist", "tracks"]
+
+
+@pytest.mark.parametrize("read", ("4321", "2134"))
+def test_so_does_adding_and_moving_there(four, monkeypatch, read):
+    asked = _counted(monkeypatch)
+    _finished(four)
+    four.puts("5", *read, add=("5",))
+    _on_tidal(four, read)
+    asked.clear()
+    _skipping("rekordbox")
+    assert four.provider.members[0] == "t5"
+    # As many as before R-3123.
+    assert Counter(asked) == {"add": 1, "move_by_indices": 1, "playlist": 4, "tracks": 5}
 
 
 # ── a track added over an old list and moved there (R-3123) ─────────────────
