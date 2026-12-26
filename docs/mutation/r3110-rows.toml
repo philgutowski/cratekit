@@ -1,0 +1,192 @@
+name = "r3110"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_owed_order_leads_as_before"
+description = "merge: a move known newer leads nothing over the order still owed"
+file = "src/cratekit/sync/pair_merge.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''        elif not rekordbox_moved and not account_moved and stopped.leader == REKORDBOX and not account.newer:
+'''
+new = '''        elif not rekordbox_moved and not account_moved and stopped.leader == REKORDBOX:
+'''
+
+[[rows]]
+id = "M2_any_counted_move_ends_it"
+description = "merge: any counted move ends the order still owed, known newer or not"
+file = "src/cratekit/sync/pair_merge.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''        elif not rekordbox_moved and not account_moved and stopped.leader == REKORDBOX and not account.newer:
+'''
+new = '''        elif not rekordbox_moved and not account_moved and stopped.leader == REKORDBOX and not account.reordered:
+'''
+
+[[rows]]
+id = "M3_rekordbox_since_leads"
+description = "merge: rekordbox reordered since leads over a counted move"
+file = "src/cratekit/sync/pair_merge.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''        if rekordbox_moved and not account_moved and not account.reordered:
+'''
+new = '''        if rekordbox_moved and not account_moved:
+'''
+
+[[rows]]
+id = "M4_newer_asked_since_too"
+description = "merge: a move leads over an order made in rekordbox since only where known newer"
+file = "src/cratekit/sync/pair_merge.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''        if rekordbox_moved and not account_moved and not account.reordered:
+'''
+new = '''        if rekordbox_moved and not account_moved and not account.newer:
+'''
+
+[[rows]]
+id = "M5_base_owed_ended"
+description = "merge: a newer move ends an order the base alone owes (R-1404)"
+file = "src/cratekit/sync/pair_merge.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''        elif order_changed(placed_by.rekordbox, placed_by.account):
+            leader = REKORDBOX
+'''
+new = '''        elif order_changed(placed_by.rekordbox, placed_by.account):
+            leader = ACCOUNT if account.newer else REKORDBOX
+'''
+
+[[rows]]
+id = "M6_place_still_owed"
+description = "_unread_followed: with such tracks alone moved on Tidal, rekordbox's place is still owed"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''        owed = frozenset()
+    followed = keys - owed
+'''
+new = '''        pass
+    followed = keys - owed
+'''
+
+[[rows]]
+id = "M7_counted_beside_a_stop"
+description = "plan_pair: a move is counted while a stopped write waits"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''    unread_reordered = judging and stopped_write is None and _unread_reordered(
+'''
+new = '''    unread_reordered = judging and _unread_reordered(
+'''
+
+[[rows]]
+id = "M9_hours_never_pass"
+description = "_listed_since: an add that never landed is asked after for good"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''    if not pair_held.lately(at, pair_model._now()):
+        return True
+'''
+new = '''    if False:
+        return True
+'''
+
+[[rows]]
+id = "M10_no_old_order_doubted"
+description = "_listed_since: an order Tidal is known to have had reads as a move"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''        set(moved) <= set(start) and pair_stopped.reached(start, end, reading)
+'''
+new = '''        False and pair_stopped.reached(start, end, reading)
+'''
+
+[[rows]]
+id = "M11_snapshot_forgotten"
+description = "_listed_since: the snapshot's own order is not among those known"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''        for start, end in ((snapshot, snapshot), *held.order_ways)
+    ):
+        return False
+    if not pair_held'''
+new = '''        for start, end in held.order_ways
+    ):
+        return False
+    if not pair_held'''
+
+[[rows]]
+id = "M12_ways_forgotten"
+description = "_listed_since: the orders since the snapshot are not among those known"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''        for start, end in ((snapshot, snapshot), *held.order_ways)
+    ):
+        return False
+    if not pair_held'''
+new = '''        for start, end in ((snapshot, snapshot),)
+    ):
+        return False
+    if not pair_held'''
+
+[[rows]]
+id = "M13_add_not_asked_after"
+description = "_listed_since: a list is not asked whether it holds the stopped sync's add"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''        if one.at < at:
+            continue
+'''
+new = '''        if one.at < at or True:
+            continue
+'''
+
+[[rows]]
+id = "M14_adds_date_ignored"
+description = "_listed_since: an add listed with a date from before the last sync shows the list is new"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''added is None or not added > max(snapshot_at, one.at - pair_stopped.ADDED_WITHIN)'''
+new = '''added is None'''
+
+[[rows]]
+id = "M15_adds_before_asked"
+description = "_listed_since: an add from before the sync that kept the order is asked after too"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''        if one.at < at:
+'''
+new = '''        if one.at is None:
+'''
+
+[[rows]]
+id = "M17_start_without_the_track"
+description = "_listed_since: an order that never held the moved track doubts it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''        set(moved) <= set(start) and pair_stopped.reached'''
+new = '''        pair_stopped.reached'''
+
+[[rows]]
+id = "M18_known_order_leads_after_six_hours"
+description = "_listed_since: six hours on, an order Tidal is known to have had reads as a move"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''    snapshot = tuple(held.account or ())
+    if any(
+        set(moved)'''
+new = '''    snapshot = tuple(held.account or ())
+    if pair_held.lately(at, pair_model._now()) and any(
+        set(moved)'''

@@ -946,6 +946,52 @@ def test_an_order_tidal_stood_in_before_a_skipped_sync_served_again_is_no_move_s
     _settled_as(four, *"4321")
 
 
+def test_an_order_between_a_skipped_syncs_own_moves_served_again_is_no_move_since(four):
+    """R-3110. It put 4 second on Tidal by way of the head, past 1, which nobody moved."""
+    _reads(four, "1")
+    four.puts("1", "4", "2", "3")
+    _skipping("rekordbox")
+    assert four.provider.members == ["t1", "t4", "t2", "t3"]
+    four.right()
+    with _serving_untitled(four, "4123", {}):
+        exited(sync())
+    assert four.held == ["1", "4", "2", "3"]
+    four.right()
+    exited(sync())
+    _reads(four)
+    exited(sync())
+    _settled_as(four, *"1423")
+
+
+def test_a_track_a_skipped_sync_brought_to_tidal_leads_once_moved_there(four):
+    """R-3110. The last whole sync's order never held 5, so it says nothing of where 5 stood."""
+    four.puts("1", "2", "3", "4", "5", add=("5",))
+    _skipping("rekordbox")
+    _reads(four, "5")
+    four.puts("4", "3", "2", "1", "5")
+    _skipping("account")
+    _on_tidal(four, "12534")
+    exited(sync())
+    _stands(four, "12534", "12534")
+    _reads(four)
+    exited(sync())
+    _settled_as(four, *"12534")
+
+
+def test_an_add_from_before_the_skipped_sync_is_not_asked_after(four):
+    """R-3110. 5 was asked for by the stop before it, and is off both sides since."""
+    _reads(four, "1")
+    four.puts("2", "3", "4", "1", "5", add=("5",))
+    four.stopped_by(lands=True, add=1)
+    four.right()
+    _skipping("rekordbox")
+    four.takes_off("account", "5")
+    four.takes_off("rekordbox", "5")
+    _on_tidal(four, "2134")
+    exited(sync())
+    _stands(four, "2134", "2134")
+
+
 @pytest.mark.parametrize("old", ("21354", "2134"), ids=("held-it-before", "from-before-it"))
 def test_a_list_from_before_a_stops_add_served_again_is_no_move_since(four, old):
     """R-3110, in R-3101's shape: a whole sync passed that list, so its order is not known, and only 5 tells."""
@@ -981,22 +1027,70 @@ def test_a_list_from_before_a_stops_add_served_again_is_no_move_since(four, old)
     _settled_as(four, *"23415")
 
 
-@pytest.mark.parametrize("later, ends", ((timedelta(0), "4321"), (pair_held.LATELY, "1234")))
-def test_one_put_back_where_tidal_is_known_to_have_had_it_leads_once_no_old_list_can_say_so(four, later, ends):
-    """R-3110. Until then it cannot be told from that order served again, and the order owed leads as it did."""
+@contextmanager
+def _later(pair: Twice, hours: timedelta):
+    """The clock ``hours`` on."""
+    with pair.monkeypatch.context() as clock:
+        now = pair_model._now
+        clock.setattr(pair_model, "_now", lambda: now() + hours)
+        yield
+
+
+@pytest.mark.parametrize("later", (timedelta(0), pair_held.LATELY))
+def test_one_put_back_where_tidal_is_known_to_have_had_it_leads_over_no_order_still_owed(four, later):
+    """R-3110. It cannot be told from that order served again, or kept by a sync that read it, so it is as it was."""
     _reads(four, "1")
     _on_tidal(four, "2134")
     _skipping("account")
     four.puts("4", "3", "2", "1")
     _skipping("account")
     _on_tidal(four, "1234")
-    with four.monkeypatch.context() as clock:
-        now = pair_model._now
-        clock.setattr(pair_model, "_now", lambda: now() + later)
+    with _later(four, later):
         exited(sync())
-    assert "".join(four.held) == ends
+    assert "".join(four.held) == "4321"
     _reads(four)
     exited(sync())
+    _settled_as(four, *"4321")
+
+
+@pytest.mark.parametrize("later", (timedelta(0), pair_held.LATELY, 4 * pair_held.LATELY))
+@pytest.mark.parametrize("skipped", ("account", "rekordbox"))
+@pytest.mark.parametrize("unread, tidal, rekordbox", (("1", "2134", "2341"), ("4", "1243", "4123")))
+def test_the_true_list_after_a_skipped_sync_that_read_an_old_one_is_no_move(
+    four, unread, tidal, rekordbox, skipped, later
+):
+    """R-3110. That sync kept the old order as the one it left, and nobody touched Tidal since."""
+    _reads(four, unread)
+    _on_tidal(four, tidal)
+    _skipping("account")
+    four.puts(*rekordbox)
+    _skipping("rekordbox")
+    four.right()
+    with _serving_untitled(four, "1234", {}):
+        gated(**{skipped: "skip"})
+    four.right()
+    with _later(four, later):
+        exited(sync())
+        assert "".join(four.held) == rekordbox
+        _reads(four)
+        exited(sync())
+    _settled_as(four, *rekordbox)
+
+
+@pytest.mark.parametrize("later, ends", ((timedelta(0), "23415"), (pair_held.LATELY, "21534")))
+def test_an_add_that_never_landed_is_asked_after_only_while_tidal_may_serve_an_old_list(four, later, ends):
+    """R-3110. No list is then from before the stop that asked for it. 5 then goes behind 1, as with every track read."""
+    _reads(four, "1")
+    four.puts("2", "3", "4", "1", "5", add=("5",))
+    four.stopped_by(lands=False, add=1)
+    _dates(four, *"234", then="")
+    _on_tidal(four, "2134")
+    four.right()
+    with _later(four, later):
+        exited(sync())
+        exited(sync())
+        _reads(four)
+        exited(sync())
     _settled_as(four, *ends)
 
 

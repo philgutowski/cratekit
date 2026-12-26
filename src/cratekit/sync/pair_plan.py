@@ -1675,34 +1675,36 @@ def _listed_since(
     asked: Iterable[pair_stopped.Asked],
     dates: Mapping[str, str],
 ) -> bool:
-    """Whether ``reading`` is known to be from after the sync that left ``kept`` (R-3110).
+    """Whether ``reading`` is known to show a move made since the sync that left ``kept`` (R-3110).
 
-    The provider may serve an old list again for :data:`pair_held.LATELY`, and a track it cannot
-    read carries no date, so within those hours a move of one shows only where the list holds
-    each track that sync asked for and then stopped, dated about then, since one from before that
-    add lacks it or dates it earlier, and where the tracks that do not read (``moved``) stand as
-    in no order the account is known to have had: a sync that read an old list kept that order,
-    and the one it stood in all along is then no move either.
+    NEVER WHERE THE TRACKS THAT DO NOT READ (``moved``) STAND as in an order the account is known
+    to have had since the snapshot, whatever the time: the provider may serve an old list again,
+    and a sync that read one kept it as the order it left, so the one the account stood in all
+    along would read as a move. For :data:`pair_held.LATELY` after that sync the list may also be
+    from before a track it asked for and then stopped, so it must hold each, dated about then. An
+    order no sync since the snapshot read is not known here.
     """
     from cratekit.favorites import placeholders
 
     at = placeholders.parse_hearted(kept.at)
-    if not pair_held.lately(at, pair_model._now()):
-        return True
     snapshot_at = placeholders.parse_hearted(held.synced)
     if at is None or snapshot_at is None:
         return False
+    snapshot = tuple(held.account or ())
+    if any(
+        set(moved) <= set(start) and pair_stopped.reached(start, end, reading)
+        for start, end in ((snapshot, snapshot), *held.order_ways)
+    ):
+        return False
+    if not pair_held.lately(at, pair_model._now()):
+        return True
     for one in asked:
-        if one.off is not None or one.at < at:
+        if one.at < at:
             continue
         added = placeholders.parse_hearted(dates.get(one.track))
         if one.track not in reading or added is None or not added > max(snapshot_at, one.at - pair_stopped.ADDED_WITHIN):
             return False
-    snapshot = tuple(held.account or ())
-    return not any(
-        set(moved) <= set(start) and pair_stopped.reached(start, end, reading)
-        for start, end in ((snapshot, snapshot), *held.order_ways)
-    )
+    return True
 
 
 def _returned_unmoved(

@@ -3513,10 +3513,12 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   longer in the rekordbox playlist, and not in the cases above where the row stays
   behind the one before it. So it does after a sync that skipped a side, or stopped
   with none of its moves sent, with rekordbox's order still to send, if you moved the
-  track since that sync. For the six hours in which Tidal may serve an old list
-  again, that is so only where the list cannot be one: not where the track stands
-  where a sync since the last whole one had it already, nor where a track that the
-  stopped sync asked Tidal for is not listed yet (R-3110). After a sync that
+  track since that sync. Not where it stands as Tidal is known to have had it since
+  the last whole sync, since that list may be an old one served again; nor, for six
+  hours after a sync that stopped, where a track it asked Tidal for is not listed
+  with a date from about then. An old list from before the last whole sync, or one
+  no sync read, is not known for one, so look at the order the gate shows (R-3110).
+  After a sync that
   skipped rekordbox where such a move had Tidal's order lead, look at the order
   the next one asks you to approve before you approve it, since there an order
   you made after the skipped sync can still be undone: one you then make in
