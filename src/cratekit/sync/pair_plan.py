@@ -762,6 +762,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     )
     # R-3114. And one a person gave a place there while it did not read, first read now or at a sync since.
     given: frozenset[str] = frozenset()
+    back: Collection[str] = ()
     if judging and stopped_write is None:
         back = {alias(one) for one in (*held.kept_off, *held.returned)}
         given = _place_given(
@@ -861,6 +862,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         taken_off=taken_off,
     )
 
+    first_release = {alias(one): one for one in reversed(listed_order)}
     # Those of ``given`` the account's order is written for, no other track following one there.
     sent = (
         pair_merge.out_of_run(listed_as, merged.order, given)
@@ -1106,12 +1108,13 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             if merged.leader == pair_merge.ACCOUNT
             else ()
         ),
+        # By the release listed first, as ``rows_held`` names each.
         places_kept=(
-            tuple(remote_of(key) for key in merged.order if key in given)
+            tuple(one for key, one in first_release.items() if key in given)
             if merged.leader == pair_merge.ACCOUNT
             else ()
         ),
-        places_sent=tuple(remote_of(key) for key in merged.order if key in sent),
+        places_sent=tuple(one for key, one in first_release.items() if key in sent),
         returned=(
             ()
             if first_sync
@@ -1119,7 +1122,10 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                 held,
                 order_left,
                 stopped_write,
-                returned if merged.leader == pair_merge.ACCOUNT else {},
+                # R-3114. Never one a person gave its place, which is owed though it does not read again.
+                {key: one for key, one in returned.items() if key in back}
+                if merged.leader == pair_merge.ACCOUNT
+                else {},
                 followed,
                 unread={alias(one): one for one in reversed(tuple(unread)) if alias(one) in unread_keys},
                 rows=rekordbox_keys,

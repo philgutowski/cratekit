@@ -144,8 +144,8 @@ class OrderLeft:
     it took another since, which ends that stop's. ``unseen`` (R-3042) is the account
     tracks whose place in ``account`` says nothing of whether a person moved them.
     ``owed`` (R-3053) is the rows whose place in ``rekordbox`` the account is still owed,
-    or None where that is not known, as in a record from before it was kept. It holds once
-    the track reads too, while nothing moves there (R-3114).
+    or None where that is not known, as in a record from before it was kept. Read for
+    a track that has read since too, while nobody moves anything there (R-3114).
 
     ``finished`` (R-3041) is whether that write, or one before it, finished that run's order
     and read the account back in it. False in a store from before it was kept.
@@ -160,7 +160,8 @@ class OrderLeft:
 
     ``returned`` (R-3099) is the account tracks the service withdrew and listed again that
     nobody had moved, whose rows that write left where rekordbox has them: that place is the
-    one owed, though the account's order led. Said only once a side was skipped.
+    one owed, though the account's order led. Said only once a side was skipped. So is one
+    ``owed`` its place at a sync before that has read since (R-3114).
     """
 
     account: tuple[str, ...]

@@ -366,10 +366,12 @@ one, and each sync that skips a side goes on saying so.
 
 Two traps, both found by the review. Whether anyone moved something on the account since was first asked of
 the snapshot and the last kept order alone, and a move one skipped sync read and the next saw put back is in
-neither, so a person's last order there was undone. It is asked of every order a sync since found
-(`Pair.order_ways`), a way our own write took it left out. And the account's order written for such a row
+neither, so a person's last order there was undone. It is asked of the orders the syncs since found
+(`Pair.order_ways`, which leaves out a list served short and keeps the last forty), a way our own write
+took it left out. And the account's order written for such a row
 carried a track that does not read along with it, since one of those stays behind the track it follows:
-rekordbox then followed it to a place nobody gave it. It now stays behind the one before that.
+rekordbox then followed it to a place nobody gave it. It now stays behind the one before that, but where two such
+rows change places and it follows the second.
 
 ## The order owed one side is not the order owed the other (R-3052, 2026-12-24)
 

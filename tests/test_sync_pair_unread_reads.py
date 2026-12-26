@@ -15,7 +15,7 @@ from tests.test_rebuild import cfg as cfg  # noqa: PLC0414
 from tests.test_rebuild import gates_pass as gates_pass  # noqa: PLC0414
 from tests.test_rebuild import library as library  # noqa: PLC0414
 from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
-from tests.test_sync_pair_discover import sync
+from tests.test_sync_pair_discover import isrc, sync
 from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
 from tests.test_sync_pair_failed_add_request import _settled_as
 from tests.test_sync_pair_order_since import (
@@ -146,6 +146,35 @@ def test_a_track_put_back_elsewhere_on_tidal_since_leads(placed):
     _listed(placed, "13452")
     _skipping("rekordbox")
     _reads_and_ends(placed, "13452")
+
+
+@SKIPPED
+def test_an_order_a_skipped_sync_read_off_a_short_list_leads_though_put_back(placed, skipped):
+    _listed(placed, "12345")
+    _skipping(skipped)
+    _listed(placed, "41235")
+    _served_short(placed, "withheld", "3")
+    _skipping(skipped)
+    placed.right()
+    _served_whole(placed, "12345")
+    _reads_and_ends(placed, "12345")
+
+
+@SKIPPED
+def test_one_that_reads_once_is_still_owed_its_place_by_the_record_after(placed, skipped):
+    """It does not read again at the next whole sync, and nobody withdrew it."""
+    _listed(placed, "12345")
+    _skipping(skipped)
+    _reads(placed)
+    placed.right()
+    _skipping("account")
+    _reads(placed, "4")
+    placed.right()
+    exited(sync())
+    assert (placed.pair().returned, placed.pair().owed) == ((), ("t4",))
+    _listed(placed, "21345")
+    exited(sync())
+    _held(placed, "21435", "21345")
 
 
 @SKIPPED
@@ -373,6 +402,43 @@ def test_the_gate_counts_none_the_skipped_syncs_short_list_left_out(placed, skip
     _served_whole(placed, "12345")
     assert f"1 {SAYS}" in _told(placed)
     _reads_and_ends(placed, "14235")
+
+
+@SKIPPED
+def test_the_gate_says_a_row_of_two_releases_once_and_never_as_withdrawn(four, skipped):
+    """Tidal lists the second release first, and the two are one row."""
+    four.world.codes["t24"] = isrc("4")
+    _listed(four, "1234")
+    four.provider.members.insert(1, "t24")
+    exited(sync())
+    four.world.unreadable = {"t4", "t24"}
+    four.puts(*"1234")
+    exited(sync())
+    four.right()
+    four.provider.members.append("t5")
+    _skipping(skipped)
+    _reads(four)
+    four.right()
+    told = _told(four)
+    assert f"1 {SAYS}" in told and "withdrew" not in told
+    exited(sync())
+    assert "".join(four.held) == "12345"
+
+
+@SKIPPED
+def test_the_gate_counts_only_the_ones_tidals_order_is_written_for(four, skipped):
+    """The skipped sync that read 3 put it on Tidal, so 4 alone is still to go there."""
+    _reads(four, "3", "4")
+    four.puts(*"4312")
+    exited(sync())
+    _listed(four, "12345")
+    _skipping(skipped)
+    _reads(four, "4")
+    four.right()
+    _skipping("rekordbox")
+    _reads(four)
+    four.right()
+    assert f"1 {SAYS}" in _told(four)
 
 
 def test_the_gate_says_nothing_of_it_where_rekordboxs_order_was_still_to_send(placed):
