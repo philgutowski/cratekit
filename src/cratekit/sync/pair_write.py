@@ -364,7 +364,7 @@ def order_left(
         finished_at = stamp
     elif finished_at and pair_stopped.reordered(was, now):
         finished_at = stamp if one.stop_finished else ""
-    may_stand, added = _may_stand(one, held, was, now, moved=moved, asked=asking or account_after is not None)
+    may_stand, added, stop_left = _may_stand(one, held, was, now, moved=moved, asked=asking or account_after is not None)
     return pairs.OrderLeft(
         account=now,
         rekordbox=rekordbox,
@@ -378,39 +378,47 @@ def order_left(
         stops_alone=not skipped and (held.order_left is None or held.order_left.stops_alone),
         may_stand=may_stand,
         added=added,
+        stop_left=stop_left,
     )
 
 
 
 def _may_stand(
     one: PairPlan, held: Any, was: Sequence[str], now: Sequence[str], *, moved: bool, asked: bool
-) -> tuple[tuple[tuple[str, ...], ...], tuple[str, ...]]:
+) -> tuple[tuple[tuple[str, ...], ...], tuple[str, ...], tuple[tuple[str, ...], ...]]:
     """The orders the account may stand in rather than ``now``, and the tracks whose adds left that in doubt (R-3086).
+
+    And the orders a second stop's moves can still have left it in, while nothing is added (R-3124).
 
     AN ADD ALONE MOVES NOTHING, and is answered with the list the plan read, the additions
     last. Finishing a stopped order, that list may be from before the order the account really
     holds, on which they land last too: the one last kept for it (``was``), or, after a stop no
-    sync kept one since, any its moves can have left. EACH LATER ADD LANDS ON THEM ALL, until
-    a list shows them in none of those (:func:`pair_stopped.told_since`).
+    sync kept one since, any its moves can have left. NOR DOES ONE KEPT FROM A LIST ALONE since
+    a second stop say which of those it is, so they are said again until a track is added.
+    EACH LATER ADD LANDS ON THEM ALL, and a list with one in it ends the doubt over each it
+    does not show (:func:`pair_stopped.in_doubt`).
 
     SAID BEFORE THE ACCOUNT IS ASKED TOO, since the order kept then is that list's, and
     nothing after it says which was kept before. NOTHING where moves were read back, or two
     readings agreed on an order a person made since that one.
     """
     if moved or not (one.finishing_order or one.stop_finished and pair_stopped.shows(was, one.account_listed)):
-        return (), ()
+        return (), (), ()
     kept = held.order_left
-    told = kept is None or pair_stopped.told_since(kept, (one.account_listed, *held.readings, *held.read_past))
-    orders, added = ((), ()) if told else (kept.may_stand, kept.added)
+    orders: tuple[tuple[str, ...], ...] = ()
+    if kept is not None:
+        orders = pair_stopped.in_doubt(kept, (one.account_listed, *held.readings, *held.read_past))
+    added = kept.added if orders else ()
+    stop_left = one.stop_left
     if asked and one.account_adds:
         there = (*one.account_listed, *one.account_adds)
         orders = tuple(
             pair_merge.appended(order, one.account_adds, there)
-            for order in one.stop_ways or (tuple(was), *orders)
+            for order in one.stop_ways or (tuple(was), *stop_left, *orders)
         )
-        added = pair_merge.distinct((*added, *one.account_adds))
+        added, stop_left = pair_merge.distinct((*added, *one.account_adds)), ()
     orders = tuple(order for order in dict.fromkeys(orders) if not pair_stopped.shows(now, order))
-    return orders, added if orders else ()
+    return orders, added if orders else (), stop_left
 
 
 

@@ -1,4 +1,4 @@
-"""R-3041, R-3061, R-3086: once a sync that skipped a side finished a stopped order's moves, a person's order since leads. D1 applies."""
+"""R-3041, R-3061, R-3086, R-3124: once a sync that skipped a side finished a stopped order's moves, a person's order since leads. D1 applies."""
 
 from __future__ import annotations
 
@@ -1354,7 +1354,7 @@ def test_a_half_done_order_a_sync_that_skipped_tidal_kept_never_goes_into_rekord
     _twice_skipping_tidal(four)
     assert "".join(one[1:] for one in four.pair().order_left.account) == "4213" and not _over(four)
     _five_lands_over(four, old)
-    assert _may_stand(four) == ["42135"]
+    assert sorted(_may_stand(four)) == ["21345", "42135"]
     _stays(four, f"{old}5")
 
 
@@ -1624,7 +1624,8 @@ def test_an_order_tidal_may_stand_in_that_is_no_list_of_tracks_is_refused(four):
     _five_lands_over(four, "2134")
     store = pairs.PairStore(four.world.cfg)
     written = json.loads(store.path.read_text(encoding="utf-8"))
-    for said, bad in (("may_stand", ["t1"]), ("may_stand", "t1"), ("added", "t5")):
+    bads = [(said, bad) for said in ("may_stand", "stop_left") for bad in (["t1"], "t1")]
+    for said, bad in (*bads, ("added", "t5")):
         broken = json.loads(json.dumps(written))
         (kept,) = [one["order_left"] for one in broken["pairs"].values()]
         kept[said] = bad
@@ -1655,3 +1656,167 @@ def test_adding_over_an_old_list_asks_tidal_for_what_adding_over_a_right_one_doe
     asked.clear()
     _skipping("rekordbox")
     assert "t5" in four.provider.members and sorted(asked) == ["add", "playlist", "playlist", "tracks"]
+
+
+# ── after syncs that kept an old list's order alone (R-3124) ─────────────────
+
+
+def _keeps_an_old_list(pair: Twice, old: str, times: int = 2) -> None:
+    """``times`` syncs that skipped Tidal, each served ``old``, the first leaving the pair out; Tidal stands as it did."""
+    there = list(pair.provider.members)
+    _on_tidal(pair, old)
+    for _ in range(times):
+        pair.right()
+        _skipping("account")
+    pair.provider.members[:] = there
+
+
+def _stop_left(pair: Twice) -> list[str]:
+    return ["".join(one[1:] for one in order) for order in pair.pair().order_left.stop_left]
+
+
+@pytest.mark.parametrize("second", ("apply", "skip"))
+@pytest.mark.parametrize("old, times, hours", (("3214", 2, 0), ("3214", 3, 7), ("1234", 2, 7), ("1234", 3, 0)))
+def test_a_half_done_order_never_goes_into_rekordbox_after_syncs_that_kept_an_old_list(four, second, old, times, hours):
+    """The card: left both sides 4, 2, 1, 3, 5."""
+    _half_done(four, second)
+    _keeps_an_old_list(four, old, times)
+    assert "".join(one[1:] for one in four.pair().order_left.account) == old
+    _five_lands_over(four, old)
+    _hours_on(four, hours)
+    _stays(four, f"{old}5")
+
+
+@pytest.mark.parametrize("rekordbox", ("apply", "skip"))
+@pytest.mark.parametrize("after", (0, 2))
+def test_so_it_is_where_an_add_that_landed_failed_before_the_next(four, rekordbox, after):
+    """The card's other way there: 5 landed and failed, then 6 is new, every list served without either."""
+    _half_done(four)
+    _keeps_an_old_list(four, "3214")
+    four.puts(*"32145", add=("5",))
+    _on_tidal(four, "3214")
+    four.stopped_by(lands=True, add=1, rekordbox=rekordbox)
+    assert _tidal(four) == "32145" and "42135" in _may_stand(four)
+    four.provider.members.remove("t5")
+    for _ in range(after):
+        four.right()
+        _skipping("account")
+    four.puts(*"321456", add=("6",))
+    moves = len(four.provider.moves)
+    for _ in range(3):
+        if "t6" not in four.provider.members:
+            four.right()
+            _skipping("rekordbox")
+    assert "t6" in four.provider.members and len(four.provider.moves) == moves
+    four.provider.members[:] = [f"t{one}" for one in "421356"]
+    _stays(four, "321456")
+
+
+def test_where_a_second_stop_can_have_left_tidal_is_said_until_a_track_is_added(four):
+    """A right list between two old ones ends nothing, and what the add leaves in doubt is said in its place."""
+    _half_done(four)
+    for old in ("3214", "4213", "3214"):
+        _keeps_an_old_list(four, old)
+        left = four.pair().order_left
+        assert _stop_left(four) == ["2134", "4213"] and _may_stand(four) == [] and left.added == ()
+        assert pairs.PairStore(four.world.cfg).get("pl-1").order_left == left
+    _five_lands_over(four, "3214")
+    assert _stop_left(four) == [] and _may_stand(four) == ["21345", "42135"]
+    _stays(four, "32145")
+
+
+def test_so_it_is_after_a_sync_that_only_found_the_order_in_an_old_list(four):
+    """Rekordbox was put to what that list shows, so the sync asked nothing of Tidal and took the stop as finished."""
+    _half_done(four)
+    four.puts(*"3214")
+    _on_tidal(four, "3214")
+    _twice_skipping(four)
+    assert _over(four) and _stop_left(four) == ["2134", "4213"]
+    four.provider.members[:] = ["t4", "t2", "t1", "t3"]
+    _five_lands_over(four, "3214")
+    _stays(four, "32145")
+
+
+@pytest.mark.parametrize("last", ("32145", "54213", "42153"))
+def test_an_order_made_on_tidal_once_a_right_list_was_served_since_leads(four, last):
+    """5 was added over the list that shows where that stop left Tidal."""
+    _half_done(four)
+    _keeps_an_old_list(four, "3214")
+    _twice_skipping_tidal(four)
+    four.puts(*"42135", add=("5",))
+    _skipping("rekordbox")
+    assert _tidal(four) == "42135"
+    _on_tidal(four, last)
+    _twice(four)
+    _settled_as(four, *last)
+
+
+@pytest.mark.parametrize("between", ("skipped", "whole"))
+@pytest.mark.parametrize("kept", (0, 2))
+def test_a_list_that_shows_one_order_in_doubt_ends_the_doubt_over_another(four, kept, between):
+    """The second stop's move never landed, which the first list with 5 shows, so a person made 4, 2, 1, 3, 5."""
+    four.puts(*"4321")
+    four.stopped_by(lands=True, move=1)
+    four.puts(*"1423")
+    _left_out(four)
+    four.stopped_by(lands=False, move=1)
+    assert _tidal(four) == "2134"
+    if kept:
+        _keeps_an_old_list(four, "3214", kept)
+    _five_lands_over(four, "3214")
+    assert _may_stand(four) == ["21345", "42135"]
+    exited(sync()) if between == "whole" else _skipping("rekordbox")
+    assert "".join(four.held) == "32145" and _tidal(four) == "21345"
+    _on_tidal(four, "42135")
+    _twice(four)
+    _settled_as(four, *"42135")
+
+
+@pytest.mark.parametrize("skipped", ("rekordbox", "account", None))
+def test_a_list_short_of_the_track_that_tells_them_apart_ends_no_doubt_after_old_lists(four, skipped):
+    """Without 4 and 3, both orders that stop can have left are 2, 1, 5."""
+    _half_done(four)
+    _keeps_an_old_list(four, "3214")
+    _five_lands_over(four, "3214")
+    _served_short(four, "withheld", "4")
+    four.provider.members[:] = [f"t{one}" for one in "2135"]
+    for _ in range(2):
+        four.right()
+        exited(sync()) if skipped is None else _skipping(skipped)
+        assert "".join(four.held) == "32145"
+    _served_whole(four, "42135")
+    _stays(four, "32145")
+
+
+@pytest.mark.parametrize("last, ends", (("1423", "1423"), ("4213", "1423")))
+def test_an_order_tidal_stands_in_once_such_lists_were_kept_and_nothing_added_reads_as_before(four, last, ends):
+    """What that stop's moves can have left is finished in the order it owed, and any other is a person's."""
+    _half_done(four)
+    _keeps_an_old_list(four, "3214")
+    _on_tidal(four, last)
+    _twice(four)
+    _settled_as(four, *ends)
+
+
+def test_a_first_stop_alone_says_nothing_of_where_its_moves_can_have_left_tidal(four):
+    """Judged as it was: its half done order still goes into rekordbox. Filed (r3124)."""
+    four.puts(*"4321")
+    four.stopped_by(lands=True, move=1)
+    _keeps_an_old_list(four, "1423")
+    assert _stop_left(four) == []
+    _five_lands_over(four, "1423")
+    _twice(four)
+    _settled_as(four, *"21345")
+
+
+def test_a_store_from_before_where_a_stop_left_tidal_was_kept_is_judged_as_it_was(four):
+    _half_done(four)
+    _keeps_an_old_list(four, "3214")
+    store = pairs.PairStore(four.world.cfg)
+    written = json.loads(store.path.read_text(encoding="utf-8"))
+    (kept,) = [one["order_left"] for one in written["pairs"].values()]
+    assert kept.pop("stop_left") == [["t2", "t1", "t3", "t4"], ["t4", "t2", "t1", "t3"]]
+    store.path.write_text(json.dumps(written), encoding="utf-8")
+    assert _stop_left(four) == []
+    _five_lands_over(four, "3214")
+    assert _may_stand(four) == []

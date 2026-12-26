@@ -209,6 +209,13 @@ right list. A list that holds the track is from after the add, and in none of th
 ends it. Asked instead whether it shows the order kept, one short of the track that tells two orders
 apart ended it wrongly, and one a person had since put in a third order never did.
 
+Where a stop's moves can have left the account is lost sooner than that add (R-3124). Two syncs that
+skipped the account over the same old list agree on it, and the second keeps it as the order the account
+was left in, so the add after them named that list's order and none of the stop's. What is known of a
+stop is said again by each sync that learns nothing more (`OrderLeft.stop_left`), never only by the first,
+until the add takes it over. And the doubt then ends one order at a time: a list with the track in it that
+shows the account in one of them tells it is in none of the rest.
+
 ## A stop leaves an order as a skipped side does (R-3044, 2026-12-24)
 
 A sync that stops moves no snapshot either, so what it wrote in rekordbox, or found on the account

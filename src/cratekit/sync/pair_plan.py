@@ -1040,6 +1040,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             if stopped_write is not None and order_left is None
             else ()
         ),
+        stop_left=_stop_left(held, stopped_write),
         stop_began=stopped_write.start if stopped_write is not None else (),
         finishing=(
             stopped_write.run_id
@@ -1373,9 +1374,10 @@ def _since_finished(
     known = any(
         here <= {*start, *end} and pair_stopped.reached(start, end, reading) for start, end in ways
     )
-    if not known and not pair_stopped.told_since(kept, (*held.readings, *held.read_past)):
+    if not known:
         # R-3086. NOR IS ONE IT MAY HAVE BEEN LEFT IN by a sync that only added over an old list.
-        known = any(pair_stopped.shows(order, reading) for order in kept.may_stand)
+        doubted = pair_stopped.in_doubt(kept, (*held.readings, *held.read_past))
+        known = any(pair_stopped.shows(order, reading) for order in doubted)
     old_until = _old_until(kept) if whole else None
     if known and (old_until is None or pair_model._now() < old_until):
         return False
@@ -1401,6 +1403,18 @@ def _stood_so(held: Any, track: str, reading: Sequence[str]) -> bool:
         track in start and pair_stopped.reached(start, end, reading)
         for start, end in ((snapshot, snapshot), *held.order_ways)
     )
+
+
+def _stop_left(held: Any, write: pair_stopped.StoppedWrite | None) -> tuple[tuple[str, ...], ...]:
+    """The orders ``write``'s own moves can still have left the account in, whatever list a sync since kept (R-3124).
+
+    What the last sync since that stop said of them, or else all. NONE AFTER A FIRST STOP
+    ALONE, which is judged as it was.
+    """
+    if held is None or write is None or not write.pending or not any(one.at < write.at for one in write.stops):
+        return ()
+    kept = held.order_left
+    return kept.stop_left if kept is not None and kept.finishing == write.run_id else write.ways
 
 
 def _old_until(kept: Any) -> datetime | None:
