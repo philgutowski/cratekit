@@ -4304,6 +4304,8 @@ R-3070 names the same function and is another fault, a row replaced by one of th
 
 **Closes when:** a track whose place on Tidal a person set after such a stop, and not its half done moves, is known for one and followed, driven through `sync pair`. An issue: an order a person made on Tidal is undone and the pair said synced.
 
+**Closed 2026-12-26, #1936.** What the stop kept as owed is read after one that sent moves too, unless one of the moves it recorded may be why such a track stands where Tidal lists it (`may_have_placed`, `docs/restart/r3116.md`). `tests/test_sync_pair_unread_stop_moves.py` drives it. A place a person gave that those moves may explain too is filed apart.
+
 ---
 
 ## R-3117. After a sync pair stopped and the next stopped too while finishing it, or skipped a side, a later one that skips a side says nothing of whose place a track Tidal lists with no title or artist stands in, and its place on Tidal is lost once it reads
