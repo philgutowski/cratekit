@@ -346,6 +346,12 @@ that it left every sync after the stop not knowing. What the stop kept before it
 anything says what was owed then, and holds only while it sent no move: a half done move carries a track
 the merge cannot read past others, and the place that leaves it in is nobody's.
 
+And rekordbox standing where the snapshot has it does not mean the snapshot is the last word (R-3115). A
+person can put it back there, and a skipped sync that order led has then moved the others on the account
+around a track it could not read. Asked whether rekordbox had changed, the plan judged by a snapshot whose
+sides agree. But the kept order names every row that stands on another side of any, so one is held only where
+a track that reads is between, or one of two that stand apart on each other alone.
+
 ## The order owed one side is not the order owed the other (R-3052, 2026-12-24)
 
 A write that stops after skipping rekordbox records the order it owed the account, and a sync that
