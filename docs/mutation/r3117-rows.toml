@@ -96,3 +96,12 @@ old = '''        apart &= before
 '''
 new = '''        pass
 '''
+
+[[rows]]
+id = "R11_a_finish_moves_a_row_no_sync_linked"
+description = "plan_pair: a finish puts a row no past sync linked where the account lists it, not where the stopped order has it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_passed_stop.py", "tests/test_sync_pair_unread_place.py"]
+old = '''        if short is not None or stopped is not None:'''
+new = '''        if short is not None:'''

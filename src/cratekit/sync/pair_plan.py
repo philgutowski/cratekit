@@ -750,9 +750,9 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     # moves no snapshot, so the place is not lost. R-3052. Where a stopped order is finished,
     # each goes where that order has it, never where the interrupted moves left it. R-3079.
     # BESIDE A STOP WITH NOTHING LEFT TO FINISH, only where the order kept since says what is
-    # owed. The sync that passes that stop says it, and places none itself. R-3117. ONE THAT FINISHES
-    # A STOPPED ORDER SAYS IT TOO, or it is lost where that one stops or skips a side. It moves no row by
-    # it: that order places them, below.
+    # owed. The sync that passes that stop says it, and places a row only by what the stop says (R-3082).
+    # R-3117. ONE THAT FINISHES A STOPPED ORDER SAYS IT TOO, or it is lost where that one stops or skips
+    # a side. It moves no row by it: that order places them, below.
     followed: Mapping[str, str] = {}
     places: Sequence[str] = listed_order
     unread_rows = {alias(one) for one in unread if one in links} & unread_keys
@@ -785,7 +785,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             rekordbox_owed = tuple(
                 row for row in rows if (key := as_key(row)) in owed or key not in judged_keys
             )
-        if short is not None or not places_unread:
+        if short is not None or stopped is not None:
             followed = {}
     if judging and stopped is not None and ordered is not None and short is None and unread_rows:
         places, followed = _finish_followed(
@@ -797,6 +797,20 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             moved=moved_unread,
             alias=alias,
         )
+    if judging and stopped is None and stopped_write is not None and order_left is None and short is None:
+        # R-3082. THE ACCOUNT WAS REORDERED SINCE THE STOP, so nothing is finished, and where it
+        # lists a track now is the order that leads. WHERE A ROW IS PLACED, so is each the rule
+        # above reads as moved beside it: one placed alone of two that traded places is half of
+        # that trade, an order nobody made.
+        placed = _since_followed(
+            stopped_write,
+            kept_after.order if kept_after is not None else (),
+            listed_order,
+            unread=unread_rows,
+            alias=alias,
+        )
+        beside = {key: one for key, one in followed.items() if key in unread_rows}
+        followed = {**beside, **placed} if placed else {}
     # R-3072. One the service withdrew, back where the record keeps it, has not moved.
     returned: Mapping[str, str] = {}
     left_there: frozenset[str] = frozenset()
@@ -1907,6 +1921,44 @@ def _finish_followed(
         to = next((to for to in range(start, at) if alias(one) in before.get(places[to], ())), at)
         places.insert(to, places.pop(at))
     return tuple(places), followed
+
+
+def _since_followed(
+    write: pair_stopped.StoppedWrite,
+    settled: Sequence[str],
+    listed: Sequence[str],
+    *,
+    unread: Collection[str],
+    alias: Callable[[str], str],
+) -> dict[str, str]:
+    """:func:`_unread_followed` where the account was reordered since ``write`` stopped (R-3082).
+
+    A ROW THE ORDER THAT WRITE OWED REKORDBOX HOLDS goes where the account lists its track now.
+    ONE THAT ORDER LEAVES OUT stays as rekordbox has it, its place owed the account or whose it is
+    not known, unless its track moved on the account since, past others than such tracks, which no
+    move of another's explains as well.
+
+    WHERE THAT WRITE SENT MOVES, they may be what put a track where it stands, half done, so
+    only one moved since the reading that ``settled`` after them is followed.
+
+    NONE WHERE THAT WRITE OWED REKORDBOX NO ORDER, nor one whose first release then is not the
+    first now.
+    """
+    if write.row_order is None:
+        return {}
+
+    def placing(ids: Sequence[str]) -> dict[str, str]:
+        """The release that places each key, its first."""
+        return {alias(one): one for one in reversed(ids)}
+
+    owed = placing(write.row_order) if write.sent_nothing else {}
+    was = write.start if write.sent_nothing else settled
+    then, here = placing(was), placing(listed)
+    left = set(unread) - owed.keys()
+    stood, now = (pair_merge.distinct(alias(one) for one in ids) for ids in (was, listed))
+    moved = pair_merge.moved_among(stood, now, left, here.keys() - left, surely=True)
+    by = {**{key: then[key] for key in moved}, **owed}
+    return {key: here[key] for key in unread if by.get(key) == here[key]}
 
 
 def _last_stop(write: pair_stopped.StoppedWrite) -> pair_stopped.StoppedWrite:
