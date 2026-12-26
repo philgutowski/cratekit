@@ -8,4 +8,6 @@ issue: yes
 
 **Measured cost.** Driven on fakes through `sync pair`: a pair synced whole as 3, 4, 2, 1 with 4 and 1 served with no title; rekordbox put to 3, 4, 1, 2 and a sync skipped rekordbox; rekordbox put back to 3, 4, 2, 1 and Tidal to 4, 2, 1, 3. The next whole sync leaves rekordbox at 4, 2, 3, 1, and once both read Tidal is put there too, where with every track read, or with the first move never made, both end 4, 2, 1, 3. The same on `main` before R-3115. Where the sync that first reads Tidal's order skips rekordbox, `main` ended 4, 2, 1, 3, right, only because rekordbox stood in the last whole sync's order, and since R-3115 it ends as the rest do. With 4 read, neither goes wrong. Seen in one of 434 random scripts. No track is lost.
 
+R-3082 names the same function for another cause, a stop before the reorder.
+
 **Closes when:** a row a person put back in rekordbox before a write gave Tidal its place is owed none, driven through `sync pair`. An issue: an order a person made on Tidal is undone and the pair said synced.
