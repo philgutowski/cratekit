@@ -780,16 +780,26 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     leading: tuple[str, ...] = ()
     unplaced: frozenset[str] = frozenset()
     keeping = (unread_keys & set(rekordbox_keys)) - followed.keys() if stopped is None else frozenset()
-    # What rekordbox held at the last sync, or at one since that skipped a side: none before a first.
-    held_then = frozenset(base.rekordbox) if base is not None else frozenset()
-    if order_left is not None:
-        held_then |= {as_key(content_id) for content_id in order_left.rekordbox}
+    # A track rekordbox gained since the last sync stays ahead of one where the account has it so. NOT
+    # ONE IT HELD AT A SYNC SINCE that skipped a side or stopped, which a person may have moved since,
+    # and none where the account's order is never written, for which no such sync is kept.
+    gained = frozenset(rekordbox_keys) if order_kept else frozenset()
+    if base is not None:
+        gained -= set(base.rekordbox)
+    if judging:
+        seen_since = set(held.order_left.rekordbox) if held.order_left is not None else set()
+        for one in (stopped_write, *stopped_write.stops) if stopped_write is not None else ():
+            seen_since.update(content_id for content_id, _row in one.rekordbox)
+        gained -= {as_key(content_id) for content_id in seen_since}
+    # A TRACK A SHORT LISTING WITHHOLDS is put so beside them, or the place this sync gives it would
+    # read as a person's at the next.
+    withheld = unseen.intersection(rekordbox_keys) if keeping and short is not None else frozenset()
     if followed or keeping:
         leading = tuple(key for key in map(alias, places) if key in readable_keys or key in followed)
         leading, unplaced = pair_merge.standing_as(
-            leading, rekordbox_keys, keeping, listed_as, set(rekordbox_keys).difference(held_then)
+            leading, rekordbox_keys, keeping | withheld, listed_as, gained
         )
-        leading = _with_rows_left(leading, rekordbox_keys, listed_as, unplaced, held_then=held_then)
+        leading = _with_rows_left(leading, rekordbox_keys, listed_as, unplaced, gained=gained)
     merged = pair_merge.merge(
         base,
         pair_merge.Side(
@@ -1024,7 +1034,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             tuple(
                 names[key]
                 for key in merged.order
-                if key in unplaced and pair_merge.passed_by(key, merged.order, listed_as)
+                if key in unplaced & unread_keys and pair_merge.passed_by(key, merged.order, listed_as)
             )
             if merged.leader == pair_merge.ACCOUNT
             else ()
@@ -1685,19 +1695,20 @@ def _with_rows_left(
     listed: Sequence[str],
     left: Collection[str],
     *,
-    held_then: Collection[str],
+    gained: Collection[str],
 ) -> tuple[str, ...]:
     """``leading`` with each key of ``left`` put behind the row before it in rekordbox, its place there (R-3072).
 
-    And behind a track rekordbox did not hold at the last sync (``held_then``) that stands
-    there and is ``listed`` ahead of it, so one put first on the account stays first, as it
+    And behind a track rekordbox did not hold at the last sync (``gained``, or not in ``rows``) that
+    stands there and is ``listed`` ahead of it, so one put first on the account stays first, as it
     does once every track reads.
     """
     placed = list(pair_merge.distinct(leading))
     for index, key in enumerate(rows):
         if key not in left:
             continue
-        ahead = set(listed[: listed.index(key)]).difference(held_then)
+        # One withheld is not listed, so nothing is ahead of it.
+        ahead = set(listed[: listed.index(key)] if key in listed else ()) - (set(rows) - set(gained))
         at = next((placed.index(one) + 1 for one in reversed(rows[:index]) if one in placed), 0)
         while at < len(placed) and placed[at] in ahead:
             at += 1

@@ -3513,8 +3513,11 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   place is kept wherever the two sides differ. Where Tidal's order leads and such a
   track keeps rekordbox's place, it goes in Tidal's order where every other track
   stands on the side of it rekordbox has it on, whether or not another such track
-  follows Tidal. A track you added on Tidal ahead of it stays ahead of it, also where
-  you added it in rekordbox behind it since the last sync. Where
+  follows Tidal. A track you added on Tidal ahead of it stays ahead of it, unless
+  that would put it on another side of a track both sides hold. Where you added that track
+  in rekordbox too, behind it and since the last sync, skipped or stopped ones included,
+  Tidal's side is taken, and so it is for every track on a pair's first sync, but not for
+  a pair whose Tidal order is never written. Where
   Tidal's order has no such place, two tracks it stood between having changed sides,
   it stays behind the nearest one before it in rekordbox that stays, and unless
   that is where Tidal lists it, the gate and the sync's warning name it, since once

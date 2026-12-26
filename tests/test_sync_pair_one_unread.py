@@ -131,6 +131,30 @@ def test_a_track_a_skipped_sync_brought_in_is_held_to_rekordboxs_side_of_it(four
     _stands(four, "35412", "54123")
 
 
+def test_nor_is_a_track_a_stopped_sync_added_and_a_person_moved_it_ahead_of_since(four):
+    """rekordbox held 5 ahead of 3 as it stopped, so 3 before 5 is a person's, and Tidal's order has no such place."""
+    _reads(four, "3")
+    four.puts("1", "2", "4", "3")
+    exited(sync())
+    _stopped(four, unread="3", rows="12543", tidal="1234", rekordbox="apply")
+    four.puts("1", "2", "4", "3", "5")
+    _on_tidal(four, "45123")
+    assert UNPLACED in _gate(four)
+    _ends(four, "43512", "45123")
+
+
+def test_one_with_no_place_stays_behind_a_track_put_on_both_sides_that_tidal_has_ahead(four):
+    """5 went last in rekordbox and second but one on Tidal, whose 2 and 1 changed sides about 3."""
+    _reads(four, "3")
+    four.puts("1", "3", "2", "4")
+    exited(sync())
+    four.puts("1", "3", "2", "4", "5", add=("5",))
+    four.provider.members[:] = ["t2", "t1", "t5", "t4", "t3"]
+    assert UNPLACED in _gate(four)
+    exited(sync())
+    _stands(four, "21534", "21543")
+
+
 def test_so_too_for_a_pair_whose_tidal_order_is_never_written(world):
     rekordbox, account_id = _paired_at_the_root(world)
     world.unreadable = {"t1"}
@@ -141,12 +165,52 @@ def test_so_too_for_a_pair_whose_tidal_order_is_never_written(world):
     assert world.held(rekordbox) == ["3", "2", "1"]
 
 
-def test_so_too_off_a_listing_served_short(four):
-    """4 is withheld, and 3 stays behind both of the others."""
-    _reads(four, "3")
-    four.puts("1", "2", "4", "3")
+def test_there_a_place_given_in_rekordbox_after_a_skipped_sync_is_not_undone(world):
+    """The first sync that skipped Tidal put 5 first in rekordbox, and a person put 3 before it since."""
+    rekordbox, account_id = _paired_at_the_root(world)
+    world.unreadable = {"t3"}
+    tidal = world.account.playlists[account_id]
+    tidal.insert(0, "t5")
+    _skipping("account")
+    assert world.held(rekordbox) == ["5", "1", "2", "3"]
+    _reordered(world, rekordbox, "3", "5", "1", "2")
+    _skipping("account")
+    tidal[:] = ["t5", "t2", "t1", "t3"]
     exited(sync())
-    four.provider.members[:] = ["t2", "t1", "t3"]
+    assert world.held(rekordbox) == ["3", "5", "2", "1"]
+
+
+def _short(four: Twice, tidal: str) -> None:
+    """Tidal counts one track more than it lists, until its order is set again whole."""
+    four.right()
+    four.provider.members[:] = [f"t{one}" for one in tidal]
     four.monkeypatch.setattr(LivePlaylist, "num_tracks", property(lambda one: len(four.provider.members) + 1))
+
+
+@pytest.mark.parametrize(
+    "unread, rekordbox, tidal, ends",
+    # In the last 4 has no place either, and is no track that cannot be read.
+    (("3", "1243", "213", "2143"), ("3", "1324", "213", "2134"), ("1", "2134", "321", "3214"), ("3", "1423", "213", "2143")),
+)
+def test_so_too_off_a_listing_served_short_with_the_track_it_withholds(four, unread, rekordbox, tidal, ends):
+    _reads(four, unread)
+    four.puts(*rekordbox)
     exited(sync())
-    assert "".join(four.held) == "2413"
+    _short(four, tidal)
+    assert "Title t4" not in _said(exited(sync())).split(UNPLACED)[-1].split(": ")[1]
+    assert "".join(four.held) == ends
+
+
+@pytest.mark.parametrize(
+    "unread, rekordbox, short, tidal", (("3", "1324", "213", "2134"), ("1", "2134", "321", "3214"))
+)
+def test_what_a_short_listing_gave_is_taken_for_no_place_of_a_persons(four, unread, rekordbox, short, tidal):
+    """Tidal lists 4 last again, as both sides had it, and once every track reads neither is put otherwise."""
+    _reads(four, unread)
+    four.puts(*rekordbox)
+    exited(sync())
+    _short(four, short)
+    exited(sync())
+    four.monkeypatch.setattr(LivePlaylist, "num_tracks", property(lambda one: four.provider.declared))
+    four.provider.members[:] = [f"t{one}" for one in tidal]
+    _ends(four, tidal, tidal)
