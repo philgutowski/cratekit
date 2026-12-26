@@ -224,3 +224,14 @@ surface = "user"
 tests = ["tests/test_sync_pair_unread_returned.py"]
 old = '''synced = pair_merge.distinct(member.content_id for member in held.rekordbox or ())'''
 new = '''synced = pair_merge.distinct(content_id for content_id, _row in one.rekordbox_before)'''
+
+[[rows]]
+id = "R23_a_row_put_in_since"
+description = "_rows_held: one the last whole sync held no row of is named"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''    if any(content_of.get(key) not in known for key in held):
+        return ()
+'''
+new = ''

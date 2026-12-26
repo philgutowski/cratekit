@@ -1002,6 +1002,8 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                 listed=listed_order,
                 rows=rekordbox_keys,
                 alias=alias,
+                content_of=content_of,
+                known={member.content_id for member in held.rekordbox or ()} if held is not None else (),
             )
             if merged.leader == pair_merge.ACCOUNT
             else ()
@@ -1555,11 +1557,20 @@ def _rows_held(
     listed: Sequence[str],
     rows: Sequence[str],
     alias: Callable[[str], str],
+    content_of: Mapping[str, str],
+    known: Collection[str],
 ) -> tuple[str, ...]:
-    """The release of each of ``keys``, as listed now or else as ``kept`` named it, in the order of ``rows`` (R-3099)."""
+    """The release of each of ``keys``, as listed now or else as ``kept`` named it, in the order of ``rows`` (R-3099).
+
+    NONE where a person put another row in for one of them since the last whole sync, which held
+    no such row (``known``): whether a write of ours carried it since cannot be told by its place.
+    """
+    held = [key for key in pair_merge.distinct(rows) if key in keys]
+    if any(content_of.get(key) not in known for key in held):
+        return ()
     releases = (*(kept.returned if kept is not None else ()), *reversed(listed))
     release = {alias(one): one for one in releases}
-    return tuple(release[key] for key in pair_merge.distinct(rows) if key in keys)
+    return tuple(release[key] for key in held)
 
 
 def _returned_unmoved(

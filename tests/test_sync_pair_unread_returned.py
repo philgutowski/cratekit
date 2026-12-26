@@ -649,6 +649,20 @@ def test_one_a_skipped_sync_moved_itself_is_not_held_there(four, gone, puts, mov
     _reads_and_settles(four, "51234")
 
 
+def test_a_row_put_in_for_one_left_in_place_is_named_by_no_sync_that_skips_a_side(four):
+    """The last whole sync held no row 9, so whether a skipped one carried it since cannot be told: as before."""
+    _back_over_a_skip(four, "4", "1234", "rekordbox")
+    assert four.pair().order_left.returned == ("t4",)
+    _replaced(four, "4", "9", "1", "2", "3", "9")
+    _skipping("rekordbox")
+    assert four.pair().order_left.returned == ()
+    four.puts("1", "2", "3", "5", "9", add=("5",))
+    _back(four, "51234", "4")
+    _skipping("account")
+    assert four.held == ["5", "9", "1", "2", "3"] and four.pair().order_left.returned == ()
+    _reads_as(four, "51239", "51234")
+
+
 @pytest.mark.parametrize(
     ("tidal", "rows", "ends"),
     (
