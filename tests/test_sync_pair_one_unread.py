@@ -22,6 +22,7 @@ from tests.test_sync_pair_two_stops import Twice
 from tests.test_sync_pair_two_stops import pair as pair  # noqa: PLC0414
 from tests.test_sync_pair_two_unread import UNPLACED
 from tests.test_sync_pair_unread_place import _gate, _reads, _said, _stands, _stopped
+from tests.test_sync_pair_unread_replaced import _replaced
 
 
 def _ends(four: Twice, rekordbox: str, tidal: str) -> None:
@@ -192,6 +193,17 @@ def test_there_a_place_given_in_rekordbox_after_a_skipped_sync_is_not_undone(wor
     tidal[:] = ["t5", "t2", "t1", "t3"]
     exited(sync())
     assert world.held(rekordbox) == ["3", "5", "2", "1"]
+
+
+def test_so_too_beside_another_whose_row_was_replaced_since(four):
+    """R-3070. 9 was put in for 4, which does not read either. Rekordbox was put to 1, 9, 3, 2."""
+    _reads(four, "3", "4")
+    four.puts("4", "2", "1", "3")
+    exited(sync())
+    _replaced(four, "2193", stays=True)
+    _on_tidal(four, "4312")
+    exited(sync())
+    _stands(four, "1293", "4312")
 
 
 def _short(four: Twice, tidal: str) -> None:
