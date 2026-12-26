@@ -1088,6 +1088,8 @@ TAKEN = (
     # A move no sync knew of, and one a sync counted while rekordbox's order, still owed, led: each still leads.
     (("unread 3", "rekordbox 2134", "skips account", "account 3124"), "3124"),
     (("unread 3", "rekordbox 2134", "skips rekordbox", "account 3214", "skips rekordbox"), "3214"),
+    # Two that changed places on Tidal then: which one moved is not known, and neither is let go.
+    (("unread 12", "rekordbox 3124", "skips rekordbox", "account 2134", "skips rekordbox"), "2134"),
 )
 
 
