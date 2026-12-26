@@ -3704,6 +3704,8 @@ R-3050 names the same function for another cause, three skipped syncs in a row w
 
 **Closes when:** a track a stopped sync was adding, listed on Tidal anywhere but after every track that sync read there, reads as moved by a person where that sync sent no move, driven through `sync pair` beside an add that never landed and two adds of which one did. An issue: the pair is said to be synced and the order a person made is undone.
 
+**Closed 2026-12-25, #1894.** Where a stop sent no move, a track it asked Tidal for that stands there before one that stop read was put there by a person, and Tidal's order leads (`pair_stopped.adds_moved`, `docs/restart/r3076.md`). Tidal's dates must show the add to be that stop's and the other there before it, or a list from before the last whole sync, served again, would lead. `tests/test_sync_pair_stopped_add_moved.py` drives it. One moved only past tracks a sync added since that whole one, and a pair's first sync, are filed apart.
+
 ---
 
 ## R-3077. A track taken off Tidal and added back there since the last sync pair reads as a Tidal reorder, and leads over an order made in rekordbox
