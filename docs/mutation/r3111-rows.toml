@@ -7,8 +7,8 @@ description = "_unread_leads: the check asks nothing of a plan rekordbox's order
 file = "src/cratekit/sync/pair_check.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py"]
-old = '''return held is not None and not steps.has(STEP_REKORDBOX) and'''
-new = '''return held is None and not steps.has(STEP_REKORDBOX) and'''
+old = '''return held is not None and'''
+new = '''return held is None and'''
 
 [[rows]]
 id = "M2_unmoved_stops"
@@ -20,15 +20,6 @@ old = '''    if not pair_merge.order_changed(now, was):
         return False'''
 new = '''    if pair_merge.order_changed(now, was) is None:
         return False'''
-
-[[rows]]
-id = "M3_after_rekordbox_written"
-description = "_unread_leads: asked too once this run wrote rekordbox"
-file = "src/cratekit/sync/pair_check.py"
-surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py"]
-old = '''return held is not None and not steps.has(STEP_REKORDBOX) and'''
-new = '''return held is not None and'''
 
 [[rows]]
 id = "M4_old_list_stops"
@@ -45,8 +36,8 @@ description = "_as_planned: a list where only such a track stands elsewhere is n
 file = "src/cratekit/sync/pair_check.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py"]
-old = '''if differs is None and _unread_leads(one, steps, held, ids):'''
-new = '''if differs is not None and _unread_leads(one, steps, held, ids):'''
+old = '''if differs is None and _unread_leads(one, held, ids):'''
+new = '''if differs is not None and _unread_leads(one, held, ids):'''
 
 [[rows]]
 id = "M6_old_place_kept"
@@ -202,11 +193,3 @@ tests = ["tests/test_sync_pair_unread_place.py"]
 old = '''return remote_key(move.canon[content_id]) if content_id in move.canon else row_key(content_id)'''
 new = '''return row_key(content_id)'''
 
-[[rows]]
-id = "M21_unread_in_the_base"
-description = "unread_move_leads: the record's order is read with the tracks the merge is not told of"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py"]
-old = '''if (key := alias(track)) not in move.unseen)'''
-new = '''if (key := alias(track)))'''

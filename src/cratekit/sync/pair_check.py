@@ -339,7 +339,7 @@ def check(
                 )
                 continue
             if listing.window == provider_listing.WINDOW_STALE and _old_place_alone(
-                one, of(one), document.pairs.get(account_id), listing
+                one, document.pairs.get(account_id), listing
             ):
                 # R-3111. NO MOVE, so the write goes on from the order the plan read.
                 listing = replace(
@@ -460,7 +460,7 @@ def check(
                         listed=True,
                     )
                 )
-            elif _unread_leads(one, of(one), document.pairs.get(account_id), listing.order):
+            elif _unread_leads(one, document.pairs.get(account_id), listing.order):
                 moved.append(
                     Moved(
                         ACCOUNT_SIDE,
@@ -878,17 +878,17 @@ def _unread_replaced(one: PairPlan, now: Sequence[str]) -> bool:
     return bool(pair_merge.out_of_run(was, now, judged))
 
 
-def _unread_leads(one: PairPlan, steps: PairSteps, held: Any, now: Sequence[str]) -> bool:
+def _unread_leads(one: PairPlan, held: Any, now: Sequence[str]) -> bool:
     """Whether a track it cannot read moved on the account since a plan rekordbox's order leads, so a new one is led by the account's (R-3111).
 
     Written anyway, the snapshot would hold the new place beside rekordbox's order, and the
-    move be undone once the track reads. NOT ONCE THIS RUN WROTE REKORDBOX, whose order is
-    then owed to the account whatever moved there.
+    move be undone once the track reads. Once this run wrote rekordbox it recorded that
+    order as owed to the account, which no move there ends.
     """
-    return held is not None and not steps.has(STEP_REKORDBOX) and pair_plan.unread_move_leads(one, held, now)
+    return held is not None and pair_plan.unread_move_leads(one, held, now)
 
 
-def _old_place_alone(one: PairPlan, steps: PairSteps, held: Any, listing: intake_cli.Readable) -> bool:
+def _old_place_alone(one: PairPlan, held: Any, listing: intake_cli.Readable) -> bool:
     """Whether an old listing differs from the plan's only in where such a track stands (R-3111).
 
     It was asked about again for that alone (:func:`_as_planned`), so where the track stands
@@ -898,7 +898,7 @@ def _old_place_alone(one: PairPlan, steps: PairSteps, held: Any, listing: intake
     return (
         not one.taken_off_there
         and pair_merge.distinct(listing.tracks) == tuple(one.account_now)
-        and _unread_leads(one, steps, held, listing.order)
+        and _unread_leads(one, held, listing.order)
     )
 
 
@@ -1086,7 +1086,7 @@ def _as_planned(
         if one.target.new or steps.has(STEP_ACCOUNT):
             return 0 if _beyond(one, now, ordering=_ordered_by_this_run(one, steps)) else None
         differs = pair_held.first_difference(now, one.account_now)
-        if differs is None and _unread_leads(one, steps, held, ids):
+        if differs is None and _unread_leads(one, held, ids):
             # R-3111. ONE THAT DOES NOT READ ALONE STANDS ELSEWHERE, as an old list has it too.
             return pair_held.first_difference(tuple(dict.fromkeys(ids)), one.account_listed)
         return differs

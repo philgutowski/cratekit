@@ -561,8 +561,6 @@ class UnreadMove:
     linked: frozenset[str]
     certain: frozenset[str]
     standing: frozenset[str]
-    #: The keys the merge is told nothing of: those not read, and those the service took off.
-    unseen: frozenset[str]
     #: The key of each account track read as another's, and the account track each row is.
     aliased: dict[str, str]
     canon: dict[str, str]

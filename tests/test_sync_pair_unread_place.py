@@ -1247,6 +1247,16 @@ def test_nor_does_another_moved_beside_it_whose_row_no_sync_has_linked(four):
     _stops(four, "25134")
 
 
+def test_one_owed_a_place_moved_beside_one_with_no_row_stops_nothing(four):
+    """Which of two moves was a person's is not told, so a plan made of it keeps the place owed to Tidal."""
+    four.provider.members.append("t5")
+    _reads(four, "1", "5")
+    four.puts("2", "3", "4", "1")
+    exited(sync())
+    four.puts("4", "3", "2", "1")
+    _goes_ahead(four, "52134")
+
+
 @pytest.mark.parametrize("skipped, tidal", (("account", "2134"), ("rekordbox", "4132")))
 def test_one_moved_after_a_sync_that_skipped_a_side_is_judged_from_what_that_left(four, skipped, tidal):
     _reads(four, "1")
