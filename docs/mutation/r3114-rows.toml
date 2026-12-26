@@ -193,3 +193,41 @@ surface = "user"
 tests = ["tests/test_sync_pair_unread_reads.py"]
 old = '''.difference(one.places_kept)'''
 new = ''''''
+
+[[rows]]
+id = "R20_kept_order_unread"
+description = "_moved_since_whole: the order the skipped sync kept is not read"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_reads.py"]
+old = '''(*held.order_ways, (kept.account, kept.account), (listed, listed))'''
+new = '''(*held.order_ways, (listed, listed))'''
+
+[[rows]]
+id = "R21_all_said_sent"
+description = "plan_pair: the gate counts one Tidal has where rekordbox does already"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_reads.py"]
+old = '''        pair_merge.out_of_run(listed_as, merged.order, given)
+        if merged'''
+new = '''        given
+        if merged'''
+
+[[rows]]
+id = "R22_recorded_as_withdrawn"
+description = "plan_pair: a row nobody withdrew is recorded as one Tidal withdrew"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_reads.py"]
+old = '''{key: one for key, one in returned.items() if key in back}'''
+new = '''returned'''
+
+[[rows]]
+id = "R23_named_by_last_release"
+description = "plan_pair: a row of two releases is named by the release listed last"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_reads.py"]
+old = '''{alias(one): one for one in reversed(listed_order)}'''
+new = '''{alias(one): one for one in listed_order}'''
