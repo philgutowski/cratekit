@@ -280,12 +280,14 @@ def moved_among(
     beside: Iterable[str],
     *,
     in_doubt: bool = False,
+    surely: bool = False,
 ) -> frozenset[str]:
     """The ``tracks`` moved between two orders, judged by the ones ``beside`` them, over what both hold (R-3042).
 
     By the fewest moves that explain it: one is moved where it fits no longest run of
     ``beside`` that kept its order, so a track others were moved past is not. With
-    ``in_doubt`` one that fits some such run and not another is moved too.
+    ``in_doubt`` one that fits some such run and not another is moved too. With ``surely``
+    one is not where a move of another explains it in as few (R-3082).
     """
     then = {key: index for index, key in enumerate(distinct(was))}
     since = {key: index for index, key in enumerate(distinct(now)) if key in then}
@@ -306,7 +308,7 @@ def moved_among(
                 crossed = crossed or up + down - 1 == longest
             else:
                 ends[side] = max(ends[side], up if side < 0 else down)
-        if sum(ends.values()) < longest or in_doubt and crossed:
+        if sum(ends.values()) + surely < longest or in_doubt and crossed:
             moved.add(one)
     return frozenset(moved)
 

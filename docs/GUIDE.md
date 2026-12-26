@@ -3492,7 +3492,15 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   other track Tidal lists carries that ISRC. A sync that finishes the order of a
   stop that skipped rekordbox puts it where that order has it, if a past sync linked
   the row and Tidal's order led that stop too; at the finish of any other stop, or of
-  a pair's first sync, it is not placed. Nor where Tidal
+  a pair's first sync, it is not placed. Where you moved a track that reads on Tidal
+  since a stop that skipped rekordbox with Tidal's order leading, nothing of the
+  stopped order is finished, and a row past syncs linked goes where Tidal lists it
+  now (R-3082). A place rekordbox gave it that Tidal still lacked at the
+  stop is kept, unless you moved it on Tidal since past more than another one's move
+  explains. After a stop that had sent moves, only one you so moved since the syncs
+  that read the playlist settled goes there, since a half done move may be what put
+  any other where it stands, and beside it, where no such move can be (R-3116 below),
+  every other that rekordbox's place is not owed to Tidal for. Nor is it placed where Tidal
   served the playlist short, where, of
   several releases of the row, the one Tidal listed first has gone since the last
   sync or that stop, where a track Tidal had withdrawn, or a new release of it, is back at the
@@ -3532,9 +3540,9 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   version before these, one that finishes a
   stopped order, or stops while finishing one, and any after it until a whole
   sync, one after a stop whose moves may have put any such track where it stands
-  or that Tidal served without a track those moves knew, and a whole sync straight after a
-  stop do not say which led, so there rekordbox's place is kept wherever the two
-  sides differ. A place rekordbox still had
+  or that Tidal served without a track those moves knew, and a whole sync
+  straight after a stop that does not place the row itself do not say which led,
+  so there rekordbox's place is kept wherever the two sides differ. A place rekordbox still had
   for it at the last sync of both sides stands though you replace the row with
   another of the same recording before the track reads, whether the old one is
   still in your collection or not, unless the row had several releases or
