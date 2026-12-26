@@ -8,4 +8,6 @@ issue: yes
 
 **Measured cost.** Driven on fakes through `sync pair`, the same on `main`: a pair synced as 2, 3, 1, 4; 1 served with no title; rekordbox put to 1, 3, 4, 2 and the sync stopped after its first move; Tidal put to 4, 1, 2, 3 and synced; rekordbox put to 2, 3, 1, 4 and Tidal skipped at its gate. With 1 read again both sides ended 3, 1, 4, 2, an order nobody made, and with every track read 2, 3, 1, 4. No track is lost. With no order made in rekordbox after the stop it ends 3, 1, 4, 2 too, and 1, 3, 4, 2 with every track read; with no skipped side after it, right. Rare: it needs a stop, a move on Tidal and a skipped side before the track reads.
 
+**Beside it**, in the same function and each its own fault: `r3108-a-place-put-back-after-a-write-that-sent-nothing.md` and `r3108-a-short-listing-after-a-stop.md`.
+
 **Closes when:** the script above ends 2, 3, 1, 4 through `sync pair`, and the one with no order made in rekordbox since 1, 3, 4, 2. An issue: an order a person made in rekordbox is undone and the pair said synced.
