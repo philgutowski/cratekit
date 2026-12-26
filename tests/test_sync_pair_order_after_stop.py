@@ -31,6 +31,7 @@ from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
 from tests.test_sync_pair_failed_add_request import _kept_orders, _settled_as
 from tests.test_sync_pair_order_since import (
     SIDES,
+    _before_r3054,
     _on_tidal,
     _reorders,
     _served_short,
@@ -1141,10 +1142,14 @@ def test_a_move_a_person_made_past_the_moves_that_were_sent_still_leads(four):
 
 
 def test_a_move_a_person_made_before_the_stop_still_leads_though_its_moves_explain_the_rest(four):
-    """4 was put first while Tidal did not name it, so the stopped moves began from there."""
+    """4 was put first while Tidal did not name it, so the stopped moves began from there.
+
+    A stop a sync from before R-3054 left: since then that move leads, and no order is left to stop.
+    """
     four.world.unreadable = {"t4"}
     _on_tidal(four, "4123")
-    _carried_unread(four, "4", order="2134", listed="")
+    with _before_r3054(four):
+        _carried_unread(four, "4", order="2134", listed="")
     assert _said_unseen(four) == [("1234", "4", "4")]
     stood = _tidal(four)
     four.puts(*"3214")
