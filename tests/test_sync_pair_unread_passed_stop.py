@@ -1,4 +1,4 @@
-"""R-3079: a skipped sync that passes a stopped one says whose place an unread track stands in. D1 applies."""
+"""R-3079, R-3118: a sync that passes a stopped one says whose place an unread track stands in, and gives it. D1 applies."""
 
 from __future__ import annotations
 
@@ -134,13 +134,91 @@ def test_a_stop_that_sent_moves_says_nothing_of_whose_place_it_is(four):
     _stands(four, "4312", "1432")
 
 
-def test_the_sync_that_passes_the_stop_places_no_such_row_itself(four):
-    """As it was: it says whose place it is, and the one after puts the row there."""
+def test_the_sync_that_passes_the_stop_places_such_a_row_itself(four):
+    """R-3118. With Tidal skipped it writes rekordbox, which it left at 4, 3, 1, 2."""
     _stops_over(four, "1243")
     four.puts("2", "4", "3", "1")
     _on_tidal(four, "1432")
     _skipping("account")
-    assert "".join(four.held) == "4312" and _owed(four) == ""
+    assert "".join(four.held) == "1432" and _owed(four) == ""
+    exited(sync())
+    _stands(four, "1432", "1432")
+
+
+@WROTE
+@pytest.mark.parametrize(
+    "unread, stop, tidal",
+    (("1", "1243", "1432"), ("1", "1243", "4132"), ("3", "2134", "4312")),
+)
+def test_tidals_place_stands_after_a_whole_sync_straight_after_the_stop(four, rekordbox, unread, stop, tidal):
+    """R-3118. The first is the card's: both sides ended 4, 3, 1, 2 once it read."""
+    _stops_over(four, stop, unread=unread, rekordbox=rekordbox)
+    four.puts("2", "4", "3", "1")
+    _on_tidal(four, tidal)
+    assert "where the account lists it" in _gate(four)
+    exited(sync())
+    _stands(four, tidal, tidal)
+    exited(sync())
+    _stands(four, tidal, tidal)
+    _reads(four)
+    exited(sync())
+    _settled_as(four, *tidal)
+
+
+@WROTE
+def test_a_place_rekordbox_gave_it_before_the_stop_is_kept_by_the_whole_sync_straight_after(four, rekordbox):
+    _stops_over(four, "2431", rekordbox=rekordbox)
+    _on_tidal(four, "1342")
+    for _ in range(2):
+        exited(sync())
+        _stands(four, "3142", "1342")
+    _reads(four)
+    exited(sync())
+    _settled_as(four, *"3142")
+
+
+def test_a_place_owed_before_the_sync_that_stopped_is_kept_by_the_whole_sync_straight_after(four):
+    _reads(four, "1")
+    four.puts("2", "3", "4", "1")
+    exited(sync())
+    _stops_over(four, "3241")
+    _on_tidal(four, "1243")
+    exited(sync())
+    _stands(four, "2413", "1243")
+
+
+def test_a_record_from_before_what_is_owed_was_kept_places_no_row_straight_after_the_stop(four):
+    _stops_over(four, "1243")
+    _forgets_what_is_owed(four)
+    four.puts("2", "4", "3", "1")
+    _on_tidal(four, "1432")
+    exited(sync())
+    _stands(four, "4312", "1432")
+
+
+def test_a_list_served_short_straight_after_the_stop_places_no_row_and_the_next_does(four):
+    _stops_over(four, "1243")
+    four.puts("2", "4", "3", "1")
+    _on_tidal(four, "1432")
+    _short_of(four, "2", skips_rekordbox=False)
+    assert "".join(four.held) == "2431" and _owed(four) == ""
+    exited(sync())
+    _stands(four, "1432", "1432")
+
+
+def test_a_stop_that_sent_moves_places_no_row_at_the_whole_sync_straight_after(four):
+    """Tidal's place for it may be one those half done moves alone gave it."""
+    _reads(four, "1")
+    four.puts("1", "2", "4", "3")
+    four.stopped_by(lands=True, rekordbox="skip", move=1)
+    four.right()
+    for order, readings in (("1324", 3), ("1432", 2)):
+        _on_tidal(four, order)
+        for _ in range(readings):
+            gated(rekordbox="skip", account="skip")
+    four.puts("2", "4", "3", "1")
+    exited(sync())
+    _stands(four, "4312", "1432")
 
 
 @pytest.mark.parametrize("last", ("1", ""))
@@ -251,3 +329,43 @@ def test_one_the_service_brought_back_last_moves_no_row_past_a_passed_stop(four)
     _skipping("rekordbox")
     exited(sync())
     _stands(four, "1234", "1342")
+
+
+def test_one_the_service_brought_back_last_moves_no_row_straight_after_the_stop(four):
+    _withdrawn(four, "2")
+    _back(four, "1342", "2")
+    four.puts("4", "2", "3", "1")
+    _skipping("rekordbox")
+    four.puts("1", "2", "3", "4")
+    _stops_before_a_move(four)
+    _on_tidal(four, "1342")
+    exited(sync())
+    _stands(four, "1234", "1342")
+
+
+def _five_stop_over(pair, order: str, *, unread: str) -> None:
+    """A fifth track on both sides, then as :func:`_stops_over`: of two that do not read, three others do."""
+    pair.puts(*"12345", add=("5",))
+    exited(sync())
+    _stands(pair, "12345", "12345")
+    _reads(pair, *unread)
+    pair.puts(*order)
+    _stops_before_a_move(pair)
+
+
+def test_two_that_do_not_read_each_go_where_tidal_lists_them_straight_after_the_stop(four):
+    _five_stop_over(four, "13245", unread="14")
+    _on_tidal(four, "45213")
+    exited(sync())
+    _stands(four, "45213", "45213")
+    _reads(four)
+    exited(sync())
+    _settled_as(four, *"45213")
+
+
+def test_a_row_that_keeps_its_place_beside_one_that_follows_is_named_straight_after_the_stop(four):
+    """R-3080: 3 is owed rekordbox's place between 4 and 2, which changed sides since, while 1 follows Tidal."""
+    _five_stop_over(four, "14325", unread="13")
+    _on_tidal(four, "52413")
+    gate = _gate(four)
+    assert UNPLACED in gate and "Title t3" in gate and "Title t1" not in gate

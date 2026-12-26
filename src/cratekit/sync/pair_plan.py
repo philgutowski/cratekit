@@ -750,7 +750,8 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     # moves no snapshot, so the place is not lost. R-3052. Where a stopped order is finished,
     # each goes where that order has it, never where the interrupted moves left it. R-3079.
     # BESIDE A STOP WITH NOTHING LEFT TO FINISH, only where the order kept since says what is
-    # owed. The sync that passes that stop says it, and places a row only by what the stop says (R-3082).
+    # owed. The sync that passes that stop says it, and where rekordbox's order led the stop places
+    # each row by it too (R-3118). Where the account's led, by the order it owed those rows (R-3082).
     followed: Mapping[str, str] = {}
     places: Sequence[str] = listed_order
     unread_rows = {alias(one) for one in unread if one in links} & unread_keys
@@ -760,7 +761,8 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     if stopped_write is not None:
         says_owed = _says_owed(held, stopped_write, order_left) if judging and stopped is None else None
         judges_unread = says_owed is not None
-    places_unread = judges_unread and (stopped_write is None or order_left is not None)
+    passed_here = stopped_write is not None and order_left is None
+    places_unread = judges_unread and (not passed_here or says_owed.leader == pair_merge.REKORDBOX)
     if judges_unread:
         followed, owed = _unread_followed(
             None if first_sync else held,
@@ -795,7 +797,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             moved=moved_unread,
             alias=alias,
         )
-    if judging and stopped is None and stopped_write is not None and order_left is None and short is None:
+    if judging and stopped is None and passed_here and not places_unread and short is None:
         # R-3082. THE ACCOUNT WAS REORDERED SINCE THE STOP, so nothing is finished, and where it
         # lists a track now is the order that leads. WHERE A ROW IS PLACED, so is each the rule
         # above reads as moved beside it: one placed alone of two that traded places is half of
