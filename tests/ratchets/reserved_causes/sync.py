@@ -104,7 +104,10 @@ KEBAB_LITERALS = {
         'window-lags',
     ],
     # 2026-11-22, U304: sync pair's verb split into its modules.
-    'sync/pair_plan.py': ['order-moved-since-stop'],
+    'sync/pair_plan.py': [
+        'order-from-before-an-add',  # 2026-12-25, R-3126.
+        'order-moved-since-stop',
+    ],
     # 2026-11-04, U202: the rekordbox side of a pair made from the account.
     'sync/pair_reverse.py': ['decision-stale'],
     # 2026-11-22, U304: sync pair's verb split into its modules.

@@ -3405,8 +3405,9 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   a pair no sync has finished yet.
   A sync that skipped rekordbox and only added a track to Tidal may have been answered with an older
   list, so for six hours after it the order Tidal stood in before, that track last, is not read as
-  yours: an order made in rekordbox stands (R-3126). Past those hours, or once a sync has read Tidal
-  with that track in any other order, it is yours and leads if you put it back.
+  yours: an order made in rekordbox stands (R-3126), and is sent to Tidal once two readings at least
+  5 minutes apart agree on Tidal's, the pair left out until they do. Past those hours, or once a
+  sync has read Tidal with that track in any other order, it is yours and leads if you put it back.
 - A track Tidal did not name or list at the sync you answered `skip` on, or at one that stopped,
   does not change which order leads until Tidal names it again, and a track you moved it past. If
   you had moved it on Tidal by then and have not put it back, Tidal's order leads then, over one

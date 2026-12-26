@@ -527,9 +527,10 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     order_left = _kept_order(held, stopped_write) if judging else None
     stood_before = None
     if order_left is not None:
-        # R-3126. NONE IS KEPT WHERE A STOP STANDS BEHIND THE PAIR. WHERE THE ACCOUNT STILL STANDS AS IT DID BEFORE AN ADD over a list that was an old
-        # one, what was kept before that add says who changed the order since, and the add's nothing.
-        stood_before = _stood_before(order_left, listed_order or account_now, whole=short is None)
+        # R-3126. WHERE THE ACCOUNT STILL STANDS AS IT DID BEFORE AN ADD over a list that was an old
+        # one, what was kept before that add says who changed the order since, and the add's
+        # nothing. None is kept where a stop stands behind the pair.
+        stood_before = _stood_before(held, order_left, tuple(listed_order or account_now), whole=short is None)
         if stood_before is not None:
             order_left = stood_before if stood_before.leader else None
     if judging and stopped_write is None:
@@ -999,6 +1000,8 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             )
             account_before = tuple(listed_order or account_now)
 
+    if stood_before is not None and account_order is not None:
+        _agreed_before(reader, target, held, name, stood_before, account_before)
     for remote_id in acquire:
         reader.asked.setdefault(remote_id, (target.key, name))
     plan = PairPlan(
@@ -1343,11 +1346,12 @@ def _kept_order(held: Any, write: pair_stopped.StoppedWrite | None) -> Any:
     return kept if at is not None and at >= _last_stop(write).at else None
 
 
-def _stood_before(kept: Any, reading: Sequence[str], *, whole: bool) -> Any:
+def _stood_before(held: Any, kept: Any, reading: tuple[str, ...], *, whole: bool) -> Any:
     """What was kept before the add that left ``kept``, where ``reading`` shows the account still in its order, or None (R-3126).
 
     WITHIN THE HOURS THE PROVIDER MAY HAVE SERVED THAT ADD AN OLD LIST, asked from when it was
-    asked for. Past them such an order is a person's, as any but the one kept is.
+    asked for to when the account was first read so. Past them such an order is a person's, as
+    any but the one kept is.
 
     ONLY A LIST HOLDING EVERY TRACK SO ADDED, where it is ``whole``: one without is from before an
     add, so says nothing of where the account stands since, and moves planned from it would land on
@@ -1357,14 +1361,46 @@ def _stood_before(kept: Any, reading: Sequence[str], *, whole: bool) -> Any:
 
     if pair_stopped.shows(kept.account, reading) or whole and not set(kept.added) <= set(reading):
         return None
-    return next(
-        (
-            one
-            for one in kept.before
-            if pair_stopped.shows(one.account, reading)
-            and pair_held.lately(placeholders.parse_hearted(one.at), pair_model._now())
-        ),
-        None,
+    for one in kept.before:
+        at = placeholders.parse_hearted(one.at)
+        read_at = _read_since(held, at, reading) or pair_model._now()
+        if pair_stopped.shows(one.account, reading) and pair_held.lately(at, read_at):
+            return one
+    return None
+
+
+def _read_since(held: Any, at: datetime | None, reading: tuple[str, ...]) -> datetime | None:
+    """When a sync since ``at`` first kept ``reading`` as the account's order, or None (R-3126)."""
+    from cratekit.favorites import placeholders
+
+    seen_at = placeholders.parse_hearted(held.seen_at)
+    since = seen_at is not None and (at is None or seen_at >= at)
+    return seen_at if since and tuple(held.seen or ()) == reading else None
+
+
+def _agreed_before(reader: _Reader, target: Target, held: Any, name: str, was: Any, reading: tuple[str, ...]) -> None:
+    """Return when the account may be moved from ``reading``, the order ``was`` an add left it in, else hold the pair (R-3126).
+
+    ONE LIST IN THAT ORDER MAY BE AN OLD ONE ITSELF, from between the add and an order a person
+    made since, and moves planned from it would undo that one. So a reading kept by a sync at
+    least :data:`AGREE_AFTER` before must agree, as :func:`_pending` asks of a pending order.
+    """
+    from cratekit.favorites import placeholders
+
+    seen_at = _read_since(held, placeholders.parse_hearted(was.at), reading)
+    if seen_at is None:
+        reader.see(target.account_id, reading)
+    elif pair_model._now() - seen_at >= AGREE_AFTER:
+        return
+    raise refuse(
+        SETTLING,
+        f"the account playlist {name or target.account_id} reads in the order it stood in before "
+        f"a sync last added to it, and the provider may be serving an older order: the pair was "
+        f"not synced this run, and nothing is written from that order until a reading at least "
+        f"{int(AGREE_AFTER.total_seconds() // 60)} minutes later agrees",
+        steps=("sync the pair again in a few minutes",),
+        origin=_ORIGIN,
+        detail={"account_id": target.account_id, "problem": "order-from-before-an-add"},
     )
 
 

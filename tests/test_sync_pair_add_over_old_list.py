@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import json
 from dataclasses import replace
+from datetime import timedelta
 
 import pytest
 
 from cratekit.core.cause import CratekitError
 from cratekit.modules.outbound import pairs
+from cratekit.sync import pair_plan
 from tests._sync_builders import exited
 from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_rebuild import _release_process_locks as _release_process_locks  # noqa: PLC0414
@@ -19,7 +21,13 @@ from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
 from tests.test_sync_pair_discover import sync
 from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
 from tests.test_sync_pair_failed_add_request import _settled_as
-from tests.test_sync_pair_order_after_stop import _five_lands_over, _hours_on, _stays, _tidal
+from tests.test_sync_pair_order_after_stop import (
+    _five_lands_over,
+    _hours_on,
+    _left_out,
+    _stays,
+    _tidal,
+)
 from tests.test_sync_pair_order_since import _on_tidal, _served_short, _served_whole, _skipping
 from tests.test_sync_pair_order_since import four as four  # noqa: PLC0414
 from tests.test_sync_pair_two_stops import MovingClient, MovingPlaylist, Twice
@@ -101,8 +109,9 @@ def test_an_order_made_on_tidal_that_rekordbox_was_still_owed_is_brought_in(four
 def test_once_a_sync_that_skipped_tidal_read_it_so_that_order_stays_nobodys(four, hours):
     _sent(four)
     _five_lands_over(four, "2134")
-    four.right()
-    _skipping("account")
+    for _ in range(2):
+        four.right()
+        _skipping("account")
     assert _before(four) == [] and four.held == list("21345")
     _hours_on(four, hours)
     _stays(four, "21345")
@@ -112,6 +121,7 @@ def test_a_stop_among_the_moves_that_put_tidal_right_still_says_a_sync_skipped_a
     """Judged from the snapshot, no order having been kept before the add."""
     _sent(four, whole=True)
     _five_lands_over(four, "2134")
+    _left_out(four)
     four.stopped_by(lands=True, move=1, rekordbox="skip")
     assert four.pair().side_skipped and _before(four) == []
     for _ in range(3):
@@ -151,6 +161,43 @@ def test_once_a_list_shows_the_new_track_in_another_order_the_one_before_is_a_pe
     _on_tidal(four, "43215")
     exited(sync())
     _settled_as(four, *"43215")
+
+
+def test_moves_wait_for_a_second_list_five_minutes_later_to_agree(four, monkeypatch):
+    """Nothing is written from the first, and what is left out is said."""
+    _sent(four)
+    _five_lands_over(four, "2134")
+    monkeypatch.setattr(pair_plan, "AGREE_AFTER", timedelta(minutes=5))
+    for hours in (0, 0.05):
+        _hours_on(four, hours)
+        said = _left_out(four)
+        assert "reads in the order it stood in before a sync last added to it" in said and "5 minutes" in said
+    _hours_on(four, 0.1)
+    four.right()
+    exited(sync())
+    _settled_as(four, *"21345")
+
+
+def test_a_list_first_read_within_the_six_hours_is_agreed_with_past_them(four):
+    _sent(four)
+    _five_lands_over(four, "2134")
+    _left_out(four)
+    _hours_on(four, 7)
+    _stays(four, "21345")
+
+
+@pytest.mark.parametrize("skipped", ("rekordbox", None))
+@pytest.mark.parametrize("last", ("35214", "23451"))
+def test_an_order_made_on_tidal_since_the_add_is_not_moved_from_one_old_list(four, last, skipped):
+    """Tidal's own order under the add served once more, after a person put it to another."""
+    _sent(four)
+    _five_lands_over(four, "2134")
+    _on_tidal(four, last)
+    _served(four, "43215", lambda: exited(sync()) if skipped is None else _skipping(skipped))
+    assert _tidal(four) == last
+    four.right()
+    exited(sync())
+    _settled_as(four, *last)
 
 
 def test_past_six_hours_after_the_add_the_order_before_is_a_persons(four):

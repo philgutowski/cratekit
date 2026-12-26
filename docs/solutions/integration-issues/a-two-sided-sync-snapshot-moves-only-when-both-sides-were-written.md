@@ -216,8 +216,11 @@ on the account, still owed to rekordbox, would be undone by the list from before
 the add replaced is kept beside the new one (`OrderLeft.before`), and where a list holding the added track
 shows the account in its order the next plan is judged from it alone. A list without that track is from
 before the add and shows that order whichever way the add landed: taken as a sign too, in the first
-build, it had moves planned from an old list where nothing was wrong. That lapses six hours after the add, and is not said where
-the record was already that old when the add was asked for, since the list was then no old one.
+build, it had moves planned from an old list where nothing was wrong. Nor is one list that holds it
+enough to move anything: from between the add and an order a person made since it reads just the
+same, so the pair is held until a second reading minutes later agrees. That lapses six hours after
+the add, and is not said where the record was already that old when the add was asked for, since the
+list was then no old one.
 
 ## A stop leaves an order as a skipped side does (R-3044, 2026-12-24)
 
