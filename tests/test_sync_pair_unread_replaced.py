@@ -23,7 +23,7 @@ from tests.test_sync_pair_order_since import four as four  # noqa: PLC0414
 from tests.test_sync_pair_two_stops import Twice
 from tests.test_sync_pair_two_stops import pair as pair  # noqa: PLC0414
 from tests.test_sync_pair_unread_first import _same_isrc
-from tests.test_sync_pair_unread_place import _reads
+from tests.test_sync_pair_unread_place import _goes_ahead, _reads
 from tests.test_sync_pair_unread_returned import _back, _withdrawn
 
 #: Whether the row replaced stays in the collection.
@@ -541,3 +541,21 @@ def test_a_row_put_in_for_one_tidal_withdrew_and_listed_again_keeps_its_place(fo
         exited(sync())
         _held(four, "1923", "1234")
     _reads_and_stands(four, "1923")
+
+
+@STAYS
+def test_a_move_at_the_gate_ends_no_place_owed_the_new_row_of_one_that_reads(placed, stays):
+    """R-3111. 4 reads again and is owed the place, so a plan made after 3 moved is led by rekordbox too."""
+    _replaced(placed, stays=stays)
+    _reads(placed, "3")
+    _goes_ahead(placed, "3124")
+
+
+def test_the_new_row_moved_in_rekordbox_leads_over_a_move_at_the_gate_that_counts_for_nothing(four):
+    """R-3111. 5 has no row, so which of the two moves was a person's is not told; 9 is read as 4 on both sides."""
+    four.provider.members.append("t5")
+    _reads(four, "1", "5")
+    four.puts("2", "3", "4", "1")
+    exited(sync())
+    _replaced(four, "9231", stays=True)
+    _goes_ahead(four, "52134")
