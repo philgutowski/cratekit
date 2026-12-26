@@ -342,6 +342,8 @@ def check(
                 served = (
                     f"it declares {short.declared} track(s) and served {short.listed}"
                     if short is not None
+                    else f"it served the {len(listing.order)} track(s) the plan read"
+                    if one.taken_off_there and tuple(listing.order) == tuple(one.account_listed)
                     else f"it was synced lately and served {len(listing.order)} track(s) "
                     f"other than the plan's"
                     if there is None or there.doubt(listing.order) is None
@@ -845,12 +847,14 @@ def _landed_moved(db: Any, one: PairPlan, landed: Mapping[str, Any], moved: list
 def _unread_replaced(one: PairPlan, now: Sequence[str]) -> bool:
     """Whether a track whose row the plan puts where the account lists it stands elsewhere there now (R-3043).
 
-    Written anyway, the snapshot would hold the new place beside rekordbox's old one, and
-    the move be undone once the track reads.
+    Or one whose row it leaves because the track had not moved (R-3072). Written anyway, the
+    snapshot would hold the new place beside rekordbox's old one, and the move be undone
+    once the track reads.
     """
-    others = {named.remote_id for named in one.unread} - set(one.unread_placed)
+    judged = (*one.unread_placed, *one.unread_held)
+    others = {named.remote_id for named in one.unread} - set(judged)
     was = [track for track in one.account_listed if track not in others]
-    return bool(pair_merge.out_of_run(was, now, one.unread_placed))
+    return bool(pair_merge.out_of_run(was, now, judged))
 
 
 def _ordered_by_this_run(one: PairPlan, steps: PairSteps) -> bool:
@@ -1010,9 +1014,15 @@ def _as_planned(
 
     ``there`` (R-2995) is what a stopped write of this pair left: one from before that
     write reads as the plan read it, so it is held to that as well, as a new plan is.
+
+    A PLAN THAT TAKES A ROW OUT FOR A TRACK GONE FROM THE ACCOUNT (R-3067) has the list it
+    checks read again on every page past the first track, however long ago the pair was
+    written: one from before a person put that track back is the plan's own.
     """
     from cratekit.sync import pair_held, pair_read
 
+    if one.taken_off_there and not steps.has(STEP_ACCOUNT):
+        return lambda ids: provider_listing.every_page(len(ids) + 1)
     if steps.has(STEP_ACCOUNT):
         written = steps.get(STEP_ACCOUNT)
     elif held is not None and (held.left_at or held.synced):
