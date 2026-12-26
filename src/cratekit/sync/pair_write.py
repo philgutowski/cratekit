@@ -277,7 +277,7 @@ def _leading(
     counted: no write took it. WHERE IT LED THE LAST SYNC, what was known to be moved by then is
     let go too, whichever leads now. NOR IS ONE STILL MOVED that ``now``, the order kept, has
     where it was last known, as a write of ours may have put it back, NOR, WITH A STOPPED WRITE IN
-    HAND, one ``unseen`` does not say was moved: judged from the order kept as it was let go, where
+    HAND, one ``unseen`` does not say was moved, or names nowhere: judged from the order kept as it was let go, where
     that write left the account would read as a later move of it. ONE NOT LISTED (``withheld``)
     stands nobody knows where, so what was said of it stays.
     """
@@ -288,13 +288,14 @@ def _leading(
     if kept is not None and kept.leader == pair_merge.ACCOUNT:
         before = {track for order in kept.may_lead for track in order.moved}
     said = {track for order in unseen for track in order.moved}
+    named = {track for order in unseen for track in order.tracks}
 
     def lets_go(track: str, known: Sequence[str], moved: bool) -> bool:
         if track in absent:
             return False
         if led or track in before:
             return True
-        if moved and one.stop_ways and track not in said:
+        if one.stop_ways and track not in (said if moved else named):
             return True
         return moved and not pair_merge.moved_among(known, now, (track,), one.account_now)
 

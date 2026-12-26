@@ -1097,6 +1097,17 @@ TAKEN = (
     (("unread 1", "account 2314", "skips rekordbox", "rekordbox 1342", "move 1", "account 4123", "syncs", "skips account"), "1342"),
     (("unread 2", "account 1342", "skips rekordbox", "rekordbox 2341", "move 1 skip", "account 1243", "syncs", "before apply", "rekordbox 4321"), "4321"),
     (("unread 2", "account 2134", "skips rekordbox", "rekordbox 4321", "move 1 skip", "account 1243", "syncs", "before apply"), "4321"),
+    # The same with two not read that changed places, of which neither is said to be the one moved.
+    (
+        ("unread 34", "account 1243", "skips rekordbox", "rekordbox 3241", "move 1", "account 1234", "syncs")
+        + ("rekordbox 2341", "skips account"),
+        "2341",
+    ),
+    (
+        ("unread 23", "account 1342", "skips rekordbox", "rekordbox 3241", "before skip", "account 1234", "skips account")
+        + ("rekordbox 1243",),
+        "1243",
+    ),
     # With no stop, one let go and moved again on Tidal is a person's, though back where it first stood.
     (("unread 1", "account 2314", "skips rekordbox", "rekordbox 3214", "skips rekordbox", "account 1324", "skips rekordbox"), "1324"),
     # Two that changed places on Tidal then: which one moved is not known, and neither is let go.

@@ -201,8 +201,8 @@ description = "_leading: a stopped write's own move of a track let go before it 
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
-old = '''if moved and one.stop_ways and track not in said:'''
-new = '''if False and one.stop_ways and track not in said:'''
+old = '''if one.stop_ways and track not in (said if moved else named):'''
+new = '''if not moved and one.stop_ways and track not in named:'''
 
 [[rows]]
 id = "M22_no_stop_asked"
@@ -210,5 +210,14 @@ description = "_leading: a person's move back to where a track first stood is le
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
-old = '''if moved and one.stop_ways and track not in said:'''
-new = '''if moved and track not in said:'''
+old = '''if one.stop_ways and track not in (said if moved else named):'''
+new = '''if track not in (said if moved else named):'''
+
+[[rows]]
+id = "M23_two_that_changed_places_lead"
+description = "_leading: with a stopped write in hand, two not read that changed places are still said to lead"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
+old = '''if one.stop_ways and track not in (said if moved else named):'''
+new = '''if moved and one.stop_ways and track not in said:'''

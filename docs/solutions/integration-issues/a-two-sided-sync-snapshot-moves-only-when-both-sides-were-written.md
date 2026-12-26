@@ -363,8 +363,12 @@ moved too, the move led again over an order made in rekordbox after it (R-3108),
 account was judged against the place from before it (R-3109). So what a sync keeps of a track it could not
 read depends on what led it, not only on what it could read.
 
-Two traps. Counting is not leading: where rekordbox's order was still owed it leads all the same, no write
+Three traps. Counting is not leading: where rekordbox's order was still owed it leads all the same, no write
 took the move, and it must be kept. And one fact had two readers. The kept move also says a row is owed no
 place in rekordbox, so letting go of it gave a row half of an order nobody made. The two are kept apart
 now, `OrderLeft.unseen` for where a row is placed and `may_lead` for who leads, and only the second lets go.
 It took hundreds of random histories to show it once: every script of the finding ended right without it.
+And a move let go is judged next from the order kept as it was let go, so where a stopped write is in hand,
+what that write left on the account read as a later move. What may lead is therefore held within what is
+kept, and by both ways a track is kept there: said to be moved, or named with another that changed places
+with it, neither said to be the one moved. The first review found one way and the second the other.
