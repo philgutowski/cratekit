@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -332,6 +332,8 @@ def order_left(
     """
     from cratekit.modules.outbound import pairs
 
+    # As every sync since the snapshot left it, whichever record this one judged by.
+    stops_alone = held.order_left is None or held.order_left.stops_alone
     held = _judged_from(one, held)
     was = held.order_left.account if held.order_left is not None else held.account or ()
     now = tuple(account_after if account_after is not None else one.account_listed)
@@ -381,7 +383,7 @@ def order_left(
         finished_at=finished_at,
         unseen=_unseen(one, held, was, taken, listed),
         owed=_owed(one, held, now, rekordbox),
-        stops_alone=not skipped and (held.order_left is None or held.order_left.stops_alone),
+        stops_alone=not skipped and stops_alone,
         may_stand=may_stand,
         added=added,
         before=before,
@@ -390,6 +392,8 @@ def order_left(
 
 def _judged_from(one: PairPlan, held: Any) -> Any:
     """``held`` as ``one`` judged it: with what was kept before an add, where the account was read in that order (R-3126)."""
+    from dataclasses import replace
+
     for was in held.order_left.before if held.order_left is not None and one.stood_before else ():
         if was.account == one.stood_before:
             return replace(held, order_left=was if was.leader else None)
@@ -406,6 +410,8 @@ def _before_adds(
     that one. ONLY WHILE THAT LIST MAY BE SO OLD, so not of what was kept longer ago. An earlier
     add's is kept until a list tells, or a write moves the account or gives rekordbox an order.
     """
+    from dataclasses import replace
+
     from cratekit.favorites import placeholders
     from cratekit.modules.outbound import pairs
 

@@ -93,6 +93,19 @@ def test_once_a_sync_that_skipped_tidal_read_it_so_that_order_stays_nobodys(four
     _stays(four, "21345")
 
 
+def test_a_stop_among_the_moves_that_put_tidal_right_still_says_a_sync_skipped_a_side(four):
+    """Judged from the snapshot, no order having been kept before the add."""
+    _sent(four, whole=True)
+    _five_lands_over(four, "2134")
+    four.stopped_by(lands=True, move=1, rekordbox="skip")
+    assert four.pair().side_skipped and _before(four) == []
+    for _ in range(3):
+        four.right()
+        exited(sync())
+        assert four.held == list("21345")
+    _settled_as(four, *"21345")
+
+
 def test_an_order_made_in_rekordbox_since_the_add_leads(four):
     _sent(four)
     _five_lands_over(four, "2134")
