@@ -268,6 +268,7 @@ def _leading(
     taken: Collection[str],
     listed: Sequence[str],
     now: Sequence[str],
+    unseen: Sequence[Any],
 ) -> Any:
     """What :func:`_unseen` says without the moves already let lead, which lead over no order made since (R-3108).
 
@@ -275,20 +276,25 @@ def _leading(
     stands, so a move made by then is in it. Not where rekordbox's led, though the move was
     counted: no write took it. WHERE IT LED THE LAST SYNC, what was known to be moved by then is
     let go too, whichever leads now. NOR IS ONE STILL MOVED that ``now``, the order kept, has
-    where it was last known, as a write of ours may have put it back. ONE NOT LISTED
-    (``withheld``) stands nobody knows where, so what was said of it stays.
+    where it was last known, as a write of ours may have put it back, NOR, WITH A STOPPED WRITE IN
+    HAND, one ``unseen`` does not say was moved: judged from the order kept as it was let go, where
+    that write left the account would read as a later move of it. ONE NOT LISTED (``withheld``)
+    stands nobody knows where, so what was said of it stays.
     """
     kept = held.order_left
     absent = set(was) - set(one.account_listed) if one.withheld else set()
     led = one.merged.leader == pair_merge.ACCOUNT
     before: set[str] = set()
     if kept is not None and kept.leader == pair_merge.ACCOUNT:
-        before = {track for unseen in kept.may_lead for track in unseen.moved}
+        before = {track for order in kept.may_lead for track in order.moved}
+    said = {track for order in unseen for track in order.moved}
 
     def lets_go(track: str, known: Sequence[str], moved: bool) -> bool:
         if track in absent:
             return False
         if led or track in before:
+            return True
+        if moved and one.stop_ways and track not in said:
             return True
         return moved and not pair_merge.moved_among(known, now, (track,), one.account_now)
 
@@ -374,7 +380,7 @@ def order_left(
     elif finished_at and pair_stopped.reordered(was, now):
         finished_at = stamp if one.stop_finished else ""
     unseen = _unseen(one, held, was, taken, listed, held.order_left.unseen if held.order_left is not None else ())
-    leading = _leading(one, held, was, taken, listed, now)
+    leading = _leading(one, held, was, taken, listed, now, unseen)
     return pairs.OrderLeft(
         account=now,
         rekordbox=rekordbox,

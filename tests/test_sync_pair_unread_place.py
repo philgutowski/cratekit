@@ -1088,6 +1088,17 @@ TAKEN = (
     # A move no sync knew of, and one a sync counted while rekordbox's order, still owed, led: each still leads.
     (("unread 3", "rekordbox 2134", "skips account", "account 3124"), "3124"),
     (("unread 3", "rekordbox 2134", "skips rekordbox", "account 3214", "skips rekordbox"), "3214"),
+    # A move let go, then a stopped write still in hand: where the account stands since is no later move of it.
+    (
+        ("unread 1", "account 2314", "skips rekordbox", "rekordbox 1342", "move 1", "account 4123", "syncs")
+        + ("rekordbox 2314", "skips account"),
+        "2314",
+    ),
+    (("unread 1", "account 2314", "skips rekordbox", "rekordbox 1342", "move 1", "account 4123", "syncs", "skips account"), "1342"),
+    (("unread 2", "account 1342", "skips rekordbox", "rekordbox 2341", "move 1 skip", "account 1243", "syncs", "before apply", "rekordbox 4321"), "4321"),
+    (("unread 2", "account 2134", "skips rekordbox", "rekordbox 4321", "move 1 skip", "account 1243", "syncs", "before apply"), "4321"),
+    # With no stop, one let go and moved again on Tidal is a person's, though back where it first stood.
+    (("unread 1", "account 2314", "skips rekordbox", "rekordbox 3214", "skips rekordbox", "account 1324", "skips rekordbox"), "1324"),
     # Two that changed places on Tidal then: which one moved is not known, and neither is let go.
     (("unread 12", "rekordbox 3124", "skips rekordbox", "account 2134", "skips rekordbox"), "2134"),
 )
@@ -1106,11 +1117,8 @@ def test_a_move_a_sync_took_as_tidals_order_leads_over_none_made_since(four, ste
 @pytest.mark.parametrize("synced, last", (((), "2134"), (("skips account",), "3214")), ids=("read-at-once", "synced-first"))
 def test_an_order_kept_by_a_sync_from_before_this_reads_as_it_did(four, synced, last):
     """R-3108. It says nothing of what may lead, so all it kept as moved does, until a sync since lets go of it."""
-    def said(one, held, was, taken, listed, _now):
-        return pair_write._unseen(one, held, was, taken, listed, held.order_left.unseen if held.order_left else ())
-
     with four.monkeypatch.context() as older:
-        older.setattr(pair_write, "_leading", said)
+        older.setattr(pair_write, "_leading", lambda *given: given[-1])
         _told(four, "unread 1", "rekordbox 1324", "account 2134", "skips rekordbox")
     assert "leading" not in four.pair().order_left.to_json()
     _told(four, "rekordbox 3214", *synced, "unread", "syncs", "syncs")

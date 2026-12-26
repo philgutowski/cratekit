@@ -85,9 +85,9 @@ description = "_leading: whether our own write put a track back is judged by the
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
-old = '''listed, now)
+old = '''listed, now, unseen)
     return pairs.OrderLeft'''
-new = '''listed, one.account_listed)
+new = '''listed, one.account_listed, unseen)
     return pairs.OrderLeft'''
 
 [[rows]]
@@ -194,3 +194,21 @@ surface = "user"
 tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_unread_place.py"]
 old = '''if self.leading is not None else {}'''
 new = '''if self.leading else {}'''
+
+[[rows]]
+id = "M21_stops_own_move_leads"
+description = "_leading: a stopped write's own move of a track let go before it leads as a person's"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
+old = '''if moved and one.stop_ways and track not in said:'''
+new = '''if False and one.stop_ways and track not in said:'''
+
+[[rows]]
+id = "M22_no_stop_asked"
+description = "_leading: a person's move back to where a track first stood is let go though no write stopped"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
+old = '''if moved and one.stop_ways and track not in said:'''
+new = '''if moved and track not in said:'''
