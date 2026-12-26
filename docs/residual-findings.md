@@ -3750,6 +3750,8 @@ R-3050 names the same function for another cause, three skipped syncs in a row w
 
 **Closes when:** a sync that skips a side and finishes no stopped order says what is owed though a stop is on record, driven through `sync pair`. An issue: an order a person made on Tidal is undone and the pair said synced. Not the finish of a stop that skipped rekordbox (R-3052).
 
+**Closed 2026-12-25, #1896.** Beside a stop with nothing left to finish, what is owed is read off the order a sync since it kept, or the one the stop kept before it asked Tidal anything, where no stop sent a move (`_says_owed`, `docs/restart/r3079.md`). `tests/test_sync_pair_unread_passed_stop.py` drives it. A whole sync straight after the stop, a stop that sent moves and one tried again are filed apart.
+
 ---
 
 ## R-3080. Where Tidal's order leads a sync pair and one of two tracks Tidal lists with no title or artist follows Tidal while the other keeps its place behind its rekordbox neighbour, rekordbox is put in an order neither side had, and once they read Tidal is put in it too
@@ -4279,3 +4281,55 @@ beside it agrees. The sync's own add, off in rekordbox alone since, then comes b
 **Closes when:** a track that read since, owed its place in the order kept, makes rekordbox lead where neither side changed, driven through `sync pair` with R-3099's scenario beside this one, which one change may mend. An issue: an order a person made in rekordbox is undone and the pair said synced.
 
 **Closed 2026-12-26, #1932.** Such a row keeps the place rekordbox gave it, as one Tidal withdrew and lists again does, and Tidal's order is written to match, unless a person moved something on Tidal since the last sync of both (`docs/restart/r3114.md`). `tests/test_sync_pair_unread_reads.py` drives it.
+
+---
+
+## R-3115. After sync pairs that skipped a side, with rekordbox put back in the order of the last whole sync, a track Tidal lists with no title or artist loses the place both sides held it in, though the order kept says rekordbox's place for it is still owed
+
+**Found:** at the build of R-3079, #1896, 2026-12-25.
+
+**The mechanism.** `_unread_followed` judges by the order kept since only where rekordbox's differs there from the last whole sync's. Where rekordbox was put back in that order, it compares the sides as the snapshot has them, which agree, so the track follows Tidal. What the kept order says is owed is read only to say a place is not. Tidal may by then stand where the sync's own write of the others left the track.
+
+**Measured cost.** Driven on fakes through `sync pair` with no stop, so the same on `main`: a pair synced whole as 1, 4, 2, 3 with 4 served with no title; rekordbox put to 1, 3, 2, 4, Tidal to 1, 3, 4, 2, and a sync skipped Tidal; rekordbox put back to 1, 4, 2, 3 and a sync skipped rekordbox, which left Tidal at 1, 2, 3, 4 and said 4 is owed; rekordbox put to 4, 1, 3, 2, Tidal to 3, 2, 1, 4, and a sync skipped Tidal. Both sides ended 3, 2, 1, 4, with 4 last, where nobody had put it. Seen in one of 241 random scripts. No track is lost.
+
+R-3070 names the same function and is another fault, a row replaced by one of the same recording.
+
+**Closes when:** a row the kept order says is owed is held there too, driven through `sync pair`. An issue: a place a person gave a track is undone and the pair said synced.
+
+---
+
+## R-3116. After a sync pair that stopped among its moves on Tidal, a sync that skips a side says nothing of whose place a track Tidal lists with no title or artist stands in, and an order a person made on Tidal since is undone once it reads
+
+**Found:** at the build of R-3079, #1896, 2026-12-25.
+
+**The mechanism.** The moves a stopped write sent can carry an unread track past others, so where Tidal lists it since may be a place nobody gave it. R-3079 reads what the stop kept as owed only where it sent no move, so after one that did what is owed stays not known until a whole sync, and rekordbox's place is kept.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same on `main`: a pair synced as 1, 2, 3, 4; 1 served with no title, rekordbox put to 1, 2, 4, 3, the sync stopped at its first move; Tidal put to 1, 3, 2, 4 and then to 1, 4, 3, 2, each read until it settled; rekordbox put to 2, 4, 3, 1 and a sync skipped rekordbox. The next left rekordbox at 4, 3, 1, 2 and Tidal at 1, 4, 3, 2, and with 1 read again the one after put Tidal to 4, 3, 1, 2. No track is lost.
+
+**Closes when:** a track whose place on Tidal a person set after such a stop, and not its half done moves, is known for one and followed, driven through `sync pair`. An issue: an order a person made on Tidal is undone and the pair said synced.
+
+---
+
+## R-3117. After a sync pair stopped and the next stopped too while finishing it, or skipped a side, a later one that skips a side says nothing of whose place a track Tidal lists with no title or artist stands in, and its place on Tidal is lost once it reads
+
+**Found:** at the review of R-3079, #1896, 2026-12-25.
+
+**The mechanism.** A plan that finishes a stopped order judges no unread track (R-3043, R-3052), so what it keeps, stopping again or skipping a side, does not say what is owed. R-3079 reads what the last stop or a sync since kept, and what is not known stays not known, so every sync until a whole one says nothing.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same on `main`: a pair synced as 1, 2, 3, 4; 1 served with no title, rekordbox put to 1, 2, 4, 3, the sync stopped before its first move and stopped the same way again; then rekordbox put to 2, 4, 3, 1, Tidal to 1, 4, 3, 2, and a sync skipped rekordbox. The next left rekordbox at 4, 3, 1, 2 and Tidal at 1, 4, 3, 2, and with 1 read again the one after put Tidal to 4, 3, 1, 2. The same with the second stop replaced by a sync that skipped rekordbox and finished the order. Continuing the stopped run by its id is not affected. No track is lost.
+
+**Closes when:** a sync finishing a stopped order that sent no move says again what was owed before it, driven through `sync pair`. An issue: an order a person made on Tidal is undone and the pair said synced, after a plain second try.
+
+---
+
+## R-3118. Where a whole sync comes straight after a sync pair that stopped before its first move, and Tidal was reordered since, a track Tidal lists with no title or artist keeps rekordbox's place, and Tidal's order is undone once it reads
+
+**Found:** at the build of R-3079, #1896, 2026-12-25.
+
+**The mechanism.** R-3079 has a sync that skips a side past a stopped one say whose place each unread track stands in, and the sync after places the row by it. The sync that itself passes the stop places none (`plan_pair` empties `followed` where no order was kept since the stop). R-3082, #1901, is the same loss after a stop whose order Tidal's led; here rekordbox's led it. Where that sync is whole, its snapshot moves with the row where rekordbox had it, so the sides stand apart there and nothing says why.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same on `main`: a pair synced as 1, 2, 3, 4; 1 served with no title, rekordbox put to 1, 2, 4, 3, the sync stopped before its first move with rekordbox skipped; then rekordbox put to 2, 4, 3, 1, Tidal to 1, 4, 3, 2, and a whole sync. It left rekordbox at 4, 3, 1, 2 and Tidal at 1, 4, 3, 2, and with 1 read again the next put Tidal to 4, 3, 1, 2. No track is lost.
+
+The review drove the same with the clause that empties it taken out: both sides ended 1, 4, 3, 2, a place still owed to rekordbox stood, and 432 random scripts showed no loss.
+
+**Closes when:** the sync that passes a stop which sent no move places such a row by what that stop kept as owed, driven through `sync pair`. An issue: an order a person made on Tidal is undone and the pair said synced.

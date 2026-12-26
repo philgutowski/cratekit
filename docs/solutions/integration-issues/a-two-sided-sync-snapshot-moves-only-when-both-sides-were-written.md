@@ -359,6 +359,12 @@ plan has to pick one, and a record of that pick settles the other's place for go
 not of the unread ones alone. And not knowing, a record from before this or a stop being finished, is
 kept apart from knowing that nothing is owed (None and an empty list), and is judged as it was.
 
+A stop with nothing left to finish knows as much as a skipped sync does (R-3079). It stays on record
+until a whole sync, so "a stopped write is on record" is not "its order is being finished", and read as
+that it left every sync after the stop not knowing. What the stop kept before it asked the account
+anything says what was owed then, and holds only while it sent no move: a half done move carries a track
+the merge cannot read past others, and the place that leaves it in is nobody's.
+
 What is owed was read only while the track did not read (R-3114, 2026-12-26). Once it did, the kept order
 was asked who had led, and the account had, by default: a place given to a track no merge reads moves
 neither side's order. So a row still owed is held where it stands once its track reads, as R-3099 holds
