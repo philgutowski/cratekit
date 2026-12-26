@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-from cratekit.modules.outbound import pairs
-from tests._sync_builders import exited
+from cratekit.modules.outbound import pairs, tidal_account
+from tests._sync_builders import exited, failed
+from tests.cli_drive import drive
 from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_rebuild import _release_process_locks as _release_process_locks  # noqa: PLC0414
 from tests.test_rebuild import cfg as cfg  # noqa: PLC0414
@@ -16,6 +17,7 @@ from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
 from tests.test_sync_pair_discover import sync
 from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
 from tests.test_sync_pair_failed_add_request import _settled_as
+from tests.test_sync_pair_hidden_stop import _drops
 from tests.test_sync_pair_order_since import _on_tidal, _skipping, _stops_before_a_move
 from tests.test_sync_pair_order_since import four as four  # noqa: PLC0414
 from tests.test_sync_pair_two_stops import pair as pair  # noqa: PLC0414
@@ -90,12 +92,13 @@ def test_a_place_owed_before_the_sync_that_stopped_is_still_owed(four):
     _stands(four, "2413", "1243")
 
 
-def test_a_skipped_sync_that_finishes_the_stopped_order_says_nothing_of_what_is_owed(four):
-    _stops_over(four, "1243")
+@pytest.mark.parametrize("order, owed", (("1243", ""), ("2431", "2431")))
+def test_a_skipped_sync_that_finishes_the_stopped_order_says_again_what_is_owed(four, order, owed):
+    """R-3117. Tidal has every other track as rekordbox does, and 1 where it stood."""
+    _stops_over(four, order)
     four.right()
     _skipping("rekordbox")
-    kept = four.pair().order_left
-    assert kept.finishing and kept.owed is None
+    assert four.pair().order_left.finishing and _owed(four) == owed
 
 
 @pytest.mark.parametrize("forgets", ("stop", "skip"))
@@ -251,3 +254,138 @@ def test_one_the_service_brought_back_last_moves_no_row_past_a_passed_stop(four)
     _skipping("rekordbox")
     exited(sync())
     _stands(four, "1234", "1342")
+
+
+def _tries_again(pair, *ways: str) -> None:
+    """Syncs that finish the stopped order, each stopped again before a move or a side of it skipped."""
+    for way in ways:
+        pair.right()
+        _stops_before_a_move(pair) if way == "stops" else _skipping(way)
+
+
+AGAIN = pytest.mark.parametrize(
+    "tried", (("stops",), ("rekordbox",), ("account",), ("stops", "stops"), ("stops", "rekordbox"), ("account", "stops"))
+)
+
+
+@WROTE
+@AGAIN
+@pytest.mark.parametrize("skipped", ("rekordbox", "account"))
+def test_tidals_place_stands_though_the_stopped_order_was_tried_again(four, rekordbox, tried, skipped):
+    """R-3117. The first two are the card's: both sides ended 4, 3, 1, 2."""
+    _stops_over(four, "1243", rekordbox=rekordbox)
+    _tries_again(four, *tried)
+    four.puts("2", "4", "3", "1")
+    _on_tidal(four, "1432")
+    _skipping(skipped)
+    assert _owed(four) == ""
+    exited(sync())
+    _stands(four, "1432", "1432")
+    _reads(four)
+    exited(sync())
+    _settled_as(four, *"1432")
+
+
+@WROTE
+@AGAIN
+def test_a_place_rekordbox_gave_it_before_the_first_stop_is_still_owed_after_another_try(four, rekordbox, tried):
+    """R-3117. Tidal never took it, whatever became of the order of the others."""
+    _stops_over(four, "2431", rekordbox=rekordbox)
+    _tries_again(four, *tried)
+    _on_tidal(four, "1342")
+    _skipping("rekordbox")
+    assert _owed(four) == "1"
+    exited(sync())
+    _stands(four, "3142", "1342")
+    _reads(four)
+    exited(sync())
+    _settled_as(four, *"3142")
+
+
+def _between(pair, *orders: tuple[str, int]) -> None:
+    """Tidal stands in each of these for this many commands that wrote nothing."""
+    for order, readings in orders:
+        _on_tidal(pair, order)
+        for _ in range(readings):
+            gated(rekordbox="skip", account="skip")
+
+
+@pytest.mark.parametrize("sent", ("first", "second"))
+def test_a_try_beside_moves_already_sent_leaves_it_not_known(four, sent):
+    """Whichever of the two sent them, the place they left 1 in is nobody's."""
+    if sent == "first":
+        _reads(four, "1")
+        four.puts("1", "4", "3", "2")
+        four.stopped_by(lands=True, rekordbox="skip", move=1)
+        assert four.provider.members == ["t3", "t1", "t2", "t4"]
+        _between(four, ("3124", 3))
+        _stops_before_a_move(four)
+        assert four.pair().order_left.owed is None
+    else:
+        _stops_over(four, "1432")
+        four.right()
+        four.stopped_by(lands=True, rekordbox="skip", move=1)
+    _between(four, ("1324", 3), ("1423", 2))
+    four.puts("2", "4", "3", "1")
+    _skipping("rekordbox")
+    kept = four.pair().order_left
+    assert not kept.finishing and kept.owed is None
+    exited(sync())
+    _stands(four, "4231", "1423")
+
+
+@pytest.mark.parametrize("tries", (1, 2))
+def test_a_stop_continued_by_its_run_says_what_is_owed(four, tries):
+    """The first as before; the second finishes the first's order."""
+    _reads(four, "1")
+    four.puts("1", "4", "3", "2")
+    with four.monkeypatch.context() as dropped:
+        dropped.setattr(tidal_account.TidalAccount, "order_tracks", _drops)
+        runs = [failed(gated(rekordbox="skip"))["run_id"] for _ in range(tries)]
+    four.right()
+    exited(drive(["--run", runs[-1], "sync", "pair"]))
+    assert "".join(four.held) == "1432" and four.provider.members == ["t1", "t4", "t3", "t2"]
+    assert _owed(four) == ""
+    four.puts("2", "4", "3", "1")
+    _on_tidal(four, "1234")
+    _skipping("rekordbox")
+    exited(sync())
+    _stands(four, "1234", "1234")
+
+
+def test_a_try_over_a_record_from_before_what_is_owed_was_kept_leaves_it_not_known(four):
+    _stops_over(four, "1243")
+    _forgets_what_is_owed(four)
+    _tries_again(four, "stops", "rekordbox")
+    assert four.pair().order_left.owed is None
+    four.puts("2", "4", "3", "1")
+    _on_tidal(four, "1432")
+    _skipping("rekordbox")
+    exited(sync())
+    _stands(four, "4312", "1432")
+
+
+@AGAIN
+def test_a_place_tidal_gave_it_before_a_stop_its_order_led_is_owed_nothing(four, tried):
+    _reads(four, "1")
+    four.puts("2", "1", "4", "3", "5", add=("5",))
+    _on_tidal(four, "1432")
+    _stops_before_a_move(four)
+    _tries_again(four, *tried)
+    assert "1" not in _owed(four)
+    _on_tidal(four, "13425")
+    _skipping("rekordbox")
+    exited(sync())
+    _stands(four, "13425", "13425")
+
+
+@pytest.mark.parametrize("order, tidal, ends", (("1243", "1432", "1432"), ("2431", "1342", "3142")))
+def test_a_try_served_short_of_it_owes_every_row_as_one_with_no_stop_does(four, order, tidal, ends):
+    """The list left 1 out, so the order is still owed, and where 1 stands is a guess."""
+    _stops_over(four, order)
+    _short_of(four, "1", skips_rekordbox=True)
+    assert _owed(four) == order
+    _on_tidal(four, tidal)
+    _skipping("rekordbox")
+    exited(sync())
+    _stands(four, ends, tidal)
