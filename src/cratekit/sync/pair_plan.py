@@ -842,13 +842,20 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     # R-3080. BESIDE A ROW THAT FOLLOWS THE ACCOUNT, one that keeps its place in rekordbox is put
     # where every other track stands on the side of it rekordbox has it on, since the row before
     # it may itself have moved. One with no such place goes behind that row, and is named. Never
-    # while the order of a stop that skipped rekordbox is finished, which places its own.
-    listed_as = [alias(one) for one in (listed_order if stopped is None else places)]
+    # while a stopped order is finished, which places its own.
+    listed_as = [alias(one) for one in listed_order]
     leading: tuple[str, ...] = ()
     unplaced: frozenset[str] = frozenset()
     if followed or left_there:
         leading = tuple(key for key in map(alias, places) if key in readable_keys or key in followed)
-        if (stopped is None or ordered.written) and followed.keys() & set(rekordbox_keys):
+        if stopped is not None and ordered.written:
+            leading, unplaced = _with_moved_placed(
+                [key for key in leading if key not in followed],
+                rekordbox_keys,
+                pair_merge.distinct(map(alias, places)),
+                followed,
+            )
+        elif stopped is None and followed.keys() & set(rekordbox_keys):
             leading, unplaced = pair_merge.standing_as(
                 leading, rekordbox_keys, unread_keys - followed.keys(), listed_as
             )
@@ -1966,6 +1973,19 @@ def _finish_moved(
         surely &= pair_merge.moved_among(pair_merge.distinct(map(alias, ids)), now, surely, reads, surely=True)
         surely = {key for key in surely if then[key] == here[key]}
     return {key: here[key] for key in surely}
+
+
+def _with_moved_placed(
+    reads: Sequence[str], rows: Sequence[str], places: Sequence[str], moved: Collection[str]
+) -> tuple[tuple[str, ...], frozenset[str]]:
+    """``reads``, each of ``rows`` it lacks standing as rekordbox has it, and each of ``moved`` behind the one before it in ``places`` (R-3121).
+
+    The moved are lifted out first, so a row that stood behind one is not carried off with it.
+    With it, those with no such place, as :func:`pair_merge.standing_as` says them.
+    """
+    staying = [key for key in rows if key not in moved]
+    held, homeless = pair_merge.standing_as(reads, staying, set(staying).difference(reads), places)
+    return _with_unread_placed(list(held), [key for key in places if key in held or key in moved]), homeless
 
 
 def _since_followed(
