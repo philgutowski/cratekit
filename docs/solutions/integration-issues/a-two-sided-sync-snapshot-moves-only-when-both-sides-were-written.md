@@ -325,6 +325,14 @@ never by the row. The first build read it off the order the skipped sync kept, w
 the review undid that: a row the sides had agreed on, imported again, stands last because rekordbox puts it
 there, so standing apart after the replacement says nothing of whose place it is.
 
+A row put in for one left in the collection was no track in a past order for every other question too, so
+a person's move of it in rekordbox was no change of the order there, and Tidal's undid it with every track
+reading (R-3113, 2026-12-26). Who changed the order is now asked of the rows as the tracks they are matched
+to today (`pair_plan._put_in_for`), in the snapshot and in the order a skipped sync kept. That is not the
+reading of a gone row by its link that went wrong before: the row is in the playlist now, its match is
+certain, its track has one release, and the row the link names did not stand beside it. Which tracks a side
+held is still read by the link, since read otherwise a removal would be decided by a guess.
+
 ## Where two sides stand says nothing of whose place it is (R-3053, 2026-12-24)
 
 After a skipped sync the sides stand apart by design, so that same disagreement is no longer a place

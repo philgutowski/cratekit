@@ -1,0 +1,116 @@
+name = "r3113"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_snapshot_order"
+description = "plan_pair: the snapshot's order reads a row put in by its link, as no track"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_moved.py", "tests/test_sync_pair_unread_replaced.py"]
+old = '''        stood = order_keys([member.content_id for member in base_members])
+'''
+new = '''        stood = base_rekordbox
+'''
+
+[[rows]]
+id = "R2_kept_order"
+description = "as_left: the order a skipped sync kept reads a row put in by its link, as no track"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_moved.py", "tests/test_sync_pair_unread_replaced.py"]
+old = '''            rekordbox=order_keys(left.rekordbox),
+'''
+new = '''            rekordbox=tuple(as_key(content_id) for content_id in left.rekordbox),
+'''
+
+[[rows]]
+id = "R3_linked_beside"
+description = "order_keys: read as the track though the linked row stood beside it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_moved.py", "tests/test_sync_pair_unread_replaced.py"]
+old = '''            put_in[one][0] if one in put_in and put_in[one][1] not in content_ids else as_key(one)
+'''
+new = '''            put_in[one][0] if one in put_in else as_key(one)
+'''
+
+[[rows]]
+id = "R4_certain"
+description = "_put_in_for: a match that is not certain is read so too"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_moved.py", "tests/test_sync_pair_unread_replaced.py"]
+old = '''for track in certain(matches)}
+'''
+new = '''for track in matches}
+'''
+
+[[rows]]
+id = "R5_one_release"
+description = "_put_in_for: a row several releases link is read so too"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_moved.py", "tests/test_sync_pair_unread_replaced.py"]
+old = '''links[track] != row and releases[links[track]] == 1
+'''
+new = '''links[track] != row
+'''
+
+[[rows]]
+id = "R6_which_tracks"
+description = "plan_pair: which tracks rekordbox held is read so too, not the order alone"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_moved.py", "tests/test_sync_pair_unread_replaced.py"]
+old = '''            base = replace(base, order=pair_merge.Base(account=base_account, rekordbox=stood))
+'''
+new = '''            base = replace(base, rekordbox=stood)
+'''
+
+[[rows]]
+id = "R7_order_never_written"
+description = "plan_pair: a pair whose Tidal order is never written reads it by the link"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_moved.py", "tests/test_sync_pair_unread_replaced.py"]
+old = '''    if not first_sync and stopped_write is None:
+        # R-3070, R-3113.'''
+new = '''    if judging and stopped_write is None:
+        # R-3070, R-3113.'''
+
+[[rows]]
+id = "R8_owed_never_written"
+description = "plan_pair: a place owed is read into the order of a pair whose Tidal order is never written"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_moved.py", "tests/test_sync_pair_unread_replaced.py"]
+old = '''        if judging:
+            stood = _with_owed_placed(
+'''
+new = '''        if True:
+            stood = _with_owed_placed(
+'''
+
+[[rows]]
+id = "R9_beside_a_stop"
+description = "plan_pair: a row put in is looked for beside a stopped write too"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "maintainer"
+tests = ["tests/test_sync_pair_replaced_moved.py", "tests/test_sync_pair_unread_replaced.py"]
+old = '''    if not first_sync and stopped_write is None:
+        put_in'''
+new = '''    if not first_sync:
+        put_in'''
+
+[[rows]]
+id = "R10_owed_order"
+description = "plan_pair: a place owed at the last sync to a row gone since is not read into the order"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_moved.py", "tests/test_sync_pair_unread_replaced.py"]
+old = '''                held.owed,
+                now=rekordbox_keys,
+'''
+new = '''                (),
+                now=rekordbox_keys,
+'''
