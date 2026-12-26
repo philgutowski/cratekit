@@ -22,7 +22,7 @@ from tests.test_sync_pair_order_since import _on_tidal, _skipping, _stops_before
 from tests.test_sync_pair_order_since import four as four  # noqa: PLC0414
 from tests.test_sync_pair_two_stops import pair as pair  # noqa: PLC0414
 from tests.test_sync_pair_unread_first import _same_isrc, _swapped
-from tests.test_sync_pair_unread_place import _owed, _reads, _short_of, _stands
+from tests.test_sync_pair_unread_place import _owed, _reads, _short_of, _stands, _stopped
 
 
 def _stops_among(pair, order: str, *, unread: str = "1", move: int = 1, lands: bool = True, rekordbox: str = "skip") -> None:
@@ -190,6 +190,17 @@ def test_what_a_sync_since_the_stop_said_is_owed_is_not_asked_of_the_moves_again
     _reads(four)
     exited(sync())
     _settled_as(four, *"4132")
+
+
+def test_beside_a_track_moved_since_the_moves_one_they_cannot_have_placed_follows_tidal_too(four):
+    """R-3082 places 4, surely moved since. Alone it left 1 behind 2, half of the order made on Tidal."""
+    _stopped(four, unread="14", add=99, move=1)
+    _reordered_since(four, "25134", "41325")
+    exited(sync())
+    _stands(four, "41325", "41325")
+    _reads(four)
+    exited(sync())
+    _settled_as(four, *"41325")
 
 
 def _only_another_moved(pair, *, rekordbox: str) -> None:
