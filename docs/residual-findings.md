@@ -3340,6 +3340,8 @@ Ledger only: nothing is undone and nothing false is said.
 
 **Closes when:** a move on Tidal of a track with a row in the pair that does not read counts as a change of Tidal's order, driven through `sync pair`, and one the sync's own order made does not. An issue: an order a person made on Tidal is undone and the pair said synced.
 
+**Closed 2026-12-24, #1870.** The plan tells the merge of such a move (`pair_merge.Side.reordered`, `pair_plan._unread_reordered`), measured against what the last sync left, and it outranks an order made in rekordbox since. The snapshot moves as it did (`docs/restart/r3054.md`). `tests/test_sync_pair_unread_place.py` drives it. A move beside an order of rekordbox's still owed after a skipped side, and one made while a plan waits at its gate, are filed apart.
+
 ---
 
 ## R-3055. The ten minutes a sync pair allows its own add are counted from this machine's clock, so one more than that behind Tidal's still brings a track back, and one ahead takes a person's put back for its own for longer
@@ -3661,6 +3663,8 @@ the track. Before R-3057 the next sync added it at once, since the removal had n
 **The mechanism.** R-3049 has a stopped order that a later sync finishes also read the move a skipped sync before it kept. With no such sync nothing is kept, and the stop's own record does not say that a track it could not read stood elsewhere than at the snapshot. A sync with nothing to write asks no gate, so it skips nothing and keeps nothing either, whatever was answered: this is R-3049's own measured sequence, where the only change was the move of the track not read.
 
 **Measured cost.** Driven on fakes through `sync pair`, the same on `main`: a pair synced as 1, 2, 3, 4; 4 served with no title and put before 3 on Tidal; rekordbox put to 1, 3, 2, 4, that sync stopped before a move; rekordbox put to 1, 4, 3, 2 and 4 read again: the next sync left both sides 1, 4, 3, 2, and the move made on Tidal was undone. No track is lost.
+
+**Since R-3054, #1870:** that script reaches no stop, because the move of 4 now lets Tidal's order lead at that sync, and it ends as it does with every track read. What a stop from before R-3054 kept is still read as above.
 
 **Closes when:** a stop keeps, as a sync that skipped a side does, which tracks it could not read had been moved, and the sync that finishes its order reads it, driven through `sync pair`. It builds on R-3044, #1856, which keeps the order each stop leaves. An issue: an order a person made on Tidal is undone and the pair said synced.
 
