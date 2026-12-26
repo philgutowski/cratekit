@@ -213,8 +213,10 @@ With no stop behind the pair the same add hides it at once, no second reading be
 there naming the order is not enough. The add's sync took the old list for a person's order, so it also
 kept the wrong leader. Judged from that record with only the order put right, an order a person had made
 on the account, still owed to rekordbox, would be undone by the list from before it. So the whole record
-the add replaced is kept beside the new one (`OrderLeft.before`), and where the account reads in its
-order the next plan is judged from it alone. That lapses six hours after the add, and is not said where
+the add replaced is kept beside the new one (`OrderLeft.before`), and where a list holding the added track
+shows the account in its order the next plan is judged from it alone. A list without that track is from
+before the add and shows that order whichever way the add landed: taken as a sign too, in the first
+build, it had moves planned from an old list where nothing was wrong. That lapses six hours after the add, and is not said where
 the record was already that old when the add was asked for, since the list was then no old one.
 
 ## A stop leaves an order as a skipped side does (R-3044, 2026-12-24)
