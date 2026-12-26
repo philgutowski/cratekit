@@ -1670,8 +1670,8 @@ def test_a_track_put_back_leads_for_no_order_a_later_sync_kept(four, steps, last
     [
         (("unread 4", "account 4123", "rekordbox 3214", "move 1", "account 2134", "syncs", "skips account"), "3214"),
         (("unread 3", "account 1324", "rekordbox 2143", "move 1", "skips rekordbox", "rekordbox 3142"), "3142"),
-        # The write's own moves, read as a person's: as it was before R-3049, and a residual.
-        (("unread 2", "rekordbox 3421", "move 2", "rekordbox 1324", "skips account", "rekordbox 4321"), "3412"),
+        # The write's own moves alone put 2 where it stands, so the last order leads (R-3060).
+        (("unread 2", "rekordbox 3421", "move 2", "rekordbox 1324", "skips account", "rekordbox 4321"), "4321"),
     ],
 )
 def test_a_stop_with_no_skipped_sync_before_it_is_read_as_it_was(four, steps, last):

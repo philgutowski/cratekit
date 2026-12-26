@@ -823,6 +823,42 @@ def _with_owed(write: StoppedWrite, finishing: Iterable[StoppedWrite]) -> Stoppe
     return replace(write, owed=owed)
 
 
+def went_since(
+    write: StoppedWrite, moment: datetime | None
+) -> tuple[tuple[tuple[str, ...], tuple[str, ...], int, bool], ...]:
+    """The way the moves of each stop beside ``write`` went, in turn (R-3060).
+
+    Each is where they began, where they were going, how many may have been sent, and
+    whether that is later than ``moment``, when an order was last kept. ONE THAT IS NOT IS
+    SAID TOO: a stop keeps an order as well, as it read it, which does not say whether the
+    moves before it put it there.
+    """
+    in_turn = sorted(write.stops, key=lambda one: one.at)
+    return tuple((one.start, one.target, one.sent, moment is None or one.at > moment) for one in in_turn)
+
+
+def began_before(
+    ways: Sequence[tuple[Sequence[str], Sequence[str], int, bool]], now: Sequence[str], tracks: Collection[str]
+) -> tuple[str, ...]:
+    """The order the moves of ``ways`` since one was last kept began from, where they all account for ``now``, or empty (R-3060).
+
+    ``now`` is some of the account's tracks as listed, and ``tracks`` the ones of it judged.
+    NOT PAST THE MOVES THAT MAY HAVE BEEN SENT, nor where one judged was not there as they
+    began, nor where an earlier stop does not account for where the next began: a person's
+    move is in between.
+    """
+    there = set(now)
+    began: tuple[str, ...] = ()
+    shown = tuple(now)
+    for start, target, sent, later in reversed(ways):
+        if not set(tracks) <= set(start) or min(positions(start, target, shown), default=sent + 1) > sent:
+            return ()
+        if later:
+            began = tuple(start)
+        shown = tuple(one for one in start if one in there)
+    return began
+
+
 def front_moves(before: Sequence[str], order: Iterable[str]) -> list[str]:
     """The tracks the account adapter moves to the front, in the order it moves them (U220).
 
@@ -924,6 +960,7 @@ def reordered(kept: Sequence[str], now: Sequence[str]) -> bool:
 
 __all__ = [
     "Asked", "LeftOnBoth", "Owed", "StoppedWrite", "account_left", "account_of", "asked_lately", "asked_row", "asked_rows",
-    "doubted_since", "finished", "front_moves", "known_off", "left_on_both", "left_out", "moving_step", "row_of",
-    "shows", "ordering_step", "passed", "passed_by", "positions", "reached", "reordered", "stopped_writes", "with_dates"
+    "began_before", "doubted_since", "finished", "front_moves", "known_off", "left_on_both", "left_out", "moving_step", "row_of",
+    "shows", "ordering_step", "passed", "passed_by", "positions", "reached", "reordered", "stopped_writes", "went_since",
+    "with_dates"
 ]

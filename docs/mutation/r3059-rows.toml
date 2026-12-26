@@ -1,0 +1,289 @@
+name = "r3059"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_not_dated"
+description = "_write_account: the date Tidal's answer gave is not held"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_dated.py", "tests/test_sync_pair_own_add_skipped.py"]
+old = '''dated=remote.answered(playlist_id).dated,'''
+new = '''dated={},'''
+
+[[rows]]
+id = "R2_nothing_over_it"
+description = "_date_own_adds: the playlist's own date held with nothing over it"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_dated.py", "tests/test_sync_pair_own_add_skipped.py"]
+old = '''dates[track] = (at + OWN_ADD_OVER).isoformat()'''
+new = '''dates[track] = at.isoformat()'''
+
+[[rows]]
+id = "R3_three_minutes_over_it"
+description = "OWN_ADD_OVER: three minutes, past a put back two minutes on"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_dated.py", "tests/test_sync_pair_own_add_skipped.py"]
+old = '''OWN_ADD_OVER = timedelta(minutes=1)'''
+new = '''OWN_ADD_OVER = timedelta(minutes=3)'''
+
+[[rows]]
+id = "R4_refused_keeps_the_ten"
+description = "_write_account: a refused track does not get its date back"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_dated.py", "tests/test_sync_pair_own_add_skipped.py"]
+old = '''off=set(what.refused).difference(before),'''
+new = '''off=(),'''
+
+[[rows]]
+id = "R5_refused_in_doubt_put_back"
+description = "_write_account: one refused that an earlier add may have landed gets it back too"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_dated.py", "tests/test_sync_pair_own_add_skipped.py"]
+old = '''off=set(what.refused).difference(before),'''
+new = '''off=set(what.refused),'''
+
+[[rows]]
+id = "R6_none_landed_keeps_the_ten"
+description = "_write_account: an add known to have put nothing there leaves the ten minutes"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_dated.py", "tests/test_sync_pair_own_add_skipped.py"]
+old = '''elif not came and cfg is not None:'''
+new = '''elif False:'''
+
+[[rows]]
+id = "R7_lost_answer_put_back"
+description = "_write_account: one whose answer was lost gets the old date back too"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_dated.py", "tests/test_sync_pair_own_add_skipped.py"]
+old = '''            elif not came and cfg is not None:'''
+new = '''            if not came and cfg is not None:'''
+
+[[rows]]
+id = "R8_a_failed_write_stops_the_sync"
+description = "_date_own_adds: a date that cannot be written after the add stops the write"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_dated.py", "tests/test_sync_pair_own_add_skipped.py"]
+old = '''        pairs.PairStore(cfg).redate(playlist_id, dates, given=given)
+    except (CratekitError, OSError):
+        return'''
+new = '''        pairs.PairStore(cfg).redate(playlist_id, dates, given=given)
+    except CratekitError:
+        return'''
+
+[[rows]]
+id = "R9_a_date_no_later"
+description = "add_tracks: a date the same as the one before the request is said"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_outbound_answer_dates.py", "tests/test_sync_pair_own_add_dated.py"]
+old = '''at is not None and was is not None and at > was'''
+new = '''at is not None and was is not None and at >= was'''
+
+[[rows]]
+id = "R10_none_before"
+description = "add_tracks: a date with none before the request is said"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_outbound_answer_dates.py", "tests/test_sync_pair_own_add_dated.py"]
+old = '''at is not None and was is not None and at > was'''
+new = '''at is not None and (was is None or at > was)'''
+
+[[rows]]
+id = "R11_every_track_asked"
+description = "add_tracks: a track the answer left out is dated too"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_outbound_answer_dates.py", "tests/test_sync_pair_own_add_dated.py"]
+old = '''dated.update({one: said_at for one in chunk if one in named})'''
+new = '''dated.update({one: said_at for one in chunk})'''
+
+[[rows]]
+id = "R12_kept_past_the_next_add"
+description = "add_tracks: the dates of the add before are said of the next"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_outbound_answer_dates.py", "tests/test_sync_pair_own_add_dated.py"]
+old = '''dated = self._dated[playlist_id] = {}'''
+new = '''dated = self._dated.setdefault(playlist_id, {})'''
+
+[[rows]]
+id = "R13_no_zone"
+description = "_last_added: a moment with no zone is read"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_outbound_answer_dates.py", "tests/test_sync_pair_own_add_dated.py"]
+old = '''return at if isinstance(at, datetime) and at.tzinfo is not None else None'''
+new = '''return at if isinstance(at, datetime) else None'''
+
+[[rows]]
+id = "R14_not_utc"
+description = "add_tracks: the date is said in the zone the playlist gave"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_outbound_answer_dates.py", "tests/test_sync_pair_own_add_dated.py"]
+old = '''said_at = at.astimezone(timezone.utc).isoformat()'''
+new = '''said_at = at.isoformat()'''
+
+[[rows]]
+id = "R15_the_first_date_alone"
+description = "add_tracks: each request is held to the first one's date before, by no re-read"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_outbound_answer_dates.py", "tests/test_sync_pair_own_add_dated.py"]
+old = '''                stood = _last_added(playlist), getattr(playlist, "num_tracks", None)
+'''
+new = '''                stood = stood[0] or _last_added(playlist), getattr(playlist, "num_tracks", None)
+'''
+
+[[rows]]
+id = "R16_a_date_given_to_one_with_none"
+description = "redate: a track the snapshot holds no date of is given one"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_dated.py", "tests/test_sync_pair_own_add_skipped.py"]
+old = '''moved = {one: str(dates.get(one, said)) for one, said in held.account_added.items()}'''
+new = '''moved = {**held.account_added, **dates}'''
+
+[[rows]]
+id = "R17_the_rest_dropped"
+description = "redate: the dates of the tracks not named are dropped"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_dated.py", "tests/test_sync_pair_own_add_skipped.py"]
+old = '''moved = {one: str(dates.get(one, said)) for one, said in held.account_added.items()}'''
+new = '''moved = {one: str(dates[one]) for one in held.account_added if one in dates}'''
+
+[[rows]]
+id = "R18_no_count"
+description = "add_tracks: a date is said whatever the count beside it"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_outbound_answer_dates.py", "tests/test_sync_pair_own_add_dated.py"]
+old = '''count >= max(len(members), counted + len(named))'''
+new = '''count >= 0'''
+
+[[rows]]
+id = "R19_the_listing_alone"
+description = "add_tracks: the count is held to the listing alone"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_outbound_answer_dates.py", "tests/test_sync_pair_own_add_dated.py"]
+old = '''count >= max(len(members), counted + len(named))'''
+new = '''count >= len(members)'''
+
+[[rows]]
+id = "R20_the_count_before_alone"
+description = "add_tracks: the count is held to the one before alone"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_outbound_answer_dates.py", "tests/test_sync_pair_own_add_dated.py"]
+old = '''count >= max(len(members), counted + len(named))'''
+new = '''count >= counted + len(named)'''
+
+[[rows]]
+id = "R21_first_request_landed_put_back"
+description = "_write_account: a failed later request gives the first one's tracks their old date back"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_dated.py", "tests/test_sync_pair_own_add_skipped.py"]
+old = '''elif not came and cfg is not None:'''
+new = '''elif cfg is not None:'''
+
+[[rows]]
+id = "R22_read_outside_the_try"
+description = "_write_account: the pair is read where a failure forgets what a removal left"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_dated.py", "tests/test_sync_pair_own_add_skipped.py"]
+old = '''        was: Any = None
+        try:
+            if cfg is not None:
+                was = pairs.PairStore(cfg).get(playlist_id)
+'''
+new = '''        was: Any = pairs.PairStore(cfg).get(playlist_id) if cfg is not None else None
+        try:
+            if cfg is not None:
+'''
+
+[[rows]]
+id = "R23_own_date_bounds_a_later_add"
+description = "latest_date: a date held of a sync's own add bounds a later add's"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_dated.py", "tests/test_sync_pair_hidden_stop.py"]
+old = '''            if track not in held.added_own
+'''
+new = '''            if track
+'''
+
+[[rows]]
+id = "R24_given_back_still_own"
+description = "_date_own_adds: a date of the account's given back stays marked a sync's own"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_dated.py", "tests/test_sync_pair_hidden_stop.py"]
+old = '''dates, given=given)'''
+new = '''dates)'''
+
+[[rows]]
+id = "R25_own_given_back_as_the_accounts"
+description = "_date_own_adds: a sync's own date given back is taken for the account's"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_dated.py", "tests/test_sync_pair_hidden_stop.py"]
+old = '''given = set(dates).difference(was.added_own if was is not None else ())'''
+new = '''given = set(dates)'''
+
+[[rows]]
+id = "R26_earlier_marks_dropped"
+description = "PairStore.redate: the marks held before are dropped"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_dated.py", "tests/test_sync_pair_hidden_stop.py"]
+old = '''{*held.added_own, *dates}'''
+new = '''{*dates}'''
+
+[[rows]]
+id = "R27_marks_outlive_the_snapshot"
+description = "PairStore.record: the marks outlive the dates a snapshot replaces"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_dated.py", "tests/test_sync_pair_hidden_stop.py"]
+old = '''added_own=() if account is not None and account_added is not None else held.added_own,'''
+new = '''added_own=held.added_own,'''
+
+[[rows]]
+id = "R28_marks_end_with_one_side"
+description = "PairStore.record: a write of the rekordbox side alone ends the marks"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_dated.py", "tests/test_sync_pair_hidden_stop.py"]
+old = '''added_own=() if account is not None and account_added is not None else held.added_own,'''
+new = '''added_own=(),'''
+
+[[rows]]
+id = "R29_marks_outlive_new_dates"
+description = "PairStore.date: the marks outlive the dates it replaces"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_dated.py", "tests/test_sync_pair_hidden_stop.py"]
+old = '''            added_own=(),
+'''
+new = ''''''
+
+[[rows]]
+id = "R30_marks_not_read"
+description = "PairStore: the marks written are not read back"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_dated.py", "tests/test_sync_pair_hidden_stop.py"]
+old = '''            added_own=tuple(added_own),
+'''
+new = ''''''

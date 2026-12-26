@@ -113,6 +113,16 @@ failing by deleting. The date is replaced instead by the latest moment the add c
 machine's clock and ten minutes. That clock is no stand in for the date, and it does for a bound: an own
 add dated past it comes back, as before, and a person's inside it is still taken off, as is one the snapshot never had a date for.
 
+The bound is only for what the account did not say (R-3059, 2026-12-24). The client's add reads the playlist
+again inside the same call, and that answer carries when its last track was added, by the account's own clock:
+later than the one before the add, it dates the add with no request more, and it takes the place of the ten
+minutes. It is the playlist's date and not the track's, and no sitting has compared the two, so a minute is held over
+it. A date no later is a playlist served from before the add, and says nothing. Nor does a later one beside a count
+short of what is known to be there: served from between a person's add and ours, it is the person's date, and ours
+would then read as put back. Where Tidal refused a track, or the add's first request is known to have put nothing
+there, the date held before goes back. A date so held is not the account's, and the snapshot says which are (`added_own`):
+R-3045 holds a later add to the latest date the account gave, and the minute over this one hid an add made inside it.
+
 A track the snapshot never held has no date there to move (R-3057, 2026-12-24). It is on one side with no base, which is
 what a person's addition looks like, so what tells them apart must be kept by the write that added it: the row it was,
 and when the provider answered. The run's own steps cannot hold that, since a run that ends whole lets them go, a side
@@ -158,6 +168,22 @@ An old list says as little of one track as of the order (R-3042 beside it): judg
 has a track not read, one the finished moves had carried is said to be moved by a person, and leads
 over an order made since. So once those moves are finished, such a track is judged by the order they
 left, never by a list from before it.
+
+The sync that finishes them has the same trap, and there the list is right (R-3060): between the order
+kept before and that list lie the stop's own moves, so a track they carried reads as moved by a person.
+Such a track is asked first whether those moves alone, no more of them than may have been sent, put it
+beside the tracks that read where it stands (`pair_stopped.began_before`). If so it is judged where they
+began, never as unmoved outright: a person may have moved it before the stop, and the moves then began
+from there. Asking that of each track alone was the defect of the first two builds: with two not read and
+one moved by a person, the other can stand on the way and be the one that reads as moved against the older
+order, so clearing it lost the move. All of them are asked of together, whichever were moved, and of every
+stop back to the order last kept; if those moves do not explain it whole, all are judged as with no stop.
+
+Since each stop keeps an order too (R-3044), "the order last kept" is two things. A track is judged from
+where the moves later than the last record began, but every stop since the snapshot must be explained: a
+stop's own record is the list it read, and a person's move made just before it, of a track that did not
+read, can look there like nobody's. Bounding both by that record lost such a move in the merge of the two.
+After a sync that finished with a side skipped, R-3049's rule is asked instead, and this one is not.
 
 What was known of the past was at first held against a person for good, so putting Tidal back as it had
 stood was undone days later. It lapses (R-3061): past the six hours a list may be old, two readings
@@ -257,7 +283,23 @@ A first sync has no snapshot, so nothing is owed and every such row goes where t
 (R-3051). There, and for a release the service swapped in, an ISRC is what names the row, and it
 names a recording, not a track. So it places a row only where one listed track and one row carry it.
 A new release of a track the service withdrew is held to where the record keeps a withdrawn one,
-last: listed last, it has not moved, and rekordbox's place stands.
+last: listed last, it has not moved, and rekordbox's place stands. So is the same release back last
+(R-3072), where nothing else the record holds moved, the last whole sync's record and a skipped sync's
+since both read. Leaving its row out of what the merge is given was not enough: the merge puts a row the
+account's order lacks straight behind its neighbour, so one first in rekordbox went ahead of a track new
+at the front of Tidal, and once it read that order was sent there. It goes behind such a track instead,
+as it does when every track reads. The first build held it for one sync only. The snapshot that sync took listed the track again, so the
+next read rekordbox's place for it as one a person gave, still owed, and a track put first on Tidal then
+ended second. A snapshot says where the sides stood and never whose place it was, so the pair now
+records which tracks came back so (`pairs.Pair.returned`). Not in `kept_off`, which would keep one a
+person then takes off Tidal. That mark at first did two jobs and undid places a person gave in four
+ways. Keeping a new track ahead of the row needs no memory: it holds for every row left where rekordbox
+has it. Letting a later move on Tidal carry the row along is right only where nobody placed it, so the
+mark is taken only where Tidal's order led, follows the track to a new release, and goes at any doubt:
+the row moved since any order known for rekordbox, a skipped sync's and a stopped one's among them, or
+replaced by a new row.
+A row held because its track had not moved needs the same check before
+the write as one placed: a track moved after the plan is then recorded where rekordbox never put it.
 
 The trap is a row matched afresh that the snapshot knew as another. A track removed from the
 collection and imported again is a new row, so read by its row the snapshot shows nothing owed for

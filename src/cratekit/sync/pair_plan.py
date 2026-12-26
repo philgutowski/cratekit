@@ -741,6 +741,13 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             moved=moved_unread,
             alias=alias,
         )
+    # R-3072. One the service withdrew, back where the record keeps it, has not moved.
+    returned: Mapping[str, str] = {}
+    left_there: frozenset[str] = frozenset()
+    if order_kept and stopped_write is None and short is None and not first_sync:
+        returned = _returned_unmoved(held, order_left, followed, listed=listed_order, alias=alias)
+        followed = {key: one for key, one in followed.items() if key not in returned}
+        left_there = frozenset(unread_keys.intersection(rekordbox_keys).difference(followed))
     merged = pair_merge.merge(
         base,
         pair_merge.Side(
@@ -748,12 +755,14 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             frozenset(account_readded),
             added_at=account_added,
             listed=(
-                tuple(
-                    key
-                    for key in map(alias, places)
-                    if key in readable_keys or key in followed
+                _with_rows_left(
+                    [key for key in map(alias, places) if key in readable_keys or key in followed],
+                    rekordbox_keys,
+                    [alias(one) for one in listed_order],
+                    left_there,
+                    held_then=frozenset() if first_sync else frozenset(base.rekordbox),
                 )
-                if followed
+                if followed or left_there
                 else ()
             ),
         ),
@@ -962,6 +971,14 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         stop_moved_nothing=moved_nothing,
         stop_passed=stop_passed,
         stop_finished=stop_finished,
+        stop_went=(
+            pair_stopped.went_since(
+                stopped_write,
+                placeholders.parse_hearted(held.order_left.at) if held.order_left is not None else None,
+            )
+            if stopped_write is not None and held is not None
+            else ()
+        ),
         stop_unread_moved=unread_moved,
         stop_unread_others=bool(moved_unread) and bool(set(unread) - moved_unread),
         stop_unread_unsent=unread_unsent,
@@ -970,6 +987,26 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             tuple(followed[key] for key in merged.order if key in followed)
             if merged.leader == pair_merge.ACCOUNT
             else ()
+        ),
+        unread_held=(
+            tuple(returned[key] for key in merged.order if key in returned)
+            if merged.leader == pair_merge.ACCOUNT
+            else ()
+        ),
+        returned=(
+            ()
+            if first_sync
+            else _still_returned(
+                held,
+                order_left,
+                stopped_write,
+                returned if merged.leader == pair_merge.ACCOUNT else {},
+                followed,
+                unread={alias(one): one for one in reversed(tuple(unread)) if alias(one) in unread_keys},
+                rows=rekordbox_keys,
+                as_key=as_key,
+                alias=alias,
+            )
         ),
         row_order=row_order,
         rekordbox_owed=rekordbox_owed,
@@ -1450,8 +1487,10 @@ def _unread_followed(
     if held is None:
         sure = certain(tuple(here.values()))
         return {key: one for key, one in here.items() if one in sure}, frozenset()
-    # What the service withdrew stands last in the record, where no list held it.
-    was = tuple(one for one in held.account or () if one not in held.kept_off)
+    # What the service withdrew stands last in the record, where no list held it, and one it
+    # listed again there is owed no place either, since no person gave it one (R-3072).
+    unplaced = (*held.kept_off, *held.returned)
+    was = tuple(one for one in held.account or () if one not in unplaced)
     rows = tuple(member.content_id for member in held.rekordbox or ())
     skipped = kept is not None and pair_merge.order_changed(kept.rekordbox, rows)
     if skipped:
@@ -1465,7 +1504,7 @@ def _unread_followed(
     }
     asked = [one for key, one in here.items() if key in swapped or one not in linked]
     unsure = set(asked) - set(certain(asked))
-    withdrawn = tuple(alias(one) for one in held.kept_off)
+    withdrawn = tuple(alias(one) for one in unplaced)
     if not pair_merge.order_changed(now, (*account, *withdrawn)):
         # Listed where the record keeps what the service withdrew, last, it has not moved.
         unsure.update(one for one in asked if alias(one) in withdrawn)
@@ -1512,6 +1551,95 @@ def _not_owed(kept: Any, *, alias: Callable[[str], str], as_key: Callable[[str],
         return frozenset()
     both = {alias(one) for one in kept.account} & {as_key(row) for row in kept.rekordbox}
     return frozenset(both - {as_key(row) for row in kept.owed})
+
+
+def _returned_unmoved(
+    held: Any,
+    kept: Any,
+    followed: Mapping[str, str],
+    *,
+    listed: Sequence[str],
+    alias: Callable[[str], str],
+) -> dict[str, str]:
+    """Those of ``followed`` the service withdrew that nobody moved since it listed them again (R-3072).
+
+    The record keeps what was withdrawn last, where no list held it, so one listed there
+    again has not moved WHERE NOTHING ELSE THE RECORD HOLDS HAS EITHER: rekordbox's place
+    for its row stands, as it does once the track reads. A track added or taken off beside
+    it is no move. Nor may anything have moved since a sync that skipped a side (``kept``),
+    nor that one say the track was. AT EVERY SYNC WHILE IT DOES NOT READ, by what the record
+    says was listed again so (``held.returned``), or the first would leave it one a person placed.
+    """
+    now = tuple(map(alias, listed))
+    stood = [held.account or (), *([kept.account] if kept is not None else [])]
+    if any(pair_merge.order_changed(pair_merge.distinct(now), pair_merge.distinct(map(alias, one))) for one in stood):
+        return {}
+    moved = {alias(one) for unseen in kept.unseen for one in unseen.moved} if kept is not None else set()
+    back = {*held.kept_off, *held.returned}
+    return {key: one for key, one in followed.items() if one in back and key not in moved}
+
+
+def _still_returned(
+    held: Any,
+    kept: Any,
+    write: pair_stopped.StoppedWrite | None,
+    returned: Mapping[str, str],
+    followed: Collection[str],
+    *,
+    unread: Mapping[str, str],
+    rows: Sequence[str],
+    as_key: Callable[[str], str],
+    alias: Callable[[str], str],
+) -> tuple[str, ...]:
+    """The releases the record says no person has placed since the service listed them again (R-3072).
+
+    Those ``returned`` at this sync, the account's order leading, and those the last one
+    said, beside a stopped write too, by the release ``unread`` lists for the row now. NOT
+    WHERE A PERSON MAY HAVE PLACED THE ROW in rekordbox since the last sync, one that
+    skipped a side or one that stopped (``write``): that place is owed to the account. A
+    row put in for the one the last sync held is a person's too.
+    """
+    before = [[member.content_id for member in held.rekordbox or ()]]
+    if kept is not None:
+        before.append(list(kept.rekordbox))
+    if write is not None:
+        before.append([content_id for content_id, _row in write.rekordbox])
+    orders = [tuple(map(as_key, one)) for one in before]
+    back = {key: unread[key] for key in map(alias, held.returned) if key in unread and key not in followed}
+    back.update(returned)
+    return tuple(
+        back[key]
+        for key in pair_merge.distinct(rows)
+        if key in back
+        and key in orders[0]
+        and not any(pair_merge.moved_among(was, rows, (key,), rows, in_doubt=True) for was in orders)
+    )
+
+
+def _with_rows_left(
+    leading: Sequence[str],
+    rows: Sequence[str],
+    listed: Sequence[str],
+    left: Collection[str],
+    *,
+    held_then: Collection[str],
+) -> tuple[str, ...]:
+    """``leading`` with each key of ``left`` put behind the row before it in rekordbox, its place there (R-3072).
+
+    And behind a track rekordbox did not hold at the last sync (``held_then``) that stands
+    there and is ``listed`` ahead of it, so one put first on the account stays first, as it
+    does once every track reads.
+    """
+    placed = list(pair_merge.distinct(leading))
+    for index, key in enumerate(rows):
+        if key not in left:
+            continue
+        ahead = set(listed[: listed.index(key)]).difference(held_then)
+        at = next((placed.index(one) + 1 for one in reversed(rows[:index]) if one in placed), 0)
+        while at < len(placed) and placed[at] in ahead:
+            at += 1
+        placed.insert(at, key)
+    return tuple(placed)
 
 
 def _certain(

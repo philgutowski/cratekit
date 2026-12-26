@@ -626,6 +626,10 @@ class PairPlan:
     #: R-3041. Whether that is because a sync since finished that write's moves and read
     #: them back, so its order is over though it stands until the snapshot passes it.
     stop_finished: bool = False
+    #: R-3060. The way the moves of each stop since the snapshot went, in turn: where they
+    #: began, where they were going, how many may have been sent, and whether that is later
+    #: than the order last kept on this pair, which a stop keeps too.
+    stop_went: tuple[tuple[tuple[str, ...], tuple[str, ...], int, bool], ...] = ()
     #: R-1446. Whether only unread tracks moved since the stop, so the order
     #: was finished with each moved one kept where the person put it.
     stop_unread_moved: bool = False
@@ -640,6 +644,10 @@ class PairPlan:
     #: R-3043. The unread account tracks whose rows go where the account lists them, its order leading,
     #: or where the stopped order this plan finishes has them (R-3052).
     unread_placed: tuple[str, ...] = ()
+    #: R-3072. Those the service withdrew and lists again, unmoved, whose rows stay where rekordbox has them.
+    unread_held: tuple[str, ...] = ()
+    #: R-3072. Those the record goes on saying nobody has placed since the service listed them again.
+    returned: tuple[str, ...] = ()
     #: R-3052. The order rekordbox's rows are taken to, by the account track that places each,
     #: where the account's order leads; None where it does not, or was served short.
     row_order: tuple[str, ...] | None = None
