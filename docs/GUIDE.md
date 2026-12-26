@@ -3492,7 +3492,14 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   other track Tidal lists carries that ISRC. A sync that finishes the order of a
   stop that skipped rekordbox puts it where that order has it, if a past sync linked
   the row and Tidal's order led that stop too; at the finish of any other stop, or of
-  a pair's first sync, it is not placed. Nor where Tidal
+  a pair's first sync, it is not placed. Where you moved a track that reads on Tidal
+  since a stop that skipped rekordbox with Tidal's order leading, nothing of the
+  stopped order is finished, and a row past syncs linked goes where Tidal lists it
+  now (R-3082). A place rekordbox gave it that Tidal still lacked at the
+  stop is kept, unless you moved it on Tidal since past more than another one's move
+  explains. After a stop that had sent moves, only one you so moved since the syncs
+  that read the playlist settled goes there, since a half done move may be what put
+  any other where it stands. Nor is it placed where Tidal
   served the playlist short, where, of
   several releases of the row, the one Tidal listed first has gone since the last
   sync or that stop, where a track Tidal had withdrawn, or a new release of it, is back at the
@@ -3521,9 +3528,17 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   or an earlier one Tidal has not caught up with, unless a sync since saw the
   track moved on Tidal or read it where Tidal's order led, and Tidal's stands
   where Tidal's order led it (R-3053). A sync
-  by a version before this one, or one made while a stopped sync of the pair is
-  not yet passed by a whole one, does not say which led, so there rekordbox's
-  place is kept wherever the two sides differ. Where one such track follows
+  that skipped a side after a stopped sync of the pair, and took a later order
+  than the stopped one, counts the same, where the stop came before its first
+  move on Tidal (R-3079). A sync by a version before these, one that finishes a
+  stopped order, or stops while finishing one, and any after it until a whole
+  sync, one after a stop that had sent moves, and a whole sync straight after a
+  stop that does not place the row itself do not say which led, so there
+  rekordbox's place is kept wherever the two sides differ. A place rekordbox still had
+  for it at the last sync of both sides stands though you replace the row with
+  another of the same recording before the track reads, whether the old one is
+  still in your collection or not, unless the row had several releases or
+  another row of the playlist or track Tidal lists carries its ISRC. Where one such track follows
   Tidal's order and another keeps rekordbox's place, and no stopped order is being
   finished, the second goes in Tidal's
   order where every other track stands on the side of it rekordbox has it on. Where

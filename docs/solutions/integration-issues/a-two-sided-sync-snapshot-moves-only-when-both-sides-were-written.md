@@ -316,6 +316,15 @@ track its old link named, and was wrong twice: a row can hold the links of sever
 duplicate kept beside the deleted row is then the same track twice. Which row stands for which is
 not in the record, so where one the snapshot held is gone, a row matched since is left where it is.
 
+That alone lasted one sync (R-3070, 2026-12-25). A sync that skips a side records the new row's link and
+moves no snapshot, so at the next the row counts as one a past sync linked, and the snapshot still shows
+nothing owed: the test for a new row was the link, and the link is written first. Where the old row stays in
+the collection its link stands, and the new row reads as no track's in every snapshot after. So what the
+snapshot can no longer say once the row is gone, it says at the time instead (`Pair.owed`), by the track,
+never by the row. The first build read it off the order the skipped sync kept, which holds the new row, and
+the review undid that: a row the sides had agreed on, imported again, stands last because rekordbox puts it
+there, so standing apart after the replacement says nothing of whose place it is.
+
 ## Where two sides stand says nothing of whose place it is (R-3053, 2026-12-24)
 
 After a skipped sync the sides stand apart by design, so that same disagreement is no longer a place
@@ -330,6 +339,12 @@ place was forgotten though nothing had taken it. Nor is which of two rows that t
 plan has to pick one, and a record of that pick settles the other's place for good. A track that read at the skipped sync may not at the next, so it is said of every row and
 not of the unread ones alone. And not knowing, a record from before this or a stop being finished, is
 kept apart from knowing that nothing is owed (None and an empty list), and is judged as it was.
+
+A stop with nothing left to finish knows as much as a skipped sync does (R-3079). It stays on record
+until a whole sync, so "a stopped write is on record" is not "its order is being finished", and read as
+that it left every sync after the stop not knowing. What the stop kept before it asked the account
+anything says what was owed then, and holds only while it sent no move: a half done move carries a track
+the merge cannot read past others, and the place that leaves it in is nobody's.
 
 ## The order owed one side is not the order owed the other (R-3052, 2026-12-24)
 
