@@ -1873,9 +1873,10 @@ def test_nor_where_it_is_put_back_on_tidal_since(four, skipped):
     _ends(four, "21345", "21345", "21345")
 
 
-def test_nor_where_tidal_is_served_short_between(four):
+@pytest.mark.parametrize("hidden", ("2", "3"))
+def test_nor_where_tidal_is_served_short_between(four, hidden):
     _owed_then_followed(four, since="34125")
-    _short_of(four, "2", skips_rekordbox=True)
+    _short_of(four, hidden, skips_rekordbox=True)
     assert "3" not in _owed(four)
     _ends(four, "34125", "34125", "34125")
 

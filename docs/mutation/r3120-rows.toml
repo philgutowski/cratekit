@@ -1,0 +1,93 @@
+name = "r3120"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_never_read"
+description = "_says_owed: the stop's own order is never read"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''    took = {key for key, one in then.items() if now.get(key, one) == one}'''
+new = '''    took = set()'''
+
+[[rows]]
+id = "R2_every_row"
+description = "_says_owed: a row that order leaves out is said to be owed nothing too"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''if as_key(row) not in took))'''
+new = '''if as_key(row) not in took and not took))'''
+
+[[rows]]
+id = "R3_any_release"
+description = "_says_owed: one whose first release then is not the first now is read as followed"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''    took = {key for key, one in then.items() if now.get(key, one) == one}'''
+new = '''    took = set(then)'''
+
+[[rows]]
+id = "R4_one_not_listed"
+description = "_says_owed: one Tidal does not list now is read as not followed"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''    took = {key for key, one in then.items() if now.get(key, one) == one}'''
+new = '''    took = {key for key, one in then.items() if now.get(key) == one}'''
+
+[[rows]]
+id = "R5_no_such_order"
+description = "_says_owed: a stop that says no such order is read by its target"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''(write.row_order or (), listed))'''
+new = '''(write.row_order or write.target, listed))'''
+
+[[rows]]
+id = "R6_over_a_later_sync"
+description = "_says_owed: the stop's order is read over what a sync since kept"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''    if kept is not None or not write.sent_nothing:
+        return kept if kept is not None and kept.owed is not None else None
+    kept = held.order_left
+'''
+new = '''    if not write.sent_nothing:
+        return kept if kept is not None and kept.owed is not None else None
+    kept = held.order_left
+'''
+
+[[rows]]
+id = "R7_sent_moves"
+description = "_says_owed: what a stop that sent moves kept is read"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''    if kept is not None or not write.sent_nothing:'''
+new = '''    if kept is not None:'''
+
+[[rows]]
+id = "R8_moved_since"
+description = "_unread_followed: one a skipped sync knows was moved is owed its place"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''    owed -= moved
+'''
+new = '''    owed = owed
+'''
+
+[[rows]]
+id = "R9_moved_beside_a_reordered_rekordbox"
+description = "_unread_followed: only where rekordbox stands as at the last sync"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''    owed -= moved
+'''
+new = '''    owed = owed if skipped else owed - moved
+'''

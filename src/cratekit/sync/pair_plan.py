@@ -1588,7 +1588,8 @@ def _unread_followed(
 
     With them, the keys of ``unread`` whose place in rekordbox the account is still owed
     (R-3053). WHAT THIS PLAN FOLLOWS CHANGES NONE OF IT: one is owed until a write puts its
-    row where the account lists it, or it reads where the account's order leads, since a sync
+    row where the account lists it, or stops with that owed (:func:`_says_owed`), or it reads
+    where the account's order leads, since a sync
     may skip rekordbox, and what reads here as such tracks alone moved may be another's move
     past them, or be put back.
 
