@@ -4348,7 +4348,7 @@ R-3118 names the same function and is another loss, after a stop that sent no mo
 
 ---
 
-## R-3120. Where rekordbox had given a track Tidal lists with no title or artist a place, a stopped sync pair then took Tidal's for it, and the sync after a reorder on Tidal skips rekordbox, the track goes back to rekordbox's place, and once it reads both sides are put there
+## R-3120. Where rekordbox had given a track Tidal lists with no title or artist a place, a stopped sync pair then took Tidal's for it, and the sync after a reorder on Tidal skips rekordbox, the track goes back to rekordbox's place
 
 **Found:** at the review of R-3082, #1901, 2026-12-25.
 
