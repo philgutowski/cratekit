@@ -1670,6 +1670,7 @@ def test_a_place_the_kept_order_says_is_owed_is_held_there(four, order, unread, 
             (("rekordbox", "3421", "1234"), ("rekordbox", "2413", ""), ("rekordbox", "2413", "1342"), ("", "2413", "2341")),
             "2341",
         ),
+        ("1342", "34", (("rekordbox", "4321", "3421"), ("rekordbox", "1342", ""), ("", "1342", "4321")), "4321"),
     ),
     ids=(
         "never-owed",
@@ -1679,6 +1680,7 @@ def test_a_place_the_kept_order_says_is_owed_is_held_there(four, order, unread, 
         "rekordbox-moved-since",
         "one-alone-moved-there",
         "one-alone-moved-there-before",
+        "two-traded-there-and-two-that-read",
     ),
 )
 def test_a_place_tidal_has_stands_with_rekordbox_back_in_the_last_whole_syncs_order(four, order, unread, steps, tidal):

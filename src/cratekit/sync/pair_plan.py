@@ -1668,7 +1668,7 @@ def _unread_followed(
         owed = frozenset()
     elif alone(left):
         owed -= replaced
-    if kept is not None and kept.owed is not None and not skipped and not any(map(alone, since)):
+    if kept is not None and kept.owed is not None and not any(map(alone, since)):
         # Apart from a track moved on the account alone, or gone from it, is that, never a place owed.
         here_still = set(now) - moved
         there, stood = (
