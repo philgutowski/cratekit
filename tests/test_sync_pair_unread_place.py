@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from dataclasses import replace
 
 import pytest
@@ -1178,7 +1179,7 @@ def _approved(asked: dict) -> dict:
     return asked
 
 
-def _approved_after(pair: Twice, tidal: str) -> dict:
+def _approved_after(pair: Twice, tidal: Sequence[str]) -> dict:
     """A plan shown while Tidal was as it is, both gates approved once Tidal was put to ``tidal``."""
     code, asked = drive(["sync", "pair"])
     assert code == int(ExitCode.DECISION_REQUIRED), asked
@@ -1256,6 +1257,59 @@ def test_one_moved_after_a_sync_that_skipped_a_side_is_judged_from_what_that_lef
     four.provider.moves[:] = []
     assert bool(moves) == (skipped == "rekordbox")
     _stops(four, tidal)
+
+
+def test_the_release_that_places_a_row_moved_alone_is_a_list_that_moved(four):
+    """24, the row's other release, reads and stays, so no track that reads changed its place."""
+    _of_two_releases(four, "t1", "t4", "t2", "t3", "t24")
+    _reads(four, "4")
+    exited(sync())
+    four.puts("3", "2", "4", "1")
+    assert _approved_after(four, ("1", "2", "3", "24", "4"))["cause"]["reason"] == "decision-stale"
+    assert four.held == ["3", "2", "4", "1"] and four.provider.moves == []
+    exited(sync())
+    assert four.held == ["1", "2", "3", "4"]
+
+
+def _shown(pair: Twice) -> dict:
+    code, asked = drive(["sync", "pair"])
+    assert code == int(ExitCode.DECISION_REQUIRED), asked
+    return asked
+
+
+def test_a_move_another_sync_read_while_the_gate_waited_still_stops_the_write(four):
+    """That sync skipped rekordbox with Tidal's order leading, which this write would undo."""
+    _reads(four, "1")
+    four.puts("4", "3", "2", "1")
+    asked = _shown(four)
+    _on_tidal(four, "2134")
+    _skipping("rekordbox")
+    assert _approved(asked)["cause"]["reason"] == "decision-stale"
+    assert four.held == ["4", "3", "2", "1"]
+    exited(sync())
+    _stands(four, "2134", "2134")
+
+
+def test_a_move_since_another_sync_left_rekordboxs_order_owed_stops_nothing(four):
+    """That sync skipped Tidal while the gate waited, so a plan made now is led by rekordbox too."""
+    _reads(four, "1")
+    four.puts("4", "3", "2", "1")
+    asked = _shown(four)
+    _skipping("account")
+    _on_tidal(four, "2134")
+    assert not _approved(asked).get("cause")
+    assert four.held == ["4", "3", "2", "1"]
+
+
+def test_one_with_no_row_moved_since_another_sync_tidal_led_stops_nothing(four):
+    four.provider.members.append("t5")
+    _reads(four, "1", "5")
+    four.puts("4", "3", "2", "1")
+    asked = _shown(four)
+    _on_tidal(four, "21345")
+    _skipping("rekordbox")
+    _on_tidal(four, "51234")
+    assert not _approved(asked).get("cause")
 
 
 def _goes_ahead(pair: Twice, tidal: str) -> None:
@@ -1341,6 +1395,17 @@ def test_an_older_order_served_again_at_the_check_stops_nothing(four):
     four.provider.old = ["t1", "t2", "t3", "t4"]
     assert not _approved(asked).get("cause")
     assert four.held == ["4", "3", "2", "1"]
+
+
+def test_an_older_order_that_has_a_track_that_reads_elsewhere_too_is_waited_on(four):
+    _reads(four, "1")
+    _on_tidal(four, "2134")
+    exited(sync())
+    four.puts("4", "3", "2", "1")
+    asked = _shown(four)
+    four.provider.old = ["t1", "t3", "t2", "t4"]
+    said = _approved(asked)["cause"]["message"]
+    assert "was served stale" in said and four.held == ["4", "3", "2", "1"]
 
 
 def test_a_place_in_an_older_order_is_not_recorded_where_tidal_has_nothing_to_write(four):

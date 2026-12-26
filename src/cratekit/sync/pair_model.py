@@ -547,8 +547,8 @@ class Relinked:
 class UnreadMove:
     """What a plan judges a move on the account of a track it cannot read by (R-3111).
 
-    Held with the plan where rekordbox's order leads and the account's would beside such a
-    move, so the check before the write asks a list read later what the plan asked its own.
+    Held with a plan rekordbox's order leads, so the check before the write asks of a list
+    read later what the plan asked of its own.
     """
 
     #: The keys of the unread tracks that have a row, and those of them a move of counts for.
@@ -561,6 +561,8 @@ class UnreadMove:
     linked: frozenset[str]
     certain: frozenset[str]
     standing: frozenset[str]
+    #: The keys the merge is told nothing of: those not read, and those the service took off.
+    unseen: frozenset[str]
     #: The key of each account track read as another's, and the account track each row is.
     aliased: dict[str, str]
     canon: dict[str, str]
@@ -683,8 +685,7 @@ class PairPlan:
     rekordbox_owed: tuple[str, ...] | None = None
     #: R-3054. Whether a person moved one with a row here on the account since it was last left in order.
     unread_reordered: bool = False
-    #: R-3111. What a move of one after this plan is judged by, where it would have the account's
-    #: order lead over rekordbox's, which leads this plan; None where it would not.
+    #: R-3111. What a move of one after this plan is judged by, where rekordbox's order leads it.
     unread_move: UnreadMove | None = None
     #: U1112. Rows kept for a release the service swapped in for the one held.
     relinked: tuple[Relinked, ...] = ()

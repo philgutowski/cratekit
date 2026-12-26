@@ -3,23 +3,23 @@ pass_kind = "light"
 
 [[rows]]
 id = "M1_never_asked"
-description = "_unread_leads: the check never asks of a plan rekordbox's order leads"
+description = "_unread_leads: the check asks nothing of a plan rekordbox's order leads"
 file = "src/cratekit/sync/pair_check.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py"]
-old = '''    if one.unread_move is None or held is None or steps.has(STEP_REKORDBOX):
-        return False'''
-new = '''    if one.unread_move is not None or held is None or steps.has(STEP_REKORDBOX):
-        return False'''
+old = '''return held is not None and not steps.has(STEP_REKORDBOX) and'''
+new = '''return held is None and not steps.has(STEP_REKORDBOX) and'''
 
 [[rows]]
-id = "M2_any_place_stops"
-description = "_unread_leads: any listing of the same tracks stops the write, moved or not"
-file = "src/cratekit/sync/pair_check.py"
+id = "M2_unmoved_stops"
+description = "unread_move_leads: asked too where no such track moved since the plan"
+file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py"]
-old = '''return same and pair_plan.moved_unread_leads(one.unread_move, held, now)'''
-new = '''return same'''
+old = '''    if not pair_merge.order_changed(now, was):
+        return False'''
+new = '''    if pair_merge.order_changed(now, was) is None:
+        return False'''
 
 [[rows]]
 id = "M3_after_rekordbox_written"
@@ -27,12 +27,12 @@ description = "_unread_leads: asked too once this run wrote rekordbox"
 file = "src/cratekit/sync/pair_check.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py"]
-old = '''or held is None or steps.has(STEP_REKORDBOX):'''
-new = '''or held is None:'''
+old = '''return held is not None and not steps.has(STEP_REKORDBOX) and'''
+new = '''return held is not None and'''
 
 [[rows]]
 id = "M4_old_list_stops"
-description = "check: a list found old stops the write though only an unread track stands elsewhere in it"
+description = "check: a list found old stops the write though only such a track stands elsewhere in it"
 file = "src/cratekit/sync/pair_check.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py"]
@@ -41,7 +41,7 @@ new = '''listing.window == provider_listing.WINDOW_LAGS and _old_place_alone('''
 
 [[rows]]
 id = "M5_old_list_not_doubted"
-description = "_as_planned: a list where only an unread track stands elsewhere is not asked about again"
+description = "_as_planned: a list where only such a track stands elsewhere is not asked about again"
 file = "src/cratekit/sync/pair_check.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py"]
@@ -50,7 +50,7 @@ new = '''if differs is not None and _unread_leads(one, steps, held, ids):'''
 
 [[rows]]
 id = "M6_old_place_kept"
-description = "check: an old list's place for the track is taken as the account's"
+description = "check: an old list's place for the track is recorded as the account's"
 file = "src/cratekit/sync/pair_check.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py"]
@@ -70,17 +70,17 @@ new = '''        Unpaired,
 '''
 
 [[rows]]
-id = "M8_owed_order_stops"
-description = "plan_pair: a move beside an order still owed to the account is held as one that leads"
+id = "M8_kept_order_unread"
+description = "unread_move_leads: the order a sync that skipped a side kept is not read"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py"]
-old = '''unread_move is not None and merging(True).leader == pair_merge.REKORDBOX'''
-new = '''unread_move is not None and merging(True).leader == ""'''
+old = '''stopped=_stood_in(left, reads, alias=alias, as_key=as_key) if left is not None else None,'''
+new = '''stopped=None,'''
 
 [[rows]]
-id = "M9_no_row_counts"
-description = "plan_pair: a move of a track with a row no past sync linked counts"
+id = "M9_unlinked_counts"
+description = "plan_pair: a track whose row no past sync linked counts"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py"]
@@ -93,8 +93,11 @@ description = "plan_pair: a move is judged off a short listing"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py"]
-old = '''if judging and stopped_write is None and short is None and counting'''
-new = '''if judging and stopped_write is None and counting'''
+old = '''        and stopped_write is None
+        and short is None
+        and set(rekordbox_keys)'''
+new = '''        and stopped_write is None
+        and set(rekordbox_keys)'''
 
 [[rows]]
 id = "M11_beside_a_stop"
@@ -102,8 +105,11 @@ description = "plan_pair: a move is judged where a stopped write waits"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py"]
-old = '''if judging and stopped_write is None and short is None and counting'''
-new = '''if judging and short is None and counting'''
+old = '''        and stopped_write is None
+        and short is None
+        and set(rekordbox_keys)'''
+new = '''        and short is None
+        and set(rekordbox_keys)'''
 
 [[rows]]
 id = "M12_never_written_order"
@@ -111,11 +117,17 @@ description = "plan_pair: a move is judged in a pair whose Tidal order is never 
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py"]
-old = '''if judging and stopped_write is None and short is None and counting'''
-new = '''if not first_sync and stopped_write is None and short is None and counting'''
+old = '''        if judging
+        and stopped_write is None
+        and short is None
+        and set(rekordbox_keys)'''
+new = '''        if not first_sync
+        and stopped_write is None
+        and short is None
+        and set(rekordbox_keys)'''
 
 [[rows]]
-id = "M13_owed_place_counts_not"
+id = "M13_owed_place_uncounted"
 description = "moved_unread_leads: one the account is still owed a place for never counts, though moved"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
@@ -131,3 +143,70 @@ surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py"]
 old = '''certain=move.certain.intersection,'''
 new = '''certain=frozenset().intersection,'''
+
+[[rows]]
+id = "M15_old_order_of_others"
+description = "_old_place_alone: a list old in a track that reads too is taken as no move"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''        and pair_merge.distinct(listing.tracks) == tuple(one.account_now)
+        and _unread_leads('''
+new = '''        and _unread_leads('''
+
+[[rows]]
+id = "M16_old_list_hides_a_put_back"
+description = "_old_place_alone: a plan that takes a row out for a track gone goes on from an old list"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''        not one.taken_off_there
+        and pair_merge'''
+new = '''        pair_merge'''
+
+[[rows]]
+id = "M17_first_release_unseen"
+description = "plan_pair: nothing is held where a release that reads shares the key"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''        and set(rekordbox_keys).intersection(alias(one) for one in unread if one in links)
+'''
+new = '''        and counting
+'''
+
+[[rows]]
+id = "M18_no_row_moved"
+description = "unread_move_leads: a track with no row moved since the plan is asked of"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''if key in move.reads or key in move.counting]'''
+new = '''if key]'''
+
+[[rows]]
+id = "M19_move_untold"
+description = "unread_move_leads: the merge is told of no move of an unread track"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''pair_merge.Side(reads, reordered=moved_unread_leads(move, held, listed)),'''
+new = '''pair_merge.Side(reads),'''
+
+[[rows]]
+id = "M20_rows_not_keyed"
+description = "_keyed: a rekordbox row is never read as its account track"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''return remote_key(move.canon[content_id]) if content_id in move.canon else row_key(content_id)'''
+new = '''return row_key(content_id)'''
+
+[[rows]]
+id = "M21_unread_in_the_base"
+description = "unread_move_leads: the record's order is read with the tracks the merge is not told of"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''if (key := alias(track)) not in move.unseen)'''
+new = '''if (key := alias(track)))'''

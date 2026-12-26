@@ -4128,7 +4128,7 @@ beside it agrees. The sync's own add, off in rekordbox alone since, then comes b
 
 **Found:** at the review of R-3080, #1897, 2026-12-25.
 
-**The mechanism.** The check before a write stops where a track the plan put where Tidal lists it has moved there since (`pair_check._unread_replaced`, R-3043). It asks nothing of one the plan kept in rekordbox's place, and the gate's digest holds no place of either, so a plan made after the move carries the same digest though its gate may name the track (R-3080). `test_one_moved_on_tidal_after_a_plan_that_did_not_place_it_is_not` holds this where rekordbox's order leads.
+**The mechanism.** The check before a write stops where a track the plan put where Tidal lists it has moved there since (`pair_check._unread_replaced`, R-3043). It asks nothing of one the plan kept in rekordbox's place, and the gate's digest holds no place of either, so a plan made after the move carries the same digest though its gate may name the track (R-3080). Where rekordbox's order leads, such a move stops the write since R-3111 (`pair_plan.unread_move_leads`), which leaves this as it was.
 
 **Measured cost.** Driven on fakes through `sync pair` by the reviewer, the same on `main`: a pair with 3 and 4 served with no title and rekordbox put to 1, 3, 2, 4, then Tidal to 4, 2, 1, 3. With the plan at its gate Tidal went to 4, 3, 2, 1 and the gate was approved. Rekordbox was written 4, 2, 1, 3, and once both read Tidal was put to that too. No track is lost.
 
@@ -4238,4 +4238,4 @@ beside it agrees. The sync's own add, off in rekordbox alone since, then comes b
 
 **Closes when:** the check before the write refuses as moved where a track with a row in the pair that does not read was moved on Tidal since the plan, driven through `sync pair`. An issue: an order a person made on Tidal is undone and the pair said synced.
 
-**Closed 2026-12-26, #1929.** The check asks the plan's own rule of the list it has just read (`pair_plan.moved_unread_leads`), so it refuses exactly where a plan made after the move would let Tidal's order lead (`docs/restart/r3111.md`). `tests/test_sync_pair_unread_place.py` drives it. R-3105, where Tidal's order leads and the row keeps rekordbox's place, is as it was.
+**Closed 2026-12-26, #1929.** Of a plan rekordbox's order leads, the check asks the merge who would lead one made of the list it has just read and the pair as recorded then (`pair_plan.unread_move_leads`), and refuses where Tidal's order would (`docs/restart/r3111.md`). `tests/test_sync_pair_unread_place.py` drives it. R-3105, where Tidal's order leads and the row keeps rekordbox's place, is as it was.

@@ -356,8 +356,9 @@ still move the snapshot when that fact changed: `pair_screen._settled` set an un
 since no merge read it, and a move already matched in rekordbox would have read as new at every later sync.
 
 The plan is held while its gates wait, so the check before the write has to judge the same move
-again (R-3111). It asks the plan's own function (`pair_plan.moved_unread_leads`) of the list it has
-just read, with what the plan knew of the pair held beside it (`pair_model.UnreadMove`). A second rule
-written for the check would have to know which places are still owed, and which order is judged against,
-and would drift from the first. It is held only where rekordbox's order leads and such a move would
-have Tidal's lead, told by asking the merge both ways.
+again (R-3111). It asks the plan's own functions and the merge of the list it has just read
+(`pair_plan.unread_move_leads`), with what the plan knew of the tracks held beside it
+(`pair_model.UnreadMove`). The first build held the answer to half of it, whether such a move would
+have Tidal's order lead, as the plan found the pair. Another sync may skip a side while the gate waits
+and change that answer both ways, so who leads is asked of the record as it stands at the check. It also
+asked only of keys no release of which reads, and an unread release listed first places its row's key.

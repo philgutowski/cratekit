@@ -339,7 +339,7 @@ def check(
                 )
                 continue
             if listing.window == provider_listing.WINDOW_STALE and _old_place_alone(
-                one, of(one), document.pairs.get(account_id), there, listing
+                one, of(one), document.pairs.get(account_id), listing
             ):
                 # R-3111. NO MOVE, so the write goes on from the order the plan read.
                 listing = replace(
@@ -385,7 +385,8 @@ def check(
                 continue
             withheld = listing.short.block() if listing.short is not None else None
             # AS A SET (R-1264): where an unread track sits decides nothing the merge did,
-            # but for one whose row goes where the plan read it listed (R-3043), below.
+            # but for one whose row goes where the plan read it listed (R-3043), and one
+            # whose move would have the account's order lead a new plan (R-3111), below.
             unread_moved = set(listing.unread) != {named.remote_id for named in one.unread}
             #: R-1264. Said when only the tracks it cannot read moved.
             unread_said = "lists a different set of tracks it cannot read than the plan read"
@@ -878,31 +879,24 @@ def _unread_replaced(one: PairPlan, now: Sequence[str]) -> bool:
 
 
 def _unread_leads(one: PairPlan, steps: PairSteps, held: Any, now: Sequence[str]) -> bool:
-    """Whether a plan made of ``now`` would let the account's order lead, a track it cannot read moved there (R-3111).
+    """Whether a track it cannot read moved on the account since a plan rekordbox's order leads, so a new one is led by the account's (R-3111).
 
-    ASKED OF A PLAN REKORDBOX'S ORDER LEADS, which places none of them, by the rule that plan
-    asked its own listing by: written anyway, the snapshot would hold the new place beside
-    rekordbox's order, and the move be undone once the track reads. NOT ONCE THIS RUN WROTE
-    REKORDBOX, whose order is then owed to the account whatever moved there.
+    Written anyway, the snapshot would hold the new place beside rekordbox's order, and the
+    move be undone once the track reads. NOT ONCE THIS RUN WROTE REKORDBOX, whose order is
+    then owed to the account whatever moved there.
     """
-    if one.unread_move is None or held is None or steps.has(STEP_REKORDBOX):
-        return False
-    same = set(now) == set(one.account_listed)
-    return same and pair_plan.moved_unread_leads(one.unread_move, held, now)
+    return held is not None and not steps.has(STEP_REKORDBOX) and pair_plan.unread_move_leads(one, held, now)
 
 
-def _old_place_alone(
-    one: PairPlan, steps: PairSteps, held: Any, there: LeftThere | None, listing: intake_cli.Readable
-) -> bool:
+def _old_place_alone(one: PairPlan, steps: PairSteps, held: Any, listing: intake_cli.Readable) -> bool:
     """Whether an old listing differs from the plan's only in where such a track stands (R-3111).
 
     It was asked about again for that alone (:func:`_as_planned`), so where the track stands
-    in it says nothing of a move since the plan.
+    in it says nothing of a move since the plan. Not where every such plan's list is asked
+    about, since a track put back may be what it hides (R-3067).
     """
     return (
-        listing.short is None
-        and not one.taken_off_there
-        and (there is None or there.doubt(listing.order) is None)
+        not one.taken_off_there
         and pair_merge.distinct(listing.tracks) == tuple(one.account_now)
         and _unread_leads(one, steps, held, listing.order)
     )
