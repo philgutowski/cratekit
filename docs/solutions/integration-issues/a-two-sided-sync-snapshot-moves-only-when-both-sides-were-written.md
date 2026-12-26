@@ -393,6 +393,12 @@ moved, and takes it along at the row's next move, so the order is written on the
 write moves no track that reads, so finished as a stopped order it sends nothing and leaves the sides
 apart after all: stopped before its first move it is planned again from the kept order.
 
+"Last" was the wrong word for where the add left the row (R-3130): the same sync may move it up the
+list, and the unread track, kept behind the one it follows, then stands before it mid list. The kept
+order is read after those moves, so the row is one nobody moved where it stands as that order has it,
+by the fewest moves that explain the listing now (`pair_merge.moved_among`). Asking that no track have
+changed sides with it is too strict, since another moved past it is no move of the row.
+
 ## And a move of it is a change of the account's order (R-3054, 2026-12-24)
 
 Who changed the order was told from the tracks that read, so a move of one that does not, alone, was no
