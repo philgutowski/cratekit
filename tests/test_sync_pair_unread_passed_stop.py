@@ -19,13 +19,16 @@ from tests.test_sync_pair_failed_add_request import _settled_as
 from tests.test_sync_pair_order_since import _on_tidal, _skipping, _stops_before_a_move
 from tests.test_sync_pair_order_since import four as four  # noqa: PLC0414
 from tests.test_sync_pair_two_stops import pair as pair  # noqa: PLC0414
+from tests.test_sync_pair_two_unread import UNPLACED
 from tests.test_sync_pair_unread_place import (
     _forgets_what_is_owed,
+    _gate,
     _owed,
     _reads,
     _short_of,
     _stands,
 )
+from tests.test_sync_pair_unread_returned import _back, _withdrawn
 
 
 def _stops_over(pair, order: str, *, unread: str = "1", rekordbox: str = "skip") -> None:
@@ -219,3 +222,32 @@ def test_a_pair_released_after_a_stop_and_paired_again_takes_tidals_later_order(
     exited(sync(["sync", "pair", four.account_id, "--rekordbox", rekordbox_id]))
     assert four.provider.members == ["t1", "t4", "t3", "t2"]
     assert [one for one in four.held if one != "1"] == ["4", "3", "2"]
+
+
+def test_a_row_that_keeps_its_place_beside_one_that_follows_goes_where_it_does_with_no_stop(four):
+    """R-3080: rekordbox has 3 between 1 and 2, and Tidal has 2 before 1 since, so 3 has no place and is named."""
+    _stops_over(four, "2134", unread="3")
+    _on_tidal(four, "4123")
+    _skipping("rekordbox")
+    four.puts("1", "3", "2", "4")
+    _skipping("rekordbox")
+    _reads(four, "3", "4")
+    _on_tidal(four, "2143")
+    gate = _gate(four)
+    assert UNPLACED in gate and "Title t3" in gate and "Title t4" not in gate
+    exited(sync())
+    _stands(four, "2134", "2143")
+
+
+def test_one_the_service_brought_back_last_moves_no_row_past_a_passed_stop(four):
+    """R-3072: nobody moved 2, which Tidal withdrew and lists again last."""
+    _withdrawn(four, "2")
+    _back(four, "1342", "2")
+    four.puts("4", "2", "3", "1")
+    _skipping("rekordbox")
+    four.puts("1", "2", "3", "4")
+    _stops_before_a_move(four)
+    _on_tidal(four, "1342")
+    _skipping("rekordbox")
+    exited(sync())
+    _stands(four, "1234", "1342")

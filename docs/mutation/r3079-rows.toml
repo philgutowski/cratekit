@@ -54,7 +54,7 @@ description = "plan_pair: the sync that passes the stop places the row itself"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_passed_stop.py", "tests/test_sync_pair_unread_place.py"]
-old = '''        if short is not None or stopped_write is not None and order_left is None:'''
+old = '''        if short is not None or not places_unread:'''
 new = '''        if short is not None:'''
 
 [[rows]]
@@ -85,3 +85,21 @@ surface = "user"
 tests = ["tests/test_sync_pair_unread_passed_stop.py", "tests/test_sync_pair_unread_place.py"]
 old = '''order_left) if judging and stopped is None else None'''
 new = '''order_left) if stopped is None else None'''
+
+[[rows]]
+id = "R10_kept_beside_followed_as_before"
+description = "plan_pair: past a stop, a row that keeps its place beside one that follows goes behind a neighbour that moved, unnamed (R-3080)"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_passed_stop.py", "tests/test_sync_pair_unread_place.py"]
+old = '''        if stopped is None and followed.keys()'''
+new = '''        if stopped_write is None and followed.keys()'''
+
+[[rows]]
+id = "R11_brought_back_is_followed"
+description = "plan_pair: past a stop, a track the service withdrew and lists again last moves its row (R-3072)"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_passed_stop.py", "tests/test_sync_pair_unread_place.py"]
+old = '''    if order_kept and places_unread and short is None and not first_sync:'''
+new = '''    if order_kept and stopped_write is None and short is None and not first_sync:'''

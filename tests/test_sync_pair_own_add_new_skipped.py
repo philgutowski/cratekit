@@ -340,9 +340,11 @@ def test_one_a_person_puts_back_after_the_sync_that_took_it_off_stopped_is_kept(
 
 
 def test_added_by_two_such_syncs_the_later_answer_stands(pair):
-    """Taken off Tidal between them, 6 is put there twice, and the second add is dated past the first one's answer."""
+    """Taken off both and added again between them, 6 is put there twice, the second add dated past the first one's answer."""
     _skipping(pair, "6")
     pair.takes_off("account", "6")
+    _off_in_rekordbox(pair, "6", outright=True)
+    pair.add("6")
     first = _answered(pair, "6")
     pair.right()
     asked = datetime.now(UTC)
