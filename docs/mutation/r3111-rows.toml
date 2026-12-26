@@ -6,7 +6,35 @@ id = "M1_never_asked"
 description = "_unread_leads: the check asks nothing of a plan rekordbox's order leads"
 file = "src/cratekit/sync/pair_check.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py"]
+tests = [
+    "tests/test_sync_pair_unread_place.py::test_a_list_from_before_a_write_made_while_the_gate_waited_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_a_move_beside_a_short_listing_is_counted_once_all_is_listed",
+    "tests/test_sync_pair_unread_place.py::test_a_move_another_sync_read_while_the_gate_waited_still_stops_the_write",
+    "tests/test_sync_pair_unread_place.py::test_a_move_since_another_sync_left_rekordboxs_order_owed_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_a_move_since_another_sync_took_rekordboxs_order_to_tidal_stops_the_write",
+    "tests/test_sync_pair_unread_place.py::test_a_place_in_an_older_order_is_not_recorded_where_tidal_has_nothing_to_write",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_again_at_the_check_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_from_every_offset_reads_as_a_move_there",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_short_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_that_has_a_track_that_reads_elsewhere_too_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_nor_does_a_place_rekordbox_gave_it_before_hide_the_move",
+    "tests/test_sync_pair_unread_place.py::test_nor_does_another_moved_beside_it_whose_row_no_sync_has_linked",
+    "tests/test_sync_pair_unread_place.py::test_one_given_its_row_since_the_last_sync_and_moved_on_tidal_leads_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_after_a_sync_that_skipped_a_side_is_judged_from_what_that_left",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_in_a_pair_whose_tidal_order_is_never_written_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_after_a_plan_rekordbox_led_is_a_list_that_moved",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_after_the_plan_placed_it_is_a_list_that_moved",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_once_this_runs_own_write_reached_rekordbox_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_where_a_stopped_order_waits_leads_over_no_order_made_since",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_while_rekordboxs_order_is_still_owed_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_not_moved_or_put_back_before_the_gate_is_answered_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_owed_a_place_moved_beside_one_with_no_row_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_whose_row_no_sync_has_linked_moved_there_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_after_a_plan_rekordbox_led_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_on_tidal_leads_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_since_another_sync_tidal_led_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_the_release_that_places_a_row_moved_alone_is_a_list_that_moved",
+]
 old = '''return held is not None and'''
 new = '''return held is None and'''
 
@@ -15,7 +43,35 @@ id = "M2_unmoved_stops"
 description = "unread_move_leads: asked too where no such track moved since the plan"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py"]
+tests = [
+    "tests/test_sync_pair_unread_place.py::test_a_list_from_before_a_write_made_while_the_gate_waited_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_a_move_beside_a_short_listing_is_counted_once_all_is_listed",
+    "tests/test_sync_pair_unread_place.py::test_a_move_another_sync_read_while_the_gate_waited_still_stops_the_write",
+    "tests/test_sync_pair_unread_place.py::test_a_move_since_another_sync_left_rekordboxs_order_owed_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_a_move_since_another_sync_took_rekordboxs_order_to_tidal_stops_the_write",
+    "tests/test_sync_pair_unread_place.py::test_a_place_in_an_older_order_is_not_recorded_where_tidal_has_nothing_to_write",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_again_at_the_check_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_from_every_offset_reads_as_a_move_there",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_short_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_that_has_a_track_that_reads_elsewhere_too_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_nor_does_a_place_rekordbox_gave_it_before_hide_the_move",
+    "tests/test_sync_pair_unread_place.py::test_nor_does_another_moved_beside_it_whose_row_no_sync_has_linked",
+    "tests/test_sync_pair_unread_place.py::test_one_given_its_row_since_the_last_sync_and_moved_on_tidal_leads_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_after_a_sync_that_skipped_a_side_is_judged_from_what_that_left",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_in_a_pair_whose_tidal_order_is_never_written_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_after_a_plan_rekordbox_led_is_a_list_that_moved",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_after_the_plan_placed_it_is_a_list_that_moved",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_once_this_runs_own_write_reached_rekordbox_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_where_a_stopped_order_waits_leads_over_no_order_made_since",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_while_rekordboxs_order_is_still_owed_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_not_moved_or_put_back_before_the_gate_is_answered_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_owed_a_place_moved_beside_one_with_no_row_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_whose_row_no_sync_has_linked_moved_there_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_after_a_plan_rekordbox_led_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_on_tidal_leads_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_since_another_sync_tidal_led_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_the_release_that_places_a_row_moved_alone_is_a_list_that_moved",
+]
 old = '''    if not pair_merge.order_changed(now, was):
         return False'''
 new = '''    if pair_merge.order_changed(now, was) is None:
@@ -26,7 +82,35 @@ id = "M4_old_list_stops"
 description = "check: a list found old stops the write though only such a track stands elsewhere in it"
 file = "src/cratekit/sync/pair_check.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py"]
+tests = [
+    "tests/test_sync_pair_unread_place.py::test_a_list_from_before_a_write_made_while_the_gate_waited_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_a_move_beside_a_short_listing_is_counted_once_all_is_listed",
+    "tests/test_sync_pair_unread_place.py::test_a_move_another_sync_read_while_the_gate_waited_still_stops_the_write",
+    "tests/test_sync_pair_unread_place.py::test_a_move_since_another_sync_left_rekordboxs_order_owed_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_a_move_since_another_sync_took_rekordboxs_order_to_tidal_stops_the_write",
+    "tests/test_sync_pair_unread_place.py::test_a_place_in_an_older_order_is_not_recorded_where_tidal_has_nothing_to_write",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_again_at_the_check_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_from_every_offset_reads_as_a_move_there",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_short_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_that_has_a_track_that_reads_elsewhere_too_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_nor_does_a_place_rekordbox_gave_it_before_hide_the_move",
+    "tests/test_sync_pair_unread_place.py::test_nor_does_another_moved_beside_it_whose_row_no_sync_has_linked",
+    "tests/test_sync_pair_unread_place.py::test_one_given_its_row_since_the_last_sync_and_moved_on_tidal_leads_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_after_a_sync_that_skipped_a_side_is_judged_from_what_that_left",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_in_a_pair_whose_tidal_order_is_never_written_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_after_a_plan_rekordbox_led_is_a_list_that_moved",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_after_the_plan_placed_it_is_a_list_that_moved",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_once_this_runs_own_write_reached_rekordbox_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_where_a_stopped_order_waits_leads_over_no_order_made_since",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_while_rekordboxs_order_is_still_owed_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_not_moved_or_put_back_before_the_gate_is_answered_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_owed_a_place_moved_beside_one_with_no_row_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_whose_row_no_sync_has_linked_moved_there_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_after_a_plan_rekordbox_led_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_on_tidal_leads_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_since_another_sync_tidal_led_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_the_release_that_places_a_row_moved_alone_is_a_list_that_moved",
+]
 old = '''listing.window == provider_listing.WINDOW_STALE and _old_place_alone('''
 new = '''listing.window == provider_listing.WINDOW_LAGS and _old_place_alone('''
 
@@ -35,7 +119,35 @@ id = "M5_old_list_not_doubted"
 description = "_as_planned: a list where only such a track stands elsewhere is not asked about again"
 file = "src/cratekit/sync/pair_check.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py"]
+tests = [
+    "tests/test_sync_pair_unread_place.py::test_a_list_from_before_a_write_made_while_the_gate_waited_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_a_move_beside_a_short_listing_is_counted_once_all_is_listed",
+    "tests/test_sync_pair_unread_place.py::test_a_move_another_sync_read_while_the_gate_waited_still_stops_the_write",
+    "tests/test_sync_pair_unread_place.py::test_a_move_since_another_sync_left_rekordboxs_order_owed_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_a_move_since_another_sync_took_rekordboxs_order_to_tidal_stops_the_write",
+    "tests/test_sync_pair_unread_place.py::test_a_place_in_an_older_order_is_not_recorded_where_tidal_has_nothing_to_write",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_again_at_the_check_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_from_every_offset_reads_as_a_move_there",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_short_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_that_has_a_track_that_reads_elsewhere_too_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_nor_does_a_place_rekordbox_gave_it_before_hide_the_move",
+    "tests/test_sync_pair_unread_place.py::test_nor_does_another_moved_beside_it_whose_row_no_sync_has_linked",
+    "tests/test_sync_pair_unread_place.py::test_one_given_its_row_since_the_last_sync_and_moved_on_tidal_leads_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_after_a_sync_that_skipped_a_side_is_judged_from_what_that_left",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_in_a_pair_whose_tidal_order_is_never_written_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_after_a_plan_rekordbox_led_is_a_list_that_moved",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_after_the_plan_placed_it_is_a_list_that_moved",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_once_this_runs_own_write_reached_rekordbox_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_where_a_stopped_order_waits_leads_over_no_order_made_since",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_while_rekordboxs_order_is_still_owed_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_not_moved_or_put_back_before_the_gate_is_answered_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_owed_a_place_moved_beside_one_with_no_row_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_whose_row_no_sync_has_linked_moved_there_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_after_a_plan_rekordbox_led_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_on_tidal_leads_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_since_another_sync_tidal_led_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_the_release_that_places_a_row_moved_alone_is_a_list_that_moved",
+]
 old = '''if differs is None and _unread_leads(one, held, ids):'''
 new = '''if differs is not None and _unread_leads(one, held, ids):'''
 
@@ -44,7 +156,35 @@ id = "M6_old_place_kept"
 description = "check: an old list's place for the track is recorded as the account's"
 file = "src/cratekit/sync/pair_check.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py"]
+tests = [
+    "tests/test_sync_pair_unread_place.py::test_a_list_from_before_a_write_made_while_the_gate_waited_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_a_move_beside_a_short_listing_is_counted_once_all_is_listed",
+    "tests/test_sync_pair_unread_place.py::test_a_move_another_sync_read_while_the_gate_waited_still_stops_the_write",
+    "tests/test_sync_pair_unread_place.py::test_a_move_since_another_sync_left_rekordboxs_order_owed_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_a_move_since_another_sync_took_rekordboxs_order_to_tidal_stops_the_write",
+    "tests/test_sync_pair_unread_place.py::test_a_place_in_an_older_order_is_not_recorded_where_tidal_has_nothing_to_write",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_again_at_the_check_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_from_every_offset_reads_as_a_move_there",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_short_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_that_has_a_track_that_reads_elsewhere_too_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_nor_does_a_place_rekordbox_gave_it_before_hide_the_move",
+    "tests/test_sync_pair_unread_place.py::test_nor_does_another_moved_beside_it_whose_row_no_sync_has_linked",
+    "tests/test_sync_pair_unread_place.py::test_one_given_its_row_since_the_last_sync_and_moved_on_tidal_leads_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_after_a_sync_that_skipped_a_side_is_judged_from_what_that_left",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_in_a_pair_whose_tidal_order_is_never_written_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_after_a_plan_rekordbox_led_is_a_list_that_moved",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_after_the_plan_placed_it_is_a_list_that_moved",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_once_this_runs_own_write_reached_rekordbox_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_where_a_stopped_order_waits_leads_over_no_order_made_since",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_while_rekordboxs_order_is_still_owed_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_not_moved_or_put_back_before_the_gate_is_answered_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_owed_a_place_moved_beside_one_with_no_row_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_whose_row_no_sync_has_linked_moved_there_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_after_a_plan_rekordbox_led_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_on_tidal_leads_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_since_another_sync_tidal_led_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_the_release_that_places_a_row_moved_alone_is_a_list_that_moved",
+]
 old = '''window=provider_listing.WINDOW_AGREES, order=one.account_listed'''
 new = '''window=provider_listing.WINDOW_AGREES'''
 
@@ -53,7 +193,35 @@ id = "M7_not_held"
 description = "_held_classes: the plan cannot be held with what a move is judged by"
 file = "src/cratekit/sync/pair_check.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py"]
+tests = [
+    "tests/test_sync_pair_unread_place.py::test_a_list_from_before_a_write_made_while_the_gate_waited_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_a_move_beside_a_short_listing_is_counted_once_all_is_listed",
+    "tests/test_sync_pair_unread_place.py::test_a_move_another_sync_read_while_the_gate_waited_still_stops_the_write",
+    "tests/test_sync_pair_unread_place.py::test_a_move_since_another_sync_left_rekordboxs_order_owed_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_a_move_since_another_sync_took_rekordboxs_order_to_tidal_stops_the_write",
+    "tests/test_sync_pair_unread_place.py::test_a_place_in_an_older_order_is_not_recorded_where_tidal_has_nothing_to_write",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_again_at_the_check_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_from_every_offset_reads_as_a_move_there",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_short_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_that_has_a_track_that_reads_elsewhere_too_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_nor_does_a_place_rekordbox_gave_it_before_hide_the_move",
+    "tests/test_sync_pair_unread_place.py::test_nor_does_another_moved_beside_it_whose_row_no_sync_has_linked",
+    "tests/test_sync_pair_unread_place.py::test_one_given_its_row_since_the_last_sync_and_moved_on_tidal_leads_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_after_a_sync_that_skipped_a_side_is_judged_from_what_that_left",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_in_a_pair_whose_tidal_order_is_never_written_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_after_a_plan_rekordbox_led_is_a_list_that_moved",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_after_the_plan_placed_it_is_a_list_that_moved",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_once_this_runs_own_write_reached_rekordbox_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_where_a_stopped_order_waits_leads_over_no_order_made_since",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_while_rekordboxs_order_is_still_owed_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_not_moved_or_put_back_before_the_gate_is_answered_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_owed_a_place_moved_beside_one_with_no_row_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_whose_row_no_sync_has_linked_moved_there_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_after_a_plan_rekordbox_led_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_on_tidal_leads_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_since_another_sync_tidal_led_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_the_release_that_places_a_row_moved_alone_is_a_list_that_moved",
+]
 old = '''        Unpaired,
         UnreadMove,
 '''
@@ -65,7 +233,35 @@ id = "M8_kept_order_unread"
 description = "unread_move_leads: the order a sync that skipped a side kept is not read"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py"]
+tests = [
+    "tests/test_sync_pair_unread_place.py::test_a_list_from_before_a_write_made_while_the_gate_waited_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_a_move_beside_a_short_listing_is_counted_once_all_is_listed",
+    "tests/test_sync_pair_unread_place.py::test_a_move_another_sync_read_while_the_gate_waited_still_stops_the_write",
+    "tests/test_sync_pair_unread_place.py::test_a_move_since_another_sync_left_rekordboxs_order_owed_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_a_move_since_another_sync_took_rekordboxs_order_to_tidal_stops_the_write",
+    "tests/test_sync_pair_unread_place.py::test_a_place_in_an_older_order_is_not_recorded_where_tidal_has_nothing_to_write",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_again_at_the_check_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_from_every_offset_reads_as_a_move_there",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_short_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_that_has_a_track_that_reads_elsewhere_too_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_nor_does_a_place_rekordbox_gave_it_before_hide_the_move",
+    "tests/test_sync_pair_unread_place.py::test_nor_does_another_moved_beside_it_whose_row_no_sync_has_linked",
+    "tests/test_sync_pair_unread_place.py::test_one_given_its_row_since_the_last_sync_and_moved_on_tidal_leads_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_after_a_sync_that_skipped_a_side_is_judged_from_what_that_left",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_in_a_pair_whose_tidal_order_is_never_written_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_after_a_plan_rekordbox_led_is_a_list_that_moved",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_after_the_plan_placed_it_is_a_list_that_moved",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_once_this_runs_own_write_reached_rekordbox_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_where_a_stopped_order_waits_leads_over_no_order_made_since",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_while_rekordboxs_order_is_still_owed_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_not_moved_or_put_back_before_the_gate_is_answered_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_owed_a_place_moved_beside_one_with_no_row_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_whose_row_no_sync_has_linked_moved_there_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_after_a_plan_rekordbox_led_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_on_tidal_leads_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_since_another_sync_tidal_led_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_the_release_that_places_a_row_moved_alone_is_a_list_that_moved",
+]
 old = '''stopped=_stood_in(left, reads, alias=alias, as_key=as_key) if left is not None else None,'''
 new = '''stopped=None,'''
 
@@ -74,7 +270,35 @@ id = "M9_unlinked_counts"
 description = "plan_pair: a track whose row no past sync linked counts"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py"]
+tests = [
+    "tests/test_sync_pair_unread_place.py::test_a_list_from_before_a_write_made_while_the_gate_waited_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_a_move_beside_a_short_listing_is_counted_once_all_is_listed",
+    "tests/test_sync_pair_unread_place.py::test_a_move_another_sync_read_while_the_gate_waited_still_stops_the_write",
+    "tests/test_sync_pair_unread_place.py::test_a_move_since_another_sync_left_rekordboxs_order_owed_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_a_move_since_another_sync_took_rekordboxs_order_to_tidal_stops_the_write",
+    "tests/test_sync_pair_unread_place.py::test_a_place_in_an_older_order_is_not_recorded_where_tidal_has_nothing_to_write",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_again_at_the_check_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_from_every_offset_reads_as_a_move_there",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_short_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_that_has_a_track_that_reads_elsewhere_too_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_nor_does_a_place_rekordbox_gave_it_before_hide_the_move",
+    "tests/test_sync_pair_unread_place.py::test_nor_does_another_moved_beside_it_whose_row_no_sync_has_linked",
+    "tests/test_sync_pair_unread_place.py::test_one_given_its_row_since_the_last_sync_and_moved_on_tidal_leads_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_after_a_sync_that_skipped_a_side_is_judged_from_what_that_left",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_in_a_pair_whose_tidal_order_is_never_written_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_after_a_plan_rekordbox_led_is_a_list_that_moved",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_after_the_plan_placed_it_is_a_list_that_moved",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_once_this_runs_own_write_reached_rekordbox_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_where_a_stopped_order_waits_leads_over_no_order_made_since",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_while_rekordboxs_order_is_still_owed_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_not_moved_or_put_back_before_the_gate_is_answered_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_owed_a_place_moved_beside_one_with_no_row_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_whose_row_no_sync_has_linked_moved_there_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_after_a_plan_rekordbox_led_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_on_tidal_leads_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_since_another_sync_tidal_led_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_the_release_that_places_a_row_moved_alone_is_a_list_that_moved",
+]
 old = '''counting = {alias(one) for one in unread if one in links} & unread_keys & set(rekordbox_keys)'''
 new = '''counting = {alias(one) for one in unread} & unread_keys & set(rekordbox_keys)'''
 
@@ -83,7 +307,35 @@ id = "M10_short_counts"
 description = "plan_pair: a move is judged off a short listing"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py"]
+tests = [
+    "tests/test_sync_pair_unread_place.py::test_a_list_from_before_a_write_made_while_the_gate_waited_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_a_move_beside_a_short_listing_is_counted_once_all_is_listed",
+    "tests/test_sync_pair_unread_place.py::test_a_move_another_sync_read_while_the_gate_waited_still_stops_the_write",
+    "tests/test_sync_pair_unread_place.py::test_a_move_since_another_sync_left_rekordboxs_order_owed_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_a_move_since_another_sync_took_rekordboxs_order_to_tidal_stops_the_write",
+    "tests/test_sync_pair_unread_place.py::test_a_place_in_an_older_order_is_not_recorded_where_tidal_has_nothing_to_write",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_again_at_the_check_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_from_every_offset_reads_as_a_move_there",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_short_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_that_has_a_track_that_reads_elsewhere_too_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_nor_does_a_place_rekordbox_gave_it_before_hide_the_move",
+    "tests/test_sync_pair_unread_place.py::test_nor_does_another_moved_beside_it_whose_row_no_sync_has_linked",
+    "tests/test_sync_pair_unread_place.py::test_one_given_its_row_since_the_last_sync_and_moved_on_tidal_leads_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_after_a_sync_that_skipped_a_side_is_judged_from_what_that_left",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_in_a_pair_whose_tidal_order_is_never_written_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_after_a_plan_rekordbox_led_is_a_list_that_moved",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_after_the_plan_placed_it_is_a_list_that_moved",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_once_this_runs_own_write_reached_rekordbox_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_where_a_stopped_order_waits_leads_over_no_order_made_since",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_while_rekordboxs_order_is_still_owed_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_not_moved_or_put_back_before_the_gate_is_answered_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_owed_a_place_moved_beside_one_with_no_row_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_whose_row_no_sync_has_linked_moved_there_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_after_a_plan_rekordbox_led_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_on_tidal_leads_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_since_another_sync_tidal_led_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_the_release_that_places_a_row_moved_alone_is_a_list_that_moved",
+]
 old = '''        and stopped_write is None
         and short is None
         and set(rekordbox_keys)'''
@@ -95,7 +347,35 @@ id = "M11_beside_a_stop"
 description = "plan_pair: a move is judged where a stopped write waits"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py"]
+tests = [
+    "tests/test_sync_pair_unread_place.py::test_a_list_from_before_a_write_made_while_the_gate_waited_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_a_move_beside_a_short_listing_is_counted_once_all_is_listed",
+    "tests/test_sync_pair_unread_place.py::test_a_move_another_sync_read_while_the_gate_waited_still_stops_the_write",
+    "tests/test_sync_pair_unread_place.py::test_a_move_since_another_sync_left_rekordboxs_order_owed_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_a_move_since_another_sync_took_rekordboxs_order_to_tidal_stops_the_write",
+    "tests/test_sync_pair_unread_place.py::test_a_place_in_an_older_order_is_not_recorded_where_tidal_has_nothing_to_write",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_again_at_the_check_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_from_every_offset_reads_as_a_move_there",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_short_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_that_has_a_track_that_reads_elsewhere_too_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_nor_does_a_place_rekordbox_gave_it_before_hide_the_move",
+    "tests/test_sync_pair_unread_place.py::test_nor_does_another_moved_beside_it_whose_row_no_sync_has_linked",
+    "tests/test_sync_pair_unread_place.py::test_one_given_its_row_since_the_last_sync_and_moved_on_tidal_leads_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_after_a_sync_that_skipped_a_side_is_judged_from_what_that_left",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_in_a_pair_whose_tidal_order_is_never_written_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_after_a_plan_rekordbox_led_is_a_list_that_moved",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_after_the_plan_placed_it_is_a_list_that_moved",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_once_this_runs_own_write_reached_rekordbox_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_where_a_stopped_order_waits_leads_over_no_order_made_since",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_while_rekordboxs_order_is_still_owed_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_not_moved_or_put_back_before_the_gate_is_answered_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_owed_a_place_moved_beside_one_with_no_row_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_whose_row_no_sync_has_linked_moved_there_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_after_a_plan_rekordbox_led_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_on_tidal_leads_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_since_another_sync_tidal_led_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_the_release_that_places_a_row_moved_alone_is_a_list_that_moved",
+]
 old = '''        and stopped_write is None
         and short is None
         and set(rekordbox_keys)'''
@@ -107,7 +387,35 @@ id = "M12_never_written_order"
 description = "plan_pair: a move is judged in a pair whose Tidal order is never written"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py"]
+tests = [
+    "tests/test_sync_pair_unread_place.py::test_a_list_from_before_a_write_made_while_the_gate_waited_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_a_move_beside_a_short_listing_is_counted_once_all_is_listed",
+    "tests/test_sync_pair_unread_place.py::test_a_move_another_sync_read_while_the_gate_waited_still_stops_the_write",
+    "tests/test_sync_pair_unread_place.py::test_a_move_since_another_sync_left_rekordboxs_order_owed_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_a_move_since_another_sync_took_rekordboxs_order_to_tidal_stops_the_write",
+    "tests/test_sync_pair_unread_place.py::test_a_place_in_an_older_order_is_not_recorded_where_tidal_has_nothing_to_write",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_again_at_the_check_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_from_every_offset_reads_as_a_move_there",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_short_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_that_has_a_track_that_reads_elsewhere_too_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_nor_does_a_place_rekordbox_gave_it_before_hide_the_move",
+    "tests/test_sync_pair_unread_place.py::test_nor_does_another_moved_beside_it_whose_row_no_sync_has_linked",
+    "tests/test_sync_pair_unread_place.py::test_one_given_its_row_since_the_last_sync_and_moved_on_tidal_leads_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_after_a_sync_that_skipped_a_side_is_judged_from_what_that_left",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_in_a_pair_whose_tidal_order_is_never_written_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_after_a_plan_rekordbox_led_is_a_list_that_moved",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_after_the_plan_placed_it_is_a_list_that_moved",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_once_this_runs_own_write_reached_rekordbox_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_where_a_stopped_order_waits_leads_over_no_order_made_since",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_while_rekordboxs_order_is_still_owed_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_not_moved_or_put_back_before_the_gate_is_answered_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_owed_a_place_moved_beside_one_with_no_row_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_whose_row_no_sync_has_linked_moved_there_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_after_a_plan_rekordbox_led_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_on_tidal_leads_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_since_another_sync_tidal_led_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_the_release_that_places_a_row_moved_alone_is_a_list_that_moved",
+]
 old = '''        if judging
         and stopped_write is None
         and short is None
@@ -122,7 +430,35 @@ id = "M13_owed_place_uncounted"
 description = "moved_unread_leads: one the account is still owed a place for never counts, though moved"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py"]
+tests = [
+    "tests/test_sync_pair_unread_place.py::test_a_list_from_before_a_write_made_while_the_gate_waited_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_a_move_beside_a_short_listing_is_counted_once_all_is_listed",
+    "tests/test_sync_pair_unread_place.py::test_a_move_another_sync_read_while_the_gate_waited_still_stops_the_write",
+    "tests/test_sync_pair_unread_place.py::test_a_move_since_another_sync_left_rekordboxs_order_owed_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_a_move_since_another_sync_took_rekordboxs_order_to_tidal_stops_the_write",
+    "tests/test_sync_pair_unread_place.py::test_a_place_in_an_older_order_is_not_recorded_where_tidal_has_nothing_to_write",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_again_at_the_check_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_from_every_offset_reads_as_a_move_there",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_short_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_that_has_a_track_that_reads_elsewhere_too_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_nor_does_a_place_rekordbox_gave_it_before_hide_the_move",
+    "tests/test_sync_pair_unread_place.py::test_nor_does_another_moved_beside_it_whose_row_no_sync_has_linked",
+    "tests/test_sync_pair_unread_place.py::test_one_given_its_row_since_the_last_sync_and_moved_on_tidal_leads_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_after_a_sync_that_skipped_a_side_is_judged_from_what_that_left",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_in_a_pair_whose_tidal_order_is_never_written_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_after_a_plan_rekordbox_led_is_a_list_that_moved",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_after_the_plan_placed_it_is_a_list_that_moved",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_once_this_runs_own_write_reached_rekordbox_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_where_a_stopped_order_waits_leads_over_no_order_made_since",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_while_rekordboxs_order_is_still_owed_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_not_moved_or_put_back_before_the_gate_is_answered_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_owed_a_place_moved_beside_one_with_no_row_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_whose_row_no_sync_has_linked_moved_there_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_after_a_plan_rekordbox_led_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_on_tidal_leads_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_since_another_sync_tidal_led_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_the_release_that_places_a_row_moved_alone_is_a_list_that_moved",
+]
 old = '''unread=move.counting & followed.keys(),'''
 new = '''unread=move.counting & (followed.keys() - _owed),'''
 
@@ -131,7 +467,35 @@ id = "M14_match_not_read"
 description = "moved_unread_leads: a row matched since the last sync is never read as its track"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py"]
+tests = [
+    "tests/test_sync_pair_unread_place.py::test_a_list_from_before_a_write_made_while_the_gate_waited_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_a_move_beside_a_short_listing_is_counted_once_all_is_listed",
+    "tests/test_sync_pair_unread_place.py::test_a_move_another_sync_read_while_the_gate_waited_still_stops_the_write",
+    "tests/test_sync_pair_unread_place.py::test_a_move_since_another_sync_left_rekordboxs_order_owed_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_a_move_since_another_sync_took_rekordboxs_order_to_tidal_stops_the_write",
+    "tests/test_sync_pair_unread_place.py::test_a_place_in_an_older_order_is_not_recorded_where_tidal_has_nothing_to_write",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_again_at_the_check_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_from_every_offset_reads_as_a_move_there",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_short_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_that_has_a_track_that_reads_elsewhere_too_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_nor_does_a_place_rekordbox_gave_it_before_hide_the_move",
+    "tests/test_sync_pair_unread_place.py::test_nor_does_another_moved_beside_it_whose_row_no_sync_has_linked",
+    "tests/test_sync_pair_unread_place.py::test_one_given_its_row_since_the_last_sync_and_moved_on_tidal_leads_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_after_a_sync_that_skipped_a_side_is_judged_from_what_that_left",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_in_a_pair_whose_tidal_order_is_never_written_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_after_a_plan_rekordbox_led_is_a_list_that_moved",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_after_the_plan_placed_it_is_a_list_that_moved",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_once_this_runs_own_write_reached_rekordbox_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_where_a_stopped_order_waits_leads_over_no_order_made_since",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_while_rekordboxs_order_is_still_owed_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_not_moved_or_put_back_before_the_gate_is_answered_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_owed_a_place_moved_beside_one_with_no_row_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_whose_row_no_sync_has_linked_moved_there_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_after_a_plan_rekordbox_led_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_on_tidal_leads_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_since_another_sync_tidal_led_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_the_release_that_places_a_row_moved_alone_is_a_list_that_moved",
+]
 old = '''        certain=move.certain.intersection,
         standing=move.standing,'''
 new = '''        certain=frozenset().intersection,
@@ -142,7 +506,35 @@ id = "M15_old_order_of_others"
 description = "_old_place_alone: a list old in a track that reads too is taken as no move"
 file = "src/cratekit/sync/pair_check.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py"]
+tests = [
+    "tests/test_sync_pair_unread_place.py::test_a_list_from_before_a_write_made_while_the_gate_waited_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_a_move_beside_a_short_listing_is_counted_once_all_is_listed",
+    "tests/test_sync_pair_unread_place.py::test_a_move_another_sync_read_while_the_gate_waited_still_stops_the_write",
+    "tests/test_sync_pair_unread_place.py::test_a_move_since_another_sync_left_rekordboxs_order_owed_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_a_move_since_another_sync_took_rekordboxs_order_to_tidal_stops_the_write",
+    "tests/test_sync_pair_unread_place.py::test_a_place_in_an_older_order_is_not_recorded_where_tidal_has_nothing_to_write",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_again_at_the_check_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_from_every_offset_reads_as_a_move_there",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_short_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_that_has_a_track_that_reads_elsewhere_too_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_nor_does_a_place_rekordbox_gave_it_before_hide_the_move",
+    "tests/test_sync_pair_unread_place.py::test_nor_does_another_moved_beside_it_whose_row_no_sync_has_linked",
+    "tests/test_sync_pair_unread_place.py::test_one_given_its_row_since_the_last_sync_and_moved_on_tidal_leads_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_after_a_sync_that_skipped_a_side_is_judged_from_what_that_left",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_in_a_pair_whose_tidal_order_is_never_written_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_after_a_plan_rekordbox_led_is_a_list_that_moved",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_after_the_plan_placed_it_is_a_list_that_moved",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_once_this_runs_own_write_reached_rekordbox_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_where_a_stopped_order_waits_leads_over_no_order_made_since",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_while_rekordboxs_order_is_still_owed_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_not_moved_or_put_back_before_the_gate_is_answered_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_owed_a_place_moved_beside_one_with_no_row_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_whose_row_no_sync_has_linked_moved_there_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_after_a_plan_rekordbox_led_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_on_tidal_leads_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_since_another_sync_tidal_led_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_the_release_that_places_a_row_moved_alone_is_a_list_that_moved",
+]
 old = '''        and pair_merge.distinct(listing.tracks) == tuple(one.account_now)
         and _unread_leads('''
 new = '''        and _unread_leads('''
@@ -152,7 +544,36 @@ id = "M16_old_list_hides_a_put_back"
 description = "_old_place_alone: a plan that takes a row out for a track gone goes on from an old list"
 file = "src/cratekit/sync/pair_check.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_own_add_off_on_tidal.py"]
+tests = [
+    "tests/test_sync_pair_unread_place.py::test_a_list_from_before_a_write_made_while_the_gate_waited_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_a_move_beside_a_short_listing_is_counted_once_all_is_listed",
+    "tests/test_sync_pair_unread_place.py::test_a_move_another_sync_read_while_the_gate_waited_still_stops_the_write",
+    "tests/test_sync_pair_unread_place.py::test_a_move_since_another_sync_left_rekordboxs_order_owed_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_a_move_since_another_sync_took_rekordboxs_order_to_tidal_stops_the_write",
+    "tests/test_sync_pair_unread_place.py::test_a_place_in_an_older_order_is_not_recorded_where_tidal_has_nothing_to_write",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_again_at_the_check_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_from_every_offset_reads_as_a_move_there",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_short_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_that_has_a_track_that_reads_elsewhere_too_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_nor_does_a_place_rekordbox_gave_it_before_hide_the_move",
+    "tests/test_sync_pair_unread_place.py::test_nor_does_another_moved_beside_it_whose_row_no_sync_has_linked",
+    "tests/test_sync_pair_unread_place.py::test_one_given_its_row_since_the_last_sync_and_moved_on_tidal_leads_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_after_a_sync_that_skipped_a_side_is_judged_from_what_that_left",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_in_a_pair_whose_tidal_order_is_never_written_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_after_a_plan_rekordbox_led_is_a_list_that_moved",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_after_the_plan_placed_it_is_a_list_that_moved",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_once_this_runs_own_write_reached_rekordbox_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_where_a_stopped_order_waits_leads_over_no_order_made_since",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_while_rekordboxs_order_is_still_owed_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_not_moved_or_put_back_before_the_gate_is_answered_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_owed_a_place_moved_beside_one_with_no_row_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_whose_row_no_sync_has_linked_moved_there_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_after_a_plan_rekordbox_led_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_on_tidal_leads_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_since_another_sync_tidal_led_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_the_release_that_places_a_row_moved_alone_is_a_list_that_moved",
+    "tests/test_sync_pair_own_add_off_on_tidal.py::test_put_back_while_the_gate_waits_it_is_kept_though_an_old_list_has_one_with_no_title_elsewhere",
+]
 old = '''        and not one.taken_off_there
 '''
 new = ''''''
@@ -162,7 +583,35 @@ id = "M17_first_release_unseen"
 description = "plan_pair: nothing is held where a release that reads shares the key"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py"]
+tests = [
+    "tests/test_sync_pair_unread_place.py::test_a_list_from_before_a_write_made_while_the_gate_waited_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_a_move_beside_a_short_listing_is_counted_once_all_is_listed",
+    "tests/test_sync_pair_unread_place.py::test_a_move_another_sync_read_while_the_gate_waited_still_stops_the_write",
+    "tests/test_sync_pair_unread_place.py::test_a_move_since_another_sync_left_rekordboxs_order_owed_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_a_move_since_another_sync_took_rekordboxs_order_to_tidal_stops_the_write",
+    "tests/test_sync_pair_unread_place.py::test_a_place_in_an_older_order_is_not_recorded_where_tidal_has_nothing_to_write",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_again_at_the_check_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_from_every_offset_reads_as_a_move_there",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_short_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_that_has_a_track_that_reads_elsewhere_too_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_nor_does_a_place_rekordbox_gave_it_before_hide_the_move",
+    "tests/test_sync_pair_unread_place.py::test_nor_does_another_moved_beside_it_whose_row_no_sync_has_linked",
+    "tests/test_sync_pair_unread_place.py::test_one_given_its_row_since_the_last_sync_and_moved_on_tidal_leads_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_after_a_sync_that_skipped_a_side_is_judged_from_what_that_left",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_in_a_pair_whose_tidal_order_is_never_written_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_after_a_plan_rekordbox_led_is_a_list_that_moved",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_after_the_plan_placed_it_is_a_list_that_moved",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_once_this_runs_own_write_reached_rekordbox_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_where_a_stopped_order_waits_leads_over_no_order_made_since",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_while_rekordboxs_order_is_still_owed_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_not_moved_or_put_back_before_the_gate_is_answered_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_owed_a_place_moved_beside_one_with_no_row_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_whose_row_no_sync_has_linked_moved_there_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_after_a_plan_rekordbox_led_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_on_tidal_leads_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_since_another_sync_tidal_led_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_the_release_that_places_a_row_moved_alone_is_a_list_that_moved",
+]
 old = '''        and set(rekordbox_keys).intersection(alias(one) for one in unread if one in links)
 '''
 new = '''        and counting
@@ -173,7 +622,35 @@ id = "M18_no_row_moved"
 description = "unread_move_leads: a track with no row moved since the plan is asked of"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py"]
+tests = [
+    "tests/test_sync_pair_unread_place.py::test_a_list_from_before_a_write_made_while_the_gate_waited_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_a_move_beside_a_short_listing_is_counted_once_all_is_listed",
+    "tests/test_sync_pair_unread_place.py::test_a_move_another_sync_read_while_the_gate_waited_still_stops_the_write",
+    "tests/test_sync_pair_unread_place.py::test_a_move_since_another_sync_left_rekordboxs_order_owed_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_a_move_since_another_sync_took_rekordboxs_order_to_tidal_stops_the_write",
+    "tests/test_sync_pair_unread_place.py::test_a_place_in_an_older_order_is_not_recorded_where_tidal_has_nothing_to_write",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_again_at_the_check_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_from_every_offset_reads_as_a_move_there",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_short_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_that_has_a_track_that_reads_elsewhere_too_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_nor_does_a_place_rekordbox_gave_it_before_hide_the_move",
+    "tests/test_sync_pair_unread_place.py::test_nor_does_another_moved_beside_it_whose_row_no_sync_has_linked",
+    "tests/test_sync_pair_unread_place.py::test_one_given_its_row_since_the_last_sync_and_moved_on_tidal_leads_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_after_a_sync_that_skipped_a_side_is_judged_from_what_that_left",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_in_a_pair_whose_tidal_order_is_never_written_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_after_a_plan_rekordbox_led_is_a_list_that_moved",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_after_the_plan_placed_it_is_a_list_that_moved",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_once_this_runs_own_write_reached_rekordbox_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_where_a_stopped_order_waits_leads_over_no_order_made_since",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_while_rekordboxs_order_is_still_owed_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_not_moved_or_put_back_before_the_gate_is_answered_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_owed_a_place_moved_beside_one_with_no_row_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_whose_row_no_sync_has_linked_moved_there_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_after_a_plan_rekordbox_led_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_on_tidal_leads_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_since_another_sync_tidal_led_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_the_release_that_places_a_row_moved_alone_is_a_list_that_moved",
+]
 old = '''if key in move.reads or key in move.counting]'''
 new = '''if key]'''
 
@@ -182,7 +659,35 @@ id = "M19_move_untold"
 description = "unread_move_leads: the merge is told of no move of an unread track"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py"]
+tests = [
+    "tests/test_sync_pair_unread_place.py::test_a_list_from_before_a_write_made_while_the_gate_waited_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_a_move_beside_a_short_listing_is_counted_once_all_is_listed",
+    "tests/test_sync_pair_unread_place.py::test_a_move_another_sync_read_while_the_gate_waited_still_stops_the_write",
+    "tests/test_sync_pair_unread_place.py::test_a_move_since_another_sync_left_rekordboxs_order_owed_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_a_move_since_another_sync_took_rekordboxs_order_to_tidal_stops_the_write",
+    "tests/test_sync_pair_unread_place.py::test_a_place_in_an_older_order_is_not_recorded_where_tidal_has_nothing_to_write",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_again_at_the_check_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_from_every_offset_reads_as_a_move_there",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_short_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_that_has_a_track_that_reads_elsewhere_too_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_nor_does_a_place_rekordbox_gave_it_before_hide_the_move",
+    "tests/test_sync_pair_unread_place.py::test_nor_does_another_moved_beside_it_whose_row_no_sync_has_linked",
+    "tests/test_sync_pair_unread_place.py::test_one_given_its_row_since_the_last_sync_and_moved_on_tidal_leads_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_after_a_sync_that_skipped_a_side_is_judged_from_what_that_left",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_in_a_pair_whose_tidal_order_is_never_written_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_after_a_plan_rekordbox_led_is_a_list_that_moved",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_after_the_plan_placed_it_is_a_list_that_moved",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_once_this_runs_own_write_reached_rekordbox_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_where_a_stopped_order_waits_leads_over_no_order_made_since",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_while_rekordboxs_order_is_still_owed_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_not_moved_or_put_back_before_the_gate_is_answered_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_owed_a_place_moved_beside_one_with_no_row_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_whose_row_no_sync_has_linked_moved_there_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_after_a_plan_rekordbox_led_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_on_tidal_leads_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_since_another_sync_tidal_led_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_the_release_that_places_a_row_moved_alone_is_a_list_that_moved",
+]
 old = '''pair_merge.Side(reads, reordered=moved_unread_leads(move, held, listed)),'''
 new = '''pair_merge.Side(reads),'''
 
@@ -191,7 +696,35 @@ id = "M20_rows_not_keyed"
 description = "_keyed: a rekordbox row is never read as its account track"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py"]
+tests = [
+    "tests/test_sync_pair_unread_place.py::test_a_list_from_before_a_write_made_while_the_gate_waited_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_a_move_beside_a_short_listing_is_counted_once_all_is_listed",
+    "tests/test_sync_pair_unread_place.py::test_a_move_another_sync_read_while_the_gate_waited_still_stops_the_write",
+    "tests/test_sync_pair_unread_place.py::test_a_move_since_another_sync_left_rekordboxs_order_owed_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_a_move_since_another_sync_took_rekordboxs_order_to_tidal_stops_the_write",
+    "tests/test_sync_pair_unread_place.py::test_a_place_in_an_older_order_is_not_recorded_where_tidal_has_nothing_to_write",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_again_at_the_check_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_from_every_offset_reads_as_a_move_there",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_short_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_that_has_a_track_that_reads_elsewhere_too_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_nor_does_a_place_rekordbox_gave_it_before_hide_the_move",
+    "tests/test_sync_pair_unread_place.py::test_nor_does_another_moved_beside_it_whose_row_no_sync_has_linked",
+    "tests/test_sync_pair_unread_place.py::test_one_given_its_row_since_the_last_sync_and_moved_on_tidal_leads_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_after_a_sync_that_skipped_a_side_is_judged_from_what_that_left",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_in_a_pair_whose_tidal_order_is_never_written_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_after_a_plan_rekordbox_led_is_a_list_that_moved",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_after_the_plan_placed_it_is_a_list_that_moved",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_once_this_runs_own_write_reached_rekordbox_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_where_a_stopped_order_waits_leads_over_no_order_made_since",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_while_rekordboxs_order_is_still_owed_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_not_moved_or_put_back_before_the_gate_is_answered_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_owed_a_place_moved_beside_one_with_no_row_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_whose_row_no_sync_has_linked_moved_there_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_after_a_plan_rekordbox_led_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_on_tidal_leads_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_since_another_sync_tidal_led_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_the_release_that_places_a_row_moved_alone_is_a_list_that_moved",
+]
 old = '''return remote_key(move.canon[content_id]) if content_id in move.canon else row_key(content_id)'''
 new = '''return row_key(content_id)'''
 
@@ -201,7 +734,35 @@ id = "M21_unread_in_the_base"
 description = "unread_move_leads: the record's order is read with the tracks the merge is not told of"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py"]
+tests = [
+    "tests/test_sync_pair_unread_place.py::test_a_list_from_before_a_write_made_while_the_gate_waited_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_a_move_beside_a_short_listing_is_counted_once_all_is_listed",
+    "tests/test_sync_pair_unread_place.py::test_a_move_another_sync_read_while_the_gate_waited_still_stops_the_write",
+    "tests/test_sync_pair_unread_place.py::test_a_move_since_another_sync_left_rekordboxs_order_owed_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_a_move_since_another_sync_took_rekordboxs_order_to_tidal_stops_the_write",
+    "tests/test_sync_pair_unread_place.py::test_a_place_in_an_older_order_is_not_recorded_where_tidal_has_nothing_to_write",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_again_at_the_check_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_from_every_offset_reads_as_a_move_there",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_short_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_that_has_a_track_that_reads_elsewhere_too_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_nor_does_a_place_rekordbox_gave_it_before_hide_the_move",
+    "tests/test_sync_pair_unread_place.py::test_nor_does_another_moved_beside_it_whose_row_no_sync_has_linked",
+    "tests/test_sync_pair_unread_place.py::test_one_given_its_row_since_the_last_sync_and_moved_on_tidal_leads_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_after_a_sync_that_skipped_a_side_is_judged_from_what_that_left",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_in_a_pair_whose_tidal_order_is_never_written_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_after_a_plan_rekordbox_led_is_a_list_that_moved",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_after_the_plan_placed_it_is_a_list_that_moved",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_once_this_runs_own_write_reached_rekordbox_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_where_a_stopped_order_waits_leads_over_no_order_made_since",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_while_rekordboxs_order_is_still_owed_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_not_moved_or_put_back_before_the_gate_is_answered_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_owed_a_place_moved_beside_one_with_no_row_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_whose_row_no_sync_has_linked_moved_there_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_after_a_plan_rekordbox_led_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_on_tidal_leads_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_since_another_sync_tidal_led_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_the_release_that_places_a_row_moved_alone_is_a_list_that_moved",
+]
 old = '''if (key := alias(track)) not in move.unseen)'''
 new = '''if (key := alias(track)))'''
 
@@ -210,7 +771,35 @@ id = "M22_before_another_syncs_write"
 description = "_old_place_alone: a list from before a write the pair records is taken as no move"
 file = "src/cratekit/sync/pair_check.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py"]
+tests = [
+    "tests/test_sync_pair_unread_place.py::test_a_list_from_before_a_write_made_while_the_gate_waited_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_a_move_beside_a_short_listing_is_counted_once_all_is_listed",
+    "tests/test_sync_pair_unread_place.py::test_a_move_another_sync_read_while_the_gate_waited_still_stops_the_write",
+    "tests/test_sync_pair_unread_place.py::test_a_move_since_another_sync_left_rekordboxs_order_owed_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_a_move_since_another_sync_took_rekordboxs_order_to_tidal_stops_the_write",
+    "tests/test_sync_pair_unread_place.py::test_a_place_in_an_older_order_is_not_recorded_where_tidal_has_nothing_to_write",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_again_at_the_check_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_from_every_offset_reads_as_a_move_there",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_short_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_that_has_a_track_that_reads_elsewhere_too_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_nor_does_a_place_rekordbox_gave_it_before_hide_the_move",
+    "tests/test_sync_pair_unread_place.py::test_nor_does_another_moved_beside_it_whose_row_no_sync_has_linked",
+    "tests/test_sync_pair_unread_place.py::test_one_given_its_row_since_the_last_sync_and_moved_on_tidal_leads_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_after_a_sync_that_skipped_a_side_is_judged_from_what_that_left",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_in_a_pair_whose_tidal_order_is_never_written_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_after_a_plan_rekordbox_led_is_a_list_that_moved",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_after_the_plan_placed_it_is_a_list_that_moved",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_once_this_runs_own_write_reached_rekordbox_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_where_a_stopped_order_waits_leads_over_no_order_made_since",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_while_rekordboxs_order_is_still_owed_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_not_moved_or_put_back_before_the_gate_is_answered_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_owed_a_place_moved_beside_one_with_no_row_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_whose_row_no_sync_has_linked_moved_there_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_after_a_plan_rekordbox_led_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_on_tidal_leads_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_since_another_sync_tidal_led_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_the_release_that_places_a_row_moved_alone_is_a_list_that_moved",
+]
 old = '''        and (there is None or there.doubt(listing.order) is None)
 '''
 new = ''''''
@@ -220,7 +809,35 @@ id = "M23_old_and_short"
 description = "_old_place_alone: a short old list is taken as no move"
 file = "src/cratekit/sync/pair_check.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py"]
+tests = [
+    "tests/test_sync_pair_unread_place.py::test_a_list_from_before_a_write_made_while_the_gate_waited_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_a_move_beside_a_short_listing_is_counted_once_all_is_listed",
+    "tests/test_sync_pair_unread_place.py::test_a_move_another_sync_read_while_the_gate_waited_still_stops_the_write",
+    "tests/test_sync_pair_unread_place.py::test_a_move_since_another_sync_left_rekordboxs_order_owed_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_a_move_since_another_sync_took_rekordboxs_order_to_tidal_stops_the_write",
+    "tests/test_sync_pair_unread_place.py::test_a_place_in_an_older_order_is_not_recorded_where_tidal_has_nothing_to_write",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_again_at_the_check_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_from_every_offset_reads_as_a_move_there",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_short_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_that_has_a_track_that_reads_elsewhere_too_is_waited_on",
+    "tests/test_sync_pair_unread_place.py::test_nor_does_a_place_rekordbox_gave_it_before_hide_the_move",
+    "tests/test_sync_pair_unread_place.py::test_nor_does_another_moved_beside_it_whose_row_no_sync_has_linked",
+    "tests/test_sync_pair_unread_place.py::test_one_given_its_row_since_the_last_sync_and_moved_on_tidal_leads_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_after_a_sync_that_skipped_a_side_is_judged_from_what_that_left",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_in_a_pair_whose_tidal_order_is_never_written_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_after_a_plan_rekordbox_led_is_a_list_that_moved",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_after_the_plan_placed_it_is_a_list_that_moved",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_once_this_runs_own_write_reached_rekordbox_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_where_a_stopped_order_waits_leads_over_no_order_made_since",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_while_rekordboxs_order_is_still_owed_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_not_moved_or_put_back_before_the_gate_is_answered_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_owed_a_place_moved_beside_one_with_no_row_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_whose_row_no_sync_has_linked_moved_there_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_after_a_plan_rekordbox_led_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_on_tidal_leads_nothing",
+    "tests/test_sync_pair_unread_place.py::test_one_with_no_row_moved_since_another_sync_tidal_led_stops_nothing",
+    "tests/test_sync_pair_unread_place.py::test_the_release_that_places_a_row_moved_alone_is_a_list_that_moved",
+]
 old = '''        listing.short is None
         and not one.taken_off_there
 '''
@@ -232,7 +849,10 @@ id = "M24_owed_place_not_put"
 description = "unread_move_leads: who changed rekordbox's order is asked without the place a new row is owed"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_replaced.py"]
+tests = [
+    "tests/test_sync_pair_unread_replaced.py::test_a_move_at_the_gate_ends_no_place_owed_the_new_row_of_one_that_reads",
+    "tests/test_sync_pair_unread_replaced.py::test_the_new_row_moved_in_rekordbox_leads_over_a_move_at_the_gate_that_counts_for_nothing",
+]
 old = '''    base = replace(base, order=pair_merge.Base(account=base.account, rekordbox=stood))
     left = held.order_left'''
 new = '''    left = held.order_left'''
@@ -242,7 +862,10 @@ id = "M25_new_row_not_read"
 description = "unread_move_leads: a new row is not read as its track while the old one is in the collection"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_replaced.py"]
+tests = [
+    "tests/test_sync_pair_unread_replaced.py::test_a_move_at_the_gate_ends_no_place_owed_the_new_row_of_one_that_reads",
+    "tests/test_sync_pair_unread_replaced.py::test_the_new_row_moved_in_rekordbox_leads_over_a_move_at_the_gate_that_counts_for_nothing",
+]
 old = '''tuple(move.matched.get(row) or as_key(row) for'''
 new = '''tuple(as_key(row) for'''
 
@@ -251,7 +874,10 @@ id = "M26_owed_not_asked"
 description = "plan_pair: an owed track is not asked whether the new row is its own"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_replaced.py"]
+tests = [
+    "tests/test_sync_pair_unread_replaced.py::test_a_move_at_the_gate_ends_no_place_owed_the_new_row_of_one_that_reads",
+    "tests/test_sync_pair_unread_replaced.py::test_the_new_row_moved_in_rekordbox_leads_over_a_move_at_the_gate_that_counts_for_nothing",
+]
 old = '''                {remote_of(key): row for row, key in matched.items() if key in owed_now}
                 | {'''
 new = '''                {'''

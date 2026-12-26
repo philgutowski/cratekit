@@ -741,15 +741,23 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     # R-3043. Where the account's order leads, a row of a track it lists and cannot read
     # goes where it lists it, on a first sync too (R-3051). Never off a short listing, which
     # moves no snapshot, so the place is not lost. R-3052. Where a stopped order is finished,
-    # each goes where that order has it, never where the interrupted moves left it.
+    # each goes where that order has it, never where the interrupted moves left it. R-3079.
+    # BESIDE A STOP WITH NOTHING LEFT TO FINISH, only where the order kept since says what is
+    # owed. The sync that passes that stop says it, and places none itself.
     followed: Mapping[str, str] = {}
     places: Sequence[str] = listed_order
     unread_rows = {alias(one) for one in unread if one in links} & unread_keys
     rekordbox_owed: tuple[str, ...] | None = None
-    if stopped_write is None and (judging or order_kept and short is None):
+    says_owed = order_left
+    judges_unread = judging or order_kept and short is None
+    if stopped_write is not None:
+        says_owed = _says_owed(held, stopped_write, order_left) if judging and stopped is None else None
+        judges_unread = says_owed is not None
+    places_unread = judges_unread and (stopped_write is None or order_left is not None)
+    if judges_unread:
         followed, owed = _unread_followed(
             None if first_sync else held,
-            order_left,
+            says_owed,
             unread={alias(one) for one in unread if one in known} & unread_keys,
             listed=listed_order,
             linked=frozenset(links),
@@ -764,11 +772,11 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         if judging:
             # R-3053. What a sync that skips a side says again. ONE THE ACCOUNT DOES NOT LIST is
             # still owed its place unless the order kept before said it was not.
-            judged_keys = readable_keys | followed.keys() | _not_owed(order_left, alias=alias, as_key=as_key)
+            judged_keys = readable_keys | followed.keys() | _not_owed(says_owed, alias=alias, as_key=as_key)
             rekordbox_owed = tuple(
                 row for row in rows if (key := as_key(row)) in owed or key not in judged_keys
             )
-        if short is not None:
+        if short is not None or not places_unread:
             followed = {}
     elif judging and stopped is not None and ordered is not None and short is None and unread_rows:
         places, followed = _finish_followed(
@@ -783,7 +791,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     # R-3072. One the service withdrew, back where the record keeps it, has not moved.
     returned: Mapping[str, str] = {}
     left_there: frozenset[str] = frozenset()
-    if order_kept and stopped_write is None and short is None and not first_sync:
+    if order_kept and places_unread and short is None and not first_sync:
         returned = _returned_unmoved(held, order_left, followed, listed=listed_order, alias=alias)
         followed = {key: one for key, one in followed.items() if key not in returned}
         left_there = frozenset(unread_keys.intersection(rekordbox_keys).difference(followed))
@@ -826,7 +834,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     unplaced: frozenset[str] = frozenset()
     if followed or left_there:
         leading = tuple(key for key in map(alias, places) if key in readable_keys or key in followed)
-        if stopped_write is None and followed.keys() & set(rekordbox_keys):
+        if stopped is None and followed.keys() & set(rekordbox_keys):
             leading, unplaced = pair_merge.standing_as(
                 leading, rekordbox_keys, unread_keys - followed.keys(), listed_as
             )
@@ -1678,6 +1686,20 @@ def _not_owed(kept: Any, *, alias: Callable[[str], str], as_key: Callable[[str],
         return frozenset()
     both = {alias(one) for one in kept.account} & {as_key(row) for row in kept.rekordbox}
     return frozenset(both - {as_key(row) for row in kept.owed})
+
+
+def _says_owed(held: Any, write: pair_stopped.StoppedWrite, kept: Any) -> Any:
+    """The ``pairs.OrderLeft`` that says whose place each row stands in beside ``write``, nothing of it left to finish (R-3079).
+
+    The one a sync since the last stop ``kept``, or else the one that stop did as it began.
+    THAT ONE ONLY WHERE NO STOP SENT A MOVE, ``write`` being one that did where any has: the
+    account may then list a track where moves half done left it, which nobody chose. None
+    where it does not say, as in a record from before R-3053 or one kept while a stopped
+    order was being finished.
+    """
+    if kept is None and write.sent_nothing:
+        kept = held.order_left
+    return kept if kept is not None and kept.owed is not None else None
 
 
 def _unread_reordered(
