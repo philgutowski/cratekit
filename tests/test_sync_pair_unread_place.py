@@ -1849,7 +1849,7 @@ def test_one_moved_on_tidal_since_a_stop_that_wrote_rekordbox_goes_where_it_was_
 def test_the_same_where_the_stops_own_add_never_landed(four):
     _stopped(four, rekordbox="apply", lands=False)
     _on_tidal(four, "4312")
-    _ends(four, "43512", "43512", "43512")
+    _ends(four, "43152", "43152", "43152")
 
 
 @pytest.mark.parametrize("skipped", ("rekordbox", "account"))

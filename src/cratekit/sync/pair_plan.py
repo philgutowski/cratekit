@@ -868,7 +868,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             leading, unplaced = pair_merge.standing_as(
                 reads, staying, set(staying).difference(reads), placed_as
             )
-            leading = _placed_beside(leading, placed_as, followed.keys(), placed_as)
+            leading = _placed_beside(leading, placed_as, followed.keys())
         elif stopped is None and followed.keys() & set(rekordbox_keys):
             leading, unplaced = pair_merge.standing_as(
                 leading, rekordbox_keys, unread_keys - followed.keys(), listed_as
@@ -1986,11 +1986,11 @@ def _finish_moved(
 
 
 def _placed_beside(
-    order: Sequence[str], other: Sequence[str], tracks: Collection[str], listed: Sequence[str]
+    order: Sequence[str], other: Sequence[str], tracks: Collection[str], listed: Sequence[str] = ()
 ) -> tuple[str, ...]:
-    """``order`` with ``tracks`` put as :func:`pair_merge.standing_as` puts them, one with no such place behind the one ``listed`` before it (R-3121)."""
+    """``order`` with ``tracks`` put as :func:`pair_merge.standing_as` puts them, one with no such place behind the one before it in ``other`` (R-3121)."""
     placed, homeless = pair_merge.standing_as(order, other, tracks, listed)
-    return _with_unread_placed(list(placed), [one for one in listed if one in placed or one in homeless])
+    return _with_unread_placed(list(placed), [one for one in other if one in placed or one in homeless])
 
 
 def _since_followed(
