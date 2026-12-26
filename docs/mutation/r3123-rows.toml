@@ -21,7 +21,6 @@ file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py"]
 old = '''
-        if moved:
             orders = _as_moved(one, now, orders)
 '''
 new = '''
@@ -47,10 +46,10 @@ file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py"]
 old = '''
-            pair_merge.appended(order, (), there)
+            for gone in ((), one.account_adds)
 '''
 new = '''
-            pair_merge.appended(order, one.account_adds, there)
+            for gone in (one.account_adds,)
 '''
 
 [[rows]]
@@ -246,15 +245,55 @@ new = '''
 '''
 
 [[rows]]
-id = "W5_while_a_persons"
-description = "sample, _may_stand: said where two readings agreed on a person's order"
+id = "N9_asked_again_never_last"
+description = "_may_stand: a track asked for again is said to stand in its old place alone"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py"]
 old = '''
-one.stop_finished and pair_stopped.shows(was, one.account_listed)):'''
+            for gone in ((), one.account_adds)
+'''
 new = '''
-one.stop_finished):'''
+            for gone in ((),)
+'''
+
+[[rows]]
+id = "N10_late_list_tells_nothing"
+description = "_may_stand: a list read past the hours ends no doubt"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+    if until is not None and listed and pair_model._now() >= until:
+'''
+new = '''
+    if False:
+'''
+
+[[rows]]
+id = "N11_any_list_is_late"
+description = "_may_stand: a list without the track ends the doubt within the hours too"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+    if until is not None and listed and pair_model._now() >= until:
+'''
+new = '''
+    if until is not None and listed:
+'''
+
+[[rows]]
+id = "N12_readings_before_the_moves_tell"
+description = "_may_stand: a list from before the moves ends the doubt they leave"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+            added = tuple(track for track in added if track not in before) or added
+'''
+new = '''
+'''
 
 [[rows]]
 id = "S1_any_list_tells"
@@ -280,16 +319,4 @@ old = '''
 '''
 new = '''
         not added.isdisjoint(reading)
-'''
-
-[[rows]]
-id = "M1_not_kept"
-description = "sample, OrderLeft: the orders are not written to the store"
-file = "src/cratekit/modules/outbound/pairs.py"
-surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py"]
-old = '''
-            **({"may_stand": [list(one) for one in self.may_stand]} if self.may_stand else {}),
-'''
-new = '''
 '''

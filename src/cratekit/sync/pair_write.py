@@ -401,23 +401,36 @@ def _may_stand(
     in one as old: each order in doubt is said as they leave it. NOTHING where moves were
     sent and no track added, since no list would then end the doubt.
     """
+    from cratekit.sync import pair_held
+
     if moved and not one.account_adds:
         return (), ()
     if not (one.finishing_order or one.stop_finished and pair_stopped.shows(was, one.account_listed)):
         return (), ()
     kept = held.order_left
-    told = kept is None or pair_stopped.told_since(kept, (one.account_listed, *held.readings, *held.read_past))
+    listed = tuple(one.account_listed)
+    told = kept is None or pair_stopped.told_since(kept, (listed, *held.readings, *held.read_past))
+    # NOR IS ONE READ PAST THE HOURS OF R-3061 from before those moves, the track in it or not. With it
+    # taken off on both sides since, no other list would end the doubt.
+    until = None if told else pair_held.old_until(kept)
+    if until is not None and listed and pair_model._now() >= until:
+        told = not any(pair_stopped.shows(order, listed) for order in kept.may_stand)
     orders, added = ((), ()) if told else (kept.may_stand, kept.added)
     if asked and one.account_adds:
         there = (*one.account_listed, *one.account_adds)
-        # R-3123. ONE THE ORDER HOLDS ALREADY, asked for again over a list from before its add, stays where it stands.
+        # R-3123. ONE THE ORDER HOLDS ALREADY, asked for again, stays where it stands where the list is
+        # from before its add, and lands last where a person took it off since.
         orders = tuple(
-            pair_merge.appended(order, (), there)
+            pair_merge.appended(order, gone, there)
             for order in one.stop_ways or (tuple(was), *orders)
+            for gone in ((), one.account_adds)
         )
         added = pair_merge.distinct((*added, *one.account_adds))
         if moved:
             orders = _as_moved(one, now, orders)
+            # ONE A LIST FROM BEFORE THE MOVES HOLDS tells nothing of where they left the account.
+            before = {track for reading in (*held.readings, *held.read_past) for track in reading}
+            added = tuple(track for track in added if track not in before) or added
         # Before the account answers, what it is left in holds them too, or one that differs in where
         # they stand alone would read as the order left.
         now = pair_merge.appended(now, (), one.account_adds)

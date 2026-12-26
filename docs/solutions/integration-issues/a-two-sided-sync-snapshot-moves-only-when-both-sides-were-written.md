@@ -216,7 +216,12 @@ place: each order in doubt is taken through the same places (`pair_stopped.carri
 tracks. A later sync over the same old list asks for that track again, which is there already and stays where
 it is, so said as last it is once more an order nobody knows. That holds where the first add left no doubt
 too, and there the order kept differs from the old list in that track's place alone, so it must be held
-against the list with the track in it. Moves sent with no track added leave the same
+against the list with the track in it. But where a person took it off since, it does land last, so both
+are said: the first build said the old place alone, and the review drove an order nobody made into
+rekordbox through it. Nor may only a list holding the track end the doubt: with the track off both sides
+none ever comes, and an order a person made days later was undone, so a list read past the six hours after
+the moves ends it too. And a reading kept from before the moves ends nothing they left, though it holds a track
+added earlier. Moves sent with no track added leave the same
 doubt and are not said, since only a list that holds an added track is known to be from after them.
 
 ## A stop leaves an order as a skipped side does (R-3044, 2026-12-24)

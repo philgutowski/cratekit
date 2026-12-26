@@ -1775,6 +1775,64 @@ def test_so_it_is_where_the_first_was_added_over_a_right_list(four, first, order
     _stays(four, order)
 
 
+@pytest.mark.parametrize(
+    "order, there", (("21345", "43215"), ("32145", "43215"), ("52134", "54321"), ("25134", "45321"))
+)
+@pytest.mark.parametrize("was", ("54321", "43521"))
+def test_a_track_taken_off_tidal_and_added_again_over_an_old_list_is_last_there(four, was, order, there):
+    """The order kept has it where a person had put it, and a list without it may be an old one or a right one."""
+    _finished(four)
+    four.right()
+    four.provider.members[:] = [f"t{one}" for one in was]
+    _twice_skipping(four)
+    four.takes_off("account", "5")
+    really, sent = ["t4", "t3", "t2", "t1", "t5"], len(four.provider.moves)
+    four.puts(*order, add=("5",))
+    four.provider.members[:] = [f"t{one}" for one in order if one != "5"]
+    _adds_five(four)
+    assert _tidal(four) == order
+    for (at,), to, _tag in four.provider.moves[sent:]:
+        really.insert(to, really.pop(at))
+    four.provider.members[:] = really
+    assert _tidal(four) == there and there in _may_stand(four)
+    _stays(four, order)
+
+
+@pytest.mark.parametrize("skipped, order", (("rekordbox", "52134"), ("account", "25134")))
+def test_a_list_read_past_the_hours_ends_the_doubt_though_the_track_is_off(four, skipped, order):
+    """5 taken off both sides again, no list with it would ever come."""
+    _finished(four)
+    _on_tidal(four, "2134")
+    four.puts(*order, add=("5",))
+    _adds_five(four)
+    assert _may_stand(four)
+    four.takes_off("rekordbox", "5")
+    four.takes_off("account", "5")
+    _hours_on(four, 7)
+    four.right()
+    _skipping(skipped)
+    assert _may_stand(four) == []
+    _hours_on(four, 31)
+    _on_tidal(four, "4321")
+    _twice(four)
+    _settled_as(four, *"4321")
+
+
+@pytest.mark.parametrize("first, order, there", (("15234", "512346", "345216"), ("12345", "612345", "542136")))
+def test_a_reading_from_before_the_moves_does_not_end_the_doubt_they_leave(four, first, order, there):
+    """5 went over an old list, a sync that skipped Tidal read it right, then 6 over the old list again."""
+    _half_done(four)
+    if first == "12345":
+        _five_lands_over(four, "1234")
+    else:
+        _five_goes_over(four, "1234", first)
+    four.right()
+    _skipping("account")
+    assert _more_over_a_list_without_five(four, "1234", order) == there and there in _may_stand(four)
+    _twice(four)  # Two readings agree on where Tidal stands first.
+    _stays(four, order)
+
+
 def _five_goes_there(pair: Twice) -> None:
     """The same sync over the right list: Tidal and rekordbox were both put to 2, 1, 3, 4, and 5 goes first."""
     _finished(pair)
