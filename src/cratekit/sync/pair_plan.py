@@ -563,6 +563,8 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     unread_moved = False
     moved_unread: frozenset[str] = frozenset()
     unread_unsent = False
+    theirs: set[str] = set()
+    adds_moved: tuple[str, ...] = ()
     ordered: pair_stopped.StoppedWrite | pair_stopped.Owed | None = None
     taking: tuple[str, ...] = ()
     if stopped_write is not None:
@@ -599,7 +601,27 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                 or pair_merge.order_changed(account_keys, as_left(order_left).account)
             )
         )
-        moved_nothing = stop_passed or (off_path and stopped_write.sent_nothing)
+        snapshot_at = placeholders.parse_hearted(held.synced) if judging else None
+        if snapshot_at is not None:
+            # R-3076. NOR IS AN ORDER ITS PATH LEAVES THE WRITE'S where one of its own adds stands
+            # before a track it read there, whose move is a person's. As before for one that does
+            # not read or passed none that does, since a listing dates only what it reads, one the
+            # write no longer places or that is to come off, and one the account is known to have
+            # held there before.
+            adds_moved = tuple(
+                one
+                for one in pair_stopped.adds_moved(
+                    stopped_write,
+                    reading,
+                    added=lambda one: placeholders.parse_hearted(dates.get(one)),
+                    since=snapshot_at,
+                    own=frozenset(one.track for one in asked_rows if one.landed),
+                )
+                if one not in theirs
+                and alias(one) not in taken_off
+                and not _stood_so(held, one, reading)
+            )
+        moved_nothing = stop_passed or bool(adds_moved) or (off_path and stopped_write.sent_nothing)
         reordered_since_stop = moved_nothing or _moved_since_stop(
             reader, target, name, held, stopped_write, reading, off_path=off_path, unread=unread
         )
@@ -622,6 +644,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         if (
             reordered_since_stop
             and not stop_passed
+            and not adds_moved
             and unread
             and not _readable_moved(
                 stopped_write, kept_after, reading, unread, moved_nothing=moved_nothing
@@ -697,7 +720,10 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         def stands(left: Any) -> bool:
             return not pair_merge.order_changed(account_keys, as_left(left).account)
 
-        since = order_left or _order_stopped(held, stopped_write, stands=stands)
+        since = order_left or _order_stopped(held, stopped_write, stands=stands, moved=adds_moved)
+        if order_left is not None and adds_moved:
+            # R-3076. One not listed at that sync stands there as its add left it.
+            since = replace(order_left, account=(*order_left.account, *adds_moved))
         judged = as_left(since) if since is not None else None
     # R-3043. Where the account's order leads, a row of a track it lists and cannot read
     # goes where it lists it, on a first sync too (R-3051). Never off a short listing, which
@@ -1292,6 +1318,19 @@ def _since_finished(
     raise _order_moved(target, name, write.run_id, "the account's order is read as yours")
 
 
+def _stood_so(held: Any, track: str, reading: Sequence[str]) -> bool:
+    """Whether ``reading`` is an order the account is known to have held ``track`` in before (R-3076).
+
+    The provider may serve that list again, or one from between two of a sync's own moves, so
+    it says nothing of a person's move.
+    """
+    snapshot = tuple(held.account or ())
+    return any(
+        track in start and pair_stopped.reached(start, end, reading)
+        for start, end in ((snapshot, snapshot), *held.order_ways)
+    )
+
+
 def _old_until(kept: Any) -> datetime | None:
     """Until when the provider may serve an order from before the sync that left ``kept``, or None where no time says (R-3061)."""
     from cratekit.favorites import placeholders
@@ -1301,7 +1340,11 @@ def _old_until(kept: Any) -> datetime | None:
 
 
 def _order_stopped(
-    held: Any, write: pair_stopped.StoppedWrite | None, *, stands: Callable[[Any], bool]
+    held: Any,
+    write: pair_stopped.StoppedWrite | None,
+    *,
+    stands: Callable[[Any], bool],
+    moved: Sequence[str] = (),
 ) -> Any:
     """The order the last stop left on each side, or None where the snapshot says it (R-3038, R-3044).
 
@@ -1312,6 +1355,8 @@ def _order_stopped(
     A stop later than ``write`` may have read that reorder itself, so the account is judged
     from where that one began. SO IS IT WHERE IT ``stands`` THERE: only a track added back or
     not read then moved, no order of the rest, which that stop still leads.
+    BUT NOT WHERE A TRACK IT WAS ADDING ``moved`` (R-3076): that stop is then held to have left
+    it as the order it owed has it, or last where it skipped rekordbox.
 
     None where nothing was kept as it began, its record being an older version's, unless it
     skipped rekordbox after a stop that wrote it, when neither the snapshot nor that stop
@@ -1319,7 +1364,9 @@ def _order_stopped(
     """
     from cratekit.modules.outbound import pairs
 
-    if write is None or (held.order_left is None and all(one.written for one in write.bases)):
+    if write is None or (
+        not moved and held.order_left is None and all(one.written for one in write.bases)
+    ):
         return None
     last = _last_stop(write)
     began = pairs.OrderLeft(
@@ -1330,11 +1377,12 @@ def _order_stopped(
         # R-3042. NOR DOES THAT STOP KNOW of a move no sync before it could read.
         unseen=held.order_left.unseen if held.order_left is not None else (),
     )
-    if last.run_id != write.run_id or stands(began):
+    if last.run_id != write.run_id or (not moved and stands(began)):
         return began
+    kept = pair_stopped.account_left(last, moved) if last.written else last.start
     return replace(
         began,
-        account=pair_stopped.account_left(last) if last.written else last.start,
+        account=(*kept, *(one for one in moved if one not in kept)),
         leader=pair_merge.ACCOUNT,
     )
 
