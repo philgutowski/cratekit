@@ -698,7 +698,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             # OVER THE STOPPED ORDER and never ends it, which is finished all the same. A continue
             # of the stop keeps it later than the stop.
             # R-3104. NOR IS THERE ANY TO LEAD FOR where rekordbox stands as the account does, or
-            # with a track this sync takes off. One rekordbox never held is no such track.
+            # of or past a track gone from it since the snapshot. One it never held is not gone.
             gone = set(base.rekordbox).difference(rekordbox_keys)
             still = [key for key in listed_keys if key not in gone]
             stopped = replace(
@@ -1463,8 +1463,8 @@ def _at_odds(
 ) -> bool:
     """Whether rekordbox stands neither as the account does nor as the last write to stop found it (R-3073, R-3104).
 
-    WHERE IT DOES, the person has the order they made there on both sides, and the stopped one
-    would undo it on both. Asked of the tracks both hold and that write found there alone, since
+    WHERE IT DOES, the sides agree or did, whoever put the account so, and the stopped order
+    would undo that on both. Asked of the tracks both hold and that write found there alone, since
     its own adds land last, where nobody put them.
     """
     here = set(rekordbox)

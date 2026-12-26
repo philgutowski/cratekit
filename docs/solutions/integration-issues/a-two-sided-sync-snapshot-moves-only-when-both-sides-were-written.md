@@ -277,7 +277,8 @@ found on Tidal, or its own add, which lands last, reads as the disagreement.
 The same holds with a skipped sync before the stop (R-3104), where "both sides still hold" needs a second
 look. A skipped rekordbox may never have taken a track Tidal holds, and a move past that one alone is still a
 person's. The first build left out every track rekordbox does not hold now, and dropped that move. So there
-only a track the merge is taking off, one of the base's that rekordbox no longer holds, is left out.
+only a track of the merge's base that rekordbox no longer holds is left out. That is not quite what the sync
+takes off: one also put back on Tidal since is kept.
 
 ## A track the merge cannot read still has a place (R-3043, 2026-12-24)
 
