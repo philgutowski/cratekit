@@ -2,13 +2,13 @@
   "name": "r3081",
   "pass_kind": "full",
   "branch": "cloud/1900-row-before-unread-track-skipped-rekordbox",
-  "head": "9f2ba2721",
-  "when": "2026-12-25 17:25 UTC",
+  "head": "25af1818d",
+  "when": "2026-12-26 21:05 UTC",
   "valid": true,
   "invalid_reason": "",
-  "baseline_collected": 32382,
+  "baseline_collected": 33215,
   "baseline_exit": 1,
-  "pytest_runs": 25,
+  "pytest_runs": 27,
   "state_guarded": "~/.config/cratekit (0 entries); ~/.local/state/cratekit (0 entries); the names directly under / (25)",
   "reused_rows": 0,
   "known_failures": 28,
@@ -16,8 +16,8 @@
   "temp_place": "disk",
   "temp_on_disk": 0,
   "baseline_source": "read",
-  "baseline_note": "read from the battery's verdict, `.cloud-battery/verdict.json`, written by `cloud_battery.py compare` at 2026-12-25 17:25 UTC for commit `9f2ba2721903`: the same commit on a clean tree, the same machine, checkout and interpreter, and the same known failures file",
-  "subset_baselines": 1,
+  "baseline_note": "read from the battery's verdict, `.cloud-battery/verdict.json`, written by `cloud_battery.py compare` at 2026-12-26 21:05 UTC for commit `25af1818d867`: the same commit on a clean tree, the same machine, checkout and interpreter, and the same known failures file",
+  "subset_baselines": 2,
   "control": {
     "id": "NULL_CONTROL",
     "description": "Automatic control: append a comment line to src/cratekit/sync/pair_plan.py. Semantically empty, so it must kill zero. Any death here means the measuring apparatus is broken, not the code.",
@@ -30,8 +30,8 @@
     "subset_reason": "full suite",
     "status": "zero",
     "deaths": 0,
-    "collected": 32382,
-    "baseline_collected": 32382,
+    "collected": 33215,
+    "baseline_collected": 33215,
     "collect_drift": false,
     "collect_errors": [],
     "killed": [],
@@ -51,15 +51,15 @@
       "kind": "mutation",
       "surface": "user",
       "pairs_with": null,
-      "fingerprint": "80bfecf4ef410bf2",
+      "fingerprint": "e4e72814c4f97731",
       "subset": [
         "tests/test_sync_pair_unread_place.py"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 40,
-      "collected": 234,
-      "baseline_collected": 234,
+      "collected": 310,
+      "baseline_collected": 310,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -109,8 +109,8 @@
       "note": "",
       "runs": 1,
       "head_verified": true,
-      "old": "            if late and followed:\n",
-      "new": "            if late and followed and not late:\n"
+      "old": "        if late and followed:\n",
+      "new": "        if late and followed and not late:\n"
     },
     {
       "id": "R2_not_owed_again",
@@ -119,15 +119,15 @@
       "kind": "mutation",
       "surface": "user",
       "pairs_with": null,
-      "fingerprint": "7481661fe38789a4",
+      "fingerprint": "d070b5ba17e5f52b",
       "subset": [
         "tests/test_sync_pair_unread_place.py"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 6,
-      "collected": 234,
-      "baseline_collected": 234,
+      "collected": 310,
+      "baseline_collected": 310,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -143,8 +143,8 @@
       "note": "",
       "runs": 1,
       "head_verified": true,
-      "old": "            owed |= late if short is not None else kept_before\n",
-      "new": "            owed |= late if short is not None else frozenset()\n"
+      "old": "(late if short is not None else kept_before))}",
+      "new": "(late if short is not None else frozenset()))}"
     },
     {
       "id": "R3_short_forgets",
@@ -153,15 +153,15 @@
       "kind": "mutation",
       "surface": "user",
       "pairs_with": null,
-      "fingerprint": "03ce5aa763a5e0d6",
+      "fingerprint": "b4afc9373620fb39",
       "subset": [
         "tests/test_sync_pair_unread_place.py"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 1,
-      "collected": 234,
-      "baseline_collected": 234,
+      "collected": 310,
+      "baseline_collected": 310,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -172,8 +172,8 @@
       "note": "",
       "runs": 1,
       "head_verified": true,
-      "old": "            owed |= late if short is not None else kept_before\n",
-      "new": "            owed |= kept_before\n"
+      "old": "(late if short is not None else kept_before))}",
+      "new": "(kept_before))}"
     },
     {
       "id": "R5_rows_as_now",
@@ -182,15 +182,15 @@
       "kind": "mutation",
       "surface": "user",
       "pairs_with": null,
-      "fingerprint": "6c7742b23dbb6b72",
+      "fingerprint": "547131ee54df789b",
       "subset": [
         "tests/test_sync_pair_unread_place.py"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 3,
-      "collected": 234,
-      "baseline_collected": 234,
+      "collected": 310,
+      "baseline_collected": 310,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -203,8 +203,8 @@
       "note": "",
       "runs": 1,
       "head_verified": true,
-      "old": "                stood = tuple(map(as_key, order_left.rekordbox))\n",
-      "new": "                stood = tuple(rekordbox_keys)\n"
+      "old": "            stood = tuple(map(as_key, order_left.rekordbox))\n",
+      "new": "            stood = tuple(rekordbox_keys)\n"
     },
     {
       "id": "R6_no_track_there",
@@ -220,8 +220,8 @@
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 1,
-      "collected": 234,
-      "baseline_collected": 234,
+      "collected": 310,
+      "baseline_collected": 310,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -249,8 +249,8 @@
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 37,
-      "collected": 234,
-      "baseline_collected": 234,
+      "collected": 310,
+      "baseline_collected": 310,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -314,8 +314,8 @@
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 1,
-      "collected": 234,
-      "baseline_collected": 234,
+      "collected": 310,
+      "baseline_collected": 310,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -343,8 +343,8 @@
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 2,
-      "collected": 234,
-      "baseline_collected": 234,
+      "collected": 310,
+      "baseline_collected": 310,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -373,8 +373,8 @@
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 2,
-      "collected": 234,
-      "baseline_collected": 234,
+      "collected": 310,
+      "baseline_collected": 310,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -403,8 +403,8 @@
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 1,
-      "collected": 234,
-      "baseline_collected": 234,
+      "collected": 310,
+      "baseline_collected": 310,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -432,8 +432,8 @@
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 1,
-      "collected": 234,
-      "baseline_collected": 234,
+      "collected": 310,
+      "baseline_collected": 310,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -461,8 +461,8 @@
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 1,
-      "collected": 234,
-      "baseline_collected": 234,
+      "collected": 310,
+      "baseline_collected": 310,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -490,8 +490,8 @@
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 3,
-      "collected": 234,
-      "baseline_collected": 234,
+      "collected": 310,
+      "baseline_collected": 310,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -521,8 +521,8 @@
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 1,
-      "collected": 234,
-      "baseline_collected": 234,
+      "collected": 310,
+      "baseline_collected": 310,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -550,8 +550,8 @@
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 1,
-      "collected": 234,
-      "baseline_collected": 234,
+      "collected": 310,
+      "baseline_collected": 310,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -578,9 +578,9 @@
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 11,
-      "collected": 234,
-      "baseline_collected": 234,
+      "deaths": 9,
+      "collected": 310,
+      "baseline_collected": 310,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -588,9 +588,7 @@
         "tests/test_sync_pair_unread_place.py::test_a_stop_before_its_first_move_forgets_no_place[43215-43251-apply]",
         "tests/test_sync_pair_unread_place.py::test_a_stop_before_its_first_move_forgets_no_place[43215-43251-skip]",
         "tests/test_sync_pair_unread_place.py::test_a_stop_before_its_first_move_forgets_no_place[45321-45321-apply]",
-        "tests/test_sync_pair_unread_place.py::test_a_stop_before_its_first_move_forgets_no_place[45321-45321-skip]",
         "tests/test_sync_pair_unread_place.py::test_a_stop_before_its_first_move_forgets_no_place[54321-54321-apply]",
-        "tests/test_sync_pair_unread_place.py::test_a_stop_before_its_first_move_forgets_no_place[54321-54321-skip]",
         "tests/test_sync_pair_unread_place.py::test_nor_after_a_sync_that_skipped_rekordbox_put_it_there[apply]",
         "tests/test_sync_pair_unread_place.py::test_nor_after_a_sync_that_skipped_rekordbox_put_it_there[skip]",
         "tests/test_sync_pair_unread_place.py::test_nor_one_that_wrote_rekordbox_first[34215-34251]",
@@ -618,8 +616,8 @@
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 27,
-      "collected": 234,
-      "baseline_collected": 234,
+      "collected": 310,
+      "baseline_collected": 310,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -673,8 +671,8 @@
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 1,
-      "collected": 234,
-      "baseline_collected": 234,
+      "collected": 310,
+      "baseline_collected": 310,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -702,8 +700,8 @@
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 2,
-      "collected": 234,
-      "baseline_collected": 234,
+      "collected": 310,
+      "baseline_collected": 310,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -732,8 +730,8 @@
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 3,
-      "collected": 234,
-      "baseline_collected": 234,
+      "collected": 310,
+      "baseline_collected": 310,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -763,8 +761,8 @@
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 2,
-      "collected": 234,
-      "baseline_collected": 234,
+      "collected": 310,
+      "baseline_collected": 310,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -793,8 +791,8 @@
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 40,
-      "collected": 234,
-      "baseline_collected": 234,
+      "collected": 310,
+      "baseline_collected": 310,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -861,8 +859,8 @@
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 1,
-      "collected": 234,
-      "baseline_collected": 234,
+      "collected": 310,
+      "baseline_collected": 310,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -875,6 +873,38 @@
       "head_verified": true,
       "old": "        unread_behind=bool(kept_before) and merged.leader == pair_merge.ACCOUNT,\n",
       "new": "        unread_behind=bool(kept_before),\n"
+    },
+    {
+      "id": "R24_stop_on_record",
+      "description": "plan_pair: nothing is put before it while a stop a later sync passed is on record",
+      "file": "src/cratekit/sync/pair_plan.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "67c25445f6b2803e",
+      "subset": [
+        "tests/test_sync_pair_unread_passed_stop.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 4,
+      "collected": 43,
+      "baseline_collected": 43,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_pair_unread_passed_stop.py::test_a_row_a_skipped_sync_added_last_past_a_passed_stop_stays_before_it[False-apply]",
+        "tests/test_sync_pair_unread_passed_stop.py::test_a_row_a_skipped_sync_added_last_past_a_passed_stop_stays_before_it[False-skip]",
+        "tests/test_sync_pair_unread_passed_stop.py::test_a_row_a_skipped_sync_added_last_past_a_passed_stop_stays_before_it[True-apply]",
+        "tests/test_sync_pair_unread_passed_stop.py::test_a_row_a_skipped_sync_added_last_past_a_passed_stop_stays_before_it[True-skip]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    if judging and places_unread and rekordbox_owed is not None:",
+      "new": "    if judging and stopped_write is None and rekordbox_owed is not None:"
     }
   ],
   "dropped": []
