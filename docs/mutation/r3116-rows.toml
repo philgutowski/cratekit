@@ -1,0 +1,174 @@
+name = "r3116"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_moves_never_asked_of"
+description = "_says_owed: what the stop kept is read whatever its moves may have done"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_stop_moves.py", "tests/test_sync_pair_unread_passed_stop.py"]
+old = '''    if kept is None and not pair_stopped.may_have_placed(write.stops, listed, unread, alias=alias):'''
+new = '''    if kept is None:'''
+
+[[rows]]
+id = "R2_the_stop_says_nothing"
+description = "_says_owed: what the stop kept is never read"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_stop_moves.py", "tests/test_sync_pair_unread_passed_stop.py"]
+old = '''    if kept is None and not pair_stopped.may_have_placed(write.stops, listed, unread, alias=alias):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "R3_one_stop_asked_of"
+description = "_says_owed: only the stop still read is asked of, not every one on record"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_stop_moves.py", "tests/test_sync_pair_unread_passed_stop.py"]
+old = '''may_have_placed(write.stops, listed,'''
+new = '''may_have_placed((write,), listed,'''
+
+[[rows]]
+id = "R4_a_later_sync_gives_way"
+description = "_says_owed: the order a sync kept since the stop gives way to the stop's own"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_stop_moves.py", "tests/test_sync_pair_unread_passed_stop.py"]
+old = '''    if kept is None and not pair_stopped.may_have_placed('''
+new = '''    if not pair_stopped.may_have_placed('''
+
+[[rows]]
+id = "R5_not_known_read_as_known"
+description = "_says_owed: a kept order that does not say what is owed is judged by"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_stop_moves.py", "tests/test_sync_pair_unread_passed_stop.py"]
+old = '''    return kept if kept is not None and kept.owed is not None else None'''
+new = '''    return kept'''
+
+[[rows]]
+id = "R6_every_row_asked"
+description = "plan_pair: rows that read are asked of too"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_stop_moves.py", "tests/test_sync_pair_unread_passed_stop.py"]
+old = '''unread=[key for row in rows if (key := as_key(row)) not in readable_keys],'''
+new = '''unread=[as_key(row) for row in rows],'''
+
+[[rows]]
+id = "R7_a_finish_says_it"
+description = "plan_pair: a sync finishing the stopped order says whose place each row stands in"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_stop_moves.py", "tests/test_sync_pair_unread_passed_stop.py"]
+old = '''        if judging and stopped is None:
+            says_owed'''
+new = '''        if judging:
+            says_owed'''
+
+[[rows]]
+id = "R8_a_stop_that_sent_none_counts"
+description = "may_have_placed: a stop known to have sent no move is not passed over"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_stop_moves.py", "tests/test_sync_pair_unread_passed_stop.py"]
+old = '''        if stop.sent_nothing:
+            continue
+        if not stop.pending:'''
+new = '''        if not stop.pending:'''
+
+[[rows]]
+id = "R9_moves_not_known_read_as_none"
+description = "may_have_placed: a stop that does not say whether it sent a move is read as one that sent none"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_stop_moves.py", "tests/test_sync_pair_unread_passed_stop.py"]
+old = '''        if not stop.pending:
+            return True'''
+new = '''        if not stop.pending:
+            continue'''
+
+[[rows]]
+id = "R10_the_last_move_dropped"
+description = "may_have_placed: the last move that may have been sent is not counted"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_stop_moves.py", "tests/test_sync_pair_unread_passed_stop.py"]
+old = '''passed(stop.start, stop.target)[: stop.sent + 1]'''
+new = '''passed(stop.start, stop.target)[: max(stop.sent, 1)]'''
+
+[[rows]]
+id = "R11_every_move_counted"
+description = "may_have_placed: moves never sent are counted"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_stop_moves.py", "tests/test_sync_pair_unread_passed_stop.py"]
+old = '''passed(stop.start, stop.target)[: stop.sent + 1]'''
+new = '''passed(stop.start, stop.target)'''
+
+[[rows]]
+id = "R12_not_listed_passed_over"
+description = "may_have_placed: a track the moves knew that is not listed is passed over"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_stop_moves.py", "tests/test_sync_pair_unread_passed_stop.py"]
+old = '''            if one not in listed:
+                return True'''
+new = '''            if one not in listed:
+                continue'''
+
+[[rows]]
+id = "R13_one_gone_since_counted"
+description = "may_have_placed: a track taken past one gone since still counts"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_stop_moves.py", "tests/test_sync_pair_unread_passed_stop.py"]
+old = '''pair_merge.passed_by(one, way, began).intersection(listed)'''
+new = '''pair_merge.passed_by(one, way, began)'''
+
+[[rows]]
+id = "R14_back_on_its_side_counted"
+description = "may_have_placed: a track back on its old side of what it was taken past still counts"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_stop_moves.py", "tests/test_sync_pair_unread_passed_stop.py"]
+old = '''if carried - pair_merge.passed_by(one, listed, way) and not'''
+new = '''if carried and not'''
+
+[[rows]]
+id = "R15_a_track_moved_itself_counted"
+description = "may_have_placed: a track a person plainly moved itself still counts"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_stop_moves.py", "tests/test_sync_pair_unread_passed_stop.py"]
+old = ''' and not pair_merge.surely_moved(one, way, listed):'''
+new = ''':'''
+
+[[rows]]
+id = "R16_by_id_not_by_key"
+description = "may_have_placed: the moves are read by release and not by the row's track"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_stop_moves.py", "tests/test_sync_pair_unread_passed_stop.py"]
+old = '''            pair_merge.distinct(map(alias, way))
+'''
+new = '''            pair_merge.distinct(way)
+'''
+
+[[rows]]
+id = "R17_a_tie_read_as_moved"
+description = "surely_moved: one that may as well have stood is read as moved"
+file = "src/cratekit/sync/pair_merge.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_stop_moves.py", "tests/test_sync_pair_unread_passed_stop.py"]
+old = '''    return longest(beside) < longest(shown)'''
+new = '''    return longest(beside) <= longest(shown)'''
+
+[[rows]]
+id = "R18_its_side_not_asked"
+description = "surely_moved: the tracks it passed are counted beside it"
+file = "src/cratekit/sync/pair_merge.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_stop_moves.py", "tests/test_sync_pair_unread_passed_stop.py"]
+old = '''    beside = [key for index, key in enumerate(shown) if (index < at) == (then[key] < then[track])]'''
+new = '''    beside = shown[: at + 1]'''

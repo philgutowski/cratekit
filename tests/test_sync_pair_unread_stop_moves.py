@@ -182,6 +182,22 @@ def test_two_stops_the_first_having_sent_moves_and_the_second_none(four, rekordb
     assert "".join(four.held) == ends
 
 
+def test_two_stops_that_both_sent_moves_are_each_asked_of(four):
+    """The second put 3 before 1, which a person has undone, and the first put 4 there, where it stands again."""
+    _stops_among(four, "1243")
+    _reordered_since(four, "1324", "1432")
+    _skipping("rekordbox")
+    four.puts("1", "2", "3", "4")
+    four.stopped_by(lands=True, rekordbox="skip", move=1)
+    four.right()
+    assert _tidal(four) == "3142"
+    _reordered_since(four, "1324", "4132")
+    four.puts("2", "4", "3", "1")
+    _skipping("rekordbox")
+    kept = four.pair().order_left
+    assert not kept.finishing and kept.owed is None
+
+
 def _stop(start: str, target: str, sent: int, **said) -> pair_stopped.StoppedWrite:
     at = datetime(2026, 12, 1, tzinfo=UTC)
     return pair_stopped.StoppedWrite(
