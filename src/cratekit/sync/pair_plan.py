@@ -790,7 +790,6 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         if ordered.written and not (finishing_still and stopped.leader == pair_merge.REKORDBOX):
             # R-3121. WHAT IT PUT IN REKORDBOX STANDS, but for a row whose track surely moved since.
             # Not after a sync that finished it by rekordbox's order, which is then the one owed.
-            places = _with_unread_placed(finished, listed_order, taking)
             # SINCE THE STOP: from where its moves settled, or it began. Since a later stop read beside
             # it began, too.
             since = [stopped_write.start if unread_unsent else kept_after.order if moved_unread else ()]
@@ -800,13 +799,21 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                 since,
                 listed_order,
                 unread=unread_rows,
-                moved=moved_unread,
                 reads={alias(one) for one in finished},
                 alias=alias,
             )
             if followed:
                 # Tidal's is then the later order, though rekordbox's led the one it finishes.
                 judged = stopped = replace(stopped, leader=pair_merge.ACCOUNT)
+                # AND WHERE IT GOES ON BOTH SIDES is told by the tracks it was moved past, never by
+                # one the stop added there, which stands last until this order is written.
+                theirs_moved = set(followed.values())
+                places = taking = _placed_beside(
+                    _with_unread_placed(finished, [one for one in listed_order if one not in theirs_moved], taking),
+                    [one for one in listed_order if one in since[0]],
+                    theirs_moved,
+                    listed_order,
+                )
         else:
             places, followed = _finish_followed(
                 ordered,
@@ -854,12 +861,14 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     if followed or left_there:
         leading = tuple(key for key in map(alias, places) if key in readable_keys or key in followed)
         if stopped is not None and ordered.written:
-            leading, unplaced = _with_moved_placed(
-                [key for key in leading if key not in followed],
-                rekordbox_keys,
-                pair_merge.distinct(map(alias, places)),
-                followed,
+            # The moved are lifted out first, so a row that stood behind one is not carried off with it.
+            staying = [key for key in rekordbox_keys if key not in followed]
+            reads = [key for key in leading if key not in followed]
+            placed_as = pair_merge.distinct(map(alias, places))
+            leading, unplaced = pair_merge.standing_as(
+                reads, staying, set(staying).difference(reads), placed_as
             )
+            leading = _placed_beside(leading, placed_as, followed.keys(), placed_as)
         elif stopped is None and followed.keys() & set(rekordbox_keys):
             leading, unplaced = pair_merge.standing_as(
                 leading, rekordbox_keys, unread_keys - followed.keys(), listed_as
@@ -1956,7 +1965,6 @@ def _finish_moved(
     listed: Sequence[str],
     *,
     unread: Collection[str],
-    moved: Collection[str],
     reads: Collection[str],
     alias: Callable[[str], str],
 ) -> dict[str, str]:
@@ -1969,7 +1977,7 @@ def _finish_moved(
     """
     here = {alias(one): one for one in reversed(listed)}
     now = pair_merge.distinct(map(alias, listed))
-    surely = {key for key in unread if here[key] in moved}
+    surely = set(unread)
     for ids in since:
         then = {alias(one): one for one in reversed(ids)}
         surely &= pair_merge.moved_among(pair_merge.distinct(map(alias, ids)), now, surely, reads, surely=True)
@@ -1977,17 +1985,12 @@ def _finish_moved(
     return {key: here[key] for key in surely}
 
 
-def _with_moved_placed(
-    reads: Sequence[str], rows: Sequence[str], places: Sequence[str], moved: Collection[str]
-) -> tuple[tuple[str, ...], frozenset[str]]:
-    """``reads``, each of ``rows`` it lacks standing as rekordbox has it, and each of ``moved`` behind the one before it in ``places`` (R-3121).
-
-    The moved are lifted out first, so a row that stood behind one is not carried off with it.
-    With it, those with no such place, as :func:`pair_merge.standing_as` says them.
-    """
-    staying = [key for key in rows if key not in moved]
-    held, homeless = pair_merge.standing_as(reads, staying, set(staying).difference(reads), places)
-    return _with_unread_placed(list(held), [key for key in places if key in held or key in moved]), homeless
+def _placed_beside(
+    order: Sequence[str], other: Sequence[str], tracks: Collection[str], listed: Sequence[str]
+) -> tuple[str, ...]:
+    """``order`` with ``tracks`` put as :func:`pair_merge.standing_as` puts them, one with no such place behind the one ``listed`` before it (R-3121)."""
+    placed, homeless = pair_merge.standing_as(order, other, tracks, listed)
+    return _with_unread_placed(list(placed), [one for one in listed if one in placed or one in homeless])
 
 
 def _since_followed(

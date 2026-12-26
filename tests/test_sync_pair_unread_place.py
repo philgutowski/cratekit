@@ -1822,11 +1822,12 @@ def test_the_gate_says_rekordbox_takes_tidals_place_for_it_after_a_stop(four):
 # ── moved on Tidal since a stop that wrote rekordbox (R-3121) ────────────────
 
 
-@LANDS
 @pytest.mark.parametrize(
     "unread, since, ends, listed",
     (
         ("1", "43125", "43152", "43152"),
+        # Put last, behind 5, which the finish moves up. It stays behind 3 and 2, and is not carried up too.
+        ("1", "43251", "43521", "43521"),
         # 4 STOOD BEHIND 1 in rekordbox and was not moved, so it is not carried off with it.
         ("14", "43215", "43521", "43521"),
         # Both moved, past 3 and 2.
@@ -1836,13 +1837,19 @@ def test_the_gate_says_rekordbox_takes_tidals_place_for_it_after_a_stop(four):
     ),
 )
 def test_one_moved_on_tidal_since_a_stop_that_wrote_rekordbox_goes_where_it_was_moved(
-    four, lands, unread, since, ends, listed
+    four, unread, since, ends, listed
 ):
     """The first is the card's: both sides were put to 1, 4, 3, 5, 2 once 1 read."""
-    _stopped(four, unread=unread, rekordbox="apply", lands=lands)
+    _stopped(four, unread=unread, rekordbox="apply")
     assert "".join(four.held) == "14352"
-    _on_tidal(four, since if lands else since.replace("5", ""))
+    _on_tidal(four, since)
     _ends(four, ends, listed, ends)
+
+
+def test_the_same_where_the_stops_own_add_never_landed(four):
+    _stopped(four, rekordbox="apply", lands=False)
+    _on_tidal(four, "4312")
+    _ends(four, "43512", "43512", "43512")
 
 
 @pytest.mark.parametrize("skipped", ("rekordbox", "account"))
@@ -1877,7 +1884,7 @@ def test_the_same_where_the_first_stop_sent_moves(four):
         # HELD, until later readings agree.
         exited(sync())
         assert "".join(four.held) == "143562"
-    _ends(four, "413562", "413562", "413562")
+    _ends(four, "435621", "435621", "435621")
 
 
 def test_one_moved_before_that_second_stop_is_not_followed_over_rekordboxs_later_order(four):
