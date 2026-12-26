@@ -57,7 +57,7 @@ file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
 old = '''        if track in absent:
-            return False
+            return track in gone
         if led'''
 new = '''        if led'''
 
@@ -201,7 +201,7 @@ description = "_leading: a stopped write's own move of a track let go before it 
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
-old = '''if one.stop_ways and track not in (said if moved else named):'''
+old = '''if one.stop_ways and track not in (said if moved else named) and (moved or not one.withheld):'''
 new = '''if not moved and one.stop_ways and track not in named:'''
 
 [[rows]]
@@ -210,8 +210,8 @@ description = "_leading: a person's move back to where a track first stood is le
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
-old = '''if one.stop_ways and track not in (said if moved else named):'''
-new = '''if track not in (said if moved else named):'''
+old = '''if one.stop_ways and track not in (said if moved else named) and (moved or not one.withheld):'''
+new = '''if track not in (said if moved else named) and (moved or not one.withheld):'''
 
 [[rows]]
 id = "M23_two_that_changed_places_lead"
@@ -219,5 +219,25 @@ description = "_leading: with a stopped write in hand, two not read that changed
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
-old = '''if one.stop_ways and track not in (said if moved else named):'''
+old = '''if one.stop_ways and track not in (said if moved else named) and (moved or not one.withheld):'''
 new = '''if moved and one.stop_ways and track not in said:'''
+
+[[rows]]
+id = "M24_let_go_named_again"
+description = "_leading: after a stop, a track let go before that Tidal does not list is named again"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
+old = '''            return track in gone
+'''
+new = '''            return False
+'''
+
+[[rows]]
+id = "M25_short_listing_trusted_of_two"
+description = "_leading: a short listing after a stop is taken to say that two tracks did not change places"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
+old = ''' and (moved or not one.withheld):'''
+new = ''':'''

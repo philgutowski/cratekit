@@ -1148,6 +1148,32 @@ def test_a_place_guessed_for_a_track_a_sync_did_not_list_is_no_move_of_it(four):
     _settled_as(four, *"3421")
 
 
+@pytest.mark.parametrize("every", (False, True), ids=("one-unread", "every-track-read"))
+@pytest.mark.parametrize(
+    "steps, hid, last",
+    (
+        # The one let go is not listed, and is not named again from the order kept since.
+        (("unread 1", "account 2134", "skips rekordbox", "rekordbox 2431", "pending", "account 1243"), "1", "2431"),
+        (("unread 12", "account 1342", "skips rekordbox", "rekordbox 4213", "pending", "account 1243"), "2", "4213"),
+        # 1 and 3 changed places over 2, which is not listed, so nothing says they did not.
+        (("unread 13", "account 2314", "skips rekordbox", "rekordbox 1342", "before apply", "account 2134"), "2", "2134"),
+    ),
+)
+def test_a_short_listing_after_a_stop_says_no_move_was_made_since(four, steps, hid, last, every):
+    """R-3108. Tidal lists all but one track to a sync that skips it, after a stop, then all of them again."""
+    if every:
+        steps = [step for step in steps if not step.startswith("unread")]
+    _told(four, *steps)
+    listed = list(four.provider.members)
+    with four.monkeypatch.context() as short:
+        four.provider.members.remove(f"t{hid}")
+        short.setattr(LivePlaylist, "num_tracks", property(lambda one: len(four.provider.members) + 1))
+        _skipping("account")
+    four.provider.members[:] = listed
+    _told(four, "unread", "syncs", "syncs")
+    _settled_as(four, *last)
+
+
 def test_a_move_beside_a_short_listing_is_counted_once_all_is_listed(four):
     """R-3054. Off a short listing nothing is said of who moved, so rekordbox's order leads until a whole one."""
     _reads(four, "1")

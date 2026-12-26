@@ -279,7 +279,8 @@ def _leading(
     where it was last known, as a write of ours may have put it back, NOR, WITH A STOPPED WRITE IN
     HAND, one ``unseen`` does not say was moved, or names nowhere: judged from the order kept as it was let go, where
     that write left the account would read as a later move of it. ONE NOT LISTED (``withheld``)
-    stands nobody knows where, so what was said of it stays.
+    stands nobody knows where, so what was said of it stays, and one let go is not named again
+    there after a stop. Nor does a short listing say which of two changed places.
     """
     kept = held.order_left
     absent = set(was) - set(one.account_listed) if one.withheld else set()
@@ -289,13 +290,17 @@ def _leading(
         before = {track for order in kept.may_lead for track in order.moved}
     said = {track for order in unseen for track in order.moved}
     named = {track for order in unseen for track in order.tracks}
+    gone: set[str] = set()
+    if kept is not None and one.stop_ways:
+        gone = {track for order in kept.unseen for track in order.tracks}
+        gone -= {track for order in kept.may_lead for track in order.tracks}
 
     def lets_go(track: str, known: Sequence[str], moved: bool) -> bool:
         if track in absent:
-            return False
+            return track in gone
         if led or track in before:
             return True
-        if one.stop_ways and track not in (said if moved else named):
+        if one.stop_ways and track not in (said if moved else named) and (moved or not one.withheld):
             return True
         return moved and not pair_merge.moved_among(known, now, (track,), one.account_now)
 
