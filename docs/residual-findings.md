@@ -4438,3 +4438,52 @@ R-3107 names the same function and is another fault, of two such tracks at the f
 **Measured cost.** Driven on fakes through `sync pair`, the same before R-3086 and after. A pair synced as 1, 2, 3, 4; rekordbox put to 4, 3, 2, 1 and a sync that skipped rekordbox sent it; rekordbox put to 2, 1, 3, 4, 5 with 5 new, and one sync that skipped rekordbox served 2, 1, 3, 4 until its add landed: the next sync leaves both sides 4, 3, 2, 1, 5 and says it synced. No track is lost. It needs the old list at every offset.
 
 **Closes when:** an order Tidal is known to have stood in, or may have been left in by such an add, is not read as a person's reorder of a pair no sync stopped on, within the hours the provider may serve it; driven through `sync pair`. An issue: an order made in rekordbox is undone and the pair said synced.
+
+---
+
+## R-3127. A pair that waits for a track its own sync put on Tidal waits longer than six hours where the Mac's clock ran ahead when that sync kept the moment
+
+**Found:** at the review of R-3093, #1907, 2026-12-25.
+
+**The mechanism.** `pair_held.lately` reads a moment in the future as under six hours old, so the wait R-3093 added ends six hours
+past the kept moment and not past the sync, and the warning says six hours after that sync.
+
+**Measured cost.** Driven by the review on fakes, the kept moment set 24 hours ahead by hand: the pair was left out until 30 hours on,
+where before R-3093 it synced at once. Nothing is written or lost. That a Mac's clock runs hours ahead was not seen, and every
+other six hour rule of `sync pair` reads its moment the same way.
+
+**Closes when:** a kept moment later than now is read as now. Ledger only: its input is not known to occur.
+
+---
+
+## R-3128. A track taken off on Tidal, put back first there with the first track taken off, is still taken out of rekordbox over the list from between those edits
+
+**Found:** at the build of R-3093, #1907, 2026-12-25.
+
+**The mechanism.** What is left of R-3093. For six hours after a skipped sync's add the pair now waits. Past
+those hours a list without the add is taken as from after it, which it is so far as Tidal serves none older. It may still be from between two edits of a person's own, and it differs from the playlist in the first place alone,
+which nothing can read (R-2964). While the gate waits it is the same: the check before the write is served the plan's own list.
+
+**Measured cost.** Driven on fakes through `sync pair`, seven hours after the add, the same before R-3093: 6 taken off on Tidal, put back first there
+and 1 taken off, then the list from before the last two edits served. 6 leaves the rekordbox playlist, listed at the gate as a
+removal, and stays on Tidal; six hours on the next sync brings it back.
+
+**Closes when:** R-2964's first place can be read. Ledger only: it takes three edits by hand on Tidal and an old list
+between them, and the row comes back by itself.
+
+---
+
+## R-3129. Two old lists served to two syncs in a row, the first showing a new track and the second from before it, take its row out of rekordbox
+
+**Found:** at the review of R-3093, #1907, 2026-12-25.
+
+**The mechanism.** A sync that skipped rekordbox put 6 on Tidal, and a person moved it first there and took the first track off. The next
+sync is served the list from before those two edits, 6 last, which it records as a whole sync and with that lets go of what
+was kept of the add. The one after is served the list from before the add, where 6 is a track the snapshot held and now gone,
+as any track taken off on Tidal is, and differs from the playlist in the first place alone (R-2964).
+
+**Measured cost.** Driven by the review on fakes through `sync pair`, the same on `main`: 6 leaves the rekordbox playlist and comes back six
+hours on. The list differs from the one the first sync left past its first place, so it is read again, and that read agrees.
+
+**Closes when:** R-2964's first place can be read. Ledger only: it takes two different old lists in a row, one move and one
+removal, and the row comes back by itself.
