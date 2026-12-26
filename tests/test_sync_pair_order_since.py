@@ -1827,3 +1827,89 @@ def test_a_stop_from_before_its_order_was_kept_is_finished_as_it_was(four):
     pairs.PairStore(four.world.cfg).leave_order(four.pair().account_id, None, ())
     _told(four, "rekordbox 1432", "unread", "syncs", "syncs")
     _settled_as(four, "1", "4", "3", "2")
+
+
+# ── the same two questions after a skipped sync and a stop (R-3104) ──────────
+
+
+#: 4 moved on Tidal while it does not read, Tidal skipped by the sync since, and 1, 3, 2, 4 owed next.
+SKIPPED_THEN = ("unread 4", "account 1243", "rekordbox 2134", "skips account", "rekordbox 1324")
+
+
+def _tidal(pair: Twice) -> str:
+    return "".join(one[1:] for one in pair.provider.members)
+
+
+@pytest.mark.parametrize("skipped", SIDES)
+@pytest.mark.parametrize("stop", (*STOPPED, "pending"))
+def test_an_order_made_on_both_sides_after_a_skipped_sync_and_a_stop_is_undone_on_neither(four, stop, skipped):
+    """The card, and with rekordbox skipped, that sync having put its order on Tidal round the move."""
+    _told(four, "unread 4", "account 1243", "rekordbox 2134", f"skips {skipped}")
+    stood = _tidal(four)
+    assert stood == ("1243" if skipped == "account" else "2413")
+    _told(four, "rekordbox 1324", stop, f"rekordbox {stood}", "unread", "syncs", "syncs")
+    _settled_as(four, *stood)
+
+
+@pytest.mark.parametrize("stop", ("move 1", "move 1 skip"))
+def test_rekordbox_put_as_a_stop_after_a_skipped_sync_left_tidal_is_undone_on_neither(four, stop):
+    _told(four, *SKIPPED_THEN, stop)
+    assert _tidal(four) == "3124"
+    _told(four, "rekordbox 3124", "unread", "syncs", "syncs")
+    _settled_as(four, "3", "1", "2", "4")
+
+
+@pytest.mark.parametrize("stop", (*STOPPED, "pending"))
+@pytest.mark.parametrize("off, last", (("4", "321"), ("3", "142")), ids=("the track moved", "the one it passed"))
+def test_a_move_of_or_past_a_track_taken_out_since_leads_nothing_after_a_skipped_sync(four, stop, off, last):
+    _told(four, *SKIPPED_THEN, stop)
+    four.takes_off("rekordbox", off)
+    _told(four, f"rekordbox {last}", "unread", "syncs", "syncs")
+    _settled_as(four, *last)
+
+
+@pytest.mark.parametrize("stop", ("before apply", "before skip", "move 1", "pending"))
+@pytest.mark.parametrize("off, last", (("", "51243"), ("", "12453"), ("4", "5321")), ids=("first", "among", "4 out"))
+def test_both_hold_after_a_skipped_sync_though_the_stopped_one_added_a_track(four, stop, off, last):
+    """5 lands last on Tidal, by that sync's own add, so where it stands there is no order of a person's."""
+    _told(four, *SKIPPED_THEN[:-1])
+    four.puts("1", "5", "3", "2", "4", add=("5",))
+    _told(four, stop)
+    if off:
+        four.takes_off("rekordbox", off)
+    _told(four, f"rekordbox {last}", "unread", "syncs", "syncs", "syncs")
+    _settled_as(four, *last)
+
+
+@pytest.mark.parametrize("stop", ("before apply", "move 1", "pending"))
+@pytest.mark.parametrize("since", ((), ("rekordbox 4321",)), ids=("left alone", "another order"))
+def test_a_move_leads_after_a_skipped_sync_where_rekordbox_does_not_stand_as_tidal(four, stop, since):
+    _told(four, *SKIPPED_THEN, stop, *since, "unread", "syncs", "syncs")
+    _settled_as(four, "1", "3", "2", "4")
+
+
+@pytest.mark.parametrize("last, ends", (("4321", "13742"), ("1234", "12374")), ids=("another order", "as Tidal"))
+def test_a_track_rekordbox_never_held_is_none_taken_out_of_it(four, last, ends):
+    """7 is on Tidal alone, rekordbox skipped each time, and 4 was moved past it and nothing else."""
+    four.provider.members.append("t7")
+    _told(four, "rekordbox 2134", "skips rekordbox", "unread 4", "account 21374", "rekordbox 1234")
+    _told(four, "skips rekordbox", "rekordbox 1324", "before skip", f"rekordbox {last}")
+    assert _tidal(four) == "12374" and "7" not in four.held
+    _told(four, "unread", "syncs", "syncs")
+    _settled_as(four, *ends)
+
+
+@pytest.mark.parametrize("off, last", (("", "1243"), ("4", "321"), ("3", "142")), ids=("as Tidal", "4 out", "3 out"))
+def test_both_questions_are_asked_though_the_stopped_run_was_continued_since(four, off, last):
+    """The continue kept its order later than the stop, and moves nothing again."""
+    _told(four, *SKIPPED_THEN, "move 1", "continued")
+    if off:
+        four.takes_off("rekordbox", off)
+    _told(four, f"rekordbox {last}", "unread", "syncs", "syncs", "syncs")
+    _settled_as(four, *last)
+
+
+def test_an_order_made_on_both_sides_after_a_skipped_sync_and_two_stops_is_undone_on_neither(four):
+    _told(four, *SKIPPED_THEN, "before apply", "rekordbox 2314", "before skip", "rekordbox 1243")
+    _told(four, "unread", "syncs", "syncs")
+    _settled_as(four, "1", "2", "4", "3")
