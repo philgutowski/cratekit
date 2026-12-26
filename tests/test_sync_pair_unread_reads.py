@@ -139,6 +139,15 @@ def test_an_order_made_on_tidal_between_two_skipped_syncs_leads(placed, skipped,
     _reads_and_ends(placed, then)
 
 
+def test_a_track_put_back_elsewhere_on_tidal_since_leads(placed):
+    """The sync between did not list 2, so its order alone says nothing of where 2 stood before."""
+    _listed(placed, "1345")
+    _skipping("rekordbox")
+    _listed(placed, "13452")
+    _skipping("rekordbox")
+    _reads_and_ends(placed, "13452")
+
+
 @SKIPPED
 @pytest.mark.parametrize("last", ("12354", "42135"))
 def test_an_order_made_on_tidal_once_it_does_not_read_again_leads(placed, skipped, last):
@@ -256,6 +265,7 @@ def test_one_that_does_not_read_once_more_beside_one_that_does(four, skipped):
     _skipping("account")
     _reads(four, "4")
     four.right()
+    assert f"1 {SAYS}" in _told(four)
     exited(sync())
     assert "".join(four.held) == "43125"
     assert four.provider.members == ["t3", "t1", "t2", "t4", "t5"]
@@ -289,6 +299,10 @@ def test_beside_one_tidal_withdrew_and_lists_last_each_keeps_its_place(four, ski
     _back(four, "1243", "2", "3")
     _listed(four, "12435")
     _skipping(skipped)
+    _reads(four)
+    four.right()
+    told = _told(four)
+    assert f"1 {SAYS}" in told and "the account withdrew 1 track(s)" in told
     _reads_and_ends(four, "21345")
 
 
