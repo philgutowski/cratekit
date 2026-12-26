@@ -245,7 +245,7 @@ def test_one_with_no_place_in_the_stopped_order_is_named(four):
     """Rekordbox has 3 between 1 and 2, and the stopped order has 2 before 1."""
     _stops_owing_one(four, first="1324", rows="51324", tidal="2143", unread="34")
     gate = _gate(four)
-    assert "1 of them could not be placed in the stopped order where rekordbox has them" in gate
+    assert "1 of them could not be placed in the finished order where rekordbox has them" in gate
     assert "in rekordbox that stays: ? - Title t3, and" in gate
     said = _said(exited(sync()))
     assert "1 could not be placed in that order" in said and "in rekordbox that stays: ? - Title t3" in said

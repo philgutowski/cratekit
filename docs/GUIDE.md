@@ -3501,7 +3501,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   the last sync held is gone from the rekordbox playlist, or for a pair whose Tidal
   order `sync pair` never writes:
   there the row stays behind the one before it in rekordbox, or, beside
-  another that follows Tidal, goes where the rule for such a pair below puts it.
+  another that follows Tidal or that a stopped order places, goes where the rule for such a pair
+  below puts it.
   A track you added on Tidal ahead of it stays ahead of it, unless Tidal served the
   playlist short, a stopped order is being finished or that Tidal order is never
   written. Where rekordbox's

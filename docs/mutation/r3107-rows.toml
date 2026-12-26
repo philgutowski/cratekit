@@ -106,12 +106,12 @@ new = '''
 
 [[rows]]
 id = "R10_the_gate_says_the_accounts_order"
-description = "facts: the gate says the account's order where the stopped one is meant"
+description = "facts: the gate says the account's order where the finished one is meant"
 file = "src/cratekit/sync/pair_screen.py"
 surface = "user"
 tests = ["tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_place.py"]
 old = '''
-("the stopped" if one.finishing_order else "the account's")'''
+("the finished" if one.finishing_order else "the account's")'''
 new = '''
 "the account's"'''
 

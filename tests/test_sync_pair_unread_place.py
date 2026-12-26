@@ -1094,7 +1094,7 @@ def test_a_place_rekordbox_gave_it_is_still_owed_at_a_finish_unless_it_was_moved
 @pytest.mark.parametrize(
     "unread, first, rows, tidal, since, ends",
     (
-        # Rekordbox has 1 behind 2, and it ended ahead of it, where neither side had it (R-3107).
+        # Rekordbox has 1 behind every other, and it ended between 4 and 2, where neither side had it (R-3107).
         ("13", "2341", "52341", "1432", "14253", ("53421", "15342")),
         ("14", "2314", "23145", "1432", "13254", ("54312", "15432")),
     ),
