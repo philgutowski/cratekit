@@ -2126,3 +2126,106 @@ def test_a_stop_among_its_moves_is_finished(four, landed):
     four.right()
     exited(sync())
     _ends(four, "43251", "43251", "43251")
+
+
+# ── and one that sync then moved up its list (R-3130) ────────────────────────
+
+
+def _moved_behind(
+    pair: Twice, rows: str = "46132", *, tidal: str = "4132", left: str = "41632", unread: str = "1"
+) -> None:
+    """Synced in this order, then rows put in rekordbox and a sync that skips it, which adds them and leaves Tidal so."""
+    _reads(pair, *unread)
+    _on_tidal(pair, tidal)
+    exited(sync())
+    pair.puts(*rows, add=tuple(one for one in rows if one not in tidal))
+    _skipping("rekordbox")
+    assert pair.provider.members == [f"t{one}" for one in left]
+
+
+@pytest.mark.parametrize("again", ((), ("rekordbox",), ("account",), ("account", "account"), ("account", "rekordbox")))
+def test_a_row_a_skipped_sync_added_and_moved_up_stays_before_it(four, again):
+    """The card's: both sides were put to 4, 1, 6, 3, 2."""
+    _moved_behind(four)
+    assert _owed(four) == "6"
+    for side in again:
+        _skipping(side)
+        assert _owed(four) == ("6" if side == "account" else "")
+    _ends(four, "46132", "46132", "46132")
+
+
+@pytest.mark.parametrize("rows, left", (("461532", "416532"), ("465132", "416532"), ("461325", "416325")))
+def test_each_of_two_rows_added_and_moved_up_stays_where_it_was_put(four, rows, left):
+    _moved_behind(four, rows, left=left)
+    _ends(four, rows, rows, rows)
+
+
+@pytest.mark.parametrize(
+    "rows, left", (("46132", "41362"), ("41632", "41362"), ("465132", "413652"), ("416532", "413652"))
+)
+def test_a_row_moved_up_before_or_between_two_that_do_not_read_stays_there(four, rows, left):
+    _moved_behind(four, rows, left=left, unread="13")
+    _ends(four, rows, rows, rows)
+
+
+@pytest.mark.parametrize("tidal", ("41362", "64132", "41326", "46132"))
+def test_one_moved_up_so_and_moved_on_tidal_since_keeps_tidals_place(four, tidal):
+    _moved_behind(four)
+    _on_tidal(four, tidal)
+    _ends(four, tidal, tidal, tidal)
+
+
+@pytest.mark.parametrize("tidal", ("14632", "46312", "46321"))
+def test_the_one_that_does_not_read_moved_on_tidal_since_is_followed_beside_one_moved_up(four, tidal):
+    _moved_behind(four)
+    _on_tidal(four, tidal)
+    _ends(four, tidal, tidal, tidal)
+
+
+@pytest.mark.parametrize(
+    "tidal, ends", (("43162", "43612"), ("34162", "34612"), ("41623", "46123"), ("41632", "46132"))
+)
+def test_another_moved_on_tidal_since_leads_and_one_moved_up_stays_before(four, tidal, ends):
+    """3 passed it on the way up the list, which is no move of 6."""
+    _moved_behind(four)
+    _on_tidal(four, tidal)
+    _ends(four, ends, ends, ends)
+
+
+def test_of_two_moved_up_so_that_traded_places_on_tidal_neither_is_moved(four):
+    _moved_behind(four, "465132", left="416532")
+    _on_tidal(four, "415632")
+    _ends(four, "415632", "415632", "415632")
+
+
+def test_one_moved_up_so_moved_and_put_back_past_a_skipped_sync_keeps_tidals_place(four):
+    _moved_behind(four)
+    _on_tidal(four, "41362")
+    _skipping("account")
+    assert _owed(four) == ""
+    _on_tidal(four, "41632")
+    _ends(four, "41632", "41632", "41632")
+
+
+def test_a_list_served_short_between_forgets_not_one_moved_up(four):
+    _moved_behind(four)
+    _short_of(four, "1", skips_rekordbox=True)
+    assert "6" in _owed(four)
+    _ends(four, "46132", "46132", "46132")
+
+
+@pytest.mark.parametrize("rekordbox", ("skip", "apply"))
+@pytest.mark.parametrize("tidal, ends", (("41632", "46132"), ("64132", "64132"), ("14632", "14632")))
+def test_a_stop_before_its_first_move_forgets_no_place_of_one_moved_up(four, rekordbox, tidal, ends):
+    _moved_behind(four)
+    _stops_before_a_move(four, rekordbox=rekordbox)
+    four.right()
+    _on_tidal(four, tidal)
+    _ends(four, ends, ends, ends)
+
+
+def test_the_gate_says_tidals_order_puts_it_behind_one_moved_up(four):
+    _moved_behind(four)
+    assert BEHIND in _gate(four)
+    assert BEHIND in _said(exited(sync()))
+    assert BEHIND not in _said(exited(sync()))

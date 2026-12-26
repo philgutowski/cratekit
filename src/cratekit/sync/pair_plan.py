@@ -828,10 +828,10 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         followed = {key: one for key, one in followed.items() if key not in returned}
         left_there = frozenset(unread_keys.intersection(rekordbox_keys).difference(followed))
     if judging and places_unread and rekordbox_owed is not None:
-        # R-3081. A row a sync that skipped a side added last there stays before the one it was put
+        # R-3081. A row a sync that skipped a side added there stays before the one it was put
         # before, and STILL OWED THAT PLACE until Tidal has it, or a sync that skips Tidal forgets
         # it. A list served short says nothing of it.
-        late = _added_last(held, order_left, listed_order, alias=alias, as_key=as_key)
+        late = _added_there(held, order_left, listed_order, alias=alias, as_key=as_key)
         if late and followed:
             stood = tuple(map(as_key, order_left.rekordbox))
             # A row with no track there stands between two as one not read does.
@@ -1979,7 +1979,7 @@ def _put_before(
     return tuple(places)
 
 
-def _added_last(
+def _added_there(
     held: Any,
     kept: Any,
     listed: Sequence[str],
@@ -1987,27 +1987,22 @@ def _added_last(
     alias: Callable[[str], str],
     as_key: Callable[[str], str],
 ) -> frozenset[str]:
-    """The keys a sync that skipped a side added last on the account, standing there still (R-3081).
+    """The keys a sync that skipped a side added on the account, standing there as its own write left them (R-3081).
 
     THE ORDER ``kept`` SAYS WHICH, where the account's led that sync: rekordbox's place is then
     owed for a row it added, and for none a person added there. Where rekordbox's led, it is owed
     for every row the sides stood apart on, and no unread track among those goes where the account lists it.
-    NOT ONE THE LAST WHOLE SYNC HELD on the account. AS THAT ADD LEFT IT is behind every track that
-    sync held there, in ``kept`` and in ``listed``, and on the same side of each other such row, since
-    which of two that traded places was moved is a guess.
+    NOT ONE THE LAST WHOLE SYNC HELD on the account.
+
+    R-3130. WHERE THAT WRITE LEFT IT, last as an add does or up the list where its own order then put
+    it, and not moved since by the fewest moves that explain ``listed``. Which of two that traded
+    places was moved is a guess, so there the account's place stands.
     """
     if kept is None or kept.owed is None or kept.leader != pair_merge.ACCOUNT:
         return frozenset()
-    stood = {alias(one) for one in held.account or ()}
-
-    def last(ids: Sequence[str]) -> list[str]:
-        """The keys ``ids`` lists behind every one of ``stood``."""
-        keys = [alias(one) for one in ids]
-        return keys[1 + max((at for at, key in enumerate(keys) if key in stood), default=-1) :]
-
-    owed = {as_key(row) for row in kept.owed}
-    was, now = ([key for key in last(ids) if key in owed] for ids in (kept.account, listed))
-    return frozenset(set(was) & set(now)) - pair_merge.crossed(was, now)
+    was, now = ([alias(one) for one in ids] for ids in (kept.account, listed))
+    added = {as_key(row) for row in kept.owed}.intersection(was, now).difference(map(alias, held.account or ()))
+    return added - pair_merge.moved_among(was, now, added, was)
 
 
 def _put_before_unsent(write: pair_stopped.StoppedWrite, held: Any, unread: Collection[str]) -> bool:
