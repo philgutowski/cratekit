@@ -4316,6 +4316,8 @@ R-3070 names the same function and is another fault, a row replaced by one of th
 
 **Closes when:** a sync finishing a stopped order that sent no move says again what was owed before it, driven through `sync pair`. An issue: an order a person made on Tidal is undone and the pair said synced, after a plain second try.
 
+**Closed 2026-12-26, #1937.** A plan that finishes a stopped order asks `_says_owed` as well, so what it keeps says again what the first stop knew, where no stop sent a move (`docs/restart/r3117.md`). `tests/test_sync_pair_unread_passed_stop.py` drives it. A stop that sent moves is R-3116, and a whole sync straight after a stop R-3118.
+
 ---
 
 ## R-3118. Where a whole sync comes straight after a sync pair that stopped before its first move, and Tidal was reordered since, a track Tidal lists with no title or artist keeps rekordbox's place, and Tidal's order is undone once it reads
