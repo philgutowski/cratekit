@@ -355,6 +355,7 @@ def test_one_the_service_brought_back_goes_where_tidals_later_order_has_it(four,
 
 
 def test_one_the_service_brought_back_last_stays_where_only_the_stops_own_add_was_moved(four):
+    """As with no stop (R-3072): nobody is known to have put 2 last. Were every track read, both would end 51342."""
     _withdrawn(four, "2")
     _back(four, "1342", "2")
     four.puts("1", "2", "4", "3", "5", add=("5",))
