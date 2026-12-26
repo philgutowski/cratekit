@@ -190,3 +190,34 @@ old = '''    snapshot = tuple(held.account or ())
 new = '''    snapshot = tuple(held.account or ())
     if pair_held.lately(at, pair_model._now()) and any(
         set(moved)'''
+
+[[rows]]
+id = "M19_removal_not_asked_after"
+description = "_listed_since: a list is not asked whether it still holds what the last sync took off"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''        if track not in kept.account or kept.stops_alone and held.links.get(track) in rows
+'''
+new = '''        if kept.stops_alone and held.links.get(track) in rows
+'''
+
+[[rows]]
+id = "M20_stop_at_a_removal_not_asked_after"
+description = "_listed_since: nor one the last sync stopped at taking off"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''        if track not in kept.account or kept.stops_alone and held.links.get(track) in rows
+'''
+new = '''        if track not in kept.account
+'''
+
+[[rows]]
+id = "M21_skipped_side_read_as_a_stop"
+description = "_listed_since: a removal still owed after a skipped side doubts every list"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''kept.stops_alone and held.links'''
+new = '''held.links'''

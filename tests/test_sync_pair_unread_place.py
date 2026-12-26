@@ -895,15 +895,57 @@ def test_one_moved_on_tidal_since_a_stop_at_an_add_with_no_order_to_send_leads_w
     _settled_as(four, *ends)
 
 
-@pytest.mark.parametrize("lands", (True, False))
-def test_one_moved_on_tidal_since_a_stop_at_a_removal_with_no_order_to_send_leads(four, lands):
-    """R-3110. Nor does a removal move another track."""
+@pytest.mark.parametrize("lands, ends", ((True, "213"), (False, "231")))
+def test_one_moved_on_tidal_since_a_stop_at_a_removal_with_no_order_to_send_leads_where_it_shows(four, lands, ends):
+    """R-3110. Nor does a removal move another track. Where 4 is still listed the list may be from before it."""
     _reads(four, "1")
     four.takes_off("rekordbox", "4")
     four.puts("2", "3", "1")
     four.stopped_by(lands=lands, remove=1)
     four.right()
     _on_tidal(four, "213" if lands else "2134")
+    exited(sync())
+    assert "".join(four.held) == ends
+    _reads(four)
+    exited(sync())
+    _settled_as(four, *ends)
+
+
+@pytest.mark.parametrize("stop", ("lands", "lost", "skips"))
+@pytest.mark.parametrize("passed", (True, False), ids=("synced", "unread"))
+def test_a_list_from_before_a_removal_served_again_is_no_move_since(four, stop, passed):
+    """R-3110. As the add's: no sync since the last whole one read 2, 1, 3, 4, and only 4 tells that it is old."""
+    _reads(four, "1")
+    _on_tidal(four, "2134")
+    if passed:
+        exited(sync())
+    _on_tidal(four, "1234")
+    if passed:
+        exited(sync())
+    four.takes_off("rekordbox", "4")
+    four.puts("2", "3", "1")
+    _skipping("rekordbox") if stop == "skips" else four.stopped_by(lands=stop == "lands", remove=1)
+    four.right()
+    with _serving_untitled(four, "2134", {}):
+        gated()
+    assert four.held == ["2", "3", "1"]
+    for _ in range(2):
+        four.right()
+        exited(sync())
+        assert four.held == ["2", "3", "1"]
+    _reads(four)
+    exited(sync())
+    _settled_as(four, *"231")
+
+
+@pytest.mark.parametrize("skipped", ("rekordbox", "account"))
+def test_one_moved_on_tidal_since_a_skipped_sync_leads_beside_a_removal_of_that_sync(four, skipped):
+    """R-3110. Skipping Tidal asks nothing of it, so 4 being listed there says nothing."""
+    _reads(four, "1")
+    four.takes_off("rekordbox", "4")
+    four.puts("2", "3", "1")
+    _skipping(skipped)
+    _on_tidal(four, "213" if skipped == "rekordbox" else "2134")
     exited(sync())
     _stands(four, "213", "213")
     _reads(four)

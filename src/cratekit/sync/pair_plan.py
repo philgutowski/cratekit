@@ -1681,8 +1681,9 @@ def _listed_since(
     to have had since the snapshot, whatever the time: the provider may serve an old list again,
     and a sync that read one kept it as the order it left, so the one the account stood in all
     along would read as a move. For :data:`pair_held.LATELY` after that sync the list may also be
-    from before a track it asked for and then stopped, so it must hold each, dated about then. An
-    order no sync since the snapshot read is not known here.
+    from before a track it asked for and then stopped, so it must hold each, dated about then, or
+    from before one it took off or stopped at taking off, so it must hold none of those. An order
+    no sync since the snapshot read is not known here.
     """
     from cratekit.favorites import placeholders
 
@@ -1704,7 +1705,14 @@ def _listed_since(
         added = placeholders.parse_hearted(dates.get(one.track))
         if one.track not in reading or added is None or not added > max(snapshot_at, one.at - pair_stopped.ADDED_WITHIN):
             return False
-    return True
+    # A STOP KEEPS ITS ORDER BEFORE IT ASKS, with what it was to take off still on the account. Only
+    # where no side was skipped since the snapshot is that known to be a stop's.
+    rows = {row.content_id for row in held.rekordbox or ()}.difference(kept.rekordbox)
+    off = {
+        track for track in snapshot
+        if track not in kept.account or kept.stops_alone and held.links.get(track) in rows
+    }
+    return off.isdisjoint(reading)
 
 
 def _returned_unmoved(
