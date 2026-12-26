@@ -503,9 +503,11 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         )
 
     based_on = stopped_write
+    added_unsent: tuple[str, ...] = ()
     if stopped_write is not None and not first_sync and _put_before_unsent(stopped_write, held, unread):
         # R-3081. WHAT IT HELD IS READ AS EVER, AND NO ORDER IS LEFT TO FINISH: the kept order still says
         # the row is owed its place, or that it has it.
+        added_unsent = _added_unsent(stopped_write, held.order_left)
         stopped_write = None
 
     taken_off = _own_adds_taken_off(
@@ -831,7 +833,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         # R-3081. A row a sync that skipped a side added last there stays before the one it was put
         # before, and STILL OWED THAT PLACE until Tidal has it, or a sync that skips Tidal forgets
         # it. A list served short says nothing of it.
-        late = _added_last(held, order_left, listed_order, alias=alias, as_key=as_key)
+        late = _added_last(held, order_left, listed_order, added_unsent, alias=alias, as_key=as_key)
         if late and followed:
             stood = tuple(map(as_key, order_left.rekordbox))
             # A row with no track there stands between two as one not read does.
@@ -1983,6 +1985,7 @@ def _added_last(
     held: Any,
     kept: Any,
     listed: Sequence[str],
+    added: Sequence[str] = (),
     *,
     alias: Callable[[str], str],
     as_key: Callable[[str], str],
@@ -1995,6 +1998,8 @@ def _added_last(
     NOT ONE THE LAST WHOLE SYNC HELD on the account. AS THAT ADD LEFT IT is behind every track that
     sync held there, in ``kept`` and in ``listed``, and on the same side of each other such row, since
     which of two that traded places was moved is a guess.
+
+    So are ``added``, which :func:`_added_unsent` says of a stop since (R-3132).
     """
     if kept is None or kept.owed is None or kept.leader != pair_merge.ACCOUNT:
         return frozenset()
@@ -2005,8 +2010,8 @@ def _added_last(
         keys = [alias(one) for one in ids]
         return keys[1 + max((at for at, key in enumerate(keys) if key in stood), default=-1) :]
 
-    owed = {as_key(row) for row in kept.owed}
-    was, now = ([key for key in last(ids) if key in owed] for ids in (kept.account, listed))
+    owed = {*map(as_key, kept.owed), *map(alias, added)}
+    was, now = ([key for key in last(ids) if key in owed] for ids in ((*kept.account, *added), listed))
     return frozenset(set(was) & set(now)) - pair_merge.crossed(was, now)
 
 
@@ -2026,6 +2031,18 @@ def _put_before_unsent(write: pair_stopped.StoppedWrite, held: Any, unread: Coll
         return one.sent_nothing and one.leader == pair_merge.ACCOUNT and start == target
 
     return all(map(alone, write.stops or (write,)))
+
+
+def _added_unsent(write: pair_stopped.StoppedWrite, kept: Any) -> tuple[str, ...]:
+    """What the last stop added on the account whose place it then never sent, as it landed there (R-3132).
+
+    Asked where :func:`_put_before_unsent` says so. THE ORDER ``kept`` IS FROM BEFORE THAT ADD, so says
+    neither where it landed nor that its place is owed; the stop read the account back after it. Only one
+    its own order has elsewhere than the add left it.
+    """
+    last = _last_stop(write)
+    astray = pair_merge.crossed(last.start, last.target).difference(kept.account)
+    return tuple(one for one in last.start if one in astray)
 
 
 def _passed(

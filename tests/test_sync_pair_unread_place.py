@@ -9,19 +9,21 @@ import pytest
 
 from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode
-from cratekit.modules.outbound import pairs
+from cratekit.modules.outbound import pairs, tidal_account
 from cratekit.sync import pair_cli, pair_merge, pair_stopped
-from tests._sync_builders import exited, pair_decide
+from tests._sync_builders import exited, failed, pair_decide
 from tests.cli_drive import drive
 from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_rebuild import _release_process_locks as _release_process_locks  # noqa: PLC0414
 from tests.test_rebuild import cfg as cfg  # noqa: PLC0414
 from tests.test_rebuild import gates_pass as gates_pass  # noqa: PLC0414
 from tests.test_rebuild import library as library  # noqa: PLC0414
+from tests.test_sync_pair import sync as gated
 from tests.test_sync_pair_discover import LivePlaylist, sync
 from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
 from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
 from tests.test_sync_pair_failed_add_request import LANDS, _kept_orders, _settled_as
+from tests.test_sync_pair_hidden_stop import _drops
 from tests.test_sync_pair_order import _reordered
 from tests.test_sync_pair_order_since import (
     _on_tidal,
@@ -2125,4 +2127,93 @@ def test_a_stop_among_its_moves_is_finished(four, landed):
     four.stopped_by(lands=True, move=landed)
     four.right()
     exited(sync())
+    _ends(four, "43251", "43251", "43251")
+
+
+# ── a row beside it, added by the sync that stopped before its first move (R-3132) ──
+
+
+def _stopped_adding(pair: Twice, rows: str = "432561", *, rekordbox: str = "skip", new: str = "6") -> None:
+    """5 last on Tidal by a skipped sync, then more put beside it and a sync that adds them and moves nothing."""
+    _added_behind(pair, "43251")
+    pair.puts(*rows, add=tuple(new))
+    _stops_before_a_move(pair, rekordbox=rekordbox)
+    pair.right()
+    # Before the add, so it says nothing of it.
+    assert _owed(pair) == "5"
+    assert pair.provider.members[:5] == ["t4", "t3", "t2", "t1", "t5"]
+
+
+@pytest.mark.parametrize("rekordbox", ("skip", "apply"))
+@pytest.mark.parametrize("rows, new", (("432561", "6"), ("4325671", "67")))
+def test_each_row_a_stopped_sync_added_beside_it_stays_before_it(four, rekordbox, rows, new):
+    """The card's: both sides were put to 4, 3, 2, 1, 5, 6."""
+    _stopped_adding(four, rows, rekordbox=rekordbox, new=new)
+    _ends(four, rows, rows, rows)
+
+
+def test_the_stopped_run_continued_ends_so_too(four):
+    _added_behind(four, "43251")
+    four.puts(*"432561", add=("6",))
+    with four.monkeypatch.context() as dropped:
+        dropped.setattr(tidal_account.TidalAccount, "order_tracks", _drops)
+        run_id = failed(gated(rekordbox="skip"))["run_id"]
+    four.right()
+    exited(four.again("continue", run_id))
+    _ends(four, "432561", "432561", "432561")
+
+
+@pytest.mark.parametrize("tidal, ends", (("432165", "432165"), ("543216", "543261")))
+def test_one_of_the_two_moved_on_tidal_since_keeps_tidals_place(four, tidal, ends):
+    """Two that traded places are neither moved, which of them was being a guess."""
+    _stopped_adding(four)
+    _on_tidal(four, tidal)
+    _ends(four, ends, ends, ends)
+
+
+@pytest.mark.parametrize("skipped", (("account",), ("rekordbox",), ("account", "rekordbox")))
+def test_a_side_skipped_after_that_stop_forgets_neither(four, skipped):
+    _stopped_adding(four)
+    for side in skipped:
+        _skipping(side)
+    _ends(four, "432561", "432561", "432561")
+
+
+def test_a_second_stop_adding_another_forgets_none(four):
+    _stopped_adding(four)
+    four.puts(*"4325671", add=("7",))
+    _stops_before_a_move(four)
+    four.right()
+    _ends(four, "4325671", "4325671", "4325671")
+
+
+def test_one_that_syncs_own_order_put_behind_it_stays_behind(four):
+    _stopped_adding(four, "432516")
+    _ends(four, "432516", "432516", "432516")
+
+
+def test_known_wrong_beside_one_a_person_added_on_tidal_the_first_goes_behind_it(four):
+    """6 was listed there when that sync began, so is none of its own. With no stop both end 4, 3, 2, 5, 1, 6."""
+    _added_behind(four, "43251")
+    four.provider.members.append("t6")
+    four.puts(*"432561", add=("6",))
+    _stops_before_a_move(four)
+    four.right()
+    _ends(four, "432156", "432156", "432156")
+
+
+@pytest.mark.parametrize("stopped", (True, False))
+def test_known_wrong_beside_one_moved_on_tidal_since_the_first_goes_behind_it(four, stopped):
+    """6 stands between it and 1 in rekordbox. With every track read both end 6, 4, 3, 2, 5, 1."""
+    if stopped:
+        _stopped_adding(four)
+    else:
+        _added_behind(four, "432561")
+    _on_tidal(four, "643215")
+    _ends(four, "643215", "643215", "643215")
+
+
+def test_a_row_the_stopped_sync_added_and_taken_off_since_stays_off(four):
+    _stopped_adding(four, rekordbox="apply")
+    four.takes_off("account", "6")
     _ends(four, "43251", "43251", "43251")
