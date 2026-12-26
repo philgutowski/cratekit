@@ -23,7 +23,7 @@ from tests.test_sync_pair_order_since import four as four  # noqa: PLC0414
 from tests.test_sync_pair_two_stops import Twice
 from tests.test_sync_pair_two_stops import pair as pair  # noqa: PLC0414
 from tests.test_sync_pair_unread_first import _same_isrc
-from tests.test_sync_pair_unread_place import _reads
+from tests.test_sync_pair_unread_place import _owed_where_rekordbox_was_put_back, _reads
 from tests.test_sync_pair_unread_returned import _back, _withdrawn
 
 #: Whether the row replaced stays in the collection.
@@ -130,6 +130,15 @@ def test_a_row_the_sides_agreed_on_put_in_again_elsewhere_undoes_no_place_tidal_
     exited(sync())
     _held(four, tidal.replace("4", "9"), tidal)
     _reads_and_stands(four, tidal.replace("4", "9"))
+
+
+def test_one_put_in_for_a_row_only_a_kept_order_says_is_owed_goes_where_tidal_lists_it(four):
+    """The last whole sync left the sides alike on 4, so the new row may stand where an import put it (R-3115)."""
+    _owed_where_rekordbox_was_put_back(four)
+    _replaced(four, "9132")
+    _on_tidal(four, "3214")
+    exited(sync())
+    _held(four, "3219", "3214")
 
 
 @pytest.mark.parametrize("skipped", SIDES)

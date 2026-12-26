@@ -1606,3 +1606,65 @@ def test_with_every_track_read_tidals_order_leads_there_as_it_did(four):
     _on_tidal(four, "3214")
     exited(sync())
     _settled_as(four, *"3214")
+
+
+def _through(pair: Twice, order: str, unread: str, *steps: tuple[str, str, str]) -> None:
+    """Synced whole in ``order``, then each sync's skipped side, if any, with where a person put each side before it."""
+    pair.puts(*order)
+    _on_tidal(pair, order)
+    exited(sync())
+    _reads(pair, *unread)
+    for skipped, rekordbox, tidal in steps:
+        pair.puts(*rekordbox)
+        if tidal:
+            _on_tidal(pair, tidal)
+        _skipping(skipped) if skipped else exited(sync())
+
+
+@pytest.mark.parametrize(
+    "order, unread, steps, ends",
+    (
+        # 1 put 2 past 4 on Tidal and never past 1, so 1 may not have moved.
+        ("1234", "1", (("account", "3241", "2314"), ("rekordbox", "1234", ""), ("", "1324", "2143")), ("1243", "2143")),
+        # Tidal's own move of 4 left 3 between the others, on another side of 2 than rekordbox has it.
+        (
+            "4231",
+            "3",
+            (("rekordbox", "2431", "2431"), ("rekordbox", "4231", ""), ("rekordbox", "4231", "4312"), ("", "4231", "")),
+            ("4123", "4312"),
+        ),
+        # Neither 3 nor 4 stands apart from a track that reads, and one of them is held.
+        ("1243", "34", (("account", "1243", "2134"), ("rekordbox", "1243", ""), ("", "1243", "2134")), ("2143", "2134")),
+    ),
+    ids=("another-moved-past-it", "between-two-moved", "apart-from-each-other"),
+)
+def test_a_place_the_kept_order_says_is_owed_is_held_there(four, order, unread, steps, ends):
+    _through(four, order, unread, *steps)
+    _stands(four, *ends)
+
+
+@pytest.mark.parametrize(
+    "order, unread, steps, tidal",
+    (
+        ("2314", "3", (("rekordbox", "3142", "1234"), ("rekordbox", "2314", "2134"), ("", "2314", "")), "2134"),
+        (
+            "3142",
+            "34",
+            (("account", "3412", ""), ("rekordbox", "3142", ""), ("rekordbox", "3142", "1432"), ("", "3124", "4321")),
+            "4321",
+        ),
+        ("3412", "31", (("account", "3412", "4132"), ("rekordbox", "3412", ""), ("", "1432", "4312")), "4312"),
+        ("4132", "23", (("account", "4123", "1342"), ("rekordbox", "4132", ""), ("", "4312", "2413")), "2413"),
+        (
+            "2143",
+            "14",
+            (("account", "3214", "2341"), ("rekordbox", "2143", ""), ("rekordbox", "4123", "2431"), ("", "4123", "")),
+            "2431",
+        ),
+    ),
+    ids=("never-owed", "apart-from-one-moved-there", "traded-there", "one-of-two-moved-there", "rekordbox-moved-since"),
+)
+def test_a_place_tidal_has_stands_with_rekordbox_back_in_the_last_whole_syncs_order(four, order, unread, steps, tidal):
+    """Each as before R-3115."""
+    _through(four, order, unread, *steps)
+    _stands(four, tidal, tidal)
