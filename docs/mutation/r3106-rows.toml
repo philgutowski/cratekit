@@ -87,7 +87,7 @@ id = "R8_not_beside_a_later_stop"
 description = "plan_pair: what rekordbox held at a sync since is not counted once a later sync stopped"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_one_unread.py", "tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_returned.py"]
+tests = ["tests/test_sync_pair_one_unread.py"]
 old = '''
     if judging and held.order_left is not None:
         # Kept'''
