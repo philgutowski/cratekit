@@ -45,7 +45,6 @@ def _tidal(pair) -> str:
     return "".join(one[1:] for one in pair.provider.members)
 
 
-
 WROTE = pytest.mark.parametrize("rekordbox", ("skip", "apply"))
 
 
@@ -152,6 +151,45 @@ def test_a_track_the_moves_knew_and_tidal_does_not_list_leaves_it_as_it_was(four
         _short_of(four, "1", skips_rekordbox=True)
     kept = four.pair().order_left
     assert kept.account == ("t1", "t4", "t3", "t2") and kept.owed is None
+
+
+@pytest.mark.parametrize("back", ("4132", "4321"))
+def test_a_track_tidal_withdrew_as_the_stop_is_passed_takes_no_place_once_it_is_back(four, back):
+    """The list is whole, and the row is still there: where Tidal had the track is not known."""
+    _stops_among(four, "1243")
+    _reordered_since(four, "1324", "1432")
+    four.world.account.withdrawn.add("t1")
+    four.provider.members.remove("t1")
+    for _ in range(2):
+        gated(rekordbox="skip", account="skip")
+    _skipping("account")
+    kept = four.pair().order_left
+    assert not kept.finishing and kept.owed is None
+    four.world.account.withdrawn.clear()
+    four.provider.members[:] = [f"t{one}" for one in back]
+    for _ in range(2):
+        gated(rekordbox="skip", account="skip")
+    exited(sync())
+    _stands(four, "1432", back)
+    _reads(four)
+    exited(sync())
+    _settled_as(four, *"1432")
+
+
+def test_what_a_sync_since_the_stop_said_is_owed_is_not_asked_of_the_moves_again(four):
+    """That sync knew 1 was a person's, so 4 put before it since is theirs too, though a move once did the same."""
+    _stops_among(four, "1243")
+    _reordered_since(four, "1324", "1432")
+    _skipping("rekordbox")
+    assert _owed(four) == ""
+    _on_tidal(four, "4132")
+    for _ in range(3):
+        gated(rekordbox="skip", account="skip")
+    exited(sync())
+    _stands(four, "4132", "4132")
+    _reads(four)
+    exited(sync())
+    _settled_as(four, *"4132")
 
 
 def _only_another_moved(pair, *, rekordbox: str) -> None:

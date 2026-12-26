@@ -232,3 +232,17 @@ surface = "user"
 tests = ["tests/test_sync_pair_unread_stop_moves.py", "tests/test_sync_pair_unread_passed_stop.py"]
 old = '''        if (strange or not whole) and not set(began) <= set(listed):'''
 new = '''        if strange or not whole and not set(began) <= set(listed):'''
+
+[[rows]]
+id = "R25_the_moves_overrule_a_later_sync"
+description = "_says_owed: composite of R4, whose mutant reads the same record twice: where the stop's moves may be why a track stands there, what a sync since the stop said is owed is dropped too"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+pairs_with = "R4_a_later_sync_gives_way"
+tests = ["tests/test_sync_pair_unread_stop_moves.py", "tests/test_sync_pair_unread_passed_stop.py"]
+old = '''        kept = held.order_left
+    return kept if kept is not None and kept.owed is not None else None'''
+new = '''        kept = held.order_left
+    if pair_stopped.may_have_placed(write.stops, listed, unread, whole=whole, alias=alias):
+        return None
+    return kept if kept is not None and kept.owed is not None else None'''
