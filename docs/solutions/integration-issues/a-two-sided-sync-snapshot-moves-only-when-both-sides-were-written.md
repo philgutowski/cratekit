@@ -354,3 +354,11 @@ Two traps. A plan decides who leads before either gate is answered, so it cannot
 skip a side otherwise. And once a fact is judged against the snapshot, a sync with nothing to write must
 still move the snapshot when that fact changed: `pair_screen._settled` set an unread track's place aside
 since no merge read it, and a move already matched in rekordbox would have read as new at every later sync.
+
+It first led only over an order made in rekordbox since the last sync, never over one that sync left
+owed, on the ground that rekordbox had not changed. But the move is measured against what that sync left,
+so it is the later of the two, as a move of a track that reads is (R-3110). The trap is an old list served
+again: such a track carries no date, so its place in one reads as a move, and the first build let it undo
+the order in rekordbox. While one may still be served, the move leads only where the list holds what the last
+sync asked for, dated then, and the tracks stand as in no order Tidal is known to have had. The sync that
+read the old list keeps it as the order it left, so the true list after it needs the same question.

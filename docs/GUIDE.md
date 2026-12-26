@@ -3511,8 +3511,12 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   where you reordered rekordbox since the last sync too, Tidal's order leads, as it
   does for any track. Not one whose row a past sync has not linked or that is no
   longer in the rekordbox playlist, and not in the cases above where the row stays
-  behind the one before it; nor, after a sync that skipped a side with rekordbox's
-  order still to send, while you leave rekordbox as it was. After a sync that
+  behind the one before it. So it does after a sync that skipped a side, or stopped
+  with none of its moves sent, with rekordbox's order still to send, if you moved the
+  track since that sync. For the six hours in which Tidal may serve an old list
+  again, that is so only where the list cannot be one: not where the track stands
+  where a sync since the last whole one had it already, nor where a track that the
+  stopped sync asked Tidal for is not listed yet (R-3110). After a sync that
   skipped rekordbox where such a move had Tidal's order lead, look at the order
   the next one asks you to approve before you approve it, since there an order
   you made after the skipped sync can still be undone: one you then make in
