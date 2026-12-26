@@ -774,23 +774,33 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         returned = _returned_unmoved(held, order_left, followed, listed=listed_order, alias=alias)
         followed = {key: one for key, one in followed.items() if key not in returned}
         left_there = frozenset(unread_keys.intersection(rekordbox_keys).difference(followed))
+    # R-3080. BESIDE A ROW THAT FOLLOWS THE ACCOUNT, one that keeps its place in rekordbox is put
+    # where every other track stands on the side of it rekordbox has it on, since the row before
+    # it may itself have moved. One with no such place goes behind that row, and is named. Never
+    # while a stopped order is finished, which places its own.
+    listed_as = [alias(one) for one in listed_order]
+    leading: tuple[str, ...] = ()
+    unplaced: frozenset[str] = frozenset()
+    if followed or left_there:
+        leading = tuple(key for key in map(alias, places) if key in readable_keys or key in followed)
+        if stopped_write is None and followed.keys() & set(rekordbox_keys):
+            leading, unplaced = pair_merge.standing_as(
+                leading, rekordbox_keys, unread_keys - followed.keys(), listed_as
+            )
+        leading = _with_rows_left(
+            leading,
+            rekordbox_keys,
+            listed_as,
+            left_there.difference(leading),
+            held_then=frozenset() if first_sync else frozenset(base.rekordbox),
+        )
     merged = pair_merge.merge(
         base,
         pair_merge.Side(
             tuple(account_keys),
             frozenset(account_readded),
             added_at=account_added,
-            listed=(
-                _with_rows_left(
-                    [key for key in map(alias, places) if key in readable_keys or key in followed],
-                    rekordbox_keys,
-                    [alias(one) for one in listed_order],
-                    left_there,
-                    held_then=frozenset() if first_sync else frozenset(base.rekordbox),
-                )
-                if followed or left_there
-                else ()
-            ),
+            listed=leading,
         ),
         pair_merge.Side(
             tuple(rekordbox_keys),
@@ -1011,6 +1021,15 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         order_unkept=order_unkept,
         unread_placed=(
             tuple(followed[key] for key in merged.order if key in followed)
+            if merged.leader == pair_merge.ACCOUNT
+            else ()
+        ),
+        unread_unplaced=(
+            tuple(
+                names[key]
+                for key in merged.order
+                if key in unplaced and pair_merge.passed_by(key, merged.order, listed_as)
+            )
             if merged.leader == pair_merge.ACCOUNT
             else ()
         ),

@@ -3756,6 +3756,8 @@ R-3050 names the same function for another cause, three skipped syncs in a row w
 
 **Closes when:** a row whose place is still owed to rekordbox is placed so that the order written is the one Tidal has with that row alone moved, or the plan says which rows it could not place, driven through `sync pair` with two unread tracks. An issue: an order a person made on Tidal is undone and the pair said synced.
 
+**Closed 2026-12-25, #1897.** Beside a row that follows Tidal, one kept in rekordbox's place goes in Tidal's order where every other track stands on the side of it rekordbox has it on (`pair_merge.standing_as`), and one with no such place is named at the gate and in the warning (`docs/restart/r3080.md`). `tests/test_sync_pair_two_unread.py` drives it. One such track alone, and the finish of a stopped order, are filed apart.
+
 ---
 
 ## R-3081. Where Tidal's order leads and a sync that skipped rekordbox added a row last on Tidal, the row a person put in rekordbox just before a track Tidal lists with no title or artist goes behind it on both sides
