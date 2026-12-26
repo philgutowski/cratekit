@@ -750,8 +750,9 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     # moves no snapshot, so the place is not lost. R-3052. Where a stopped order is finished,
     # each goes where that order has it, never where the interrupted moves left it. R-3079.
     # BESIDE A STOP WITH NOTHING LEFT TO FINISH, only where the order kept since says what is
-    # owed. The sync that passes that stop says it, and places none itself. R-3117. SO DOES ONE THAT
-    # FINISHES A STOPPED ORDER, or what was owed before it is lost where it stops or skips a side.
+    # owed. The sync that passes that stop says it, and places none itself. R-3117. ONE THAT FINISHES
+    # A STOPPED ORDER SAYS IT TOO, or it is lost where that one stops or skips a side. It moves no row by
+    # it: that order places them, below.
     followed: Mapping[str, str] = {}
     places: Sequence[str] = listed_order
     unread_rows = {alias(one) for one in unread if one in links} & unread_keys

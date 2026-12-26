@@ -389,3 +389,17 @@ def test_a_try_served_short_of_it_owes_every_row_as_one_with_no_stop_does(four, 
     _skipping("rekordbox")
     exited(sync())
     _stands(four, ends, tidal)
+
+
+@pytest.mark.parametrize("unread", "124")
+def test_finishing_the_stopped_order_moves_no_row_by_what_it_says_is_owed(four, unread):
+    """Tidal had 3421 before the stop, and rekordbox's own later order, with a new track first, is the one owed."""
+    _reads(four, unread)
+    _on_tidal(four, "3421")
+    four.puts(*"53214", add=("5",))
+    _stops_before_a_move(four, rekordbox="apply")
+    four.right()
+    _skipping("account")
+    four.right()
+    exited(sync())
+    _stands(four, "53421", "53421")
