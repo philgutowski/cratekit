@@ -263,6 +263,10 @@ class Pair:
     #: rekordbox than the account lists them, so the place stays known where the row is
     #: replaced by another of the recording. Replaced by each snapshot.
     owed: tuple[str, ...] = ()
+    #: R-3113. Whether the snapshot's two orders are as they were made: alike, or rekordbox's
+    #: apart by an order made there, every track read, and rekordbox not written since. False
+    #: too where no sync said, as in a record from before.
+    order_told: bool = False
 
     @property
     def side_skipped(self) -> bool:
@@ -324,6 +328,8 @@ class Pair:
             record["asked"] = {track: dict(said) for track, said in sorted(self.asked.items())}
         if self.owed:
             record["owed"] = list(self.owed)
+        if self.order_told:
+            record["order_told"] = True
         return record
 
 
@@ -579,6 +585,8 @@ class PairStore:
         owed = value.get("owed") or []
         if not _ids(owed):
             raise refused("says which tracks are owed a place as something that is not ids")
+        if not isinstance(value.get("order_told", False), bool):
+            raise refused("says whether its orders are as they were made as something that is not yes or no")
         return Pair(
             account_id=account_id,
             rekordbox_id=rekordbox_id,
@@ -617,6 +625,7 @@ class PairStore:
             read_past=tuple(tuple(one) for one in past),
             asked=MappingProxyType({track: dict(said) for track, said in asked.items()}),
             owed=tuple(owed),
+            order_told=value.get("order_told", False),
         )
 
     def _stop_reading(self, account_id: str, value: Any) -> StopReading:
@@ -729,6 +738,7 @@ class PairStore:
         name: str | None = None, account_added: Mapping[str, str] | None = None,
         kept_off: Sequence[str] = (), returned: Sequence[str] = (),
         asked: Mapping[str, Mapping[str, str]] | None = None, owed: Sequence[str] = (),
+        order_told: bool = False,
     ) -> Pair:
         """Record what a side holds now that it was written. A side passed None is kept.
 
@@ -739,7 +749,8 @@ class PairStore:
         ``kept_off`` (U1112) and ``returned`` (R-3072) replace what is held, and only beside
         an account side, as the dates do. ``asked`` (R-3040, R-3057) replaces
         what is kept of the adds of writes before this one, and only with a side,
-        as ``owed`` (R-3070) replaces the tracks held owed their place.
+        as ``owed`` (R-3070) replaces the tracks held owed their place and ``order_told``
+        (R-3113) what is held of the two orders.
         """
         with self._locked():
             pairs = self._load()
@@ -780,6 +791,7 @@ class PairStore:
                 read_past=() if moved else held.read_past,
                 asked=MappingProxyType(dict(asked or {})) if moved else held.asked,
                 owed=tuple(owed) if moved else held.owed,
+                order_told=bool(order_told) if moved else held.order_told,
             )
             pairs[str(account_id)] = pair
             self._write(pairs)
@@ -815,6 +827,12 @@ class PairStore:
     def leave(self, account_id: str, tracks: Sequence[str], *, at: str) -> Pair | None:
         """Keep what a write that recorded no snapshot left on the account, as :meth:`see` (R-2941)."""
         return self._replace(account_id, left=tuple(str(one) for one in tracks), left_at=str(at))
+
+    def doubt_order(self, account_id: str) -> None:
+        """Say rekordbox may no longer stand as a person left it since the snapshot, before a sync writes it (R-3113)."""
+        held = self.get(account_id)
+        if held is not None and held.order_told:
+            self._replace(account_id, order_told=False)
 
     def leave_order(self, account_id: str, order: OrderLeft | None, ways: Sequence[Way]) -> Pair | None:
         """Keep the order a write that recorded no snapshot left on each side, or None, as :meth:`see` (R-3038).

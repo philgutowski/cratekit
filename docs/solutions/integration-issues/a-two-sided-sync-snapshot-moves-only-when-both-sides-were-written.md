@@ -333,11 +333,15 @@ reading of a gone row by its link that went wrong before: the row is in the play
 certain, its track has one release, and the row the link names did not stand beside it. Which tracks a side
 held is still read by the link, since read otherwise a removal would be decided by a guess.
 
-The trap in it was a pair whose Tidal order is never written. There the sides stand apart after a sync led
-by rekordbox, whose place is then rightly held, and also where Tidal's move of a track that did not read was
-never taken, or a side was skipped. Seeing the new row in the snapshot made all three read as the first, and
-undid an order made on Tidal that the blind reading had let through. So there it is read only where the last
-sync left neither doubt. A row never replaced has that defect still.
+The trap in it was that seeing the row in the snapshot shows the sides apart, and a snapshot does not say
+whose order that is. It is rekordbox's where rekordbox led and that order never crosses. It is Tidal's, never
+taken, where a track did not read. And rekordbox may stand as a sync wrote it, one that stopped, was served
+short or skipped a side, with no snapshot taken. Each undid an order made on Tidal that the blind reading had
+let through. The first fix looked for the doubt in what the record lacked, no place owed and no order kept,
+and the review found four ways that lacked both and were in doubt. So the pair says the certainty instead
+(`pairs.Pair.order_told`): set with the snapshot where the sides stand alike or rekordbox's order led with
+every track read, and taken off before a sync writes rekordbox. A record without it is read as before. Record
+what is known, and let its absence mean not known. A row never replaced has that defect still.
 
 ## Where two sides stand says nothing of whose place it is (R-3053, 2026-12-24)
 

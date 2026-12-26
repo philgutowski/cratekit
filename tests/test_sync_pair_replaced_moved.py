@@ -2,16 +2,21 @@
 
 from __future__ import annotations
 
+import json
+from collections.abc import Sequence
+
 import pytest
 
-from tests._sync_builders import exited
+from cratekit.core.cause import CratekitError
+from cratekit.modules.outbound import pairs
+from tests._sync_builders import exited, failed
 from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_rebuild import _release_process_locks as _release_process_locks  # noqa: PLC0414
 from tests.test_rebuild import cfg as cfg  # noqa: PLC0414
 from tests.test_rebuild import gates_pass as gates_pass  # noqa: PLC0414
 from tests.test_rebuild import library as library  # noqa: PLC0414
+from tests.test_sync_pair_discover import LivePlaylist, isrc, sync
 from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
-from tests.test_sync_pair_discover import isrc, sync
 from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
 from tests.test_sync_pair_order import _reordered
 from tests.test_sync_pair_order_since import SIDES, _on_tidal, _paired_at_the_root, _skipping
@@ -20,6 +25,15 @@ from tests.test_sync_pair_two_stops import Twice
 from tests.test_sync_pair_two_stops import pair as pair  # noqa: PLC0414
 from tests.test_sync_pair_unread_first import _same_isrc
 from tests.test_sync_pair_unread_replaced import _held, _replaced, _with_a_duplicate
+
+
+def _counts_one_more(pair: Twice) -> None:
+    """Tidal counts a track it does not list, so the list is known to be short."""
+    pair.monkeypatch.setattr(LivePlaylist, "num_tracks", property(lambda one: len(pair.provider.members) + 1))
+
+
+def _counts_as_listed(pair: Twice) -> None:
+    pair.monkeypatch.setattr(LivePlaylist, "num_tracks", property(lambda one: pair.provider.declared))
 
 
 def _both(pair: Twice, order: str) -> None:
@@ -94,17 +108,20 @@ class Unordered:
         exited(sync())
         self.stands("129", "123")
 
-    def lists(self, order: str) -> None:
+    def lists(self, order: Sequence[str]) -> None:
         self.tidal[:] = [f"t{one}" for one in order]
+
+    def unreads(self, *tracks: str) -> None:
+        self.world.unreadable = {f"t{one}" for one in tracks}
 
     def puts(self, order: str) -> None:
         _reordered(self.world, self.rekordbox, *order)
 
-    def stands(self, rekordbox: str, tidal: str) -> None:
+    def stands(self, rekordbox: str, tidal: Sequence[str]) -> None:
         assert "".join(self.world.held(self.rekordbox)) == rekordbox
         assert self.tidal == [f"t{one}" for one in tidal]
 
-    def syncs(self, rekordbox: str, tidal: str) -> None:
+    def syncs(self, rekordbox: str, tidal: Sequence[str]) -> None:
         """Two syncs leave each side so."""
         for _ in range(2):
             exited(sync())
@@ -125,15 +142,59 @@ def test_in_a_pair_whose_tidal_order_is_never_written_rekordbox_keeps_it(unorder
     unordered.syncs("219", "213")
 
 
-@pytest.mark.parametrize("unread, tidal, then", (("3", "321", "291"), ("2", "132", "129")))
-def test_tidals_order_there_is_taken_once_every_track_reads(unordered, unread, tidal, then):
-    """The sides stood apart on a track that did not read, which was moved on Tidal and never in rekordbox."""
-    unordered.world.unreadable = {f"t{unread}"}
-    unordered.lists(tidal)
+def test_tidals_order_there_is_taken_once_the_track_put_in_for_reads(unordered):
+    """The sides stood apart on it by a move on Tidal, and never by one in rekordbox."""
+    unordered.unreads("3")
+    unordered.lists("321")
     exited(sync())
-    unordered.stands(then, tidal)
-    unordered.world.unreadable = set()
-    unordered.syncs(tidal.replace("3", "9"), tidal)
+    unordered.stands("291", "321")
+    unordered.unreads()
+    unordered.syncs("921", "321")
+
+
+def _of_two_and_one_that_does_not_read(unordered, *releases: str) -> None:
+    """2, and its second release where one is said, moved behind 9 on Tidal while it does not read, 5 added beside."""
+    unordered.tidal.append("t5")
+    if len(releases) > 1:
+        unordered.world.codes["t2d"] = isrc("2")
+        unordered.tidal.append("t2d")
+    exited(sync())
+    unordered.unreads(*releases)
+    unordered.lists(["1", "3", *releases, "5"])
+    unordered.tidal.append("t6")
+    exited(sync())
+    assert "".join(unordered.world.held(unordered.rekordbox)) == "12956"
+    unordered.unreads()
+
+
+@pytest.mark.parametrize("releases", (("2",), ("2", "2d")), ids=("one-release", "two-releases"))
+def test_tidals_order_there_is_taken_once_another_track_it_passed_reads(unordered, releases):
+    """Which had moved past which is Tidal's to say, and nothing owed is kept of a row of two releases."""
+    _of_two_and_one_that_does_not_read(unordered, *releases)
+    unordered.syncs("19256", ["1", "3", *releases, "5", "6"])
+
+
+def test_nor_is_it_undone_where_the_pair_is_one_whose_order_is_written_by_then(unordered):
+    """The snapshot is from before, so Tidal's order is not sent back to where rekordbox left it."""
+    _of_two_and_one_that_does_not_read(unordered, "2")
+    unordered.world.sql(
+        "UPDATE djmdPlaylist SET ParentID = ? WHERE ID = ?",
+        unordered.world.folder("GIG READY"),
+        unordered.rekordbox,
+    )
+    unordered.syncs("19256", "13256")
+
+
+def test_a_place_a_sync_that_stopped_gave_it_in_rekordbox_is_no_move(unordered):
+    """That sync wrote Tidal's order in rekordbox and stopped at its add, and Tidal was put back since."""
+    unordered.lists("312")
+    unordered.world.rekordbox_add(unordered.rekordbox, "5")
+    unordered.world.account.fail_on = {"t5"}
+    failed(sync())
+    assert unordered.world.held(unordered.rekordbox)[0] == "9"
+    unordered.world.account.fail_on = set()
+    unordered.lists("123")
+    unordered.syncs("1295", "1235")
 
 
 def test_tidals_order_there_put_back_after_a_sync_that_skipped_it_leads(unordered):
@@ -145,11 +206,58 @@ def test_tidals_order_there_put_back_after_a_sync_that_skipped_it_leads(unordere
 
 
 @pytest.mark.parametrize("skipped", SIDES)
-def test_moved_there_beside_a_skipped_side_it_goes_back_as_it_did(unordered, skipped):
-    """Whether the sides stand apart by its move or by Tidal's is not known."""
+def test_moved_there_beside_a_skipped_side_it_stays(unordered, skipped):
+    """That sync had nothing to write in rekordbox, so its order is a person's still."""
     unordered.puts("912")
     _skipping(skipped)
-    unordered.syncs("129", "123")
+    unordered.syncs("912", "123")
+
+
+def test_moved_there_after_a_sync_that_wrote_rekordbox_alone_it_goes_back_as_it_did(unordered):
+    """Whether it stands there by that sync or by a person is not known."""
+    unordered.lists("213")
+    _skipping("account")
+    unordered.stands("219", "213")
+    unordered.puts("921")
+    unordered.syncs("219", "213")
+
+
+@pytest.mark.parametrize("hidden", ("whole", "short"))
+def test_a_place_a_sync_of_a_short_list_gave_it_in_rekordbox_is_no_move(replaced, hidden):
+    """That sync moves no snapshot, so Tidal put back since is not sent the order it left in rekordbox."""
+    _on_tidal(replaced, "4123")
+    _counts_one_more(replaced)
+    exited(sync())
+    _held(replaced, "9123", "4123")
+    _on_tidal(replaced, "1234")
+    if hidden == "short":
+        exited(sync())
+    _counts_as_listed(replaced)
+    exited(sync())
+    _both(replaced, "1239")
+
+
+def test_a_record_that_does_not_say_whose_order_it_is_moves_nothing_until_the_next(replaced):
+    """As one a version before this left: the first sync puts the row back as it did, and from then on it stays."""
+    store = pairs.PairStore(replaced.world.cfg)
+    document = json.loads(store.path.read_text())
+    assert document["pairs"][replaced.account_id].pop("order_told") is True
+    store.path.write_text(json.dumps(document))
+    replaced.puts(*"9123")
+    exited(sync())
+    _both(replaced, "1239")
+    replaced.puts(*"9123")
+    exited(sync())
+    _both(replaced, "9123")
+
+
+def test_a_record_that_says_it_otherwise_is_refused(replaced):
+    store = pairs.PairStore(replaced.world.cfg)
+    document = json.loads(store.path.read_text())
+    document["pairs"][replaced.account_id]["order_told"] = "yes"
+    store.path.write_text(json.dumps(document))
+    with pytest.raises(CratekitError, match="as they were made"):
+        store.all()
 
 
 @pytest.mark.parametrize("skipped", (None, *SIDES))

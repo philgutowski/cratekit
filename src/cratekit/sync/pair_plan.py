@@ -527,9 +527,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     listed_keys = tuple(account_keys)
     order_left = _kept_order(held, stopped_write) if judging else None
     put_in: Mapping[str, tuple[str, str]] = {}
-    # R-3113. WHERE THE ACCOUNT'S ORDER IS NEVER WRITTEN, sides that stand apart may be its own order
-    # never taken, after a sync that could not read a track or skipped a side, and nothing kept says which.
-    if not first_sync and stopped_write is None and (order_kept or not held.owed and held.order_left is None):
+    if not first_sync and stopped_write is None:
         put_in = _put_in_for(content_of, links, certain=certain)
 
     def order_keys(content_ids: Sequence[str]) -> tuple[str, ...]:
@@ -544,8 +542,12 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         )
 
     if not first_sync and stopped_write is None:
-        # R-3070, R-3113. For who changed the order alone, never for which tracks each side held.
-        stood = order_keys([member.content_id for member in base_members])
+        # R-3070, R-3113. For who changed the order alone, never for which tracks each side held. THE
+        # SNAPSHOT'S IS READ SO ONLY WHERE IT SAYS WHOSE ORDER IT IS, or one made on the account and
+        # never taken, or a sync's own write to rekordbox, would read as an order made there.
+        stood = base_rekordbox
+        if held.order_told:
+            stood = order_keys([member.content_id for member in base_members])
         if judging:
             stood = _with_owed_placed(
                 stood,

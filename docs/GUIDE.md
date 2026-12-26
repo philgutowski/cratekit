@@ -3536,8 +3536,11 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   another row of the playlist or track Tidal lists carries its ISRC. Under the same limits,
   and where Tidal lists its track with an ISRC, a row put in for one still in your
   collection stays where you then move it in rekordbox, whether its track reads or not
-  (R-3113). For a pair whose Tidal order is never written that holds only while the last
-  sync wrote both sides and read every track the sides stood apart on. Where one such track follows
+  (R-3113). Not at a sync after one that wrote rekordbox and could not record both sides,
+  as one that stopped, was served a short list or skipped Tidal in a pair whose Tidal order
+  is never written, nor after one that left a track it could not read in another place on
+  each side, nor at the first sync of a pair by this version: there Tidal's order stands
+  as before, and the next move of the row is kept. Where one such track follows
   Tidal's order and another keeps rekordbox's place, and no stopped order is being
   finished, the second goes in Tidal's
   order where every other track stands on the side of it rekordbox has it on. Where
