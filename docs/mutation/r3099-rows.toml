@@ -91,11 +91,11 @@ description = "plan_pair: the rows are said though rekordbox's order led"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_returned.py"]
-old = '''                alias=alias,
+old = '''if held is not None else (),
             )
             if merged.leader == pair_merge.ACCOUNT
 '''
-new = '''                alias=alias,
+new = '''if held is not None else (),
             )
             if True
 '''
