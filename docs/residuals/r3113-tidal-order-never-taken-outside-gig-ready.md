@@ -8,4 +8,6 @@ issue: yes
 
 **Measured cost.** Driven on fakes through `sync pair`, the same on `main`, no row replaced: a pair outside GIG READY synced as 1, 2, 3. Tidal put to 3, 2, 1 while 3 has no title, and synced, rekordbox 2, 3, 1: once 3 reads it stays at 2, 3, 1, two syncs on. And Tidal put to 3, 1, 2 with Tidal skipped at its gate, rekordbox 3, 1, 2, then Tidal put back to 1, 2, 3: rekordbox stays at 3, 1, 2. The guide says a Tidal reorder is taken into rekordbox, and that the order made last leads after a skipped sync. No track is lost.
 
+It is not R-1414 or R-1415, which begin with an order made in rekordbox.
+
 **Closes when:** such a pair keeps which side led the order it left, and takes Tidal's where Tidal's was made last, both ways driven through `sync pair`, with an order made in rekordbox still standing (R-1404). An issue: an order a person made on Tidal is not taken and the pair is said synced.

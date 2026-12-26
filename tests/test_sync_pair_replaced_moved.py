@@ -275,3 +275,17 @@ def test_a_row_only_the_catalogue_names_is_as_it_was(replaced):
     replaced.puts(*"9123")
     exited(sync())
     _held(replaced, "1239", "1234")
+
+
+@pytest.mark.parametrize("stops", ("apply", "skip"))
+def test_moved_after_a_sync_stopped_among_its_moves_it_goes_back_as_it_did(replaced, stops):
+    """Beside a stopped write nothing is read anew: Tidal's order, 2, 1, 3, 4, led the one that stopped."""
+    _on_tidal(replaced, "2134")
+    replaced.puts(*"15239", add=("5",))
+    replaced.stopped_by(lands=True, rekordbox=stops, move=1)
+    replaced.right()
+    _reordered(replaced.world, replaced.rekordbox, "9", *[one for one in replaced.held if one != "9"])
+    for _ in range(2):
+        replaced.right()
+        exited(sync())
+    _held(replaced, "21539", "21534")
