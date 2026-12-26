@@ -4237,3 +4237,5 @@ beside it agrees. The sync's own add, off in rekordbox alone since, then comes b
 **Measured cost.** Driven on fakes through `sync pair`, the same on `main`: a pair synced as 1, 2, 3, 4; 1 served with no title, rekordbox put to 4, 3, 2, 1 and the plan shown; Tidal put to 2, 1, 3, 4, then both gates approved. The sync left rekordbox at 4, 3, 2, 1 and Tidal at 1, 4, 3, 2, and with 1 read again the next put Tidal to 4, 3, 2, 1. No track is lost.
 
 **Closes when:** the check before the write refuses as moved where a track with a row in the pair that does not read was moved on Tidal since the plan, driven through `sync pair`. An issue: an order a person made on Tidal is undone and the pair said synced.
+
+**Closed 2026-12-26, #1929.** The check asks the plan's own rule of the list it has just read (`pair_plan.moved_unread_leads`), so it refuses exactly where a plan made after the move would let Tidal's order lead (`docs/restart/r3111.md`). `tests/test_sync_pair_unread_place.py` drives it. R-3105, where Tidal's order leads and the row keeps rekordbox's place, is as it was.

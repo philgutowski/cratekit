@@ -3,14 +3,14 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from cratekit.acquire import listing as provider_listing
 from cratekit.core import config, rb_writer
 from cratekit.core.cause import CratekitError, refuse
 from cratekit.intake import cli as intake_cli
-from cratekit.sync import pair_merge, pair_stopped, unavailable
+from cratekit.sync import pair_merge, pair_plan, pair_stopped, unavailable
 from cratekit.sync.pair_model import (
     _ORIGIN,
     ACCOUNT_GATE,
@@ -30,6 +30,7 @@ from cratekit.sync.pair_model import (
     Place,
     Relinked,
     Target,
+    UnreadMove,
     scoped_tops,
 )
 from cratekit.sync.pair_read import pair_jobs
@@ -63,6 +64,7 @@ def _held_classes() -> dict[str, type]:
         Place,
         Relinked,
         Unpaired,
+        UnreadMove,
         pair_merge.Merged,
         pair_merge.Call,
         playlist_pair.Change,
@@ -336,6 +338,13 @@ def check(
                     )
                 )
                 continue
+            if listing.window == provider_listing.WINDOW_STALE and _old_place_alone(
+                one, of(one), document.pairs.get(account_id), there, listing
+            ):
+                # R-3111. NO MOVE, so the write goes on from the order the plan read.
+                listing = replace(
+                    listing, window=provider_listing.WINDOW_AGREES, order=one.account_listed
+                )
             if listing.window == provider_listing.WINDOW_STALE:
                 # R-2926. Served from before a recent change, so never read as withheld.
                 short = listing.short
@@ -447,6 +456,17 @@ def check(
                         account_id,
                         one.name,
                         "lists a track it cannot read in another place than the plan read",
+                        listed=True,
+                    )
+                )
+            elif _unread_leads(one, of(one), document.pairs.get(account_id), listing.order):
+                moved.append(
+                    Moved(
+                        ACCOUNT_SIDE,
+                        account_id,
+                        one.name,
+                        "lists a track with no title or no artist in another place than the "
+                        "plan read, so it may have been moved there since",
                         listed=True,
                     )
                 )
@@ -857,6 +877,37 @@ def _unread_replaced(one: PairPlan, now: Sequence[str]) -> bool:
     return bool(pair_merge.out_of_run(was, now, judged))
 
 
+def _unread_leads(one: PairPlan, steps: PairSteps, held: Any, now: Sequence[str]) -> bool:
+    """Whether a plan made of ``now`` would let the account's order lead, a track it cannot read moved there (R-3111).
+
+    ASKED OF A PLAN REKORDBOX'S ORDER LEADS, which places none of them, by the rule that plan
+    asked its own listing by: written anyway, the snapshot would hold the new place beside
+    rekordbox's order, and the move be undone once the track reads. NOT ONCE THIS RUN WROTE
+    REKORDBOX, whose order is then owed to the account whatever moved there.
+    """
+    if one.unread_move is None or held is None or steps.has(STEP_REKORDBOX):
+        return False
+    same = set(now) == set(one.account_listed)
+    return same and pair_plan.moved_unread_leads(one.unread_move, held, now)
+
+
+def _old_place_alone(
+    one: PairPlan, steps: PairSteps, held: Any, there: LeftThere | None, listing: intake_cli.Readable
+) -> bool:
+    """Whether an old listing differs from the plan's only in where such a track stands (R-3111).
+
+    It was asked about again for that alone (:func:`_as_planned`), so where the track stands
+    in it says nothing of a move since the plan.
+    """
+    return (
+        listing.short is None
+        and not one.taken_off_there
+        and (there is None or there.doubt(listing.order) is None)
+        and pair_merge.distinct(listing.tracks) == tuple(one.account_now)
+        and _unread_leads(one, steps, held, listing.order)
+    )
+
+
 def _ordered_by_this_run(one: PairPlan, steps: PairSteps) -> bool:
     """Whether a part written pair's account order can be this run's own doing, so the check leaves it unread.
 
@@ -1040,7 +1091,11 @@ def _as_planned(
         now = tuple(track for track in dict.fromkeys(ids) if track not in unread)
         if one.target.new or steps.has(STEP_ACCOUNT):
             return 0 if _beyond(one, now, ordering=_ordered_by_this_run(one, steps)) else None
-        return pair_held.first_difference(now, one.account_now)
+        differs = pair_held.first_difference(now, one.account_now)
+        if differs is None and _unread_leads(one, steps, held, ids):
+            # R-3111. ONE THAT DOES NOT READ ALONE STANDS ELSEWHERE, as an old list has it too.
+            return pair_held.first_difference(tuple(dict.fromkeys(ids)), one.account_listed)
+        return differs
 
     return doubt
 

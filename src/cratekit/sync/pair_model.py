@@ -543,6 +543,29 @@ class Relinked:
     kept_off: bool = False
 
 
+@dataclass(frozen=True, slots=True)
+class UnreadMove:
+    """What a plan judges a move on the account of a track it cannot read by (R-3111).
+
+    Held with the plan where rekordbox's order leads and the account's would beside such a
+    move, so the check before the write asks a list read later what the plan asked its own.
+    """
+
+    #: The keys of the unread tracks that have a row, and those of them a move of counts for.
+    unread: frozenset[str]
+    counting: frozenset[str]
+    #: The keys of the account tracks that read.
+    reads: frozenset[str]
+    #: The account tracks past syncs linked, those of the unread ones that are their row's
+    #: track and no other's, and the rekordbox playlist's content ids.
+    linked: frozenset[str]
+    certain: frozenset[str]
+    standing: frozenset[str]
+    #: The key of each account track read as another's, and the account track each row is.
+    aliased: dict[str, str]
+    canon: dict[str, str]
+
+
 @dataclass
 class PairPlan:
     """One pair's sync, decided: the merge, and what each side and the queue are asked."""
@@ -660,6 +683,9 @@ class PairPlan:
     rekordbox_owed: tuple[str, ...] | None = None
     #: R-3054. Whether a person moved one with a row here on the account since it was last left in order.
     unread_reordered: bool = False
+    #: R-3111. What a move of one after this plan is judged by, where it would have the account's
+    #: order lead over rekordbox's, which leads this plan; None where it would not.
+    unread_move: UnreadMove | None = None
     #: U1112. Rows kept for a release the service swapped in for the one held.
     relinked: tuple[Relinked, ...] = ()
     #: U1112. Rows kept for an account track gone from the playlist that the

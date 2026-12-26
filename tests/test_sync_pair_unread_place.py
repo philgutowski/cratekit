@@ -10,7 +10,7 @@ import pytest
 from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode
 from cratekit.modules.outbound import pairs
-from cratekit.sync import pair_cli, pair_merge, pair_stopped
+from cratekit.sync import pair_check, pair_cli, pair_merge, pair_stopped, pair_write
 from tests._sync_builders import exited, pair_decide
 from tests.cli_drive import drive
 from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
@@ -1197,10 +1197,177 @@ def test_one_moved_on_tidal_after_the_plan_placed_it_is_a_list_that_moved(four):
     _stands(four, "4321", "4321")
 
 
-def test_one_moved_on_tidal_after_a_plan_that_did_not_place_it_is_not(four):
+# R-3111: moved while a plan rekordbox's order leads waits at its gate
+
+
+def _stops(pair: Twice, tidal: str) -> None:
+    """Moved to ``tidal`` at the gate, the write stops with nothing written, and the next plan takes it."""
+    rekordbox, base = list(pair.held), pair.pair()
+    stale = _approved_after(pair, tidal)["cause"]
+    assert stale["reason"] == "decision-stale", stale
+    assert "nothing was written" in stale["message"]
+    assert "in another place than the plan read, so it may have been moved there since" in stale["message"]
+    assert stale["remediation"]["steps"] == [pair_check.AGAIN]
+    assert pair.held == rekordbox and pair.provider.members == [f"t{one}" for one in tidal]
+    assert pair.provider.moves == [] and pair.pair() == base
+    exited(sync())
+    _stands(pair, tidal, tidal)
+    _reads(pair)
+    exited(sync())
+    _settled_as(pair, *tidal)
+
+
+@pytest.mark.parametrize(
+    ("unread", "tidal"), (("1", "2134"), ("3", "1243"), ("14", "4231"), ("14", "2341")), ids=str
+)
+def test_one_moved_on_tidal_after_a_plan_rekordbox_led_is_a_list_that_moved(four, unread, tidal):
+    """The first is the card's: both sides ended 4, 3, 2, 1 once it read."""
+    _reads(four, *unread)
+    four.puts("4", "3", "2", "1")
+    _stops(four, tidal)
+
+
+def test_nor_does_a_place_rekordbox_gave_it_before_hide_the_move(four):
+    """Tidal is owed that place, and a plan made after the move takes it for the later one."""
+    _reads(four, "1")
+    four.puts("2", "3", "4", "1")
+    exited(sync())
+    four.puts("4", "3", "2", "1")
+    _stops(four, "2134")
+
+
+def test_nor_does_another_moved_beside_it_whose_row_no_sync_has_linked(four):
+    """5's row is matched by its ISRC alone, and counts for nothing itself."""
+    four.provider.members.append("t5")
+    _reads(four, "1", "5")
+    four.puts("2", "3", "4", "1")
+    exited(sync())
+    four.puts("4", "3", "2", "1", "5", add=("5",))
+    _stops(four, "25134")
+
+
+@pytest.mark.parametrize("skipped, tidal", (("account", "2134"), ("rekordbox", "4132")))
+def test_one_moved_after_a_sync_that_skipped_a_side_is_judged_from_what_that_left(four, skipped, tidal):
     _reads(four, "1")
     four.puts("4", "3", "2", "1")
-    assert not _approved_after(four, "2134").get("cause")
+    _skipping(skipped)
+    four.puts("3", "4", "2", "1")
+    moves = len(four.provider.moves)
+    four.provider.moves[:] = []
+    assert bool(moves) == (skipped == "rekordbox")
+    _stops(four, tidal)
+
+
+def _goes_ahead(pair: Twice, tidal: str) -> None:
+    """Tidal put to ``tidal`` at the gate, and the write lands in rekordbox's order."""
+    rekordbox = list(pair.held)
+    assert not _approved_after(pair, tidal).get("cause")
+    assert pair.held == rekordbox
+
+
+def test_one_not_moved_or_put_back_before_the_gate_is_answered_stops_nothing(four):
+    _reads(four, "1")
+    four.puts("4", "3", "2", "1")
+    code, asked = drive(["sync", "pair"])
+    assert code == int(ExitCode.DECISION_REQUIRED), asked
+    for tidal in ("2134", "1234"):
+        four.provider.members[:] = [f"t{one}" for one in tidal]
+    assert not _approved(asked).get("cause")
+    _stands(four, "4321", "1432")
+
+
+def test_one_with_no_row_moved_after_a_plan_rekordbox_led_stops_nothing(four):
+    four.provider.members.append("t5")
+    _reads(four, "5")
+    four.puts("4", "3", "2", "1")
+    _goes_ahead(four, "51234")
+
+
+def test_one_whose_row_no_sync_has_linked_moved_there_stops_nothing(four):
+    """As a plan made after the move leaves it to rekordbox's order (R-3054)."""
+    four.provider.members.append("t5")
+    _reads(four, "5")
+    exited(sync())
+    four.puts("4", "3", "2", "1", "5", add=("5",))
+    _goes_ahead(four, "51234")
+
+
+def test_one_moved_while_rekordboxs_order_is_still_owed_stops_nothing(four):
+    """A plan made after the move sends the order the skipped sync left owed all the same (R-3110)."""
+    _reads(four, "1")
+    four.puts("4", "3", "2", "1")
+    _skipping("account")
+    _goes_ahead(four, "2134")
+
+
+def test_one_moved_in_a_pair_whose_tidal_order_is_never_written_stops_nothing(world):
+    rekordbox, account_id = _paired_at_the_root(world)
+    world.unreadable = {"t1"}
+    world.rekordbox_add(rekordbox, "4")
+    _reordered(world, rekordbox, "4", "1", "3", "2")
+    code, asked = drive(["sync", "pair"])
+    assert code == int(ExitCode.DECISION_REQUIRED), asked
+    world.account.playlists[account_id][:] = ["t2", "t3", "t1"]
+    assert not _approved(asked).get("cause")
+    assert world.held(rekordbox) == ["4", "1", "3", "2"]
+
+
+def test_one_moved_once_this_runs_own_write_reached_rekordbox_stops_nothing(four):
+    """That order is owed to Tidal from then on, by a new plan as by this one."""
+    _reads(four, "1")
+    four.puts("4", "3", "2", "1")
+    code, asked = drive(["sync", "pair"])
+    assert code == int(ExitCode.DECISION_REQUIRED), asked
+
+    def unwritable(*_args, **_kwargs):
+        raise OSError("the job store could not be written")
+
+    with four.monkeypatch.context() as patched:
+        patched.setattr(pair_write, "_queue", unwritable)
+        assert _approved(asked).get("cause")
+    four.provider.members[:] = ["t2", "t1", "t3", "t4"]
+    exited(drive(["--run", asked["run_id"], "sync", "pair"]))
+    assert four.held == ["4", "3", "2", "1"]
+
+
+def test_an_older_order_served_again_at_the_check_stops_nothing(four):
+    """Read again past its first track it shows for an old list, so the place in it is nobody's move."""
+    _reads(four, "1")
+    _on_tidal(four, "2134")
+    exited(sync())
+    four.puts("4", "3", "2", "1")
+    code, asked = drive(["sync", "pair"])
+    assert code == int(ExitCode.DECISION_REQUIRED), asked
+    four.provider.old = ["t1", "t2", "t3", "t4"]
+    assert not _approved(asked).get("cause")
+    assert four.held == ["4", "3", "2", "1"]
+
+
+def test_a_place_in_an_older_order_is_not_recorded_where_tidal_has_nothing_to_write(four):
+    """The sync only brings 5 into rekordbox, so what it recorded of Tidal is what the check answered."""
+    _reads(four, "1")
+    _on_tidal(four, "2134")
+    exited(sync())
+    four.provider.members.append("t5")
+    four.puts("2", "3", "4", "1")
+    code, asked = drive(["sync", "pair"])
+    assert code == int(ExitCode.DECISION_REQUIRED), asked
+    four.provider.old = ["t1", "t2", "t3", "t4", "t5"]
+    assert not _approved(asked).get("cause")
+    assert "".join(four.held) == "23451" and four.provider.moves == []
+    assert "".join(one[1:] for one in four.base()) == "21345"
+
+
+def test_an_older_order_served_from_every_offset_reads_as_a_move_there(four):
+    """Nothing tells it from the track put back there by hand, and a plan made of it is led by Tidal."""
+    _reads(four, "1")
+    _on_tidal(four, "2134")
+    exited(sync())
+    four.puts("4", "3", "2", "1")
+    assert _approved_after(four, "1234")["cause"]["reason"] == "decision-stale"
+    _on_tidal(four, "2134")
+    exited(sync())
+    assert four.held == ["4", "3", "2", "1"]
 
 
 def test_the_account_leads_where_only_a_track_it_cannot_read_was_moved():

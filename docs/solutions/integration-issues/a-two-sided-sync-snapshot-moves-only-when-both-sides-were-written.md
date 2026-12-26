@@ -354,3 +354,10 @@ Two traps. A plan decides who leads before either gate is answered, so it cannot
 skip a side otherwise. And once a fact is judged against the snapshot, a sync with nothing to write must
 still move the snapshot when that fact changed: `pair_screen._settled` set an unread track's place aside
 since no merge read it, and a move already matched in rekordbox would have read as new at every later sync.
+
+The plan is held while its gates wait, so the check before the write has to judge the same move
+again (R-3111). It asks the plan's own function (`pair_plan.moved_unread_leads`) of the list it has
+just read, with what the plan knew of the pair held beside it (`pair_model.UnreadMove`). A second rule
+written for the check would have to know which places are still owed, and which order is judged against,
+and would drift from the first. It is held only where rekordbox's order leads and such a move would
+have Tidal's lead, told by asking the merge both ways.
