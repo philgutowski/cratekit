@@ -1,0 +1,131 @@
+name = "r3093"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_no_hold"
+description = "plan_pair: a list that may be from before the add takes the row out"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+any(alias(one.track) in there and pair_held.lately(one.at) for one in pair_stopped.standing(asked_rows))'''
+new = '''
+False'''
+
+[[rows]]
+id = "R2_held_wherever_kept"
+description = "plan_pair: a pair waits for a track that is listed, too"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+any(alias(one.track) in there and pair_held.lately(one.at) for one in pair_stopped.standing(asked_rows))'''
+new = '''
+any(pair_held.lately(one.at) for one in pair_stopped.standing(asked_rows))'''
+
+[[rows]]
+id = "R3_withdrawn_held"
+description = "plan_pair: a pair waits for a track Tidal withdrew"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+any(alias(one.track) in there and pair_held.lately(one.at) for one in pair_stopped.standing(asked_rows))'''
+new = '''
+any(one.track in off_there and pair_held.lately(one.at) for one in pair_stopped.standing(asked_rows))'''
+
+[[rows]]
+id = "R4_never_over"
+description = "plan_pair: the wait has no end"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+any(alias(one.track) in there and pair_held.lately(one.at) for one in pair_stopped.standing(asked_rows))'''
+new = '''
+any(alias(one.track) in there for one in pair_stopped.standing(asked_rows))'''
+
+[[rows]]
+id = "R5_only_where_all_are_late"
+description = "plan_pair: waits only where every add kept is late"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+any(alias(one.track) in there and pair_held.lately(one.at) for one in pair_stopped.standing(asked_rows))'''
+new = '''
+all(alias(one.track) in there and pair_held.lately(one.at) for one in pair_stopped.standing(asked_rows))'''
+
+[[rows]]
+id = "R6_five_hours"
+description = "LATELY: five hours for six"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+LATELY = timedelta(hours=6)'''
+new = '''
+LATELY = timedelta(hours=5)'''
+
+[[rows]]
+id = "R7_said_as_taken_off"
+description = "_own_add_unsure: the message says the track was taken off"
+file = "src/cratekit/sync/pair_model.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+which is either an old read or that "
+'''
+new = '''
+which is that "
+'''
+
+[[rows]]
+id = "R8_no_hours_in_the_step"
+description = "_own_add_unsure: the step does not say when a removal syncs"
+file = "src/cratekit/sync/pair_model.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+f"once six hours have passed since that sync",
+        ),
+        origin=_ORIGIN,
+        detail={"account_id": target.account_id, "problem": "own-add-unsure"}'''
+new = '''
+f"once some time has passed since that sync",
+        ),
+        origin=_ORIGIN,
+        detail={"account_id": target.account_id, "problem": "own-add-unsure"}'''
+
+[[rows]]
+id = "R9_one_or_none"
+description = "known_gone, a fixed sample: a list of one track or none is known"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+    if held.left is None or len(ids) < 2:'''
+new = '''
+    if held.left is None:'''
+
+[[rows]]
+id = "R10_first_place_unread"
+description = "known_gone, a fixed sample: the order the last write left is not asked"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+    return not set(ahead).isdisjoint(ids[1:])'''
+new = '''
+    return True'''
+
+[[rows]]
+id = "R11_a_later_date_ends_it"
+description = "plan_pair: a track the list shows dated after the add ends the wait, as round one's fix had it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_own_add_off_on_tidal.py"]
+old = '''
+any(alias(one.track) in there and pair_held.lately(one.at) for one in pair_stopped.standing(asked_rows))'''
+new = '''
+any(alias(one.track) in there and pair_held.lately(one.at) and not any((placeholders.parse_hearted(dates.get(shown)) or one.at) > one.at for shown in listed_order) for one in pair_stopped.standing(asked_rows))'''

@@ -137,6 +137,14 @@ nothing, however long after the add: a person may have taken all off and put the
 itself: a later write that also skipped rekordbox leaves a list without the track, which an old one equals. And the row
 is told by its membership id, never by its track, since a person who adds the track again leaves the same track there.
 
+The order the last write left does not say where a person moved the track since (R-3093, 2026-12-25). Moved first with the
+first track taken off, and the list from before the add served, the plan is given the same nine answers as where the
+track was taken off and the list is right. No rule on those answers can keep the one row and take out the other, so for the
+six hours an old list was allowed for, the pair waits, whatever else the list shows. A track on it dated after the add was tried as proof that the list is later, and
+is none: an old first page can be joined to the tracks after it as they stand now, from a hundred places up, repeats counted,
+or by two reads from the start of different ages.
+Another add of the same write is no such proof: a write stamps all it added at one moment, and may have sent them in several requests.
+
 A run continued writes the plan its gates showed, so the check before the write has the same question of every track that
 plan takes off (R-3065, 2026-12-25): still listed, is it a removal that never landed or a person's put back? What the
 playlist holds is the same list either way where the track was last on it, since the provider puts one back last. Only the
