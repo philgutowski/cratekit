@@ -209,6 +209,14 @@ right list. A list that holds the track is from after the add, and in none of th
 ends it. Asked instead whether it shows the order kept, one short of the track that tells two orders
 apart ended it wrongly, and one a person had since put in a third order never did.
 
+With no stop behind the pair the same add hides it at once, no second reading being asked (R-3126), and
+there naming the order is not enough. The add's sync took the old list for a person's order, so it also
+kept the wrong leader. Judged from that record with only the order put right, an order a person had made
+on the account, still owed to rekordbox, would be undone by the list from before it. So the whole record
+the add replaced is kept beside the new one (`OrderLeft.before`), and where the account reads in its
+order the next plan is judged from it alone. That lapses six hours after the add, and is not said where
+the record was already that old when the add was asked for, since the list was then no old one.
+
 ## A stop leaves an order as a skipped side does (R-3044, 2026-12-24)
 
 A sync that stops moves no snapshot either, so what it wrote in rekordbox, or found on the account
