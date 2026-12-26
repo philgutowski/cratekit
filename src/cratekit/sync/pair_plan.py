@@ -762,7 +762,10 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         says_owed = _says_owed(held, stopped_write, order_left) if judging and stopped is None else None
         judges_unread = says_owed is not None
     passed_here = stopped_write is not None and order_left is None
-    places_unread = judges_unread and (not passed_here or says_owed.leader == pair_merge.REKORDBOX)
+    # THE STOP'S OWN LEADER: a run continued and stopped again leaves what an earlier skipped sync kept.
+    places_unread = judges_unread and (
+        not passed_here or _last_stop(stopped_write).leader == pair_merge.REKORDBOX
+    )
     if judges_unread:
         followed, owed = _unread_followed(
             None if first_sync else held,
@@ -815,7 +818,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     returned: Mapping[str, str] = {}
     left_there: frozenset[str] = frozenset()
     if order_kept and places_unread and short is None and not first_sync:
-        returned = _returned_unmoved(held, order_left, followed, listed=listed_order, alias=alias)
+        returned = _returned_unmoved(held, says_owed, followed, listed=listed_order, alias=alias)
         followed = {key: one for key, one in followed.items() if key not in returned}
         left_there = frozenset(unread_keys.intersection(rekordbox_keys).difference(followed))
     # R-3054. Only a row a past sync linked, and that this playlist holds. NEVER WHERE A STOPPED WRITE
@@ -1689,7 +1692,9 @@ def _not_owed(kept: Any, *, alias: Callable[[str], str], as_key: Callable[[str],
 def _says_owed(held: Any, write: pair_stopped.StoppedWrite, kept: Any) -> Any:
     """The ``pairs.OrderLeft`` that says whose place each row stands in beside ``write``, nothing of it left to finish (R-3079).
 
-    The one a sync since the last stop ``kept``, or else the one that stop did as it began.
+    The one a sync since the last stop ``kept``, or else the last one kept before it asked the
+    account anything: that stop's as it began, or, for a run continued and stopped again, which
+    keeps none of its own, that of a sync before the continue.
     THAT ONE ONLY WHERE NO STOP SENT A MOVE, ``write`` being one that did where any has: the
     account may then list a track where moves half done left it, which nobody chose. None
     where it does not say, as in a record from before R-3053 or one kept while a stopped
