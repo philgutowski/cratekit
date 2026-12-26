@@ -697,10 +697,15 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             # R-3049. NOR DOES A STOP LATER THAN THAT SYNC know of a move it could not read. IT LEADS
             # OVER THE STOPPED ORDER and never ends it, which is finished all the same. A continue
             # of the stop keeps it later than the stop.
+            # R-3104. NOR IS THERE ANY TO LEAD FOR where rekordbox stands as the account does, or
+            # of or past a track gone from it since the snapshot. One it never held is not gone.
+            gone = set(base.rekordbox).difference(rekordbox_keys)
+            still = [key for key in listed_keys if key not in gone]
             stopped = replace(
                 stopped,
                 unseen_moved=(
-                    _unseen_at_stop(held.order_left, stopped_write, listed_keys, alias=alias)
+                    _at_odds(held, listed_keys, rekordbox_keys, alias=alias)
+                    and _unseen_at_stop(held.order_left, stopped_write, still, alias=alias)
                     if order_left is None
                     else as_left(order_left).unseen_moved
                 ),
@@ -1472,6 +1477,26 @@ def _unseen_at_stop(
     return False
 
 
+def _at_odds(
+    held: Any, now: Sequence[str], rekordbox: Sequence[str], *, alias: Callable[[str], str]
+) -> bool:
+    """Whether rekordbox stands neither as the account does nor as the last write to stop found it (R-3073, R-3104).
+
+    WHERE IT DOES, the sides agree or did, whoever put the account so, and the stopped order
+    would undo that on both. Asked of the tracks both hold and that write found there alone, since
+    its own adds land last, where nobody put them.
+    """
+    here = set(rekordbox)
+    both = [key for key in now if key in here]
+    shown = set(both)
+    rows = [key for key in rekordbox if key in shown]
+    found = pair_merge.distinct(alias(one) for one in held.order_left.account)
+    then = set(found)
+    return pair_merge.order_changed(
+        rows, [key for key in both if key in then]
+    ) and pair_merge.order_changed(rows, found)
+
+
 def _unseen_at_lone_stop(
     held: Any,
     write: pair_stopped.StoppedWrite,
@@ -1485,23 +1510,14 @@ def _unseen_at_lone_stop(
     ONLY WHERE IT IS THE ONE STOP SINCE THE SNAPSHOT, which kept that track before any move of
     ours: a later one found it where the first one's own moves may have carried it.
     AMONG THE TRACKS BOTH SIDES STILL HOLD, since a move of one this sync takes off, or past
-    one, leaves no order to keep.
-    NOR WHERE REKORDBOX STANDS AS THE ACCOUNT does, or did as that write found it: the person
-    has the order they made there on both sides, and the stopped one would undo it on both.
-    Asked of the tracks it found there alone, since its own adds land last, where nobody put them.
+    one, leaves no order to keep. NOR WHERE THE TWO ARE NOT :func:`_at_odds`.
     """
     if held.order_left is None or len(write.stops) != 1:
         return False
     here = set(rekordbox)
     both = [key for key in now if key in here]
-    shown = set(both)
-    rows = [key for key in rekordbox if key in shown]
-    found = pair_merge.distinct(alias(one) for one in held.order_left.account)
-    then = set(found)
-    return (
-        pair_merge.order_changed(rows, [key for key in both if key in then])
-        and pair_merge.order_changed(rows, found)
-        and _unseen_at_stop(held.order_left, write, both, alias=alias)
+    return _at_odds(held, now, rekordbox, alias=alias) and _unseen_at_stop(
+        held.order_left, write, both, alias=alias
     )
 
 
