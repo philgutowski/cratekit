@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -138,7 +139,11 @@ def _record(
     # next sync reads it gone and asks the catalogue again, rather than read
     # the row rekordbox kept as one to put on the account.
     held_after = pair_merge.distinct((*(account_after or ()), *one.kept_off))
-    recorded = pairs.PairStore(cfg).record(
+    store = pairs.PairStore(cfg)
+    owed: tuple[str, ...] = ()
+    if whole and one.unread and (held := store.get(one.target.account_id)) is not None:
+        owed = _owed_places(one, account_after, rekordbox_after, links={**held.links, **one.links})
+    recorded = store.record(
         one.target.account_id,
         account=list(held_after) if whole else None,
         # U202. The plan's added dates; a track this sync added is dated by the next.
@@ -159,10 +164,38 @@ def _record(
         # R-3040. WHAT A STOPPED WRITE'S OWN ADD MAY HAVE PUT THERE that the plan's list did
         # not show, or this snapshot ends what that write said and its track reads as a person's.
         asked=one.own_adds_kept,
+        owed=owed,
     )
     if whole:
         _let_go_passed(one.target.account_id, recorded.synced)
     return whole
+
+
+
+def _owed_places(
+    one: PairPlan,
+    account: Sequence[str],
+    rekordbox: Sequence[playlist_pair.Row],
+    *,
+    links: Mapping[str, str],
+) -> tuple[str, ...]:
+    """The tracks ``one`` could not read whose rows stand elsewhere in ``rekordbox`` than ``account`` lists them (R-3070).
+
+    Kept by the track, since its row may be replaced by another of the recording before it reads.
+    Never one of several releases the ``links`` name one row for: which had the place is not known.
+    """
+    releases = Counter(links.values())
+    unread = {named.remote_id: named.key for named in one.unread}
+    keys = {track: named.key for track, named in one.siblings.items()} | unread
+    stands_for = {content_id: key for key, content_id in one.content_of.items()}
+    apart = pair_merge.out_of_run(
+        [keys.get(track, pair_model.remote_key(track)) for track in account],
+        [stands_for.get(row.content_id, "") for row in rekordbox],
+        unread.values(),
+    )
+    return tuple(
+        track for track, key in unread.items() if key in apart and releases[links.get(track, "")] <= 1
+    )
 
 
 
