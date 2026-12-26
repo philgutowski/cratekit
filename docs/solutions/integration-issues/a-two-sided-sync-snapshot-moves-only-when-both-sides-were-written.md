@@ -393,6 +393,12 @@ moved, and takes it along at the row's next move, so the order is written on the
 write moves no track that reads, so finished as a stopped order it sends nothing and leaves the sides
 apart after all: stopped before its first move it is planned again from the kept order.
 
+The rule was then asked only beside a track not read, so one that read again by the next sync undid it
+(R-3133): merged as any other, with the account's order leading as the add left it. What is owed is the
+row's, not the unread track's, so it is asked beside whichever track the add left the row just behind,
+as the kept order lists them and not as they read now. A track that read then is none of those, since
+the skipped sync would have written its order, so one put there since is a person's move.
+
 ## And a move of it is a change of the account's order (R-3054, 2026-12-24)
 
 Who changed the order was told from the tracks that read, so a move of one that does not, alone, was no
