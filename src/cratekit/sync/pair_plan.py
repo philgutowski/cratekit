@@ -1016,7 +1016,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                 held,
                 order_left,
                 stopped_write,
-                returned if merged.leader == pair_merge.ACCOUNT and short is None else {},
+                returned if merged.leader == pair_merge.ACCOUNT else {},
                 followed,
                 unread={alias(one): one for one in reversed(tuple(unread)) if alias(one) in unread_keys},
                 rows=rekordbox_keys,

@@ -656,6 +656,37 @@ def test_a_list_served_short_after_the_skipped_sync_loses_none_of_it(four, hidde
     _reads_and_settles(four, "1234")
 
 
+@pytest.mark.parametrize("skipped", ("rekordbox", "account"))
+def test_one_back_last_in_a_list_served_short_at_the_skipped_sync_keeps_its_place(four, skipped):
+    _withdrawn(four, "3")
+    _back(four, "1243", "3")
+    _served_short(four, "withheld", "4")
+    _skipping(skipped)
+    _served_whole(four, "1243")
+    _reads_and_settles(four, "1234")
+
+
+def test_one_moved_on_tidal_after_the_plan_of_a_list_served_short_refuses_nothing(four):
+    """As it was: that plan judged nothing by where the track stood."""
+    _back_over_a_skip(four, "3", "1243", "rekordbox")
+    _served_short(four, "withheld", "4")
+    _reads(four, "3")
+    assert not _approved_after(four, "132").get("cause")
+
+
+def test_one_a_person_takes_off_tidal_and_puts_back_last_goes_last(four):
+    """The skipped sync between saw it taken off, so its place is theirs once it is back."""
+    _held_once(four, "3")
+    _back(four, "51243", "3")
+    _skipping("rekordbox")
+    assert four.pair().order_left.returned == ("t3",)
+    _back(four, "5124")
+    _skipping("rekordbox")
+    assert four.pair().order_left.returned == ()
+    _back(four, "51243")
+    _reads_and_settles(four, "51243")
+
+
 def test_one_swapped_for_a_new_release_since_the_skipped_sync_keeps_its_place(four):
     _back_over_a_skip(four, "3", "1243", "rekordbox")
     _swapped(four, "3", "3r")
@@ -672,6 +703,15 @@ def test_the_gate_says_the_row_stays_and_tidals_order_changes_for_it(four):
     _code, asked = drive(["sync", "pair"])
     (fact,) = [str(one) for key, one in asked["cause"]["detail"]["shown"].items() if key.startswith("pair ")]
     assert said in fact and "withdrew 1 track(s)" in fact
+
+
+@pytest.mark.parametrize("skipped", ("rekordbox", "account"))
+def test_a_skipped_sync_rekordboxs_order_led_names_no_row(four, skipped):
+    _back_over_a_skip(four, "3", "1243", "rekordbox")
+    four.puts("3", "1", "2", "4")
+    _skipping(skipped)
+    kept = four.pair().order_left
+    assert (kept.leader, kept.returned) == ("rekordbox", ())
 
 
 def test_only_a_sync_that_skipped_a_side_says_which_rows_it_left(four):
