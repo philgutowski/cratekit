@@ -344,7 +344,9 @@ A stop with nothing left to finish knows as much as a skipped sync does (R-3079)
 until a whole sync, so "a stopped write is on record" is not "its order is being finished", and read as
 that it left every sync after the stop not knowing. What the stop kept before it asked the account
 anything says what was owed then, and holds only while it sent no move: a half done move carries a track
-the merge cannot read past others, and the place that leaves it in is nobody's.
+the merge cannot read past others, and the place that leaves it in is nobody's. The sync
+that passes the stop is to place the row by it as well as say it (R-3118): where that sync is whole it moves the
+snapshot with the row where rekordbox had it, and the next reads the sides standing apart as a place still owed.
 
 ## The order owed one side is not the order owed the other (R-3052, 2026-12-24)
 
