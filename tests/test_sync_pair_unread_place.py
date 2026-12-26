@@ -1364,6 +1364,18 @@ def test_one_moved_while_rekordboxs_order_is_still_owed_stops_nothing(four):
     _goes_ahead(four, "2134")
 
 
+def test_one_moved_where_a_stopped_order_waits_leads_over_no_order_made_since(four):
+    """As R-3054 left it: the stop's own moves stand on Tidal, so no move there is told from them."""
+    _reads(four, "1")
+    four.puts("4", "3", "2", "1")
+    _stops_before_a_move(four)
+    four.right()
+    four.provider.members[:] = ["t2", "t1", "t3", "t4"]
+    four.puts("2", "1", "4", "3")
+    exited(sync())
+    _stands(four, "2143", "2143")
+
+
 def test_one_moved_in_a_pair_whose_tidal_order_is_never_written_stops_nothing(world):
     rekordbox, account_id = _paired_at_the_root(world)
     world.unreadable = {"t1"}
