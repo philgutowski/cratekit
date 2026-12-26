@@ -91,16 +91,16 @@ def test_a_place_tidal_never_took_is_not_undone_where_nothing_moved_since(four):
     _ends(four, "3124", "1234")
 
 
-def test_it_is_placed_so_after_a_stop_a_person_reordered_tidal_since(four):
-    """Nothing of the stopped order is left to finish, so Tidal's order leads as it does with no stop."""
+@pytest.mark.parametrize("rekordbox", ("apply", "skip"))
+@pytest.mark.parametrize("tidal, ends", (("41253", "41253"), ("42135", "42153")))
+def test_so_too_after_a_stop_whose_order_a_person_undid_on_tidal(four, tidal, ends, rekordbox):
+    """No stopped order is finished then, so Tidal's leads as it does with no stop. 3 went behind 4."""
     _reads(four, "3")
     four.puts("1", "2", "4", "3")
     exited(sync())
-    _stopped(four, unread="3", rows="12453", tidal="2134")
-    assert four.provider.members[-1] == "t5"
-    _on_tidal(four, "42135")
-    exited(sync())
-    _stands(four, "42153", "42135")
+    _stopped(four, unread="3", rows="12543", tidal="1234", rekordbox=rekordbox)
+    _on_tidal(four, tidal)
+    _ends(four, ends, tidal)
 
 
 @pytest.mark.parametrize("again", (False, True))

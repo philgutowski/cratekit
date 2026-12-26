@@ -780,8 +780,8 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     leading: tuple[str, ...] = ()
     unplaced: frozenset[str] = frozenset()
     keeping = (unread_keys & set(rekordbox_keys)) - followed.keys() if stopped is None else frozenset()
-    # What rekordbox held at the last sync, or at one since that skipped a side. A first sync has none.
-    held_then = frozenset(rekordbox_keys) if first_sync else frozenset(base.rekordbox)
+    # What rekordbox held at the last sync, or at one since that skipped a side: none before a first.
+    held_then = frozenset(base.rekordbox) if base is not None else frozenset()
     if order_left is not None:
         held_then |= {as_key(content_id) for content_id in order_left.rekordbox}
     if followed or keeping:

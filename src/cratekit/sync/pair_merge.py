@@ -373,8 +373,8 @@ def standing_as(
     ``other`` holds every one. The rest of ``leading`` stands. One has no such place where
     ``leading`` has a key ``other`` puts behind it ahead of one it puts before it, and is left
     out. A key ``other`` lacks goes on the side of it ``listed``, the account's own order, has,
-    and so does one of ``late``, those ``other`` gained since the last sync, that ``listed``
-    has ahead of it and ``other`` behind (R-3106).
+    and one of ``late``, those ``other`` gained since the last sync, stays ahead of it where
+    ``listed`` has it so (R-3106).
     """
     result = list(distinct(leading))
     rows = distinct(other)
@@ -387,7 +387,7 @@ def standing_as(
             continue
         ahead = {one for one in result if first.get(one, -1) < first.get(key, -1)}
         # Those either side may stand on: the account's word is taken, and none leaves it homeless.
-        free = {one for one in ahead if one not in place or one in late and place[one] > place[key]}
+        free = {one for one in ahead if one not in place or one in late}
         before = [index for index, one in enumerate(result) if place.get(one, len(rows)) < place[key]]
         after = [
             index for index, one in enumerate(result) if place.get(one, -1) > place[key] and one not in free

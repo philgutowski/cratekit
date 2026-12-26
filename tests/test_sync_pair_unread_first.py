@@ -98,16 +98,20 @@ def _same_isrc(world, code: str, *rows: str) -> None:
 
 
 @pytest.mark.parametrize("again", (False, True))
-def test_a_first_sync_places_no_row_of_two_with_its_isrc(world, again):
-    """Either row may be it, a link from the sync that skipped rekordbox or none."""
+@pytest.mark.parametrize("rekordbox, tidal, ends", (("1234", "421", "2134"), ("12345", "5421", "52134")))
+def test_a_first_sync_places_no_row_of_two_with_its_isrc(world, again, rekordbox, tidal, ends):
+    """Either row may be it, a link from the sync that skipped rekordbox or none.
+
+    It keeps rekordbox's place behind 1 and 2, and 5, last there, stays first as Tidal has it (R-3106).
+    """
     world.account.catalog.pop("3")
     _same_isrc(world, isrc("4"), "3", "4")
-    hand = Hand(world, "1234", "421")
+    hand = Hand(world, rekordbox, tidal)
     hand.unread("4")
     if again:
         hand.syncs(rekordbox="skip")
     hand.syncs()
-    assert "".join(world.held(hand.rekordbox)) == "2134"
+    assert "".join(world.held(hand.rekordbox)) == ends
 
 
 @pytest.mark.parametrize("again", (False, True))
