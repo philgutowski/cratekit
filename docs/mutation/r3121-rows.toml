@@ -1,0 +1,137 @@
+name = "r3121"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_never_asked"
+description = "plan_pair: a finish of a stop that wrote rekordbox follows none"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py"]
+old = '''        if ordered.written and not (finishing_still and stopped.leader == pair_merge.REKORDBOX):'''
+new = '''        if False and not (finishing_still and stopped.leader == pair_merge.REKORDBOX):'''
+
+[[rows]]
+id = "R2_after_a_later_sync"
+description = "plan_pair: asked after a sync that finished the stop by rekordbox's order"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py"]
+old = '''        if ordered.written and not (finishing_still and stopped.leader == pair_merge.REKORDBOX):'''
+new = '''        if ordered.written:'''
+
+[[rows]]
+id = "R3_since_the_start"
+description = "plan_pair: a stop that sent moves is judged from where they began, not from where they settled"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py"]
+old = '''since = [stopped_write.start if unread_unsent else kept_after.order if moved_unread else ()]'''
+new = '''since = [stopped_write.start]'''
+
+[[rows]]
+id = "R4_since_the_second_stop"
+description = "plan_pair: a second stop read beside the first is not asked where it began"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py"]
+old = '''            if ordered is stopped_write.owed:
+'''
+new = '''            if False:
+'''
+
+[[rows]]
+id = "R5_leader"
+description = "plan_pair: rekordbox's order leads still where it led that stop"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py"]
+old = '''judged = stopped = replace(stopped, leader=pair_merge.ACCOUNT)'''
+new = '''judged = stopped'''
+
+[[rows]]
+id = "R6_by_the_stops_add"
+description = "plan_pair: the moved track is placed by the track the stop added too"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py"]
+old = '''[one for one in listed_order if one in since[0]],'''
+new = '''listed_order,'''
+
+[[rows]]
+id = "R7_tidal_place"
+description = "plan_pair: Tidal's order keeps the moved track behind its neighbour, whatever rekordbox does"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py"]
+old = '''places = taking = _placed_beside('''
+new = '''places = _placed_beside('''
+
+[[rows]]
+id = "R8_carried_off"
+description = "plan_pair: a row that did not move is placed by the row before it, one moved among them"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py"]
+old = '''reads, staying, set(staying).difference(reads), placed_as'''
+new = '''reads, staying, (), placed_as'''
+
+[[rows]]
+id = "R9_not_lifted"
+description = "plan_pair: the moved are not lifted out of rekordbox's order first"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py"]
+old = '''staying = [key for key in rekordbox_keys if key not in followed]'''
+new = '''staying = list(rekordbox_keys)'''
+
+[[rows]]
+id = "R10_not_surely"
+description = "_finish_moved: one another's move explains as well is followed"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py"]
+old = '''now, surely, reads, surely=True)'''
+new = '''now, surely, reads, in_doubt=True)'''
+
+[[rows]]
+id = "R11_beside_unread"
+description = "_finish_moved: judged by tracks that do not read too"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py"]
+old = '''reads={alias(one) for one in finished},
+                alias=alias,
+            )
+            if'''
+new = '''reads={alias(one) for one in listed_order},
+                alias=alias,
+            )
+            if'''
+
+[[rows]]
+id = "R12_first_release"
+description = "_finish_moved: placed by another release than the first then"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py"]
+old = '''        surely = {key for key in surely if then[key] == here[key]}
+'''
+new = ''''''
+
+[[rows]]
+id = "R13_no_such_place"
+description = "_placed_beside: one with no such place is left out"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py"]
+old = '''[one for one in other if one in placed or one in homeless])'''
+new = '''[one for one in other if one in placed])'''
+
+[[rows]]
+id = "R14_written_unsaid"
+description = "_with_owed: the second stop does not say it wrote rekordbox"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py"]
+old = '''last.row_order, last.written)'''
+new = '''last.row_order)'''

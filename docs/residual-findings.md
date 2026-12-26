@@ -4373,3 +4373,5 @@ R-3118 names the same function and is another loss, after a stop that rekordbox'
 R-3107 names the same function and is another fault, of two such tracks at the finish of a stop that skipped rekordbox.
 
 **Closes when:** a finish of a stop that wrote rekordbox follows a track surely moved on Tidal since, driven through `sync pair`. An issue: an order a person made on Tidal is undone and the pair said synced.
+
+**Closed 2026-12-26, #1942.** The finish of a stop that wrote rekordbox, whichever order led it, follows a track surely moved on Tidal since: from where that write began, or from the reading that settled after its moves (`pair_plan._finish_moved`). Both sides take the place it was put in, told by the tracks it was moved past, and every other row stands as rekordbox has it. One not surely moved stays as it did (`docs/restart/r3121.md`).
