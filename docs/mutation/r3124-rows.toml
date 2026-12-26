@@ -6,7 +6,7 @@ id = "P1_not_said"
 description = "the plan says nothing of where a second stop can have left the account, as before R-3124"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py"]
+tests = ["tests/test_sync_pair_order_after_stop.py::test_a_half_done_order_a_sync_that_skipped_tidal_kept_never_goes_into_rekordbox_so"]
 old = '''        stop_left=_stop_left(held, stopped_write),
 '''
 new = ''''''
@@ -16,7 +16,7 @@ id = "P2_a_first_stop_too"
 description = "_stop_left: said after a first stop alone"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py"]
+tests = ["tests/test_sync_pair_order_after_stop.py::test_a_first_stop_alone_says_nothing_of_where_its_moves_can_have_left_tidal"]
 old = '''    if held is None or write is None or not write.pending or not any(one.at < write.at for one in write.stops):
 '''
 new = '''    if held is None or write is None or not write.pending:
@@ -27,7 +27,7 @@ id = "P3_no_later_stop"
 description = "_stop_left: any other stop counts, the one after too, never one before alone"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py"]
+tests = ["tests/test_sync_pair_order_after_stop.py::test_a_half_done_order_a_sync_that_skipped_tidal_kept_never_goes_into_rekordbox_so"]
 old = '''    if held is None or write is None or not write.pending or not any(one.at < write.at for one in write.stops):
 '''
 new = '''    if held is None or write is None or not write.pending or not any(one.at > write.at for one in write.stops):
@@ -38,7 +38,7 @@ id = "P4_a_stop_with_no_move"
 description = "_stop_left: said of a stop that sent no move"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py"]
+tests = ["tests/test_sync_pair_order_after_stop.py::test_a_stop_that_sent_no_move_says_nothing_of_where_moves_left_tidal"]
 old = '''    if held is None or write is None or not write.pending or not any(one.at < write.at for one in write.stops):
 '''
 new = '''    if held is None or write is None or not any(one.at < write.at for one in write.stops):
@@ -49,7 +49,7 @@ id = "P5_only_what_was_kept"
 description = "_stop_left: only what a sync since kept, never the stop's own ways"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py"]
+tests = ["tests/test_sync_pair_order_after_stop.py::test_a_half_done_order_a_sync_that_skipped_tidal_kept_never_goes_into_rekordbox_so"]
 old = '''    return kept.stop_left if kept is not None and kept.finishing == write.run_id else write.ways
 '''
 new = '''    return kept.stop_left if kept is not None and kept.finishing == write.run_id else ()
@@ -60,7 +60,7 @@ id = "P6_the_ways_again"
 description = "_stop_left: the stop's own ways again, whatever a sync since said"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py"]
+tests = ["tests/test_sync_pair_order_after_stop.py::test_a_store_from_before_where_a_stop_left_tidal_was_kept_is_judged_as_it_was"]
 old = '''    return kept.stop_left if kept is not None and kept.finishing == write.run_id else write.ways
 '''
 new = '''    return write.ways
@@ -71,7 +71,7 @@ id = "P7_kept_for_another_stop"
 description = "_stop_left: what was kept is this stop's whichever it was kept for"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py"]
+tests = ["tests/test_sync_pair_order_after_stop.py::test_a_half_done_order_a_sync_that_skipped_tidal_kept_never_goes_into_rekordbox_so"]
 old = '''    return kept.stop_left if kept is not None and kept.finishing == write.run_id else write.ways
 '''
 new = '''    return kept.stop_left if kept is not None else write.ways
@@ -82,7 +82,7 @@ id = "P8_doubt_never_ends"
 description = "_since_finished: the readings kept since end no doubt"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py"]
+tests = ["tests/test_sync_pair_order_after_stop.py::test_a_list_that_shows_one_order_in_doubt_ends_the_doubt_over_another"]
 old = '''        doubted = pair_stopped.in_doubt(kept, (*held.readings, *held.read_past))
 '''
 new = '''        doubted = kept.may_stand
@@ -93,7 +93,7 @@ id = "P9_the_last_readings_alone"
 description = "_since_finished: an older reading ends no doubt"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py"]
+tests = ["tests/test_sync_pair_order_after_stop.py::test_a_list_that_shows_one_order_in_doubt_ends_the_doubt_over_another"]
 old = '''        doubted = pair_stopped.in_doubt(kept, (*held.readings, *held.read_past))
 '''
 new = '''        doubted = pair_stopped.in_doubt(kept, held.readings)
@@ -104,7 +104,7 @@ id = "W1_not_kept"
 description = "order_left: what the plan says of it is not kept"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py"]
+tests = ["tests/test_sync_pair_order_after_stop.py::test_a_half_done_order_a_sync_that_skipped_tidal_kept_never_goes_into_rekordbox_so"]
 old = '''        stop_left=stop_left,
 '''
 new = ''''''
@@ -114,7 +114,7 @@ id = "W2_the_add_forgets_it"
 description = "_may_stand: an add does not land on where the stop can have left the account"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py"]
+tests = ["tests/test_sync_pair_order_after_stop.py::test_a_half_done_order_a_sync_that_skipped_tidal_kept_never_goes_into_rekordbox_so"]
 old = '''            for order in one.stop_ways or (tuple(was), *stop_left, *orders)
 '''
 new = '''            for order in one.stop_ways or (tuple(was), *orders)
@@ -125,7 +125,7 @@ id = "W3_the_add_forgets_was"
 description = "_may_stand: nor on the order last kept"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py"]
+tests = ["tests/test_sync_pair_order_after_stop.py::test_a_list_in_the_order_the_stopped_moves_ended_in_tells_too"]
 old = '''            for order in one.stop_ways or (tuple(was), *stop_left, *orders)
 '''
 new = '''            for order in one.stop_ways or (*stop_left, *orders)
@@ -136,7 +136,7 @@ id = "W4_the_list_orders_alone"
 description = "_may_stand: nor on what an earlier add left in doubt"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py"]
+tests = ["tests/test_sync_pair_order_after_stop.py::test_a_second_track_added_over_an_old_list_is_under_tidals_own_order_too"]
 old = '''            for order in one.stop_ways or (tuple(was), *stop_left, *orders)
 '''
 new = '''            for order in one.stop_ways or (tuple(was), *stop_left)
@@ -147,7 +147,7 @@ id = "W5_said_after_the_add"
 description = "_may_stand: said still once an add took it over"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py"]
+tests = ["tests/test_sync_pair_order_after_stop.py::test_where_a_second_stop_can_have_left_tidal_is_said_until_a_track_is_added"]
 old = '''        added, stop_left = pair_merge.distinct((*added, *one.account_adds)), ()
 '''
 new = '''        added = pair_merge.distinct((*added, *one.account_adds))
@@ -158,7 +158,7 @@ id = "W6_let_go_with_no_add"
 description = "_may_stand: let go by a sync that adds nothing"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py"]
+tests = ["tests/test_sync_pair_order_after_stop.py::test_a_half_done_order_a_sync_that_skipped_tidal_kept_never_goes_into_rekordbox_so"]
 old = '''    return orders, added if orders else (), stop_left
 '''
 new = '''    return orders, added if orders else (), ()
@@ -169,7 +169,7 @@ id = "W7_kept_past_moves"
 description = "_may_stand: said after moves read back or a person's order"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py"]
+tests = ["tests/test_sync_pair_order_after_stop.py::test_where_a_second_stop_can_have_left_tidal_is_over_once_moves_or_a_persons_order_say"]
 old = '''        return (), (), ()
 '''
 new = '''        return (), (), one.stop_left
@@ -180,7 +180,7 @@ id = "W8_adds_outlive_the_doubt"
 description = "_may_stand: the earlier adds are said once their doubt is over"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py"]
+tests = ["tests/test_sync_pair_order_after_stop.py::test_a_track_whose_add_leaves_no_doubt_is_not_said_with_the_next"]
 old = '''    added = kept.added if orders else ()
 '''
 new = '''    added = kept.added if kept is not None else ()
@@ -191,7 +191,7 @@ id = "W9_this_list_unread"
 description = "_may_stand: the list this plan read ends no doubt"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py"]
+tests = ["tests/test_sync_pair_order_after_stop.py::test_a_list_in_the_order_the_stopped_moves_ended_in_tells_too"]
 old = '''(one.account_listed, *held.readings, *held.read_past))
 '''
 new = '''(*held.readings, *held.read_past))
@@ -202,7 +202,7 @@ id = "T1_any_reading"
 description = "in_doubt: a list without an added track ends the doubt"
 file = "src/cratekit/sync/pair_stopped.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py"]
+tests = ["tests/test_sync_pair_order_after_stop.py::test_a_half_done_order_a_sync_that_skipped_tidal_kept_never_goes_into_rekordbox_so"]
 old = '''    since = [reading for reading in readings if not added.isdisjoint(reading)]
 '''
 new = '''    since = list(readings)
@@ -213,7 +213,7 @@ id = "T2_one_that_shows_it"
 description = "in_doubt: one list that shows an order keeps it in doubt"
 file = "src/cratekit/sync/pair_stopped.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py"]
+tests = ["tests/test_sync_pair_order_after_stop.py::test_a_list_that_shows_one_order_in_doubt_ends_the_doubt_over_another"]
 old = '''    return tuple(order for order in kept.may_stand if all(shows(order, reading) for reading in since))
 '''
 new = '''    return tuple(order for order in kept.may_stand if not since or any(shows(order, reading) for reading in since))
@@ -224,7 +224,7 @@ id = "T3_all_or_nothing"
 description = "in_doubt: ended only by a list showing none, as before R-3124"
 file = "src/cratekit/sync/pair_stopped.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py"]
+tests = ["tests/test_sync_pair_order_after_stop.py::test_a_list_that_shows_one_order_in_doubt_ends_the_doubt_over_another"]
 old = '''    return tuple(order for order in kept.may_stand if all(shows(order, reading) for reading in since))
 '''
 new = '''    return () if any(not any(shows(order, reading) for order in kept.may_stand) for reading in since) else kept.may_stand
@@ -235,7 +235,7 @@ id = "O1_not_written"
 description = "to_json: not written to the store"
 file = "src/cratekit/modules/outbound/pairs.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py"]
+tests = ["tests/test_sync_pair_order_after_stop.py::test_a_half_done_order_a_sync_that_skipped_tidal_kept_never_goes_into_rekordbox_so"]
 old = '''            **({"stop_left": [list(one) for one in self.stop_left]} if self.stop_left else {}),
 '''
 new = ''''''
@@ -245,7 +245,7 @@ id = "O2_not_read"
 description = "_pair: not read back"
 file = "src/cratekit/modules/outbound/pairs.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py"]
+tests = ["tests/test_sync_pair_order_after_stop.py::test_a_half_done_order_a_sync_that_skipped_tidal_kept_never_goes_into_rekordbox_so"]
 old = '''                tuple(tuple(one) for one in ordered.get("stop_left", [])),
 '''
 new = ''''''
@@ -255,7 +255,7 @@ id = "O3_not_checked"
 description = "_pair: read whatever it is"
 file = "src/cratekit/modules/outbound/pairs.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py"]
+tests = ["tests/test_sync_pair_order_after_stop.py::test_an_order_tidal_may_stand_in_that_is_no_list_of_tracks_is_refused"]
 old = '''                for said in ("may_stand", "stop_left")
 '''
 new = '''                for said in ("may_stand",)
@@ -266,7 +266,7 @@ id = "O4_the_older_one_unchecked"
 description = "_pair: the orders in doubt read whatever they are"
 file = "src/cratekit/modules/outbound/pairs.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py"]
+tests = ["tests/test_sync_pair_order_after_stop.py::test_an_order_tidal_may_stand_in_that_is_no_list_of_tracks_is_refused"]
 old = '''                for said in ("may_stand", "stop_left")
 '''
 new = '''                for said in ("stop_left",)
