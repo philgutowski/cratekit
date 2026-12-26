@@ -1416,7 +1416,7 @@ def _unseen_at_lone_stop(
     """Whether a track ``write`` could not read leads now it reads, no sync before it having skipped a side (R-3073).
 
     ONLY WHERE IT IS THE ONE STOP SINCE THE SNAPSHOT, which kept that track before any move of
-    ours: a later stop's record may hold the first one's own moves (R-3074).
+    ours: a later one found it where the first one's own moves may have carried it.
     AMONG THE TRACKS BOTH SIDES STILL HOLD, since a move of one this sync takes off, or past
     one, leaves no order to keep.
     NOR WHERE REKORDBOX STANDS AS THE ACCOUNT does, or did as that write found it: the person

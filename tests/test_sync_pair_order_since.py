@@ -1746,10 +1746,13 @@ def test_a_track_not_moved_or_put_back_leads_nothing_after_a_stop_alone(four, st
 @pytest.mark.parametrize(
     "steps, last",
     [
-        # Nobody touched Tidal: what the second kept as moved, the first one's own moves did.
+        # Nobody touched Tidal: the first one's own moves are what the second found.
         (("unread 4", "rekordbox 3124", "move 2 skip", "rekordbox 2431", "pending", "rekordbox 4231"), "4231"),
         # A person did, and the move is undone as it was before: a residual.
         (("unread 4", "account 1243", "rekordbox 1324", "move 1", "syncs", "rekordbox 2134", "before apply", "rekordbox 1432"), "1432"),
+        # Nor where neither sent a move, though the second kept it as moved.
+        (("unread 3", "account 1243", "rekordbox 2431", "before apply", "rekordbox 4213", "before apply", "rekordbox 2134"), "2134"),
+        (("unread 3", "account 3124", "rekordbox 3421", "pending", "rekordbox 3241", "pending", "rekordbox 4321"), "4321"),
     ],
 )
 def test_after_two_stops_alone_a_track_not_read_leads_nothing_as_it_did(four, steps, last):
