@@ -758,7 +758,11 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     says_owed = order_left
     judges_unread = judging or order_kept and short is None
     if stopped_write is not None:
-        says_owed = _says_owed(held, stopped_write, order_left) if judging and stopped is None else None
+        says_owed = None
+        if judging and stopped is None:
+            says_owed = _says_owed(
+                held, stopped_write, order_left, listed=listed_order, alias=alias, as_key=as_key
+            )
         judges_unread = says_owed is not None
     places_unread = judges_unread and (stopped_write is None or order_left is not None)
     if judges_unread:
@@ -1653,7 +1657,10 @@ def _unread_followed(
         if owed & settled:
             owed = still
     else:
-        owed = (keys if pair_merge.order_changed(rekordbox, account) else frozenset()) - moved
+        owed = keys if pair_merge.order_changed(rekordbox, account) else frozenset()
+    # R-3120. One moved on the account since the last sync, by the word of one that skipped a side,
+    # stands there by the later move, whichever others moved after it. PUT BACK, it is owed again.
+    owed -= moved
     replaced = keys.difference(rekordbox) & {alias(one) for one in held.owed}
     replaced &= {alias(one) for one in certain([here[key] for key in replaced])}
     left = tuple(map(alias, kept.account)) if kept is not None else account
@@ -1684,7 +1691,15 @@ def _not_owed(kept: Any, *, alias: Callable[[str], str], as_key: Callable[[str],
     return frozenset(both - {as_key(row) for row in kept.owed})
 
 
-def _says_owed(held: Any, write: pair_stopped.StoppedWrite, kept: Any) -> Any:
+def _says_owed(
+    held: Any,
+    write: pair_stopped.StoppedWrite,
+    kept: Any,
+    *,
+    listed: Sequence[str],
+    alias: Callable[[str], str],
+    as_key: Callable[[str], str],
+) -> Any:
     """The ``pairs.OrderLeft`` that says whose place each row stands in beside ``write``, nothing of it left to finish (R-3079).
 
     The one a sync since the last stop ``kept``, or else the one that stop did as it began.
@@ -1692,10 +1707,19 @@ def _says_owed(held: Any, write: pair_stopped.StoppedWrite, kept: Any) -> Any:
     account may then list a track where moves half done left it, which nobody chose. None
     where it does not say, as in a record from before R-3053 or one kept while a stopped
     order was being finished.
+
+    R-3120. NOR IS A ROW THE ORDER THAT STOP OWED REKORDBOX HOLDS still owed its place: it followed
+    the account there, later than what it kept as it began. One that order leaves out is owed
+    still, and so is one whose first release then is not the one ``listed`` first now.
     """
-    if kept is None and write.sent_nothing:
-        kept = held.order_left
-    return kept if kept is not None and kept.owed is not None else None
+    if kept is not None or not write.sent_nothing:
+        return kept if kept is not None and kept.owed is not None else None
+    kept = held.order_left
+    if kept is None or kept.owed is None:
+        return None
+    then, now = ({alias(one): one for one in reversed(ids)} for ids in (write.row_order or (), listed))
+    took = {key for key, one in then.items() if now.get(key, one) == one}
+    return replace(kept, owed=tuple(row for row in kept.owed if as_key(row) not in took))
 
 
 def _unread_reordered(
