@@ -1016,8 +1016,9 @@ def told_since(kept: Any, readings: Iterable[Sequence[str]]) -> bool:
     tell two of them apart, since it shows both.
     """
     added = set(kept.added)
+    orders = (*kept.may_stand, *(one.account for one in kept.before))
     return any(
-        not added.isdisjoint(reading) and not any(shows(order, reading) for order in kept.may_stand)
+        not added.isdisjoint(reading) and not any(shows(order, reading) for order in orders)
         for reading in readings
     )
 

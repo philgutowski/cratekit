@@ -525,6 +525,13 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     judging = order_kept and not first_sync
     listed_keys = tuple(account_keys)
     order_left = _kept_order(held, stopped_write) if judging else None
+    stood_before = None
+    if order_left is not None and stopped_write is None:
+        # R-3126. WHERE THE ACCOUNT STILL STANDS AS IT DID BEFORE AN ADD over a list that was an old
+        # one, what was kept before that add says who changed the order since, and the add's nothing.
+        stood_before = _stood_before(order_left, listed_order or account_now)
+        if stood_before is not None:
+            order_left = stood_before if stood_before.leader else None
     if judging and stopped_write is None:
         # R-3070. For who changed the order alone, never for which tracks each side held.
         stood = _with_owed_placed(
@@ -1034,6 +1041,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         account_before=account_before,
         account_listed=tuple(listed_order or account_now),
         order_judged=judging,
+        stood_before=stood_before.account if stood_before is not None else (),
         # R-3049. Where a later sync kept the order, that says where the account was left.
         stop_ways=(
             stopped_write.ways
@@ -1333,6 +1341,27 @@ def _kept_order(held: Any, write: pair_stopped.StoppedWrite | None) -> Any:
         return kept
     at = placeholders.parse_hearted(kept.at)
     return kept if at is not None and at >= _last_stop(write).at else None
+
+
+def _stood_before(kept: Any, reading: Sequence[str]) -> Any:
+    """What was kept before the add that left ``kept``, where ``reading`` shows the account still in its order, or None (R-3126).
+
+    WITHIN THE HOURS THE PROVIDER MAY HAVE SERVED THAT ADD AN OLD LIST, asked from when it was
+    asked for. Past them such an order is a person's, as any but the one kept is.
+    """
+    from cratekit.favorites import placeholders
+
+    if pair_stopped.shows(kept.account, reading):
+        return None
+    return next(
+        (
+            one
+            for one in kept.before
+            if pair_stopped.shows(one.account, reading)
+            and pair_held.lately(placeholders.parse_hearted(one.at), pair_model._now())
+        ),
+        None,
+    )
 
 
 def _ended(write: pair_stopped.StoppedWrite, kept: Any) -> bool:
