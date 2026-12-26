@@ -306,6 +306,18 @@ def _owed(one: PairPlan, held: Any, account: Sequence[str], rekordbox: Sequence[
 
 
 
+def _left_in_place(one: PairPlan, held: Any, rekordbox: Sequence[str]) -> tuple[str, ...]:
+    """``one.rows_held``, or none where the rows the last whole sync held stand in another order in ``rekordbox`` (R-3099).
+
+    AT THIS WRITE OR ONE BEFORE IT: a row with no title goes behind the one before it, which may
+    stand elsewhere on the account, so the place it was carried to is nobody's. NONE, never the
+    others alone: each is placed by where the rest stand, the one carried off among them.
+    """
+    synced = pair_merge.distinct(member.content_id for member in held.rekordbox or ())
+    return () if pair_merge.order_changed(pair_merge.distinct(rekordbox), synced) else one.rows_held
+
+
+
 def order_left(
     one: PairPlan,
     held: Any,
@@ -372,6 +384,7 @@ def order_left(
         unseen=_unseen(one, held, was, taken, listed),
         owed=_owed(one, held, now, rekordbox),
         stops_alone=not skipped and (held.order_left is None or held.order_left.stops_alone),
+        returned=_left_in_place(one, held, rekordbox) if skipped or held.side_skipped else (),
     )
 
 

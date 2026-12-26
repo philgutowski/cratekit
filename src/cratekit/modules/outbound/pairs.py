@@ -156,6 +156,10 @@ class OrderLeft:
     ``stops_alone`` (R-3044) is whether only syncs that stopped kept an order since the
     snapshot, this one among them. False once one that finished skipped a side, and in a
     store from before it was kept, when no other kept one.
+
+    ``returned`` (R-3099) is the account tracks the service withdrew and listed again that
+    nobody had moved, whose rows that write left where rekordbox has them: that place is the
+    one owed, though the account's order led. Said only once a side was skipped.
     """
 
     account: tuple[str, ...]
@@ -168,6 +172,7 @@ class OrderLeft:
     finished: bool = False
     finished_at: str = ""
     stops_alone: bool = False
+    returned: tuple[str, ...] = ()
 
     def to_json(self) -> dict[str, Any]:
         return {
@@ -179,6 +184,7 @@ class OrderLeft:
             **({"finished": True} if self.finished else {}),
             **({"finished_at": self.finished_at} if self.finished_at else {}),
             **({"stops_alone": True} if self.stops_alone else {}),
+            **({"returned": list(self.returned)} if self.returned else {}),
         }
 
 
@@ -556,6 +562,7 @@ class PairStore:
             and isinstance(ordered.get("finished", False), bool)
             and isinstance(ordered.get("finished_at", ""), str)
             and isinstance(ordered.get("stops_alone", False), bool)
+            and _ids(ordered.get("returned", []))
             and isinstance(ordered.get("unseen", []), list)
             and all(
                 isinstance(one, Mapping)
@@ -612,6 +619,7 @@ class PairStore:
                 ordered.get("finished", False),
                 ordered.get("finished_at", ""),
                 ordered.get("stops_alone", False),
+                tuple(ordered.get("returned", ())),
             ),
             order_ways=tuple((tuple(start), tuple(end)) for start, end in ways),
             read_past=tuple(tuple(one) for one in past),
