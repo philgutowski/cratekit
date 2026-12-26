@@ -1544,3 +1544,65 @@ def test_one_moved_on_tidal_after_a_plan_that_finishes_a_stop_is_a_list_that_mov
     assert stale["cause"]["reason"] == "decision-stale", stale
     assert "".join(four.held) == "21435"
     _ends(four, "43152", "43152", "43152")
+
+
+def _owed_where_rekordbox_was_put_back(pair: Twice, unread: str = "4") -> None:
+    """R-3115. Synced whole as 1, 4, 2, 3, and rekordbox in that order again after a sync that skipped Tidal.
+
+    One that skipped rekordbox then put Tidal in it but for ``unread``, whose place there is where that write left it.
+    """
+    pair.puts("1", "4", "2", "3")
+    exited(sync())
+    _reads(pair, *unread)
+    pair.puts("1", "3", "2", "4")
+    _on_tidal(pair, "1342")
+    _skipping("account")
+    pair.puts("1", "4", "2", "3")
+    _skipping("rekordbox")
+
+
+@pytest.mark.parametrize("again", ((), ("account",), ("rekordbox",), ("rekordbox", "account")))
+def test_a_place_owed_is_held_though_rekordbox_is_back_in_the_last_whole_syncs_order(four, again):
+    """The card's, with a sync that skipped Tidal: both sides were left at 3, 2, 1, 4."""
+    _owed_where_rekordbox_was_put_back(four)
+    assert four.provider.members == ["t1", "t2", "t3", "t4"] and _owed(four) == "423"
+    four.puts("4", "1", "3", "2")
+    _on_tidal(four, "3214")
+    for side in again:
+        _skipping(side)
+        assert _owed(four) == "4"
+    for _ in range(2):
+        exited(sync())
+        _stands(four, "4321", "3214")
+    _reads(four)
+    exited(sync())
+    _settled_as(four, *"4321")
+
+
+def test_a_place_owed_is_held_with_neither_side_changed_since(four):
+    _owed_where_rekordbox_was_put_back(four)
+    exited(sync())
+    _stands(four, "1423", "1234")
+
+
+@pytest.mark.parametrize("tidal", ("4132", "4213"))
+def test_a_track_moved_on_tidal_since_its_place_was_owed_goes_where_it_was_moved(four, tidal):
+    _owed_where_rekordbox_was_put_back(four)
+    _on_tidal(four, tidal)
+    exited(sync())
+    _stands(four, tidal, tidal)
+
+
+def test_a_kept_order_that_does_not_say_what_is_owed_holds_no_place(four):
+    _owed_where_rekordbox_was_put_back(four)
+    _forgets_what_is_owed(four)
+    _on_tidal(four, "3214")
+    exited(sync())
+    _stands(four, "3214", "3214")
+
+
+def test_with_every_track_read_tidals_order_leads_there_as_it_did(four):
+    _owed_where_rekordbox_was_put_back(four, unread="")
+    _on_tidal(four, "3214")
+    exited(sync())
+    _settled_as(four, *"3214")
