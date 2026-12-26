@@ -4331,3 +4331,5 @@ R-3070 names the same function and is another fault, a row replaced by one of th
 The review drove the same with the clause that empties it taken out: both sides ended 1, 4, 3, 2, a place still owed to rekordbox stood, and 432 random scripts showed no loss.
 
 **Closes when:** the sync that passes a stop which sent no move places such a row by what that stop kept as owed, driven through `sync pair`. An issue: an order a person made on Tidal is undone and the pair said synced.
+
+**Closed 2026-12-26, #1938.** Where rekordbox's order led the stop, the sync that passes it places each such row by what the stop kept as owed, as with no stop (`places_unread` in `plan_pair`, `docs/restart/r3118.md`). `tests/test_sync_pair_unread_passed_stop.py` drives it. A stop Tidal's order led is R-3082's.
