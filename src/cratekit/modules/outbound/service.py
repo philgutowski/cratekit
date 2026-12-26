@@ -77,6 +77,10 @@ class Answered:
     named: frozenset[str] = frozenset()
     #: Each track an answer left out that may be there all the same, with the others its request asked for.
     left: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+    #: R-3059. When the playlist said its last track was added, as ISO 8601 UTC text, for each
+    #: track named: read inside the request that added it, so by the account's own clock. One it
+    #: gave no date from after that request is left out.
+    dated: Mapping[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)
