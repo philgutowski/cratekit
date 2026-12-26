@@ -611,7 +611,8 @@ def test_a_kept_order_that_lacked_it_on_tidal_says_nothing_of_its_place(four):
     _stands(four, "2413", "1243")
 
 
-def test_a_skipped_sync_finishing_a_stopped_order_does_not_say_what_is_owed(four):
+def test_a_skipped_sync_finishing_a_stopped_order_says_again_what_is_owed(four):
+    """R-3117. What the stop kept, so an order made on Tidal after it stands, 3's place among it."""
     _reads(four, "3")
     _on_tidal(four, "3124")
     _skipping("rekordbox")
@@ -619,9 +620,12 @@ def test_a_skipped_sync_finishing_a_stopped_order_does_not_say_what_is_owed(four
     four.puts("2", "1", "3", "4")
     _stops_before_a_move(four, rekordbox="apply")
     four.right()
+    owed = _owed(four)
     _skipping("account")
-    kept = four.pair().order_left
-    assert kept.finishing and kept.owed is None
+    assert four.pair().order_left.finishing and _owed(four) == owed == "213"
+    _on_tidal(four, "1432")
+    exited(sync())
+    _stands(four, "1432", "1432")
 
 
 def test_a_kept_order_from_before_this_is_judged_as_it_was(four):

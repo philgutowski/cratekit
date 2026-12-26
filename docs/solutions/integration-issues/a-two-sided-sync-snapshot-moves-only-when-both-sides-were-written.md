@@ -337,7 +337,7 @@ Four traps. What one plan follows is not what is owed: the first build let a pla
 row, or guessed where one not listed stands, clear the record too, and as that sync skipped rekordbox the
 place was forgotten though nothing had taken it. Nor is which of two rows that traded places was moved: the
 plan has to pick one, and a record of that pick settles the other's place for good. A track that read at the skipped sync may not at the next, so it is said of every row and
-not of the unread ones alone. And not knowing, a record from before this or a stop being finished, is
+not of the unread ones alone. And not knowing, a record from before this or a stop that sent moves, is
 kept apart from knowing that nothing is owed (None and an empty list), and is judged as it was.
 
 A stop with nothing left to finish knows as much as a skipped sync does (R-3079). It stays on record
@@ -345,6 +345,12 @@ until a whole sync, so "a stopped write is on record" is not "its order is being
 that it left every sync after the stop not knowing. What the stop kept before it asked the account
 anything says what was owed then, and holds only while it sent no move: a half done move carries a track
 the merge cannot read past others, and the place that leaves it in is nobody's.
+
+Nor is a sync that finishes the stopped order one that knows nothing (R-3117, 2026-12-26). Where it puts each row and
+what is owed are two questions: the stopped order answers the first, and what the stop kept still answers the second.
+Asked as one, the plan said not known, and as each write that keeps an order replaces the last, a plain second try that
+stopped the same way wiped what the first had known. A record written again by every later write must be handed on by
+every kind of plan, or the one that has no use for it is the one that loses it.
 
 ## The order owed one side is not the order owed the other (R-3052, 2026-12-24)
 
