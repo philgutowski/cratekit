@@ -609,6 +609,40 @@ def test_a_track_added_on_both_sides_beside_it_still_takes_tidals_place(four, sk
 
 
 @pytest.mark.parametrize("skipped", ("rekordbox", "account"))
+@pytest.mark.parametrize(
+    ("gone", "tidal", "puts", "ends"),
+    (
+        ("4", "51234", "12354", "51234"),
+        ("4", "12345", "12354", "12345"),
+        ("34", "51234", "12534", "51234"),
+        ("3", "51243", "12534", "51234"),
+        ("12", "34125", "51234", "12345"),
+    ),
+)
+def test_a_track_put_beside_its_row_and_elsewhere_on_tidal_takes_the_row_nowhere(
+    four, gone, tidal, puts, ends, skipped
+):
+    """5, new on both sides since, goes where Tidal has it: the first ended 5, 4, 1, 2, 3."""
+    _back_over_a_skip(four, gone, tidal.replace("5", ""), skipped)
+    four.puts(*puts, add=("5",))
+    _back(four, tidal)
+    _reads_and_settles(four, ends)
+
+
+def test_a_row_before_it_whose_place_tidal_was_owed_takes_it_nowhere(four):
+    """Neither row is new there: 1 goes back to Tidal's place as before, and 4 behind it ended second."""
+    _reads(four, "1")
+    four.puts("2", "3", "1", "4")
+    exited(sync())
+    four.world.account.withdrawn.add("t4")
+    four.provider.members.remove("t4")
+    exited(sync())
+    _back(four, "1234", "1", "4")
+    _skipping("rekordbox")
+    _reads_and_settles(four, "1234")
+
+
+@pytest.mark.parametrize("skipped", ("rekordbox", "account"))
 @pytest.mark.parametrize("then", ("rekordbox", "account", ""))
 def test_two_of_which_one_reads_first_both_keep_their_places(four, skipped, then):
     """The sync that gives Tidal the place of the one that reads is no move of the other."""
@@ -697,7 +731,7 @@ def test_one_swapped_for_a_new_release_since_the_skipped_sync_keeps_its_place(fo
 
 def test_the_gate_says_the_row_stays_and_tidals_order_changes_for_it(four):
     _back_over_a_skip(four, "3", "1243", "rekordbox")
-    said = "stays where rekordbox has it and the account's order is changed to match"
+    said = "keeps its place in rekordbox and the account's order is written to match"
     assert said not in _gate(four)
     _reads(four)
     _code, asked = drive(["sync", "pair"])

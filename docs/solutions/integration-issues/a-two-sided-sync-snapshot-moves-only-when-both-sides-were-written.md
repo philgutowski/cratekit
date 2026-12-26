@@ -299,6 +299,11 @@ leads and only the named rows stay. Nor is the snapshot's order what such a row 
 a sync that skipped rekordbox may have moved another returned track on the account itself, and that
 move of ours read as a person's.
 
+Where a row stays is a question about every row, not the one before it. Put straight behind its
+neighbour in rekordbox it went wherever that neighbour stood on the account, so a last track nobody had
+moved ended second behind one new on both sides. A row that reads is put where the fewest of the rows held
+at the last sync stand on the wrong side of it (`pair_plan._least_apart`), one new since not counted.
+
 The trap is a row matched afresh that the snapshot knew as another. A track removed from the
 collection and imported again is a new row, so read by its row the snapshot shows nothing owed for
 it, and the first build undid the place a person had given it. The second read the gone row as the

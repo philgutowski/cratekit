@@ -765,6 +765,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                     rekordbox_keys,
                     [alias(one) for one in listed_order],
                     left_there,
+                    reads=stay,
                     held_then=frozenset() if first_sync else frozenset(base.rekordbox),
                 )
                 if followed or left_there
@@ -1638,24 +1639,37 @@ def _with_rows_left(
     listed: Sequence[str],
     left: Collection[str],
     *,
+    reads: Collection[str],
     held_then: Collection[str],
 ) -> tuple[str, ...]:
     """``leading`` with each key of ``left`` put behind the row before it in rekordbox, its place there (R-3072).
 
     And behind a track rekordbox did not hold at the last sync (``held_then``) that stands
     there and is ``listed`` ahead of it, so one put first on the account stays first, as it
-    does once every track reads.
+    does once every track reads. One that ``reads`` goes by every row held then and not by the
+    one before it alone, which may be new or stand elsewhere on the account (R-3099).
     """
     placed = list(pair_merge.distinct(leading))
     for index, key in enumerate(rows):
         if key not in left:
             continue
         ahead = set(listed[: listed.index(key)]).difference(held_then)
-        at = next((placed.index(one) + 1 for one in reversed(rows[:index]) if one in placed), 0)
+        by = placed if key not in reads else set(held_then).intersection(placed)
+        at = next((placed.index(one) + 1 for one in reversed(rows[:index]) if one in by), 0)
+        if key in reads:
+            at = _least_apart(placed, before=by & set(rows[:index]), after=by & set(rows[index:]), behind=at)
         while at < len(placed) and placed[at] in ahead:
             at += 1
         placed.insert(at, key)
     return tuple(placed)
+
+
+def _least_apart(placed: Sequence[str], *, before: Collection[str], after: Collection[str], behind: int) -> int:
+    """The place in ``placed`` with the fewest of ``before`` and ``after`` on the wrong side of it, ``behind`` if as good (R-3099)."""
+    wrong = [len(before)]
+    for one in placed:
+        wrong.append(wrong[-1] - (one in before) + (one in after))
+    return min(range(len(wrong)), key=lambda at: (wrong[at], at != behind, at))
 
 
 def _certain(
