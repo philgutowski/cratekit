@@ -1101,6 +1101,18 @@ def test_a_move_a_sync_took_as_tidals_order_leads_over_none_made_since(four, ste
     _settled_as(four, *last)
 
 
+def test_a_place_guessed_for_a_track_a_sync_did_not_list_is_no_move_of_it(four):
+    """R-3108. Tidal's order led without 4, whose place the order kept only guesses, so 4 back last is nobody's move."""
+    _told(four, "unread 4", "account 2314")
+    with four.monkeypatch.context() as short:
+        four.provider.members.remove("t4")
+        short.setattr(LivePlaylist, "num_tracks", property(lambda one: len(four.provider.members) + 1))
+        _skipping("rekordbox")
+    four.provider.members.append("t4")
+    _told(four, "rekordbox 3421", "unread", "syncs", "syncs")
+    _settled_as(four, *"3421")
+
+
 def test_a_move_beside_a_short_listing_is_counted_once_all_is_listed(four):
     """R-3054. Off a short listing nothing is said of who moved, so rekordbox's order leads until a whole one."""
     _reads(four, "1")

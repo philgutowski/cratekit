@@ -1,0 +1,194 @@
+name = "r3108"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_led_move_kept"
+description = "_leading: a sync Tidal's order led keeps a move made by then as one to lead"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
+old = '''if led or track in before:'''
+new = '''if track in before:'''
+
+[[rows]]
+id = "M2_led_never_asked"
+description = "_leading: a move is let go though rekordbox's order, still owed, led"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
+old = '''    led = one.merged.leader == pair_merge.ACCOUNT
+'''
+new = '''    led = True
+'''
+
+[[rows]]
+id = "M3_led_only_where_counted"
+description = "_leading: a move is let go only by a sync that itself counted one"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
+old = '''    led = one.merged.leader == pair_merge.ACCOUNT
+'''
+new = '''    led = one.unread_reordered and one.merged.leader == pair_merge.ACCOUNT
+'''
+
+[[rows]]
+id = "M4_earlier_lead_kept"
+description = "_leading: a move the last sync's order had in it is kept where rekordbox's leads now"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
+old = '''if led or track in before:'''
+new = '''if led:'''
+
+[[rows]]
+id = "M5_earlier_leader_not_asked"
+description = "_leading: a move kept before is let go whichever side the last sync followed"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
+old = '''kept is not None and kept.leader == pair_merge.ACCOUNT:'''
+new = '''kept is not None:'''
+
+[[rows]]
+id = "M6_guessed_place_trusted"
+description = "_leading: a track Tidal did not list is let go, by a place only guessed"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
+old = '''        if track in absent:
+            return False
+        if led'''
+new = '''        if led'''
+
+[[rows]]
+id = "M7_taken_back_kept"
+description = "_leading: a track our own write put back where it was known stays moved"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
+old = '''return moved and track in sent and not'''
+new = '''return False and not'''
+
+[[rows]]
+id = "M8_sent_not_asked"
+description = "_leading: a move is let go wherever the order sent has the track"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
+old = '''track in sent and not pair_merge.moved_among(known, sent, (track,), one.account_now)'''
+new = '''track in sent'''
+
+[[rows]]
+id = "M9_sent_is_any_order"
+description = "order_left: the order kept is read as one this write sent though it sent none"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
+old = '''now if moved else ()'''
+new = '''now'''
+
+[[rows]]
+id = "M10_unmoved_let_go"
+description = "_leading: a track that was not moved is let go with those that were, by the order sent"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
+old = '''return moved and track in sent'''
+new = '''return track in sent'''
+
+[[rows]]
+id = "M11_leading_never_kept"
+description = "order_left: what may lead is never said apart from what rows are placed by"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
+old = '''leading=None if leading == unseen else leading,'''
+new = '''leading=None,'''
+
+[[rows]]
+id = "M12_rows_placed_by_what_leads"
+description = "order_left: rows are placed by what may lead alone, so a move let go is forgotten there too"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
+old = '''        unseen=unseen,
+'''
+new = '''        unseen=leading,
+'''
+
+[[rows]]
+id = "M13_leading_read_from_all"
+description = "_leading: starts from every move kept, not from those that may still lead"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
+old = '''listed, kept.may_lead if kept is not None else (), lets_go)'''
+new = '''listed, kept.unseen if kept is not None else (), lets_go)'''
+
+[[rows]]
+id = "M14_plan_leads_by_all"
+description = "as_left: the plan leads by every move kept"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
+old = '''alias=alias) for one in left.may_lead),'''
+new = '''alias=alias) for one in left.unseen),'''
+
+[[rows]]
+id = "M15_unplaced_by_all"
+description = "as_left: a track whose move was let go is left out of the order the account is held to"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
+old = '''for unseen in left.may_lead for one in unseen.tracks}'''
+new = '''for unseen in left.unseen for one in unseen.tracks}'''
+
+[[rows]]
+id = "M16_stop_leads_by_all"
+description = "_unseen_at_stop: a stop since leads by every move kept"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
+old = '''    for unseen in left.may_lead:
+'''
+new = '''    for unseen in left.unseen:
+'''
+
+[[rows]]
+id = "M17_later_stop_leads_by_all"
+description = "_order_stopped: what a stop is judged with carries every move kept"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_order_after_stop.py"]
+old = '''unseen=held.order_left.may_lead if held'''
+new = '''unseen=held.order_left.unseen if held'''
+
+[[rows]]
+id = "M18_counting_leaves_out_all"
+description = "_unread_reordered: a track whose place a sync took is still one it could not place"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
+old = '''    unseen = kept.may_lead if kept is not None else ()
+'''
+new = '''    unseen = kept.unseen if kept is not None else ()
+'''
+
+[[rows]]
+id = "M19_store_not_checked"
+description = "the pair store reads what may lead without checking it"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''for one in (*ordered.get("unseen", []), *ordered.get("leading", []))'''
+new = '''for one in (*ordered.get("unseen", []),)'''
+
+[[rows]]
+id = "M20_store_forgets"
+description = "the pair store writes nothing of what may lead"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py", "tests/test_sync_pair_unread_place.py"]
+old = '''if self.leading is not None else {}'''
+new = '''if self.leading else {}'''

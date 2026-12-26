@@ -273,19 +273,22 @@ def _leading(
 
     WHERE THE ACCOUNT'S ORDER LED THIS SYNC, the one it keeps says where every track listed
     stands, so a move made by then is in it. Not where rekordbox's led, though the move was
-    counted: no write took it. WHERE IT LED THE LAST SYNC and rekordbox's leads now, that is the
-    later order, so what was known to be moved by then is let go. NOR IS ONE STILL MOVED that
-    stands where it was last known in ``sent``, the order this write put the account in, else empty.
+    counted: no write took it. WHERE IT LED THE LAST SYNC, what was known to be moved by then is
+    let go too, whichever leads now. NOR IS ONE STILL MOVED that stands where it was last known in
+    ``sent``, the order this write put the account in, else empty. ONE NOT LISTED (``withheld``)
+    stands nobody knows where, so what was said of it stays.
     """
     kept = held.order_left
     absent = set(was) - set(one.account_listed) if one.withheld else set()
     led = one.merged.leader == pair_merge.ACCOUNT
     before: set[str] = set()
-    if kept is not None and kept.leader == pair_merge.ACCOUNT and not led:
+    if kept is not None and kept.leader == pair_merge.ACCOUNT:
         before = {track for unseen in kept.may_lead for track in unseen.moved}
 
     def lets_go(track: str, known: Sequence[str], moved: bool) -> bool:
-        if led and track not in absent or track in before:
+        if track in absent:
+            return False
+        if led or track in before:
             return True
         return moved and track in sent and not pair_merge.moved_among(known, sent, (track,), one.account_now)
 
