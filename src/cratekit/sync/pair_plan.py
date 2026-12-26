@@ -1682,7 +1682,7 @@ def _listed_since(
     and a sync that read one kept it as the order it left, so the one the account stood in all
     along would read as a move. For :data:`pair_held.LATELY` after that sync the list may also be
     from before a track it asked for and then stopped, so it must hold each, dated about then, or
-    from before one it took off or stopped at taking off, so it must hold none of those. An order
+    from before one it took off, or had still to take off when it stopped, so it must hold none. An order
     no sync since the snapshot read is not known here.
     """
     from cratekit.favorites import placeholders

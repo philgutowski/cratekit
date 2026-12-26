@@ -3516,10 +3516,11 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   track since that sync. Not where it stands as Tidal is known to have had it since
   the last whole sync, since that list may be an old one served again; nor, for six
   hours after that sync, where a track it asked Tidal for before it stopped is not
-  listed with a date from about then, or one it took off, or stopped at taking off,
-  still is. An old list from before the last whole sync, or one
-  no sync read, is not known for one, so look at the order the gate shows (R-3110).
-  After a sync that
+  listed with a date from about then, or one that had gone from Tidal by then, or that
+  it had still to take off when it stopped, is listed. An old list from before the
+  last whole sync, or one no sync read, is not always known for one, nor after a stop
+  that followed a sync that skipped a side, so look at the order the gate shows
+  (R-3110). After a sync that
   skipped rekordbox where such a move had Tidal's order lead, look at the order
   the next one asks you to approve before you approve it, since there an order
   you made after the skipped sync can still be undone: one you then make in
