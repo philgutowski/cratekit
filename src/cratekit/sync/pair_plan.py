@@ -1373,6 +1373,9 @@ def _since_finished(
     known = any(
         here <= {*start, *end} and pair_stopped.reached(start, end, reading) for start, end in ways
     )
+    if not known and not pair_stopped.told_since(kept, (*held.readings, *held.read_past)):
+        # R-3086. NOR IS ONE IT MAY HAVE BEEN LEFT IN by a sync that only added over an old list.
+        known = any(pair_stopped.shows(order, reading) for order in kept.may_stand)
     old_until = _old_until(kept) if whole else None
     if known and (old_until is None or pair_model._now() < old_until):
         return False

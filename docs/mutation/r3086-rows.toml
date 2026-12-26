@@ -1,0 +1,261 @@
+name = "r3086"
+pass_kind = "full"
+
+[[rows]]
+id = "W1_not_said"
+description = "order_left: the orders the account may stand in are not said, as before R-3086"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''        may_stand=may_stand,
+'''
+new = ''''''
+
+[[rows]]
+id = "W2_after_moves"
+description = "_may_stand: said after moves read back too"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''    if moved or not (one.finishing_order or one.stop_finished and pair_stopped.shows(was, one.account_listed)):
+'''
+new = '''    if not (one.finishing_order or one.stop_finished and pair_stopped.shows(was, one.account_listed)):
+'''
+
+[[rows]]
+id = "W3_a_persons_order_too"
+description = "_may_stand: said where two readings agreed on a person's order"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''    if moved or not (one.finishing_order or one.stop_finished and pair_stopped.shows(was, one.account_listed)):
+'''
+new = '''    if moved or not (one.finishing_order or one.stop_finished):
+'''
+
+[[rows]]
+id = "W4_only_while_finishing"
+description = "_may_stand: dropped where a list without the track shows the order last kept"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''    if moved or not (one.finishing_order or one.stop_finished and pair_stopped.shows(was, one.account_listed)):
+'''
+new = '''    if moved or not one.finishing_order:
+'''
+
+[[rows]]
+id = "W5_never_told"
+description = "_may_stand: no list ever tells where the add landed"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''    told = kept is None or pair_stopped.told_since(kept, (one.account_listed, *held.readings, *held.read_past))
+'''
+new = '''    told = kept is None
+'''
+
+[[rows]]
+id = "W6_told_by_kept_readings_alone"
+description = "_may_stand: the list this write's plan read does not tell"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''    told = kept is None or pair_stopped.told_since(kept, (one.account_listed, *held.readings, *held.read_past))
+'''
+new = '''    told = kept is None or pair_stopped.told_since(kept, (*held.readings, *held.read_past))
+'''
+
+[[rows]]
+id = "W7_nothing_asked"
+description = "_may_stand: said where the account was never asked for the add"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''    if asked and one.account_adds:
+'''
+new = '''    if one.account_adds:
+'''
+
+[[rows]]
+id = "W8_nothing_added"
+description = "_may_stand: said where nothing is added"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''    if asked and one.account_adds:
+'''
+new = '''    if asked:
+'''
+
+[[rows]]
+id = "W9_stop_ways_ignored"
+description = "_may_stand: after a stop, the order last kept is said, never those its moves can have left"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''            for order in one.stop_ways or (tuple(was), *orders)
+'''
+new = '''            for order in (tuple(was), *orders)
+'''
+
+[[rows]]
+id = "W10_furthest_way_alone"
+description = "_may_stand: only the furthest a stop's moves can have got is said"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''            for order in one.stop_ways or (tuple(was), *orders)
+'''
+new = '''            for order in one.stop_ways[-1:] or (tuple(was), *orders)
+'''
+
+[[rows]]
+id = "W11_first_add_forgotten"
+description = "_may_stand: a second add forgets the orders the first left in doubt"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''            for order in one.stop_ways or (tuple(was), *orders)
+'''
+new = '''            for order in one.stop_ways or (tuple(was),)
+'''
+
+[[rows]]
+id = "W12_every_known_order"
+description = "_may_stand: every order known since the snapshot is said with the additions"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''            for order in one.stop_ways or (tuple(was), *orders)
+'''
+new = '''            for order in one.stop_ways or (tuple(was), *orders, *(end for way in held.order_ways for end in way))
+'''
+
+[[rows]]
+id = "W13_without_the_additions"
+description = "_may_stand: an order is said without the additions"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''        there = (*one.account_listed, *one.account_adds)
+'''
+new = '''        there = one.account_listed
+'''
+
+[[rows]]
+id = "W14_its_own_order_too"
+description = "_may_stand: the order left is said among the others"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''    orders = tuple(order for order in dict.fromkeys(orders) if not pair_stopped.shows(now, order))
+'''
+new = '''    orders = tuple(dict.fromkeys(orders))
+'''
+
+[[rows]]
+id = "W15_not_before_asking"
+description = "apply_pair: not said before the account is asked, rekordbox skipped"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''            _keep_order(cfg, one, rekordbox_after=rekordbox_after, keep=keeping, asking=True)
+'''
+new = '''            _keep_order(cfg, one, rekordbox_after=rekordbox_after, keep=keeping)
+'''
+
+[[rows]]
+id = "W16_asked_though_skipped"
+description = "apply_pair: said once rekordbox is written though Tidal is skipped"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''keep=keeping, asking=account)'''
+new = '''keep=keeping, asking=True)'''
+
+[[rows]]
+id = "P1_told_ignored"
+description = "_since_finished: an order in doubt stays so though a kept reading tells"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''    if not known and not pair_stopped.told_since(kept, (*held.readings, *held.read_past)):
+'''
+new = '''    if not known:
+'''
+
+[[rows]]
+id = "P2_past_readings_ignored"
+description = "_since_finished: only the readings held now tell, none before them"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''    if not known and not pair_stopped.told_since(kept, (*held.readings, *held.read_past)):
+'''
+new = '''    if not known and not pair_stopped.told_since(kept, held.readings):
+'''
+
+[[rows]]
+id = "P3_doubt_ignored"
+description = "_since_finished: an order the account may stand in is a person's"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''        known = any(pair_stopped.shows(order, reading) for order in kept.may_stand)
+'''
+new = '''        known = False
+'''
+
+[[rows]]
+id = "S1_any_list_tells"
+description = "told_since: a list without the additions tells too"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''        not added.isdisjoint(reading) and not any(shows(order, reading) for order in kept.may_stand)
+'''
+new = '''        not any(shows(order, reading) for order in kept.may_stand)
+'''
+
+[[rows]]
+id = "S2_any_order_tells"
+description = "told_since: any list with an addition tells, whatever its order"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''        not added.isdisjoint(reading) and not any(shows(order, reading) for order in kept.may_stand)
+'''
+new = '''        not added.isdisjoint(reading)
+'''
+
+[[rows]]
+id = "S3_the_order_kept_alone_tells"
+description = "told_since: only a list in the order kept tells, one short of a track among them, as round one's fix had it"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''        not added.isdisjoint(reading) and not any(shows(order, reading) for order in kept.may_stand)
+'''
+new = '''        not added.isdisjoint(reading) and shows(kept.account, reading)
+'''
+
+[[rows]]
+id = "M1_not_kept"
+description = "OrderLeft: the orders are not written to the store"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''            **({"may_stand": [list(one) for one in self.may_stand]} if self.may_stand else {}),
+'''
+new = ''''''
+
+[[rows]]
+id = "M2_unfit_read"
+description = "PairStore: an order that is no list of tracks is read"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''            and all(_ids(one) for one in ordered.get("may_stand", []))
+'''
+new = ''''''
