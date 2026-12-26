@@ -786,14 +786,14 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     gained = frozenset(rekordbox_keys) if order_kept else frozenset()
     if base is not None:
         gained -= set(base.rekordbox)
-    if judging:
-        seen_since = set(held.order_left.rekordbox) if held.order_left is not None else set()
-        for one in (stopped_write, *stopped_write.stops) if stopped_write is not None else ():
-            seen_since.update(content_id for content_id, _row in one.rekordbox)
-        gained -= {as_key(content_id) for content_id in seen_since}
-    # A TRACK A SHORT LISTING WITHHOLDS is put so beside them, or the place this sync gives it would
-    # read as a person's at the next.
-    withheld = unseen.intersection(rekordbox_keys) if keeping and short is not None else frozenset()
+    if judging and held.order_left is not None:
+        # Kept beside a stop later than it too, where the order it left judges nothing.
+        gained -= {as_key(content_id) for content_id in held.order_left.rekordbox}
+    # EVERY ROW A SHORT LISTING DOES NOT SHOW is put so beside them, or the place this sync gives it
+    # would read as a person's at the next.
+    withheld: frozenset[str] = frozenset()
+    if keeping and short is not None:
+        withheld = frozenset(rekordbox_keys) - readable_keys - unread_keys
     if followed or keeping:
         leading = tuple(key for key in map(alias, places) if key in readable_keys or key in followed)
         leading, unplaced = pair_merge.standing_as(
@@ -1701,14 +1701,17 @@ def _with_rows_left(
 
     And behind a track rekordbox did not hold at the last sync (``gained``, or not in ``rows``) that
     stands there and is ``listed`` ahead of it, so one put first on the account stays first, as it
-    does once every track reads.
+    does once every track reads. One not ``listed``, which a short listing does not show, goes behind
+    every row before it, so no key of ``left`` changes sides with it (R-3106).
     """
     placed = list(pair_merge.distinct(leading))
     for index, key in enumerate(rows):
         if key not in left:
             continue
-        # One withheld is not listed, so nothing is ahead of it.
-        ahead = set(listed[: listed.index(key)] if key in listed else ()) - (set(rows) - set(gained))
+        if key not in listed:
+            placed.insert(max((placed.index(one) + 1 for one in rows[:index] if one in placed), default=0), key)
+            continue
+        ahead = set(listed[: listed.index(key)]) - (set(rows) - set(gained))
         at = next((placed.index(one) + 1 for one in reversed(rows[:index]) if one in placed), 0)
         while at < len(placed) and placed[at] in ahead:
             at += 1

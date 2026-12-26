@@ -214,3 +214,30 @@ def test_what_a_short_listing_gave_is_taken_for_no_place_of_a_persons(four, unre
     four.monkeypatch.setattr(LivePlaylist, "num_tracks", property(lambda one: four.provider.declared))
     four.provider.members[:] = [f"t{one}" for one in tidal]
     _ends(four, tidal, tidal)
+
+
+def test_nor_where_the_row_it_does_not_show_was_added_since_the_last_sync(four):
+    """5 went behind 3 in rekordbox, and Tidal has it so."""
+    _reads(four, "3")
+    four.puts("1", "3", "2", "4")
+    exited(sync())
+    four.puts("1", "3", "2", "5", "4", add=("5",))
+    _short(four, "2134")
+    exited(sync())
+    four.monkeypatch.setattr(LivePlaylist, "num_tracks", property(lambda one: four.provider.declared))
+    four.provider.members[:] = [f"t{one}" for one in "21354"]
+    _ends(four, "21354", "21354")
+
+
+def test_nor_where_neither_has_a_place(four):
+    """3 stands before 5 on both sides, and what is before each in rekordbox has moved."""
+    four.provider.members.append("t5")
+    exited(sync())
+    _reads(four, "3")
+    four.puts("1", "3", "2", "5", "4")
+    exited(sync())
+    _short(four, "4213")
+    exited(sync())
+    four.monkeypatch.setattr(LivePlaylist, "num_tracks", property(lambda one: four.provider.declared))
+    four.provider.members[:] = [f"t{one}" for one in "42135"]
+    _ends(four, "42135", "42135")

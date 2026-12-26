@@ -76,20 +76,24 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_one_unread.py", "tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_returned.py"]
 old = '''
-set(held.order_left.rekordbox) if held.order_left is not None else set()'''
+    if judging and held.order_left is not None:
+        # Kept'''
 new = '''
-set()'''
+    if False:
+        # Kept'''
 
 [[rows]]
-id = "R8_a_stopped_sync_forgotten"
-description = "plan_pair: what rekordbox held at a stop is not counted"
+id = "R8_not_beside_a_later_stop"
+description = "plan_pair: what rekordbox held is not counted where a stop is later than the sync that kept it"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_one_unread.py", "tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_returned.py"]
 old = '''
- for one in (stopped_write, *stopped_write.stops) if stopped_write is not None else ():'''
+    if judging and held.order_left is not None:
+        # Kept'''
 new = '''
- for one in ():'''
+    if judging and order_left is not None:
+        # Kept'''
 
 [[rows]]
 id = "R9_no_place_left_to_the_merge"
@@ -192,27 +196,27 @@ new = '''
 
 [[rows]]
 id = "R17_withheld_as_it_was"
-description = "plan_pair: a track a short listing withholds is left to the merge"
+description = "plan_pair: a track a short listing does not show is left to the merge"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_one_unread.py", "tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_returned.py"]
 old = '''
-if keeping and short is not None else frozenset()
-'''
+    if keeping and short is not None:
+        withheld'''
 new = '''
-if False else frozenset()
-'''
+    if False:
+        withheld'''
 
 [[rows]]
 id = "R18_withheld_is_named"
-description = "plan_pair: a track a short listing withholds is named as one that does not read"
+description = "plan_pair: a track a short listing does not show is named as one that does not read"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_one_unread.py", "tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_returned.py"]
 old = '''
-if key in unplaced & unread_keys and'''
+if key in unplaced & unread_keys and pair_merge.passed_by(key, merged.order, listed_as)'''
 new = '''
-if key in unplaced and key in listed_as + list(withheld) and'''
+if key in unplaced and (key not in unread_keys or pair_merge.passed_by(key, merged.order, listed_as))'''
 
 [[rows]]
 id = "R19_no_place_beside_a_gained_one"
@@ -224,3 +228,27 @@ old = '''
 listed_as, unplaced, gained=gained'''
 new = '''
 listed_as, unplaced, gained=()'''
+
+[[rows]]
+id = "R20_only_those_of_the_last_sync"
+description = "plan_pair: only a track the last whole sync held is placed beside them off a short listing"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_one_unread.py", "tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_returned.py"]
+old = '''
+frozenset(rekordbox_keys) - readable_keys - unread_keys
+'''
+new = '''
+unseen.intersection(rekordbox_keys)
+'''
+
+[[rows]]
+id = "R21_withheld_behind_its_neighbour"
+description = "_with_rows_left: a withheld one with no place goes behind the row before it alone"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_one_unread.py", "tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_returned.py"]
+old = '''
+placed.insert(max((placed.index(one) + 1 for one in rows[:index] if one in placed), default=0), key)'''
+new = '''
+placed.insert(next((placed.index(one) + 1 for one in reversed(rows[:index]) if one in placed), 0), key)'''

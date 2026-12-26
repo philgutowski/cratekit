@@ -3521,7 +3521,9 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   Tidal's order has no such place, two tracks it stood between having changed sides,
   it stays behind the nearest one before it in rekordbox that stays, and unless
   that is where Tidal lists it, the gate and the sync's warning name it, since once
-  it reads Tidal may take that place too (R-3080, R-3106). While a stopped order is
+  it reads Tidal may take that place too (R-3080, R-3106). Where Tidal served the
+  playlist short, each track it did not list keeps rekordbox's side of such a track, and is
+  not named. While a stopped order is
   being finished it stays behind that nearest one, and nothing names it. Moving one on Tidal while a plan
   that places it, or leaves it because it was back last, waits at its gate stops the
   write as moved. An order written on
