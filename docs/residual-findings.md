@@ -4266,6 +4266,8 @@ beside it agrees. The sync's own add, off in rekordbox alone since, then comes b
 
 **Closes when:** a row in the playlist now and at the snapshot is read there as the track it is matched to now, for the order alone, never where the linked row stood beside it or has several releases. Built and driven at R-3070 and taken out as wider than its card. An issue: an order a person made in rekordbox is undone and the pair said synced.
 
+**Closed 2026-12-26, #1931.** Such a row is read in the last snapshot's order, and in the one a skipped sync kept, as the track it is matched to now, for who changed the order alone (`pair_plan._put_in_for`), wherever the pair says whose order its snapshot holds (`pairs.Pair.order_told`, `docs/restart/r3113.md`). `tests/test_sync_pair_replaced_moved.py` drives it.
+
 ---
 
 ## R-3114. Where a track Tidal lists with no title or artist reads at the sync straight after one that skipped a side, the place rekordbox gave it is undone
