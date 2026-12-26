@@ -200,6 +200,48 @@ def test_an_order_made_on_tidal_since_the_add_is_not_moved_from_one_old_list(fou
     _settled_as(four, *last)
 
 
+def test_a_reading_from_before_a_later_add_does_not_date_the_order_since(four):
+    """Read in Tidal's own order once, then 6 added over a list short of 5. Seven hours on, one short of 6 shows it."""
+    _sent(four)
+    _five_lands_over(four, "2134")
+    _left_out(four)
+    four.puts(*"213456", add=("6",))
+    _served_short(four, "withheld", "5")
+    _served(four, "2134", lambda: _skipping("rekordbox"))
+    _served_whole(four, "432156")
+    assert _before(four) == ["432156"]
+    _hours_on(four, 7)
+    _served_short(four, "withheld", "6")
+    four.right()
+    exited(sync())
+    _served_whole(four, "432156")
+    _stays(four, "432156")
+
+
+def test_a_reading_in_another_of_the_orders_before_does_not_agree(four):
+    """5 and 6 added over two old lists, so Tidal may stand in either order before."""
+    _sent(four)
+    _five_lands_over(four, "1234")
+    four.puts(*"213456", add=("6",))
+    _served(four, "2134", lambda: _skipping("rekordbox"))
+    assert _before(four) == ["123456", "432156"]
+    for old in ("123456", "432156"):
+        _served(four, old, lambda: _left_out(four))
+    _stays(four, "213456")
+
+
+@pytest.mark.parametrize("order", ("43216", "43261"))
+def test_with_the_first_of_two_tracks_taken_off_tidal_the_order_there_is_a_persons(four, order):
+    _sent(four)
+    _five_lands_over(four, "1234")
+    four.puts(*"213456", add=("6",))
+    _served(four, "2134", lambda: _skipping("rekordbox"))
+    four.right()
+    four.provider.members[:] = [f"t{one}" for one in order]
+    exited(sync())
+    _settled_as(four, *order)
+
+
 def test_past_six_hours_after_the_add_the_order_before_is_a_persons(four):
     _sent(four)
     _five_lands_over(four, "2134")
@@ -307,7 +349,8 @@ def test_nor_is_one_from_between_two_adds(four):
     four.puts(*"123456", add=("6",))
     _served(four, "1234", lambda: _skipping("rekordbox"))
     assert _tidal(four) == "214356" and "432156" in _before(four)
-    _served(four, "43215", lambda: _skipping("rekordbox"))
+    for _ in range(2):
+        _served(four, "43215", lambda: _skipping("rekordbox"))
     for _ in range(2):
         four.right()
         exited(sync())
