@@ -1596,6 +1596,7 @@ def test_a_track_moved_on_tidal_since_its_place_was_owed_goes_where_it_was_moved
 def test_a_kept_order_that_does_not_say_what_is_owed_holds_no_place(four):
     _owed_where_rekordbox_was_put_back(four)
     _forgets_what_is_owed(four)
+    four.puts("4", "1", "3", "2")
     _on_tidal(four, "3214")
     exited(sync())
     _stands(four, "3214", "3214")
@@ -1603,6 +1604,7 @@ def test_a_kept_order_that_does_not_say_what_is_owed_holds_no_place(four):
 
 def test_with_every_track_read_tidals_order_leads_there_as_it_did(four):
     _owed_where_rekordbox_was_put_back(four, unread="")
+    four.puts("4", "1", "3", "2")
     _on_tidal(four, "3214")
     exited(sync())
     _settled_as(four, *"3214")
