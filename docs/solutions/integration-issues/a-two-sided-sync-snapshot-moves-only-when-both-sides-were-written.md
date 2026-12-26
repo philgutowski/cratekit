@@ -393,6 +393,12 @@ moved, and takes it along at the row's next move, so the order is written on the
 write moves no track that reads, so finished as a stopped order it sends nothing and leaves the sides
 apart after all: stopped before its first move it is planned again from the kept order.
 
+That kept order is from before the stopped sync's own adds (R-3132, 2026-12-26). A row it added beside the
+first is in rekordbox's list there, not in the account's, and is not said to be owed anything, so it stood
+between the first and the unread track and both lost their place. The stop's own record has what is missing:
+the account as read back after the adds, and the order it owed. A row in the first and not in the kept order is
+its own add; one a person added on the account is in both.
+
 ## And a move of it is a change of the account's order (R-3054, 2026-12-24)
 
 Who changed the order was told from the tracks that read, so a move of one that does not, alone, was no
