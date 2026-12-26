@@ -1653,7 +1653,7 @@ def _unread_followed(
         there = tuple(matched.get(row) or as_key(row) for row in kept.rekordbox)
         replaced -= moved | (set(there) - pair_merge.out_of_run(left, there, replaced))
     owed = (owed | replaced) - settled
-    now = tuple(key for key in now if key not in swapped)
+    all_now, now = now, tuple(key for key in now if key not in swapped)
     others = [key for key in now if key not in keys]
     since = [left]
     if kept is not None:
@@ -1669,15 +1669,13 @@ def _unread_followed(
     elif alone(left):
         owed -= replaced
     if kept is not None and kept.owed is not None and not any(map(alone, since)):
-        # Apart from a track moved on the account alone, or gone from it, is that, never a place owed.
-        here_still = set(now) - moved
-        there, stood = (
-            tuple(key for key in one if key in here_still) for one in (left, map(as_key, kept.rekordbox))
-        )
+        # Apart from a track moved on the account alone, or gone from a side, is that, never a place owed.
+        there = tuple(key for key in left if key in all_now and key not in moved)
+        stood = tuple(as_key(row) for row in kept.rekordbox if row in standing)
         named = keys.intersection(there, stood) & {as_key(row) for row in kept.owed if row in rows}
         apart = pair_merge.out_of_run(there, stood, named)
         apart |= {key for key in named if pair_merge.passed_by(key, there, stood) - named}
-        owed |= apart - pair_merge.moved_among(left, now, named, now)
+        owed |= apart - pair_merge.moved_among(left, all_now, named, all_now)
     followed = keys - owed
     return {key: here[key] for key in followed}, still | (frozenset(unread) - keys)
 

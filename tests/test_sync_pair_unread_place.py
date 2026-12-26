@@ -1689,10 +1689,12 @@ def test_a_place_tidal_has_stands_with_rekordbox_back_in_the_last_whole_syncs_or
     _stands(four, tidal, tidal)
 
 
-def test_a_place_owed_only_past_a_track_taken_off_tidal_since_is_owed_no_more(four):
+@pytest.mark.parametrize("side", ("account", "rekordbox"))
+def test_a_place_owed_only_past_a_track_taken_off_since_is_owed_no_more(four, side):
     _through(four, "1234", "1", ("account", "1234", "2134"), ("rekordbox", "1234", ""))
     assert _owed(four) == "12"
     four.puts("3", "1", "2", "4")
-    four.provider.members[:] = ["t1", "t4", "t3"]
+    _on_tidal(four, "2143")
+    four.takes_off(side, "2")
     exited(sync())
     _stands(four, "143", "143")

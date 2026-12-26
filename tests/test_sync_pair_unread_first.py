@@ -21,7 +21,12 @@ from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
 from tests.test_sync_pair_order_since import _on_tidal, _skipping
 from tests.test_sync_pair_order_since import four as four  # noqa: PLC0414
 from tests.test_sync_pair_two_stops import pair as pair  # noqa: PLC0414
-from tests.test_sync_pair_unread_place import _approved, _reads, _stands
+from tests.test_sync_pair_unread_place import (
+    _approved,
+    _owed_where_rekordbox_was_put_back,
+    _reads,
+    _stands,
+)
 
 
 class Hand:
@@ -188,6 +193,20 @@ def _swapped(pair, old: str, new: str, *, code: str = "", at: int | None = None)
     place = members.index(f"t{old}")
     members.remove(f"t{old}")
     members.insert(place if at is None else at, f"t{new}")
+
+
+@pytest.mark.parametrize("tidal, ends", (("3214", "4321"), ("4132", "4132")), ids=("left-there", "moved-there"))
+def test_a_release_swapped_in_is_held_in_a_place_owed_with_rekordbox_back_in_the_last_whole_syncs_order(
+    four, tidal, ends
+):
+    """R-3115. The swap is nobody's move, and one moved there since goes where it was moved."""
+    _owed_where_rekordbox_was_put_back(four)
+    four.puts("4", "1", "3", "2")
+    _on_tidal(four, tidal)
+    _swapped(four, "4", "4r")
+    exited(sync())
+    assert "".join(four.held) == ends
+    assert four.provider.members == [f"t{one}".replace("t4", "t4r") for one in tidal]
 
 
 @pytest.mark.parametrize("skipped", ((), ("rekordbox",), ("account",), ("rekordbox", "rekordbox")))
