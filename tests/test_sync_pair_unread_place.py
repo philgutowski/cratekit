@@ -2298,3 +2298,31 @@ def _on_tidal_again(pair: Twice, order: str, absent: str) -> None:
     """Tidal lists the track it had left out, where it stood."""
     pair.provider.members.append(f"t{absent}")
     _on_tidal(pair, order)
+
+
+@pytest.mark.parametrize("unread", ("", "1"))
+@pytest.mark.parametrize("rekordbox", ("skip", "apply"))
+def test_a_stop_of_that_order_before_its_first_move_forgets_no_place(four, rekordbox, unread):
+    """Whether the track reads after the stop or not."""
+    _added_behind(four)
+    _reads(four)
+    _stops_before_a_move(four, rekordbox=rekordbox)
+    four.right()
+    _reads(four, *unread)
+    exited(sync())
+    _stands(four, "43261", "43261")
+    _reads_again(four, "43261")
+
+
+@pytest.mark.parametrize("unread", ("", "1"))
+def test_a_stop_among_the_moves_of_that_order_is_finished(four, unread):
+    _added_behind(four)
+    _reads(four)
+    four.stopped_by(lands=True, move=1)
+    four.right()
+    _reads(four, *unread)
+    # The first may have read an old list, so it only waits.
+    exited(sync())
+    exited(sync())
+    _stands(four, "43261", "43261")
+    _reads_again(four, "43261")

@@ -471,6 +471,22 @@ def test_a_stopped_order_finished_since_forgets_none_of_it(four):
     assert four.held == ["5", "1", "4", "3", "2"]
 
 
+@pytest.mark.parametrize("skipped", (None, "rekordbox", "account"))
+def test_a_row_a_skipped_sync_added_after_one_back_last_goes_before_it_once_it_reads(four, skipped):
+    """R-3133. 6 was put before 4 in rekordbox, and went last on both sides."""
+    _withdrawn(four, "4")
+    _back(four, "1234", "4")
+    exited(sync())
+    four.puts(*"12364", add=("6",))
+    _skipping("rekordbox")
+    assert four.provider.members == [f"t{one}" for one in "12346"]
+    _reads(four)
+    if skipped:
+        _skipping(skipped)
+    exited(sync())
+    _settled_as(four, *"12364")
+
+
 def test_a_pair_whose_record_alone_says_it_is_not_settled_once_it_reads(four, monkeypatch):
     """Its row was last in rekordbox too, so a sync has nothing else to write."""
     told: list[frozenset[str]] = []
