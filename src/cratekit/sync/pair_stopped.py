@@ -959,7 +959,8 @@ def may_have_placed(
 
     EVERY MOVE THAT MAY HAVE BEEN SENT COUNTS, landed or not. One of ``tracks`` those moves
     knew and ``now`` does not list may stand anywhere, and so may any where the list is not
-    ``whole``, a row or none. A stop that does not say whether it
+    ``whole``, a row or none. Where one is gone, one of ``tracks`` they never knew may be it, in
+    another release the service swapped in, which no row tells. A stop that does not say whether it
     sent a move may have sent any.
     """
     asked = tuple(tracks)
@@ -973,7 +974,8 @@ def may_have_placed(
             pair_merge.distinct(map(alias, way))
             for way in passed(stop.start, stop.target)[: stop.sent + 1]
         ]
-        if not whole and not set(began) <= set(listed):
+        strange = set(asked).intersection(listed).difference(began)
+        if (strange or not whole) and not set(began) <= set(listed):
             return True
         for one in set(asked).intersection(began):
             if one not in listed:

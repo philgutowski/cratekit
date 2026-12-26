@@ -3532,7 +3532,7 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   version before these, one that finishes a
   stopped order, or stops while finishing one, and any after it until a whole
   sync, one after a stop whose moves may have put any such track where it stands
-  or that Tidal served without one, and a whole sync straight after a
+  or that Tidal served without a track those moves knew, and a whole sync straight after a
   stop do not say which led, so there rekordbox's place is kept wherever the two
   sides differ. A place rekordbox still had
   for it at the last sync of both sides stands though you replace the row with

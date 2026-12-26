@@ -212,5 +212,23 @@ description = "may_have_placed: a list not whole hides nothing"
 file = "src/cratekit/sync/pair_stopped.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_stop_moves.py", "tests/test_sync_pair_unread_passed_stop.py"]
-old = '''        if not whole and not set(began) <= set(listed):'''
-new = '''        if False:'''
+old = '''        if (strange or not whole) and not set(began) <= set(listed):'''
+new = '''        if strange and not set(began) <= set(listed):'''
+
+[[rows]]
+id = "R23_a_swapped_release_passed_over"
+description = "may_have_placed: an unread track the moves never knew is not read as one of theirs that is gone"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_stop_moves.py", "tests/test_sync_pair_unread_passed_stop.py"]
+old = '''        if (strange or not whole) and not set(began) <= set(listed):'''
+new = '''        if not whole and not set(began) <= set(listed):'''
+
+[[rows]]
+id = "R24_any_new_track_read_as_theirs"
+description = "may_have_placed: a new unread track holds what is owed back though none the moves knew is gone"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_stop_moves.py", "tests/test_sync_pair_unread_passed_stop.py"]
+old = '''        if (strange or not whole) and not set(began) <= set(listed):'''
+new = '''        if strange or not whole and not set(began) <= set(listed):'''

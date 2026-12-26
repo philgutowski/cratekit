@@ -21,7 +21,7 @@ from tests.test_sync_pair_failed_add_request import _settled_as
 from tests.test_sync_pair_order_since import _on_tidal, _skipping, _stops_before_a_move
 from tests.test_sync_pair_order_since import four as four  # noqa: PLC0414
 from tests.test_sync_pair_two_stops import pair as pair  # noqa: PLC0414
-from tests.test_sync_pair_unread_first import _same_isrc
+from tests.test_sync_pair_unread_first import _same_isrc, _swapped
 from tests.test_sync_pair_unread_place import _owed, _reads, _short_of, _stands
 
 
@@ -192,6 +192,30 @@ def test_a_row_off_the_playlist_as_the_stop_is_passed_takes_no_place_the_moves_g
     _settled_as(four, *"1432")
 
 
+@pytest.mark.parametrize("put", ("1", "9"))
+def test_a_release_swapped_in_while_its_row_is_off_takes_no_place_the_moves_gave_it(four, put):
+    """No row says the release Tidal lists now is the one the moves carried, and the old one is gone."""
+    _only_another_moved(four, rekordbox="skip")
+    _swapped(four, "1", "6")
+    assert _tidal(four) == "4632"
+    for _ in range(3):
+        gated(rekordbox="skip", account="skip")
+    four.takes_off("rekordbox", "1")
+    if put == "9":
+        _same_isrc(four.world, isrc("1"), "9")
+        four.world.account.catalog["9"] = "t6"
+        four.puts("9", *four.held, add=("9",))
+    _skipping("account")
+    assert four.pair().order_left.owed is None
+    if put == "1":
+        four.puts("1", *four.held, add=("1",))
+    exited(sync())
+    _reads(four)
+    exited(sync())
+    exited(sync())
+    assert "".join(four.held) == f"{put}432" and _tidal(four) == "6432"
+
+
 def test_a_list_served_short_of_a_track_with_no_row_says_nothing(four):
     """Neither side shows it then, and both may again."""
     _only_another_moved(four, rekordbox="skip")
@@ -289,6 +313,12 @@ def test_a_list_not_whole_may_hide_any_track_the_moves_knew():
     assert pair_stopped.may_have_placed(stops, tuple("432"), (), whole=False, alias=str)
     assert not pair_stopped.may_have_placed(stops, tuple("432"), (), whole=True, alias=str)
     assert not pair_stopped.may_have_placed(stops, tuple("1432"), ("1",), whole=False, alias=str)
+
+
+def test_an_unread_track_the_moves_never_knew_may_be_one_of_theirs_only_where_one_is_gone():
+    stops = (_stop("1234", "1243", 1),)
+    assert pair_stopped.may_have_placed(stops, tuple("4632"), ("6",), whole=True, alias=str)
+    assert not pair_stopped.may_have_placed(stops, tuple("14326"), ("6",), whole=True, alias=str)
 
 
 def test_a_release_tidal_swapped_since_is_the_track_the_moves_carried():
