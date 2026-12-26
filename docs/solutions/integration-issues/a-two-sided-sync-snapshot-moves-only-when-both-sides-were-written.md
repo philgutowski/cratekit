@@ -263,6 +263,17 @@ before the write and each its moves can have left. The record is also written ag
 so one that says moved says it as of then: the plan asks whether the track stood moved where the write it
 finishes began.
 
+A stop keeps this for itself too (R-3073): before its first move it writes down what it could not read, so
+the record is there with no skipped sync before it. It is read only while that is the one stop since the
+snapshot, since a second one's record is judged from where the first one's moves left the rest, and it said a
+track nobody touched was moved.
+
+A kept move is a reason to lead only while the two sides disagree about it. The first build led for one the
+person had since made in rekordbox too, and rewrote both sides, which already agreed, to the stopped order;
+and for one of a track the same sync was taking off. So it is judged over the tracks both sides still hold,
+and not at all where rekordbox stands as Tidal does or did. That is asked of the tracks the stopped write
+found on Tidal, or its own add, which lands last, reads as the disagreement.
+
 ## A track the merge cannot read still has a place (R-3043, 2026-12-24)
 
 A track the account lists with no title is left out of the merge and does not hold the snapshot

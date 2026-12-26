@@ -705,6 +705,14 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                     else as_left(order_left).unseen_moved
                 ),
             )
+        elif judging:
+            # R-3073. WITH NO SUCH SYNC the stop itself kept what it could not read, as it began.
+            stopped = replace(
+                stopped,
+                unseen_moved=_unseen_at_lone_stop(
+                    held, stopped_write, listed_keys, rekordbox_keys, alias=alias
+                ),
+            )
     judged = stopped
     if judged is None and judging:
         # R-3038. NOTHING IS LEFT TO FINISH, so who changed the order since is told from
@@ -1443,6 +1451,39 @@ def _unseen_at_stop(
             ):
                 return True
     return False
+
+
+def _unseen_at_lone_stop(
+    held: Any,
+    write: pair_stopped.StoppedWrite,
+    now: Sequence[str],
+    rekordbox: Sequence[str],
+    *,
+    alias: Callable[[str], str],
+) -> bool:
+    """Whether a track ``write`` could not read leads now it reads, no sync before it having skipped a side (R-3073).
+
+    ONLY WHERE IT IS THE ONE STOP SINCE THE SNAPSHOT, which kept that track before any move of
+    ours: a later one found it where the first one's own moves may have carried it.
+    AMONG THE TRACKS BOTH SIDES STILL HOLD, since a move of one this sync takes off, or past
+    one, leaves no order to keep.
+    NOR WHERE REKORDBOX STANDS AS THE ACCOUNT does, or did as that write found it: the person
+    has the order they made there on both sides, and the stopped one would undo it on both.
+    Asked of the tracks it found there alone, since its own adds land last, where nobody put them.
+    """
+    if held.order_left is None or len(write.stops) != 1:
+        return False
+    here = set(rekordbox)
+    both = [key for key in now if key in here]
+    shown = set(both)
+    rows = [key for key in rekordbox if key in shown]
+    found = pair_merge.distinct(alias(one) for one in held.order_left.account)
+    then = set(found)
+    return (
+        pair_merge.order_changed(rows, [key for key in both if key in then])
+        and pair_merge.order_changed(rows, found)
+        and _unseen_at_stop(held.order_left, write, both, alias=alias)
+    )
 
 
 def _unread_followed(
