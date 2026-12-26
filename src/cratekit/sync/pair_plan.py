@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import replace
 from datetime import datetime, timedelta
@@ -525,16 +526,33 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     judging = order_kept and not first_sync
     listed_keys = tuple(account_keys)
     order_left = _kept_order(held, stopped_write) if judging else None
-    if judging and stopped_write is None:
-        # R-3070. For who changed the order alone, never for which tracks each side held.
-        stood = _with_owed_placed(
-            base_rekordbox,
-            held.owed,
-            now=rekordbox_keys,
-            matches={remote_of(key): content_of[key] for key in rekordbox_keys},
-            certain=certain,
-            alias=alias,
+    put_in: Mapping[str, tuple[str, str]] = {}
+    if not first_sync and stopped_write is None:
+        put_in = _put_in_for(content_of, links, certain=certain)
+
+    def order_keys(content_ids: Sequence[str]) -> tuple[str, ...]:
+        """The keys of the rows a side stood in, for who changed its order alone (R-3113).
+
+        A row put in for one its track's link still names stood as that track there too,
+        unless the linked one stood beside it.
+        """
+        return tuple(
+            put_in[one][0] if one in put_in and put_in[one][1] not in content_ids else as_key(one)
+            for one in content_ids
         )
+
+    if not first_sync and stopped_write is None:
+        # R-3070, R-3113. For who changed the order alone, never for which tracks each side held.
+        stood = order_keys([member.content_id for member in base_members])
+        if judging:
+            stood = _with_owed_placed(
+                stood,
+                held.owed,
+                now=rekordbox_keys,
+                matches={remote_of(key): content_of[key] for key in rekordbox_keys},
+                certain=certain,
+                alias=alias,
+            )
         if stood != base_rekordbox:
             base = replace(base, order=pair_merge.Base(account=base_account, rekordbox=stood))
 
@@ -562,7 +580,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         unplaced = {alias(one) for unseen in left.unseen for one in unseen.tracks}
         return pair_merge.Stopped(
             account=tuple(key for key in stood if key not in unplaced),
-            rekordbox=tuple(as_key(content_id) for content_id in left.rekordbox),
+            rekordbox=order_keys(left.rekordbox),
             leader=left.leader,
             unseen_moved=any(_unseen_moved(one, stood, listed, alias=alias) for one in left.unseen),
         )
@@ -1777,6 +1795,27 @@ def _with_rows_left(
             at += 1
         placed.insert(at, key)
     return tuple(placed)
+
+
+def _put_in_for(
+    content_of: Mapping[str, str],
+    links: Mapping[str, str],
+    *,
+    certain: Callable[[Mapping[str, str]], Collection[str]],
+) -> dict[str, tuple[str, str]]:
+    """Each row put in for another that is still in the collection, with the key it is read as and that other row (R-3113).
+
+    The link of its track names the other for as long as the collection holds it, so a past
+    order would read this one as no track. Never where the match is not ``certain``, nor for
+    a row several releases link, since which of them it is put in for is not known.
+    """
+    releases = Counter(links.values())
+    matches = {
+        track: row
+        for key, row in content_of.items()
+        if (track := remote_of(key)) in links and links[track] != row and releases[links[track]] == 1
+    }
+    return {matches[track]: (remote_key(track), links[track]) for track in certain(matches)}
 
 
 def _with_owed_placed(
