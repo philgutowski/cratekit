@@ -585,6 +585,11 @@ class PairPlan:
     account_adds: tuple[str, ...] = ()
     account_removes: tuple[str, ...] = ()
     account_order: tuple[str, ...] | None = None
+    #: R-3131. The order the account is given instead where rekordbox is skipped, whose sync adds
+    #: a row last there and keeps the place it is owed (R-3081).
+    order_skipping: tuple[str, ...] | None = None
+    #: R-3131. Whether ``account_order`` puts a row this write adds before a track not read there.
+    adds_before: bool = False
     #: Rekordbox rows the account has no track for, named with the reason.
     unmatched: tuple[Named, ...] = ()
     #: Account tracks the library lacks, by remote id, as the intake job freezes them.

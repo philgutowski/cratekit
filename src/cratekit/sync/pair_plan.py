@@ -503,9 +503,17 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         )
 
     based_on = stopped_write
+    # R-3131. A row a stop added last, which its own order puts before a track not read.
+    unsent: frozenset[str] = frozenset()
+    if stopped_write is not None and not first_sync:
+        unsent = _added_unsent(stopped_write, held, listed_order or account_now, unread, alias=alias)
     if stopped_write is not None and not first_sync and _put_before_unsent(stopped_write, held, unread):
         # R-3081. WHAT IT HELD IS READ AS EVER, AND NO ORDER IS LEFT TO FINISH: the kept order still says
         # the row is owed its place, or that it has it.
+        # R-3131. BUT NOT OF ONE THAT STOP ADDED, read from its own order, and where a sync before
+        # it skipped a side the kept order alone is read.
+        if not held.order_left.stops_alone:
+            unsent = frozenset()
         stopped_write = None
 
     taken_off = _own_adds_taken_off(
@@ -832,6 +840,8 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         # before, and STILL OWED THAT PLACE until Tidal has it, or a sync that skips Tidal forgets
         # it. A list served short says nothing of it.
         late = _added_last(held, order_left, listed_order, alias=alias, as_key=as_key)
+        if stopped_write is None:
+            late |= unsent
         if late and followed:
             stood = tuple(map(as_key, order_left.rekordbox))
             # A row with no track there stands between two as one not read does.
@@ -980,6 +990,8 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     account_order: tuple[str, ...] | None = None
     account_before: tuple[str, ...] = ()
     order_unkept = False
+    order_skipping: tuple[str, ...] | None = None
+    adds_before = False
     row_order: tuple[str, ...] | None = None
     if short is None:
         # U208. Every release of a removed track goes.
@@ -1026,6 +1038,22 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                 taking,
             )
             account_before = tuple(listed_order or account_now)
+        order_skipping = account_order
+        if order_kept and (unsent or account_adds and stopped_write is None):
+            # R-3131. A ROW THIS SYNC ADDS IS PUT BEFORE THE TRACK NOT READ IT STANDS JUST BEFORE
+            # IN REKORDBOX, whichever side leads, or the sides are recorded apart on that track and
+            # the next move of the row on the account takes it along. No track that reads moves for it.
+            as_added = account_order or after
+            passing = _put_before(
+                as_added,
+                [one for one in as_added if one not in unread],
+                merged.order,
+                {alias(one): one for one in reversed(as_added) if alias(one) in unread_rows | followed.keys()},
+                {*map(alias, account_adds), *unsent, *set(merged.order).difference(map(alias, as_added))},
+                alias=alias,
+            )
+            if adds_before := passing != as_added:
+                account_order, account_before = passing, tuple(listed_order or account_now)
 
     for remote_id in acquire:
         reader.asked.setdefault(remote_id, (target.key, name))
@@ -1041,6 +1069,8 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         account_adds=account_adds,
         account_removes=account_removes,
         account_order=account_order,
+        order_skipping=order_skipping,
+        adds_before=adds_before,
         unmatched=tuple(unmatched),
         acquire=acquire,
         awaiting=tuple(awaiting),
@@ -1979,6 +2009,46 @@ def _put_before(
     return tuple(places)
 
 
+def _added_unsent(
+    write: pair_stopped.StoppedWrite,
+    held: Any,
+    listed: Sequence[str],
+    unread: Collection[str],
+    *,
+    alias: Callable[[str], str],
+) -> frozenset[str]:
+    """The keys the stops of ``write``, none of which sent a move, were to put before an unread track, last there still (R-3131).
+
+    Each added its row last, and its own order alone says where that row goes. One a person
+    moved since keeps where it was moved, as :func:`_last_still` has it.
+    """
+    stood = {alias(one) for one in held.account or ()}
+    asked, started = set(), ()
+    for one in write.stops or (write,):
+        started = pair_merge.appended(one.start, (), one.target)
+        asked |= {
+            alias(track)
+            for track in one.target
+            if track not in unread and pair_merge.passed_by(track, one.target, started).intersection(unread)
+        }
+    return _last_still(stood, map(alias, started), map(alias, listed), asked)
+
+
+def _last_still(stood: Collection[str], was: Iterable[str], now: Iterable[str], among: Collection[str]) -> frozenset[str]:
+    """The keys of ``among`` behind every one of ``stood`` in both orders, and on the same side of each other.
+
+    Which of two that traded places was moved is a guess, so neither is.
+    """
+
+    def last(keys: list[str]) -> list[str]:
+        """The keys of ``among`` listed behind every one of ``stood``."""
+        start = 1 + max((at for at, key in enumerate(keys) if key in stood), default=-1)
+        return [key for key in keys[start:] if key in among]
+
+    then, since = last(list(was)), last(list(now))
+    return frozenset(set(then) & set(since)) - pair_merge.crossed(then, since)
+
+
 def _added_last(
     held: Any,
     kept: Any,
@@ -1999,15 +2069,7 @@ def _added_last(
     if kept is None or kept.owed is None or kept.leader != pair_merge.ACCOUNT:
         return frozenset()
     stood = {alias(one) for one in held.account or ()}
-
-    def last(ids: Sequence[str]) -> list[str]:
-        """The keys ``ids`` lists behind every one of ``stood``."""
-        keys = [alias(one) for one in ids]
-        return keys[1 + max((at for at, key in enumerate(keys) if key in stood), default=-1) :]
-
-    owed = {as_key(row) for row in kept.owed}
-    was, now = ([key for key in last(ids) if key in owed] for ids in (kept.account, listed))
-    return frozenset(set(was) & set(now)) - pair_merge.crossed(was, now)
+    return _last_still(stood, map(alias, kept.account), map(alias, listed), {as_key(row) for row in kept.owed})
 
 
 def _put_before_unsent(write: pair_stopped.StoppedWrite, held: Any, unread: Collection[str]) -> bool:
@@ -2023,6 +2085,9 @@ def _put_before_unsent(write: pair_stopped.StoppedWrite, held: Any, unread: Coll
 
     def alone(one: pair_stopped.StoppedWrite) -> bool:
         start, target = ([track for track in ids if track not in unread] for ids in (one.start, one.target))
+        if kept.stops_alone:
+            # R-3131. Whichever side led, and an add not known to have landed is last there.
+            return one.sent_nothing and start == target[: len(start)]
         return one.sent_nothing and one.leader == pair_merge.ACCOUNT and start == target
 
     return all(map(alone, write.stops or (write,)))

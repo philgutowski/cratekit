@@ -859,12 +859,17 @@ def apply_pair(
     ``adds_only`` (U1095) marks each rekordbox handle adds only, as the plan
     was classified, so a write that would change what was there is refused.
     """
+    from dataclasses import replace
+
     from cratekit.modules.outbound import pairs
 
     steps = steps if steps is not None else PairSteps(None, one.target.key)
     done = Done(account_id=one.target.account_id)
     if not (rekordbox or account):
         return done
+    if one.adds_before and not rekordbox:
+        # R-3131. Never asked of a sync that skips rekordbox, which keeps the row's place as owed.
+        one = replace(one, account_order=one.order_skipping)
     rekordbox_after: tuple[playlist_pair.Row, ...] | None = None
     account_after: tuple[str, ...] | None = None
     if one.target.rekordbox_new:
