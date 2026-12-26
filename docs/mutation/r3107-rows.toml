@@ -1,0 +1,129 @@
+name = "r3107"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_not_at_a_finish"
+description = "plan_pair: the finish of a stopped order leaves the one kept behind its neighbour, as before"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_place.py"]
+old = '''
+        if followed.keys() & set(rekordbox_keys):'''
+new = '''
+        if stopped_write is None and followed.keys() & set(rekordbox_keys):'''
+
+[[rows]]
+id = "R2_beside_none"
+description = "plan_pair: one alone is placed so too"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_place.py"]
+old = '''
+        if followed.keys() & set(rekordbox_keys):'''
+new = '''
+        if True:'''
+
+[[rows]]
+id = "R3_beside_one_with_no_row"
+description = "plan_pair: one placed that has no row in the playlist counts as beside it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_place.py"]
+old = '''
+        if followed.keys() & set(rekordbox_keys):'''
+new = '''
+        if followed:'''
+
+[[rows]]
+id = "R4_the_account_as_the_moves_left_it"
+description = "plan_pair: a finish reads the account as listed, its moves half done"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_place.py"]
+old = '''
+        account_stands = _with_unread_placed(finished, listed_order, taking)'''
+new = '''
+        account_stands = listed_order'''
+
+[[rows]]
+id = "R5_not_where_the_order_was_taking_it"
+description = "plan_pair: a track not read stands behind the one listed before it, never where the stopped order has it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_place.py"]
+old = '''
+        account_stands = _with_unread_placed(finished, listed_order, taking)'''
+new = '''
+        account_stands = _with_unread_placed(finished, listed_order)'''
+
+[[rows]]
+id = "R6_none_named_at_a_finish"
+description = "plan_pair: one with no place in the stopped order is not named"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_place.py"]
+old = '''
+                if key in unplaced and pair_merge.passed_by(key, merged.order, listed_as)'''
+new = '''
+                if stopped is None and key in unplaced and pair_merge.passed_by(key, merged.order, listed_as)'''
+
+[[rows]]
+id = "R7_named_where_the_order_has_it"
+description = "plan_pair: one is named though it stands where that order has it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_place.py"]
+old = '''
+                if key in unplaced and pair_merge.passed_by(key, merged.order, listed_as)'''
+new = '''
+                if key in unplaced'''
+
+[[rows]]
+id = "R8_named_where_rekordbox_leads"
+description = "plan_pair: one is named though rekordbox's order leads"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_place.py"]
+old = '''
+                if key in unplaced and pair_merge.passed_by(key, merged.order, listed_as)
+            )
+            if merged.leader == pair_merge.ACCOUNT'''
+new = '''
+                if key in unplaced and pair_merge.passed_by(key, merged.order, listed_as)
+            )
+            if merged.leader'''
+
+[[rows]]
+id = "R9_no_place_is_forced"
+description = "standing_as: one with no such place is put behind what it follows and not named"
+file = "src/cratekit/sync/pair_merge.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_place.py"]
+old = '''
+        if at > min(after, default=len(result)):'''
+new = '''
+        if False:'''
+
+[[rows]]
+id = "R10_the_gate_says_the_accounts_order"
+description = "facts: the gate says the account's order where the finished one is meant"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_place.py"]
+old = '''
+("the finished" if one.finishing_order else "the account's")'''
+new = '''
+"the account's"'''
+
+[[rows]]
+id = "R11_the_warning_names_none_at_a_finish"
+description = "warnings: the sync's warning says nothing of one with no place in the stopped order"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_place.py"]
+old = '''
+                        for one in planned.pairs
+                        if one.unread_unplaced'''
+new = '''
+                        for one in planned.pairs
+                        if one.unread_unplaced and not one.finishing_order'''

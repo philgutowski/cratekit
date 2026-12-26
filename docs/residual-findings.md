@@ -4158,6 +4158,8 @@ beside it agrees. The sync's own add, off in rekordbox alone since, then comes b
 
 **Closes when:** the finish of a stopped order places such a row as `pair_merge.standing_as` does, or names it at the gate, driven through `sync pair`. `tests/test_sync_pair_unread_place.py` holds two orders of a finish as they are now, which that changes. An issue: an order a person made on Tidal is undone and the pair said synced.
 
+**Closed 2026-12-26, #1922.** The finish of a stopped order asks `pair_merge.standing_as` too, against that order, for a row that keeps rekordbox's place beside one the order places, and one with no such place is named at the gate and in the warning (`docs/restart/r3107.md`). `tests/test_sync_pair_two_unread.py` drives it. One such track alone at a finish is as it was.
+
 ---
 
 ## R-3108. After a sync pair that skipped a side, an order made in rekordbox since is undone once a track Tidal listed with no title or artist, moved there before that sync, reads
