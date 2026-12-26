@@ -1900,6 +1900,20 @@ def test_one_moved_before_that_second_stop_is_not_followed_over_rekordboxs_later
         exited(sync())
 
 
+def test_nor_where_that_stop_was_of_tidals_order(four):
+    _settled(four, "23154")
+    _on_tidal(four, "23541")
+    for _ in range(2):
+        exited(sync())
+    four.puts("2", "1", "4", "3", "5", "6", add=("6",))
+    four.stopped_by(lands=True, add=1)
+    four.right()
+    assert "".join(four.held) == "413562"
+    for _ in range(2):
+        exited(sync())
+    _ends(four, "413562", "413562", "413562")
+
+
 @pytest.mark.parametrize("since, ends", (("54213", "43521"), ("51423", "14352"), ("15423", "14352")))
 def test_after_a_stop_among_its_moves_that_wrote_rekordbox_only_one_moved_since_is_followed(four, since, ends):
     _stopped(four, rekordbox="apply", add=99, move=2)
