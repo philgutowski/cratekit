@@ -20,7 +20,13 @@ from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
 from tests.test_sync_pair_discover import isrc, sync
 from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
 from tests.test_sync_pair_failed_add_request import _settled_as
-from tests.test_sync_pair_order_since import _served_short, _served_whole, _skipping
+from tests.test_sync_pair_order_since import (
+    _on_tidal,
+    _served_short,
+    _served_whole,
+    _skipping,
+    _stops_before_a_move,
+)
 from tests.test_sync_pair_order_since import four as four  # noqa: PLC0414
 from tests.test_sync_pair_two_stops import Twice
 from tests.test_sync_pair_two_stops import pair as pair  # noqa: PLC0414
@@ -829,4 +835,23 @@ def test_a_kept_order_from_before_it_said_so_learns_it_at_the_next_sync_and_read
     store.path.write_text(json.dumps(document))
     _skipping("rekordbox")
     assert four.pair().order_left.returned == ("t3",)
+    _reads_and_settles(four, "1234")
+
+
+@pytest.mark.parametrize("skipped", ("rekordbox", "account"))
+@pytest.mark.parametrize("again", (0, 1))
+def test_a_passed_stop_still_on_record_changes_nothing_once_a_sync_since_named_the_row(four, skipped, again):
+    """R-3079: with nothing of the stop left to finish, the row is judged as it is with no stop."""
+    _withdrawn(four, "2")
+    _back(four, "1342", "2")
+    four.puts("4", "2", "3", "1")
+    _skipping("rekordbox")
+    four.puts("1", "2", "3", "4")
+    _stops_before_a_move(four)
+    _on_tidal(four, "1342")
+    _skipping("rekordbox")
+    assert four.pair().order_left.returned == ()
+    for _ in range(1 + again):
+        _skipping(skipped)
+        assert four.pair().order_left.returned == ("t2",)
     _reads_and_settles(four, "1234")
