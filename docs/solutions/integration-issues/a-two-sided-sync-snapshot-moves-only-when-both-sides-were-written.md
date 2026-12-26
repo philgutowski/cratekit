@@ -335,6 +335,15 @@ track its old link named, and was wrong twice: a row can hold the links of sever
 duplicate kept beside the deleted row is then the same track twice. Which row stands for which is
 not in the record, so where one the snapshot held is gone, a row matched since is left where it is.
 
+That alone lasted one sync (R-3070, 2026-12-25). A sync that skips a side records the new row's link and
+moves no snapshot, so at the next the row counts as one a past sync linked, and the snapshot still shows
+nothing owed: the test for a new row was the link, and the link is written first. Where the old row stays in
+the collection its link stands, and the new row reads as no track's in every snapshot after. So what the
+snapshot can no longer say once the row is gone, it says at the time instead (`Pair.owed`), by the track,
+never by the row. The first build read it off the order the skipped sync kept, which holds the new row, and
+the review undid that: a row the sides had agreed on, imported again, stands last because rekordbox puts it
+there, so standing apart after the replacement says nothing of whose place it is.
+
 ## Where two sides stand says nothing of whose place it is (R-3053, 2026-12-24)
 
 After a skipped sync the sides stand apart by design, so that same disagreement is no longer a place

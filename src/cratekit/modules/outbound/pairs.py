@@ -265,6 +265,10 @@ class Pair:
     #: write kept it (``sync/pair_stopped.asked_row``). R-3057. And those a write since this
     #: snapshot put there itself. Replaced by each snapshot.
     asked: Mapping[str, Mapping[str, str]] = field(default_factory=lambda: MappingProxyType({}))
+    #: R-3070. The tracks the last whole sync could not read whose rows it left elsewhere in
+    #: rekordbox than the account lists them, so the place stays known where the row is
+    #: replaced by another of the recording. Replaced by each snapshot.
+    owed: tuple[str, ...] = ()
 
     @property
     def side_skipped(self) -> bool:
@@ -324,6 +328,8 @@ class Pair:
             record["read_past"] = [list(one) for one in self.read_past]
         if self.asked:
             record["asked"] = {track: dict(said) for track, said in sorted(self.asked.items())}
+        if self.owed:
+            record["owed"] = list(self.owed)
         return record
 
 
@@ -577,6 +583,9 @@ class PairStore:
             isinstance(track, str) and track and _id_map(said) for track, said in asked.items()
         ):
             raise refused("says what a write asked for as something that is not tracks")
+        owed = value.get("owed") or []
+        if not _ids(owed):
+            raise refused("says which tracks are owed a place as something that is not ids")
         return Pair(
             account_id=account_id,
             rekordbox_id=rekordbox_id,
@@ -615,6 +624,7 @@ class PairStore:
             order_ways=tuple((tuple(start), tuple(end)) for start, end in ways),
             read_past=tuple(tuple(one) for one in past),
             asked=MappingProxyType({track: dict(said) for track, said in asked.items()}),
+            owed=tuple(owed),
         )
 
     def _stop_reading(self, account_id: str, value: Any) -> StopReading:
@@ -726,7 +736,7 @@ class PairStore:
         rekordbox: Sequence[Membership] | None = None, links: Mapping[str, str] | None = None,
         name: str | None = None, account_added: Mapping[str, str] | None = None,
         kept_off: Sequence[str] = (), returned: Sequence[str] = (),
-        asked: Mapping[str, Mapping[str, str]] | None = None,
+        asked: Mapping[str, Mapping[str, str]] | None = None, owed: Sequence[str] = (),
     ) -> Pair:
         """Record what a side holds now that it was written. A side passed None is kept.
 
@@ -736,7 +746,8 @@ class PairStore:
         learned nothing that undoes its link. The time moves only with a side.
         ``kept_off`` (U1112) and ``returned`` (R-3072) replace what is held, and only beside
         an account side, as the dates do. ``asked`` (R-3040, R-3057) replaces
-        what is kept of the adds of writes before this one, and only with a side.
+        what is kept of the adds of writes before this one, and only with a side,
+        as ``owed`` (R-3070) replaces the tracks held owed their place.
         """
         with self._locked():
             pairs = self._load()
@@ -776,6 +787,7 @@ class PairStore:
                 order_ways=() if moved else held.order_ways,
                 read_past=() if moved else held.read_past,
                 asked=MappingProxyType(dict(asked or {})) if moved else held.asked,
+                owed=tuple(owed) if moved else held.owed,
             )
             pairs[str(account_id)] = pair
             self._write(pairs)
