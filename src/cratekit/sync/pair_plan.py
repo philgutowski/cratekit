@@ -703,11 +703,11 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             still = [key for key in listed_keys if key not in gone]
             stopped = replace(
                 stopped,
-                unseen_moved=_at_odds(held, listed_keys, rekordbox_keys, alias=alias)
-                and (
-                    _unseen_at_stop(held.order_left, stopped_write, still, alias=alias)
+                unseen_moved=(
+                    _at_odds(held, listed_keys, rekordbox_keys, alias=alias)
+                    and _unseen_at_stop(held.order_left, stopped_write, still, alias=alias)
                     if order_left is None
-                    else as_left(order_left, still).unseen_moved
+                    else as_left(order_left).unseen_moved
                 ),
             )
         elif judging:

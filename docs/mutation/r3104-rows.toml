@@ -7,18 +7,10 @@ description = "plan_pair: after a skipped sync neither question is asked, as bef
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_since.py"]
-old = '''                unseen_moved=_at_odds(held, listed_keys, rekordbox_keys, alias=alias)
-                and (
-                    _unseen_at_stop(held.order_left, stopped_write, still, alias=alias)
-                    if order_left is None
-                    else as_left(order_left, still).unseen_moved
-                ),
+old = '''                    _at_odds(held, listed_keys, rekordbox_keys, alias=alias)
+                    and _unseen_at_stop(held.order_left, stopped_write, still, alias=alias)
 '''
-new = '''                unseen_moved=(
-                    _unseen_at_stop(held.order_left, stopped_write, listed_keys, alias=alias)
-                    if order_left is None
-                    else as_left(order_left).unseen_moved
-                ),
+new = '''                    _unseen_at_stop(held.order_left, stopped_write, listed_keys, alias=alias)
 '''
 
 [[rows]]
@@ -27,10 +19,10 @@ description = "plan_pair: after a skipped sync the move leads though rekordbox s
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_since.py"]
-old = '''                unseen_moved=_at_odds(held, listed_keys, rekordbox_keys, alias=alias)
-                and (
+old = '''                    _at_odds(held, listed_keys, rekordbox_keys, alias=alias)
+                    and _unseen_at_stop(held.order_left, stopped_write, still, alias=alias)
 '''
-new = '''                unseen_moved=(
+new = '''                    _unseen_at_stop(held.order_left, stopped_write, still, alias=alias)
 '''
 
 [[rows]]
@@ -43,16 +35,7 @@ old = '''_unseen_at_stop(held.order_left, stopped_write, still, alias=alias)'''
 new = '''_unseen_at_stop(held.order_left, stopped_write, listed_keys, alias=alias)'''
 
 [[rows]]
-id = "R4_taken_out_continued"
-description = "plan_pair: the same where the stopped run was continued since"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = ["tests/test_sync_pair_order_since.py"]
-old = '''else as_left(order_left, still).unseen_moved'''
-new = '''else as_left(order_left).unseen_moved'''
-
-[[rows]]
-id = "R5_never_held"
+id = "R4_never_held"
 description = "plan_pair: a track rekordbox never held is read as one taken out of it"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
@@ -61,7 +44,7 @@ old = '''gone = set(base.rekordbox).difference(rekordbox_keys)'''
 new = '''gone = set(listed_keys).difference(rekordbox_keys)'''
 
 [[rows]]
-id = "R6_as_tidal_stands"
+id = "R5_as_tidal_stands"
 description = "_at_odds: leads though rekordbox stands as Tidal does now"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
@@ -74,7 +57,7 @@ new = '''    return pair_merge.order_changed(rows, found)
 '''
 
 [[rows]]
-id = "R7_as_the_stop_found"
+id = "R6_as_the_stop_found"
 description = "_at_odds: leads though rekordbox stands as Tidal did when the stop read it"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
@@ -85,7 +68,7 @@ new = '''    )
 '''
 
 [[rows]]
-id = "R8_own_adds"
+id = "R7_own_adds"
 description = "_at_odds: the stop's own adds count where Tidal stands now"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
@@ -96,7 +79,7 @@ new = '''        rows, both
 '''
 
 [[rows]]
-id = "R9_lone_odds"
+id = "R8_lone_odds"
 description = "_unseen_at_lone_stop: leads after a stop alone though rekordbox stands as Tidal does"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
@@ -107,7 +90,7 @@ new = '''    return _unseen_at_stop(
 '''
 
 [[rows]]
-id = "R10_lone_taken_out"
+id = "R9_lone_taken_out"
 description = "_unseen_at_lone_stop: judged over tracks rekordbox no longer holds too"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
@@ -118,7 +101,7 @@ new = '''    both = list(now)
     return _at_odds('''
 
 [[rows]]
-id = "R11_put_back"
+id = "R10_put_back"
 description = "_unseen_at_stop: a track put back since still leads (R-3049's, as a sample)"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
@@ -131,7 +114,7 @@ new = '''            if was_moved and (
 '''
 
 [[rows]]
-id = "R12_whole_list"
+id = "R11_whole_list"
 description = "_unseen_at_stop: the whole list standing as the moves left it is not enough (R-3049's, as a sample)"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"

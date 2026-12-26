@@ -1901,7 +1901,7 @@ def test_a_track_rekordbox_never_held_is_none_taken_out_of_it(four, last, ends):
 
 @pytest.mark.parametrize("off, last", (("", "1243"), ("4", "321"), ("3", "142")), ids=("as Tidal", "4 out", "3 out"))
 def test_both_questions_are_asked_though_the_stopped_run_was_continued_since(four, off, last):
-    """The continue kept its order later than the stop, and moves nothing again."""
+    """The continue moves nothing again, and is read as the stop it carried on."""
     _told(four, *SKIPPED_THEN, "move 1", "continued")
     if off:
         four.takes_off("rekordbox", off)
