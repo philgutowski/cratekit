@@ -256,12 +256,3 @@ surface = "user"
 tests = ["tests/test_sync_pair_unread_passed_stop.py"]
 old = '''    if judging and places_unread and rekordbox_owed is not None:'''
 new = '''    if judging and stopped_write is None and rekordbox_owed is not None:'''
-
-[[rows]]
-id = "R25_brought_back"
-description = "plan_pair: put before one the service brought back last, which follows nothing"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = ["tests/test_sync_pair_unread_passed_stop.py"]
-old = '''            places = _put_before(listed_order, account_now, stood, followed, late | absent, alias=alias)'''
-new = '''            places = _put_before(listed_order, account_now, stood, {**followed, **returned}, late | absent, alias=alias)'''

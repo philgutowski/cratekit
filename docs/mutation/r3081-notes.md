@@ -6,4 +6,4 @@
 - **The row on the run's end found a loss `main` has too**: without that end four of 120 scripts end otherwise. The smallest is `docs/residuals/r3081-a-second-row-added-by-a-sync-that-stopped-before-its-first-move.md`.
 - **One row found a false sentence**: where rekordbox's order leads, the gate said Tidal's order puts the row before the unread track, which it leaves. Fixed, with a test.
 - Left out for the cap of 25: a short add, and the release named in the order sent.
-- **Two rows added at the merge** with `main` at `74c6b7c2b`, one for each rule there it was joined to: R24, a stop a later sync has passed (R-3079), and R25, a track brought back last (R-3072).
+- **One row added at the merge** with `main` at `74c6b7c2b`: R24, a stop a later sync has passed (R-3079). One for R-3072's rule, that a track brought back last is asked nothing, was tried and taken out: such a track goes behind the row before it whichever is read first.
