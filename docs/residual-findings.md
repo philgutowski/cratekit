@@ -3790,6 +3790,8 @@ R-3050 names the same function for another cause, three skipped syncs in a row w
 
 **Closes when:** a sync Tidal's order leads after such a stop places the row where Tidal lists it, unless rekordbox's place is still owed to Tidal, driven through `sync pair`. An issue: an order a person made on Tidal is undone and the pair said synced.
 
+**Closed 2026-12-25, #1901.** Where the account was reordered since a stop that says the order it owed rekordbox's rows and sent no move, each row that order holds goes where Tidal lists its track, if the release that placed it is still its first there, and one it leaves out keeps rekordbox's place unless its track surely moved on Tidal since (`pair_plan._since_followed`). After a stop that sent moves only a track surely moved since the settled reading is placed (`docs/restart/r3082.md`).
+
 ---
 
 ## R-3083. A track Tidal lists twice is dated by its first copy alone, so a sync pair about to take it off refuses where that copy went first, and misses a second copy a person added
@@ -4322,7 +4324,7 @@ R-3070 names the same function and is another fault, a row replaced by one of th
 
 **Found:** at the build of R-3079, #1896, 2026-12-25.
 
-**The mechanism.** R-3079 has a sync that skips a side past a stopped one say whose place each unread track stands in, and the sync after places the row by it. The sync that itself passes the stop places none (`plan_pair` empties `followed` where no order was kept since the stop). R-3082, #1901, is the same loss after a stop whose order Tidal's led; here rekordbox's led it. Where that sync is whole, its snapshot moves with the row where rekordbox had it, so the sides stand apart there and nothing says why.
+**The mechanism.** R-3079 has a sync that skips a side past a stopped one say whose place each unread track stands in, and the sync after places the row by it. The sync that itself passes the stop places none where rekordbox's order led it (`plan_pair` empties `followed` where no order was kept since the stop and `pair_plan._since_followed` places no row). After a stop that Tidal's order led and that skipped rekordbox it places them (R-3082, #1901). Where that sync is whole, its snapshot moves with the row where rekordbox had it, so the sides stand apart there and nothing says why.
 
 **Measured cost.** Driven on fakes through `sync pair`, the same on `main`: a pair synced as 1, 2, 3, 4; 1 served with no title, rekordbox put to 1, 2, 4, 3, the sync stopped before its first move with rekordbox skipped; then rekordbox put to 2, 4, 3, 1, Tidal to 1, 4, 3, 2, and a whole sync. It left rekordbox at 4, 3, 1, 2 and Tidal at 1, 4, 3, 2, and with 1 read again the next put Tidal to 4, 3, 1, 2. No track is lost.
 
