@@ -354,16 +354,32 @@ def test_one_the_service_brought_back_goes_where_tidals_later_order_has_it(four,
     _settled_as(four, *tidal)
 
 
-def test_one_the_service_brought_back_last_stays_where_only_the_stops_own_add_was_moved(four):
-    """As with no stop (R-3072): nobody is known to have put 2 last. Were every track read, both would end 51342."""
+@pytest.mark.parametrize("tidal, ends", (("51342", "51234"), ("15342", "15234")))
+def test_one_the_service_brought_back_last_stays_where_only_the_stops_own_add_was_moved(four, tidal, ends):
+    """As with no stop (R-3072): nobody is known to have put 2 last, and 5 goes where Tidal has it.
+
+    Were every track read, both sides would end in Tidal's order.
+    """
     _withdrawn(four, "2")
     _back(four, "1342", "2")
     four.puts("1", "2", "4", "3", "5", add=("5",))
     _stops_before_a_move(four)
     assert "".join(one[1:] for one in four.provider.members) == "13425"
-    _on_tidal(four, "51342")
+    _on_tidal(four, tidal)
     exited(sync())
-    _stands(four, "51234", "51342")
+    _stands(four, ends, tidal)
+
+
+def test_a_row_moved_since_the_stop_of_one_the_service_brought_back_last_keeps_that_place(four):
+    """R-3072: 1 was moved in rekordbox alone, so Tidal's end of the list is no place anybody gave it."""
+    _withdrawn(four, "1")
+    _back(four, "2341", "1")
+    four.puts("3", "2", "5", "4", "1", add=("5",))
+    _stops_before_a_move(four)
+    four.puts("2", "3", "1", "4", "5")
+    _on_tidal(four, "52341")
+    exited(sync())
+    _stands(four, "52314", "52341")
 
 
 def _five_stop_over(pair, order: str, *, unread: str) -> None:
