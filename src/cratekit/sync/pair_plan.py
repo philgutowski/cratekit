@@ -1894,6 +1894,14 @@ def _with_rows_left(
     return tuple(placed)
 
 
+def _least_apart(placed: Sequence[str], *, before: Collection[str], after: Collection[str], behind: int) -> int:
+    """The place in ``placed`` with the fewest of ``before`` and ``after`` on the wrong side of it, ``behind`` if as good (R-3099)."""
+    wrong = [len(before)]
+    for one in placed:
+        wrong.append(wrong[-1] - (one in before) + (one in after))
+    return min(range(len(wrong)), key=lambda at: (wrong[at], at != behind, at))
+
+
 def _with_owed_placed(
     stood: tuple[str, ...],
     owed: Iterable[str],
@@ -1911,14 +1919,6 @@ def _with_owed_placed(
     for key in map(alias, certain({one: matches[one] for one in owed if one in matches})):
         stood = pair_merge.placed(stood, [one for one in now if one == key or one in stood])
     return stood
-
-
-def _least_apart(placed: Sequence[str], *, before: Collection[str], after: Collection[str], behind: int) -> int:
-    """The place in ``placed`` with the fewest of ``before`` and ``after`` on the wrong side of it, ``behind`` if as good (R-3099)."""
-    wrong = [len(before)]
-    for one in placed:
-        wrong.append(wrong[-1] - (one in before) + (one in after))
-    return min(range(len(wrong)), key=lambda at: (wrong[at], at != behind, at))
 
 
 def _certain(
