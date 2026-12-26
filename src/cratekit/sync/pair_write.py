@@ -267,16 +267,16 @@ def _leading(
     was: Sequence[str],
     taken: Collection[str],
     listed: Sequence[str],
-    sent: Sequence[str],
+    now: Sequence[str],
 ) -> Any:
     """What :func:`_unseen` says without the moves already let lead, which lead over no order made since (R-3108).
 
     WHERE THE ACCOUNT'S ORDER LED THIS SYNC, the one it keeps says where every track listed
     stands, so a move made by then is in it. Not where rekordbox's led, though the move was
     counted: no write took it. WHERE IT LED THE LAST SYNC, what was known to be moved by then is
-    let go too, whichever leads now. NOR IS ONE STILL MOVED that stands where it was last known in
-    ``sent``, the order this write put the account in, else empty. ONE NOT LISTED (``withheld``)
-    stands nobody knows where, so what was said of it stays.
+    let go too, whichever leads now. NOR IS ONE STILL MOVED that ``now``, the order kept, has
+    where it was last known, as a write of ours may have put it back. ONE NOT LISTED
+    (``withheld``) stands nobody knows where, so what was said of it stays.
     """
     kept = held.order_left
     absent = set(was) - set(one.account_listed) if one.withheld else set()
@@ -290,7 +290,7 @@ def _leading(
             return False
         if led or track in before:
             return True
-        return moved and track in sent and not pair_merge.moved_among(known, sent, (track,), one.account_now)
+        return moved and not pair_merge.moved_among(known, now, (track,), one.account_now)
 
     return _unseen(one, held, was, taken, listed, kept.may_lead if kept is not None else (), lets_go)
 
@@ -374,7 +374,7 @@ def order_left(
     elif finished_at and pair_stopped.reordered(was, now):
         finished_at = stamp if one.stop_finished else ""
     unseen = _unseen(one, held, was, taken, listed, held.order_left.unseen if held.order_left is not None else ())
-    leading = _leading(one, held, was, taken, listed, now if moved else ())
+    leading = _leading(one, held, was, taken, listed, now)
     return pairs.OrderLeft(
         account=now,
         rekordbox=rekordbox,

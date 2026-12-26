@@ -67,35 +67,37 @@ description = "_leading: a track our own write put back where it was known stays
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
-old = '''return moved and track in sent and not'''
+old = '''return moved and not'''
 new = '''return False and not'''
 
 [[rows]]
-id = "M8_sent_not_asked"
-description = "_leading: a move is let go wherever the order sent has the track"
+id = "M8_where_it_stands_not_asked"
+description = "_leading: a move is let go wherever the order kept has the track"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
-old = '''track in sent and not pair_merge.moved_among(known, sent, (track,), one.account_now)'''
-new = '''track in sent'''
+old = '''return moved and not pair_merge.moved_among(known, now, (track,), one.account_now)'''
+new = '''return moved'''
 
 [[rows]]
-id = "M9_sent_is_any_order"
-description = "order_left: the order kept is read as one this write sent though it sent none"
+id = "M9_judged_by_the_list_read"
+description = "_leading: whether our own write put a track back is judged by the list the plan read, from before that write"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
-old = '''now if moved else ()'''
-new = '''now'''
+old = '''listed, now)
+    return pairs.OrderLeft'''
+new = '''listed, one.account_listed)
+    return pairs.OrderLeft'''
 
 [[rows]]
 id = "M10_unmoved_let_go"
-description = "_leading: a track that was not moved is let go with those that were, by the order sent"
+description = "_leading: a track that was not moved is let go with those that were"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
-old = '''return moved and track in sent'''
-new = '''return track in sent'''
+old = '''return moved and not pair_merge'''
+new = '''return not pair_merge'''
 
 [[rows]]
 id = "M11_leading_never_kept"

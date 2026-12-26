@@ -10,7 +10,7 @@ import pytest
 from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode
 from cratekit.modules.outbound import pairs
-from cratekit.sync import pair_cli, pair_merge, pair_stopped
+from cratekit.sync import pair_cli, pair_merge, pair_stopped, pair_write
 from tests._sync_builders import exited, pair_decide
 from tests.cli_drive import drive
 from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
@@ -1068,11 +1068,11 @@ TAKEN = (
         + ("syncs", "rekordbox 2314", "skips rekordbox", "rekordbox 1324"),
         "1324",
     ),
-    # Tidal's order led, by a move kept before and not by one that sync counted.
+    # Tidal's order led by a track that reads, and that sync counted no move of 1 or 3.
     (
-        ("unread 4", "rekordbox 4123", "skips rekordbox", "account 2134", "skips rekordbox", "rekordbox 4213", "account 3421")
-        + ("skips rekordbox", "rekordbox 4231"),
-        "4231",
+        ("unread 13", "account 2134", "syncs", "rekordbox 1342", "skips rekordbox", "rekordbox 4312", "account 2314")
+        + ("skips rekordbox", "rekordbox 1432"),
+        "1432",
     ),
     # Rekordbox's order, owed, led and was sent, which took 3 back to where it was last known.
     (
@@ -1099,6 +1099,19 @@ def test_a_move_a_sync_took_as_tidals_order_leads_over_none_made_since(four, ste
         steps = [step for step in steps if not step.startswith("unread")]
     _told(four, *steps, "unread", "syncs", "syncs")
     _settled_as(four, *last)
+
+
+def test_a_move_kept_by_a_sync_from_before_this_is_let_go_by_the_next_rekordboxs_order_leads(four):
+    """R-3108. Such a sync said nothing of what may lead, so all it kept as moved would."""
+    def said(one, held, was, taken, listed, _sent):
+        return pair_write._unseen(one, held, was, taken, listed, held.order_left.unseen if held.order_left else ())
+
+    with four.monkeypatch.context() as older:
+        older.setattr(pair_write, "_leading", said)
+        _told(four, "unread 1", "rekordbox 1324", "account 2134", "skips rekordbox")
+    assert four.pair().order_left.leading is None
+    _told(four, "rekordbox 3214", "skips account", "unread", "syncs", "syncs")
+    _settled_as(four, *"3214")
 
 
 def test_a_place_guessed_for_a_track_a_sync_did_not_list_is_no_move_of_it(four):
