@@ -1901,7 +1901,8 @@ def test_a_stop_rekordboxs_order_led_followed_nothing(four, skipped):
     _reads(four, "3")
     four.puts("1", "2", "4", "3")
     exited(sync())
-    _stopped(four, rows="51243", tidal="1234", unread="3")
+    _stopped(four, rows="52143", tidal="1234", unread="3")
+    assert four.pair().order_left.leader == pair_merge.REKORDBOX
     _on_tidal(four, "25134")
     if skipped:
         _skipping(skipped)
@@ -1936,3 +1937,24 @@ def test_a_row_whose_release_was_swapped_since_that_stop_is_owed_its_place_still
         four.right()
     exited(sync())
     assert "".join(four.held) == "43125"
+
+
+@pytest.mark.parametrize("skipped", (None, "rekordbox", "account"))
+def test_a_row_of_two_releases_stands_where_the_first_does_after_that_stop(four, skipped):
+    four.world.codes["t31"] = four.world.codes["t3"]
+    four.provider.members.append("t31")
+    exited(sync())
+    _reads(four, "3", "31")
+    four.puts("1", "2", "4", "3")
+    exited(sync())
+    four.puts("5", "1", "2", "4", "3", add=("5",))
+    four.provider.members[:] = ["t3", "t1", "t2", "t4", "t31"]
+    four.stopped_by(lands=True, rekordbox="skip", add=1)
+    four.right()
+    four.provider.members[:] = ["t3", "t4", "t1", "t2", "t5", "t31"]
+    if skipped:
+        _skipping(skipped)
+        assert "3" not in _owed(four)
+        four.right()
+    exited(sync())
+    assert "".join(four.held) == "34125"
