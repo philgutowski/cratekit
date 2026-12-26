@@ -84,7 +84,7 @@ new = '''
 
 [[rows]]
 id = "R8_not_beside_a_later_stop"
-description = "plan_pair: what rekordbox held is not counted where a stop is later than the sync that kept it"
+description = "plan_pair: what rekordbox held at a sync since is not counted once a later sync stopped"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_one_unread.py", "tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_returned.py"]

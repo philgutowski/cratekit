@@ -17,6 +17,7 @@ from tests.test_sync_pair_failed_add_request import _settled_as
 from tests.test_sync_pair_order import _reordered
 from tests.test_sync_pair_order_since import _on_tidal, _paired_at_the_root, _skipping
 from tests.test_sync_pair_order_since import four as four  # noqa: PLC0414
+from tests.test_sync_pair_order_since import three as three  # noqa: PLC0414
 from tests.test_sync_pair_two_stops import Twice
 from tests.test_sync_pair_two_stops import pair as pair  # noqa: PLC0414
 from tests.test_sync_pair_two_unread import UNPLACED
@@ -141,6 +142,19 @@ def test_nor_is_a_track_a_stopped_sync_added_and_a_person_moved_it_ahead_of_sinc
     _on_tidal(four, "45123")
     assert UNPLACED in _gate(four)
     _ends(four, "43512", "45123")
+
+
+def test_so_too_where_a_sync_that_brought_nothing_in_stopped_later(three):
+    """A sync that skipped Tidal put 4 first in rekordbox, and a person 3 before it. The next stopped, skipping rekordbox."""
+    three.provider.members.insert(0, "t4")
+    _reads(three, "3")
+    _skipping("account")
+    assert three.held == ["4", "1", "2", "3"]
+    three.puts("3", "1", "4", "2", "5", add=("5",))
+    three.stopped_by(lands=True, rekordbox="skip", add=1)
+    _on_tidal(three, "51423")
+    exited(sync())
+    _stands(three, "35142", "51423")
 
 
 def test_one_with_no_place_stays_behind_a_track_put_on_both_sides_that_tidal_has_ahead(four):
