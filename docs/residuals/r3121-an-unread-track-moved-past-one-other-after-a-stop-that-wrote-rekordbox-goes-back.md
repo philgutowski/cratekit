@@ -10,6 +10,8 @@ issue: yes
 
 The track that stop itself added counts for nothing, since the write began without it: with 3 the one served with no title and Tidal put to 1, 4, 2, 5, 3, past 2 and 5, both sides end 1, 4, 3, 5, 2, as on `main`.
 
+The same reading holds after a sync since that followed the track and skipped Tidal, where the row then keeps the first move's place and not the one from before the stop. From that stop, Tidal put to 4, 3, 1, 2, 5, a sync that skipped Tidal, then Tidal put to 4, 1, 3, 2, 5: both sides end 4, 3, 1, 5, 2, on `main` 1, 4, 3, 5, 2. With 3 taken off Tidal as well and 1 put first, they end 4, 1, 5, 2 where `main` ends 1, 4, 5, 2, the place 1 was put back in.
+
 After a stop that skipped rekordbox such a track is followed (R-3052).
 
 **Closes when:** the finish of such a stop takes Tidal's order of two that changed sides since, whichever was moved, unless the stop's own moves may be why, driven through `sync pair`. An issue: an order a person made on Tidal is undone and the pair said synced.

@@ -63,8 +63,8 @@ description = "plan_pair: the moved track is placed by the track the stop added 
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py"]
-old = '''held_then = [one for one in listed_order if one in since[0]]'''
-new = '''held_then = list(listed_order)'''
+old = '''held_then = [one for one in listed_order if one in stopped_write.start and alias(one) not in gone]'''
+new = '''held_then = [one for one in listed_order if alias(one) not in gone]'''
 
 [[rows]]
 id = "R8_moved_past"
@@ -158,3 +158,21 @@ surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py"]
 old = '''lead = "the account's" if (one.finish_led or one.merged.leader)'''
 new = '''lead = "the account's" if (one.merged.leader)'''
+
+[[rows]]
+id = "R18_put_back_exactly"
+description = "plan_pair: one put back where the stop had it is placed only by an order moved since"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py"]
+old = '''held_then = [one for one in listed_order if one in stopped_write.start and alias(one) not in gone]'''
+new = '''held_then = [one for one in listed_order if one in since[0] and alias(one) not in gone]'''
+
+[[rows]]
+id = "R19_taken_off"
+description = "plan_pair: a track taken off in rekordbox places the moved one"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py"]
+old = '''gone = set(base.rekordbox).difference(rekordbox_keys)'''
+new = '''gone = set()'''
