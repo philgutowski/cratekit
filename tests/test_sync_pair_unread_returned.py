@@ -629,6 +629,17 @@ def test_a_track_put_beside_its_row_and_elsewhere_on_tidal_takes_the_row_nowhere
     _reads_and_settles(four, ends)
 
 
+def test_one_a_skipped_sync_moved_itself_is_not_held_there(four):
+    """With no title it goes behind 5, which goes first, so its place there is nobody's: Tidal's stands, as before."""
+    _withdrawn(four, "4")
+    four.puts("1", "2", "3", "5", "4", add=("5",))
+    _back(four, "51234", "4")
+    _skipping("account")
+    assert four.held == ["5", "4", "1", "2", "3"]
+    assert four.pair().order_left.returned == ()
+    _reads_and_settles(four, "51234")
+
+
 def test_a_row_before_it_whose_place_tidal_was_owed_takes_it_nowhere(four):
     """Neither row is new there: 1 goes back to Tidal's place as before, and 4 behind it ended second."""
     _reads(four, "1")
