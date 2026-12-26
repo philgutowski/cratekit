@@ -1,0 +1,127 @@
+name = "r3130"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_last_only"
+description = "_added_there: only a row still last on Tidal is held, as before R-3130"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_passed_stop.py"]
+old = '''    return frozenset(added - _moved_since(kept, listed, added, alias=alias))
+'''
+new = '''    stood = {alias(one) for one in held.account or ()}
+    for ids in (kept.account, listed):
+        keys = [alias(one) for one in ids]
+        added &= set(keys[1 + max((at for at, key in enumerate(keys) if key in stood), default=-1) :])
+    return frozenset(added - _moved_since(kept, listed, added, alias=alias))
+'''
+
+[[rows]]
+id = "R2_moved_is_held"
+description = "_added_there: a row moved on Tidal since is still put before the unread track"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_passed_stop.py"]
+old = '''    return frozenset(added - _moved_since(kept, listed, added, alias=alias))
+'''
+new = '''    return frozenset(added)
+'''
+
+[[rows]]
+id = "R3_any_passing"
+description = "_moved_since: one another was moved past is read as moved"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_passed_stop.py"]
+old = '''    return pair_merge.moved_among(was, tuple(map(alias, listed)), keys, was)
+'''
+new = '''    return pair_merge.crossed(was, tuple(map(alias, listed))).intersection(keys)
+'''
+
+[[rows]]
+id = "R4_in_doubt"
+description = "_moved_since: one that some run of the others leaves out is read as moved"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_passed_stop.py"]
+old = '''    return pair_merge.moved_among(was, tuple(map(alias, listed)), keys, was)
+'''
+new = '''    return pair_merge.moved_among(was, tuple(map(alias, listed)), keys, was, in_doubt=True)
+'''
+
+[[rows]]
+id = "R5_trade_unmoved"
+description = "_moved_since: of two that traded places on Tidal neither is read as moved"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_passed_stop.py"]
+old = '''    return pair_merge.moved_among(was, tuple(map(alias, listed)), keys, was)
+'''
+new = '''    return pair_merge.moved_among(was, tuple(map(alias, listed)), keys, was, surely=True)
+'''
+
+[[rows]]
+id = "R6_unread_moved_passed"
+description = "plan_pair: a row is put before an unread track moved on Tidal since"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_passed_stop.py"]
+old = '''            fixed = (*account_now, *(one for one in listed_order if alias(one) in moved_there))
+'''
+new = '''            fixed = tuple(account_now)
+'''
+
+[[rows]]
+id = "R7_whole_sync_held_it"
+description = "_added_there: a row the last whole sync held is taken for one added since"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_passed_stop.py"]
+old = '''    there = set(map(alias, kept.account)).intersection(map(alias, listed)).difference(map(alias, held.account or ()))
+'''
+new = '''    there = set(map(alias, kept.account)).intersection(map(alias, listed))
+'''
+
+[[rows]]
+id = "R8_owed_not_asked"
+description = "_added_there: a row the kept order owes no place is held too"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_passed_stop.py"]
+old = '''    added = there.intersection(map(as_key, kept.owed))
+'''
+new = '''    added = there.intersection(map(as_key, kept.rekordbox))
+'''
+
+[[rows]]
+id = "R9_rekordbox_led"
+description = "_added_there: a sync rekordbox's order led is asked"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_passed_stop.py"]
+old = '''    if kept is None or kept.owed is None or kept.leader != pair_merge.ACCOUNT:
+        return frozenset()
+    there = '''
+new = '''    if kept is None or kept.owed is None:
+        return frozenset()
+    there = '''
+
+[[rows]]
+id = "R10_never_asked"
+description = "plan_pair: no row is put before an unread track where no stop waits"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_passed_stop.py"]
+old = '''        if late and followed:
+'''
+new = '''        if late and followed and not late:
+'''
+
+[[rows]]
+id = "R11_short_forgets"
+description = "plan_pair: a sync served short forgets the row is owed its place"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_passed_stop.py"]
+old = '''(late if short is not None else kept_before))}'''
+new = '''(kept_before))}'''

@@ -397,7 +397,8 @@ apart after all: stopped before its first move it is planned again from the kept
 list, and the unread track, kept behind the one it follows, then stands before it mid list. The kept
 order is read after those moves, so the row is one nobody moved where it stands as that order has it,
 by the fewest moves that explain the listing now (`pair_merge.moved_among`). Asking that no track have
-changed sides with it is too strict, since another moved past it is no move of the row.
+changed sides with it is too strict, since another moved past it is no move of the row. And the unread
+track is asked the same: one a person put between two such rows stays there, so neither row passes it.
 
 ## And a move of it is a change of the account's order (R-3054, 2026-12-24)
 
