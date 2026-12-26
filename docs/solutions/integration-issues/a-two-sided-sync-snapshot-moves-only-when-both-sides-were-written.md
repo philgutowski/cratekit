@@ -343,8 +343,11 @@ kept apart from knowing that nothing is owed (None and an empty list), and is ju
 A stop with nothing left to finish knows as much as a skipped sync does (R-3079). It stays on record
 until a whole sync, so "a stopped write is on record" is not "its order is being finished", and read as
 that it left every sync after the stop not knowing. What the stop kept before it asked the account
-anything says what was owed then, and holds only while it sent no move: a half done move carries a track
-the merge cannot read past others, and the place that leaves it in is nobody's.
+anything says what was owed then, and holds where its moves cannot be why a track stands where it does: a
+half done move carries a track the merge cannot read past others, and the place that leaves it in is
+nobody's. Which places those are is read off the moves it recorded, one other track at a time (R-3116),
+not by comparing whole places: a person who then moves a third track gives the first a place no move
+passed through, and it is still behind the one a move put before it.
 
 ## The order owed one side is not the order owed the other (R-3052, 2026-12-24)
 

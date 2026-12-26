@@ -3525,9 +3525,13 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   where Tidal's order led it (R-3053). A sync
   that skipped a side after a stopped sync of the pair, and took a later order
   than the stopped one, counts the same, where the stop came before its first
-  move on Tidal (R-3079). A sync by a version before these, one that finishes a
+  move on Tidal (R-3079), or where none of the moves it had sent can be why such
+  a track stands where Tidal lists it: each track they took it past is back on
+  its old side of it, or it was plainly moved itself since (R-3116). A sync by a
+  version before these, one that finishes a
   stopped order, or stops while finishing one, and any after it until a whole
-  sync, one after a stop that had sent moves, and a whole sync straight after a
+  sync, one after a stop whose moves may have put any such track where it stands
+  or that Tidal served without one, and a whole sync straight after a
   stop do not say which led, so there rekordbox's place is kept wherever the two
   sides differ. A place rekordbox still had
   for it at the last sync of both sides stands though you replace the row with

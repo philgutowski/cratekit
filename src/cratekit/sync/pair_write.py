@@ -291,8 +291,9 @@ def _owed(one: PairPlan, held: Any, account: Sequence[str], rekordbox: Sequence[
     ACCOUNT'S LED ITS PLACES STAND, taken there yet or not, but for a row owed before that it
     could not take. WHERE ONE NOT LISTED STANDS IS A GUESS (``withheld``), so a row owed before
     is owed still, and where rekordbox's order led, every row unless the sides read alike.
-    None where the plan did not know: a stopped write it finishes or whose own record does not
-    say (R-3079), or an order never sent.
+    None where the plan did not know: a stopped write it finishes, or whose own record does not
+    say (R-3079) or whose moves may be why a track stands where it does (R-3116), or an order
+    never sent.
     """
     if one.rekordbox_owed is None:
         return None

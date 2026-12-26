@@ -758,7 +758,16 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     says_owed = order_left
     judges_unread = judging or order_kept and short is None
     if stopped_write is not None:
-        says_owed = _says_owed(held, stopped_write, order_left) if judging and stopped is None else None
+        says_owed = None
+        if judging and stopped is None:
+            says_owed = _says_owed(
+                held,
+                stopped_write,
+                order_left,
+                listed=listed_order,
+                unread=[key for row in rows if (key := as_key(row)) not in readable_keys],
+                alias=alias,
+            )
         judges_unread = says_owed is not None
     places_unread = judges_unread and (stopped_write is None or order_left is not None)
     if judges_unread:
@@ -1670,16 +1679,25 @@ def _not_owed(kept: Any, *, alias: Callable[[str], str], as_key: Callable[[str],
     return frozenset(both - {as_key(row) for row in kept.owed})
 
 
-def _says_owed(held: Any, write: pair_stopped.StoppedWrite, kept: Any) -> Any:
+def _says_owed(
+    held: Any,
+    write: pair_stopped.StoppedWrite,
+    kept: Any,
+    *,
+    listed: Sequence[str],
+    unread: Collection[str],
+    alias: Callable[[str], str],
+) -> Any:
     """The ``pairs.OrderLeft`` that says whose place each row stands in beside ``write``, nothing of it left to finish (R-3079).
 
     The one a sync since the last stop ``kept``, or else the one that stop did as it began.
-    THAT ONE ONLY WHERE NO STOP SENT A MOVE, ``write`` being one that did where any has: the
-    account may then list a track where moves half done left it, which nobody chose. None
-    where it does not say, as in a record from before R-3053 or one kept while a stopped
-    order was being finished.
+    THAT ONE ONLY WHERE NO STOP'S OWN MOVES may be why one of ``unread``, the keys of the rows
+    that do not read, stands where the account has it ``listed`` (R-3116): moves half done
+    carry a track where nobody chose. Asked of them all together, since what is kept is known
+    of every row or of none. None where it does not say, as in a record from before R-3053 or
+    one kept while a stopped order was being finished.
     """
-    if kept is None and write.sent_nothing:
+    if kept is None and not pair_stopped.may_have_placed(write.stops, listed, unread, alias=alias):
         kept = held.order_left
     return kept if kept is not None and kept.owed is not None else None
 

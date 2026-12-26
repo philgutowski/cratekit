@@ -941,6 +941,46 @@ def positions(start: Sequence[str], target: Sequence[str], now: Sequence[str]) -
     )
 
 
+def may_have_placed(
+    stops: Iterable[StoppedWrite],
+    now: Sequence[str],
+    tracks: Iterable[str],
+    *,
+    alias: Callable[[str], str],
+) -> bool:
+    """Whether the moves of ``stops`` may be why one of ``tracks``, by key, stands where ``now`` lists it (R-3116).
+
+    HALF DONE MOVES CARRY A TRACK PAST OTHERS where nobody chose, so one still on that side of
+    any they took it past, in some order they went through, may stand where they left it. Not
+    where the track itself was moved since, however the two orders are read
+    (``pair_merge.surely_moved``): that place is a person's. Nor where it is back on the side
+    it was on before them.
+
+    EVERY MOVE THAT MAY HAVE BEEN SENT COUNTS, landed or not. One of ``tracks`` those moves
+    knew and ``now`` does not list may stand anywhere, and a stop that does not say whether it
+    sent a move may have sent any.
+    """
+    asked = tuple(tracks)
+    listed = pair_merge.distinct(map(alias, now))
+    for stop in stops:
+        if stop.sent_nothing:
+            continue
+        if not stop.pending:
+            return True
+        began, *ways = [
+            pair_merge.distinct(map(alias, way))
+            for way in passed(stop.start, stop.target)[: stop.sent + 1]
+        ]
+        for one in set(asked).intersection(began):
+            if one not in listed:
+                return True
+            for way in ways:
+                carried = pair_merge.passed_by(one, way, began).intersection(listed)
+                if carried - pair_merge.passed_by(one, listed, way) and not pair_merge.surely_moved(one, way, listed):
+                    return True
+    return False
+
+
 def adds_moved(
     write: StoppedWrite,
     now: Sequence[str],
@@ -1009,7 +1049,8 @@ def reordered(kept: Sequence[str], now: Sequence[str]) -> bool:
 
 __all__ = [
     "Asked", "LeftOnBoth", "Owed", "StoppedWrite", "account_left", "adds_moved", "account_of", "asked_lately", "asked_row", "asked_rows",
-    "began_before", "doubted_since", "finished", "front_moves", "known_off", "left_on_both", "left_out", "moving_step", "row_of",
+    "began_before", "doubted_since", "finished", "front_moves", "known_off", "left_on_both", "left_out",
+    "may_have_placed", "moving_step", "row_of",
     "shows", "ordering_step", "passed", "passed_by", "positions", "reached", "reordered", "stopped_writes", "went_since",
     "with_dates"
 ]
