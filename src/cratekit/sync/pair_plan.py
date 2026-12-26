@@ -786,15 +786,32 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         if short is not None:
             followed = {}
     elif judging and stopped is not None and ordered is not None and short is None and unread_rows:
-        places, followed = _finish_followed(
-            ordered,
-            [one for key in account_keys for one in account_now if alias(one) == key],
-            listed_order,
-            rekordbox_keys,
-            unread=unread_rows,
-            moved=moved_unread,
-            alias=alias,
-        )
+        finished = [one for key in account_keys for one in account_now if alias(one) == key]
+        if ordered.written:
+            # R-3121. WHAT IT PUT IN REKORDBOX STANDS, but for a row whose track surely moved since.
+            places = _with_unread_placed(finished, listed_order, taking)
+            followed = _finish_moved(
+                ordered,
+                stopped_write.start if unread_unsent else kept_after.order if moved_unread else (),
+                listed_order,
+                unread=unread_rows,
+                moved=moved_unread,
+                reads={alias(one) for one in finished},
+                alias=alias,
+            )
+            if followed:
+                # Tidal's is then the later order, though rekordbox's led the one it finishes.
+                judged = stopped = replace(stopped, leader=pair_merge.ACCOUNT)
+        else:
+            places, followed = _finish_followed(
+                ordered,
+                finished,
+                listed_order,
+                rekordbox_keys,
+                unread=unread_rows,
+                moved=moved_unread,
+                alias=alias,
+            )
     if judging and stopped is None and stopped_write is not None and order_left is None and short is None:
         # R-3082. THE ACCOUNT WAS REORDERED SINCE THE STOP, so nothing is finished, and where it
         # lists a track now is the order that leads. WHERE A ROW IS PLACED, so is each the rule
@@ -825,13 +842,13 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     # R-3080. BESIDE A ROW THAT FOLLOWS THE ACCOUNT, one that keeps its place in rekordbox is put
     # where every other track stands on the side of it rekordbox has it on, since the row before
     # it may itself have moved. One with no such place goes behind that row, and is named. Never
-    # while a stopped order is finished, which places its own.
-    listed_as = [alias(one) for one in listed_order]
+    # while the order of a stop that skipped rekordbox is finished, which places its own.
+    listed_as = [alias(one) for one in (listed_order if stopped is None else places)]
     leading: tuple[str, ...] = ()
     unplaced: frozenset[str] = frozenset()
     if followed or left_there:
         leading = tuple(key for key in map(alias, places) if key in readable_keys or key in followed)
-        if stopped is None and followed.keys() & set(rekordbox_keys):
+        if (stopped is None or ordered.written) and followed.keys() & set(rekordbox_keys):
             leading, unplaced = pair_merge.standing_as(
                 leading, rekordbox_keys, unread_keys - followed.keys(), listed_as
             )
@@ -1920,6 +1937,35 @@ def _finish_followed(
         to = next((to for to in range(start, at) if alias(one) in before.get(places[to], ())), at)
         places.insert(to, places.pop(at))
     return tuple(places), followed
+
+
+def _finish_moved(
+    ordered: pair_stopped.StoppedWrite | pair_stopped.Owed,
+    settled: Sequence[str],
+    listed: Sequence[str],
+    *,
+    unread: Collection[str],
+    moved: Collection[str],
+    reads: Collection[str],
+    alias: Callable[[str], str],
+) -> dict[str, str]:
+    """The rows whose tracks a person surely moved on the account since a stop that wrote rekordbox, and the release that places each (R-3121).
+
+    That write put every other row where it goes, so only these follow the account. MOVED PAST
+    TRACKS THAT READ (``reads``), whose own moves would show, by more than a move of one of those
+    explains, and since the reading that ``settled`` after its moves, which may be what put a
+    track where it stands. Since a later stop read beside it began, too, where that one's order
+    is the one finished. Not one whose first release then is not the first now.
+    """
+    orders = [settled, *([ordered.start] if isinstance(ordered, pair_stopped.Owed) else [])]
+    here = {alias(one): one for one in reversed(listed)}
+    now = pair_merge.distinct(map(alias, listed))
+    surely = {key for key in unread if here[key] in moved}
+    for ids in orders:
+        then = {alias(one): one for one in reversed(ids)}
+        surely &= pair_merge.moved_among(pair_merge.distinct(map(alias, ids)), now, surely, reads, surely=True)
+        surely = {key for key in surely if then[key] == here[key]}
+    return {key: here[key] for key in surely}
 
 
 def _since_followed(
