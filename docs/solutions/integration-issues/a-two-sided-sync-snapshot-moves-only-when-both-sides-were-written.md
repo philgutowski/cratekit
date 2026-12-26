@@ -214,7 +214,9 @@ list, they are read back in one as old. The trap is what they made of the order 
 sends a move by its place in the list it read and names no track, so there it moves whatever stands at that
 place: each order in doubt is taken through the same places (`pair_stopped.carried`), never through the same
 tracks. A later sync over the same old list asks for that track again, which is there already and stays where
-it is, so said as last it is once more an order nobody knows. Moves sent with no track added leave the same
+it is, so said as last it is once more an order nobody knows. That holds where the first add left no doubt
+too, and there the order kept differs from the old list in that track's place alone, so it must be held
+against the list with the track in it. Moves sent with no track added leave the same
 doubt and are not said, since only a list that holds an added track is known to be from after them.
 
 ## A stop leaves an order as a skipped side does (R-3044, 2026-12-24)

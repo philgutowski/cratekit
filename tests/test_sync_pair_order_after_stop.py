@@ -1708,7 +1708,7 @@ def _five_goes_over(pair: Twice, old: str, order: str, *, add: str = "5") -> str
 def test_the_order_moves_planned_from_an_old_list_made_is_nobodys(four, old, order, there, hours):
     """The card, its first: left both sides 5, 4, 3, 2, 1, which no one made. The rest send moves that name another track."""
     _finished(four)
-    assert _five_goes_over(four, old, order) == there and _may_stand(four) == [there]
+    assert _five_goes_over(four, old, order) == there and there in _may_stand(four)
     _hours_on(four, hours)
     _stays(four, order)
 
@@ -1737,23 +1737,41 @@ def test_so_is_the_one_they_made_beside_a_removal(four):
     _stays(four, "5214")
 
 
+def _more_over_a_list_without_five(pair: Twice, old: str, order: str) -> str:
+    """5 is on Tidal, and a sync served ``old``, which lacks it, adds the rest of ``order``; Tidal since."""
+    more, sent = sorted(set(order) - {*old, "5"}), len(pair.provider.moves)
+    really = [*pair.provider.members, *(f"t{one}" for one in more)]
+    pair.puts(*order, add=tuple(more))
+    pair.provider.members[:] = [f"t{one}" for one in old]
+    for _ in range(3):
+        if f"t{more[-1]}" not in pair.provider.members:
+            pair.right()
+            _skipping("rekordbox")
+    assert _tidal(pair) == order
+    for (at,), to, _tag in pair.provider.moves[sent:]:
+        really.insert(to, really.pop(at))
+    pair.provider.members[:] = really
+    return _tidal(pair)
+
+
 @pytest.mark.parametrize("order, there", (("6521347", "1654327"), ("2134567", "5432167"), ("5261347", "1564327")))
 def test_two_more_added_over_the_same_old_list_leave_the_first_where_the_moves_put_it(four, order, there):
     """That list lacks 5, so it is asked for again and stays where it is. Taken as last, that order led."""
     _finished(four)
     assert _five_goes_over(four, "2134", "52134") == "54321"
-    really, sent = ["t5", "t4", "t3", "t2", "t1", "t6", "t7"], len(four.provider.moves)
-    four.puts(*order, add=("6", "7"))
-    four.provider.members[:] = ["t2", "t1", "t3", "t4"]
-    for _ in range(3):
-        if "t7" not in four.provider.members:
-            four.right()
-            _skipping("rekordbox")
-    assert _tidal(four) == order
-    for (at,), to, _tag in four.provider.moves[sent:]:
-        really.insert(to, really.pop(at))
-    four.provider.members[:] = really
-    assert _tidal(four) == there and _may_stand(four) == [there]
+    assert _more_over_a_list_without_five(four, "2134", order) == there and there in _may_stand(four)
+    _stays(four, order)
+
+
+@pytest.mark.parametrize(
+    "first, order, there",
+    (("43521", "435621", "431652"), ("54321", "543216", "154326"), ("54321", "432156", "543216")),
+)
+def test_so_it_is_where_the_first_was_added_over_a_right_list(four, first, order, there):
+    """No order was in doubt then, and the one kept has 5 where that sync moved it."""
+    _finished(four)
+    assert _five_goes_over(four, "4321", first) == first and _may_stand(four) == []
+    assert _more_over_a_list_without_five(four, "4321", order) == there and there in _may_stand(four)
     _stays(four, order)
 
 

@@ -47,24 +47,22 @@ file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py"]
 old = '''
-        fresh = set(one.account_adds).difference(added)
+            pair_merge.appended(order, (), there)
 '''
 new = '''
-        fresh = set(one.account_adds)
+            pair_merge.appended(order, one.account_adds, there)
 '''
 
 [[rows]]
-id = "N5_none_goes_last"
-description = "_may_stand: a track asked for stays where the order kept has it, whoever put it there"
+id = "N5_asked_without_its_additions"
+description = "_may_stand: before the account is asked, an order is held against the list without the additions"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py"]
 old = '''
-        fresh = set(one.account_adds).difference(added)
+        now = pair_merge.appended(now, (), one.account_adds)
 '''
-new = '''
-        fresh = set()
-'''
+new = ''''''
 
 [[rows]]
 id = "N6_gone_track_counts_in_the_start"

@@ -410,15 +410,17 @@ def _may_stand(
     orders, added = ((), ()) if told else (kept.may_stand, kept.added)
     if asked and one.account_adds:
         there = (*one.account_listed, *one.account_adds)
-        # R-3123. ONE ASKED FOR AGAIN over a list from before its add is there, and stays where it stands.
-        fresh = set(one.account_adds).difference(added)
+        # R-3123. ONE THE ORDER HOLDS ALREADY, asked for again over a list from before its add, stays where it stands.
         orders = tuple(
-            pair_merge.appended(order, fresh, there)
+            pair_merge.appended(order, (), there)
             for order in one.stop_ways or (tuple(was), *orders)
         )
         added = pair_merge.distinct((*added, *one.account_adds))
         if moved:
             orders = _as_moved(one, now, orders)
+        # Before the account answers, what it is left in holds them too, or one that differs in where
+        # they stand alone would read as the order left.
+        now = pair_merge.appended(now, (), one.account_adds)
     orders = tuple(order for order in dict.fromkeys(orders) if not pair_stopped.shows(now, order))
     return orders, added if orders else ()
 
