@@ -1068,6 +1068,19 @@ TAKEN = (
         + ("syncs", "rekordbox 2314", "skips rekordbox", "rekordbox 1324"),
         "1324",
     ),
+    # Tidal's order led, by a move kept before and not by one that sync counted.
+    (
+        ("unread 4", "rekordbox 4123", "skips rekordbox", "account 2134", "skips rekordbox", "rekordbox 4213", "account 3421")
+        + ("skips rekordbox", "rekordbox 4231"),
+        "4231",
+    ),
+    # Rekordbox's order, owed, led and was sent, which took 3 back to where it was last known.
+    (
+        ("unread 3", "rekordbox 2431", "skips rekordbox", "account 3241", "skips rekordbox", "rekordbox 1423", "skips rekordbox")
+        + ("rekordbox 4231", "skips account"),
+        "4231",
+    ),
+    (("unread 4", "rekordbox 2134", "skips rekordbox", "account 2143", "skips rekordbox", "rekordbox 2314", "skips rekordbox", "rekordbox 3214"), "3214"),
     # R-3109: an order made on Tidal after such a sync, with rekordbox reordered too.
     (("unread 3", "rekordbox 2431", "account 1243", "skips rekordbox", "unread", "account 1234", "rekordbox 2143"), "1234"),
     (("unread 34", "rekordbox 2143", "account 4123", "skips rekordbox", "account 4132", "rekordbox 2413", "syncs"), "4132"),
