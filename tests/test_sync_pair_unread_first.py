@@ -195,7 +195,7 @@ def _swapped(pair, old: str, new: str, *, code: str = "", at: int | None = None)
     members.insert(place if at is None else at, f"t{new}")
 
 
-@pytest.mark.parametrize("tidal, ends", (("3214", "4321"), ("4132", "4132")), ids=("left-there", "moved-there"))
+@pytest.mark.parametrize("tidal, ends", (("3214", "4321"), ("2413", "2413")), ids=("left-there", "moved-there"))
 def test_a_release_swapped_in_is_held_in_a_place_owed_with_rekordbox_back_in_the_last_whole_syncs_order(
     four, tidal, ends
 ):
