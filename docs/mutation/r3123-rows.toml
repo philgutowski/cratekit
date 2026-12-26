@@ -152,7 +152,7 @@ old = '''
 '''
 new = '''
         # however long since: it is where the account stands, not a list served late.
-        return _old_until(kept) is not None and pair_model._now() >= _old_until(kept)
+        return pair_model._now() >= pair_held.old_until(kept)
 '''
 
 [[rows]]
@@ -264,7 +264,7 @@ file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py"]
 old = '''
-    if until is not None and listed and pair_model._now() >= until:
+    if until is not None and read_at is not None and read_at >= until:
 '''
 new = '''
     if False:
@@ -277,10 +277,10 @@ file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py"]
 old = '''
-    if until is not None and listed and pair_model._now() >= until:
+    if until is not None and read_at is not None and read_at >= until:
 '''
 new = '''
-    if until is not None and listed:
+    if until is not None:
 '''
 
 [[rows]]
@@ -290,7 +290,7 @@ file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py"]
 old = '''
-            added = tuple(track for track in added if track not in before) or added
+            added = tuple(track for track in added if track not in before)
 '''
 new = '''
 '''
@@ -309,14 +309,14 @@ new = '''
 '''
 
 [[rows]]
-id = "S2_any_order_tells"
-description = "sample, told_since: any list with an addition tells, whatever its order"
-file = "src/cratekit/sync/pair_stopped.py"
+id = "N13_late_by_the_gate"
+description = "_may_stand: a list is late by when the gate was answered, not by when it was read"
+file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py"]
 old = '''
-        not added.isdisjoint(reading) and not any(shows(order, reading) for order in kept.may_stand)
+    if until is not None and read_at is not None and read_at >= until:
 '''
 new = '''
-        not added.isdisjoint(reading)
+    if until is not None and pair_model._now() >= until:
 '''

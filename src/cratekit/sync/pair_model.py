@@ -597,6 +597,9 @@ class PairPlan:
     account_before: tuple[str, ...] = ()
     #: R-3038. The same whether or not anything is written there.
     account_listed: tuple[str, ...] = ()
+    #: R-3123. When that list was asked for, which a gate answered hours later says nothing of.
+    #: Empty in a plan held from before it was kept.
+    listed_at: str = ""
     #: R-3044. Whether a later plan tells who changed the order from what this write leaves
     #: on each side: the account's order is written, and a sync has recorded the pair.
     order_judged: bool = False

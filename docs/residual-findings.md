@@ -4426,7 +4426,7 @@ R-3107 names the same function and is another fault, of two such tracks at the f
 
 **Closes when:** the write reads Tidal back once after such an add, one more request than it makes today, which the card declined. Ledger only: it takes an order made on both sides and then put back on one, between two syncs.
 
-**Wider since 2026-12-26, #1948.** Where that sync moved tracks too, the order undone is the one before as those moves would have left it: both sides put to 2, 1, 3, 4 with 5 put first, Tidal then put to 5, 4, 3, 2, 1 ahead of the next sync is undone, however long after, where before R-3123 it led. So is 4, 3, 2, 1 with 5 taken off both sides again, where no sync, or one that left the pair out, read Tidal between.
+**Wider since 2026-12-26, #1948.** Where that sync moved tracks too, the order undone is the one before as those moves would have left it: both sides put to 2, 1, 3, 4 with 5 put first, Tidal then put to 5, 4, 3, 2, 1 ahead of the next sync is undone, however long after, where before R-3123 it led. So is 4, 3, 2, 1 with 5 taken off both sides again, where no sync, or one that left the pair out, read Tidal between. And so, with nothing moved, is a place a track had before: 5 first on Tidal and read there, taken off, added again last for rekordbox's 4, 3, 2, 1, 5, then put first on Tidal seven hours on with no sync between, both sides end 4, 3, 2, 1, 5, where before R-3123 the order on Tidal led. With one sync between that read Tidal it leads, as it did.
 
 ---
 

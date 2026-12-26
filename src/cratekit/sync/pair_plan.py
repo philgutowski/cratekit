@@ -78,6 +78,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     #: R-1264. Unreadable account tracks by id, and every listed id once, in order.
     unread: Mapping[str, Any] = {}
     listed_order: tuple[str, ...] = ()
+    listed_at = ""
     if target.new:
         tracks: Mapping[str, Any] = {}
         short = None
@@ -87,6 +88,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         # U226. The windowed read may serve an order minutes old, so the pair is
         # held when neither it nor the unpaged read can be trusted.
         # U1115. A read held whole while the account lists it unchanged costs no call.
+        listed_at = timestamp()
         listing = reader.account_read(target, held)
         if listing.window == provider_listing.WINDOW_LAGS:
             raise _lagging(target.account_id, name)
@@ -1033,6 +1035,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         account_dates=dict(dates),
         account_before=account_before,
         account_listed=tuple(listed_order or account_now),
+        listed_at=listed_at,
         order_judged=judging,
         # R-3049. Where a later sync kept the order, that says where the account was left.
         stop_ways=(

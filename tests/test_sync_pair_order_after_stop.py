@@ -9,6 +9,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from cratekit.core.cause import CratekitError
+from cratekit.core.exit_codes import ExitCode
 from cratekit.modules.outbound import pairs, tidal_account
 from cratekit.sync import (
     pair_cli,
@@ -19,12 +20,14 @@ from cratekit.sync import (
     pair_write,
     unavailable,
 )
-from tests._sync_builders import exited
+from tests._sync_builders import exited, pair_decide
+from tests.cli_drive import drive
 from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_rebuild import _release_process_locks as _release_process_locks  # noqa: PLC0414
 from tests.test_rebuild import cfg as cfg  # noqa: PLC0414
 from tests.test_rebuild import gates_pass as gates_pass  # noqa: PLC0414
 from tests.test_rebuild import library as library  # noqa: PLC0414
+from tests.test_sync_pair import VERB
 from tests.test_sync_pair import sync as gated
 from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
 from tests.test_sync_pair_discover import sync
@@ -1816,6 +1819,50 @@ def test_a_list_read_past_the_hours_ends_the_doubt_though_the_track_is_off(four,
     _on_tidal(four, "4321")
     _twice(four)
     _settled_as(four, *"4321")
+
+
+def _answered_later(pair: Twice, hours: float) -> None:
+    """A sync planned now, rekordbox applied and Tidal skipped, its gates answered at ``hours``."""
+    answers = {pair_cli.REKORDBOX_GATE: "apply", pair_cli.ACCOUNT_GATE: "skip"}
+    code, said = drive([*VERB])
+    _hours_on(pair, hours)
+    while code == ExitCode.DECISION_REQUIRED:
+        gate = said["cause"]["detail"]["gate"]
+        exited(pair_decide([said["run_id"], gate, answers[gate], "--actor", "a-person"]))
+        code, said = drive(["--run", said["run_id"], *VERB])
+    assert code == ExitCode.OK
+
+
+@pytest.mark.parametrize("order, there", (("52134", "54321"), ("25134", "45321")))
+def test_a_list_read_within_the_hours_and_applied_past_them_ends_no_doubt(four, order, there):
+    """The gates were answered six hours after an old list was planned from."""
+    _finished(four)
+    assert _five_goes_over(four, "2134", order) == there
+    _hours_on(four, 1)
+    four.right()
+    four.provider.members[:] = ["t2", "t1", "t3", "t4"]
+    _answered_later(four, 7)
+    four.provider.members[:] = [f"t{one}" for one in there]
+    _twice(four)
+    _stays(four, order)
+
+
+def test_a_track_asked_for_again_that_a_reading_before_the_moves_holds_ends_no_doubt(four):
+    """5 last over an old list, Tidal read right with 5 there, then 5 alone asked again and moved over the old list."""
+    _half_done(four)
+    _five_lands_over(four, "1234")
+    four.right()
+    _skipping("account")
+    really, sent = ["t4", "t2", "t1", "t3", "t5"], len(four.provider.moves)
+    four.puts(*"51234")
+    four.provider.members[:] = ["t1", "t2", "t3", "t4"]
+    _adds_five(four)
+    for (at,), to, _tag in four.provider.moves[sent:]:
+        really.insert(to, really.pop(at))
+    four.provider.members[:] = really
+    assert _tidal(four) == "54213" in _may_stand(four) and four.pair().order_left.added == ()
+    _twice(four)
+    _stays(four, "51234")
 
 
 @pytest.mark.parametrize("first, order, there", (("15234", "512346", "345216"), ("12345", "612345", "542136")))
