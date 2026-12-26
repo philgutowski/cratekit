@@ -2229,3 +2229,21 @@ def test_the_gate_says_tidals_order_puts_it_behind_one_moved_up(four):
     assert BEHIND in _gate(four)
     assert BEHIND in _said(exited(sync()))
     assert BEHIND not in _said(exited(sync()))
+
+
+@pytest.mark.parametrize(
+    "unread, rows, synced, left, tidal",
+    (("4", "135642", "1342", "134562", "135462"), ("1", "432561", "4321", "432156", "432516")),
+)
+def test_the_one_that_does_not_read_put_between_two_rows_added_so_stays_there(four, unread, rows, synced, left, tidal):
+    """Up the list and last on it: the row behind it there was put before it again."""
+    _moved_behind(four, rows, tidal=synced, left=left, unread=unread)
+    _on_tidal(four, tidal)
+    _ends(four, tidal, tidal, tidal)
+
+
+def test_a_row_added_so_passes_one_that_does_not_read_and_none_moved_there_since(four):
+    """2 was put between 5 and 6 there: 5 still goes before 1, and 6 stays behind 2."""
+    _moved_behind(four, "342561", tidal="3421", left="342156", unread="12")
+    _on_tidal(four, "341526")
+    _ends(four, "345126", "345126", "345126")

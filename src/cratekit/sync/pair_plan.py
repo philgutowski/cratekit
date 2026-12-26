@@ -836,7 +836,10 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             stood = tuple(map(as_key, order_left.rekordbox))
             # A row with no track there stands between two as one not read does.
             absent = set(stood).difference(map(alias, listed_order))
-            places = _put_before(listed_order, account_now, stood, followed, late | absent, alias=alias)
+            # R-3130. NOR DOES IT PASS ONE NOT READ THAT MAY HAVE BEEN MOVED THERE SINCE, which a person put where it is.
+            moved_there = _moved_since(order_left, listed_order, unread_keys, alias=alias)
+            fixed = (*account_now, *(one for one in listed_order if alias(one) in moved_there))
+            places = _put_before(listed_order, fixed, stood, followed, late | absent, alias=alias)
             kept_before = _passed(listed_order, places, late, alias=alias)
         owing = {*rekordbox_owed, *(row for row in rows if as_key(row) in (late if short is not None else kept_before))}
         rekordbox_owed = tuple(row for row in rows if row in owing)
@@ -1995,14 +1998,25 @@ def _added_there(
     NOT ONE THE LAST WHOLE SYNC HELD on the account.
 
     R-3130. WHERE THAT WRITE LEFT IT, last as an add does or up the list where its own order then put
-    it, and not moved since by the fewest moves that explain ``listed``. Which of two that traded
-    places was moved is a guess, so there the account's place stands.
+    it, and not moved since (:func:`_moved_since`).
     """
     if kept is None or kept.owed is None or kept.leader != pair_merge.ACCOUNT:
         return frozenset()
-    was, now = ([alias(one) for one in ids] for ids in (kept.account, listed))
-    added = {as_key(row) for row in kept.owed}.intersection(was, now).difference(map(alias, held.account or ()))
-    return added - pair_merge.moved_among(was, now, added, was)
+    there = set(map(alias, kept.account)).intersection(map(alias, listed)).difference(map(alias, held.account or ()))
+    added = there.intersection(map(as_key, kept.owed))
+    return frozenset(added - _moved_since(kept, listed, added, alias=alias))
+
+
+def _moved_since(
+    kept: Any, listed: Sequence[str], keys: Collection[str], *, alias: Callable[[str], str]
+) -> frozenset[str]:
+    """The ``keys`` a person may have moved on the account since the sync that left it in ``kept`` (R-3130).
+
+    By the fewest moves that explain ``listed``, that sync's own already in ``kept``. WHICH OF TWO THAT
+    TRADED PLACES was moved is a guess, so both are, and the account's place for each stands.
+    """
+    was = tuple(map(alias, kept.account))
+    return pair_merge.moved_among(was, tuple(map(alias, listed)), keys, was)
 
 
 def _put_before_unsent(write: pair_stopped.StoppedWrite, held: Any, unread: Collection[str]) -> bool:
