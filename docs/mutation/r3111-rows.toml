@@ -132,8 +132,10 @@ description = "moved_unread_leads: a row matched since the last sync is never re
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py"]
-old = '''certain=move.certain.intersection,'''
-new = '''certain=frozenset().intersection,'''
+old = '''        certain=move.certain.intersection,
+        standing=move.standing,'''
+new = '''        certain=frozenset().intersection,
+        standing=move.standing,'''
 
 [[rows]]
 id = "M15_old_order_of_others"
@@ -224,3 +226,32 @@ old = '''        listing.short is None
 '''
 new = '''        not one.taken_off_there
 '''
+
+[[rows]]
+id = "M24_owed_place_not_put"
+description = "unread_move_leads: who changed rekordbox's order is asked without the place a new row is owed"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_replaced.py"]
+old = '''    base = replace(base, order=pair_merge.Base(account=base.account, rekordbox=stood))
+    left = held.order_left'''
+new = '''    left = held.order_left'''
+
+[[rows]]
+id = "M25_new_row_not_read"
+description = "unread_move_leads: a new row is not read as its track while the old one is in the collection"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_replaced.py"]
+old = '''tuple(move.matched.get(row) or as_key(row) for'''
+new = '''tuple(as_key(row) for'''
+
+[[rows]]
+id = "M26_owed_not_asked"
+description = "plan_pair: an owed track is not asked whether the new row is its own"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_replaced.py"]
+old = '''                {remote_of(key): row for row, key in matched.items() if key in owed_now}
+                | {'''
+new = '''                {'''

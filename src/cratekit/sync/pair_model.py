@@ -556,11 +556,13 @@ class UnreadMove:
     counting: frozenset[str]
     #: The keys of the account tracks that read.
     reads: frozenset[str]
-    #: The account tracks past syncs linked, those of the unread ones that are their row's
-    #: track and no other's, and the rekordbox playlist's content ids.
+    #: The account tracks past syncs linked, those of the unread and of the owed ones (R-3070) that
+    #: are their row's track and no other's, and the rekordbox playlist's content ids.
     linked: frozenset[str]
     certain: frozenset[str]
     standing: frozenset[str]
+    #: The key of the track each row of the rekordbox playlist is read as.
+    matched: dict[str, str]
     #: The keys a plan's merge is told nothing of: those not read, and those the service took off.
     unseen: frozenset[str]
     #: The key of each account track read as another's, and the account track each row is.
