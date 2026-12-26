@@ -1,0 +1,227 @@
+name = "r3080"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_never_placed"
+description = "plan_pair: the one kept goes behind its neighbour as before"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_place.py"]
+old = '''
+        if stopped_write is None and followed.keys() & set(rekordbox_keys):
+'''
+new = '''
+        if False:
+'''
+
+[[rows]]
+id = "R2_beside_one_not_held"
+description = "plan_pair: one that follows but has no row in the playlist counts as beside it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_place.py"]
+old = '''
+stopped_write is None and followed.keys() & set(rekordbox_keys):
+'''
+new = '''
+stopped_write is None and followed:
+'''
+
+[[rows]]
+id = "R3_named_where_rekordbox_leads"
+description = "plan_pair: one is named though rekordbox's order leads"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_place.py"]
+old = '''
+                if key in unplaced and pair_merge.passed_by(key, merged.order, listed_as)
+            )
+            if merged.leader == pair_merge.ACCOUNT
+'''
+new = '''
+                if key in unplaced and pair_merge.passed_by(key, merged.order, listed_as)
+            )
+            if merged.leader
+'''
+
+[[rows]]
+id = "R4_named_where_tidal_lists_it"
+description = "plan_pair: one is named though it stands where the account lists it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_place.py"]
+old = '''
+if key in unplaced and pair_merge.passed_by(key, merged.order, listed_as)'''
+new = '''
+if key in unplaced'''
+
+[[rows]]
+id = "R5_no_place_is_forced"
+description = "standing_as: one with no such place is put behind what it follows and not named"
+file = "src/cratekit/sync/pair_merge.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_place.py"]
+old = '''
+        if at > min(after, default=len(result)):
+'''
+new = '''
+        if False:
+'''
+
+[[rows]]
+id = "R6_no_place_unsaid"
+description = "standing_as: one with no such place is not said"
+file = "src/cratekit/sync/pair_merge.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_place.py"]
+old = '''
+            homeless.add(key)
+'''
+new = '''
+'''
+
+[[rows]]
+id = "R7_side_of_an_added_one"
+description = "standing_as: one rekordbox lacks is not passed though the account lists it first"
+file = "src/cratekit/sync/pair_merge.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_place.py"]
+old = '''
+            at += 1
+        result.insert'''
+new = '''
+            break
+        result.insert'''
+
+[[rows]]
+id = "R8_past_one_rekordbox_has"
+description = "standing_as: one is moved past a track rekordbox has behind it"
+file = "src/cratekit/sync/pair_merge.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_place.py"]
+old = '''
+result[at] not in place and first'''
+new = '''
+first'''
+
+[[rows]]
+id = "R9_past_every_added_one"
+description = "standing_as: one is moved past every track rekordbox lacks"
+file = "src/cratekit/sync/pair_merge.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_place.py"]
+old = '''
+ and first.get(result[at], -1) < first.get(key, -1):'''
+new = '''
+:'''
+
+[[rows]]
+id = "R10_added_reads_as_before"
+description = "standing_as: a track rekordbox lacks counts as before it"
+file = "src/cratekit/sync/pair_merge.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_place.py"]
+old = '''
+place.get(one, len(rows)) < place[key]'''
+new = '''
+place.get(one, -1) < place[key]'''
+
+[[rows]]
+id = "R11_added_reads_as_after"
+description = "standing_as: a track rekordbox lacks counts as behind it"
+file = "src/cratekit/sync/pair_merge.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_place.py"]
+old = '''
+place.get(one, -1) > place[key]'''
+new = '''
+place.get(one, len(rows)) > place[key]'''
+
+[[rows]]
+id = "R12_gate_silent"
+description = "facts: the gate does not name one with no place"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_place.py"]
+old = '''
+if one.unread_unplaced
+                    else'''
+new = '''
+if False
+                    else'''
+
+[[rows]]
+id = "R13_warning_silent"
+description = "_warnings: the warning does not name one with no place"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_place.py"]
+old = '''
+                        if one.unread_unplaced
+'''
+new = '''
+                        if False
+'''
+
+[[rows]]
+id = "R14_placed_last_first"
+description = "standing_as: two kept are placed from rekordbox's last to its first"
+file = "src/cratekit/sync/pair_merge.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_place.py"]
+old = '''
+    for key in rows:
+        if key not in wanted'''
+new = '''
+    for key in reversed(rows):
+        if key not in wanted'''
+
+[[rows]]
+id = "R15_last_release"
+description = "standing_as: a track of two releases is read where the last is listed"
+file = "src/cratekit/sync/pair_merge.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_place.py"]
+old = '''
+enumerate(distinct(listed))'''
+new = '''
+enumerate(listed)'''
+
+[[rows]]
+id = "R17_at_a_finish"
+description = "plan_pair: the finish of a stopped order places one so too"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_place.py"]
+old = '''
+        if stopped_write is None and followed.keys() & set(rekordbox_keys):
+'''
+new = '''
+        if followed.keys() & set(rekordbox_keys):
+'''
+
+[[rows]]
+id = "R18_placed_twice"
+description = "plan_pair: one placed is put behind the row before it all the same"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_place.py"]
+old = '''
+            left_there.difference(leading),
+'''
+new = '''
+            left_there,
+'''
+
+[[rows]]
+id = "R16_first_pair_alone"
+description = "_warnings: only the first pair's rows with no place are named"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_place.py"]
+old = '''
+                        for one in planned.pairs
+                        if one.unread_unplaced'''
+new = '''
+                        for one in planned.pairs[:1]
+                        if one.unread_unplaced'''

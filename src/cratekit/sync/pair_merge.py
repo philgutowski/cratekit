@@ -53,6 +53,8 @@ led by the account.
 **A TRACK THE ACCOUNT LISTS AND CANNOT READ GOES WHERE IT LISTS IT, WHERE THE ACCOUNT
 LEADS (R-3043).** ``Side.listed`` is the account's order with such tracks among it. It
 places a row rekordbox holds and decides nothing else, neither what is kept nor who leads.
+Beside one so placed the caller puts one that keeps rekordbox's place there too (R-3080,
+:func:`standing_as`), since the row before it may itself have moved.
 
 **AFTER A WRITE STOPPED PART WAY THROUGH ITS ORDER, CHANGED SINCE THAT WRITE
 (U225).** The caller hands in what it left (:class:`Stopped`), and each
@@ -359,6 +361,36 @@ def placed(leading: Sequence[str], other: Sequence[str]) -> tuple[str, ...]:
     return tuple(result)
 
 
+def standing_as(
+    leading: Sequence[str], other: Sequence[str], tracks: Iterable[str], listed: Sequence[str]
+) -> tuple[tuple[str, ...], frozenset[str]]:
+    """``leading`` with each of ``tracks`` put on the side of every key it is on in ``other``, and those with no such place (R-3080).
+
+    ``other`` holds every one. The rest of ``leading`` stands. One has no such place where
+    ``leading`` has a key ``other`` puts behind it ahead of one it puts before it, and is left
+    out. A key ``other`` lacks goes on the side of it ``listed``, the account's own order, has.
+    """
+    result = list(distinct(leading))
+    rows = distinct(other)
+    place = {key: index for index, key in enumerate(rows)}
+    first = {key: index for index, key in enumerate(distinct(listed))}
+    wanted = set(tracks)
+    homeless = set()
+    for key in rows:
+        if key not in wanted:
+            continue
+        before = [index for index, one in enumerate(result) if place.get(one, len(rows)) < place[key]]
+        after = [index for index, one in enumerate(result) if place.get(one, -1) > place[key]]
+        at = max(before, default=-1) + 1
+        if at > min(after, default=len(result)):
+            homeless.add(key)
+            continue
+        while at < len(result) and result[at] not in place and first.get(result[at], -1) < first.get(key, -1):
+            at += 1
+        result.insert(at, key)
+    return tuple(result), frozenset(homeless)
+
+
 def merge(
     base: Base | None,
     account: Side,
@@ -486,5 +518,5 @@ def appended(now: Sequence[str], removed: Iterable[str], added: Sequence[str]) -
 __all__ = [
     "ACCOUNT", "ADDITION_LATER", "REKORDBOX", "REMOVAL_LATER", "TIME_UNKNOWN", "Base", "Call",
     "Merged", "Side", "Stopped", "appended", "as_held", "crossed", "distinct", "merge", "moved_among",
-    "order_changed", "out_of_run", "passed_by", "placed", "stands_as"
+    "order_changed", "out_of_run", "passed_by", "placed", "standing_as", "stands_as"
 ]
