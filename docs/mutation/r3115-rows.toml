@@ -7,7 +7,7 @@ description = "_unread_followed: the kept order is never read for what is owed t
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_replaced.py"]
-old = '''    if kept is not None and kept.owed is not None and not skipped:'''
+old = '''    if kept is not None and kept.owed is not None and not any(map(alone, since)):'''
 new = '''    if False:'''
 
 [[rows]]
@@ -16,30 +16,48 @@ description = "_unread_followed: a kept order that does not say what is owed is 
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_replaced.py"]
-old = '''    if kept is not None and kept.owed is not None and not skipped:'''
-new = '''    if kept is not None and not skipped:
+old = '''    if kept is not None and kept.owed is not None and not any(map(alone, since)):'''
+new = '''    if kept is not None and not any(map(alone, since)):
         kept = replace(kept, owed=kept.owed if kept.owed is not None else kept.rekordbox)'''
 
 [[rows]]
-id = "R3_asked_where_rekordbox_changed_too"
-description = "_unread_followed: it is asked where rekordbox's order had changed at that sync as well"
+id = "R3_such_tracks_alone_moved"
+description = "_unread_followed: a row is held though such tracks alone moved on the account since"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_replaced.py"]
-old = '''kept.owed is not None and not skipped:'''
-new = '''kept.owed is not None:'''
+old = ''' and not any(map(alone, since)):'''
+new = ''':'''
 
 [[rows]]
-id = "R4_apart_from_one_moved_there"
+id = "R4_since_the_kept_order_alone"
+description = "_unread_followed: a move no sync has taken is not measured from where the track was last known to stand"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_replaced.py"]
+old = '''not any(map(alone, since)):'''
+new = '''not alone(left):'''
+
+[[rows]]
+id = "R5_apart_from_one_moved_there"
 description = "_unread_followed: a row apart only from a track moved on the account is held"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_replaced.py"]
-old = '''            tuple(key for key in one if key not in moved) for one in (left,'''
-new = '''            tuple(one) for one in (left,'''
+old = '''here_still = set(now) - moved'''
+new = '''here_still = set(now)'''
 
 [[rows]]
-id = "R5_every_row_is_named"
+id = "R6_apart_from_one_taken_off"
+description = "_unread_followed: a row apart only from a track gone from the account is held"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_replaced.py"]
+old = '''here_still = set(now) - moved'''
+new = '''here_still = {*left, *map(as_key, kept.rekordbox)} - moved'''
+
+[[rows]]
+id = "R7_every_row_is_named"
 description = "_unread_followed: a row the kept order does not name is held"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
@@ -48,7 +66,7 @@ old = ''' & {as_key(row) for row in kept.owed if row in rows}'''
 new = ''''''
 
 [[rows]]
-id = "R6_a_new_row_is_held"
+id = "R8_a_new_row_is_held"
 description = "_unread_followed: a row the last whole sync did not hold is held"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
@@ -57,7 +75,7 @@ old = '''for row in kept.owed if row in rows}'''
 new = '''for row in kept.owed}'''
 
 [[rows]]
-id = "R7_none_of_two_apart_from_each_other"
+id = "R9_none_of_two_apart_from_each_other"
 description = "_unread_followed: neither of two rows apart on each other alone is held"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
@@ -66,7 +84,7 @@ old = '''        apart = pair_merge.out_of_run(there, stood, named)'''
 new = '''        apart = frozenset()'''
 
 [[rows]]
-id = "R8_only_the_fewest_moves"
+id = "R10_only_the_fewest_moves"
 description = "_unread_followed: a row between two others that moved is held only where the fewest moves say it moved"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
@@ -76,7 +94,7 @@ old = '''        apart |= {key for key in named if pair_merge.passed_by(key, the
 new = ''''''
 
 [[rows]]
-id = "R9_both_of_two_apart_from_each_other"
+id = "R11_both_of_two_apart_from_each_other"
 description = "_unread_followed: both of two rows apart on each other alone are held"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
@@ -85,7 +103,7 @@ old = '''pair_merge.passed_by(key, there, stood) - named}'''
 new = '''pair_merge.passed_by(key, there, stood)}'''
 
 [[rows]]
-id = "R10_moved_there_since"
+id = "R12_moved_there_since"
 description = "_unread_followed: a row moved on the account since that sync is held all the same"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
@@ -94,7 +112,7 @@ old = ''' - pair_merge.moved_among(left, now, named, now)'''
 new = ''''''
 
 [[rows]]
-id = "R11_beside_those_that_read"
+id = "R13_beside_those_that_read"
 description = "_unread_followed: a move there is judged beside the tracks that read alone, so two that traded places did not move"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
@@ -103,7 +121,7 @@ old = '''moved_among(left, now, named, now)'''
 new = '''moved_among(left, now, named, others)'''
 
 [[rows]]
-id = "R12_in_doubt"
+id = "R14_in_doubt"
 description = "_unread_followed: one that may have moved there is read as moved"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
@@ -112,7 +130,7 @@ old = '''moved_among(left, now, named, now)'''
 new = '''moved_among(left, now, named, now, in_doubt=True)'''
 
 [[rows]]
-id = "R13_the_last_syncs_dropped"
+id = "R15_the_last_syncs_dropped"
 description = "_unread_followed: what the last whole sync says is owed is dropped"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
