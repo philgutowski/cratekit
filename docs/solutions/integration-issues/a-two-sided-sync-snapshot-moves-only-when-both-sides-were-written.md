@@ -359,6 +359,12 @@ plan has to pick one, and a record of that pick settles the other's place for go
 not of the unread ones alone. And not knowing, a record from before this or a stop being finished, is
 kept apart from knowing that nothing is owed (None and an empty list), and is judged as it was.
 
+What is owed was read only while the track did not read (R-3114, 2026-12-26). Once it did, the kept order
+was asked who had led, and the account had, by default: a place given to a track no merge reads moves
+neither side's order. So a row still owed is held where it stands once its track reads, as R-3099 holds
+one, and each sync that skips a side goes on saying it is owed. Not where the kept order alone says so: the
+sides stood apart on it at the snapshot as well, and nothing on the account has moved since either.
+
 ## The order owed one side is not the order owed the other (R-3052, 2026-12-24)
 
 A write that stops after skipping rekordbox records the order it owed the account, and a sync that

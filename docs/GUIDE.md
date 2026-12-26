@@ -3525,7 +3525,10 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   skipped a side, rekordbox's place is kept where rekordbox's order led that sync
   or an earlier one Tidal has not caught up with, unless a sync since saw the
   track moved on Tidal or read it where Tidal's order led, and Tidal's stands
-  where Tidal's order led it (R-3053). A sync
+  where Tidal's order led it (R-3053). A place rekordbox still had for it at the last
+  sync of both sides stands too where the track reads at a sync after one that
+  skipped a side, and Tidal takes it, as long as you have moved nothing on Tidal
+  since; a track you added there goes where you put it (R-3114). A sync
   by a version before this one, or one made while a stopped sync of the pair is
   not yet passed by a whole one, does not say which led, so there rekordbox's
   place is kept wherever the two sides differ. A place rekordbox still had

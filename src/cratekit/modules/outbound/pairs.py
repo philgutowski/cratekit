@@ -144,7 +144,8 @@ class OrderLeft:
     it took another since, which ends that stop's. ``unseen`` (R-3042) is the account
     tracks whose place in ``account`` says nothing of whether a person moved them.
     ``owed`` (R-3053) is the rows whose place in ``rekordbox`` the account is still owed,
-    or None where that is not known, as in a record from before it was kept.
+    or None where that is not known, as in a record from before it was kept. It holds once
+    the track reads too, while nothing moves there (R-3114).
 
     ``finished`` (R-3041) is whether that write, or one before it, finished that run's order
     and read the account back in it. False in a store from before it was kept.

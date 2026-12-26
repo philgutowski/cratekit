@@ -1142,6 +1142,14 @@ def facts(planned: Plan, unsettled: frozenset[str] = frozenset()) -> dict[str, A
                 else ""
             )
             + (
+                # R-3114. Nor these, which a person placed there while the account gave no title.
+                f"; {len(one.places_kept)} track(s) the account listed with no title or no artist read "
+                f"now, so the row of each keeps its place in rekordbox and the account's "
+                f"order is written to match"
+                if one.account_order and one.places_kept
+                else ""
+            )
+            + (
                 f"; {len(one.tied)} row(s) matched as one of several releases that all "
                 f"agree with it, the hearted one or else the lowest numbered"
                 if one.tied

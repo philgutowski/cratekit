@@ -653,6 +653,9 @@ class PairPlan:
     #: R-3099. The same, a short listing's among them, and those that read since a sync that skipped
     #: a side left them so, which another that skips one says again (``pairs.OrderLeft.returned``).
     rows_held: tuple[str, ...] = ()
+    #: R-3114. The account tracks that read since a sync that skipped a side, whose rows keep their
+    #: place in rekordbox, still owed to the account, whose order is written to match.
+    places_kept: tuple[str, ...] = ()
     #: R-3072. Those the record goes on saying nobody has placed since the service listed them again.
     returned: tuple[str, ...] = ()
     #: R-3052. The order rekordbox's rows are taken to, by the account track that places each,
