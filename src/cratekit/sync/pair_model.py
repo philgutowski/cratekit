@@ -635,6 +635,8 @@ class PairPlan:
     #: whether the account stood where its moves left it, so the order was finished.
     finishing: str = ""
     finishing_order: bool = False
+    #: R-3137. The same, no sync since having finished it, so that order is owed still.
+    finishing_owed: bool = False
     #: U234. Whether the account stood off that write's path, read as the
     #: provider's partial state; whether settled readings since show it
     #: reordered, so it leads; and whether the plan merged against what the

@@ -1506,6 +1506,7 @@ def _write_account(
                 ),
                 # R-3052. WHERE EACH ROW NOT READ GOES is judged by this plan alone.
                 row_order=one.row_order if rekordbox_after is None else None,
+                afresh=not one.finishing_owed,
             ),
         )
         steps.carry()

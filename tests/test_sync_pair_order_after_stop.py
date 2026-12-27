@@ -1716,6 +1716,57 @@ def test_a_move_made_between_two_stops_leads_where_the_second_ones_order_was_mad
     _leads_once_read(four, "2413", "1324")
 
 
+@pytest.mark.parametrize("first, moved, second, ends", (("1423", "4123", "3214", "4321"), ("4321", "3214", "1423", "1423")))
+def test_a_move_to_where_a_finished_stops_moves_had_passed_is_a_persons_at_the_next_stop(
+    four, first, moved, second, ends
+):
+    """The first one's order was over, so nothing of it explains where a person put the track since."""
+    _finished(four, order=first)
+    _hours_on(four, 7)
+    four.world.unreadable = {"t4"}
+    _on_tidal(four, moved)
+    _syncs_twice_unread(four, "4")
+    four.right()
+    four.puts(*second)
+    four.stopped_by(lands=True, move=1)
+    _syncs_twice_unread(four, "4")
+    _leads_once_read(four, ends, "2143")
+
+
+def test_where_a_finished_stop_began_says_of_no_later_one_that_its_order_holds_a_move(four):
+    """2 stood behind 1 as the first began, as the second's order has it, and was moved by nobody then."""
+    _finished(four, move=2, order="3142")
+    four.puts(*"4123")
+    four.stopped_by(lands=True, move=1)
+    _on_tidal(four, "3214")
+    _syncs_twice_unread(four, "2")
+    assert _tidal(four) == "4123" and _said_unseen(four) == []
+    four.world.unreadable = set()
+    four.right()
+    four.puts(*"1324")
+    exited(sync())
+    _settled_as(four, *"1324")
+
+
+@pytest.mark.parametrize(
+    "second, said", (
+        (False, ["3214"]),
+        # Its own order, the first one's over by then.
+        (True, ["2134"]),
+        # A record that does not say, so nothing is taken for our own.
+        (None, ["3214", "2134"]),
+    ),
+)
+def test_which_stops_are_asked_where_a_person_had_left_tidal(second, said):
+    def stop(start: str, target: str, minute: int, afresh: bool | None) -> pair_stopped.StoppedWrite:
+        at = datetime(2026, 1, 1, 0, minute, tzinfo=UTC)
+        return pair_stopped.StoppedWrite("r", "a", at, tuple(start), tuple(target), "rekordbox", (), False, {}, afresh=afresh)
+
+    # The second begins where the first's moves end.
+    stops = (stop("3214", "2134", 0, True), stop("2134", "4213", 1, second))
+    assert ["".join(one) for one in pair_stopped.made_around(reversed(stops), "4213", "")] == said
+
+
 def test_a_move_from_before_the_stop_leads_though_a_move_of_another_could_explain_where_the_stop_found_it(four):
     """A sync's own order had gone around 1, to 4, 3, 1, 2, where 3 and 4 were moved past it too."""
     four.world.unreadable = {"t1"}

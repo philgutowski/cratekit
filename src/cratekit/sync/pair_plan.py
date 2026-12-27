@@ -1094,6 +1094,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             else ""
         ),
         finishing_order=stopped is not None,
+        finishing_owed=stopped is not None and not ended,
         finishing_off_path=stopped is not None and off_path,
         reordered_since_stop=reordered_since_stop,
         finishing_folded=folded,
