@@ -15,7 +15,9 @@ those messages.
 
 **Attended only.** A cloud session, a job, a verb and a test never open
 rekordbox or its background agent. If this session is not one Phillip is
-present for, stop here.
+present for, stop here. A sitting he started and granted the app access in
+stays attended when he steps away, and then makes the visit by the background
+route alone (step 1.6, U1215).
 
 **Two paths, the short one first** (U319). With Auto Analysis on in
 rekordbox's preferences, a launch brought to the front raises one dialog and
@@ -123,7 +125,8 @@ Every one of these holds, or the visit does not start.
    before the visit's first `request_access` for rekordbox, and before the
    request for full screen control when this sitting already holds that
    access, ask in chat whether he is at the Mac, unless his last message is
-   under ten minutes old: say the visit is next and ask him to reply when he
+   under ten minutes old and came after the last request that was refused or
+   went unanswered: say the visit is next and ask him to reply when he
    is there, so his reply is what sends the request and its card is waiting
    when he looks. A sync pass asked for the app access in its first minutes
    (U1215, the `crate-sync` skill's step 1), so there this ask is for full
@@ -614,7 +617,8 @@ unanswered, or step 1.6's ask can go ten minutes with no reply, which
 sends no request (U1215). With the app access for rekordbox held, the visit
 then has a background route through the app tools, which drive rekordbox's
 windows without taking the screen. It is still the
-attended visit: it changes no check in step 1, step 1.6 among them, and a
+attended visit: it changes no check in step 1, step 1.6 among them, whose last
+paragraph is what sends an unanswered visit here, and a
 cloud session, a job, a verb and a test still never open rekordbox. It also
 changes nothing in the wait, the check, the adopt or the clear beyond what
 this section says.

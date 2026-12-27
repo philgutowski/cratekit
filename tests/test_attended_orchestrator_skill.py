@@ -523,4 +523,6 @@ def test_readiness_lists_every_permission_and_holds_nothing_on_a_dialog(text):
         assert named in plan, named
     asks = ready[ready.index("**4. Ask for each"):]
     assert "A `request_access` goes out only straight after a message of his" in asks
+    assert "with any backup the ages call for already running in the background" in asks
+    assert "but the one request for full screen control the plan named" in asks
     assert "one nobody answers is recorded and not sent again until he writes" in asks

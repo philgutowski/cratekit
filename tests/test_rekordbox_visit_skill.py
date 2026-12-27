@@ -821,6 +821,8 @@ def test_the_background_route_folds_folders_but_selects_no_playlist(text):
     # Presence covers both grants, and a pass's ask is for the second alone.
     one = _flat(text.split("\n## 1.", 1)[1].split("\n## 2.", 1)[0])
     assert "there this ask is for full screen control alone" in one
+    assert "before the request for full screen control when this sitting already holds that access" in one
+    assert "then makes the visit by the background route alone (step 1.6, U1215)" in _flat(text)
     assert "With the app access for rekordbox held, the visit then has a background route" in route
 
 

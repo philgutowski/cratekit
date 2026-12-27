@@ -228,7 +228,8 @@ running in the background; one nobody answers is recorded and not sent again
 until he writes. **"Begin", "go", "start with what you
 have" or anything like it ends readiness at once**: record what was not in
 place in STATE.md, plan around it, and ask nothing more for the rest of the
-sitting. When every step is satisfied, say so in one line and begin.
+sitting but the one request for full screen control the plan named, sent as
+the `rekordbox-visit` skill's step 1.6 says. When every step is satisfied, say so in one line and begin.
 
 **A step for Phillip's hands is a numbered list of single actions**, one
 action to a line, naming each screen and control as the device shows it

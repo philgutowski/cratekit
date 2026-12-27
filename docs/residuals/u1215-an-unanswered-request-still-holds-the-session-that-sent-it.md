@@ -8,7 +8,9 @@ issue: no
 rekordbox only straight after a message of Phillip's and beside a command
 already running in the background. The request is one tool call, and the
 session takes no other step until that call returns. So the background command
-finishes, but the step after it waits until the dialog closes.
+finishes, but the step after it waits until the dialog closes. Step 6's request
+for full screen control holds the rotation, the swipe steps and the mirror the
+same way.
 
 **Measured cost.** Not driven here, since no container has desktop control. At
 sitting 133 a request sent mid pass closed unanswered only after ten hours and

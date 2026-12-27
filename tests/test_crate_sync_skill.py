@@ -336,6 +336,8 @@ def test_the_preflight_opens_by_listing_every_permission(flat):
     assert listed == sorted(listed)
     assert "it is asked for once, at the visit (step 6), never now" in opening
     assert "what those rules stop still stops" in opening
+    assert "The answer is Always Allow." in opening
+    assert "Items 1 to 4 hold, or the pass does not start" in one
     assert "crate job list --state running" in checks
 
 
@@ -346,6 +348,12 @@ def test_the_access_request_follows_a_background_start_and_comes_before_the_pass
     start = item.index("First start in the background the next command that needs no screen")
     sent = item.index("Only once it runs, send `request_access` for rekordbox")
     assert start < sent
+    # An owed backup is that start, never waited out first, and is driven, not only queued.
+    assert "a backup is owed first" in one and "start it as item 5 says" in one
+    assert "the backup when item 3 calls for one" in item[start:sent]
+    assert "with `crate backup run --job ID` under `nohup`" in item[start:sent]
+    assert "**Already held**, as in an attended orchestrator's sitting" in item
+    assert "**Granted**: record that this sitting holds it, and go on." in item
     # Named nowhere earlier, so no check sends it before the background start.
     assert "`request_access`" not in flat[: flat.index("5. **The app access goes out now")]
     assert "only while Phillip's last message is under ten minutes old" in item
@@ -356,11 +364,13 @@ def test_the_access_request_follows_a_background_start_and_comes_before_the_pass
 def test_nothing_waits_behind_an_unanswered_dialog(flat):
     """U1148 kept under U1215: an unanswered request is recorded, not repeated, and holds no step."""
     one = _step(flat, "## 1. Preflight", "## 2. ")
-    assert "item 5 never holds the pass back" in one
+    assert "a refusal or no answer at item 5 never stops the pass" in one
     assert "**Refused, or nobody answered**: record it with the time and go on with the pass." in one
     assert "**never sent again until he writes**" in one
     six = _step(flat, "## 6. The rekordbox visit", "## 7.")
-    assert "**Nobody answering holds nothing.** Ten minutes after the presence ask with no reply" in six
+    assert "**No answer never stops the pass.** Ten minutes after the presence ask with no reply, kept" in six
+    assert "or when the full screen request is refused or closes unanswered" in six
+    assert "which analysed nothing, is read as no visit" in six
     assert "send nothing more until he writes, and go on" in six
     assert "**With the app access held**, make the visit by its background route" in six
     assert "**Without it**, make no visit" in six
@@ -368,6 +378,9 @@ def test_nothing_waits_behind_an_unanswered_dialog(flat):
     visit = re.sub(r"\s+", " ", (REPO_ROOT / ".claude" / "skills" / "rekordbox-visit" / "SKILL.md").read_text())
     assert "**With no reply in ten minutes**, or a request nobody answered, record it" in visit
     assert "without it, there is no visit and the rows wait" in visit
+    # A message from before a refusal is not a new word from him.
+    for asks in (six, visit):
+        assert "and came after the last request that was refused or went unanswered" in asks
 
 
 def test_step_six_asks_for_full_screen_control_alone(flat):
@@ -377,6 +390,8 @@ def test_step_six_asks_for_full_screen_control_alone(flat):
     assert "**This step asks for full screen control alone, once** (U1215)" in six
     assert "never while any step of the pass still runs, a download among them (U1148)" in six
     assert "`request_access`" not in six
+    assert "Only where this sitting does not hold the app access does his reply send that" in six
+    assert "the time each permission was asked for and its answer" in flat
 
 
 def test_a_closing_question_names_the_permission_its_yes_needs(flat):

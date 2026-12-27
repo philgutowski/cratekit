@@ -67,7 +67,8 @@ from it; the field names below are the JSON's.
   rules stop still stops.
 
 The message asks him for no reply, and the checks go on under it. Items 1 to 4
-hold, or the pass does not start; item 5 never holds the pass back.
+hold, or the pass does not start; a refusal or no answer at item 5 never stops
+the pass.
 
 1. **The copy of Cratekit in use carries the verbs below.** `crate sync land
    --help` and `crate analyze check --help` both answer. If either refuses an
@@ -80,8 +81,9 @@ hold, or the pass does not start; item 5 never holds the pass back.
 
 3. **The backups are fresh enough.** `crate doctor` shows `backup.age.files`
    and `backup.age.database`. At five days or more, or with either unknown,
-   run `crate backup run` first and read the ages again, as CLAUDE.md's backup
-   rule says. Under five days, no backup. A backup over a library that barely
+   a backup is owed first, as CLAUDE.md's backup rule says: read item 4, start
+   it as item 5 says, and read the ages again when it ends. Step 2 waits for
+   that. Under five days, no backup. A backup over a library that barely
    changed is quick or skipped, and both reset the ages as a full one does;
    one that fails resets nothing, and the next is a full check. One refused
    `library-root-unproven` or `library-root-foreign` found no library at the
@@ -96,13 +98,18 @@ hold, or the pass does not start; item 5 never holds the pass back.
    gone, before the rehearsal (U1149). At 30 or fewer it stays closed.
 5. **The app access goes out now, beside work already running** (U1215).
    First start in the background the next command that needs no screen: the
-   backup when item 3 calls for one, or else step 2's pass, or, with a
-   night's pass waiting, the landing as step 3 answers it, under every rule
-   there. Only once it runs, send `request_access` for rekordbox, and only
+   backup when item 3 calls for one (`crate backup run` only queues, so drive
+   the job it prints with `crate backup run --job ID` under `nohup`), or else
+   what step 2 says to run once the night's record is read: the pass, the
+   night's pass continued, or its landing where step 3 answers it, under
+   every rule there. Where a rule stops all of these, send nothing and record
+   that. Only once it runs, send `request_access` for rekordbox, and only
    while Phillip's last message is under ten minutes old, so he is there to
    see the card. Sitting 137 saw that grant last the session. It opens
    nothing: rekordbox stays closed as item 4 says.
 
+   - **Already held**, as in an attended orchestrator's sitting that asked at
+     readiness: send nothing, and record that this sitting holds it.
    - **Granted**: record that this sitting holds it, and go on.
    - **Refused, or nobody answered**: record it with the time and go on with
      the pass. It is **never sent again until he writes**; step 6 says what
@@ -699,7 +706,8 @@ and report each heart it took off and each it left, by name.
 Start this step only once steps 4 and 5 are answered, or stopped and
 reported. **Ask whether Phillip is at the Mac** as the visit's preflight
 says, once its items 1 to 5 hold: before the request for full screen control,
-unless his last message is under ten minutes old, say in chat that every step
+unless his last message is under ten minutes old and came after the last
+request that was refused or went unanswered, say in chat that every step
 that needs no screen is done and the rekordbox visit is next, and ask him to
 reply when he is at the Mac, so his reply is what sends the request and its
 card is waiting for him when he looks. **This step asks for full screen
@@ -707,10 +715,10 @@ control alone, once** (U1215), since step 1 asked for the app access, and
 never while any step of the pass still runs, a download among them (U1148).
 Keep it until the visit's last need of it, a change in rekordbox Phillip
 already asked for in this sitting among them, so it is not asked for twice.
-Only where step 1's request was not granted does his reply send the app
-access first and full screen control after it.
+Only where this sitting does not hold the app access does his reply send that
+request first and full screen control after it.
 
-**Nobody answering holds nothing.** Ten minutes after the presence ask with
+**No answer never stops the pass.** Ten minutes after the presence ask with
 no reply, kept by a background timer, or when the full screen request is
 refused or closes unanswered, record it, send nothing more until he writes,
 and go on:
@@ -719,6 +727,9 @@ and go on:
   `rekordbox-visit` skill's When full screen control is refused or times out).
 - **Without it**, make no visit: the rows wait in INBOX / Analyze, the report
   names them, and the steps below that need no visit still run.
+
+If he writes before the report while rows still wait, finish the step that is
+running, then ask for what is missing and make the visit.
 
 Follow the project's `rekordbox-visit` skill step by step: its preflight, the
 analysis of INBOX / Analyze on Phillip's standard settings, by its Auto
@@ -734,7 +745,9 @@ analyzed`, each rehearsed by its own `--rehearse` before its live gate
 and nothing it says is repeated here. Its verdict is this pass's: a check that
 ends waiting or suspect stops the pass there, and the report says what it
 named. A title that differs from rekordbox's never makes the check suspect;
-the adopt corrects it.
+the adopt corrects it. A background visit whose dialog was cancelled or never
+showed, and which analysed nothing, is read as no visit: the rows wait, the
+report names them, and the steps below still run.
 
 **Then rotate INBOX** (U1119), after the visit's clear, or in place of the
 visit when the pass made none, once the landing has landed: a `--pairs` pass that
