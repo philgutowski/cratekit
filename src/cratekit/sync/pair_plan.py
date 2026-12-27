@@ -899,7 +899,8 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             left_there.difference(leading),
             reads=stay,
             held_then=frozenset() if first_sync else frozenset(base.rekordbox),
-            own=frozenset(alias(one.track) for one in asked_rows) if based_on is not None else frozenset(),
+            # R-3150. Once nothing of a stop is finished, where the account has them may be a person's place.
+            own=frozenset(alias(one.track) for one in asked_rows) if stopped is not None else frozenset(),
         )
     merged = pair_merge.merge(
         base,
