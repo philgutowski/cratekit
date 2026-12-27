@@ -4003,6 +4003,9 @@ continue it advises is refused in turn, since the list has gained tracks. `main`
 R-3067 a track no snapshot held went back on Tidal instead; one a snapshot holds has always been taken out so. That Tidal
 offers a withdrawn track again is not measured.
 
+Driven again at R-3151, #1977, 2026-12-27, for one that sync was the first to miss: with no side skipped the row stays. R-3151
+names such a track for its row's place alone, so this is as it was.
+
 **Closes when:** a sync that skips a side keeps what it kept off beside the snapshot. Ledger only: the input is not known to exist.
 
 ---
