@@ -75,6 +75,17 @@ def _served(pair: Twice, old: str, sync_once) -> None:
     pair.provider.members[:] = [*really, *added]
 
 
+def _six_lands_over(pair: Twice, old: str, order: str) -> None:
+    """6 added by a sync that skipped rekordbox over ``old``, which counts 5 and does not list it. Tidal then reads ``order``.
+
+    A list that does not count 5 either has the pair wait (R-3093).
+    """
+    _served_short(pair, "withheld", "5")
+    _served(pair, old, lambda: _skipping("rekordbox"))
+    _served_whole(pair, order)
+
+
+
 @pytest.mark.parametrize("whole", (False, True))
 @pytest.mark.parametrize("old", ("1234", "2134", "3214"))
 def test_tidals_own_order_under_a_track_added_over_an_old_list_is_nobodys(four, old, whole):
@@ -220,9 +231,7 @@ def test_a_reading_from_before_a_later_add_does_not_date_the_order_since(four):
     _five_lands_over(four, "2134")
     _left_out(four)
     four.puts(*"213456", add=("6",))
-    _served_short(four, "withheld", "5")
-    _served(four, "2134", lambda: _skipping("rekordbox"))
-    _served_whole(four, "432156")
+    _six_lands_over(four, "2134", "432156")
     assert _before(four) == ["432156"]
     _hours_on(four, 7)
     _served_short(four, "withheld", "6")
@@ -237,7 +246,7 @@ def test_a_reading_in_another_of_the_orders_before_does_not_agree(four):
     _sent(four)
     _five_lands_over(four, "1234")
     four.puts(*"213456", add=("6",))
-    _served(four, "2134", lambda: _skipping("rekordbox"))
+    _six_lands_over(four, "2134", "432156")
     assert _before(four) == ["123456", "432156"]
     for old in ("123456", "432156"):
         _served(four, old, lambda: _left_out(four))
@@ -246,10 +255,12 @@ def test_a_reading_in_another_of_the_orders_before_does_not_agree(four):
 
 @pytest.mark.parametrize("order", ("43216", "43261"))
 def test_with_the_first_of_two_tracks_taken_off_tidal_the_order_there_is_a_persons(four, order):
+    """And off rekordbox, or the pair waits (R-3093)."""
     _sent(four)
     _five_lands_over(four, "1234")
     four.puts(*"213456", add=("6",))
-    _served(four, "2134", lambda: _skipping("rekordbox"))
+    _six_lands_over(four, "2134", "432156")
+    four.takes_off("rekordbox", "5")
     four.right()
     four.provider.members[:] = [f"t{one}" for one in order]
     exited(sync())
@@ -361,10 +372,10 @@ def test_nor_is_one_from_between_two_adds(four):
     _five_lands_over(four, "1234")
     _on_tidal(four, "21435")
     four.puts(*"123456", add=("6",))
-    _served(four, "1234", lambda: _skipping("rekordbox"))
-    assert _tidal(four) == "214356" and "432156" in _before(four)
+    _six_lands_over(four, "1234", "214356")
+    assert "432156" in _before(four)
     for _ in range(2):
-        _served(four, "43215", lambda: _skipping("rekordbox"))
+        _served(four, "43215", lambda: _left_out(four))
     for _ in range(2):
         four.right()
         exited(sync())
@@ -376,15 +387,15 @@ def test_an_order_made_in_rekordbox_beside_such_a_list_stands_once_tidal_is_read
     _on_tidal(four, "2134")
     _adds(four, "5", "21345")
     four.puts(*"432156", add=("6",))
-    _served(four, "4321", lambda: _skipping("rekordbox"))
-    assert _tidal(four) == "213456"
+    _served(four, "4321", lambda: _left_out(four))
     _stays(four, "432156")
 
 
-def test_with_the_new_track_taken_off_tidal_an_order_put_back_there_is_a_persons(four):
+def test_with_the_new_track_taken_off_both_sides_an_order_put_back_on_tidal_is_a_persons(four):
     _sent(four)
     _on_tidal(four, "2134")
     _adds(four, "5", "21345")
+    four.takes_off("rekordbox", "5")
     for order in ("3142", "4321"):
         four.right()
         four.provider.members[:] = [f"t{one}" for one in order]
@@ -419,11 +430,11 @@ def test_a_second_track_added_over_an_old_list_is_under_tidals_own_order_too(fou
     _sent(four)
     _five_lands_over(four, "2134")
     four.puts(*"213456", add=("6",))
-    four.provider.members[:] = [f"t{one}" for one in served]
-    _lands(four, "6")
     if served == "2134":
+        _six_lands_over(four, served, "432156")
         assert "432156" in _before(four)
-        four.provider.members[:] = [f"t{one}" for one in "432156"]
+    else:
+        _lands(four, "6")
     _stays(four, "213456")
 
 

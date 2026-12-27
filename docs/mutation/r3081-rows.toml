@@ -1,0 +1,258 @@
+name = "r3081"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_never_asked"
+description = "plan_pair: no row is put before an unread track where no stop waits"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''        if late and followed:
+'''
+new = '''        if late and followed and not late:
+'''
+
+[[rows]]
+id = "R2_not_owed_again"
+description = "plan_pair: a sync that skips Tidal forgets the row is owed its place"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''(late if short is not None else kept_before))}'''
+new = '''(late if short is not None else frozenset()))}'''
+
+[[rows]]
+id = "R3_short_forgets"
+description = "plan_pair: a sync served short forgets it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''(late if short is not None else kept_before))}'''
+new = '''(kept_before))}'''
+
+[[rows]]
+id = "R5_rows_as_now"
+description = "plan_pair: read from rekordbox now, not as the skipped sync read it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''            stood = tuple(map(as_key, order_left.rekordbox))
+'''
+new = '''            stood = tuple(rekordbox_keys)
+'''
+
+[[rows]]
+id = "R6_no_track_there"
+description = "plan_pair: a row with no track on Tidal ends the run"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''followed, late | absent, alias=alias)'''
+new = '''followed, late, alias=alias)'''
+
+[[rows]]
+id = "R7_tidal_left"
+description = "plan_pair: Tidal is not written the order"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''        put_before = bool(kept_before) and merged.leader == pair_merge.ACCOUNT
+'''
+new = '''        put_before = False
+'''
+
+[[rows]]
+id = "R8_over_rekordbox"
+description = "plan_pair: Tidal is written it though rekordbox's order leads"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''        put_before = bool(kept_before) and merged.leader == pair_merge.ACCOUNT
+'''
+new = '''        put_before = bool(kept_before)
+'''
+
+[[rows]]
+id = "R10_rekordbox_led"
+description = "_added_last: a sync rekordbox's order led is asked"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''    if kept is None or kept.owed is None or kept.leader != pair_merge.ACCOUNT:
+        return frozenset()
+'''
+new = '''    if kept is None or kept.owed is None:
+        return frozenset()
+'''
+
+[[rows]]
+id = "R11_any_row"
+description = "_added_last: a row a person added on Tidal is taken for the sync's"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''    owed = {as_key(row) for row in kept.owed}
+    was, now'''
+new = '''    owed = {as_key(row) for row in kept.rekordbox}
+    was, now'''
+
+[[rows]]
+id = "R12_not_last"
+description = "_added_last: where the row stands on Tidal is not asked"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''        return keys[1 + max((at for at, key in enumerate(keys) if key in stood), default=-1) :]
+'''
+new = '''        return keys
+'''
+
+[[rows]]
+id = "R13_traded"
+description = "_added_last: two such rows that traded places on Tidal are both held"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''    return frozenset(set(was) & set(now)) - pair_merge.crossed(was, now)
+'''
+new = '''    return frozenset(set(was) & set(now))
+'''
+
+[[rows]]
+id = "R16_past_ahead"
+description = "_put_before: a row passes an unread track rekordbox has ahead of it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = ''' and alias(places[start - 1]) not in ahead:
+'''
+new = ''':
+'''
+
+[[rows]]
+id = "R18_finish"
+description = "_finish_followed: a finish puts no row back (R-3052)"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''    late = frozenset(rows).difference(alias(one) for one in owed)
+'''
+new = '''    late = frozenset()
+'''
+
+[[rows]]
+id = "R19_own_order"
+description = "_owed: a row the write's own order has where the add leaves it is owed"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''if track in links} - astray
+'''
+new = '''if track in links and not links}
+'''
+
+[[rows]]
+id = "R22_said"
+description = "_rows_go: the gate says the row goes where Tidal lists it"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''    if one.unread_behind:
+'''
+new = '''    if one.unread_behind and one.finishing_order:
+'''
+
+[[rows]]
+id = "S1_stop_finished"
+description = "plan_pair: a stop of that write before its first move is finished as any other"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = ''' and _put_before_unsent(stopped_write, held, unread):
+'''
+new = ''' and not stopped_write:
+'''
+
+[[rows]]
+id = "S5_unread_not_placed"
+description = "plan_pair: the order sent does not place the unread track"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''{*firsts, *followed})'''
+new = '''{*firsts})'''
+
+[[rows]]
+id = "S6_gate"
+description = "_goes_behind: the gate does not say what the account's order does"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''    if not (one.unread_behind and one.account_order):
+'''
+new = '''    if not (one.unread_behind and one.account_order and one.rekordbox_writes):
+'''
+
+[[rows]]
+id = "S2_base_dropped"
+description = "plan_pair: what each side held at that stop is dropped with its order"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''    first_sync = held is None or held.first
+'''
+new = '''    first_sync = held is None or held.first
+    if stopped_write is not None and not first_sync and _put_before_unsent(stopped_write, held, unread):
+        stopped_write = None
+'''
+
+[[rows]]
+id = "S3_sent"
+description = "_put_before_unsent: one that sent a move is set aside"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''        return one.sent_nothing and one.leader'''
+new = '''        return one.leader'''
+
+[[rows]]
+id = "R9_nothing_said_owed"
+description = "_added_last: a kept order that does not say what is owed is taken to owe every row"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''    if kept is None or kept.owed is None or kept.leader != pair_merge.ACCOUNT:
+'''
+new = '''    if kept is None or kept.leader != pair_merge.ACCOUNT:
+'''
+
+[[rows]]
+id = "R20_no_add_owed"
+description = "_owed: no row a write adds is owed where Tidal led it"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = ''' if track in links} - astray
+'''
+new = ''' if track in links}
+'''
+
+[[rows]]
+id = "R23_said_always"
+description = "plan_pair: the gate says it though rekordbox's order leads"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''        unread_behind=bool(kept_before) and merged.leader == pair_merge.ACCOUNT,
+'''
+new = '''        unread_behind=bool(kept_before),
+'''
+
+[[rows]]
+id = "R24_stop_on_record"
+description = "plan_pair: nothing is put before it while a stop a later sync passed is on record"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_passed_stop.py"]
+old = '''    if judging and places_unread and rekordbox_owed is not None:'''
+new = '''    if judging and stopped_write is None and rekordbox_owed is not None:'''

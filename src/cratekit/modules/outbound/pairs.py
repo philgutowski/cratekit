@@ -124,14 +124,22 @@ class Unseen:
     ``account`` is the order they were last known to stand in. ``moved`` is the ones that
     stood elsewhere by then, a move nobody took. The rest the account did not list, or had
     changed sides only with another not read, so whether they moved is not known.
+
+    ``by_stop`` (R-3096) is whether ``account`` is where a stopped write's own moves left it, and
+    ``moved`` is told from one list off that alone, which may have been an old one. So it holds
+    only while the account is still read off there. False in a store from before it was kept.
     """
 
     account: tuple[str, ...]
     tracks: tuple[str, ...]
     moved: tuple[str, ...] = ()
+    by_stop: bool = False
 
     def to_json(self) -> dict[str, Any]:
-        return {"account": list(self.account), "tracks": list(self.tracks), "moved": list(self.moved)}
+        return {
+            "account": list(self.account), "tracks": list(self.tracks), "moved": list(self.moved),
+            **({"by_stop": True} if self.by_stop else {}),
+        }
 
 
 @dataclass(frozen=True, slots=True)
@@ -612,7 +620,35 @@ class PairStore:
         ):
             raise refused("says what a write left as something that is not tracks")
         ordered = value.get("order_left")
+<<<<<<< HEAD
         if ordered is not None and not _is_order(ordered):
+=======
+        if ordered is not None and not (
+            isinstance(ordered, Mapping)
+            and _ids(ordered.get("account"))
+            and _ids(ordered.get("rekordbox"))
+            and ordered.get("leader") in (ACCOUNT_SIDE, REKORDBOX_SIDE)
+            and _moment(ordered.get("at"))
+            and isinstance(ordered.get("finishing", ""), str)
+            and _ids(ordered.get("owed", []))
+            and isinstance(ordered.get("finished", False), bool)
+            and isinstance(ordered.get("finished_at", ""), str)
+            and isinstance(ordered.get("stops_alone", False), bool)
+            and isinstance(ordered.get("may_stand", []), list)
+            and all(_ids(one) for one in ordered.get("may_stand", []))
+            and _ids(ordered.get("added", []))
+            and isinstance(ordered.get("unseen", []), list)
+            and all(
+                isinstance(one, Mapping)
+                and _ids(one.get("account"))
+                and _ids(one.get("tracks"))
+                and _ids(one.get("moved"))
+                and set(one["moved"]) <= set(one["tracks"]) <= set(one["account"])
+                and isinstance(one.get("by_stop", False), bool)
+                for one in ordered.get("unseen", [])
+            )
+        ):
+>>>>>>> origin/main
             raise refused("says the order a write left as something that is not one")
         ways = value.get("order_ways", [])
         past = value.get("read_past", [])
@@ -648,7 +684,26 @@ class PairStore:
             returned=tuple(returned),
             left=None if left is None else tuple(left["tracks"]),
             left_at="" if left is None else left["at"],
+<<<<<<< HEAD
             order_left=None if ordered is None else _order_of(ordered),
+=======
+            order_left=None if ordered is None else OrderLeft(
+                tuple(ordered["account"]), tuple(ordered["rekordbox"]), ordered["leader"],
+                ordered["at"], ordered.get("finishing", ""),
+                tuple(
+                    Unseen(
+                        tuple(one["account"]), tuple(one["tracks"]), tuple(one["moved"]), one.get("by_stop", False)
+                    )
+                    for one in ordered.get("unseen", [])
+                ),
+                tuple(ordered["owed"]) if "owed" in ordered else None,
+                ordered.get("finished", False),
+                ordered.get("finished_at", ""),
+                ordered.get("stops_alone", False),
+                tuple(tuple(one) for one in ordered.get("may_stand", [])),
+                tuple(ordered.get("added", [])),
+            ),
+>>>>>>> origin/main
             order_ways=tuple((tuple(start), tuple(end)) for start, end in ways),
             read_past=tuple(tuple(one) for one in past),
             asked=MappingProxyType({track: dict(said) for track, said in asked.items()}),
