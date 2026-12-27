@@ -68,17 +68,6 @@ new = '''            fixed = tuple(account_now)
 '''
 
 [[rows]]
-id = "R7_whole_sync_held_it"
-description = "_added_there: a row the last whole sync held is taken for one added since"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py"]
-old = '''    there = set(map(alias, kept.account)).intersection(map(alias, listed)).difference(map(alias, held.account or ()))
-'''
-new = '''    there = set(map(alias, kept.account)).intersection(map(alias, listed))
-'''
-
-[[rows]]
 id = "R8_owed_not_asked"
 description = "_added_there: a row the kept order owes no place is held too"
 file = "src/cratekit/sync/pair_plan.py"

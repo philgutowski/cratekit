@@ -2192,6 +2192,13 @@ def test_another_moved_on_tidal_since_leads_and_one_moved_up_stays_before(four, 
     _ends(four, ends, ends, ends)
 
 
+def test_one_of_two_moved_up_so_moved_on_tidal_since_takes_no_place_from_the_other(four):
+    """6 was put first there, past 1, which is no move of 1: 5 still goes before it."""
+    _moved_behind(four, "465132", left="416532")
+    _on_tidal(four, "641532")
+    _ends(four, "645132", "645132", "645132")
+
+
 def test_of_two_moved_up_so_that_traded_places_on_tidal_neither_is_moved(four):
     _moved_behind(four, "465132", left="416532")
     _on_tidal(four, "415632")
@@ -2244,6 +2251,14 @@ def test_the_one_that_does_not_read_put_between_two_rows_added_so_stays_there(fo
     _ends(four, tidal, tidal, tidal)
 
 
+def test_the_one_that_does_not_read_moved_past_a_row_added_in_its_place_stays_there(four):
+    """5 was added before 4 and is owed nothing: put last there, and 1 behind 3, 1 is where a person put it."""
+    _moved_behind(four, "254613", tidal="2413", left="254136", unread="13")
+    assert _owed(four) == "6"
+    _on_tidal(four, "243165")
+    _ends(four, "243165", "243165", "243165")
+
+
 def test_a_row_added_so_passes_one_that_does_not_read_and_none_moved_there_since(four):
     """2 was put between 5 and 6 there: 5 still goes before 1, and 6 stays behind 2."""
     _moved_behind(four, "342561", tidal="3421", left="342156", unread="12")
@@ -2278,6 +2293,31 @@ def test_a_list_served_short_leaves_tidals_place_for_the_one_a_person_moved(
     _short_of(four, short, skips_rekordbox=skips_rekordbox)
     _on_tidal(four, then)
     _ends(four, then, then, then)
+
+
+@pytest.mark.parametrize(
+    "rows, left, tidal, ends",
+    (
+        ("43261", "43216", "42163", "42163"),
+        ("432561", "432156", "432165", "432165"),
+        ("432561", "432156", "432516", "432561"),
+    ),
+    ids=("another_put_last", "two_traded", "put_between_them"),
+)
+def test_past_a_list_served_short_only_a_row_still_last_on_tidal_goes_before_it(four, rows, left, tidal, ends):
+    """In doubt who moved what, R-3081's rule alone is asked, which reads no move of 1 between the two."""
+    _moved_behind(four, rows, tidal="4321", left=left)
+    _short_of(four, "2", skips_rekordbox=True)
+    _on_tidal(four, tidal)
+    _ends(four, ends, ends, ends)
+
+
+def test_a_list_served_short_keeps_no_place_for_a_row_last_on_tidal_only_since(four):
+    _moved_behind(four, "43612", tidal="4312", left="43162")
+    _on_tidal(four, "42316")
+    _short_of(four, "4", skips_rekordbox=True)
+    assert "6" not in _owed(four)
+    _ends(four, "42316", "42316", "42316")
 
 
 @pytest.mark.parametrize(
