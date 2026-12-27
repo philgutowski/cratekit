@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from cratekit.modules.outbound import pairs
 from cratekit.sync import held_plan, pair_check, pair_model, pair_read, unavailable
 from tests._sync_builders import exited
 from tests.cli_drive import drive
@@ -32,21 +33,28 @@ LAST = "a read from further on does not agree with them, so they are from before
 
 
 def _waiting(pair, hours: float) -> str:
-    """6 put on Tidal by a sync, taken off there ``hours`` on, and that plan's run waiting at its gates."""
-    _skipping(pair, "6")
-    if hours:
-        _in(pair, hours)
+    """6 put on Tidal by a sync and taken off there seven hours on, and that plan's run waiting at its gates.
+
+    Tidal holds 1, 2 and 5. The pair's last sync is that one with ``hours`` 7, and one a moment ago, which
+    put 5 there, with 0: nearer to 6's own add than six hours, the pair is left out and no gate opens (R-3093).
+    """
+    _skipping(pair, "6", *(("5",) if hours else ()))
+    _in(pair, 7)
     _off_tidal(pair, "6")
+    if not hours:
+        _skipping(pair, "5")
+        # the store stamps by the real clock, and that sync ran by the one seven hours on
+        pairs.PairStore(pair.world.cfg)._replace(pair.account_id, left_at=unavailable.now().isoformat())
     pair.right()
     run_id = drive(VERB)[1]["run_id"]
     exited(pair_decide([run_id, pair_cli.REKORDBOX_GATE, "apply", "--actor", "a-person"]))
     return run_id
 
 
-def _puts_on_tidal(pair, *rows: str, hours: float, dated: bool = True) -> None:
+def _puts_on_tidal(pair, *rows: str, dated: bool = True) -> None:
     for row in rows:
         pair.provider.members.append(f"t{row}")
-        pair.world.dates[f"t{row}"] = datetime.now(UTC) + timedelta(hours=hours) if dated else None
+        pair.world.dates[f"t{row}"] = datetime.now(UTC) + timedelta(hours=7) if dated else None
 
 
 def _continued(run_id: str) -> tuple[int, dict]:
@@ -77,11 +85,11 @@ def _continue_of(run_id: str) -> list[str]:
 def test_seven_hours_on_a_list_that_gained_a_track_says_so_and_names_a_new_run(pair):
     """The card: it said the pair was synced lately, and to continue, which is refused in turn."""
     run_id = _waiting(pair, 7)
-    _puts_on_tidal(pair, "7", "6", hours=7)
-    pair.serves("t1", "t2", "t7")
+    _puts_on_tidal(pair, "7", "6")
+    pair.serves("t1", "t2", "t5", "t7")
     cause, why = _refused(pair, run_id)
     assert why == (
-        f"was served stale: its last sync on record was 7 hours ago and it served 3 track(s) "
+        f"was served stale: its last sync on record was 7 hours ago and it served 4 track(s) "
         f"other than the plan's, and {LAST}, and it has gained 1 track(s) since the plan"
     )
     assert "1 list(s) moved since the plan" in cause["message"]
@@ -90,17 +98,17 @@ def test_seven_hours_on_a_list_that_gained_a_track_says_so_and_names_a_new_run(p
     # A continue is refused however right the list, and the new run it names is taken.
     pair.right()
     assert "has gained 2 track(s)" in _refused(pair, run_id)[1]
-    _ends(pair, "1", "2", "7", "6")
+    _ends(pair, "1", "2", "5", "7", "6")
 
 
 def test_inside_six_hours_a_list_that_gained_a_track_names_a_new_run_too(pair):
     run_id = _waiting(pair, 0)
-    _puts_on_tidal(pair, "7", "6", hours=0)
-    pair.serves("t1", "t2", "t7")
+    _puts_on_tidal(pair, "7", "6")
+    pair.serves("t1", "t2", "t5", "t7")
     cause, why = _refused(pair, run_id)
-    assert "this pair was written lately and it served 3 track(s)" in why and "gained 1 track(s)" in why
+    assert "it was synced lately and served 4 track(s)" in why and "gained 1 track(s)" in why
     assert cause["remediation"]["steps"] == [pair_check.AGAIN]
-    _ends(pair, "1", "2", "7", "6")
+    _ends(pair, "1", "2", "5", "7", "6")
 
 
 @pytest.mark.parametrize(
@@ -113,14 +121,14 @@ def test_a_list_from_before_6_was_taken_off_gained_nothing_and_the_continue_fini
     run_id = _waiting(pair, hours)
     if not dated:
         pair.world.dates["t6"] = None
-    pair.serves("t1", "t2", "t6")
+    pair.serves("t1", "t2", "t5", "t6")
     cause, why = _refused(pair, run_id)
-    assert why == f"was served stale: {said} served 3 track(s) other than the plan's, and {LAST}"
+    assert why == f"was served stale: {said} served 4 track(s) other than the plan's, and {LAST}"
     assert cause["remediation"]["steps"] == _continue_of(run_id) and cause["detail"]["let_go"] == []
     pair.right()
     code, done = _continued(run_id)
     assert not code, done
-    _settled_as(pair, "1", "2")
+    _settled_as(pair, "1", "2", "5")
 
 
 @pytest.mark.parametrize(
@@ -128,39 +136,33 @@ def test_a_list_from_before_6_was_taken_off_gained_nothing_and_the_continue_fini
 )
 def test_the_plans_own_list_says_the_hours_once_they_are_six(pair, hours, said):
     run_id = _waiting(pair, hours)
-    _puts_on_tidal(pair, "6", hours=hours)
-    pair.serves("t1", "t2")
+    _puts_on_tidal(pair, "6")
+    pair.serves("t1", "t2", "t5")
     cause, why = _refused(pair, run_id)
-    assert why == f"was served stale: it served the 2 track(s) the plan read{said}, and {LAST}"
+    assert why == f"was served stale: it served the 3 track(s) the plan read{said}, and {LAST}"
     assert cause["remediation"]["steps"] == _continue_of(run_id)
 
 
 @pytest.mark.parametrize("hours", (0, 7))
 def test_a_track_put_on_and_taken_off_before_the_plan_is_not_gained_and_the_continue_finishes(pair, hours):
     """Dated since the pair's last sync, but gone again by the plan: the list served is older than the plan."""
-    _skipping(pair, "6")
-    if hours:
-        _in(pair, hours)
-    pair.world.dates["t7"] = datetime.now(UTC)
-    _off_tidal(pair, "6")
-    pair.right()
-    run_id = drive(VERB)[1]["run_id"]
-    exited(pair_decide([run_id, pair_cli.REKORDBOX_GATE, "apply", "--actor", "a-person"]))
-    pair.serves("t1", "t2", "t7")
+    run_id = _waiting(pair, hours)
+    pair.world.dates["t7"] = pair_read.moment(held_plan.held_at(run_id)) - timedelta(seconds=1)
+    pair.serves("t1", "t2", "t5", "t7")
     cause, why = _refused(pair, run_id)
     assert "gained" not in why and cause["remediation"]["steps"] == _continue_of(run_id)
     pair.right()
     code, done = _continued(run_id)
     assert not code, done
-    _settled_as(pair, "1", "2")
+    _settled_as(pair, "1", "2", "5")
 
 
 @pytest.mark.parametrize("hours", (0, 7))
 def test_an_undated_track_is_not_said_to_be_gained(pair, hours):
     """Nothing tells it from one an older list still shows, so the wait stands."""
     run_id = _waiting(pair, hours)
-    _puts_on_tidal(pair, "7", "6", hours=hours, dated=False)
-    pair.serves("t1", "t2", "t7")
+    _puts_on_tidal(pair, "7", "6", dated=False)
+    pair.serves("t1", "t2", "t5", "t7")
     cause, why = _refused(pair, run_id)
     assert "gained" not in why and cause["remediation"]["steps"] == _continue_of(run_id)
 
