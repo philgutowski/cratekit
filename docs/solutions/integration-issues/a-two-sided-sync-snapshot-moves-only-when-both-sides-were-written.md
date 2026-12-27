@@ -397,6 +397,13 @@ had put it. Judged by what that one write moved, the next skipped sync, which mo
 and of two rows the one not carried was placed by the one that was. So none is named once rekordbox's rows
 stand in another order than at the snapshot (`pair_write._left_in_place`).
 
+A stop after such a sync does not end that (R-3150, `pair_plan._held_beside`). Its order has the track last
+on the account only because nobody had placed it, and the sync that finished the stop took that order to
+rekordbox. Reading the record afresh beside a stop is wrong: a stop's own moves may be what put a track where
+the record has it, and a person's order was undone so. Only a row named before the stop stays, and only
+while the account lists its track where the stop can have left it, a move that may be the track's or
+another's read as the track's.
+
 The trap is a row matched afresh that the snapshot knew as another. A track removed from the
 collection and imported again is a new row, so read by its row the snapshot shows nothing owed for
 it, and the first build undid the place a person had given it. The second read the gone row as the
