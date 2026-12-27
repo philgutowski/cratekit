@@ -4023,6 +4023,8 @@ later order in rekordbox nothing is lost. No track is lost.
 older list Tidal serves again reads so, driven through `sync pair`. An issue: the order a person made on Tidal
 is undone and the pair said synced.
 
+**Closed 2026-12-25, #1914.** Such a track is kept as moved from the order the stop's moves left Tidal in (`pair_write._moved_off`), marked as told from one list, and leads only while Tidal is still read with it off there (`pair_plan._unseen_moved`, `docs/restart/r3096.md`). Not from an order Tidal is known to have stood in since the snapshot, nor while one from before it may still be served, six hours from it, when a list cannot tell the two apart and it ends as before. One made and undone since is still read as a person's, a residual of its own. `tests/test_sync_pair_order_after_stop.py` drives it. Where the sync that finishes the order sends moves of its own it is as it was, a residual of that unit.
+
 ---
 
 ## R-3097. A track a sync asked Tidal for itself where no date of that add could be read, taken off both sides and put back on Tidal within ten minutes, is taken off there again
