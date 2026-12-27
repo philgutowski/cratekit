@@ -2190,3 +2190,72 @@ def test_a_move_beside_an_order_of_tidals_a_later_skipped_sync_took_leads_though
     four.takes_off("rekordbox", "3")
     _told(four, "rekordbox 421", "unread", "syncs", "syncs")
     _settled_as(four, "2", "1", "4")
+
+
+def _with_five(four, before: tuple[str, ...], held: str, *after: str) -> None:
+    """``before``, then 5 added in rekordbox where ``held`` has it, for the stop ``after`` begins with to add on Tidal."""
+    _told(four, *before)
+    four.puts(*held, add=("5",))
+    _told(four, *after)
+
+
+@pytest.mark.parametrize(
+    "u, moved, first, held, after, ends",
+    [
+        ("3", "1243", "3142", "31452", ("move 1 skip", "rekordbox 24351", "skips account", "skips rekordbox", "account 24531"), "24531"),
+        ("3", "1243", "2134", "25134", ("before apply", "skips account", "rekordbox 12435", "skips account", "account 12453"), "12453"),
+        ("3", "1243", "2134", "25134", ("before apply", "rekordbox 12435", "account 12453", "skips account"), "12453"),
+        ("4", "1243", "2134", "54213", ("pending", "skips account", "account 45213"), "45213"),
+        ("3", "3124", "4132", "41352", ("before apply", "skips rekordbox", "account 41532"), "41532"),
+    ],
+    ids=("agreed after two", "agreed before it", "skipped once it moved", "never agreed", "rekordbox skipped"),
+)
+def test_a_track_moved_last_on_tidal_past_one_the_stop_added_stays_where_it_was_put(four, u, moved, first, held, after, ends):
+    """Review 1. The two sides differ in where it stands to 5 alone, which the stop is not known to have found."""
+    before = (f"unread {u}", f"account {moved}", "skips rekordbox", f"rekordbox {first}", "skips account")
+    _with_five(four, before, held, *after, "unread", "syncs", "syncs")
+    _settled_as(four, *ends)
+
+
+def test_a_track_moved_last_on_tidal_past_one_a_person_added_there_since_the_stop_still_leads(four):
+    """Review 1. As it ended before, and as it does with no order of rekordbox's."""
+    _told(four, "unread 3", *SKIPPED_THEN[1:4], "skips account", "rekordbox 2143", "before apply")
+    four.right()
+    four.provider.members.append("t5")
+    _told(four, "skips account", "rekordbox 12435", "skips account", "account 12453", "unread", "syncs", "syncs")
+    _settled_as(four, "2", "1", "4", "5", "3")
+
+
+@pytest.mark.parametrize("last", ("421", "412"))
+@pytest.mark.parametrize("since", ((), ("skips account",)), ids=("read at once", "skipped since"))
+def test_a_track_moved_last_on_tidal_past_those_rekordbox_holds_leads_though_one_it_first_passed_is_gone(four, last, since):
+    """Review 2. 4 was put first, and since the stop behind 1 and 2 again, where only 3 is not back as it was known."""
+    _told(four, "unread 4", "account 4123", *SKIPPED_THEN[2:], "before apply", "skips account")
+    four.takes_off("rekordbox", "3")
+    _told(four, f"rekordbox {last}", "account 1243", *since, "unread", "syncs", "syncs")
+    _settled_as(four, "1", "2", "4")
+
+
+def test_rekordbox_left_alone_since_the_stop_is_led_though_it_differs_in_the_place_of_its_own_add_alone(four):
+    """Review 5. The later sync finished the stopped order, and 5 is where Tidal has it."""
+    _with_five(four, SKIPPED_THEN[:-1], "13254", "before apply", "skips rekordbox", "unread", "syncs", "syncs")
+    _settled_as(four, "1", "3", "2", "4", "5")
+
+
+def test_a_track_not_read_yet_that_came_after_the_stop_says_nothing_of_the_one_that_reads(four):
+    """Review 4. 5 was added on Tidal since and moved there, and rekordbox stands as the stop found Tidal."""
+    _told(four, *SKIPPED_THEN, "before apply")
+    four.right()
+    four.provider.members.append("t5")
+    _told(four, "unread 45", "skips account", "account 51243", "skips rekordbox", "rekordbox 1243", "unread 5", "syncs")
+    assert four.held == ["1", "2", "4", "3"]
+    assert _tidal(four) == "51243"
+
+
+@pytest.mark.parametrize("since", ((), ("account 1243",)), ids=("not moved since", "moved since"))
+def test_one_of_two_not_read_reads_where_a_track_is_gone_from_rekordbox_and_a_sync_skipped_a_side(four, since):
+    """Review 3. 2 is on no list the question may be asked of while it does not read."""
+    _told(four, "unread 24", "account 2143", "skips rekordbox", "rekordbox 3124", "before apply", "skips account")
+    four.takes_off("rekordbox", "3")
+    _told(four, "rekordbox 421", *since, "unread 2", "syncs", "syncs")
+    assert ("".join(four.held), _tidal(four)) == (("142", "124") if since else ("421", "241"))

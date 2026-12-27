@@ -4793,4 +4793,4 @@ step named always works.
 
 **Closes when:** both questions are asked there too, driven through `sync pair`. An issue: the order a person made is undone on both sides and the pair said synced.
 
-**Closed 2026-12-27, #1970.** Where the order a later skipped sync kept was still finishing the stopped one, both questions are asked of the move it kept (`pair_plan._leads_past_stop`, `docs/restart/r3148.md`). As the stop found Tidal counts only where no person has moved it since (`_moved_by_none`). `tests/test_sync_pair_order_since.py` drives it.
+**Closed 2026-12-27, #1970.** Where the order a later skipped sync kept was still finishing the stopped one, both questions are asked of the move it kept (`pair_plan._leads_past_stop`, `docs/restart/r3148.md`). Where a person may have moved Tidal since (`_moved_by_none`), only rekordbox standing as Tidal does counts. `tests/test_sync_pair_order_since.py` drives it.

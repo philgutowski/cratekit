@@ -752,7 +752,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             stopped = replace(
                 stopped,
                 unseen_moved=(
-                    _at_odds(held.order_left.account, listed_keys, rekordbox_keys, alias=alias)
+                    _at_odds(held, listed_keys, rekordbox_keys, alias=alias)
                     and _unseen_at_stop(held.order_left, stopped_write, still, alias=alias)
                     if order_left is None
                     else as_left(order_left).unseen_moved
@@ -1618,12 +1618,7 @@ def _unseen_at_stop(
 
 
 def _at_odds(
-    began: Sequence[str],
-    now: Sequence[str],
-    rekordbox: Sequence[str],
-    *,
-    alias: Callable[[str], str],
-    ours: bool = True,
+    held: Any, now: Sequence[str], rekordbox: Sequence[str], *, alias: Callable[[str], str]
 ) -> bool:
     """Whether rekordbox stands neither as the account does nor as the last write to stop found it (R-3073, R-3104).
 
@@ -1635,12 +1630,11 @@ def _at_odds(
     both = [key for key in now if key in here]
     shown = set(both)
     rows = [key for key in rekordbox if key in shown]
-    found = pair_merge.distinct(alias(one) for one in began)
+    found = pair_merge.distinct(alias(one) for one in held.order_left.account)
     then = set(found)
-    # R-3148. An order a person made on the account since that write began is later than the one it found.
-    return pair_merge.order_changed(rows, [key for key in both if key in then]) and (
-        not ours or pair_merge.order_changed(rows, found)
-    )
+    return pair_merge.order_changed(
+        rows, [key for key in both if key in then]
+    ) and pair_merge.order_changed(rows, found)
 
 
 def _leads_past_stop(
@@ -1657,41 +1651,60 @@ def _leads_past_stop(
 ) -> bool:
     """Whether a move kept in ``left``, by a sync that skipped a side finishing ``stop``'s order, still leads (R-3148).
 
-    R-3104's two questions, asked where that stop is no longer the last sync: not where the two
-    sides are not :func:`_at_odds`, nor where each track moved is ``gone`` from rekordbox since the
-    snapshot, or every one it passed is. WHAT IT PASSED IS TOLD WHERE THE STOP FOUND IT, since the moves of
-    ours since may have taken it past others, unless a person moved the account after that.
+    R-3104's two questions, asked where that stop is no longer the last sync: not where rekordbox
+    stands as the account does or as that stop found it, nor where each track moved is ``gone``
+    from rekordbox since the snapshot, or every one it passed is. WHAT IT PASSED IS TOLD WHERE
+    THE STOP FOUND IT, since the moves of ours since may have taken it past others.
+
+    ONCE A PERSON MOVED THE ACCOUNT AFTER THAT, their order may be the last one made, so the
+    move leads unless rekordbox stands as the account does.
     """
-    # ITS START HOLDS WHAT IT ADDED, unlike the order a stop keeps before it asks for that.
-    began = [one for one in stop.start if one not in own]
-    found = pair_merge.distinct(map(alias, began))
-    # One it never found there was put where it stands after it, whatever the rest say.
-    waited = {alias(one) for unseen in left.unseen for one in unseen.tracks}.intersection(now)
-    ours = waited.issubset(found) and _moved_by_none(held, stop, reading)
-    if not _at_odds(began, now, rekordbox, alias=alias, ours=ours):
+    here = set(rekordbox)
+    both = [key for key in now if key in here]
+    if not pair_merge.order_changed(rekordbox, both):
         return False
-    where = found if ours else now
+    # ITS START HOLDS WHAT IT ADDED, unlike the order a stop keeps before it asks for that.
+    found = pair_merge.distinct(alias(one) for one in stop.start if one not in own)
+    waited = {alias(one) for unseen in left.unseen for one in unseen.tracks}.intersection(now)
+    # One it never found there was put where it stands after it, whatever the rest say.
+    if not waited.issubset(found) or not _moved_by_none(held, stop, reading, both, alias=alias):
+        return True
+    if not pair_merge.order_changed([key for key in rekordbox if key in both], found):
+        return False
     for unseen in left.unseen:
         known = [alias(one) for one in unseen.account]
         for track in {alias(one) for one in unseen.tracks}.intersection(now) - gone:
-            passed = pair_merge.passed_by(track, known, where)
+            passed = pair_merge.passed_by(track, known, found)
             # One it is not told to have passed any of leads as the order kept says.
             if not passed or passed - gone:
                 return True
     return False
 
 
-def _moved_by_none(held: Any, stop: pair_stopped.StoppedWrite, reading: Sequence[str]) -> bool:
+def _moved_by_none(
+    held: Any,
+    stop: pair_stopped.StoppedWrite,
+    reading: Sequence[str],
+    both: Sequence[str],
+    *,
+    alias: Callable[[str], str],
+) -> bool:
     """Whether the account can stand as ``reading`` with no move of a person's since ``stop`` (R-3148).
 
     Where that stop's own moves can have left it, or a sync since took it from there. Read off
-    the ways kept, so where one is gone from them a person is held to have moved it.
+    the ways kept, so where one is gone from them a person is held to have moved it, and so
+    where no such order holds one of ``both``, the tracks both sides hold, to say where it stood.
     """
     stands = [*stop.ways]
+
+    def left(order: Sequence[str]) -> bool:
+        theirs = {alias(one) for one in order}.intersection(both)
+        return any(pair_stopped.shows(one, order) and theirs.issubset(map(alias, one)) for one in stands)
+
     for began, end in held.order_ways:
-        if any(pair_stopped.shows(one, began) for one in stands):
+        if left(began):
             stands.append(end)
-    return any(pair_stopped.shows(one, reading) for one in stands)
+    return left(reading)
 
 
 def _unseen_at_lone_stop(
@@ -1713,7 +1726,7 @@ def _unseen_at_lone_stop(
         return False
     here = set(rekordbox)
     both = [key for key in now if key in here]
-    return _at_odds(held.order_left.account, now, rekordbox, alias=alias) and _unseen_at_stop(
+    return _at_odds(held, now, rekordbox, alias=alias) and _unseen_at_stop(
         held.order_left, write, both, alias=alias
     )
 
