@@ -131,6 +131,20 @@ def test_a_stop_among_the_moves_that_put_tidal_right_still_says_a_sync_skipped_a
     _settled_as(four, *"21345")
 
 
+def test_a_sync_that_skipped_a_side_is_remembered_past_a_record_only_a_stop_had_kept(four):
+    """A stop kept Tidal's order, then a sync that skipped rekordbox added 5 over an older list."""
+    _on_tidal(four, "2134")
+    four.puts(*"12345", add=("5",))
+    four.stopped_by(lands=False, add=1, rekordbox="skip")
+    assert not four.pair().side_skipped
+    _served(four, "1234", lambda: _skipping("rekordbox"))
+    assert _tidal(four) == "21345" and _before(four) == ["21345"]
+    four.puts(*"32145")
+    _left_out(four)
+    four.stopped_by(lands=True, move=1, rekordbox="skip")
+    assert four.pair().side_skipped
+
+
 def test_an_order_made_in_rekordbox_since_the_add_leads(four):
     _sent(four)
     _five_lands_over(four, "2134")
