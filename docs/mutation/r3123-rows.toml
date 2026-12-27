@@ -37,6 +37,8 @@ old = '''
         return (), ()
 '''
 new = '''
+    if False:
+        return (), ()
 '''
 
 [[rows]]
