@@ -4731,6 +4731,8 @@ step named always works.
 
 **Closes when:** a list lacking a track added since, in an order Tidal is known to have stood in without it, waits as R-3085's does within the six hours, driven through `sync pair`, with an order whose track Tidal is not listing yet still finished as `tests/test_sync_pair_hidden_stop.py` holds it. An issue: an order a person made is undone and the pair said synced.
 
+**Closed 2026-12-27, #1969.** A stop also records where Tidal had stood in the rest of its order without some of the order's tracks (`pair_stopped.stood_short`), so a list lacking just those waits for a second reading within the six hours as R-3085's does (`pair_stopped.may_be_from_before`, `docs/restart/r3143.md`). An order the plan itself read before it added a track is one of those. A list lacking a track Tidal held then, and an order it is not known to have stood in, are finished at once as before, as is a list lacking only tracks a person put in rekordbox anew since where the stop moved no other track past another. `tests/test_sync_pair_old_short_list.py` drives it.
+
 ---
 
 ## R-3144. While a stopped sync pair's landing waits for its second reading, putting Tidal back to an order its moves passed through leaves the pair out however long you wait
