@@ -4530,6 +4530,8 @@ Not `r3081-an-unread-track-that-reads-again-before-the-whole-sync`, where the wo
 
 **Closes when:** a sync that stops after its adds and before its first move keeps the word that each row it added is owed the place its order had for it, or the next one reads so, driven through `sync pair`. An issue: an order a person made in rekordbox is undone and the pair said synced.
 
+**Closed 2026-12-27, #1955.** The next sync reads what the stopped one added from that stop's own record, the account as read back after the adds beside the order it owed, and puts each before the unread track with the first (`pair_plan._added_unsent`). Only until a sync since keeps an order of its own.
+
 ---
 
 ## R-3133. Where Tidal's order leads and a sync that skipped rekordbox added a row last on Tidal behind a track listed with no title or artist, which reads again by the next sync, the row a person put in rekordbox just before it goes behind it
