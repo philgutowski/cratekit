@@ -2,22 +2,22 @@
   "name": "r3096",
   "pass_kind": "full",
   "branch": "cloud/1914-unread-move-after-stop",
-  "head": "84421f98b",
-  "when": "2026-12-26 02:18 UTC",
+  "head": "e9e1d8a49",
+  "when": "2026-12-27 03:56 UTC",
   "valid": true,
   "invalid_reason": "",
-  "baseline_collected": 32563,
+  "baseline_collected": 33299,
   "baseline_exit": 1,
-  "pytest_runs": 6,
+  "pytest_runs": 29,
   "state_guarded": "~/.config/cratekit (0 entries); ~/.local/state/cratekit (0 entries); the names directly under / (25)",
-  "reused_rows": 22,
+  "reused_rows": 0,
   "known_failures": 28,
   "known_source": ".cloud-battery/baseline.txt",
   "temp_place": "disk",
   "temp_on_disk": 0,
   "baseline_source": "measured",
-  "baseline_note": "the battery's verdict was not read: this tree has uncommitted or untracked changes",
-  "subset_baselines": 1,
+  "baseline_note": "the battery's verdict was not read: it was measured on another machine, or before this one last started",
+  "subset_baselines": 2,
   "control": {
     "id": "NULL_CONTROL",
     "description": "Automatic control: append a comment line to src/cratekit/sync/pair_write.py. Semantically empty, so it must kill zero. Any death here means the measuring apparatus is broken, not the code.",
@@ -30,8 +30,8 @@
     "subset_reason": "full suite",
     "status": "zero",
     "deaths": 0,
-    "collected": 32563,
-    "baseline_collected": 32563,
+    "collected": 33299,
+    "baseline_collected": 33299,
     "collect_drift": false,
     "collect_errors": [],
     "killed": [],
@@ -53,14 +53,13 @@
       "pairs_with": null,
       "fingerprint": "e51f1c0cb2ed0f14",
       "subset": [
-        "tests/test_sync_pair_order_after_stop.py",
-        "tests/test_sync_pair_order_since.py"
+        "tests/test_sync_pair_order_after_stop.py"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 21,
-      "collected": 506,
-      "baseline_collected": 506,
+      "collected": 279,
+      "baseline_collected": 279,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -103,14 +102,13 @@
       "pairs_with": null,
       "fingerprint": "4827dc32e5656bf3",
       "subset": [
-        "tests/test_sync_pair_order_after_stop.py",
-        "tests/test_sync_pair_order_since.py"
+        "tests/test_sync_pair_order_after_stop.py"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 1,
-      "collected": 506,
-      "baseline_collected": 506,
+      "collected": 279,
+      "baseline_collected": 279,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -133,14 +131,13 @@
       "pairs_with": null,
       "fingerprint": "6a7efabaf332dffa",
       "subset": [
-        "tests/test_sync_pair_order_after_stop.py",
-        "tests/test_sync_pair_order_since.py"
+        "tests/test_sync_pair_order_after_stop.py"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 1,
-      "collected": 506,
-      "baseline_collected": 506,
+      "collected": 279,
+      "baseline_collected": 279,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -163,14 +160,13 @@
       "pairs_with": null,
       "fingerprint": "845fd300b287f68d",
       "subset": [
-        "tests/test_sync_pair_order_after_stop.py",
-        "tests/test_sync_pair_order_since.py"
+        "tests/test_sync_pair_order_after_stop.py"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 2,
-      "collected": 506,
-      "baseline_collected": 506,
+      "collected": 279,
+      "baseline_collected": 279,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -194,14 +190,13 @@
       "pairs_with": null,
       "fingerprint": "3ca2a897d07791c8",
       "subset": [
-        "tests/test_sync_pair_order_after_stop.py",
-        "tests/test_sync_pair_order_since.py"
+        "tests/test_sync_pair_order_after_stop.py"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 1,
-      "collected": 506,
-      "baseline_collected": 506,
+      "collected": 279,
+      "baseline_collected": 279,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -224,14 +219,13 @@
       "pairs_with": null,
       "fingerprint": "76cf8229e7f46964",
       "subset": [
-        "tests/test_sync_pair_order_after_stop.py",
-        "tests/test_sync_pair_order_since.py"
+        "tests/test_sync_pair_order_after_stop.py"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 2,
-      "collected": 506,
-      "baseline_collected": 506,
+      "collected": 279,
+      "baseline_collected": 279,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -255,14 +249,13 @@
       "pairs_with": null,
       "fingerprint": "114a6d60a554219a",
       "subset": [
-        "tests/test_sync_pair_order_after_stop.py",
-        "tests/test_sync_pair_order_since.py"
+        "tests/test_sync_pair_order_after_stop.py"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 2,
-      "collected": 506,
-      "baseline_collected": 506,
+      "collected": 279,
+      "baseline_collected": 279,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -286,14 +279,13 @@
       "pairs_with": null,
       "fingerprint": "7446ab1fc35895c4",
       "subset": [
-        "tests/test_sync_pair_order_after_stop.py",
-        "tests/test_sync_pair_order_since.py"
+        "tests/test_sync_pair_order_after_stop.py"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 1,
-      "collected": 506,
-      "baseline_collected": 506,
+      "collected": 279,
+      "baseline_collected": 279,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -316,14 +308,13 @@
       "pairs_with": null,
       "fingerprint": "6222ac72ee40f697",
       "subset": [
-        "tests/test_sync_pair_order_after_stop.py",
-        "tests/test_sync_pair_order_since.py"
+        "tests/test_sync_pair_order_after_stop.py"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 7,
-      "collected": 506,
-      "baseline_collected": 506,
+      "collected": 279,
+      "baseline_collected": 279,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -352,14 +343,13 @@
       "pairs_with": null,
       "fingerprint": "92f74038e976adde",
       "subset": [
-        "tests/test_sync_pair_order_after_stop.py",
-        "tests/test_sync_pair_order_since.py"
+        "tests/test_sync_pair_order_after_stop.py"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 2,
-      "collected": 506,
-      "baseline_collected": 506,
+      "collected": 279,
+      "baseline_collected": 279,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -383,14 +373,13 @@
       "pairs_with": null,
       "fingerprint": "614cca35300be413",
       "subset": [
-        "tests/test_sync_pair_order_after_stop.py",
-        "tests/test_sync_pair_order_since.py"
+        "tests/test_sync_pair_order_after_stop.py"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 3,
-      "collected": 506,
-      "baseline_collected": 506,
+      "collected": 279,
+      "baseline_collected": 279,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -415,14 +404,13 @@
       "pairs_with": null,
       "fingerprint": "d38d418071d3dec4",
       "subset": [
-        "tests/test_sync_pair_order_after_stop.py",
-        "tests/test_sync_pair_order_since.py"
+        "tests/test_sync_pair_order_after_stop.py"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 1,
-      "collected": 506,
-      "baseline_collected": 506,
+      "collected": 279,
+      "baseline_collected": 279,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -445,14 +433,13 @@
       "pairs_with": null,
       "fingerprint": "7bab76178ea7e063",
       "subset": [
-        "tests/test_sync_pair_order_after_stop.py",
-        "tests/test_sync_pair_order_since.py"
+        "tests/test_sync_pair_order_after_stop.py"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 1,
-      "collected": 506,
-      "baseline_collected": 506,
+      "collected": 279,
+      "baseline_collected": 279,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -475,14 +462,13 @@
       "pairs_with": null,
       "fingerprint": "fea2466b2cf72da7",
       "subset": [
-        "tests/test_sync_pair_order_after_stop.py",
-        "tests/test_sync_pair_order_since.py"
+        "tests/test_sync_pair_order_after_stop.py"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 8,
-      "collected": 506,
-      "baseline_collected": 506,
+      "collected": 279,
+      "baseline_collected": 279,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -512,14 +498,13 @@
       "pairs_with": null,
       "fingerprint": "7f788359d7d761f0",
       "subset": [
-        "tests/test_sync_pair_order_after_stop.py",
-        "tests/test_sync_pair_order_since.py"
+        "tests/test_sync_pair_order_after_stop.py"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 9,
-      "collected": 506,
-      "baseline_collected": 506,
+      "collected": 279,
+      "baseline_collected": 279,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -550,14 +535,13 @@
       "pairs_with": null,
       "fingerprint": "91b52313afdff9c4",
       "subset": [
-        "tests/test_sync_pair_order_after_stop.py",
-        "tests/test_sync_pair_order_since.py"
+        "tests/test_sync_pair_order_after_stop.py"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 6,
-      "collected": 506,
-      "baseline_collected": 506,
+      "collected": 279,
+      "baseline_collected": 279,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -585,14 +569,13 @@
       "pairs_with": null,
       "fingerprint": "cc67e7cbc08ab7d5",
       "subset": [
-        "tests/test_sync_pair_order_after_stop.py",
-        "tests/test_sync_pair_order_since.py"
+        "tests/test_sync_pair_order_after_stop.py"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 6,
-      "collected": 506,
-      "baseline_collected": 506,
+      "collected": 279,
+      "baseline_collected": 279,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -620,14 +603,13 @@
       "pairs_with": null,
       "fingerprint": "5e4cc8a0d94703dc",
       "subset": [
-        "tests/test_sync_pair_order_after_stop.py",
-        "tests/test_sync_pair_order_since.py"
+        "tests/test_sync_pair_order_after_stop.py"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 9,
-      "collected": 506,
-      "baseline_collected": 506,
+      "deaths": 8,
+      "collected": 279,
+      "baseline_collected": 279,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -638,8 +620,7 @@
         "tests/test_sync_pair_order_after_stop.py::test_one_put_back_where_the_stop_left_it_before_it_reads_leads_nothing[4123-3142-3-2314-24]",
         "tests/test_sync_pair_order_after_stop.py::test_one_put_back_where_the_stop_left_it_before_it_reads_leads_nothing[4123-3142-3-2314-2]",
         "tests/test_sync_pair_order_after_stop.py::test_one_put_back_where_the_stop_left_it_before_it_reads_leads_nothing[4123-3214-2-2314-3]",
-        "tests/test_sync_pair_order_after_stop.py::test_one_read_back_where_the_stop_left_it_is_let_go_of_though_it_still_does_not_read",
-        "tests/test_sync_pair_order_since.py::test_a_kept_order_reads_back_and_one_that_is_not_one_refuses"
+        "tests/test_sync_pair_order_after_stop.py::test_one_read_back_where_the_stop_left_it_is_let_go_of_though_it_still_does_not_read"
       ],
       "promoted": false,
       "subset_deaths": null,
@@ -658,14 +639,13 @@
       "pairs_with": null,
       "fingerprint": "f6f2da7eb253b94b",
       "subset": [
-        "tests/test_sync_pair_order_after_stop.py",
-        "tests/test_sync_pair_order_since.py"
+        "tests/test_sync_pair_order_after_stop.py"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 9,
-      "collected": 506,
-      "baseline_collected": 506,
+      "deaths": 8,
+      "collected": 279,
+      "baseline_collected": 279,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -676,8 +656,7 @@
         "tests/test_sync_pair_order_after_stop.py::test_one_put_back_where_the_stop_left_it_before_it_reads_leads_nothing[4123-3142-3-2314-24]",
         "tests/test_sync_pair_order_after_stop.py::test_one_put_back_where_the_stop_left_it_before_it_reads_leads_nothing[4123-3142-3-2314-2]",
         "tests/test_sync_pair_order_after_stop.py::test_one_put_back_where_the_stop_left_it_before_it_reads_leads_nothing[4123-3214-2-2314-3]",
-        "tests/test_sync_pair_order_after_stop.py::test_one_read_back_where_the_stop_left_it_is_let_go_of_though_it_still_does_not_read",
-        "tests/test_sync_pair_order_since.py::test_a_kept_order_reads_back_and_one_that_is_not_one_refuses"
+        "tests/test_sync_pair_order_after_stop.py::test_one_read_back_where_the_stop_left_it_is_let_go_of_though_it_still_does_not_read"
       ],
       "promoted": false,
       "subset_deaths": null,
@@ -696,14 +675,13 @@
       "pairs_with": null,
       "fingerprint": "7c3bb5d9fa4f5b9a",
       "subset": [
-        "tests/test_sync_pair_order_after_stop.py",
         "tests/test_sync_pair_order_since.py"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 1,
-      "collected": 506,
-      "baseline_collected": 506,
+      "collected": 391,
+      "baseline_collected": 391,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -726,14 +704,13 @@
       "pairs_with": null,
       "fingerprint": "46265e03c90818b1",
       "subset": [
-        "tests/test_sync_pair_order_after_stop.py",
-        "tests/test_sync_pair_order_since.py"
+        "tests/test_sync_pair_order_after_stop.py"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 13,
-      "collected": 506,
-      "baseline_collected": 506,
+      "collected": 279,
+      "baseline_collected": 279,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -768,14 +745,13 @@
       "pairs_with": null,
       "fingerprint": "fe3e5a3e693fe0fe",
       "subset": [
-        "tests/test_sync_pair_order_after_stop.py",
-        "tests/test_sync_pair_order_since.py"
+        "tests/test_sync_pair_order_after_stop.py"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 2,
-      "collected": 506,
-      "baseline_collected": 506,
+      "collected": 279,
+      "baseline_collected": 279,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -799,27 +775,19 @@
       "pairs_with": null,
       "fingerprint": "292c449e643e307c",
       "subset": [
-        "tests/test_sync_pair_order_after_stop.py",
-        "tests/test_sync_pair_order_since.py"
+        "tests/test_sync_pair_order_after_stop.py"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 10,
-      "collected": 506,
-      "baseline_collected": 506,
+      "deaths": 3,
+      "collected": 279,
+      "baseline_collected": 279,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
         "tests/test_sync_pair_order_after_stop.py::test_a_move_of_one_of_two_not_read_still_leads[4321-3-4231-23-2143]",
         "tests/test_sync_pair_order_after_stop.py::test_a_move_of_one_of_two_not_read_still_leads[4321-3-4231-23-]",
-        "tests/test_sync_pair_order_after_stop.py::test_one_of_two_not_read_moved_off_the_way_has_both_judged_as_with_no_stop",
-        "tests/test_sync_pair_order_since.py::test_a_move_is_kept_where_a_stop_took_the_rest_past_it",
-        "tests/test_sync_pair_order_since.py::test_a_move_still_there_leads_over_the_order_the_stop_was_making[steps2-2143]",
-        "tests/test_sync_pair_order_since.py::test_a_move_still_there_leads_over_the_order_the_stop_was_making[steps3-4213]",
-        "tests/test_sync_pair_order_since.py::test_a_move_still_there_leads_over_the_order_the_stop_was_making[steps5-4312]",
-        "tests/test_sync_pair_order_since.py::test_a_moved_track_our_own_order_left_where_it_first_stood_still_leads[True]",
-        "tests/test_sync_pair_order_since.py::test_a_stops_own_moves_judge_no_track_once_a_later_sync_kept_the_order",
-        "tests/test_sync_pair_order_since.py::test_a_track_moved_unread_and_then_moved_elsewhere_leads[True]"
+        "tests/test_sync_pair_order_after_stop.py::test_one_of_two_not_read_moved_off_the_way_has_both_judged_as_with_no_stop"
       ],
       "promoted": false,
       "subset_deaths": null,
@@ -838,14 +806,13 @@
       "pairs_with": null,
       "fingerprint": "957a1090e9ccbf9f",
       "subset": [
-        "tests/test_sync_pair_order_after_stop.py",
-        "tests/test_sync_pair_order_since.py"
+        "tests/test_sync_pair_order_after_stop.py"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 1,
-      "collected": 506,
-      "baseline_collected": 506,
+      "collected": 279,
+      "baseline_collected": 279,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -868,14 +835,13 @@
       "pairs_with": null,
       "fingerprint": "9c4073bbd577bf16",
       "subset": [
-        "tests/test_sync_pair_order_after_stop.py",
         "tests/test_sync_pair_order_since.py"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 4,
-      "collected": 506,
-      "baseline_collected": 506,
+      "collected": 391,
+      "baseline_collected": 391,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
