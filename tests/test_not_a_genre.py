@@ -71,7 +71,9 @@ def test_a_refused_word_carries_the_taxonomys_reason_and_the_genres_near_it(word
     assert len(refused.steps) == (2 if near else 1)
     assert all(repr(genre) in refused.steps[0] for genre in near)
     said = " ".join(refused.steps)
-    assert all(repr(genre) in said for genre in refused.detail["usable"])
+    assert sorted(said.count(f": {genre!r}") + said.count(f", {genre!r}") for genre in refused.detail["usable"]) == (
+        [1] * len(refused.detail["usable"])
+    ), "each usable genre is listed once"
     assert "crate " not in said
 
 
@@ -87,8 +89,9 @@ def test_every_genre_named_is_accepted_and_no_accepted_genre_is_left_out():
     ("deep house", ("Deep House",)),
     ("trap", ("Trap / Future Bass", "Trap / Wave")),
     ("rominimal", ("Rominimal", "Minimal / Deep Tech")),
+    ("electronica_other", CATCH_ALL),
     ("", ()),
-], ids=["another-case", "written-under-it", "another-case-of-an-alias", "blank"])
+], ids=["another-case", "written-under-it", "another-case-of-an-alias", "a-folders-id", "blank"])
 def test_the_nearest_genres_come_first(word, near):
     assert tuple(not_a_genre.why_not(DECLARED, word).detail["offered"]) == near
 
@@ -101,6 +104,15 @@ def test_a_style_sub_and_a_genre_sub_offer_the_words_that_file_into_them():
     declared = taxonomy.load_taxonomy(edited)
     assert not_a_genre.why_not(declared, "Chart").detail["offered"] == ["NonElectronic / Pop"]
     assert not_a_genre.why_not(declared, "Romanian").detail["offered"] == ["Rominimal"]
+
+
+def test_a_genre_subs_source_that_is_itself_too_coarse_is_not_offered():
+    text = taxonomy.shipped_template_text("default")
+    edited = text.replace('display = "Rominimal"\n', 'display = "Romanian"\n', 1)
+    edited = edited.replace("too_coarse_as_source = [", 'too_coarse_as_source = [\n  "Rominimal",', 1)
+    refused = not_a_genre.why_not(taxonomy.load_taxonomy(edited), "Romanian")
+    assert refused.detail["offered"] == []
+    assert "'Rominimal'" not in " ".join(refused.steps)
 
 
 def test_the_reason_is_empty_exactly_where_a_folder_is_named():

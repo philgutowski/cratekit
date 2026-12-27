@@ -30,8 +30,7 @@ def usable(declared: taxonomy.Taxonomy) -> dict[str, tuple[str, str | None]]:
     """Every genre a row may be given, with the place it names, in the taxonomy's order."""
     found: dict[str, tuple[str, str | None]] = {}
     for bucket in declared.buckets:
-        sources = bucket.sub_by_source.map if bucket.sub_by_source is not None else ()
-        for word in (bucket.display, *bucket.aliases, *sources):
+        for word in (bucket.display, *bucket.aliases):
             place = declared.named_folder(word)
             if place is not None and suggest.suggestable(declared, word):
                 found.setdefault(word, place)
