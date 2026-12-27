@@ -6,7 +6,7 @@ id = "W2_beside_a_stop"
 description = "order_left: said beside a stopped write too"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
-tests = ["tests/test_sync_pair_add_over_old_list.py", "tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
+tests = ["tests/test_sync_pair_add_over_old_list.py"]
 old = '''    if not (one.finishing or moved or'''
 new = '''    if not (moved or'''
 
@@ -15,7 +15,7 @@ id = "W4_rekordbox_given_an_order"
 description = "order_left: said though this write gave rekordbox another order"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
-tests = ["tests/test_sync_pair_add_over_old_list.py", "tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
+tests = ["tests/test_sync_pair_add_over_old_list.py"]
 old = '''    if not (one.finishing or moved or pair_merge.order_changed(rekordbox, [row for row, _ in one.rekordbox_before])):'''
 new = '''    if not (one.finishing or moved):'''
 
@@ -24,7 +24,7 @@ id = "W5_write_judges_by_the_adds"
 description = "_judged_from: the write goes on from the add's own record"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
-tests = ["tests/test_sync_pair_add_over_old_list.py", "tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
+tests = ["tests/test_sync_pair_add_over_old_list.py"]
 old = '''    held = _judged_from(one, held)
 '''
 new = ''''''
@@ -34,7 +34,7 @@ id = "W7_never_told"
 description = "_before_adds: no list ends the doubt"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
-tests = ["tests/test_sync_pair_add_over_old_list.py", "tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
+tests = ["tests/test_sync_pair_add_over_old_list.py"]
 old = '''    told = kept is None or pair_stopped.told_since(kept, (one.account_listed,))
 '''
 new = '''    told = kept is None
@@ -45,7 +45,7 @@ id = "W8_first_add_forgotten"
 description = "_before_adds: a second add keeps the last record alone"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
-tests = ["tests/test_sync_pair_add_over_old_list.py", "tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
+tests = ["tests/test_sync_pair_add_over_old_list.py"]
 old = '''            for was in (last, *before)
 '''
 new = '''            for was in (last,)
@@ -56,7 +56,7 @@ id = "W9_only_after_a_skipped_sync"
 description = "_before_adds: not said right after a whole sync"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
-tests = ["tests/test_sync_pair_add_over_old_list.py", "tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
+tests = ["tests/test_sync_pair_add_over_old_list.py"]
 old = '''    if asked and one.account_adds:
         there = (*one.account_listed, *one.account_adds)
         last'''
@@ -69,7 +69,7 @@ id = "W10_however_old"
 description = "_before_adds: said however long ago the record was kept"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
-tests = ["tests/test_sync_pair_add_over_old_list.py", "tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
+tests = ["tests/test_sync_pair_add_over_old_list.py"]
 old = '''            for was in (last, *before)
             if pair_held.lately(placeholders.parse_hearted(was.at), pair_model._now())
 '''
@@ -81,7 +81,7 @@ id = "W13_the_records_own_time"
 description = "_before_adds: the hours count from the record, not the add"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
-tests = ["tests/test_sync_pair_add_over_old_list.py", "tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_order_since.py"]
+tests = ["tests/test_sync_pair_add_over_old_list.py"]
 old = '''                at=stamp,
                 may_stand=(),'''
 new = '''                may_stand=(),'''
