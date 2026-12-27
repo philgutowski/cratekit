@@ -1034,6 +1034,11 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             )
             account_before = tuple(listed_order or account_now)
 
+    # R-3137. Not once a sync since finished that order: what is placed again is then what it
+    # left, with any move of a person's it kept.
+    unread_finished = (
+        tuple(one for one in taking if one in unread) if account_order is not None and not ended else ()
+    )
     for remote_id in acquire:
         reader.asked.setdefault(remote_id, (target.key, name))
     plan = PairPlan(
@@ -1109,6 +1114,10 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         stop_unread_moved=unread_moved,
         stop_unread_others=bool(moved_unread) and bool(set(unread) - moved_unread),
         stop_unread_unsent=unread_unsent,
+        unread_finished=unread_finished,
+        finished_from=(
+            pair_stopped.kept_behind(ordered.start, ordered.target, unread_finished) if unread_finished else ()
+        ),
         order_unkept=order_unkept,
         unread_placed=(
             tuple(followed[key] for key in merged.order if key in followed)

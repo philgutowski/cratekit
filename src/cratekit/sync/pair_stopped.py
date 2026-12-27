@@ -917,6 +917,21 @@ def finished(now: Sequence[str], target: Sequence[str]) -> tuple[str, ...]:
     return tuple(result)
 
 
+def kept_behind(start: Sequence[str], target: Sequence[str], tracks: Collection[str]) -> tuple[str, ...]:
+    """``start`` without each of ``tracks`` that ``target`` has behind another track than it (R-3137).
+
+    A write places a track it cannot read behind the one listed before it, so an order that has
+    one so holds a move a person had made of it by then, and one that does not was not made around it.
+    """
+
+    def behind(order: Sequence[str], other: Collection[str]) -> dict[str, str]:
+        shown = [one for one in dict.fromkeys(order) if one in other]
+        return dict(zip(shown, ("", *shown), strict=False))
+
+    found, asked = behind(start, set(target)), behind(target, set(start))
+    return tuple(one for one in start if one not in tracks or one in found and found[one] == asked[one])
+
+
 def reached(start: Sequence[str], target: Sequence[str], now: Sequence[str]) -> bool:
     """Whether the account's order ``now`` is one a write ordering ``start`` toward ``target`` left.
 

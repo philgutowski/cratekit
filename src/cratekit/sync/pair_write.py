@@ -237,7 +237,13 @@ def _owed_places(
 
 
 def _unseen(
-    one: PairPlan, held: Any, was: Sequence[str], taken: Collection[str], listed: Sequence[str]
+    one: PairPlan,
+    held: Any,
+    was: Sequence[str],
+    taken: Collection[str],
+    listed: Sequence[str],
+    *,
+    sent: bool,
 ) -> Any:
     """The ``pairs.Unseen`` of the tracks ``one`` could not read, ``was`` the order last kept for the account (R-3042).
 
@@ -307,6 +313,12 @@ def _unseen(
             # R-3096. LISTED BACK WHERE THE STOP LEFT IT, so the list that showed it off there says nothing now.
             continue
         order = last if before is None else before.account
+        if sent and track in one.unread_finished and not pair_merge.moved_among(
+            order, one.finished_from, (track,), readable, in_doubt=track in moved_before
+        ):
+            # R-3137. THIS WRITE PUT IT WHERE THE STOPPED ORDER HAS IT, so no move of a person's is
+            # left there to lead, but one that order was itself made around.
+            continue
         there = listed if not left else order if before is None else one.stop_began
         places = (there, began) if began else (there,)
         stood = [order]
@@ -432,7 +444,7 @@ def order_left(
         finishing=one.finishing if one.over_sent_moves else "",
         finished=finished,
         finished_at=finished_at,
-        unseen=_unseen(one, held, was, taken, listed),
+        unseen=_unseen(one, held, was, taken, listed, sent=bool(moved)),
         owed=_owed(one, held, now, rekordbox),
         stops_alone=not skipped and (held.order_left is None or held.order_left.stops_alone),
         may_stand=may_stand,

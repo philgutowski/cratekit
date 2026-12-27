@@ -666,6 +666,11 @@ class PairPlan:
     #: R-1446. Whether that write sent no move, so the account was read against
     #: where it began.
     stop_unread_unsent: bool = False
+    #: R-3137. The unread tracks the order this plan sends has where the stopped one was taking
+    #: them, never where the account lists them, and where that one began, without each it did
+    #: not itself keep behind the track it found it behind.
+    unread_finished: tuple[str, ...] = ()
+    finished_from: tuple[str, ...] = ()
     #: U231. Whether a new account order goes unkept, its rekordbox playlist
     #: being outside GIG READY.
     order_unkept: bool = False
