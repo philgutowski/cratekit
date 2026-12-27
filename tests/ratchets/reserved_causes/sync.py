@@ -68,6 +68,7 @@ KEBAB_LITERALS = {
         'order-pending',
         'order-refused',
         'outbound-remove-refused',
+        'own-add-unsure',  # 2026-12-25, R-3093.
         'playlist-pair',
         'read-stale',  # 2026-12-22, R-2926.
         'sync-pair-account-lagging',
