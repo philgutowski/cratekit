@@ -1,0 +1,158 @@
+name = "r3073"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_as_before"
+description = "_unseen_at_lone_stop: a move a stop alone kept is never read, as before R-3073"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''    if held.order_left is None or len(write.stops) != 1:
+'''
+new = '''    if True:
+'''
+
+[[rows]]
+id = "R2_order_not_written"
+description = "plan_pair: read for a pair whose Tidal order is not written"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''        elif judging:
+            # R-3073.'''
+new = '''        elif held is not None:
+            # R-3073.'''
+
+[[rows]]
+id = "R3_any_stops"
+description = "_unseen_at_lone_stop: read after any number of stops, so the first one's own moves lead"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''    if held.order_left is None or len(write.stops) != 1:
+'''
+new = '''    if held.order_left is None:
+'''
+
+[[rows]]
+id = "R4_two_stops"
+description = "_unseen_at_lone_stop: read after two stops"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''    if held.order_left is None or len(write.stops) != 1:
+'''
+new = '''    if held.order_left is None or len(write.stops) > 2:
+'''
+
+[[rows]]
+id = "R5_nothing_kept"
+description = "_unseen_at_lone_stop: an order never kept is read all the same"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''    if held.order_left is None or len(write.stops) != 1:
+'''
+new = '''    if len(write.stops) != 1:
+'''
+
+[[rows]]
+id = "R6_not_in_rekordbox"
+description = "_unseen_at_lone_stop: judged over tracks rekordbox no longer holds too"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''    both = [key for key in now if key in here]
+'''
+new = '''    both = list(now)
+'''
+
+[[rows]]
+id = "R7_as_tidal_stands"
+description = "_unseen_at_lone_stop: leads though rekordbox stands as Tidal does now"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''        pair_merge.order_changed(rows, [key for key in both if key in then])
+        and '''
+new = '''        '''
+
+[[rows]]
+id = "R8_as_the_stop_found"
+description = "_unseen_at_lone_stop: leads though rekordbox stands as Tidal did when the stop read it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''        and pair_merge.order_changed(rows, found)
+'''
+new = ''''''
+
+[[rows]]
+id = "R9_put_back"
+description = "_unseen_at_stop: a track put back since still leads"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''            if was_moved and (
+                as_left
+                or any('''
+new = '''            if was_moved and (
+                True
+                or any('''
+
+[[rows]]
+id = "R10_whole_list"
+description = "_unseen_at_stop: the whole list standing as the moves left it is not enough"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''            if was_moved and (
+                as_left
+                or any('''
+new = '''            if was_moved and (
+                False
+                or any('''
+
+[[rows]]
+id = "R11_not_kept_where_skipped"
+description = "apply_pair: a stop that skipped rekordbox keeps no order before its first move"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''        if not rekordbox and not ordered_before:
+'''
+new = '''        if False:
+'''
+
+[[rows]]
+id = "R12_not_kept_where_written"
+description = "apply_pair: a stop that wrote rekordbox keeps no order before its first move"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''        if not ordered_before:
+            _keep_order(cfg, one, rekordbox_after=rekordbox_after, keep=keeping)
+        done.queued'''
+new = '''        if False:
+            _keep_order(cfg, one, rekordbox_after=rekordbox_after, keep=keeping)
+        done.queued'''
+
+[[rows]]
+id = "R13_own_adds_now"
+description = "_unseen_at_lone_stop: the stop's own adds count where Tidal stands now"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''[key for key in both if key in then]'''
+new = '''both'''
+
+[[rows]]
+id = "R14_own_adds_then"
+description = "_unseen_at_lone_stop: the order found is the one its moves began from, its own adds in it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''alias(one) for one in held.order_left.account)
+    then'''
+new = '''alias(one) for one in write.start)
+    then'''
