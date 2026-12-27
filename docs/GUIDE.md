@@ -3228,7 +3228,11 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   serve an old list for hours, so where the list may be from before that add, the row stays and the track is put on
   Tidal again: when it stood first or second in the Tidal playlist, when one track or none is left there, when that list
   shows a track the last sync did not leave there and Tidal does not date since, or while a stopped order is still to be
-  finished. Past six hours after the pair's last sync only the stopped order and one track or none left count. Put back
+  finished. Past six hours after the pair's last sync only the stopped order and one track or none left count.
+  Anywhere else it waits out the six hours after the sync that put it there (R-3093): a list without it reads the same where
+  you moved it first there and took the first track off, so the pair is left out for up to six hours, with nothing written or lost and a warning that
+  says so, whatever else that list shows. After them it leaves rekordbox, with no second
+  removal. Put back
   on Tidal while that sync's gate waits, the sync is refused with nothing written, but where you put it first there and
   took the first one off, which no list served tells from one before you did.
 - **A track Tidal swaps or withdraws stays in its twin (U1112).** A track
@@ -3418,8 +3422,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   stands in, or stood in before that sync wrote there, where you have since taken the track you moved, or
   every one it passed, out of rekordbox, and where Tidal still did not name the track at a second
   stopped sync (R-3073). Nor is a track read as moved that a stopped sync's own moves carried
-  while Tidal did not name it, where it stands as those moves leave it (R-3060); anywhere else it is
-  judged as said here.
+  while Tidal did not name it, where it stands as those moves leave it (R-3060), also where you moved
+  other tracks on Tidal since and never it (R-3074); anywhere else it is judged as said here.
 - An order is sent in one go, then read once, about 30 seconds later or
   after the other pairs are written. Not served yet, the pair is pending: the
   run ends ok and names it, every track is on Tidal and rekordbox is
@@ -3460,6 +3464,11 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   is known to have stood in since the last whole sync, or on the way between two of those, waits
   longer, since Tidal can serve that again: for six hours after the sync that finished the moves it
   is not read as yours, and the order that sync left stands, or the one you put rekordbox in since.
+  Nor, where the sync that finished the moves or one after it only added a track to Tidal, is the
+  order Tidal stood in before, that track last, since the list Tidal answered with may have been an
+  older one (R-3086): the order you made in rekordbox stands. Once a sync that skipped no side, or
+  rekordbox alone, has read Tidal with that track in any other order, that order before is yours too
+  if you put it back.
   Past six hours it is yours too, once two readings from after them agree (R-3061). The six hours
   start again at a later sync that moves tracks on Tidal or takes another order from it. It
   is not yours however long you wait where Tidal reads as from before the moves the stop sent, the
@@ -3536,13 +3545,17 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   skipped a side, rekordbox's place is kept where rekordbox's order led that sync
   or an earlier one Tidal has not caught up with, unless a sync since saw the
   track moved on Tidal or read it where Tidal's order led, and Tidal's stands
-  where Tidal's order led it (R-3053). A sync
-  that skipped a side after a stopped sync of the pair, and took a later order
-  than the stopped one, counts the same, where the stop came before its first
-  move on Tidal (R-3079). A sync by a version before these, one that finishes a
-  stopped order, or stops while finishing one, and any after it until a whole
-  sync, one after a stop that had sent moves, and a whole sync straight after a
-  stop that does not place the row itself do not say which led, so there
+  where Tidal's order led it (R-3053). A row you put just before it in
+  rekordbox, which that sync added to Tidal and so listed last there, goes
+  before it on Tidal too at the next sync Tidal's order leads, unless you
+  moved it on Tidal since: it then goes where Tidal has it. A sync that takes a
+  later order than a stopped sync's, where the stop came before its first move on
+  Tidal, counts the same: after a stop rekordbox's order led it places the row
+  itself (R-3118), and where it skips a side the next sync does (R-3079). A sync
+  by a version before these, one that finishes a stopped order, or stops while
+  finishing one, and any after it until a whole sync, one after a stop that had
+  sent moves, and a whole sync straight after a stop Tidal's order led that does
+  not place the row itself do not say which led, so there
   rekordbox's place is kept wherever the two sides differ. A place rekordbox still had
   for it at the last sync of both sides stands though you replace the row with
   another of the same recording before the track reads, whether the old one is
@@ -3558,7 +3571,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   that places it, or leaves it because it was back last, waits at its gate stops the
   write as moved. An order written on
   Tidal keeps it behind the track it follows there, except that a sync finishing a stopped order puts it
-  where that order was taking it, not where the stopped move left it. Moving
+  where that order was taking it, not where the stopped move left it, and that it goes behind
+  a row an earlier sync added after it, as above. Moving
   only such tracks on Tidal after a stop is not read as reordering the
   playlist: the sync still finishes the stopped order, so rekordbox keeps
   your order, and each track you moved stays where you put it on Tidal, its row
