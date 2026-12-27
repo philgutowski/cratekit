@@ -4187,6 +4187,8 @@ beside it agrees. The sync's own add, off in rekordbox alone since, then comes b
 
 **Closes when:** the finish of a stopped order places such a row as `pair_merge.standing_as` does, or names it at the gate, driven through `sync pair`. `tests/test_sync_pair_unread_place.py` holds two orders of a finish as they are now, which that changes. An issue: an order a person made on Tidal is undone and the pair said synced.
 
+**Closed 2026-12-26, #1922.** The finish of a stopped order asks `pair_merge.standing_as` too, against that order, for a row that keeps rekordbox's place beside one the order places, and one with no such place is named at the gate and in the warning (`docs/restart/r3107.md`). `tests/test_sync_pair_two_unread.py` drives it. One such track alone at a finish is as it was.
+
 ---
 
 ## R-3108. After a sync pair that skipped a side, an order made in rekordbox since is undone once a track Tidal listed with no title or artist, moved there before that sync, reads
@@ -4809,6 +4811,8 @@ step named always works.
 
 **Closes when:** a refused stream's reason names the track, the status and the endpoint with no query, wherever an HTTP error's text is kept or printed on the acquire path, a test holds it, and the next write of the leftovers log takes the identifier out of the entries already there. It earns an issue: a credential is written to disk and printed.
 
+**Closed 2026-12-27, #1975.** `cause.without_credentials` cuts an address naming a credential to its endpoint: the acquire adapters use it where a message is made, a `Cause` for its message and detail, the label verbs where they keep an error's words outside one, a download's quality record, a label question and a review item as each is read, and the leftovers log as it is read and written (`docs/restart/r3149.md`). `tests/test_refused_stream_text.py` and `tests/test_label_error_text.py` drive it. What files an older build wrote still hold, and the spellings the rule does not know, are filed apart.
+
 ---
 
 ## R-3150. A sync that stops after one that skipped a side loses the place of a track Tidal withdrew that is back last, once it reads
@@ -4894,3 +4898,27 @@ step named always works.
 **Measured cost.** Driven on fakes through `sync pair`: a pair synced as 1, 4, 2, 3, the row of 4 two releases that Tidal lists together; both served with no title, rekordbox put to 4, 1, 2, 3 and synced; the second release alone moved past 2 and 3 on Tidal, 5 added, one sync with rekordbox skipped, then every track reads: rekordbox ends 4, 1, 2, 3, 5, where whole syncs end 1, 4, 2, 3, 5.
 
 **Closes when:** the two read a row of two releases alike. Ledger only: the release that places the row did not move, and the place kept is one a person gave.
+
+---
+
+## R-3157. The rule that takes a credential out of an error's text knows an address's query and no other spelling
+
+**Found:** at review round one of R-3149, #1975, 2026-12-27.
+
+**The mechanism.** `without_credentials` reads an address after `http://`, `https://` or `url: `, up to the next space, double quote, `<` or `>`. Left in are a value after one of those, a `;jsessionid=` in a path, a `user:password@` before a host, a `Bearer` header in prose, an address of any other scheme, and a bare path that does not follow `url: `, as in `Invalid URL 'v1/x?...'`. The narrower rule is on purpose: one that read any `?` or `#` cut a file's own name.
+
+**Measured cost.** None driven. Sixteen real failures of the provider's client and twelve of aiohttp came out clean, but where the review made a server redirect to an address of a made up scheme. No real producer of the spellings above was found.
+
+**Closes when:** a producer of one is found, or the rule learns them. Ledger only.
+
+---
+
+## R-3158. Files a build before R-3149 wrote, the job database, the quality records, the label sync record and the review queue, still hold the account's session identifier
+
+**Found:** at the build and review round one of R-3149, #1975, 2026-12-27.
+
+**The mechanism.** R-3149 takes the identifier out of an error's words as a message is made, and out of a job item's cause, a download's quality record, a label sync question, a review item's payload and the leftovers log as each is read. Only the leftovers log is written again. A settled row of the job database, an older `acquired_quality` file, a genre gate note in `label_sync.json` or in the review queue, and any backup taken before, are as they were.
+
+**Measured cost.** Driven on fixtures: a job row, a quality file, a label question and a review item holding a made up identifier read clean, through `crate label sync`, `crate review show` and `crate review export` among others, and an answer copies none of it into the queue. The files still hold it. Whether a live file holds any was not read, and whether an old identifier still signs a request is out of that card's scope.
+
+**Closes when:** a sitting counts them, never printing a value, and either a pass rewrites them through `without_credentials` or the files are judged private enough to leave. Ledger only.
