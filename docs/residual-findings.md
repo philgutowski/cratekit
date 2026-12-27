@@ -4669,6 +4669,8 @@ nothing written, the step a wait and a continue, and that continue says the list
 
 ## R-3140. A pair left out of a plan over an old list is said to be synced lately where its last sync is hours or days past
 
+**Closed 2026-12-27, #1965.** Past six hours the plan's sentence says how many hours ago the pair's last sync on record was, in the words the check before the write uses (`docs/restart/r3140.md`).
+
 **Found:** at the build of R-3094, #1908, 2026-12-25.
 
 **The mechanism.** A pair that lacks a track a sync put on Tidal has its list read again at the plan however long ago that

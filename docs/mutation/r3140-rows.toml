@@ -1,0 +1,92 @@
+name = "r3140"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_lately_always"
+description = "_served_stale: the pair is said synced lately whatever the hours"
+file = "src/cratekit/sync/pair_model.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_hours.py"]
+old = '''
+'was served stale: {_synced_said(hours)}' if hours else'''
+new = '''
+'was served stale: {_synced_said(hours)}' if False else'''
+
+[[rows]]
+id = "M2_check_lately_always"
+description = "_synced_said: the shared clause never says the hours"
+file = "src/cratekit/sync/pair_model.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_hours.py"]
+old = '''
+hours ago and it" if hours else'''
+new = '''
+hours ago and it" if False else'''
+
+[[rows]]
+id = "M3_plan_passes_none"
+description = "plan_pair: the hours are not passed to the sentence"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_hours.py"]
+old = '''
+len(listing.order), hours)'''
+new = '''
+len(listing.order), 0)'''
+
+[[rows]]
+id = "M4_days_for_hours"
+description = "hours_past: the hours counted in days"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_hours.py"]
+old = '''
+unavailable.now() - at) / timedelta(hours=1))'''
+new = '''
+unavailable.now() - at) / timedelta(days=1))'''
+
+[[rows]]
+id = "M5_hours_inside_six"
+description = "hours_past: the hours said inside six too"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_hours.py"]
+old = '''
+return 0 if lately(at) else int('''
+new = '''
+return 0 if at is None else int('''
+
+[[rows]]
+id = "M6_stop_unread"
+description = "hours_since_write: neither a stopped order nor a stopped add counts as the last write"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_hours.py"]
+old = '''
+    moments += [] if stop is None else [stop.at, stop.moving_at, *(one.at for one in stop.stops)]
+    moments += [one.at for one in reader.asked_rows(target.account_id, held)]
+'''
+new = '''
+'''
+
+[[rows]]
+id = "M7_first_moment"
+description = "hours_since_write: the earliest moment is read, not the latest"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_hours.py"]
+old = '''
+return hours_past(max((at for at'''
+new = '''
+return hours_past(min((at for at'''
+
+[[rows]]
+id = "M8_record_unread"
+description = "recorded_at: when a sync left the pair is read off its snapshot alone"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_hours.py"]
+old = '''
+return (held.left_at or held.synced or None)'''
+new = '''
+return (held.synced or None)'''
