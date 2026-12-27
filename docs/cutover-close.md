@@ -5,7 +5,10 @@ records still owe, sorted by what closes it: Phillip's word, a run on a
 throwaway at an ordinary sitting, or something only Phillip or new hardware
 can supply. U1190 wrote it as a reading, not a build: no row ran, no
 disposition changed, and nothing was posted on #29 or A5 (#178). Sitting 136
-then proved five of its rows, and they are taken out of the lists below. Whatever it
+then proved five of its rows, and they are taken out of the lists below. **A5
+was closed as not planned on 2026-12-27**, decided by Phillip, with line 9,
+the bare metal restore onto a spare drive, dropped and not proven. No count
+below changes for it. Whatever this page
 proposes is proven only by the sittings and Phillip's answers that follow.
 
 **Read on** `e7d68eb723002acb7e96de4809cd81655fb0dce2` (`main`, 2026-12-22),
@@ -31,7 +34,8 @@ from these records, each cited below by the short name in brackets:
   throwaways, rows 18 and 30 recorded late, each from its own run record, and
   row 36's archive run once through `crate organize --only sets`.
 - [CUT] `CUT.md`, the cut and deferred workflows.
-- [A5] A5 (#178), whose one open line is line 9.
+- [A5] A5 (#178), closed as not planned on 2026-12-27 with line 9, its one
+  open line, dropped and not proven; its other nine lines are done.
 
 ## The count
 
@@ -58,7 +62,7 @@ row closes when every part of it has.
 | Row | Workflow | Covering verbs [parity] | Still unproven | Group |
 |---|---|---|---|---|
 | 7 | fallback lossy acquisition | `acquire fallback`, `acquire fallback-fetch`, `acquire audit`, `acquire download` | never run live, off by Phillip's lossless policy [s101] | Phillip's word |
-| 12 | guarded database writes, per surface | `rebuild`, `restore run`, `restore bare-metal`, `tree revert`, `session release`, and others | in part: `rebuild`, `tree revert`, `session release`, `restore run` and the bare metal restore not live; `restore prune` live at sitting 126 [s126], [#29/126]; the rest owed [#29] | split: `tree revert` and `session release` Phillip's word, `rebuild` a throwaway, the bare metal restore hardware, `restore run` not sorted by the records |
+| 12 | guarded database writes, per surface | `rebuild`, `restore run`, `restore bare-metal`, `tree revert`, `session release`, and others | in part: `rebuild`, `tree revert`, `session release`, `restore run` and the bare metal restore not live; `restore prune` live at sitting 126 [s126], [#29/126]; the rest owed [#29] | split: `tree revert` and `session release` Phillip's word, `rebuild` a throwaway, the bare metal restore dropped and not proven [A5], `restore run` not sorted by the records |
 | 22 | label import and label harvest | `label harvest`, `label import`, `label approved` | in part: `label harvest` in no live row [s101], [#29] | throwaway |
 | 23 | label to streaming playlist folders | `label heard`, `label mark`, `label playlists`, `label prune` | in part: waits only on `label heard`, the created playlist prune having run live at sitting 121 [s134] | Phillip or hardware |
 | 33 | operator skill layer | `skills install` | in part: 12 installed into a scratch folder at sitting 104; the install into the home skills directory owed [s104] | Phillip's word |
@@ -136,12 +140,12 @@ below is for an attended card to carry; none ran here.
 
 ### The bare metal restore onto a spare drive
 
-Row 12's last part and A5's one open line, line 9: "A bare metal restore onto
-a spare drive" [A5]. It alone needs hardware, a drive that can be replaced
-wholesale, and A5 records since 2026-10-12 that no session can reach it.
+Row 12's last part and A5's line 9: "A bare metal restore onto a spare drive"
+[A5]. **Dropped, not proven**: Phillip closed A5 as not planned on 2026-12-27,
+its box for line 9 left unticked, so no sitting runs this check and row 12
+stays in part. The verb stays in the product.
 `crate restore bare-metal --target SPARE_DRIVE --accept-replacement --dry-run`
-is its plan (`docs/GUIDE.md`); the run itself, and the tick on A5, wait on the
-drive and on Phillip.
+is its plan (`docs/GUIDE.md`); it has never run onto a real drive.
 
 ## Where the records disagree
 
@@ -168,7 +172,9 @@ body asks more: its Approach cuts over one workflow at a time, "each after
 its replacement runs correctly on the live library at least once", and its
 Verification is "every inventory row maps to a verb; a full sync cycle runs
 on Cratekit alone". Read by the body, the 6 rows above are owed as well, or
-Phillip's word on each. Today A5 line 9 is open [A5], so DJ_tools is not
+Phillip's word on each. A5 is closed since 2026-12-27 with line 9 dropped and
+not proven [A5]; whether a dropped line meets the comments' condition is not
+recorded, and he has not said he has lived a full cycle, so DJ_tools is not
 retired on either reading.
 
 ### Phillip's questions
@@ -203,12 +209,14 @@ for the row the records do not sort, and the full cycle question, each with a co
    Declare the rehearsals enough, or keep it owed for a live restore?
    - **Keep it owed (recommended):** a restore in place is the one write
      that replaces the library, so nothing is declared without a run you
-     choose; the bare metal restore onto a spare drive may prove both.
+     choose; the bare metal restore onto a spare drive, which might have
+     proved both, was dropped on 2026-12-27 and is not proven.
    - Declare it enough: row 12's `restore run` part closes on its
      rehearsals to scratch.
-6. **A full cycle.** DJ_tools retires once every A5 line is closed and you
-   say you have lived a full cycle on Cratekit alone. Have you?
-   - **Not yet (recommended):** A5 line 9 is open, so the answer waits on the
-     spare drive and the throwaway sittings above.
+6. **A full cycle.** A5 is closed, its line 9 dropped and not proven. What
+   #29's comments still ask is your word that you have lived a full cycle on
+   Cratekit alone. Have you?
+   - **Not yet (recommended):** the answer waits on the throwaway sittings
+     above.
    - Yes: recorded on U29 at the next sitting, retirement then waiting on
-     A5 line 9 and on the 10 rows above, each run or declared.
+     the rows above, each run or declared.

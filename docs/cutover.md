@@ -1427,6 +1427,12 @@ From U321 a sitting writes "proven live", and a line moves to "cut over" only
 on Phillip's word that he has lived on that workflow, quoted, naming the
 sitting he said it in.
 
+**As of U1216 (2026-12-27).** Phillip closed A5 (#178) as not planned. Its
+line 8 was closed on his word at sitting 113; its line 9, the bare metal
+restore onto a spare drive, is dropped and not proven, so no sitting runs it.
+U29 still waits on the rows `docs/cutover-close.md` lists and on Phillip
+having lived through a full cycle on Cratekit alone.
+
 ## Sitting 43, 2026-10-16, the operator session, U153's live colour backfill
 
 Phillip asked why his recent favourites imported without the pink colour.
@@ -3545,7 +3551,9 @@ The skip is the pending units check with an empty register. U1062's test (#1350)
 
 ## Next sitting
 
-What closing U29 still takes, row by row, sorted into Phillip's word, a throwaway run and what needs Phillip or a spare drive, with his questions: [`docs/cutover-close.md`](cutover-close.md).
+What closing U29 still takes, row by row, sorted into Phillip's word, a throwaway run and what needs Phillip, with his questions: [`docs/cutover-close.md`](cutover-close.md).
+
+**Four live checks dropped, 2026-12-27.** A5 (#178), whose open line was line 9, the bare metal restore onto a spare drive; A72 (#446), a label's new Bandcamp purchases taken to filed on the live account; A160 (#789), the Beatport half of a tag run; and A253 (#1356), two real iPhones on one library. Phillip closed all four as not planned. What each still owed is dropped and not proven, no code is retired, and no sitting takes them up again, whatever a dated list below says of them.
 
 **Later the same night, on `d6e7597f`, after U320, R-1037 and U324 landed.** **Met and closed:** A201 (#924), A194 (#906), A179 (#842), A197 (#912), A200 (#922). **Filed:** R-1830's card (#925), R-1844's card (#926). **Progress only, left open:** A190 (#897), Auto Analysis on, the visit waiting for a landing; A129 (#711), a removal of a track landed after `f3dc078`, so the next landing's; A183 (#879), the night. **Decided by the session under Phillip's instruction of 2026-11-21**, each on its card: `--retire` answered at its gate rather than waiting a day for the second sighting, since it writes only Cratekit's record; the first offer of two tracks aborted so A197 takes one; the budget's hour waited out rather than raised; `delete review` run from the session and its offered set read through the planner before `trash`; Cotonete, Parribean Disco left in the Trash and off its TIDAL playlist, since trashing it was the card's proof (put back from the volume's Trash and re-added on TIDAL if wanted); Auto Analysis turned on at this visit, last, so the throwaways were not analysed.
 
