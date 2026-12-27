@@ -7,7 +7,7 @@ description = "plan_pair: what the stopped sync added is not read, so its row en
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py"]
-old = '''        added_unsent = _added_unsent(stopped_write, held.order_left)
+old = '''        added_unsent = _added_unsent(held, stopped_write)
 '''
 new = '''        added_unsent = ()
 '''
@@ -38,7 +38,7 @@ description = "_added_unsent: a row a person added on Tidal before that sync rea
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py"]
-old = '''    astray = pair_merge.crossed(last.start, last.target).difference(kept.account)
+old = '''    astray = pair_merge.crossed(last.start, last.target).difference(held.order_left.account)
 '''
 new = '''    astray = pair_merge.crossed(last.start, last.target)
 '''
@@ -49,9 +49,9 @@ description = "_added_unsent: every add is owed a place, one the sync's own orde
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py"]
-old = '''    astray = pair_merge.crossed(last.start, last.target).difference(kept.account)
+old = '''    astray = pair_merge.crossed(last.start, last.target).difference(held.order_left.account)
 '''
-new = '''    astray = frozenset(last.start).difference(kept.account)
+new = '''    astray = frozenset(last.start).difference(held.order_left.account)
 '''
 
 [[rows]]
@@ -97,3 +97,16 @@ old = '''    return all(map(alone, write.stops or (write,)))
 '''
 new = '''    return False
 '''
+
+[[rows]]
+id = "R10_past_a_sync_since"
+description = "_added_unsent: read from the stop though a sync since kept another order"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''    if _kept_order(held, write) is not None:
+        return ()
+    last = _last_stop(write)
+    astray'''
+new = '''    last = _last_stop(write)
+    astray'''
