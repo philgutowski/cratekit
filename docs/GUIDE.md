@@ -2582,7 +2582,11 @@ landing bring it in (R-2577). An entry
 leaves when a later mark that takes a playlist finds its track in the library
 (a question answered keep included, or the other version landed), or when
 `sync unmark` lets its playlist go. A log that cannot be read
-refuses the mark, never read as empty. A partial failure names what was taken,
+refuses the mark, never read as empty. A track the provider refused is said
+with the track, the status and the address it asked, never the account's session
+identifier: the listing leaves out one an older version logged, and the next
+`sync mark` or `sync unmark` that writes the log takes it out of the file. A
+partial failure names what was taken,
 and a rerun does the rest. `sync unmark` lets go what the pass took, and puts
 back any title a pass's mark wrote before the prefix was retired, only where
 the title is still exactly what the mark wrote. Unmarking does not make the

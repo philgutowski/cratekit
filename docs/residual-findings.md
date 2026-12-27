@@ -4811,6 +4811,8 @@ step named always works.
 
 **Closes when:** a refused stream's reason names the track, the status and the endpoint with no query, wherever an HTTP error's text is kept or printed on the acquire path, a test holds it, and the next write of the leftovers log takes the identifier out of the entries already there. It earns an issue: a credential is written to disk and printed.
 
+**Closed 2026-12-27, #1975.** `cause.without_credentials` cuts an address naming a credential to its endpoint: the acquire adapters use it where a message is made, a `Cause` for its message and detail, the label verbs where they keep an error's words outside one, a download's quality record, a label question and a review item as each is read, and the leftovers log as it is read and written (`docs/restart/r3149.md`). `tests/test_refused_stream_text.py` and `tests/test_label_error_text.py` drive it. What files an older build wrote still hold, and the spellings the rule does not know, are filed apart.
+
 ---
 
 ## R-3150. A sync that stops after one that skipped a side loses the place of a track Tidal withdrew that is back last, once it reads
