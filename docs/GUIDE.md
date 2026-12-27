@@ -3351,7 +3351,12 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   the write accepts when nothing else moves; a continue of the refused run
   refuses again. When the lists were only served stale or lagging, nothing says
   they moved: the refusal then names the `crate --run RUN sync pair` to run a
-  few minutes later, which asks for a new run if one did move. A write stopped by the call
+  few minutes later, which asks for a new run if one did move. The exception is
+  a list served stale that already holds a track Tidal dates after the plan: the
+  refusal says how many it gained and names the new run at once (R-3094). Where
+  such a refusal says the pair was synced lately, past six hours it says how many
+  hours ago its last sync on record was, which a sync that skipped a side and
+  changed nothing on Tidal is not. A write stopped by the call
   ceiling names the `crate --calls N --run RUN sync pair` that finishes it, with
   `--calls-per-hour` beside it when N is above the hour's budget.
 - The gate's screen names, under `calls to continue`, the `--calls` (and
@@ -3435,7 +3440,12 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   run ends ok and names it, every track is on Tidal and rekordbox is
   untouched. The next `sync pair` finishes it when Tidal shows the new order,
   and otherwise leaves the pair out until two readings at least 5 minutes
-  apart agree. Nothing is moved again meanwhile, and a continue of a stopped
+  apart agree. Where a stopped sync's moves are not all known to have landed and Tidal
+  stood in that new order before them, under six hours before for one from before the last
+  whole sync, a list showing it may be an old one, so for six hours after the last move it waits
+  for those two readings as well (R-3085). An order you make on Tidal after a sync read that new
+  order there still leads, at the third sync that reads it, but for one the stopped moves passed through,
+  which holds the pair until you move the playlist off it or release the pair. Nothing is moved again meanwhile, and a continue of a stopped
   run only reads the order. A stopped order records how many moves Tidal
   accepted before it stopped; once two readings agree on an order at or past
   those moves, the rest is sent from that reading, and only while Tidal
@@ -3476,10 +3486,13 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   rekordbox alone, has read Tidal with that track in any other order, that order before is yours too
   if you put it back.
   Past six hours it is yours too, once two readings from after them agree (R-3061). The six hours
-  start again at a later sync that moves tracks on Tidal or takes another order from it. It
+  start again at a later sync that moves tracks on Tidal or takes another order from it. Where every
+  move of the stop had landed, so the sync that finished them moved nothing on Tidal itself, or where
+  one since found Tidal in another order, they count from the first sync, a side of it skipped or itself stopped, that
+  reads Tidal in the order kept six hours or more after the last move any sync sent (R-3084), and
+  before such a sync it is not yours. It
   is not yours however long you wait where Tidal reads as from before the moves the stop sent, the
-  pair left out as above, where Tidal serves the playlist short of a track, or where the sync that
-  finished them moved nothing on Tidal itself or one since found Tidal in another order. Until such a sync, a move you make on Tidal leads only
+  pair left out as above, or where Tidal serves the playlist short of a track. Until such a sync, a move you make on Tidal leads only
   when syncs that wrote nothing to the pair (its Tidal side skipped, or the
   pair left out pending) have read the stopped playlist off those moves'
   path in one order at least 5 minutes apart: a later sync that reads

@@ -76,6 +76,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             reader.sift,
         )
     dates: dict[str, str] = {}
+    listed_at = timestamp()
     #: R-1264. Unreadable account tracks by id, and every listed id once, in order.
     unread: Mapping[str, Any] = {}
     listed_order: tuple[str, ...] = ()
@@ -1088,6 +1089,8 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         account_dates=dict(dates),
         account_before=account_before,
         account_listed=tuple(listed_order or account_now),
+        listed_at=listed_at if stopped_write is not None else "",
+        stops_sent_at=pair_stopped.last_sent(stopped_write.stops) if stopped_write is not None else "",
         order_judged=judging,
         # R-3049. Where a later sync kept the order, that says where the account was left.
         stop_ways=(
@@ -1096,6 +1099,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             else ()
         ),
         stop_began=stopped_write.start if stopped_write is not None else (),
+        ways_gone=_ways_gone(held, stopped_write),
         finishing=(
             based_on.run_id
             if (folded or stopped is not None or reordered_since_stop)
@@ -1444,6 +1448,25 @@ def _since_finished(
     elif pair_model._now() - seen_at >= AGREE_AFTER:
         return True
     raise _order_moved(target, name, write.run_id, "the account's order is read as yours")
+
+
+def _ways_gone(held: Any, write: pair_stopped.StoppedWrite | None) -> tuple[tuple[str, Any], ...]:
+    """``PairPlan.ways_gone``: each way the account's order is known to have gone, the provider still serving it maybe (R-3085).
+
+    The ones a snapshot let go of under :data:`pair_held.LATELY` ago, then those since, its own order
+    first. A stop's moves only so far as they are known to have landed, ONE WAY FOR THEM ALL:
+    one for each would leave no room for an older order past ``pairs.WAYS_KEPT`` of them.
+    """
+    from cratekit.favorites import placeholders
+
+    if held is None:
+        return ()
+    before = (one for one in held.ways_before if pair_held.lately(placeholders.parse_hearted(one[0])))
+    snapshot = tuple(held.account or ())
+    stops = write.stops if write is not None else ()
+    landed = ((one.start, pair_stopped.passed(one.start, one.target)[: one.landed + 1][-1]) for one in stops)
+    since = ((snapshot, snapshot), *held.order_ways, *landed)
+    return (*before, *(("", way) for way in since))
 
 
 def _stood_so(held: Any, track: str, reading: Sequence[str]) -> bool:
@@ -2403,7 +2426,10 @@ def _pending(
     """Return when this plan may read a pending order's account as it stands, else hold the pair (U231).
 
     SHOWN AS THE MOVES LEAVE IT, the order has landed, since no lag can serve
-    it before every move did.
+    it before every move did. BUT WHERE THE ACCOUNT STOOD IN IT BEFORE THEM (R-3085)
+    one can, for :data:`pair_held.LATELY` after the last was sent, and the sync that took it
+    for a landing would have the next bring the half done order into rekordbox: such a
+    reading must agree too, unless a sync since finished those moves and read them back.
 
     ANY OTHER READING MUST AGREE with one kept by an earlier run, taken after
     the moves were sent and at least :data:`AGREE_AFTER` before it, since the
@@ -2416,7 +2442,7 @@ def _pending(
     and the reading not kept again.
     """
     from cratekit.favorites import placeholders
-    if pair_stopped.shows(write.end, now):
+    if pair_stopped.shows(write.end, now) and not pair_held.maybe_old_end(held, write, now):
         return
     assert write.moving_at is not None
     # R-1376. A first sync by hand has no record to keep a reading on, so it
@@ -2435,6 +2461,12 @@ def _pending(
         raise _settling(target.account_id, name, write.run_id, lag=True, write=write, at=max(at))
     if not kept:
         reader.see(target.account_id, now)
+        if pair_stopped.shows(write.end, now):
+            # R-3085. THE ORDER THE STOP OWED, READ THERE. So an order off the moves' path read since is
+            # a person's once it settles, as it was when this reading was itself recorded as synced.
+            from cratekit.modules.outbound import pairs
+
+            reader.see_stop(target.account_id, pairs.StopReading(write.run_id, now, timestamp(), settled=True))
     raise _settling(target.account_id, name, write.run_id, lag=False)
 
 

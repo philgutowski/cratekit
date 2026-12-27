@@ -3830,6 +3830,8 @@ A rule that took such a list where Tidal was not known to have stood in its orde
 
 **Closes when:** the time is also said by a list read in the owed order six hours past the last move any stop sent, which no list from before them can be, counted from that reading and not again at each sync after it; driven through `sync pair`, with a half done order still never leading. An issue: the order a person made is undone and the pair said synced.
 
+**Closed 2026-12-25, #1905.** A whole list asked for six hours or more after the last move any sync since the snapshot sent says when Tidal came to stand in the order kept, counted from that sync and not again at each one after (`pair_write.order_left`, `pairs.OrderLeft.sent_at`, `docs/restart/r3084.md`). So does one that takes another order past those hours. `tests/test_sync_pair_order_found_finished.py` drives it. Within the hours, and where no sync that skipped a side or stopped read the order kept past them, it is as before, the second filed by its record.
+
 ---
 
 ## R-3085. A whole sync pair after a stop, served an old list in the order the stop was moving Tidal to, records it as synced, and the half done order then goes into rekordbox
@@ -3841,6 +3843,8 @@ A rule that took such a list where Tidal was not known to have stood in its orde
 **Measured cost.** Driven on fakes through `sync pair`, the same before R-3061 and after: a pair synced as 4, 3, 2, 1, then as 1, 2, 3, 4; rekordbox put to 4, 3, 2, 1 and the sync stopped at its first move, Tidal at 2, 1, 3, 4; the next sync served 4, 3, 2, 1 from the list's start; the one after writes 2, 1, 3, 4, an order nobody made, into rekordbox. No track is lost.
 
 **Closes when:** such a list, within six hours of the last move sent, waits for a second reading or for a read that is not paged to agree, driven through `sync pair`, with an order that did land still finished by the next sync. An issue: an order a person made is undone and the pair said synced.
+
+**Closed 2026-12-25, #1906.** Where Tidal is known to have stood in that order before the stop, such a list within six hours of the last move sent waits for a second reading, and one that a read from further on does not agree with is told as old (`pair_held.maybe_old_end`, `pair_stopped.may_be_from_before`, `docs/restart/r3085.md`). An order that did land is finished by the next sync that agrees, and past the six hours it is as before. `tests/test_sync_pair_order_after_stop.py` drives it. A list from before a track added since, one old at every offset twice, and an order the moves passed through put back while that wait stands, are each filed as a residual of that unit.
 
 ---
 
@@ -3972,6 +3976,8 @@ Earns an issue, #1907: a row a person keeps leaves their rekordbox playlist, whi
 
 ## R-3094. The check before the write says a pair was synced lately, and to continue, where a person added on Tidal more than six hours after that sync
 
+**Closed 2026-12-25, #1908.** Past six hours the sentence says how many hours ago the last sync on record was, and a list that shows a track Tidal dates after the plan names a new run (`docs/restart/r3094.md`).
+
 **Found:** at the second review round of R-3067, #1881, 2026-12-25.
 
 **The mechanism.** A plan that takes a row out for a track gone from Tidal has its list read again before the write,
@@ -3982,7 +3988,7 @@ the sentence for a pair synced lately and advises to continue the run.
 gate waited, the list with 7 alone served. Refused with nothing written, as it must be, but the sentence is wrong and the
 continue it advises is refused in turn, since the list has gained tracks. `main` says so at once and names a new run.
 
-**Closes when:** the sentence reads the hours, and the advice whether the list gained tracks. Ledger only: words, and one wasted continue.
+**Closes when:** the sentence reads the hours, and the advice whether the list gained tracks. Its issue is #1908, since the refusal said something false and advised a step that cannot finish.
 
 ---
 
@@ -4647,3 +4653,106 @@ of that track and two more syncs within those hours, and no track is lost.
 **Closes when:** something other than the list tells a person's order from an older one served again, such as a
 date Tidal gives of the playlist's last change. No issue: it is the six hours the pair's other orders wait
 (R-3061), and nothing read today can shorten it.
+
+---
+
+## R-3139. The check before the write advises a continue that is refused where the old list served does not show the track a person added
+
+**Found:** at the build of R-3094, #1908, 2026-12-25.
+
+**The mechanism.** The advice reads what the list served holds. Where a person puts a track on Tidal while the gate waits and the
+list served is the plan's own, the track is seen only by the read from further on, which answers that the list is old and not
+why. The same where the track has no date, as one Tidal lists with no title has none, since an older list may show it.
+And where the track was put there after the plan read that list and before the plan was held, which is as long as the rest of
+the plan takes to read: its date is then from before the moment the check compares.
+
+**Measured cost.** Driven on fakes through `sync pair`: 6 put back while the gate waited, the plan's list served. Refused with
+nothing written, the step a wait and a continue, and that continue says the list gained 1 track and names a new run.
+
+**Closes when:** the read from further on says which tracks it found. Ledger only: one wasted continue, which then says why.
+
+---
+
+## R-3140. A pair left out of a plan over an old list is said to be synced lately where its last sync is hours or days past
+
+**Found:** at the build of R-3094, #1908, 2026-12-25.
+
+**The mechanism.** A pair that lacks a track a sync put on Tidal has its list read again at the plan however long ago that
+sync was (R-3067). Where that read says the list is old, the plan leaves the pair out in the sentence for a pair synced under
+six hours ago. R-3094 put the hours into the check before the write alone.
+
+**Measured cost.** Driven on fakes through `sync pair`: seven hours after a sync, 6 taken off on Tidal, 7 and 6 added there,
+the list with 7 alone served. The pair is left out, as it must be, and the step named is right, but the message says it `was
+synced lately`. The new run R-3094's refusal names says so too while the old list is still served.
+
+**Closes when:** the plan's sentence says the hours past six, as the check's does. Earns an issue: it tells a person something false.
+
+---
+
+## R-3141. The check before the write says every list moved where one of two only read as old, and that a continue refuses again where a person may undo the change
+
+**Found:** at the review of R-3094, #1908, 2026-12-25.
+
+**The mechanism.** `_stale` words its refusal once for all its lists. One list that moved beside one served old is headed `2
+list(s) moved since the plan`. And its step for a moved list says a continue `refuses again`, which stops being so once a person
+takes off again on Tidal the track they put there while the gate waited. Both are older than R-3094, which adds a list served
+old that gained a track to those it says so of.
+
+**Measured cost.** Driven by the review on fakes through `sync pair`: a run part written, 5 put on Tidal after its write and
+taken off again, an old list with 5 served. The new run named reached the same end as the continue would have, with an order
+owed and with none. Each list is still named with what is known of it.
+
+With this machine's clock two seconds behind Tidal's and the plan made at once, a track put on and taken off just before the
+plan is said to be gained since it, and a new run named that a continue would not have needed. The skew between real clocks is
+not measured.
+
+**Closes when:** the heading counts the two kinds apart and the step says a continue may be refused. Ledger only: words, and the
+step named always works.
+
+---
+
+## R-3142. Where a stopped sync pair's order was found finished within six hours and no sync read it there after them, a Tidal order a person makes that Tidal stood in earlier is still undone
+
+**Found:** at the build of R-3084, #1905, 2026-12-25.
+
+**The mechanism.** A sync that sends Tidal no move says when the stopped order was finished only off a list asked for six hours or more after the last move sent. One within them says none, since its list may be an old one while Tidal stands half way through a later stop's moves. Where the next sync to read the playlist finds it already put back to an earlier order, nothing ever showed it standing in the order kept, and a half done order and a person's read alike.
+
+**Measured cost.** Driven on fakes through `sync pair`, as before R-3084: Tidal put to 2, 1, 4, 3 and synced with rekordbox skipped, rekordbox to 4, 3, 2, 1, the sync stopped at its last move, which landed; a sync that skips a side at once; seven hours on Tidal put to 1, 2, 3, 4: both sides end 4, 3, 2, 1. One more sync that skips a side past the six hours, before Tidal is touched, and the order put back leads. No track is lost.
+
+**Closes when:** Tidal says when a list is from, or a read that cannot be an old one is found. Ledger only: every rule on a list from within the hours was driven to put a half done order into rekordbox (R-3061's record), so there is nothing to build until then.
+
+---
+
+## R-3143. A sync pair after a stop, served an old list from before a track was added to Tidal in the rest of the order the stop was moving it to, still records it as synced, and the half done order goes into rekordbox
+
+**Found:** at the build and the review of R-3085, #1906, 2026-12-25.
+
+**The mechanism.** R-3085 waits for a second reading where Tidal is known to have stood in the whole order a stop's moves end in before that stop. Where a track of that order was added since, by the stop or by an earlier whole sync, Tidal never stood in the whole of it, so an old list in the rest of the order, that track not in it, is still taken for the landing with the track not listed yet (`pair_plan._pending`, `pair_stopped.shows`). Beside R-3087, which is about the same place holding a pair too long.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-3085 and after, the old list served at every offset. A pair synced as 4, 3, 2, 1, then as 1, 2, 3, 4; rekordbox put to 5, 4, 3, 2, 1 with 5 new, the sync stopped at its first move, which landed; the next sync served 4, 3, 2, 1: both sides end 2, 1, 3, 4, 5, the half done order. With 5 synced whole before the order was put back, that sync also takes 5 out of rekordbox, and the next brings it back. No track is lost in the end. Served from the list's start alone, the second is left out and settles right.
+
+**Closes when:** a list lacking a track added since, in an order Tidal is known to have stood in without it, waits as R-3085's does within the six hours, driven through `sync pair`, with an order whose track Tidal is not listing yet still finished as `tests/test_sync_pair_hidden_stop.py` holds it. An issue: an order a person made is undone and the pair said synced.
+
+---
+
+## R-3144. While a stopped sync pair's landing waits for its second reading, putting Tidal back to an order its moves passed through leaves the pair out however long you wait
+
+**Found:** at the review of R-3085, #1906, 2026-12-25.
+
+**The mechanism.** Before R-3085 the first sync that read such a landing recorded it, and any order made on Tidal after that led. Now that sync waits where the list may be an old one, so the stopped write still stands at the next, and a list on its way short of the moves it sent is held as it is where no sync ran between (`pair_plan._pending`). The order read first may have been old and this one true, which nothing in either says. It is R-3087's hold, reached one sync later.
+
+**Measured cost.** Driven on fakes through `sync pair`: a pair synced as 4, 3, 2, 1, then as 1, 2, 3, 4; rekordbox put to 4, 3, 2, 1, the sync stopped at its last move, which landed; one sync, which waits; Tidal put to 1, 2, 3, 4, to 2, 1, 3, 4 or to 3, 2, 1, 4, at once or twenty hours on: every sync after leaves the pair out, writes nothing, and says the ways out, moving the playlist off that order in Tidal or releasing the pair. Any other order leads at the third sync that reads it, and taking Tidal through one that way and back is a way out too. Made with no sync since the stop, all were held or undone before R-3085 too.
+
+**Closes when:** with R-3087, the hold is let go past six hours from the last move sent where two readings from after them agree on an order those known to have landed rule out. Ledger only: the pair says it was not synced and how to go on.
+
+---
+
+## R-3145. Two old lists that agree at every offset, in the order a stopped sync pair was moving Tidal to, are still taken for its landing
+
+**Found:** at the build of R-3085, #1906, 2026-12-25.
+
+**The mechanism.** R-3085 has such a list wait for a second reading at least five minutes on, or for a read from further on. A provider serving the same old list at every offset, both times, passes both, as two old readings pass every other wait the sync has (R-2964's limits).
+
+**Measured cost.** Driven on fakes through `sync pair`: a pair synced as 4, 3, 2, 1, then as 1, 2, 3, 4; rekordbox put to 4, 3, 2, 1, the sync stopped at its first move, which landed; two syncs served 4, 3, 2, 1 whole: both sides end 2, 1, 3, 4, as one such sync did before R-3085. No track is lost. Half way at 2, 1, 3, 4, with that list served once and then 1, 4, 2, 3, an order Tidal had held earlier, served whole to three syncs, the third writes 1, 4, 2, 3 into rekordbox and both sides end 2, 1, 3, 4, where before R-3085 one such list did. One old from its start alone is told however often it is served.
+
+**Closes when:** a list says when it is from. Ledger only: it takes a stop, an order put back to one Tidal had held within the hours, and the same old list served at every offset twice or more, five minutes apart.

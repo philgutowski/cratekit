@@ -624,6 +624,11 @@ class PairPlan:
     account_before: tuple[str, ...] = ()
     #: R-3038. The same whether or not anything is written there.
     account_listed: tuple[str, ...] = ()
+    #: R-3084. When that list was asked for, where a write stopped among its moves, so it was read
+    #: then and is no held one; and when the last move of any such write was sent, empty where none
+    #: was and None where one does not say.
+    listed_at: str = ""
+    stops_sent_at: str | None = ""
     #: R-3044. Whether a later plan tells who changed the order from what this write leaves
     #: on each side: the account's order is written, and a sync has recorded the pair.
     order_judged: bool = False
@@ -631,6 +636,9 @@ class PairPlan:
     #: a sync since kept an order; and the one a stopped write began from.
     stop_ways: tuple[tuple[str, ...], ...] = ()
     stop_began: tuple[str, ...] = ()
+    #: R-3085. Each way the account's order is known to have gone before this write, a list from
+    #: which the provider may serve again, with when a snapshot let go of it, "" for one since.
+    ways_gone: tuple[tuple[str, tuple[tuple[str, ...], tuple[str, ...]]], ...] = ()
     #: U225. The run whose stopped order this plan finishes, or empty; and
     #: whether the account stood where its moves left it, so the order was finished.
     finishing: str = ""
