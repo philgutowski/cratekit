@@ -1,0 +1,184 @@
+name = "r3151"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_none_named"
+description = "_off_now: no row whose track is off the account is named, as before"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''    return {key: named.remote_id for key, named in off.items()}
+'''
+new = '''    return {}
+'''
+
+[[rows]]
+id = "R2_in_doubt_named"
+description = "_off_now: one the catalogue could not answer for is named"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''named.reason == OFFER_UNTOLD or named.content_id not in known'''
+new = '''named.content_id not in known'''
+
+[[rows]]
+id = "R3_doubt_drops_itself_alone"
+description = "_off_now: one in doubt is left out and the others named"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''    off = {alias(named.remote_id): named for named in withdrawn}
+'''
+new = '''    off = {alias(named.remote_id): named for named in withdrawn if named.reason != OFFER_UNTOLD}
+'''
+
+[[rows]]
+id = "R4_row_put_in"
+description = "_off_now: a row put in since the last whole sync is named, and takes the others' names"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''named.reason == OFFER_UNTOLD or named.content_id not in known'''
+new = '''named.reason == OFFER_UNTOLD'''
+
+[[rows]]
+id = "R5_off_by_then"
+description = "_off_now: one off the account at the sync before and not named then is named"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''if unnamed.difference(stood) or pair_merge.moved_among('''
+new = '''if pair_merge.moved_among('''
+
+[[rows]]
+id = "R6_moved_before"
+description = "_off_now: one a person had moved on the account is named"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''if unnamed.difference(stood) or pair_merge.moved_among(stood, rows, unnamed, rows, in_doubt=True):'''
+new = '''if unnamed.difference(stood):'''
+
+[[rows]]
+id = "R7_either_of_two"
+description = "_off_now: of two that traded places, one that may be the one moved is named"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''moved_among(stood, rows, unnamed, rows, in_doubt=True)'''
+new = '''moved_among(stood, rows, unnamed, rows)'''
+
+[[rows]]
+id = "R8_named_before_forgotten"
+description = "_off_now: one the sync before named is not known once Tidal is reordered"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''unnamed = off.keys() - set(map(alias, kept.returned))'''
+new = '''unnamed = off.keys()'''
+
+[[rows]]
+id = "R9_row_taken_off"
+description = "_with_rows_left: a row taken off beside it stops the held row passing a new track"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''difference(set(held_then).intersection(rows))'''
+new = '''difference(held_then)'''
+
+[[rows]]
+id = "R10_release"
+description = "_rows_held: one off the account has no release to be named by"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''*off.values(), *reversed(listed)'''
+new = '''*reversed(listed)'''
+
+[[rows]]
+id = "R11_beside_its_leader"
+description = "plan_pair: rows are named where rekordbox's order led"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''            if merged.leader == pair_merge.ACCOUNT and based_on is None
+            else ()'''
+new = '''            if based_on is None
+            else ()'''
+
+[[rows]]
+id = "R12_beside_a_stop"
+description = "plan_pair: rows are named while a stop is on record"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''            if merged.leader == pair_merge.ACCOUNT and based_on is None
+            else ()'''
+new = '''            if merged.leader == pair_merge.ACCOUNT
+            else ()'''
+
+[[rows]]
+id = "R13_place_of_one_off"
+description = "_held_since: one off the account by then has no place in what was kept"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''(*kept.account, *kept.returned)'''
+new = '''(*kept.account,)'''
+
+[[rows]]
+id = "R14_beside_a_move"
+description = "_held_since: the row stays though Tidal was reordered since"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''    if pair_merge.order_changed(pair_merge.distinct(map(alias, listed)), stood):
+        return frozenset()
+'''
+new = '''    if False:
+        return frozenset()
+'''
+
+[[rows]]
+id = "R15_none_held"
+description = "_held_since: no row is held over a skipped side"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''    return frozenset(map(alias, kept.returned))
+'''
+new = '''    return frozenset()
+'''
+
+[[rows]]
+id = "R16_carried_off"
+description = "_left_in_place: named though a write of ours carried the rows"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''    return () if pair_merge.order_changed(pair_merge.distinct(rekordbox), synced) else one.rows_held
+'''
+new = '''    return one.rows_held
+'''
+
+[[rows]]
+id = "R17_whole_or_stopped"
+description = "order_left: a stop says it too"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''returned=_left_in_place(one, held, rekordbox) if skipped or held.side_skipped else (),'''
+new = '''returned=_left_in_place(one, held, rekordbox),'''
+
+[[rows]]
+id = "R18_put_in_beside"
+description = "_rows_held: named though a row was put in for one"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''    if any(content_of.get(key) not in known for key in held):
+        return ()
+'''
+new = '''    if False:
+        return ()
+'''
