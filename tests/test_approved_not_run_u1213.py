@@ -176,6 +176,110 @@ def test_a_move_whose_track_was_filed_elsewhere_refuses_and_leaves_the_list(move
     assert approved_not_run() == []
 
 
+def _away(cfg: config.Config) -> tuple[Path, Path]:
+    path = Path(cfg.library.root) / "Music" / "two.flac"
+    return path, path.with_name("two.flac.away")
+
+
+def test_a_file_away_for_one_run_leaves_the_approved_job_to_finish(cut_over):  # noqa: F811
+    """Review round one: unreadable for a moment is not a plan that moved."""
+    _run_id, job_id = approve_and_queue(APPLY, GATE)
+    (owed,) = approved_not_run()
+    here, away = _away(cut_over)
+    here.rename(away)
+
+    code, refused = _run(owed["command"])
+
+    assert code == int(ExitCode.DECISION_STALE), refused
+    assert refused["cause"]["detail"]["unread"] == ["r-two"]
+    assert "stays queued" in refused["cause"]["message"]
+    assert "options" not in refused["cause"]["detail"]
+    assert _memberships(cut_over) == {}
+    assert _state(job_id) is jobs.JobState.QUEUED and approved_not_run() == [owed]
+
+    away.rename(here)
+    code, done = _run(owed["command"])
+    assert code == int(ExitCode.OK), done
+    assert approved_not_run() == []
+
+
+def test_a_file_already_away_at_the_approval_does_not_keep_a_moved_plan(cut_over):  # noqa: F811
+    """Neither was ever in the plan, so neither holds the job open once one is back."""
+    here, away = _away(cut_over)
+    here.rename(away)
+    _run_id, job_id = approve_and_queue(APPLY, GATE)
+    with jobs.open_store() as store:
+        assert jobs.get(store, job_id).payload["unread"] == {
+            "files": ["r-missing", "r-two"], "tags": ["r-one"],
+        }
+    (owed,) = approved_not_run()
+    away.rename(here)
+    assert _run(owed["command"])[0] == int(ExitCode.DECISION_STALE)
+    assert _state(job_id) is jobs.JobState.FAILED
+
+
+def test_a_tag_that_stopped_reading_leaves_the_approved_job_queued(cut_over, monkeypatch):  # noqa: F811
+    """The approved plan read both energy tags, and this run reads neither."""
+    from cratekit.adopt import apply_cli
+
+    real = apply_cli.current_plan
+
+    def tagged(*args, **kwargs):
+        plan = real(*args, **kwargs)
+        return dataclasses.replace(plan, entries=tuple(
+            dataclasses.replace(entry, energy=5, energy_unreadable=False)
+            for entry in plan.entries
+        ))
+
+    with monkeypatch.context() as patched:
+        patched.setattr(apply_cli, "current_plan", tagged)
+        _run_id, job_id = approve_and_queue(APPLY, GATE)
+    (owed,) = approved_not_run()
+    _code, refused = _run(owed["command"])
+    assert refused["cause"]["detail"]["unread"] == ["r-one", "r-two"], refused
+    assert _state(job_id) is jobs.JobState.QUEUED
+
+
+def test_an_unreadable_tree_is_no_evidence_that_the_plan_moved(cut_over, monkeypatch):  # noqa: F811
+    from cratekit.adopt import apply_cli
+    from cratekit.adopt import plan as adopt_plan
+
+    _run_id, job_id = approve_and_queue(APPLY, GATE)
+    (owed,) = approved_not_run()
+    real = apply_cli.current_plan
+    with monkeypatch.context() as patched:
+        patched.setattr(
+            apply_cli, "current_plan",
+            lambda *args, **kwargs: dataclasses.replace(
+                real(*args, **kwargs), placements=adopt_plan.UNREAD
+            ),
+        )
+        _code, refused = _run(owed["command"])
+    assert "the library tree cannot be read" in refused["cause"]["message"], refused
+    assert _state(job_id) is jobs.JobState.QUEUED
+    assert _run(owed["command"])[0] == int(ExitCode.OK)
+
+
+def test_a_job_queued_before_its_unread_files_were_kept_still_leaves_the_list(cut_over):  # noqa: F811
+    """The two jobs this was filed from carry no such list."""
+    import json
+
+    _run_id, job_id = approve_and_queue(APPLY, GATE)
+    with jobs.open_store() as store:
+        payload = dict(jobs.get(store, job_id).payload)
+        del payload["unread"]
+        with store.immediate() as conn:
+            conn.execute(
+                "UPDATE jobs SET payload = ? WHERE job_id = ?", (json.dumps(payload), job_id)
+            )
+    (owed,) = approved_not_run()
+    here, away = _away(cut_over)
+    here.rename(away)
+    assert _run(owed["command"])[0] == int(ExitCode.DECISION_STALE)
+    assert _state(job_id) is jobs.JobState.FAILED
+    assert approved_not_run() == []
+
+
 # ── What is never closed ────────────────────────────────────────────────────
 
 

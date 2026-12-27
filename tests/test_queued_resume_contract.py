@@ -159,7 +159,7 @@ def _resolved(verb: list[str]) -> list[str]:
     return [substitutions.get(part, part) for part in verb]
 
 
-@pytest.mark.parametrize(
+OUTBOUND_AND_RETAG = pytest.mark.parametrize(
     "verb, gate",
     [
         (["export", "playlist", outbound_fakes.CRATE, "--export", LIBRARY_EXPORT],
@@ -169,6 +169,25 @@ def _resolved(verb: list[str]) -> list[str]:
     ],
     ids=["export.playlist", "sync.favorites", "tag.retag"],
 )
+
+
+@OUTBOUND_AND_RETAG
+def test_the_answer_that_queues_says_nothing_is_written_yet(
+    installed, no_rekordbox, remote, catalogue, coarse_folder, verb, gate
+):
+    """U1213, on the queueing envelope: the job, and the command the driver would spawn."""
+    verb = _resolved(verb)
+    run_id, _job_id = _approve_and_queue(verb, gate)
+    code, queued = _drive(["--run", run_id, *verb])
+    assert code == int(ExitCode.OK), queued
+    with jobs.open_store() as store:
+        job = jobs.get(store, queued["data"]["job_id"])
+    (said,) = [one for one in queued["warnings"] if one["code"] == "approved-not-run"]
+    assert "nothing is written yet" in said["message"]
+    assert said["message"].endswith(shlex.join(["crate", *cli_jobs.argv_for(job)]))
+
+
+@OUTBOUND_AND_RETAG
 def test_the_resume_the_job_driver_spawns_can_actually_proceed(
     installed, no_rekordbox, remote, catalogue, request, verb, gate
 ):

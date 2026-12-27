@@ -5003,10 +5003,11 @@ queued, and again by the job if a gap appears after. The approval only queues
 the job: nothing is written until it is run, and the answer's
 `approved-not-run` warning gives the command, `crate --run RUN_ID adopt apply
 --job JOB_ID` (U1213), as `adopt move`, `route resort`, `tag retag`, `export
-playlist`, `sync favorites` and `sync all` do. An adoption whose plan has moved
-by the time its job is run, applied another way or the library changed since,
-closes the job as `decision-stale` with nothing written, so run `crate adopt
-apply` again. `crate adopt apply
+playlist`, `sync favorites` and `sync all` do. An adoption the library has
+moved under by the time its job is run closes as `decision-stale` with nothing
+written, so run `crate adopt apply` again; one another run already applied
+finds everything filed and settles; and while a file it could read then cannot
+be read, it refuses and stays queued. `crate adopt apply
 --rehearse` files the plan on a copy and records it under the plan's digest
 and its gaps, and `--if-required` answers `skipped` and copies nothing when
 no rehearsal is required; a plan that only adds is filed on handles marked

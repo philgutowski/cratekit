@@ -78,17 +78,6 @@ old = '''    _close_if_moved(ctx, cfg, plan)
 new = ''''''
 
 [[rows]]
-id = "M09_same_plan_closed"
-description = "adopt apply --job: close a job whose plan has not moved"
-file = "src/cratekit/adopt/apply_cli.py"
-surface = "user"
-tests = ["tests/test_approved_not_run_u1213.py", "tests/test_adopt_apply_cli.py", "tests/test_adopt_workers.py"]
-old = '''            frozen == current
-            or job.handler_key'''
-new = '''            False
-            or job.handler_key'''
-
-[[rows]]
 id = "M10_other_verbs_job"
 description = "adopt apply --job: close a job another verb queued"
 file = "src/cratekit/adopt/apply_cli.py"
@@ -164,6 +153,16 @@ tests = ["tests/test_approved_not_run_u1213.py"]
 old = '''        release_claims(store, job_id)
         for item in items(store, job_id):'''
 new = '''        for item in items(store, job_id):'''
+
+[[rows]]
+id = "M09_away_closes"
+description = "adopt apply --job: a file away for one run closes the approved job"
+file = "src/cratekit/adopt/apply_cli.py"
+surface = "user"
+tests = ["tests/test_approved_not_run_u1213.py"]
+old = '''            _refuse_if_unread(job, plan)
+'''
+new = ''''''
 
 [[rows]]
 id = "M17_close_done_items"

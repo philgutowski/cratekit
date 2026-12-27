@@ -79,6 +79,16 @@ VERB = rehearsal_verbs.Verb(name="adopt apply", rehearse="crate adopt apply --re
 #: the rule before anything is queued (:mod:`cratekit.organize.rehearsed`).
 RULE_KEY = "rehearsal_rule"
 
+#: The payload key holding the tracks the approved plan could not read (U1213).
+UNREAD_KEY = "unread"
+
+#: The census categories that may read again at the next run, unlike a track
+#: that is not the library's to file.
+_UNREAD = frozenset({
+    scan.Readability.MISSING, scan.Readability.UNREADABLE,
+    scan.Readability.ONLINE_ONLY, scan.Readability.UNMAPPED,
+})
+
 #: Who a rehearsal's filing records as approving it on the copy: a rehearsal
 #: asks no gate, and the copy's ledger is removed with its area.
 REHEARSAL_ACTOR = "rehearsal"
@@ -625,6 +635,9 @@ def apply_adoption(ctx) -> Envelope:
                 ACTOR_KEY: actor,
                 # THE WORKER HOLDS THE RULE AGAIN, on the plan it rebuilds.
                 RULE_KEY: True,
+                # WHAT COULD NOT BE READ when this was approved (U1213), so a file
+                # that only went away since is told from a plan that moved.
+                UNREAD_KEY: unread_tracks(plan),
                 # THE RUN, under the shared key, so the resume can answer the
                 # explicit gate; see ``adopt_apply_argv``.
                 jobs.GATE_RUN_KEY: ctx.run.run_id,
@@ -669,6 +682,17 @@ def _resume(ctx, cfg: config.Config) -> Envelope:
         )
 
 
+def unread_tracks(plan: plan_engine.AdoptionPlan) -> dict[str, list[str]]:
+    """The tracks whose file this plan could not read, and those whose energy tag it could not.
+
+    TWO LISTS, because a file read with no energy tag is still filed, and one
+    that then goes away takes that filing out of the plan.
+    """
+    files = {entry.content_id for entry in plan.entries if entry.category in _UNREAD}
+    tags = {entry.content_id for entry in plan.entries if entry.energy_unreadable}
+    return {"files": sorted(files), "tags": sorted(tags - files)}
+
+
 def _moved(frozen: str, current: str) -> CratekitError:
     """The refusal of a job whose approved plan is not the plan there is now."""
     return refuse(
@@ -681,13 +705,41 @@ def _moved(frozen: str, current: str) -> CratekitError:
     )
 
 
+def _refuse_if_unread(job, plan: plan_engine.AdoptionPlan) -> None:
+    """Refuse, leaving the job queued, when this plan could not read what the approved one could."""
+    known, now = (job.payload or {}).get(UNREAD_KEY), unread_tracks(plan)
+    away: set[str] = set()
+    if known is not None:
+        away = set(now["files"]) - set(known["files"])
+        away |= set(now["tags"]) - set(known["tags"]) - set(known["files"])
+    if plan.placements.read and not away:
+        return
+    what = f"{len(away)} track(s) it could read then" if away else "the library tree"
+    raise refuse(
+        "decision-stale",
+        f"the plan this job was approved over cannot be checked, since {what} cannot be read "
+        f"now, so nothing was written and the job stays queued",
+        steps=(
+            "make them readable again and run the same command",
+            f"or drop the job with `crate job cancel {job.job_id}`, then run "
+            f"`crate adopt apply` again and approve the plan as it is now",
+        ),
+        origin=("adopt", "apply_cli"),
+        detail={"job_id": job.job_id, "unread": sorted(away)},
+    )
+
+
 def _close_if_moved(ctx, cfg: config.Config, plan: plan_engine.AdoptionPlan) -> None:
     """Close this job and refuse, when the plan it froze is not ``plan`` (U1213).
 
-    Applied another way or changed since, it can only refuse, and left queued
-    it would be owed for ever. Only an adoption queued for THIS library is
-    closed, since the queue is the account's and another library's plan is no
-    evidence about it. A job this closed says so again when it is run again;
+    Over a library that changed since, it can only refuse, and left queued it
+    would be owed for ever; the same plan applied by another run has the same
+    digest, and settles as done. A PLAN THAT COULD NOT READ WHAT THE APPROVED
+    ONE DID IS NO EVIDENCE: a file that is away, or a tree nobody could read,
+    may be back at the next run, so that refuses and the job stays queued. A
+    job queued before :data:`UNREAD_KEY` names none. Only an adoption queued for
+    THIS library is closed, since the queue is the account's and another
+    library's plan is no evidence about it. A job this closed says so again when it is run again;
     any other closed job is the gate's and :func:`cratekit.core.jobs.advance`'s.
     """
     with jobs.open_store() as store:
@@ -700,6 +752,7 @@ def _close_if_moved(ctx, cfg: config.Config, plan: plan_engine.AdoptionPlan) -> 
         ):
             return
         if job.is_open():
+            _refuse_if_unread(job, plan)
             job, _ = jobs.advance(
                 ctx,
                 store,
