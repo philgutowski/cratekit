@@ -445,7 +445,7 @@ def order_left(
         finishing=one.finishing if one.over_sent_moves else "",
         finished=finished,
         finished_at=finished_at,
-        unseen=_unseen(one, held, was, taken, listed, sent=bool(moved)),
+        unseen=_unseen(one, held, was, taken, listed, sent=account_after is not None),
         owed=_owed(one, held, now, rekordbox),
         stops_alone=not skipped and (held.order_left is None or held.order_left.stops_alone),
         may_stand=may_stand,

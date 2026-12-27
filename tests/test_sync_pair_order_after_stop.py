@@ -1733,6 +1733,17 @@ def test_a_move_to_where_a_finished_stops_moves_had_passed_is_a_persons_at_the_n
     _leads_once_read(four, ends, "2143")
 
 
+def test_a_finish_that_only_adds_a_track_moves_none_so_a_move_off_where_the_stop_left_it_leads(aged):
+    """Read back after the add, with no order sent."""
+    aged.puts(*"3142")
+    aged.stopped_by(lands=True, move=3)
+    aged.world.unreadable = {"t2"}
+    _on_tidal(aged, "2314")
+    aged.puts(*"31425", add=("5",))
+    _syncs_twice_unread(aged, "2")
+    _leads_once_read(aged, "23145", "41235")
+
+
 @pytest.mark.parametrize("old", ("", "1423"))
 def test_where_a_finished_stop_began_says_of_no_later_one_that_its_order_holds_a_move(four, old):
     """2 stood behind 1 as the first began, as the second's order has it, and was moved by nobody then.
