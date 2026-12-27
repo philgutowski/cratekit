@@ -1,0 +1,237 @@
+name = "r3148"
+pass_kind = "full"
+
+[[rows]]
+id = "L1_as_before"
+description = "as_left: neither question is asked after a later skipped sync, as before R-3148"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+                or left.finishing != stopped_write.run_id
+'''
+new = '''
+                or left.finishing == stopped_write.run_id
+                or left.finishing != stopped_write.run_id
+'''
+
+[[rows]]
+id = "L2_any_kept_order"
+description = "as_left: both are asked of an order that was finishing no stopped one"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+                or left.finishing != stopped_write.run_id
+'''
+new = '''
+'''
+
+[[rows]]
+id = "L3_first_stop"
+description = "as_left: the first of two stops says where Tidal was found, not the last"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+                    _last_stop(stopped_write),
+                    listed_order or account_now,
+'''
+new = '''
+                    stopped_write,
+                    listed_order or account_now,
+'''
+
+[[rows]]
+id = "L4_gone_never_held"
+description = "as_left: a track rekordbox never held is read as one taken out of it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+                    gone=frozenset(base.rekordbox).difference(rekordbox_keys),
+'''
+new = '''
+                    gone=frozenset(listed_keys).difference(rekordbox_keys),
+'''
+
+[[rows]]
+id = "L5_own_counts"
+description = "_leads_past_stop: the stop's own add counts as found on Tidal"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+    began = [one for one in stop.start if one not in own]
+'''
+new = '''
+    began = list(stop.start)
+'''
+
+[[rows]]
+id = "L6_came_after"
+description = "_leads_past_stop: a track that came after the stop is judged where the stop found it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+    ours = waited.issubset(found) and _moved_by_none(held, stop, reading)
+'''
+new = '''
+    ours = _moved_by_none(held, stop, reading)
+'''
+
+[[rows]]
+id = "L7_moved_since"
+description = "_leads_past_stop: a person's move on Tidal since the stop is not looked for"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+    ours = waited.issubset(found) and _moved_by_none(held, stop, reading)
+'''
+new = '''
+    ours = waited.issubset(found)
+'''
+
+[[rows]]
+id = "L8_no_odds"
+description = "_leads_past_stop: the move leads though rekordbox stands as Tidal does or did"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+    if not _at_odds(began, now, rekordbox, alias=alias, ours=ours):
+        return False
+'''
+new = '''
+'''
+
+[[rows]]
+id = "L9_where_now"
+description = "_leads_past_stop: what the track passed is told from where Tidal stands now"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+    where = found if ours else now
+'''
+new = '''
+    where = now
+'''
+
+[[rows]]
+id = "L10_where_found"
+description = "_leads_past_stop: and from where the stop found it though a person moved it since"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+    where = found if ours else now
+'''
+new = '''
+    where = found if waited.issubset(found) else now
+'''
+
+[[rows]]
+id = "L12_track_gone"
+description = "_leads_past_stop: the moved track being gone from rekordbox does not matter"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+        for track in {alias(one) for one in unseen.tracks}.intersection(now) - gone:
+'''
+new = '''
+        for track in {alias(one) for one in unseen.tracks}.intersection(now):
+'''
+
+[[rows]]
+id = "L13_passed_gone"
+description = "_leads_past_stop: nor do those it passed"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+            if not passed or passed - gone:
+'''
+new = '''
+            if True:
+'''
+
+[[rows]]
+id = "L14_none_told"
+description = "_leads_past_stop: one not told to have passed any leads nothing"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+            if not passed or passed - gone:
+'''
+new = '''
+            if passed - gone:
+'''
+
+[[rows]]
+id = "L15_no_later_sync"
+description = "_moved_by_none: what a later sync moved on Tidal reads as a person's"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+            stands.append(end)
+'''
+new = '''
+            pass
+'''
+
+[[rows]]
+id = "L16_stood_ignored"
+description = "_at_odds: where the stop found Tidal counts though a person moved it since"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+        not ours or pair_merge.order_changed(rows, found)
+'''
+new = '''
+        pair_merge.order_changed(rows, found)
+'''
+
+[[rows]]
+id = "L17_found_dropped"
+description = "_at_odds: rekordbox standing as the stop found Tidal is never asked"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+        not ours or pair_merge.order_changed(rows, found)
+'''
+new = '''
+        True
+'''
+
+[[rows]]
+id = "L18_r3104_odds"
+description = "plan_pair: after a skipped sync the move leads though rekordbox stands as Tidal does (R-3104's, as a sample)"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+                    _at_odds(held.order_left.account, listed_keys, rekordbox_keys, alias=alias)
+                    and _unseen_at_stop('''
+new = '''
+                    _unseen_at_stop('''
+
+[[rows]]
+id = "L19_r3073_odds"
+description = "_unseen_at_lone_stop: the same after a stop alone (R-3073's, as a sample)"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+    return _at_odds(held.order_left.account, now, rekordbox, alias=alias) and _unseen_at_stop(
+'''
+new = '''
+    return _unseen_at_stop(
+'''
