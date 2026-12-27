@@ -2159,7 +2159,7 @@ def test_the_stopped_run_continued_ends_so_too(four):
         dropped.setattr(tidal_account.TidalAccount, "order_tracks", _drops)
         run_id = failed(gated(rekordbox="skip"))["run_id"]
     four.right()
-    exited(four.again("continue", run_id))
+    exited(four.again("continued", run_id))
     _ends(four, "432561", "432561", "432561")
 
 
@@ -2187,6 +2187,23 @@ def test_a_second_stop_adding_another_forgets_none(four):
     _ends(four, "4325671", "4325671", "4325671")
 
 
+@pytest.mark.parametrize("new, last", (("", "5"), ("6", "6")))
+def test_one_taken_off_tidal_and_put_back_last_past_a_skipped_sync_since_keeps_tidals_place(four, new, last):
+    """The skipped sync kept an order without it, so the stop's word on it is over."""
+    _added_behind(four, "43251")
+    if new:
+        four.puts(*"432561", add=(new,))
+    _stops_before_a_move(four, rekordbox="apply")
+    if new:
+        _on_tidal(four, "543216")
+    four.right()
+    four.takes_off("account", last)
+    _skipping("rekordbox")
+    four.provider.members.append(f"t{last}")
+    ends = "543216" if new else "43215"
+    _ends(four, ends, ends, ends)
+
+
 @pytest.mark.parametrize("tidal", ("425136", "154236"))
 def test_one_the_stopped_syncs_own_order_put_behind_one_stays_behind(four, tidal):
     """Tidal's order led it and had 3 before 1, the track 6 followed in rekordbox, so 6 was owed no place before 3."""
@@ -2205,6 +2222,21 @@ def test_known_wrong_beside_one_a_person_added_on_tidal_the_first_goes_behind_it
     four.puts(*"432561", add=("6",))
     _stops_before_a_move(four)
     four.right()
+    _ends(four, "432156", "432156", "432156")
+
+
+@pytest.mark.parametrize("stopped", (True, False))
+def test_known_wrong_beside_one_a_person_added_on_tidal_that_does_not_read_either(four, stopped):
+    """6 was listed before the first was added, and no stop makes it that sync's own. Read, both end 4, 3, 2, 5, 1, 6."""
+    _reads(four, "1", "6")
+    _on_tidal(four, "4321")
+    exited(sync())
+    four.provider.members.append("t6")
+    four.puts(*"432561", add=("5", "6"))
+    _skipping("rekordbox")
+    if stopped:
+        _stops_before_a_move(four)
+        four.right()
     _ends(four, "432156", "432156", "432156")
 
 

@@ -507,7 +507,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     if stopped_write is not None and not first_sync and _put_before_unsent(stopped_write, held, unread):
         # R-3081. WHAT IT HELD IS READ AS EVER, AND NO ORDER IS LEFT TO FINISH: the kept order still says
         # the row is owed its place, or that it has it.
-        added_unsent = _added_unsent(stopped_write, held.order_left)
+        added_unsent = _added_unsent(held, stopped_write)
         stopped_write = None
 
     taken_off = _own_adds_taken_off(
@@ -2033,15 +2033,18 @@ def _put_before_unsent(write: pair_stopped.StoppedWrite, held: Any, unread: Coll
     return all(map(alone, write.stops or (write,)))
 
 
-def _added_unsent(write: pair_stopped.StoppedWrite, kept: Any) -> tuple[str, ...]:
+def _added_unsent(held: Any, write: pair_stopped.StoppedWrite) -> tuple[str, ...]:
     """What the last stop added on the account whose place it then never sent, as it landed there (R-3132).
 
-    Asked where :func:`_put_before_unsent` says so. THE ORDER ``kept`` IS FROM BEFORE THAT ADD, so says
+    Asked where :func:`_put_before_unsent` says so. THE ORDER IT KEPT IS FROM BEFORE THAT ADD, so says
     neither where it landed nor that its place is owed; the stop read the account back after it. Only one
-    its own order has elsewhere than the add left it.
+    its own order has elsewhere than the add left it. NONE ONCE A SYNC SINCE KEPT ANOTHER, which says both:
+    one that order lacks a person took off, and put back since it stands where they put it.
     """
+    if _kept_order(held, write) is not None:
+        return ()
     last = _last_stop(write)
-    astray = pair_merge.crossed(last.start, last.target).difference(kept.account)
+    astray = pair_merge.crossed(last.start, last.target).difference(held.order_left.account)
     return tuple(one for one in last.start if one in astray)
 
 
