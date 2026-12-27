@@ -222,7 +222,7 @@ file = "src/cratekit/sync/pair_stopped.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py"]
 old = '''
-        if before is None or not reached(before.start, before.target, stop.start):
+        if before is None or stop.afresh is None or not reached(before.start, before.target, stop.start):
 '''
 new = '''
         if True:
@@ -235,7 +235,7 @@ file = "src/cratekit/sync/pair_stopped.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py"]
 old = '''
-        if before is None or not reached(before.start, before.target, stop.start):
+        if before is None or stop.afresh is None or not reached(before.start, before.target, stop.start):
 '''
 new = '''
         if before is None:
@@ -320,19 +320,6 @@ new = '''
 '''
 
 [[rows]]
-id = "S2_put_back"
-description = "sample, R-3096: one listed back where the stop left it is not let go of"
-file = "src/cratekit/sync/pair_write.py"
-surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py"]
-old = '''
-        if before is not None and before.by_stop and track in one.account_listed and not pair_merge.moved_among(
-'''
-new = '''
-        if False and before.by_stop and track in one.account_listed and not pair_merge.moved_among(
-'''
-
-[[rows]]
 id = "S3_began"
 description = "sample, R-3060: a stop's own moves are never asked about"
 file = "src/cratekit/sync/pair_write.py"
@@ -343,4 +330,41 @@ old = '''
 '''
 new = '''
         places = (there,)
+'''
+
+[[rows]]
+id = "N21_over_by_then"
+description = "made_around: a stop whose order was over is still asked, and still explains where a person put a track since"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+        if stop.afresh:
+'''
+new = '''
+        if False:
+'''
+
+[[rows]]
+id = "N22_does_not_say"
+description = "made_around: a record that does not say is read as one still finishing the stop before it"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+        if before is None or stop.afresh is None or not reached('''
+new = '''
+        if before is None or not reached('''
+
+[[rows]]
+id = "N23_owed"
+description = "plan: a stop is said to finish an order still owed where a sync since had finished it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+        finishing_owed=stopped is not None and not ended,
+'''
+new = '''
+        finishing_owed=stopped is not None,
 '''

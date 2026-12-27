@@ -224,9 +224,12 @@ has where the stopped order was taking it is not kept as moved. Two things tell 
 right. The plan alone knows which tracks it placed by the stopped order and which it left where the person
 put them. And a move from before the stop is in that order, since a write puts a track it cannot read behind
 the one listed before it: so it is kept where that order has it behind the same track as where a stop began.
-Which stop took two tries. The first's start misses a move made between two; the last's start may be a half
-done order the first one's own moves left, and asking it alone undid a person's move on both sides, which the
-review drove. Each stop's start is asked, less any an earlier stop's own moves explain.
+Which stop took three tries, the review driving a person's move undone on both sides through each of the first
+two. The last's start may be a half done order the first one's own moves left. Asking every start, less any an
+earlier stop's moves explain, let a stop whose order was long finished explain where a person put a track since,
+and speak of where one stood before. So each stop records whether an earlier order was still owed as it began
+(`StoppedWrite.afresh`), and only the stops since the last that began afresh are asked. "Finishing that run" had
+been written of an order owed and of one already over alike: a record names what it was beside, and not always how.
 
 What was known of the past was at first held against a person for good, so putting Tidal back as it had
 stood was undone days later. It lapses (R-3061): past the six hours a list may be old, two readings
