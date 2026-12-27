@@ -3778,7 +3778,7 @@ R-3050 names the same function for another cause, three skipped syncs in a row w
 
 **Closes when:** a row put just before such a track in rekordbox since Tidal's order was taken stays before it, driven through `sync pair`. An issue: an order a person made in rekordbox is undone and the pair said synced.
 
-**Closed 2026-12-25, #1900.** A row a sync Tidal's order led added last there, rekordbox skipped, that its kept order says is owed rekordbox's place and that nobody moved since, is put before that track on both sides by the next sync Tidal's order leads (`pair_plan._added_last`, `pair_plan._put_before`). Where the track reads again first, and where that sync also moved the row up Tidal's list, it still goes behind (`docs/restart/r3081.md`).
+**Closed 2026-12-25, #1900.** A row a sync Tidal's order led added last there, rekordbox skipped, that its kept order says is owed rekordbox's place and that nobody moved since, is put before that track on both sides by the next sync Tidal's order leads (`pair_plan._added_last`, `pair_plan._put_before`). Where the track reads again first, and where that sync also moved the row up Tidal's list, it still goes behind (`docs/restart/r3081.md`). The first is R-3133, closed since.
 
 ---
 
@@ -4541,3 +4541,5 @@ Not `r3081-an-unread-track-that-reads-again-before-the-whole-sync`, where the wo
 **Measured cost.** Driven on fakes through `sync pair`, the same on `main`: a pair synced as 4, 3, 2, 1 with 1 served with no title; 6 added in rekordbox between 2 and 1, rekordbox skipped; then 1 read again, and a whole sync: both sides end 4, 3, 2, 1, 6, where they end 4, 3, 2, 6, 1 had it read all along, or not yet. No track is lost.
 
 **Closes when:** a row the kept order says is owed rekordbox's place, last on Tidal as the skipped sync added it, is put before the track it was put before whether that one reads yet or not, and Tidal is written the order, driven through `sync pair`. An issue: an order a person made in rekordbox is undone and the pair said synced.
+
+**Closed 2026-12-27, #1956.** Such a row is put before that track whether it reads yet or not: the kept order says which tracks the add left it just behind (`pair_plan._left_behind`), and the order goes to Tidal as any other. Off a list served short too, at either sync. Not once a person has moved the row on Tidal, or put it behind that track in rekordbox. One that does not itself read still goes behind (`docs/restart/r3133.md`).
