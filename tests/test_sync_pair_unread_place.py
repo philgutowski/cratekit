@@ -2404,3 +2404,16 @@ def test_of_two_rows_added_so_one_put_behind_it_since_is_not_brought_back(four):
     four.puts(*"432516")
     _on_tidal(four, "342156")
     _reads_again(four, "342156")
+
+
+@pytest.mark.parametrize("unread", ("", "1"))
+def test_a_row_taken_off_tidal_and_put_back_last_there_goes_before_it(four, unread):
+    """Tidal lists the same as before, so the row reads as never moved, whether the other reads or not."""
+    _added_behind(four)
+    _reads(four, *unread)
+    four.right()
+    four.takes_off("account", "6")
+    four.provider.members.append("t6")
+    exited(sync())
+    _stands(four, "43261", "43261")
+    _reads_again(four, "43261")
