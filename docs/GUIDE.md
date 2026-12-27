@@ -3422,8 +3422,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   stands in, or stood in before that sync wrote there, where you have since taken the track you moved, or
   every one it passed, out of rekordbox, and where Tidal still did not name the track at a second
   stopped sync (R-3073). Nor is a track read as moved that a stopped sync's own moves carried
-  while Tidal did not name it, where it stands as those moves leave it (R-3060); anywhere else it is
-  judged as said here.
+  while Tidal did not name it, where it stands as those moves leave it (R-3060), also where you moved
+  other tracks on Tidal since and never it (R-3074); anywhere else it is judged as said here.
 - An order is sent in one go, then read once, about 30 seconds later or
   after the other pairs are written. Not served yet, the pair is pending: the
   run ends ok and names it, every track is on Tidal and rekordbox is
