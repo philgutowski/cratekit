@@ -143,3 +143,42 @@ old = '''
 new = '''
         left = left
     return'''
+
+[[rows]]
+id = "P8_as_the_first_left"
+description = "_unseen_at_lone_stop: leads though rekordbox stands as an earlier stop's own moves left Tidal"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+in (stop.start, *stop.ways)
+'''
+new = '''
+in (stop.start,)
+'''
+
+[[rows]]
+id = "P9_still_being_finished"
+description = "plan_pair: where the first stop skipped rekordbox, what a later one kept leads with none of the limits"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+if ended or held.side_skipped or len(stopped_write.stops) < 2
+'''
+new = '''
+if True
+'''
+
+[[rows]]
+id = "P10_nobody_moved"
+description = "_unseen_at_stop: one not kept as moved leads, though no stop found it moved by hand"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+                and (by_hand is None or track in by_hand)
+'''
+new = '''
+
+'''

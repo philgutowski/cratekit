@@ -716,12 +716,31 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             ),
             leader=ordered.leader,
         )
+
+        def at_lone_stops() -> bool:
+            return _unseen_at_lone_stop(
+                held,
+                stopped_write,
+                listed_keys,
+                rekordbox_keys,
+                asked=frozenset(alias(one.track) for one in asked_rows),
+                alias=alias,
+            )
+
         if finishing_still:
             # R-3038. The sync since that was finishing it may have put that order in rekordbox.
             # R-3041. AN OLD LIST SAYS NOTHING OF A TRACK NOT READ THEN, once it was finished.
             kept = as_left(order_left, tuple(account_keys) if ended else listed_keys)
             stopped = replace(
-                stopped, rekordbox=kept.rekordbox, leader=kept.leader, unseen_moved=kept.unseen_moved
+                stopped,
+                rekordbox=kept.rekordbox,
+                leader=kept.leader,
+                # R-3102. A LATER STOP KEPT IT where no sync skipped a side, and is asked as below.
+                unseen_moved=(
+                    kept.unseen_moved
+                    if ended or held.side_skipped or len(stopped_write.stops) < 2
+                    else at_lone_stops()
+                ),
             )
         elif judging and held.side_skipped:
             # R-3049. NOR DOES A STOP LATER THAN THAT SYNC know of a move it could not read. IT LEADS
@@ -737,17 +756,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             )
         elif judging:
             # R-3073. WITH NO SUCH SYNC the stop itself kept what it could not read, as it began.
-            stopped = replace(
-                stopped,
-                unseen_moved=_unseen_at_lone_stop(
-                    held,
-                    stopped_write,
-                    listed_keys,
-                    rekordbox_keys,
-                    asked=frozenset(alias(one.track) for one in asked_rows),
-                    alias=alias,
-                ),
-            )
+            stopped = replace(stopped, unseen_moved=at_lone_stops())
     judged = stopped
     if judged is None and judging:
         # R-3038. NOTHING IS LEFT TO FINISH, so who changed the order since is told from
@@ -1564,6 +1573,7 @@ def _unseen_at_stop(
                 bool(pair_merge.passed_by(track, known, began) & reads if by_hand is None else track in by_hand)
                 if track in moved
                 else bool(pair_merge.moved_among(known, found, (track,), found))
+                and (by_hand is None or track in by_hand)
             )
             if was_moved and (
                 as_left
@@ -1589,7 +1599,7 @@ def _unseen_at_lone_stop(
     (``pair_write._unseen``), and leads only where one up to ``write`` found it moved (:func:`_by_hand`).
     AMONG THE TRACKS BOTH SIDES STILL HOLD, since a move of one this sync takes off, or past
     one, leaves no order to keep.
-    NOR WHERE REKORDBOX STANDS AS THE ACCOUNT does, or did as any of those stops found it: the person
+    NOR WHERE REKORDBOX STANDS AS THE ACCOUNT does, or did as any of those stops found or left it: the person
     has the order they made there on both sides, and the stopped one would undo it on both.
     Asked of the tracks the last found there alone, less any an earlier one ``asked`` for, since our
     own adds land last, where nobody put them.
@@ -1597,7 +1607,9 @@ def _unseen_at_lone_stop(
     if held.order_left is None:
         return False
     in_turn = sorted(write.stops, key=lambda one: one.at)
-    before = [pair_merge.distinct(alias(one) for one in stop.start) for stop in in_turn[:-1]]
+    before = [
+        pair_merge.distinct(alias(one) for one in order) for stop in in_turn[:-1] for order in (stop.start, *stop.ways)
+    ]
     here = set(rekordbox)
     both = [key for key in now if key in here]
     shown = set(both)

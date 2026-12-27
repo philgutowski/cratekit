@@ -304,7 +304,12 @@ person having put it back. And the record alone does not lead: it can name a tra
 last move is not known to have landed and another track was moved since. So the plan walks the stops in turn
 and asks for one that found the track moved from EVERY order the one before it can have left. Reading the
 record as enough led for such a track in one of the first 48 random histories. The same walk says which
-orders the person made on Tidal: rekordbox put as any of the stops found it is no disagreement.
+orders the person made on Tidal: rekordbox put as any of the stops found it or left it is no disagreement.
+
+The plan comes to such a move by two ways, and both must ask this. Where the first stop left rekordbox out,
+the second's record reads as one a later sync kept while still finishing the first, and that way led by the
+record alone: the review found it undoing an order the person had made on both sides. And of two tracks not
+read, the one the record does not name as moved is asked of the walk too, or our own moves name it.
 
 A kept move is a reason to lead only while the two sides disagree about it. The first build led for one the
 person had since made in rekordbox too, and rewrote both sides, which already agreed, to the stopped order;
