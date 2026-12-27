@@ -1840,29 +1840,40 @@ def _held_beside(
     moved past another follows that move, and so do all where the last snapshot's tracks stand in an
     order that stop cannot have left.
 
-    NONE WHERE THE ACCOUNT LISTS A TRACK THE LAST SNAPSHOT HAD AND THE ORDER KEPT DOES NOT: taken off
-    and put back since, it stands where a person put it, which no order here says. NOR ONE that
-    stood on another side of such a track by the order kept than at the snapshot.
+    AND BY EVERY LIST A SYNC HAS READ SINCE THE SNAPSHOT, one that left the pair out among them: a
+    place a person moved it from since, and put it back to, is theirs. So is any where a track the
+    snapshot had, or this one, was off the account at one of them and is on it now.
     """
     kept = held.order_left
     if kept is None or not kept.returned:
         return frozenset()
-    was, left = (pair_merge.distinct(map(alias, ids)) for ids in (held.account or (), (*kept.account, *kept.returned)))
-    if set(was).intersection(map(alias, listed)).difference(left):
+
+    def keys(*ids: str) -> tuple[str, ...]:
+        return pair_merge.distinct(map(alias, ids))
+
+    names, now = keys(*kept.returned), keys(*listed)
+    known = {*keys(*(held.account or ())), *names}
+    readings = [keys(*one) for one in (*held.readings, *held.read_past)]
+    lists = [*readings, *(keys(*one) for way in held.order_ways for one in way)]
+    back = {key for key in known.intersection(now) if any(key not in one for one in lists)}
+    if back.difference(names):
         return frozenset()
-    last = max(write.stops or (write,), key=lambda one: one.at)
+
+    def unmoved(reading: Sequence[str], ways: Sequence[Sequence[str]]) -> frozenset[str]:
+        stood = [way for way in ways if not pair_merge.order_changed([one for one in way if one in known], reading)]
+        return frozenset(
+            key for key in names if any(key not in pair_merge.moved_among(way, reading, (key,), reading) for way in stood)
+        )
+
+    stops = write.stops or (write,)
+    last = max(stops, key=lambda one: one.at)
+    left = {one.at: [keys(*way, *one.target, *kept.returned) for way in one.ways] for one in stops}
     if _kept_order(held, last) is not None:
-        return _held_since(kept, listed=listed, alias=alias)
-    known = {*was, *map(alias, kept.returned)}
-    now = pair_merge.distinct(map(alias, listed))
-    ways = [pair_merge.distinct(map(alias, (*way, *last.target, *kept.returned))) for way in last.ways]
-    stood = [way for way in ways if not pair_merge.order_changed([one for one in way if one in known], now)]
-    return frozenset(
-        key
-        for key in map(alias, kept.returned)
-        if (key not in was or pair_merge.stands_as(key, left, was))
-        and any(key not in pair_merge.moved_among(way, now, (key,), now) for way in stood)
-    )
+        stay = _held_since(kept, listed=listed, alias=alias)
+    else:
+        stay = unmoved(now, left[last.at])
+    ways = [keys(*kept.account, *kept.returned), *(way for one in left.values() for way in one)]
+    return stay.difference(back).intersection(*(unmoved(reading, ways) for reading in readings))
 
 
 def _rows_held(

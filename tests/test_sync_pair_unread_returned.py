@@ -1001,14 +1001,15 @@ def test_the_gate_of_the_sync_that_finishes_the_stop_says_the_row_stays(four):
     assert "keeps its place in rekordbox and the account's order is written to match" in fact
 
 
-def test_one_withdrawn_again_after_the_stop_is_still_said_and_keeps_its_place(four):
+def test_one_withdrawn_again_after_the_stop_is_still_said_and_then_goes_where_tidal_has_it(four):
+    """A sync read the list without it, so whether Tidal or a person put it back last is not known. As it was."""
     _stopped_after_a_skip(four, "rekordbox")
     four.world.account.withdrawn.add("t3")
     four.provider.members.remove("t3")
     _skipping("account")
     assert four.held == ["5", "1", "2", "3", "4"] and four.pair().order_left.returned == ("t3",)
     _back(four, "12453")
-    _reads_and_settles(four, "51234")
+    _reads_and_settles(four, "51243")
 
 
 @pytest.mark.parametrize(
@@ -1086,3 +1087,70 @@ def test_another_a_person_took_off_tidal_and_put_back_last_before_the_stop_leads
     if then:
         _skipping(then)
     _reads_and_settles(four, "51243")
+
+
+def _lists(pair: Twice, order: str) -> None:
+    pair.provider.members[:] = [f"t{one}" for one in order]
+
+
+@pytest.mark.parametrize("between", ("", "rekordbox", "account"))
+@pytest.mark.parametrize("moved", ("35124", "25143"))
+def test_a_move_on_tidal_a_sync_after_the_stop_read_leads_though_put_back(four, between, moved):
+    """That sync leaves the pair out, a reading of the list all it keeps: 3, or 2, is a person's then."""
+    _stopped_after_a_skip(four, "rekordbox", move=1)
+    order = "".join(one[1:] for one in four.provider.members)
+    _lists(four, moved)
+    if between:
+        _skipping(between)
+    else:
+        exited(sync())
+    assert four.pair().readings or between
+    _lists(four, order)
+    _reads_and_settles(four, "51243")
+
+
+@pytest.mark.parametrize("skips", ((), ("account",), ("rekordbox",)))
+def test_one_keeps_its_place_over_a_sync_after_the_stop_that_read_an_order_the_stop_left(four, skips):
+    """The list from before its move served again, which that sync keeps: it says nothing of a person."""
+    _stopped_after_a_skip(four, "rekordbox", move=1)
+    left = "".join(one[1:] for one in four.provider.members)
+    _lists(four, "12435")
+    exited(sync())
+    assert four.pair().readings == (("t1", "t2", "t4", "t3", "t5"),)
+    _lists(four, left)
+    for side in skips:
+        _skipping(side)
+        four.right()
+    _reads_and_settles(four, "51234")
+
+
+@pytest.mark.parametrize("before", (True, False))
+@pytest.mark.parametrize("lands", (True, False))
+@pytest.mark.parametrize(
+    ("gone", "tidal", "off", "skipped", "ends"),
+    (
+        ("3", "1243", "3", "rekordbox", "51243"),
+        ("3", "1243", "3", "account", "51243"),
+        ("23", "1423", "4", "rekordbox", "51423"),
+        ("3", "1243", "2", "rekordbox", "51243"),
+    ),
+)
+def test_any_track_a_sync_read_the_list_without_leads_where_it_is_put_back(
+    four, before, lands, gone, tidal, off, skipped, ends
+):
+    """The withdrawn one itself among them, before the stop or after it: that place is a person's, so as it was."""
+    def taken_off_and_put_back() -> None:
+        four.provider.members.remove(f"t{off}")
+        _skipping(skipped)
+        at = four.provider.members.index("t1") + 1 if off not in gone else len(four.provider.members)
+        four.provider.members.insert(at, f"t{off}")
+
+    _back_over_a_skip(four, gone, tidal, "rekordbox")
+    if before:
+        taken_off_and_put_back()
+    four.puts("5", "1", "2", "3", "4", add=("5",))
+    four.stopped_by(lands=lands, add=1)
+    four.right()
+    if not before:
+        taken_off_and_put_back()
+    _reads_and_settles(four, ends)

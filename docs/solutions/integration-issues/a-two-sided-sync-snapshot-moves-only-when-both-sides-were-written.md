@@ -402,8 +402,10 @@ on the account only because nobody had placed it, and the sync that finished the
 rekordbox. Reading the record afresh beside a stop is wrong: a stop's own moves may be what put a track where
 the record has it, and a person's order was undone so. Only a row named before the stop stays, and only
 while the account lists its track where the stop can have left it, a move that may be the track's or
-another's read as the track's. A track a person took off the account and put back since is in neither the
-stop's order nor the kept one, so a check of those orders cannot see it stand elsewhere: none stays then.
+another's read as the track's. The list
+as it stands now is not enough to tell: a person may have moved the track, or taken one off, and put it back
+last. Every list a sync read since, one that left the pair out among them (`Pair.order_ways`,
+`Pair.readings`), says so where any did; what no sync read between is on no record.
 
 The trap is a row matched afresh that the snapshot knew as another. A track removed from the
 collection and imported again is a new row, so read by its row the snapshot shows nothing owed for

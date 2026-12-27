@@ -4819,7 +4819,7 @@ step named always works.
 
 **Closes when:** a sync that finishes or passes such a stop leaves the row where rekordbox has it, but for a track a person moved on Tidal since, driven through `sync pair`. An issue: an order in rekordbox is undone and the pair said synced.
 
-**Closed 2026-12-27, #1976.** A row a sync that skipped a side named stays where rekordbox has it over a stop after it, finished or passed, while Tidal lists its track where that stop, or a skipped sync since, left it (`pair_plan._held_beside`, `docs/restart/r3150.md`). `tests/test_sync_pair_unread_returned.py` drives it. A stop with no skipped sync before it names none, as before.
+**Closed 2026-12-27, #1976.** A row a sync that skipped a side named stays where rekordbox has it over a stop after it, finished or passed, unless the lists read since say a person may have moved it on Tidal, or taken a track off and put it back (`pair_plan._held_beside`, `docs/restart/r3150.md`). `tests/test_sync_pair_unread_returned.py` drives it. A stop with no skipped sync before it names none, as before.
 
 ---
 
