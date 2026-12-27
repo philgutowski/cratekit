@@ -169,15 +169,6 @@ old = '''    return longest(beside) < longest(shown)'''
 new = '''    return longest(beside) <= longest(shown)'''
 
 [[rows]]
-id = "R18_its_side_not_asked"
-description = "surely_moved: the tracks it passed are counted beside it"
-file = "src/cratekit/sync/pair_merge.py"
-surface = "user"
-tests = ["tests/test_sync_pair_unread_stop_moves.py", "tests/test_sync_pair_unread_passed_stop.py"]
-old = '''    beside = [key for index, key in enumerate(shown) if (index < at) == (then[key] < then[track])]'''
-new = '''    beside = shown[: at + 1]'''
-
-[[rows]]
 id = "R19_only_rows_asked"
 description = "plan_pair: a track Tidal lists whose own row is off the playlist is not asked about"
 file = "src/cratekit/sync/pair_plan.py"
@@ -246,3 +237,17 @@ new = '''        kept = held.order_left
     if pair_stopped.may_have_placed(write.stops, listed, unread, whole=whole, alias=alias):
         return None
     return kept if kept is not None and kept.owed is not None else None'''
+
+[[rows]]
+id = "R26_the_passing_sync_places_by_it"
+description = "plan_pair: the whole sync that passes a stop that sent moves places rows by what the stop kept"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_stop_moves.py", "tests/test_sync_pair_unread_passed_stop.py"]
+old = '''    only_says = passed_here and not stopped_write.sent_nothing'''
+new = '''    only_says = False'''
+
+[[dropped]]
+id = "R18_its_side_not_asked"
+description = "surely_moved: the tracks it passed are counted beside it"
+reason = "at the cap: it killed 23 at 5f377eade, and gave its place to R26, new at the merge with R-3118; R15 and R17 still hold the same function"

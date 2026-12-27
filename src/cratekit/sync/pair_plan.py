@@ -574,7 +574,9 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             account=tuple(key for key in stood if key not in unplaced),
             rekordbox=tuple(as_key(content_id) for content_id in left.rekordbox),
             leader=left.leader,
-            unseen_moved=any(_unseen_moved(one, stood, listed, alias=alias) for one in left.unseen),
+            unseen_moved=any(
+                _unseen_moved(one, stood, listed, shown=listed_keys, alias=alias) for one in left.unseen
+            ),
         )
 
     # U225. The account's order is read as the stopped write's target, each
@@ -760,7 +762,8 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     # moves no snapshot, so the place is not lost. R-3052. Where a stopped order is finished,
     # each goes where that order has it, never where the interrupted moves left it. R-3079.
     # BESIDE A STOP WITH NOTHING LEFT TO FINISH, only where the order kept since says what is
-    # owed. The sync that passes that stop says it, and places a row only by what the stop says (R-3082).
+    # owed. The sync that passes that stop says it, and where rekordbox's order led the stop places
+    # each row by it too (R-3118). Where the account's led, by the order it owed those rows (R-3082).
     followed: Mapping[str, str] = {}
     places: Sequence[str] = listed_order
     unread_rows = {alias(one) for one in unread if one in links} & unread_keys
@@ -782,7 +785,13 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                 alias=alias,
             )
         judges_unread = says_owed is not None
-    places_unread = judges_unread and (stopped_write is None or order_left is not None)
+    passed_here = stopped_write is not None and order_left is None
+    # AFTER ONE THAT SENT MOVES what is owed is said for the next sync, and this one places as ever (R-3116).
+    only_says = passed_here and not stopped_write.sent_nothing
+    # THE STOP'S OWN LEADER: a run continued and stopped again leaves what an earlier skipped sync kept.
+    places_unread = judges_unread and not only_says and (
+        not passed_here or _last_stop(stopped_write).leader == pair_merge.REKORDBOX
+    )
     if judges_unread:
         followed, owed = _unread_followed(
             None if first_sync else held,
@@ -805,7 +814,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             rekordbox_owed = tuple(
                 row for row in rows if (key := as_key(row)) in owed or key not in judged_keys
             )
-        if short is not None:
+        if short is not None or only_says:
             followed = {}
     elif judging and stopped is not None and ordered is not None and short is None and unread_rows:
         places, followed = _finish_followed(
@@ -817,7 +826,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             moved=moved_unread,
             alias=alias,
         )
-    if judging and stopped is None and stopped_write is not None and order_left is None and short is None:
+    if judging and stopped is None and passed_here and not places_unread and short is None:
         # R-3082. THE ACCOUNT WAS REORDERED SINCE THE STOP, so nothing is finished, and where it
         # lists a track now is the order that leads. WHERE A ROW IS PLACED, so is each the rule
         # above reads as moved beside it: one placed alone of two that traded places is half of
@@ -835,7 +844,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     returned: Mapping[str, str] = {}
     left_there: frozenset[str] = frozenset()
     if order_kept and places_unread and short is None and not first_sync:
-        returned = _returned_unmoved(held, order_left, followed, listed=listed_order, alias=alias)
+        returned = _returned_unmoved(held, says_owed, followed, listed=listed_order, alias=alias)
         followed = {key: one for key, one in followed.items() if key not in returned}
         left_there = frozenset(unread_keys.intersection(rekordbox_keys).difference(followed))
     if judging and places_unread and rekordbox_owed is not None:
@@ -1507,7 +1516,7 @@ def _order_stopped(
 
 
 def _unseen_moved(
-    unseen: Any, stood: Sequence[str], now: Sequence[str], *, alias: Callable[[str], str]
+    unseen: Any, stood: Sequence[str], now: Sequence[str], *, shown: Sequence[str], alias: Callable[[str], str]
 ) -> bool:
     """Whether a track of ``unseen`` that reads now was moved on the account since it was last known to stand (R-3042).
 
@@ -1515,9 +1524,15 @@ def _unseen_moved(
     and where it is not back for certain. Any other was where it stands off where it was
     last known to. NOT WHILE EVERY TRACK IT PASSED STILL DOES NOT READ, since among those
     that do it stands where it did.
+
+    R-3096. ONE KEPT FROM WHERE A STOP LEFT IT (``by_stop``) was told from one list, so it was
+    moved only while the account is read, as ``shown``, off there still: ``now`` may be the
+    order an old list was taken for.
     """
     known = [alias(one) for one in unseen.account]
     reads = {alias(one) for one in unseen.tracks} & set(now)
+    if unseen.by_stop:
+        reads = pair_merge.moved_among(known, shown, reads, shown)
     moved = {alias(one) for one in unseen.moved} & reads
 
     def left_moved(one: str) -> bool:
@@ -1746,7 +1761,9 @@ def _says_owed(
 ) -> Any:
     """The ``pairs.OrderLeft`` that says whose place each row stands in beside ``write``, nothing of it left to finish (R-3079).
 
-    The one a sync since the last stop ``kept``, or else the one that stop did as it began.
+    The one a sync since the last stop ``kept``, or else the last one kept before it asked the
+    account anything: that stop's as it began, or, for a run continued and stopped again, which
+    keeps none of its own, that of a sync before the continue.
     THAT ONE ONLY WHERE NO STOP'S OWN MOVES may be why one of ``unread``, the keys that do
     not read of the rows and of what the account has ``listed``, stands where it does (R-3116):
     moves half done carry a track where nobody chose, and its row may be off the playlist now

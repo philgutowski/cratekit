@@ -192,15 +192,12 @@ def test_what_a_sync_since_the_stop_said_is_owed_is_not_asked_of_the_moves_again
     _settled_as(four, *"4132")
 
 
-def test_beside_a_track_moved_since_the_moves_one_they_cannot_have_placed_follows_tidal_too(four):
-    """R-3082 places 4, surely moved since. Alone it left 1 behind 2, half of the order made on Tidal."""
+def test_the_whole_sync_that_passes_such_a_stop_places_none_by_it(four):
+    """R-3082 places 4, surely moved since, and 1 stays behind 2 in rekordbox though no move can have placed it."""
     _stopped(four, unread="14", add=99, move=1)
     _reordered_since(four, "25134", "41325")
     exited(sync())
-    _stands(four, "41325", "41325")
-    _reads(four)
-    exited(sync())
-    _settled_as(four, *"41325")
+    _stands(four, "43215", "41325")
 
 
 def _only_another_moved(pair, *, rekordbox: str) -> None:
