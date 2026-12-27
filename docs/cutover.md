@@ -1427,6 +1427,13 @@ From U321 a sitting writes "proven live", and a line moves to "cut over" only
 on Phillip's word that he has lived on that workflow, quoted, naming the
 sitting he said it in.
 
+**As of U1216 (2026-12-27).** Phillip closed A5 (#178) as not planned. Its
+line 8 was closed on his word at sitting 113; its line 9, the bare metal
+restore onto a spare drive, is dropped and not proven, so no sitting runs it.
+U29 is not closed by that: `docs/cutover-close.md` says what its body and its
+comments each still ask, Phillip having lived through a full cycle on Cratekit
+alone among them.
+
 ## Sitting 43, 2026-10-16, the operator session, U153's live colour backfill
 
 Phillip asked why his recent favourites imported without the pink colour.
@@ -3545,7 +3552,9 @@ The skip is the pending units check with an empty register. U1062's test (#1350)
 
 ## Next sitting
 
-What closing U29 still takes, row by row, sorted into Phillip's word, a throwaway run and what needs Phillip or a spare drive, with his questions: [`docs/cutover-close.md`](cutover-close.md).
+What closing U29 still takes, row by row, sorted into Phillip's word, a throwaway run and what needs Phillip, with his questions: [`docs/cutover-close.md`](cutover-close.md).
+
+**Four live checks dropped, 2026-12-27.** A5 (#178), whose open line was line 9, the bare metal restore onto a spare drive; A72 (#446), a label's new Bandcamp purchases taken to filed on the live account; A160 (#789), the Beatport half of a tag run; and A253 (#1356), two real iPhones on one library. Phillip closed all four as not planned. What each still owed is dropped and not proven, no code is retired, and no sitting takes them up again, whatever a dated list below says of them.
 
 **Later the same night, on `d6e7597f`, after U320, R-1037 and U324 landed.** **Met and closed:** A201 (#924), A194 (#906), A179 (#842), A197 (#912), A200 (#922). **Filed:** R-1830's card (#925), R-1844's card (#926). **Progress only, left open:** A190 (#897), Auto Analysis on, the visit waiting for a landing; A129 (#711), a removal of a track landed after `f3dc078`, so the next landing's; A183 (#879), the night. **Decided by the session under Phillip's instruction of 2026-11-21**, each on its card: `--retire` answered at its gate rather than waiting a day for the second sighting, since it writes only Cratekit's record; the first offer of two tracks aborted so A197 takes one; the budget's hour waited out rather than raised; `delete review` run from the session and its offered set read through the planner before `trash`; Cotonete, Parribean Disco left in the Trash and off its TIDAL playlist, since trashing it was the card's proof (put back from the volume's Trash and re-added on TIDAL if wanted); Auto Analysis turned on at this visit, last, so the throwaways were not analysed.
 
@@ -4325,6 +4334,7 @@ From 12:31Z in one attended session. Readiness: no job running, no other session
 | The HISTORY list | rekordbox opened again; background control folds folders but selects no row and does not scroll, so full screen control; Delete Playlist on `GIG READY Phil Sets HISTORY 2026-12-20` in Custom Playlists 2026, its confirmation read before OK | read back from a copy: 889 playlists to 888, 12,248 rows before and after; its INBOX batch stays; no analysis file written | done |
 | The mirror, again | `crate --calls 4500 organize --only mirror --if-writes`, run `2026-12-27T16:03:12Z-6d3dd66ba3ba9ab7`, planned from 16:03:12Z to 16:05:29Z once the hour allowed it, answered `apply` as the session, 16:05:41Z to 16:08:08Z, 1,087 calls | digest `8ba374bcc4e5cd9f`; 8 genre folders written, 24 tracks added and 24 taken off, the same counts the filing wrote in rekordbox, 0 refused, no playlist made or removed; `crate swipe unlist` run once more, nothing waiting | done |
 | The release | `scripts/release.py cut --bump minor --mac-battery` from a separate clone level with `origin/main` at `a4fd61bbf`, 15:55Z to 16:12Z, after the full suite had run once by hand on the same commit, rekordbox closed for both | the hand run: ruff and the scan clean, 33,619 passed, 1 skipped, 0 failed; the cut ran the suite again and published v0.25.0 at 16:12:29Z, `67dbba372`. The installed copy and the night's own were both upgraded to it, each on the Python it had, and `crate doctor` reads ok from the installed one, with all five keychain items readable from both and no prompt | done |
+| The tenth genre | offered Live Electronic, Downtempo or leaving it, with the first recommended, Phillip answered "continue", which the session read as the first; `crate tag set`, run `2026-12-27T18:12:08Z-e27904e3e9e7ce91` (`0126c6acfaff47d9`), then `adopt apply`, run `2026-12-27T18:12:48Z-41728a4433cdec6b` (`b7a5201181a95e9c`), and `adopt move`, run `2026-12-27T18:14:25Z-7c294e8daa14eae9` (`91a0adc7766fafd9`), all on 0.25.0, each rehearsed `equal`, each job run under its answered run; then the mirror, run `2026-12-27T18:15:06Z-0b79b7026dbb3180` (`0e46f8b219168415`) | Midnight Laughter reads Live Electronic and is in Electronica / Other / Low alone, read back from a copy; on the account 1 track added to that playlist and 1 taken off Tech House Low | done |
 
 **What the `Read at the next pass:` lines showed.** All 24 records carrying one since sitting 136 (r2941, r2961, r2964, r2966, r2971, r2973, r2979, r2986, r2987, r2990, r2991, r2992, r2998, r3000, r3001, r3004, r3007, r3008, r3013, r3015, r3051, r3072, r3093 and u1211) are waiting: none is in the installed 0.24.0, cut on 2026-12-22, so this pass could show none of them. It showed the defect u1211 fixes once more: `GIG READY Phil Sets HISTORY 2026-12-20`, whose rekordbox playlist had been deleted, was taken from the account as new music and a twin of it made again in Custom Playlists 2026.
 
