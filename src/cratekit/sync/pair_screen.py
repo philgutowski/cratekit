@@ -1148,6 +1148,23 @@ def facts(planned: Plan, unsettled: frozenset[str] = frozenset()) -> dict[str, A
                 else ""
             )
             + (
+                # R-3099. It follows the account's but for these, whose place there nobody gave them.
+                f"; the account withdrew {len(back)} track(s) and lists each again, so the row of each "
+                f"keeps its place in rekordbox and the account's order is written to match"
+                if one.account_order and (
+                    back := set(one.rows_held).intersection(one.account_now).difference(one.places_kept)
+                )
+                else ""
+            )
+            + (
+                # R-3114. Nor these, which a person placed there while the account gave no title.
+                f"; {len(one.places_sent)} track(s) the account listed with no title or no artist read "
+                f"now, so the row of each keeps its place in rekordbox and the account's "
+                f"order is written to match"
+                if one.account_order and one.places_sent
+                else ""
+            )
+            + (
                 f"; {len(one.tied)} row(s) matched as one of several releases that all "
                 f"agree with it, the hearted one or else the lowest numbered"
                 if one.tied
