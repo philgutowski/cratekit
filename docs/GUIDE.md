@@ -366,7 +366,9 @@ and the command that clears it (U1188), under an `Owed` heading, or `Nothing
 is owed`, and for a script as `data.summary.owed`, a list of `{kind, count,
 detail, command}`: `pairs-waiting`, one per `sync pair` run waiting at
 `sync.pair.rekordbox` or `sync.pair.account` (`crate run show RUN`);
-`resort-due`, the trees the convergence record marks blocking (`crate route
+`approved-not-run`, one per job an approval queued and nobody has run (U1213),
+with the run that approved it, the day it was queued and the command that runs
+it, never an intake job, which waits for the next pass by design; `resort-due`, the trees the convergence record marks blocking (`crate route
 resort`); `review-open`, open review items per queue (`crate review list
 --queue QUEUE`, and `crate review list` for items in a queue this build does
 not declare); `held-back`, the rows playlists held back by an earlier pass
@@ -374,8 +376,8 @@ still owe (`crate sync land`, whose listing joins them); and `label-held`,
 releases the label genre gate holds (`crate label held`), only while the
 labels module is on. A source it could not read is `{kind, unreadable}` and
 fails the call as `status-owed-unreadable`, never a zero; every kind but
-`pairs-waiting` is read from the library volume, so while the volume cannot be
-established each of those is unreadable. It only reads: a
+`pairs-waiting` and `approved-not-run` is read from the library volume, so
+while the volume cannot be established each of those is unreadable. It only reads: a
 queue never made is not created, and the job and review queues are opened
 read only. Plain `crate status`, which the menu bar app polls, carries no
 `owed` key, and `tests/schemas/status_owed.v1.json` is the list's shape.
@@ -4997,7 +4999,14 @@ already held in a playlist it inserts into, its genre Favorites among them
 where a favourite it files joins, that a commit moves as it closes that
 playlist's gaps a change; an apply the
 rule requires a rehearsal for is refused `rehearsal-required` before a job is
-queued, and again by the job if a gap appears after. `crate adopt apply
+queued, and again by the job if a gap appears after. The approval only queues
+the job: nothing is written until it is run, and the answer's
+`approved-not-run` warning gives the command, `crate --run RUN_ID adopt apply
+--job JOB_ID` (U1213), as `adopt move`, `route resort`, `tag retag`, `export
+playlist`, `sync favorites` and `sync all` do. An adoption whose plan has moved
+by the time its job is run, applied another way or the library changed since,
+closes the job as `decision-stale` with nothing written, so run `crate adopt
+apply` again. `crate adopt apply
 --rehearse` files the plan on a copy and records it under the plan's digest
 and its gaps, and `--if-required` answers `skipped` and copies nothing when
 no rehearsal is required; a plan that only adds is filed on handles marked
@@ -6503,7 +6512,7 @@ Read the refusal's reason and remedy before retrying, then `crate doctor`.
 | Symptom | Do |
 |---|---|
 | "Decision required" | `crate run show RUN_ID`. |
-| A job that never moves | `crate job show JOB_ID`; queued work needs `crate job resume`. |
+| A job that never moves | `crate job show JOB_ID`; queued work needs `crate job resume`. `crate status --owed` names each approved job nobody ran, with its command. |
 | A blocked job | `job show` gives the cause, usually a review item or a credential. |
 | A resume that refuses the same way | `crate job cancel JOB_ID` and queue a fresh one. |
 | `provider-call-ceiling` | The command hit the provider call ceiling (`[provider] calls_per_command`, 500, or for the account mirror a sync pass plans, `[provider] mirror_calls`, 1,000). Run the printed command; `--calls N` raises it for one run, as `crate --calls N job resume JOB_ID`, with `--calls-per-hour` beside it when N is above the hour's budget, 1,500. |
