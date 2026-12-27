@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
+from cratekit.core.cause import CratekitError
+from cratekit.modules.outbound import pairs
 from tests._sync_builders import exited
 from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_rebuild import _release_process_locks as _release_process_locks  # noqa: PLC0414
@@ -285,6 +289,43 @@ def test_nor_once_a_sync_since_has_read_it_there(four):
     four.puts(*"63421")
     exited(sync())
     _stands(four, "63421", "63421")
+
+
+def test_nor_one_a_sync_put_there_after_another_skipped_rekordbox(four):
+    _put_in(four)
+    _skipping("rekordbox")
+    exited(sync())
+    _stands(four, "43261", "43261")
+    four.puts(*"64321")
+    exited(sync())
+    _stands(four, "64321", "64321")
+
+
+def test_the_word_kept_of_it_ends_with_what_it_says(four):
+    def kept() -> tuple[str, ...]:
+        return pairs.PairStore(four.world.cfg).get(four.account_id).put_before
+
+    _put_in(four, "435261")
+    exited(sync())
+    assert kept() == ("t6",)
+    four.puts(*"643521")
+    exited(sync())
+    assert kept() == ()
+
+
+def test_a_word_of_it_that_is_no_list_of_tracks_refuses(four):
+    _put_in(four)
+    exited(sync())
+    store = pairs.PairStore(four.world.cfg)
+    document = json.loads(store.path.read_text())
+    kept = document["pairs"][four.account_id]
+    assert kept["put_before"] == ["t6"]
+    for wrong in ("t6", [6]):
+        kept["put_before"] = wrong
+        store.path.write_text(json.dumps(document))
+        with pytest.raises(CratekitError) as refused:
+            store.get(four.account_id)
+        assert refused.value.cause.reason == "sync-pair-store-unusable"
 
 
 def test_one_it_always_stood_behind_still_takes_it_along(four):

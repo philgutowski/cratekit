@@ -1043,7 +1043,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             if stopped is None and not first_sync and merged.leader == pair_merge.REKORDBOX:
                 stood_there = base.rekordbox
             placed_there = {*map(alias, held.put_before)} if not first_sync else set()
-            if stopped is not None:
+            if stopped is not None and not first_sync:
                 placed_there |= set(map(alias, ordered.target)).difference(map(alias, held.account or ()))
             parted = _parted(
                 stood_there, merged.order, unread_rows, placed_there, beside={*map(alias, account_adds)}
