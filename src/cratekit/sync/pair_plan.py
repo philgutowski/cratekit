@@ -760,7 +760,8 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     # moves no snapshot, so the place is not lost. R-3052. Where a stopped order is finished,
     # each goes where that order has it, never where the interrupted moves left it. R-3079.
     # BESIDE A STOP WITH NOTHING LEFT TO FINISH, only where the order kept since says what is
-    # owed. The sync that passes that stop says it, and places a row only by what the stop says (R-3082).
+    # owed. The sync that passes that stop says it, and where rekordbox's order led the stop places
+    # each row by it too (R-3118). Where the account's led, by the order it owed those rows (R-3082).
     followed: Mapping[str, str] = {}
     places: Sequence[str] = listed_order
     unread_rows = {alias(one) for one in unread if one in links} & unread_keys
@@ -771,7 +772,11 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     if stopped_write is not None:
         says_owed = _says_owed(held, stopped_write, order_left) if judging and stopped is None else None
         judges_unread = says_owed is not None
-    places_unread = judges_unread and (stopped_write is None or order_left is not None)
+    passed_here = stopped_write is not None and order_left is None
+    # THE STOP'S OWN LEADER: a run continued and stopped again leaves what an earlier skipped sync kept.
+    places_unread = judges_unread and (
+        not passed_here or _last_stop(stopped_write).leader == pair_merge.REKORDBOX
+    )
     if judges_unread:
         followed, owed = _unread_followed(
             None if first_sync else held,
@@ -806,7 +811,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             moved=moved_unread,
             alias=alias,
         )
-    if judging and stopped is None and stopped_write is not None and order_left is None and short is None:
+    if judging and stopped is None and passed_here and not places_unread and short is None:
         # R-3082. THE ACCOUNT WAS REORDERED SINCE THE STOP, so nothing is finished, and where it
         # lists a track now is the order that leads. WHERE A ROW IS PLACED, so is each the rule
         # above reads as moved beside it: one placed alone of two that traded places is half of
@@ -824,7 +829,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     returned: Mapping[str, str] = {}
     left_there: frozenset[str] = frozenset()
     if order_kept and places_unread and short is None and not first_sync:
-        returned = _returned_unmoved(held, order_left, followed, listed=listed_order, alias=alias)
+        returned = _returned_unmoved(held, says_owed, followed, listed=listed_order, alias=alias)
         followed = {key: one for key, one in followed.items() if key not in returned}
         left_there = frozenset(unread_keys.intersection(rekordbox_keys).difference(followed))
     if judging and places_unread and rekordbox_owed is not None:
@@ -1726,7 +1731,9 @@ def _not_owed(kept: Any, *, alias: Callable[[str], str], as_key: Callable[[str],
 def _says_owed(held: Any, write: pair_stopped.StoppedWrite, kept: Any) -> Any:
     """The ``pairs.OrderLeft`` that says whose place each row stands in beside ``write``, nothing of it left to finish (R-3079).
 
-    The one a sync since the last stop ``kept``, or else the one that stop did as it began.
+    The one a sync since the last stop ``kept``, or else the last one kept before it asked the
+    account anything: that stop's as it began, or, for a run continued and stopped again, which
+    keeps none of its own, that of a sync before the continue.
     THAT ONE ONLY WHERE NO STOP SENT A MOVE, ``write`` being one that did where any has: the
     account may then list a track where moves half done left it, which nobody chose. None
     where it does not say, as in a record from before R-3053 or one kept while a stopped
