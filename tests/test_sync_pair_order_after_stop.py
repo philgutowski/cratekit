@@ -1631,6 +1631,33 @@ def test_nor_where_the_sync_sending_the_rest_stopped_and_another_finished_it(fou
     _settled_as(four, *"4132")
 
 
+@pytest.mark.parametrize("since", ("", "4321"))
+@pytest.mark.parametrize("stops", (1, 2))
+@pytest.mark.parametrize(
+    "moved, order, unread, ends", (("3214", "1423", "1", "4213"), ("3214", "4231", "1", "4213"), ("2413", "3421", "1", "3412"))
+)
+def test_a_move_from_before_the_stop_that_the_order_sent_holds_leads_however_often_the_finish_stopped(
+    four, moved, order, unread, ends, stops, since
+):
+    """A later stop may begin where the first one's own moves have the track behind another."""
+    four.world.unreadable = {f"t{unread}"}
+    _on_tidal(four, moved)
+    _skipping("rekordbox")
+    four.right()
+    four.puts(*order)
+    for _ in range(stops):
+        four.stopped_by(lands=True, move=1)
+        four.right()
+        _skipping("rekordbox")
+        four.right()
+    _finishes_unread(four, unread)
+    assert _tidal(four) == ends and [one[1:] for one in _said_unseen(four)] == [(unread, unread)]
+    if since:
+        four.puts(*since)
+    _twice(four)
+    _settled_as(four, *ends)
+
+
 @pytest.mark.parametrize(
     "start, target, tracks, kept", (
         ("4123", "4213", "4", "4123"),

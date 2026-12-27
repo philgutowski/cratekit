@@ -1116,7 +1116,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         stop_unread_unsent=unread_unsent,
         unread_finished=unread_finished,
         finished_from=(
-            pair_stopped.kept_behind(ordered.start, ordered.target, unread_finished) if unread_finished else ()
+            pair_stopped.made_around(stopped_write.stops, ordered.target, unread_finished) if unread_finished else ()
         ),
         order_unkept=order_unkept,
         unread_placed=(

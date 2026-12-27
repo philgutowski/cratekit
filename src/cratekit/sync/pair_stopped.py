@@ -917,12 +917,24 @@ def finished(now: Sequence[str], target: Sequence[str]) -> tuple[str, ...]:
     return tuple(result)
 
 
-def kept_behind(start: Sequence[str], target: Sequence[str], tracks: Collection[str]) -> tuple[str, ...]:
-    """``start`` without each of ``tracks`` that ``target`` has behind another track than it (R-3137).
+def made_around(stops: Iterable[StoppedWrite], target: Sequence[str], tracks: Collection[str]) -> tuple[tuple[str, ...], ...]:
+    """Where a person had left the account as each of ``stops`` began, less each of ``tracks`` ``target`` has not kept so (R-3137).
 
-    A write places a track it cannot read behind the one listed before it, so an order that has
-    one so holds a move a person had made of it by then, and one that does not was not made around it.
+    A write places a track it cannot read behind the one listed before it, so ``target`` holds a
+    move a person had made of it where it has it behind the same track as one of these.
+    NOT WHERE AN EARLIER STOP'S OWN MOVES LEFT IT, which say nothing of what a person did.
     """
+    found: list[tuple[str, ...]] = []
+    before: StoppedWrite | None = None
+    for stop in sorted(stops, key=lambda one: one.at):
+        if before is None or not reached(before.start, before.target, stop.start):
+            found.append(kept_behind(stop.start, target, tracks))
+        before = stop
+    return tuple(found)
+
+
+def kept_behind(start: Sequence[str], target: Sequence[str], tracks: Collection[str]) -> tuple[str, ...]:
+    """``start`` without each of ``tracks`` that ``target`` has behind another track than it (R-3137)."""
 
     def behind(order: Sequence[str], other: Collection[str]) -> dict[str, str]:
         shown = [one for one in dict.fromkeys(order) if one in other]

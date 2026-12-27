@@ -313,8 +313,9 @@ def _unseen(
             # R-3096. LISTED BACK WHERE THE STOP LEFT IT, so the list that showed it off there says nothing now.
             continue
         order = last if before is None else before.account
-        if sent and track in one.unread_finished and not pair_merge.moved_among(
-            order, one.finished_from, (track,), readable, in_doubt=track in moved_before
+        if sent and track in one.unread_finished and not any(
+            pair_merge.moved_among(order, start, (track,), readable, in_doubt=track in moved_before)
+            for start in one.finished_from
         ):
             # R-3137. THIS WRITE PUT IT WHERE THE STOPPED ORDER HAS IT, so no move of a person's is
             # left there to lead, but one that order was itself made around.
