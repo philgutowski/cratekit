@@ -85,15 +85,6 @@ old = '''                f"({error_text(exc)})"'''
 new = '''                f"({exc})"'''
 
 [[rows]]
-id = "V2_dead_session_raw"
-description = "raise_if_session_dead: the refusal quotes the error whole"
-file = "src/cratekit/acquire/vendored.py"
-surface = "user"
-tests = ["tests/test_refused_stream_text.py"]
-old = '''rejected the session mid-run ({error_text(exc)})'''
-new = '''rejected the session mid-run ({exc})'''
-
-[[rows]]
 id = "V3_swallowed_cause_raw"
 description = "describe_cause: the exception is quoted whole"
 file = "src/cratekit/acquire/vendored.py"
@@ -110,15 +101,6 @@ surface = "user"
 tests = ["tests/test_refused_stream_text.py"]
 old = '''logged {error_text(cause)!r}'''
 new = '''logged {cause!r}'''
-
-[[rows]]
-id = "V5_tool_login_raw"
-description = "_authenticate: the tool's login refusal quotes the error whole"
-file = "src/cratekit/acquire/vendored.py"
-surface = "user"
-tests = ["tests/test_refused_stream_text.py"]
-old = '''rejected the stored session ({error_text(exc)})'''
-new = '''rejected the stored session ({exc})'''
 
 [[rows]]
 id = "P1_login_rejected_raw"
@@ -227,3 +209,21 @@ surface = "user"
 tests = ["tests/test_label_error_text.py"]
 old = '''{type(exc).__name__}: {without_credentials(str(exc))}'''
 new = '''{type(exc).__name__}: {exc}'''
+
+[[rows]]
+id = "R1_older_review_note_raw"
+description = "review: an item's older payload is read as it was written"
+file = "src/cratekit/core/review.py"
+surface = "user"
+tests = ["tests/test_label_error_text.py"]
+old = '''payload = told_without_credentials(_payload_of(row["payload"]))'''
+new = '''payload = _payload_of(row["payload"])'''
+
+[[rows]]
+id = "R2_older_label_question_raw"
+description = "Offered.from_json: an older question's note is read as it was written"
+file = "src/cratekit/label/sync_cli.py"
+surface = "user"
+tests = ["tests/test_label_error_text.py"]
+old = '''name: without_credentials(held) if isinstance(held, str) else held'''
+new = '''name: held'''

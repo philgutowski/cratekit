@@ -302,12 +302,17 @@ class Offered:
     @classmethod
     def from_json(cls, raw: Mapping[str, Any]) -> Offered:
         payload = raw.get("payload")
+        # An older record's note may quote an address with the account in it (R-3149).
+        told = {
+            name: without_credentials(held) if isinstance(held, str) else held
+            for name, held in (payload.items() if isinstance(payload, Mapping) else ())
+        }
         return cls(
             *(str(raw.get(name) or "") for name in _OFFERED_FIELDS[:4]),
             tracks=count_of(raw.get("tracks")),
             size=count_of(raw.get("size")),
             item_id=str(raw["item_id"]) if raw.get("item_id") else None,
-            payload=dict(payload) if isinstance(payload, Mapping) else {},
+            payload=told,
             short=_short_of(raw.get("shortfall")),
         )
 

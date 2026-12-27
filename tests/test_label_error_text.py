@@ -9,7 +9,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from cratekit.label import tidal_catalogue
+from cratekit.core import review
+from cratekit.label import gate, tidal_catalogue
 from tests import test_label_approved as approved
 from tests import test_label_sync as synced
 from tests import test_label_tidal_catalogue as listed
@@ -83,3 +84,43 @@ def test_an_artists_unread_listing_is_recorded_without_it(monkeypatch):
     )
     (unread,) = listed.harbour_roster(client).unread
     assert STREAM in unread.reason and IDENTIFIER not in unread.reason
+
+
+def _older_note(monkeypatch) -> None:
+    """Three releases asked about, their notes in the words an older build kept."""
+    fake = synced.three_new(monkeypatch)
+    monkeypatch.setattr(fake, "release_tracks", _raises)
+    with monkeypatch.context() as older:
+        older.setattr(gate, "without_credentials", lambda text: text)
+        drive(["label", "sync", "--next"])
+
+
+def test_an_older_label_question_is_asked_again_and_answered_without_it(
+    installed, monkeypatch, tmp_path
+):
+    _older_note(monkeypatch)
+    older = _kept(tmp_path)
+    assert older, "the older build's record holds no identifier, so nothing is tested"
+    _code, envelope = drive(["label", "sync", "--next"])
+    said = json.dumps(envelope)
+    assert STREAM in said and IDENTIFIER not in said
+    _code, envelope = drive(["label", "sync", "--label", synced.LABEL, "--answer", "all"])
+    assert IDENTIFIER not in json.dumps(envelope)
+    assert set(_kept(tmp_path)) <= set(older), "the answer copied it into another file"
+
+
+def test_an_older_review_items_note_is_shown_and_exported_without_it(cfg, tmp_path):
+    with review.open_store(cfg) as store:
+        item = review.offer(
+            store, queue=str(review.Queue.LABEL_RELEASE), kind="made-up",
+            identity={"release": "r-1"}, payload={gate.GATE_NOTE_FIELD: f"unread ({SIGNED})"},
+            handler_key="made-up",
+        )
+    code, envelope = drive(["review", "show", item.item_id])
+    said = json.dumps(envelope)
+    assert code == 0 and f"unread ({STREAM})" in said and IDENTIFIER not in said
+    assert _kept(tmp_path), "the row itself was rewritten"
+    out = tmp_path / "exported.json"
+    drive(["review", "export", str(out)])
+    text = out.read_text(encoding="utf-8")
+    assert STREAM in text and IDENTIFIER not in text
