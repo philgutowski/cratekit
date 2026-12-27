@@ -1128,8 +1128,9 @@ def facts(planned: Plan, unsettled: frozenset[str] = frozenset()) -> dict[str, A
                 + (f", except that {behind}" if (behind := _goes_behind(one)) else "")
                 + (
                     # R-3080. Beside those, one whose own place in rekordbox the new order has not.
-                    f", and {len(one.unread_unplaced)} of them could not be placed in the account's "
-                    f"order where rekordbox has them, so each goes behind the nearest track before "
+                    f", and {len(one.unread_unplaced)} of them could not be placed in "
+                    + ("the finished" if one.finishing_order else "the account's")
+                    + f" order where rekordbox has them, so each goes behind the nearest track before "
                     f"it in rekordbox that stays: {_unplaced(one)}"
                     if one.unread_unplaced
                     else ""
@@ -1151,7 +1152,17 @@ def facts(planned: Plan, unsettled: frozenset[str] = frozenset()) -> dict[str, A
                 # R-3099. It follows the account's but for these, whose place there nobody gave them.
                 f"; the account withdrew {len(back)} track(s) and lists each again, so the row of each "
                 f"keeps its place in rekordbox and the account's order is written to match"
-                if one.account_order and (back := set(one.rows_held).intersection(one.account_now))
+                if one.account_order and (
+                    back := set(one.rows_held).intersection(one.account_now).difference(one.places_kept)
+                )
+                else ""
+            )
+            + (
+                # R-3114. Nor these, which a person placed there while the account gave no title.
+                f"; {len(one.places_sent)} track(s) the account listed with no title or no artist read "
+                f"now, so the row of each keeps its place in rekordbox and the account's "
+                f"order is written to match"
+                if one.account_order and one.places_sent
                 else ""
             )
             + (
