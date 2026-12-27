@@ -65,8 +65,8 @@ description = "plan_pair: a row the record alone shows is said beside a stop"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_returned.py"]
-old = '''(since.union(returned) if based_on is None else since)'''
-new = '''since.union(returned)'''
+old = '''(since.union(returned, given) if based_on is None else since)'''
+new = '''since.union(returned, given)'''
 
 [[rows]]
 id = "R8_not_said_again"
@@ -74,8 +74,8 @@ description = "plan_pair: a second skipped sync says no row again after a stop"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_returned.py"]
-old = '''(since.union(returned) if based_on is None else since)'''
-new = '''(since.union(returned) if based_on is None else frozenset())'''
+old = '''(since.union(returned, given) if based_on is None else since)'''
+new = '''(since.union(returned, given) if based_on is None else frozenset())'''
 
 [[rows]]
 id = "R9_own_adds_as_listed"

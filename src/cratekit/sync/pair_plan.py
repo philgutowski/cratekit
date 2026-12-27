@@ -796,6 +796,15 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         if stopped is not None and ordered is not None:
             going = pair_stopped.finished(going, ordered.target)
         since = _held_beside(held, based_on, listed=listed_order or account_now, alias=alias)
+    # R-3114. And one a person gave a place there while it did not read, first read now or at a sync since.
+    given: frozenset[str] = frozenset()
+    back: Collection[str] = ()
+    if judging and based_on is None:
+        back = {alias(one) for one in (*held.kept_off, *held.returned)}
+        given = _place_given(
+            held, order_left, base.order or base, listed=listed_order, rows=rekordbox_keys, alias=alias, as_key=as_key
+        )
+        given = (given | since - back) & readable_keys
     if judges_unread:
         followed, owed = _unread_followed(
             None if first_sync else held,
@@ -849,7 +858,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         )
         beside = {key: one for key, one in followed.items() if key in unread_rows}
         followed = {**beside, **placed} if placed else {}
-    stay = since & readable_keys & set(rekordbox_keys)
+    stay = (since | given) & readable_keys & set(rekordbox_keys)
     left_there = stay
     if stopped is not None and not followed:
         places = going
@@ -896,6 +905,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             listed_as,
             left_there.difference(leading),
             reads=stay,
+            given=given,
             held_then=frozenset() if first_sync else frozenset(base.rekordbox),
             # R-3150. Once nothing of a stop is finished, where the account has them may be a person's place.
             own=frozenset(alias(one.track) for one in asked_rows) if stopped is not None else frozenset(),
@@ -918,6 +928,14 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         stopped=judged,
         order_kept=order_kept,
         taken_off=taken_off,
+    )
+
+    first_release = {alias(one): one for one in reversed(listed_order)}
+    # Those of ``given`` the account's order is written for, no other track following one there.
+    sent = (
+        pair_merge.out_of_run(listed_as, merged.order, given)
+        if merged.leader == pair_merge.ACCOUNT
+        else frozenset()
     )
 
     # ── what rekordbox is asked: adds need a live row, never a row without a file
@@ -1056,7 +1074,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                     for one in after
                     if alias(one) == key and followed.get(key, one) == one
                 ],
-                after,
+                [one for one in after if alias(one) not in sent],
                 taking,
             )
             account_before = tuple(listed_order or account_now)
@@ -1163,7 +1181,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         rows_held=(
             _rows_held(
                 held.order_left if held is not None else None,
-                (since.union(returned) if based_on is None else since).difference(merged.remove_rekordbox),
+                (since.union(returned, given) if based_on is None else since).difference(merged.remove_rekordbox),
                 listed=listed_order,
                 rows=rekordbox_keys,
                 alias=alias,
@@ -1173,6 +1191,13 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             if merged.leader == pair_merge.ACCOUNT
             else ()
         ),
+        # By the release listed first, as ``rows_held`` names each.
+        places_kept=(
+            tuple(one for key, one in first_release.items() if key in given)
+            if merged.leader == pair_merge.ACCOUNT
+            else ()
+        ),
+        places_sent=tuple(one for key, one in first_release.items() if key in sent),
         returned=(
             ()
             if first_sync
@@ -1180,7 +1205,10 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                 held,
                 order_left,
                 based_on,
-                returned if merged.leader == pair_merge.ACCOUNT else {},
+                # R-3114. Never one a person gave its place, which is owed though it does not read again.
+                {key: one for key, one in returned.items() if key in back}
+                if merged.leader == pair_merge.ACCOUNT
+                else {},
                 followed,
                 unread={alias(one): one for one in reversed(tuple(unread)) if alias(one) in unread_keys},
                 rows=rekordbox_keys,
@@ -1875,6 +1903,48 @@ def _held_beside(
     return stay.difference(back).intersection(*(unmoved(reading, ways) for reading in readings))
 
 
+def _place_given(
+    held: Any,
+    kept: Any,
+    base: pair_merge.Base,
+    *,
+    listed: Sequence[str],
+    rows: Sequence[str],
+    alias: Callable[[str], str],
+    as_key: Callable[[str], str],
+) -> frozenset[str]:
+    """The keys whose place in ``rows`` a sync that skipped a side (``kept``) says the account is still owed (R-3114).
+
+    ONLY WHERE THE SIDES STOOD APART ON IT at the last whole sync too (``base``), so a person gave
+    that place, and nobody has moved anything on the account since, or it leads. NOR WHERE
+    REKORDBOX'S ROWS STAND ELSEWHERE than that sync left them: our own write may have carried it.
+    """
+    if kept is None or not kept.owed or _moved_since_whole(held, kept, listed, alias=alias):
+        return frozenset()
+    if pair_merge.order_changed(rows, base.rekordbox):
+        return frozenset()
+    return pair_merge.out_of_run(base.account, base.rekordbox, {as_key(row) for row in kept.owed})
+
+
+def _moved_since_whole(held: Any, kept: Any, listed: Sequence[str], *, alias: Callable[[str], str]) -> bool:
+    """Whether a person has moved anything on the account since the last whole sync, put back since or not (R-3114).
+
+    BY EVERY ORDER A SYNC SINCE FOUND IT IN, never the last alone, which says nothing of a move
+    before it. A way one of our own writes took it is no person's, and what comes after is read
+    against where that write left it.
+    """
+    def keys(ids: Sequence[str]) -> tuple[str, ...]:
+        return pair_merge.distinct(map(alias, ids))
+
+    stood = [keys(held.account or ())]
+    for began, ended in (*held.order_ways, (kept.account, kept.account), (listed, listed)):
+        found, left = keys(began), keys(ended)
+        if any(pair_merge.order_changed(found, one) for one in stood):
+            return True
+        stood = [left] if pair_merge.order_changed(left, found) else [*stood, left]
+    return False
+
+
 def _rows_held(
     kept: Any,
     keys: Collection[str],
@@ -2016,6 +2086,7 @@ def _with_rows_left(
     left: Collection[str],
     *,
     reads: Collection[str],
+    given: Collection[str] = (),
     held_then: Collection[str],
     own: Collection[str] = frozenset(),
 ) -> tuple[str, ...]:
@@ -2024,14 +2095,16 @@ def _with_rows_left(
     And behind a track rekordbox did not hold at the last sync (``held_then``) that stands
     there and is ``listed`` ahead of it, so one put first on the account stays first, as it
     does once every track reads. One that ``reads`` goes by every row held then and not by the
-    one before it alone, which may be new or stand elsewhere on the account (R-3099). One of our
+    one before it alone, which may be new or stand elsewhere on the account (R-3099). One whose
+    place a person has ``given`` goes behind no track rekordbox has behind it (R-3114). One of our
     ``own`` adds the account lists last goes ahead of it or not as rekordbox has the two (R-3150).
     """
     placed = list(pair_merge.distinct(leading))
     for index, key in enumerate(rows):
         if key not in left:
             continue
-        ahead = set(listed[: listed.index(key)]).difference(held_then, own) | set(own).intersection(rows[:index])
+        behind = rows[index:] if key in given else ()
+        ahead = set(listed[: listed.index(key)]).difference(held_then, own, behind) | set(own).intersection(rows[:index])
         by = placed if key not in reads else set(held_then).intersection(placed)
         at = next((placed.index(one) + 1 for one in reversed(rows[:index]) if one in by), 0)
         if key in reads:
