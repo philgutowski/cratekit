@@ -4647,3 +4647,58 @@ of that track and two more syncs within those hours, and no track is lost.
 **Closes when:** something other than the list tells a person's order from an older one served again, such as a
 date Tidal gives of the playlist's last change. No issue: it is the six hours the pair's other orders wait
 (R-3061), and nothing read today can shorten it.
+
+---
+
+## R-3139. The check before the write advises a continue that is refused where the old list served does not show the track a person added
+
+**Found:** at the build of R-3094, #1908, 2026-12-25.
+
+**The mechanism.** The advice reads what the list served holds. Where a person puts a track on Tidal while the gate waits and the
+list served is the plan's own, the track is seen only by the read from further on, which answers that the list is old and not
+why. The same where the track has no date, as one Tidal lists with no title has none, since an older list may show it.
+And where the track was put there after the plan read that list and before the plan was held, which is as long as the rest of
+the plan takes to read: its date is then from before the moment the check compares.
+
+**Measured cost.** Driven on fakes through `sync pair`: 6 put back while the gate waited, the plan's list served. Refused with
+nothing written, the step a wait and a continue, and that continue says the list gained 1 track and names a new run.
+
+**Closes when:** the read from further on says which tracks it found. Ledger only: one wasted continue, which then says why.
+
+---
+
+## R-3140. A pair left out of a plan over an old list is said to be synced lately where its last sync is hours or days past
+
+**Found:** at the build of R-3094, #1908, 2026-12-25.
+
+**The mechanism.** A pair that lacks a track a sync put on Tidal has its list read again at the plan however long ago that
+sync was (R-3067). Where that read says the list is old, the plan leaves the pair out in the sentence for a pair synced under
+six hours ago. R-3094 put the hours into the check before the write alone.
+
+**Measured cost.** Driven on fakes through `sync pair`: seven hours after a sync, 6 taken off on Tidal, 7 and 6 added there,
+the list with 7 alone served. The pair is left out, as it must be, and the step named is right, but the message says it `was
+synced lately`. The new run R-3094's refusal names says so too while the old list is still served.
+
+**Closes when:** the plan's sentence says the hours past six, as the check's does. Earns an issue: it tells a person something false.
+
+---
+
+## R-3141. The check before the write says every list moved where one of two only read as old, and that a continue refuses again where a person may undo the change
+
+**Found:** at the review of R-3094, #1908, 2026-12-25.
+
+**The mechanism.** `_stale` words its refusal once for all its lists. One list that moved beside one served old is headed `2
+list(s) moved since the plan`. And its step for a moved list says a continue `refuses again`, which stops being so once a person
+takes off again on Tidal the track they put there while the gate waited. Both are older than R-3094, which adds a list served
+old that gained a track to those it says so of.
+
+**Measured cost.** Driven by the review on fakes through `sync pair`: a run part written, 5 put on Tidal after its write and
+taken off again, an old list with 5 served. The new run named reached the same end as the continue would have, with an order
+owed and with none. Each list is still named with what is known of it.
+
+With this machine's clock two seconds behind Tidal's and the plan made at once, a track put on and taken off just before the
+plan is said to be gained since it, and a new run named that a continue would not have needed. The skew between real clocks is
+not measured.
+
+**Closes when:** the heading counts the two kinds apart and the step says a continue may be refused. Ledger only: words, and the
+step named always works.
