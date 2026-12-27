@@ -512,3 +512,15 @@ def test_each_worker_is_its_own_background_command(flat):
     assert "never several with `&` in one shell" in flat
     assert "macOS has no `timeout`" in flat
     assert "the keychain touch's watchdog is a loop" in flat
+
+
+def test_readiness_lists_every_permission_and_holds_nothing_on_a_dialog(text):
+    """U1215: the crate-sync rule, read against readiness."""
+    ready = " ".join(text.split("\n## 1a. Readiness", 1)[1].split("\n## 2.", 1)[0].split())
+    plan = ready[ready.index("**3. Lay out the plan in one message.**"): ready.index("**4. Ask for each")]
+    for named in ("list every permission", "the app access for rekordbox, asked for now",
+                  "full screen control, asked for once", "the keychain prompts", "the gates"):
+        assert named in plan, named
+    asks = ready[ready.index("**4. Ask for each"):]
+    assert "A `request_access` goes out only straight after a message of his" in asks
+    assert "one nobody answers is recorded and not sent again until he writes" in asks

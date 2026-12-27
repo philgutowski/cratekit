@@ -207,7 +207,11 @@ the tab. Only a change to a playlist of Phillip's own is his.
 **3. Lay out the plan in one message.** What is in place; what this
 sitting will supply itself and how; what it needs from him, in the order it
 will ask; and what waits on the world. Short lines, no card numbers without
-their name.
+their name. **Among what it needs, list every permission**, each with
+why and when: the app access for rekordbox, asked for now; full screen
+control, asked for once when the sitting first needs rekordbox's screen,
+since it takes the screen and is given back after use; the keychain prompts;
+and the gates, which CLAUDE.md already gives the session to answer.
 
 **4. Ask for each missing piece, one step at a time.** Each message carries
 one step, in the form below. Post a macOS notification naming the same
@@ -218,7 +222,10 @@ it done, by the system's own record where there is one (below). Order the
 steps so the ones that unblock the most come first:
 desktop control, then the drive and power, then the keychain prompts (say
 before running each touch that prompts are coming and to answer Always
-Allow), then choices only he can make. **"Begin", "go", "start with what you
+Allow), then choices only he can make. A `request_access` goes out only
+straight after a message of his, with any backup the ages call for already
+running in the background; one nobody answers is recorded and not sent again
+until he writes. **"Begin", "go", "start with what you
 have" or anything like it ends readiness at once**: record what was not in
 place in STATE.md, plan around it, and ask nothing more for the rest of the
 sitting. When every step is satisfied, say so in one line and begin.

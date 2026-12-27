@@ -810,6 +810,20 @@ def test_the_background_route_names_what_works_as_measured(text):
         text.split("\n## 1.", 1)[0])
 
 
+def test_the_background_route_folds_folders_but_selects_no_playlist(text):
+    """U1215: sitting 137 measured the tree, so a playlist delete is never tried on this route."""
+    route = _background(text)
+    works, fails = route.split("**What does not work**", 1)
+    assert "A click on a folder's triangle in the playlist tree folds or unfolds it" in works
+    assert "folding the upper folders brings the lower ones into view" in works
+    assert "a playlist row cannot be selected and the tree does not scroll, so Delete Playlist" in fails
+    assert "needs full screen control" in fails
+    # Presence covers both grants, and a pass's ask is for the second alone.
+    one = _flat(text.split("\n## 1.", 1)[1].split("\n## 2.", 1)[0])
+    assert "there this ask is for full screen control alone" in one
+    assert "With the app access for rekordbox held, the visit then has a background route" in route
+
+
 def test_the_background_route_says_what_does_not_work_and_leaves_every_dyn_row(text):
     """U1155: no Analyze Track in the background, so dyn rows wait with --leave and are named owed."""
     route = _background(text)
