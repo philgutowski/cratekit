@@ -387,6 +387,15 @@ leads and only the named rows stay. Nor is the snapshot's order what such a row 
 a sync that skipped rekordbox may have moved another returned track on the account itself, and that
 move of ours read as a person's.
 
+Which tracks the service withdrew has to be said there too (R-3151). Only the snapshot said it, so
+one a skipped sync was the first to miss was still at its old place in the record, and listed last again it
+read as moved there. Naming each such row looked enough and undid a person's move: a track moved on the
+account, that move not yet in rekordbox, and then withdrawn has no place on the account to show it by. So one
+is named only where the order the last skipped sync kept has it unmoved, and one off the account by
+then and not named is not known, or the second skipped sync forgets what the first knew. One the catalogue
+could not answer for is in doubt, and takes the others' names with it: of two listed again the
+other way about, the one named alone would stand by an order the other is no part of.
+
 Where a row stays is a question about every row, not the one before it. Put straight behind its
 neighbour in rekordbox it went wherever that neighbour stood on the account, so a last track nobody had
 moved ended second behind one new on both sides. A row that reads is put where the fewest of the rows held
