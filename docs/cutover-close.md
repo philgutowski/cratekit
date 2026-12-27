@@ -2,14 +2,12 @@
 
 What closing U29 (#29) still takes, one line per Feature Inventory row the
 records still owe, sorted by what closes it: Phillip's word, a run on a
-throwaway at an ordinary sitting, or something only Phillip or new hardware
-can supply. U1190 wrote it as a reading, not a build: no row ran, no
+throwaway at an ordinary sitting, or something only Phillip can supply. U1190 wrote it as a reading, not a build: no row ran, no
 disposition changed, and nothing was posted on #29 or A5 (#178). Sitting 136
 then proved five of its rows, and they are taken out of the lists below. **A5
 was closed as not planned on 2026-12-27**, decided by Phillip, with line 9,
 the bare metal restore onto a spare drive, dropped and not proven. No count
-below changes for it. Whatever this page
-proposes is proven only by the sittings and Phillip's answers that follow.
+below changes for it. Whatever this page proposes is proven only by the sittings and Phillip's answers that follow.
 
 **Read on** `e7d68eb723002acb7e96de4809cd81655fb0dce2` (`main`, 2026-12-22),
 from these records, each cited below by the short name in brackets:
