@@ -2031,8 +2031,11 @@ def _left_behind(
     BY THE ORDER ``kept``, whatever reads now. The account's order put each of ``late`` before these, which
     a track that reads would have had written, so none did: a track moved between them since is not one.
     One rekordbox had no row for is one too. NOT ONE THAT A PERSON HAS PUT A ROW OF ``late`` BEHIND in
-    rekordbox since, whose rows now are ``here``: both sides then have it so.
+    rekordbox since, whose rows now are ``here``, or taken that row off. NONE WHERE THE SYNC THAT KEPT IT
+    COULD NOT PLACE ONE OF ``late``, not listed then or not read: rekordbox's place for it may be that sync's guess.
     """
+    if any(alias(track) in late for one in kept.unseen for track in one.tracks):
+        return frozenset()
     keys = [alias(one) for one in kept.account]
     rows = {key: index for index, key in enumerate(map(as_key, kept.rekordbox))}
     found: set[str] = set()
@@ -2046,7 +2049,7 @@ def _left_behind(
                 break
             found.add(one)
     now = {key: index for index, key in enumerate(here)}
-    since = {one for one in found for key in late if rows.get(one, -1) > rows[key] and now.get(one, len(now)) < now.get(key, -1)}
+    since = {one for one in found for key in late if now.get(one, len(now)) < now.get(key, len(now))}
     return frozenset(found - since)
 
 

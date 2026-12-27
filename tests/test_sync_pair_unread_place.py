@@ -2417,3 +2417,46 @@ def test_a_row_taken_off_tidal_and_put_back_last_there_goes_before_it(four, unre
     exited(sync())
     _stands(four, "43261", "43261")
     _reads_again(four, "43261")
+
+
+def _short_whole(pair: Twice, absent: str) -> None:
+    """A whole sync served without this track, though Tidal counted it."""
+    _short_of(pair, absent, skips_rekordbox=False)
+
+
+@pytest.mark.parametrize("again", ((), ("rekordbox",), ("account",)))
+@pytest.mark.parametrize("tidal", ("32146", "42136", "43126"))
+def test_a_place_a_short_list_gave_the_row_itself_moves_nothing(four, tidal, again):
+    """Without 6 that sync put it behind 1 in rekordbox, ahead of the one moved there, which no person did."""
+    _added_behind(four)
+    _reads(four)
+    four.puts(*"43216")
+    _on_tidal(four, tidal)
+    _short_whole(four, "6")
+    for side in again:
+        _skipping(side)
+    _reads_again(four, tidal)
+
+
+@pytest.mark.parametrize("absent", ("5", "6"))
+def test_two_rows_added_together_are_not_parted_by_a_short_list_without_one(four, absent):
+    _reads(four, "1")
+    _on_tidal(four, "4321")
+    exited(sync())
+    four.puts(*"432651", add=("5", "6"))
+    _skipping("rekordbox")
+    _reads(four)
+    four.right()
+    _short_whole(four, absent)
+    exited(sync())
+    assert "".join(four.held) in ("432165", "432651")
+
+
+def test_a_row_taken_off_in_rekordbox_since_comes_back_where_tidal_has_it(four):
+    """As before: no sync recorded it on both sides, so Tidal's is an addition."""
+    _added_behind(four)
+    _reads(four)
+    four.right()
+    four.takes_off("rekordbox", "6")
+    _on_tidal(four, "34216")
+    _reads_again(four, "34216")

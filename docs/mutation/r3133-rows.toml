@@ -127,3 +127,23 @@ old = '''    return frozenset(found - since)
 '''
 new = '''    return frozenset(found)
 '''
+
+[[rows]]
+id = "R13_a_guess_counts"
+description = "_left_behind: a place a sync gave a row it was not served is read as a person's"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''    if any(alias(track) in late for one in kept.unseen for track in one.tracks):
+'''
+new = '''    if any(alias(track) in late for one in kept.unseen for track in one.moved):
+'''
+
+[[rows]]
+id = "R14_taken_off_since"
+description = "_left_behind: a row taken off in rekordbox since is put there all the same"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''now.get(key, len(now))}'''
+new = '''now.get(key, -1)}'''
