@@ -260,6 +260,13 @@ which may name a track Tidal refused; an earlier stop's own record is the only p
 orders its moves left, so the snapshot has to take them from there too; and a wait keeps the pair from
 being recorded, so an order a person makes meanwhile has to be told by what the wait itself read.
 
+And the same list can be older than one of the order's own tracks (R-3143, 2026-12-27). It was read as
+the landing with that track not listed yet, so the track went out of rekordbox as well. The order the
+moves leave was compared only where Tidal had held all of it, so each earlier order is now held against
+the rest of it too, and the tracks the list lacks have to be the ones Tidal lacked then. Lacking one it
+held, the list is from after it was taken off. What the plan itself read counts as such an order: nothing
+else keeps one a person made on Tidal just before the write that added the track.
+
 ## A stop leaves an order as a skipped side does (R-3044, 2026-12-24)
 
 A sync that stops moves no snapshot either, so what it wrote in rekordbox, or found on the account

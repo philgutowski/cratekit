@@ -3443,7 +3443,9 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   apart agree. Where a stopped sync's moves are not all known to have landed and Tidal
   stood in that new order before them, under six hours before for one from before the last
   whole sync, a list showing it may be an old one, so for six hours after the last move it waits
-  for those two readings as well (R-3085). An order you make on Tidal after a sync read that new
+  for those two readings as well (R-3085). It waits too for a list that lacks a track put on Tidal since Tidal
+  stood in the rest of that order without it, which may be from before that track was added (R-3143). So where you
+  take such a track off Tidal yourself after the stop, it leaves rekordbox one sync later. An order you make on Tidal after a sync read that new
   order there still leads, at the third sync that reads it, but for one the stopped moves passed through,
   which holds the pair until you move the playlist off it or release the pair. Nothing is moved again meanwhile, and a continue of a stopped
   run only reads the order. A stopped order records how many moves Tidal
