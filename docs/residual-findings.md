@@ -4794,3 +4794,15 @@ step named always works.
 **Measured cost.** Driven on fakes through `sync pair`, the same before R-3104. Synced as 1, 2, 3, 4; 4 served with no title and put before 3 on Tidal, and rekordbox skipped; rekordbox put to 2, 1, 3, 4 and Tidal skipped; rekordbox put to 1, 3, 2, 4 and that sync stopped before a move, rekordbox skipped; rekordbox put to 1, 2, 4, 3, as Tidal stands, and Tidal skipped again; 4 read again: the next sync left both sides 1, 3, 2, 4. The same with no sync that skipped Tidal before the stop, with that last skip before rekordbox is put so, and with the stop pending or continued. With 4 taken out of rekordbox and the rest put to 3, 2, 1, both end 1, 3, 2. No track is lost.
 
 **Closes when:** both questions are asked there too, driven through `sync pair`. An issue: the order a person made is undone on both sides and the pair said synced.
+
+---
+
+## R-3149. a stream the provider refused is recorded with its full request address, the account's session identifier in it
+
+**Found:** at sitting 137, 2026-12-27, reading `crate sync leftovers`.
+
+**The mechanism.** `_judge_stream` in `src/cratekit/acquire/vendored.py` builds the `StreamRefused` message with the HTTP error's own text, and that text ends in the request's full address, whose query carries `sessionId`. The message is kept as the track's reason, so the leftovers log (`.cratekit/local/sync_leftovers.json` on the library volume) holds the identifier, and `crate sync leftovers` prints it on every read, to a terminal, a JSON envelope or a session's transcript.
+
+**Measured cost.** Ten entries of the live log carried it at this sitting, one distinct value. Whether the identifier alone still signs a request was not tried, and whether the files backup carries that folder was not read. `src/cratekit/tagging/discogs.py` already takes its own token out of every note it keeps, so this is the one catalogue path seen to keep a credential.
+
+**Closes when:** a refused stream's reason names the track, the status and the endpoint with no query, wherever an HTTP error's text is kept or printed on the acquire path, a test holds it, and the next write of the leftovers log takes the identifier out of the entries already there. It earns an issue: a credential is written to disk and printed.
