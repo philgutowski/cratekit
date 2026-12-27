@@ -3544,7 +3544,9 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   leads, unless you moved it on Tidal since, or moved the track there past a
   row you had put in rekordbox since the last whole sync: it then goes where
   Tidal has it. Of two that changed places on Tidal either may be the one you
-  moved, so both stay there. A sync
+  moved, so both stay there. Where a sync since was served the playlist short,
+  or a sync that skipped a side found such a track moved on Tidal, only a row
+  still last there goes before it, whatever was moved. A sync
   that skipped a side after a stopped sync of the pair, and took a later order
   than the stopped one, counts the same, where the stop came before its first
   move on Tidal (R-3079). A sync by a version before these, one that finishes a

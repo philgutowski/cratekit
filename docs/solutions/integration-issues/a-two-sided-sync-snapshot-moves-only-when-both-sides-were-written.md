@@ -399,10 +399,15 @@ order is read after those moves, so the row is one nobody moved where it stands 
 by the fewest moves that explain the listing now (`pair_merge.moved_among`). Asking that no track have
 changed sides with it is too strict, since another moved past it is no move of the row. And the unread
 track is asked the same: one a person put between two such rows stays there, so neither row passes it.
-That question has two traps, both found by the review. One that moved and passed none of those rows
-says nothing of them. And the kept order is no measure for it after a list served short: that sync kept
-a move nobody took as where the track stands, or a guess at where one not listed does, so it is judged
-from where it was last known to stand, which the kept order says beside it (`pairs.Unseen`).
+One that moved and passed none of those rows says nothing of them.
+
+The kept order is no measure for either question once a list was served short, or a skipped sync found
+an unread track moved: it then holds a move nobody took as where the track stands, or a guess at where
+one not listed does. Judging from where each was last known to stand (`pairs.Unseen`) was tried and
+failed four ways at the second review: a row added after the move, a track put back, a move of the row
+itself, and a listing without the row that was passed. So the wider rule holds only where the list is
+whole and the kept order names no track it could not place, and elsewhere R-3081's stands as it was,
+for a row still last. Where a record cannot say who moved what, narrow the rule, do not infer more.
 
 ## And a move of it is a change of the account's order (R-3054, 2026-12-24)
 

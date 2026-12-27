@@ -8,6 +8,6 @@ issue: yes
 
 **Measured cost.** Driven on fakes through `sync pair`, the same on `main`: rekordbox at 4, 6, 1, 3, 2 and a Tidal playlist at 4, 1, 3, 2 with 1 served with no title, paired by a sync with rekordbox skipped, then a whole one: both sides end 4, 1, 6, 3, 2, where they end 4, 6, 1, 3, 2 with every track read. Rekordbox at 4, 3, 2, 6, 1 and Tidal at 4, 3, 2, 1 end 4, 3, 2, 1, 6. No track is lost.
 
-Not R-3051, whose first sync writes rekordbox.
+Neither R-3051, whose first sync writes rekordbox, nor R-3132 or R-3133, whose skipped sync comes after a whole one and says the row is owed.
 
 **Closes when:** a first sync that skips rekordbox says which rows it added are owed rekordbox's place, or the next one reads them so, driven through `sync pair`. An issue: an order a person made in rekordbox is undone and the pair said synced.

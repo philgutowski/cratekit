@@ -4502,7 +4502,7 @@ removal, and the row comes back by itself.
 
 **Closes when:** a row a skipped sync added and moved stays before such a track while it stands where that write left it, a person's move of either still followed, driven through `sync pair`. An issue: an order a person made in rekordbox is undone and the pair said synced.
 
-**Closed 2026-12-27, #1953.** The order that sync kept already said where its own write left the row and that rekordbox's place is owed for it. A row standing so, by the fewest moves that explain Tidal's list now, goes before that track on both sides (`pair_plan._added_there`, `pair_plan._moved_since`), last there or up its list. It passes no unread track a person may have moved there past a row put in rekordbox since the last whole sync (`pair_plan._moved_past`), one last on Tidal too (`docs/restart/r3130.md`).
+**Closed 2026-12-27, #1953.** The order that sync kept already said where its own write left the row and that rekordbox's place is owed for it. A row standing so, by the fewest moves that explain Tidal's list now, goes before that track on both sides (`pair_plan._added_there`, `pair_plan._moved_since`), last there or up its list. It passes no unread track a person may have moved there past a row put in rekordbox since the last whole sync (`pair_plan._moved_past`), one last on Tidal too. Only where the list is whole and the kept order names no track it could not place: after a list served short, or a skipped sync that found an unread track moved, a row moved up still goes behind, as before (`docs/restart/r3130.md`).
 
 ---
 
