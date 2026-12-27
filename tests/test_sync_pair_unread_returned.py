@@ -1020,3 +1020,12 @@ def test_only_beside_a_stop_does_a_syncs_own_add_go_by_rekordboxs_order(four, mo
     monkeypatch.setattr(pair_plan, "_with_rows_left", lambda *a, **said: asked.append(said["own"]) or given(*a, **said))
     _skipping("rekordbox")
     assert asked and all(bool(own) is stopped for own in asked)
+
+
+def test_after_a_stop_and_a_skipped_sync_one_added_since_and_moved_leads_as_with_no_stop(four):
+    """R-3099's rule there, stop or none: 5 was known to that sync, so moved since it takes the row along."""
+    _stopped_after_a_skip(four, "account")
+    _skipping("rekordbox")
+    assert four.provider.members == ["t5", "t1", "t2", "t4", "t3"] and four.pair().order_left.returned == ("t3",)
+    _back(four, "15243")
+    _reads_and_settles(four, "15243")

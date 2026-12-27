@@ -1837,11 +1837,11 @@ def _held_beside(
     """:func:`_held_since` beside a stopped ``write``, over or finished here: whose rows stay in rekordbox (R-3150).
 
     ONLY THOSE A SYNC THAT SKIPPED A SIDE NAMED and each since has said again, never one the record
-    alone shows, since what a stop sent may be what put it there. EACH WHERE THE ACCOUNT LISTS IT AS
-    IT WAS LAST LEFT: by the last stop, as far as its moves may have gone and what it asked for last,
-    or by a sync since that skipped a side. One a person may have moved past another follows that move,
-    and so do all where the last snapshot's tracks stand in another order, in the list or in the one
-    this sync is ``going`` to.
+    alone shows, since what a stop sent may be what put it there. NONE where the last snapshot's
+    tracks stand in another order than was kept, in the list or in the one this sync is ``going`` to.
+    AFTER A SYNC SINCE THAT SKIPPED A SIDE, by :func:`_held_since` as it is. Before one, EACH WHERE
+    THE ACCOUNT LISTS IT AS THE LAST STOP LEFT IT, as far as its moves may have gone and what it
+    asked for last: one a person may have moved past another follows that move.
     """
     kept = held.order_left
     if kept is None or not kept.returned:
@@ -1857,8 +1857,9 @@ def _held_beside(
     if pair_merge.order_changed(among(going), among((*kept.account, *kept.returned))):
         return frozenset()
     last = max(write.stops or (write,), key=lambda one: one.at)
-    ways = [kept.account] if _kept_order(held, last) is not None else [(*way, *last.target) for way in last.ways]
-    ways = [(*way, *kept.returned) for way in ways]
+    if _kept_order(held, last) is not None:
+        return _held_since(kept, listed=listed, alias=alias)
+    ways = [(*way, *last.target, *kept.returned) for way in last.ways]
     now = order(listed)
     stood = [order(way) for way in ways if not pair_merge.order_changed(among(way), among(listed))]
     return frozenset(
