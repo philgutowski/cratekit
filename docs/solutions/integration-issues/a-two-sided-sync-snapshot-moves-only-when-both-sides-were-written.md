@@ -217,6 +217,16 @@ that finds it sends the rest of the order, the stopped order is what stands on t
 as the person's; the order is kept once before the account is asked, so that is told from the plan, not
 from where the list ended. And a track an earlier sync had said was moved, put back since, is off that way too.
 
+The older rule had that first trap as well (R-3137): a move truly a person's, read right from the list,
+is kept by the very sync whose order then undoes it, and the stopped order leads in its name. What was
+moved is true of the list and no longer of the account. So once the order is sent and read back, a track it
+has where the stopped order was taking it is not kept as moved. Two things tell the wrong tracks from the
+right. The plan alone knows which tracks it placed by the stopped order and which it left where the person
+put them. And a move from before the stop is in that order, since a write puts a track it cannot read behind
+the one listed before it: so it is kept where that order has it behind the same track as where it began. Asking
+only whether it had been moved where the stop began let a finishing sync that itself stopped keep the fault,
+its record beginning from the person's list while its order undid it.
+
 What was known of the past was at first held against a person for good, so putting Tidal back as it had
 stood was undone days later. It lapses (R-3061): past the six hours a list may be old, two readings
 agreeing make such an order a person's. The trap is what the hours count from. Not the time beside the

@@ -4626,6 +4626,8 @@ pair is said synced. No track is lost.
 **Closes when:** a sync that moves such a track itself keeps no move of it, or keeps it where the person put it,
 driven through `sync pair`. An issue: the last order a person made is undone and the pair said synced.
 
+**Closed 2026-12-27, #1962.** The plan says which tracks it does not read its order puts where the stopped one was taking them (`PairPlan.unread_finished`), and once that order is sent and read back `pair_write._unseen` keeps no move of one, unless the stopped order was itself made around it (`pair_stopped.kept_behind`, `docs/restart/r3137.md`). `tests/test_sync_pair_order_after_stop.py` drives it. Where the finishing sync stopped too with every move landed, the next sends nothing and it is as it was, a residual of that unit.
+
 ---
 
 ## R-3138. Within six hours of the last sync that wrote both sides, a move made on Tidal of a track it gives no title after a stopped sync pair is still undone

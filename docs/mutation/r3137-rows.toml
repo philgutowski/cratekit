@@ -1,0 +1,262 @@
+name = "r3137"
+pass_kind = "full"
+
+[[rows]]
+id = "N1_rule_off"
+description = "_unseen: the rule is never asked, so the finishing sync keeps the move its own order undid"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+        if sent and track in one.unread_finished and not pair_merge.moved_among(
+            order, one.finished_from, (track,), readable, in_doubt=track in moved_before
+        ):
+'''
+new = '''
+        if False and track in one.unread_finished and not pair_merge.moved_among(
+            order, one.finished_from, (track,), readable, in_doubt=track in moved_before
+        ):
+'''
+
+[[rows]]
+id = "N2_before_asking"
+description = "_unseen: asked before Tidal is asked for anything too, so a finish that stops with nothing landed forgets the move"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+        if sent and track in one.unread_finished and not pair_merge.moved_among(
+            order, one.finished_from, (track,), readable, in_doubt=track in moved_before
+        ):
+'''
+new = '''
+        if track in one.unread_finished and not pair_merge.moved_among(
+            order, one.finished_from, (track,), readable, in_doubt=track in moved_before
+        ):
+'''
+
+[[rows]]
+id = "N3_any_track"
+description = "_unseen: any track not read is asked, one the finish left where the person put it among them"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+        if sent and track in one.unread_finished and not pair_merge.moved_among(
+            order, one.finished_from, (track,), readable, in_doubt=track in moved_before
+        ):
+'''
+new = '''
+        if sent and True and not pair_merge.moved_among(
+            order, one.finished_from, (track,), readable, in_doubt=track in moved_before
+        ):
+'''
+
+[[rows]]
+id = "N4_from_before_the_stop"
+description = "_unseen: a move the stopped order was itself made around is let go of too"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+        if sent and track in one.unread_finished and not pair_merge.moved_among(
+            order, one.finished_from, (track,), readable, in_doubt=track in moved_before
+        ):
+'''
+new = '''
+        if sent and track in one.unread_finished:
+'''
+
+[[rows]]
+id = "N5_where_the_stop_began"
+description = "_unseen: judged where the stop began though its order did not keep the track there"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+        if sent and track in one.unread_finished and not pair_merge.moved_among(
+            order, one.finished_from, (track,), readable, in_doubt=track in moved_before
+        ):
+'''
+new = '''
+        if sent and track in one.unread_finished and not pair_merge.moved_among(
+            order, one.stop_began, (track,), readable, in_doubt=track in moved_before
+        ):
+'''
+
+[[rows]]
+id = "N6_as_listed"
+description = "_unseen: judged where the account lists it now"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+        if sent and track in one.unread_finished and not pair_merge.moved_among(
+            order, one.finished_from, (track,), readable, in_doubt=track in moved_before
+        ):
+'''
+new = '''
+        if sent and track in one.unread_finished and not pair_merge.moved_among(
+            order, listed, (track,), readable, in_doubt=track in moved_before
+        ):
+'''
+
+[[rows]]
+id = "N7_doubt"
+description = "_unseen: a track already known moved is judged there without the doubt a kept move is given"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+        if sent and track in one.unread_finished and not pair_merge.moved_among(
+            order, one.finished_from, (track,), readable, in_doubt=track in moved_before
+        ):
+'''
+new = '''
+        if sent and track in one.unread_finished and not pair_merge.moved_among(
+            order, one.finished_from, (track,), readable, in_doubt=False
+        ):
+'''
+
+[[rows]]
+id = "N8_moved_flag"
+description = "order_left: the rule is told an order was sent whenever Tidal was read back, one that sent none among them"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+        unseen=_unseen(one, held, was, taken, listed, sent=bool(moved)),
+'''
+new = '''
+        unseen=_unseen(one, held, was, taken, listed, sent=account_after is not None),
+'''
+
+[[rows]]
+id = "N9_no_order"
+description = "plan: the tracks are named though the plan has no order to send"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+        tuple(one for one in taking if one in unread) if account_order is not None and not ended else ()
+'''
+new = '''
+        tuple(one for one in taking if one in unread) if not ended else ()
+'''
+
+[[rows]]
+id = "N10_ended"
+description = "plan: named also once a sync since finished that order, so a move it kept in place is let go of"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+        tuple(one for one in taking if one in unread) if account_order is not None and not ended else ()
+'''
+new = '''
+        tuple(one for one in taking if one in unread) if account_order is not None else ()
+'''
+
+[[rows]]
+id = "N11_all_unread"
+description = "plan: every track not read is named, one kept where the person put it too"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+        tuple(one for one in taking if one in unread) if account_order is not None and not ended else ()
+'''
+new = '''
+        tuple(unread) if account_order is not None and not ended else ()
+'''
+
+[[rows]]
+id = "N12_behind_kept"
+description = "kept_behind: a track is kept whatever it stands behind in the order owed"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+    return tuple(one for one in start if one not in tracks or one in found and found[one] == asked[one])
+'''
+new = '''
+    return tuple(one for one in start if one not in tracks or one in found)
+'''
+
+[[rows]]
+id = "N13_behind_dropped"
+description = "kept_behind: every one of the tracks is left out"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+    return tuple(one for one in start if one not in tracks or one in found and found[one] == asked[one])
+'''
+new = '''
+    return tuple(one for one in start if one not in tracks)
+'''
+
+[[rows]]
+id = "N14_front"
+description = "kept_behind: one first in both is behind nothing, so is not kept"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+    return tuple(one for one in start if one not in tracks or one in found and found[one] == asked[one])
+'''
+new = '''
+    return tuple(one for one in start if one not in tracks or found.get(one) and found[one] == asked[one])
+'''
+
+[[rows]]
+id = "N15_only_shared"
+description = "kept_behind: a track only one of the two orders holds counts as the one it stands behind"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+        shown = [one for one in dict.fromkeys(order) if one in other]
+'''
+new = '''
+        shown = list(dict.fromkeys(order))
+'''
+
+[[rows]]
+id = "S1_moved_off"
+description = "sample, R-3096: _moved_off is asked where the write has an order to send"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+    if one.withheld or one.account_order is not None:
+'''
+new = '''
+    if one.withheld:
+'''
+
+[[rows]]
+id = "S2_put_back"
+description = "sample, R-3096: one listed back where the stop left it is not let go of"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+        if before is not None and before.by_stop and track in one.account_listed and not pair_merge.moved_among(
+'''
+new = '''
+        if False and before.by_stop and track in one.account_listed and not pair_merge.moved_among(
+'''
+
+[[rows]]
+id = "S3_began"
+description = "sample, R-3060: a stop's own moves are never asked about"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+        places = (there, began) if began else (there,)
+'''
+new = '''
+        places = (there,)
+'''
