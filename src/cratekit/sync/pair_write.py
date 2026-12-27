@@ -1816,8 +1816,12 @@ def _write_account(
             # that a write whose adds were all answered makes.
             steps.mark(STEP_DATES, {**own_dates(), **(steps.get(STEP_DATES) or {})})
             # THE ORDER THESE LEAVE, which has no track the account refused or never took.
-            stood = pair_stopped.stood_before((way for _until, way in one.ways_gone), end)
-            steps.mark(STEP_MOVING, pair_stopped.moving_step(at=at, start=start, end=end, stood=stood))
+            gone = [way for _until, way in one.ways_gone]
+            stood = {
+                "stood": pair_stopped.stood_before(gone, end),
+                "stood_short": pair_stopped.stood_short(gone, end),
+            }
+            steps.mark(STEP_MOVING, pair_stopped.moving_step(at=at, start=start, end=end, **stood))
             steps.carry()
             moves_sent.append(end)
 
@@ -1828,7 +1832,7 @@ def _write_account(
                 steps.mark(
                     STEP_MOVING,
                     pair_stopped.moving_step(
-                        at=at, start=start, end=end, sent=sent, landed=landed, sent_at=timestamp(), stood=stood
+                        at=at, start=start, end=end, sent=sent, landed=landed, sent_at=timestamp(), **stood
                     ),
                 )
                 steps.carry()

@@ -244,7 +244,10 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     if stopped_write is not None and stopped_write.pending:
         # U231. An order sent with no read back is pending, so this raises to
         # hold the pair while no reading can be trusted (a first sync too, R-1376).
-        _pending(reader, target, held, name, stopped_write, tuple(listed_order or account_now))
+        # R-3143. A track whose row rekordbox did not hold as that write read it was put there since.
+        then = set(stopped_write.rekordbox)
+        put_anew = {canon[row] for row, member in rekordbox.memberships() if row in canon and (row, member) not in then}
+        _pending(reader, target, held, name, stopped_write, tuple(listed_order or account_now), put_anew=put_anew)
     # U225. When the stopped write committed rekordbox too, the bases are what
     # it left; otherwise neither moves (both or neither). A first sync has no
     # base, so nothing is folded (R-1376), and
@@ -1086,7 +1089,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             else ()
         ),
         stop_began=stopped_write.start if stopped_write is not None else (),
-        ways_gone=_ways_gone(held, stopped_write),
+        ways_gone=_ways_gone(held, stopped_write, () if short is not None else tuple(listed_order or account_now)),
         finishing=(
             based_on.run_id
             if (folded or stopped is not None or reordered_since_stop)
@@ -1437,12 +1440,15 @@ def _since_finished(
     raise _order_moved(target, name, write.run_id, "the account's order is read as yours")
 
 
-def _ways_gone(held: Any, write: pair_stopped.StoppedWrite | None) -> tuple[tuple[str, Any], ...]:
+def _ways_gone(
+    held: Any, write: pair_stopped.StoppedWrite | None, reading: Sequence[str] = ()
+) -> tuple[tuple[str, Any], ...]:
     """``PairPlan.ways_gone``: each way the account's order is known to have gone, the provider still serving it maybe (R-3085).
 
     The ones a snapshot let go of under :data:`pair_held.LATELY` ago, then those since, its own order
     first. A stop's moves only so far as they are known to have landed, ONE WAY FOR THEM ALL:
     one for each would leave no room for an older order past ``pairs.WAYS_KEPT`` of them.
+    Last the ``reading`` this plan is of, which holds none of the tracks its write adds (R-3143).
     """
     from cratekit.favorites import placeholders
 
@@ -1452,7 +1458,8 @@ def _ways_gone(held: Any, write: pair_stopped.StoppedWrite | None) -> tuple[tupl
     snapshot = tuple(held.account or ())
     stops = write.stops if write is not None else ()
     landed = ((one.start, pair_stopped.passed(one.start, one.target)[: one.landed + 1][-1]) for one in stops)
-    since = ((snapshot, snapshot), *held.order_ways, *landed)
+    read = (tuple(reading), tuple(reading))
+    since = ((snapshot, snapshot), *held.order_ways, *landed, read)
     return (*before, *(("", way) for way in since))
 
 
@@ -2396,6 +2403,8 @@ def _pending(
     name: str,
     write: pair_stopped.StoppedWrite,
     now: tuple[str, ...],
+    *,
+    put_anew: Collection[str] = (),
 ) -> None:
     """Return when this plan may read a pending order's account as it stands, else hold the pair (U231).
 
@@ -2403,7 +2412,9 @@ def _pending(
     it before every move did. BUT WHERE THE ACCOUNT STOOD IN IT BEFORE THEM (R-3085)
     one can, for :data:`pair_held.LATELY` after the last was sent, and the sync that took it
     for a landing would have the next bring the half done order into rekordbox: such a
-    reading must agree too, unless a sync since finished those moves and read them back.
+    reading must agree too, unless a sync since finished those moves and read them back. SO MUST
+    ONE LACKING A TRACK PUT THERE SINCE IT STOOD IN THE REST OF THAT ORDER (R-3143), but as
+    :func:`pair_stopped.may_be_from_before` says of the ``put_anew`` tracks.
 
     ANY OTHER READING MUST AGREE with one kept by an earlier run, taken after
     the moves were sent and at least :data:`AGREE_AFTER` before it, since the
@@ -2416,7 +2427,7 @@ def _pending(
     and the reading not kept again.
     """
     from cratekit.favorites import placeholders
-    if pair_stopped.shows(write.end, now) and not pair_held.maybe_old_end(held, write, now):
+    if pair_stopped.shows(write.end, now) and not pair_held.maybe_old_end(held, write, now, put_anew):
         return
     assert write.moving_at is not None
     # R-1376. A first sync by hand has no record to keep a reading on, so it
