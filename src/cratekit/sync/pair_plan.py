@@ -1667,7 +1667,7 @@ def _leads_past_stop(
     found = pair_merge.distinct(alias(one) for one in stop.start if one not in own)
     waited = {alias(one) for unseen in left.unseen for one in unseen.tracks}.intersection(now)
     # One it never found there was put where it stands after it, whatever the rest say.
-    if not waited.issubset(found) or not _moved_by_none(held, stop, reading, both, alias=alias):
+    if not waited.issubset(found) or not _moved_by_none(held, stop, reading, now, alias=alias):
         return True
     if not pair_merge.order_changed([key for key in rekordbox if key in both], found):
         return False
@@ -1685,7 +1685,7 @@ def _moved_by_none(
     held: Any,
     stop: pair_stopped.StoppedWrite,
     reading: Sequence[str],
-    both: Sequence[str],
+    now: Sequence[str],
     *,
     alias: Callable[[str], str],
 ) -> bool:
@@ -1693,17 +1693,19 @@ def _moved_by_none(
 
     Where that stop's own moves can have left it, or a sync since took it from there. Read off
     the ways kept, so where one is gone from them a person is held to have moved it, and so
-    where no such order holds one of ``both``, the tracks both sides hold, to say where it stood.
+    where no such order holds a track that reads ``now``, to say where it stood. BY KEY, since
+    another release of a track may stand there since, and be moved.
     """
-    stands = [*stop.ways]
+    stands = [pair_merge.distinct(map(alias, way)) for way in stop.ways]
 
     def left(order: Sequence[str]) -> bool:
-        theirs = {alias(one) for one in order}.intersection(both)
-        return any(pair_stopped.shows(one, order) and theirs.issubset(map(alias, one)) for one in stands)
+        keys = pair_merge.distinct(map(alias, order))
+        known = set(keys).intersection(now)
+        return any(pair_stopped.shows(one, keys) and known.issubset(one) for one in stands)
 
     for began, end in held.order_ways:
         if left(began):
-            stands.append(end)
+            stands.append(pair_merge.distinct(map(alias, end)))
     return left(reading)
 
 

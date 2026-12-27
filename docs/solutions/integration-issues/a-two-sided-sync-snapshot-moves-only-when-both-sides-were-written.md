@@ -348,10 +348,11 @@ found. Three things that were one there come apart. The skipped sync may have mo
 the stop found it" is read off the stop's own start, less the tracks that stop added, which its record
 counts as found. A person may have moved Tidal since, maybe last of all, so neither that nor what is gone
 is asked once our own moves cannot account for where Tidal stands: the move leads unless the two sides agree
-in every track both hold, one the stop or a person added since included, since a track moved past that one
-alone reads as agreeing where it is left out. And what the track passed is told where the stop found it,
-since the skipped sync's moves may have taken it past others. The first build missed all three, the second
-the added track, and the card's own histories passed both.
+in every track both hold. What accounts for it is asked by key and over every track Tidal lists: one added
+since, or served as another release, is in no order kept, and a track moved past it alone reads as not
+moved where it is left out. And what the track passed is told where the stop found it, since the skipped
+sync's moves may have taken it past others. The first build missed all three, the next two the added and the
+swapped track, and the card's own histories passed them all.
 
 ## A track the merge cannot read still has a place (R-3043, 2026-12-24)
 

@@ -75,10 +75,10 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_since.py"]
 old = '''
-    if not waited.issubset(found) or not _moved_by_none(held, stop, reading, both, alias=alias):
+    if not waited.issubset(found) or not _moved_by_none(held, stop, reading, now, alias=alias):
 '''
 new = '''
-    if not _moved_by_none(held, stop, reading, both, alias=alias):
+    if not _moved_by_none(held, stop, reading, now, alias=alias):
 '''
 
 [[rows]]
@@ -88,7 +88,7 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_since.py"]
 old = '''
-    if not waited.issubset(found) or not _moved_by_none(held, stop, reading, both, alias=alias):
+    if not waited.issubset(found) or not _moved_by_none(held, stop, reading, now, alias=alias):
 '''
 new = '''
     if not waited.issubset(found):
@@ -190,7 +190,7 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_since.py"]
 old = '''
-            stands.append(end)
+            stands.append(pair_merge.distinct(map(alias, end)))
 '''
 new = '''
             pass
@@ -198,9 +198,35 @@ new = '''
 
 [[rows]]
 id = "L16_none_holds_it"
-description = "_moved_by_none: an order that does not hold a track of both sides says where it stood"
+description = "_moved_by_none: an order that does not hold a track that reads says where it stood"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_since.py"]
-old = '''pair_stopped.shows(one, order) and theirs.issubset(map(alias, one)) for'''
-new = '''pair_stopped.shows(one, order) for'''
+old = '''pair_stopped.shows(one, keys) and known.issubset(one) for'''
+new = '''pair_stopped.shows(one, keys) for'''
+
+[[rows]]
+id = "L17_both_sides_only"
+description = "_leads_past_stop: a track Tidal alone holds is none a person may have moved another past"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''_moved_by_none(held, stop, reading, now, alias=alias)'''
+new = '''_moved_by_none(held, stop, reading, both, alias=alias)'''
+
+[[rows]]
+id = "L18_by_release"
+description = "_moved_by_none: another release of a track is left out of where Tidal stands"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+        return any(pair_stopped.shows(one, keys) and known.issubset(one) for one in stands)
+'''
+new = '''
+        return any(
+            pair_stopped.shows(one, [alias(o) for o in order if o in {x for w in stop.ways for x in w}])
+            and known.issubset(one)
+            for one in stands
+        )
+'''

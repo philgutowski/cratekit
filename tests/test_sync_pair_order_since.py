@@ -2259,3 +2259,24 @@ def test_one_of_two_not_read_reads_where_a_track_is_gone_from_rekordbox_and_a_sy
     four.takes_off("rekordbox", "3")
     _told(four, "rekordbox 421", *since, "unread 2", "syncs", "syncs")
     assert ("".join(four.held), _tidal(four)) == (("142", "124") if since else ("421", "241"))
+
+
+@pytest.mark.parametrize("stop", ("before apply", "pending"))
+def test_a_track_moved_last_on_tidal_past_one_rekordbox_does_not_hold_yet_stays_where_it_was_put(four, stop):
+    """Review 6. A person added 5 there since the stop, and then moved 4 past it alone."""
+    _told(four, *SKIPPED_THEN[:3], "rekordbox 1324", stop, "skips rekordbox")
+    four.right()
+    four.provider.members.insert(3, "t5")
+    _told(four, "rekordbox 1243", "account 13245", "unread", "syncs", "syncs")
+    _settled_as(four, "1", "3", "2", "4", "5")
+
+
+@pytest.mark.parametrize("stop", ("before apply", "pending"))
+@pytest.mark.parametrize("swapped, last", (("2", "1349"), ("4", "1392")), ids=("the one it passed", "the one moved"))
+def test_a_move_made_last_on_tidal_stays_though_another_release_stands_there_since_the_stop(four, stop, swapped, last):
+    """Review 7. 9 is that release, so 4 moved past 2 is told by the tracks and not by the releases."""
+    _told(four, *SKIPPED_THEN[:3], "rekordbox 1324", stop, "skips rekordbox", "rekordbox 1243")
+    four.world.codes["t9"] = four.world.codes[f"t{swapped}"]
+    four.provider.members[four.provider.members.index(f"t{swapped}")] = "t9"
+    _told(four, f"account {last}", "unread", "syncs", "syncs")
+    assert ("".join(four.held), _tidal(four)) == ("1342", last)
