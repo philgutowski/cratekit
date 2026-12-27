@@ -2247,3 +2247,34 @@ def test_a_row_added_so_passes_one_that_does_not_read_and_none_moved_there_since
     _moved_behind(four, "342561", tidal="3421", left="342156", unread="12")
     _on_tidal(four, "341526")
     _ends(four, "345126", "345126", "345126")
+
+
+@pytest.mark.parametrize("skips_rekordbox", (True, False))
+def test_a_list_served_short_between_forgets_no_move_of_the_one_that_does_not_read(four, skips_rekordbox):
+    """1 was put between 6 and 5 there, and the short sync kept it as standing so: 5 was put before it again."""
+    _moved_behind(four, "465132", left="416532")
+    _on_tidal(four, "461532")
+    _short_of(four, "2", skips_rekordbox=skips_rekordbox)
+    _ends(four, "461532", "461532", "461532")
+
+
+@pytest.mark.parametrize("skips_rekordbox", (True, False))
+def test_a_place_guessed_for_the_one_that_does_not_read_moves_no_row_behind_it(four, skips_rekordbox):
+    """Not listed, 1 was kept behind 2, which a person had moved to the head: no move of 1."""
+    _added_behind(four)
+    _on_tidal(four, "24316")
+    _short_of(four, "1", skips_rekordbox=skips_rekordbox)
+    _ends(four, "24361", "24361", "24361")
+
+
+@pytest.mark.parametrize(
+    "unread, rows, synced, left, tidal, ends",
+    (("24", "31524", "3124", "31245", "31425", "31452"), ("12", "43621", "4321", "43216", "43126", "43162")),
+)
+def test_two_that_do_not_read_traded_on_tidal_since_hold_no_row_behind_them(
+    four, unread, rows, synced, left, tidal, ends
+):
+    """Neither passed the row, so it stays before the one it was put before, whichever of the two was moved."""
+    _moved_behind(four, rows, tidal=synced, left=left, unread=unread)
+    _on_tidal(four, tidal)
+    _ends(four, ends, ends, ends)

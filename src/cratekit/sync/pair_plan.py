@@ -831,14 +831,17 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         # R-3081. A row a sync that skipped a side added there stays before the one it was put
         # before, and STILL OWED THAT PLACE until Tidal has it, or a sync that skips Tidal forgets
         # it. A list served short says nothing of it.
-        late = _added_there(held, order_left, listed_order, alias=alias, as_key=as_key)
+        added = _added_there(held, order_left, listed_order, alias=alias, as_key=as_key)
+        late = added and added - _moved_since(order_left.account, listed_order, added, alias=alias)
         if late and followed:
             stood = tuple(map(as_key, order_left.rekordbox))
             # A row with no track there stands between two as one not read does.
             absent = set(stood).difference(map(alias, listed_order))
-            # R-3130. NOR DOES IT PASS ONE NOT READ THAT MAY HAVE BEEN MOVED THERE SINCE, which a person put where it is.
-            moved_there = _moved_since(order_left, listed_order, unread_keys, alias=alias)
-            fixed = (*account_now, *(one for one in listed_order if alias(one) in moved_there))
+            # R-3130. NOR DOES IT PASS ONE NOT READ THAT A PERSON MAY HAVE MOVED PAST SUCH A ROW SINCE,
+            # one no longer owed its place among them.
+            since_synced = set(stood).difference(map(alias, held.account or ()))
+            put_there = _moved_past(order_left, listed_order, unread_keys, since_synced, alias=alias)
+            fixed = (*account_now, *(one for one in listed_order if alias(one) in put_there))
             places = _put_before(listed_order, fixed, stood, followed, late | absent, alias=alias)
             kept_before = _passed(listed_order, places, late, alias=alias)
         owing = {*rekordbox_owed, *(row for row in rows if as_key(row) in (late if short is not None else kept_before))}
@@ -1960,9 +1963,9 @@ def _put_before(
 ) -> tuple[str, ...]:
     """``listed`` with each row of ``late`` that ``rows`` has just before one of ``followed`` put before it (R-3052).
 
-    Added last on the account, it stands behind that one there, which is nobody's move. It
-    passes whichever others not read, with a row or none, stand between them there, but no
-    track of ``readable``, and none ``rows`` has ahead of it.
+    Added on the account, last or then moved up by our own order, it stands behind that one there,
+    which is nobody's move. It passes whichever others not read, with a row or none, stand between
+    them there, but no track of ``readable``, and none ``rows`` has ahead of it.
     """
     places, reads = list(listed), set(readable)
     before: dict[str, set[str]] = {}
@@ -1990,33 +1993,58 @@ def _added_there(
     alias: Callable[[str], str],
     as_key: Callable[[str], str],
 ) -> frozenset[str]:
-    """The keys a sync that skipped a side added on the account, standing there as its own write left them (R-3081).
+    """The keys a sync that skipped a side added on the account and still owes rekordbox's place (R-3081).
 
     THE ORDER ``kept`` SAYS WHICH, where the account's led that sync: rekordbox's place is then
     owed for a row it added, and for none a person added there. Where rekordbox's led, it is owed
     for every row the sides stood apart on, and no unread track among those goes where the account lists it.
     NOT ONE THE LAST WHOLE SYNC HELD on the account.
-
-    R-3130. WHERE THAT WRITE LEFT IT, last as an add does or up the list where its own order then put
-    it, and not moved since (:func:`_moved_since`).
     """
     if kept is None or kept.owed is None or kept.leader != pair_merge.ACCOUNT:
         return frozenset()
     there = set(map(alias, kept.account)).intersection(map(alias, listed)).difference(map(alias, held.account or ()))
-    added = there.intersection(map(as_key, kept.owed))
-    return frozenset(added - _moved_since(kept, listed, added, alias=alias))
+    return frozenset(there.intersection(map(as_key, kept.owed)))
 
 
 def _moved_since(
-    kept: Any, listed: Sequence[str], keys: Collection[str], *, alias: Callable[[str], str]
+    left: Sequence[str], listed: Sequence[str], keys: Collection[str], *, alias: Callable[[str], str]
 ) -> frozenset[str]:
-    """The ``keys`` a person may have moved on the account since the sync that left it in ``kept`` (R-3130).
+    """The ``keys`` a person may have moved on the account since a sync ``left`` it so, its own moves in it (R-3130).
 
-    By the fewest moves that explain ``listed``, that sync's own already in ``kept``. WHICH OF TWO THAT
-    TRADED PLACES was moved is a guess, so both are, and the account's place for each stands.
+    By the fewest moves that explain ``listed``, so one another was moved past is not. WHICH OF TWO
+    THAT TRADED PLACES was moved is a guess, so both are, and the account's place for each stands.
     """
-    was = tuple(map(alias, kept.account))
+    was = tuple(map(alias, left))
     return pair_merge.moved_among(was, tuple(map(alias, listed)), keys, was)
+
+
+def _moved_past(
+    kept: Any,
+    listed: Sequence[str],
+    unread: Collection[str],
+    rows: Collection[str],
+    *,
+    alias: Callable[[str], str],
+) -> frozenset[str]:
+    """The ``unread`` keys a person may have moved past one of ``rows`` on the account since ``kept`` (R-3130).
+
+    Such a one was put where it stands beside those rows. One that passed none of them says nothing of them.
+    WHERE ``kept`` COULD NOT PLACE ONE (``pairs.Unseen``) it is judged from where it was last known to
+    stand, as moved if that says so, beside the rows that order holds: a list served short since keeps
+    a move no sync has taken, or a guess, in its own.
+    """
+    now = tuple(map(alias, listed))
+    found = set()
+    for key in set(unread).intersection(now):
+        others = set(rows)
+        orders = [(one.account, one.moved) for one in kept.unseen if key in map(alias, one.tracks)]
+        for left, moved in (*orders, (kept.account, ())):
+            was = tuple(map(alias, left))
+            beside, others = others.intersection(was), others.difference(was)
+            if key in was and (key in map(alias, moved) or _moved_since(left, listed, (key,), alias=alias)):
+                if beside & pair_merge.passed_by(key, now, was):
+                    found.add(key)
+    return frozenset(found)
 
 
 def _put_before_unsent(write: pair_stopped.StoppedWrite, held: Any, unread: Collection[str]) -> bool:
