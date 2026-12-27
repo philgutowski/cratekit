@@ -28,7 +28,7 @@ from tests.test_sync_pair_order_since import (
 from tests.test_sync_pair_order_since import four as four  # noqa: PLC0414
 from tests.test_sync_pair_two_stops import Twice
 from tests.test_sync_pair_two_stops import pair as pair  # noqa: PLC0414
-from tests.test_sync_pair_unread_place import _reads
+from tests.test_sync_pair_unread_place import _reads, _stops_before_a_move
 from tests.test_sync_pair_unread_replaced import _held, _replaced
 from tests.test_sync_pair_unread_replaced import placed as placed  # noqa: PLC0414
 from tests.test_sync_pair_unread_returned import _back, _withdrawn
@@ -481,3 +481,23 @@ def test_a_pair_whose_tidal_order_is_never_written_is_as_it_was(world):
     world.unreadable = set()
     exited(sync())
     assert world.held(rekordbox) == ["1", "2", "3", "4"]
+
+
+@pytest.mark.parametrize(
+    "stops, ends", ((False, "23154"), (True, "12354")), ids=("no-stop", "one-that-moved-nothing")
+)
+def test_the_place_stands_beside_a_row_put_before_another_that_does_not_read(four, stops, ends):
+    """1 was put third and 5 added before 4. No place stands past a stop, though it left no order to finish."""
+    _reads(four, "1", "4")
+    four.puts(*"2314")
+    exited(sync())
+    four.puts(*"23154", add=("5",))
+    _skipping("rekordbox")
+    _held(four, "23154", "12345")
+    if stops:
+        _stops_before_a_move(four)
+        four.right()
+    _reads(four, "4")
+    exited(sync())
+    _settled_as(four, *ends)
+    _reads_and_ends(four, ends)

@@ -231,3 +231,14 @@ surface = "user"
 tests = ["tests/test_sync_pair_unread_reads.py"]
 old = '''{alias(one): one for one in reversed(listed_order)}'''
 new = '''{alias(one): one for one in listed_order}'''
+
+[[rows]]
+id = "R24_past_a_stop"
+description = "plan_pair: a place is held past a stop that left no order to finish"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_reads.py"]
+old = '''    if judging and based_on is None:
+'''
+new = '''    if judging and stopped_write is None:
+'''
