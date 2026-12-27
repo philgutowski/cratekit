@@ -891,7 +891,10 @@ def _settled(one: PairPlan, kept: Any) -> bool:
     # U1112. With every withdrawn track kept, as ``pair_write._record`` keeps it.
     held = tuple(pair_merge.distinct((*one.account_now, *one.kept_off)))
     # The record keeps the listed order, unread tracks among it (R-1264), which
-    # the plan's own list leaves out and no merge reads, so they are set aside.
+    # the plan's own list leaves out, so they are set aside. R-3054. BUT A MOVE OF ONE THE
+    # MERGE COUNTED is recorded though it left nothing to write, or it reads as new for good.
+    if one.unread_reordered:
+        return False
     unread = {named.remote_id for named in one.unread}
     if kept.account is None or tuple(x for x in kept.account if x not in unread) != held:
         return False
@@ -991,7 +994,9 @@ def waiting(planned: Plan, unsettled: frozenset[str] = frozenset()) -> int:
 
 
 def _rows_go(one: PairPlan) -> str:
-    """Where the rows of ``one.unread_placed`` go, as the gate and the warning say it (R-3043, R-3052)."""
+    """Where the rows of ``one.unread_placed`` go, as the gate and the warning say it (R-3043, R-3052, R-3081)."""
+    if one.unread_behind:
+        return "the account lists it, behind any row put just before it here that a sync added after it there"
     if not one.finishing_order:
         return "the account lists it"
     if not one.stop_unread_moved:
@@ -999,6 +1004,16 @@ def _rows_go(one: PairPlan) -> str:
     if not one.stop_unread_others:
         return "it was moved to on the account"
     return "the stopped order has it, or it was moved to on the account since"
+
+
+def _goes_behind(one: PairPlan) -> str:
+    """What the account's order does to a track not read whose place it changes, or nothing (R-3081)."""
+    if not (one.unread_behind and one.account_order):
+        return ""
+    return (
+        "the account's order puts a row put just before it in rekordbox, which an earlier sync "
+        "added after it there, before it"
+    )
 
 
 def facts(planned: Plan, unsettled: frozenset[str] = frozenset()) -> dict[str, Any]:
@@ -1110,6 +1125,7 @@ def facts(planned: Plan, unsettled: frozenset[str] = frozenset()) -> dict[str, A
                     if one.unread_placed and one.rekordbox_writes
                     else ""
                 )
+                + (f", except that {behind}" if (behind := _goes_behind(one)) else "")
                 + (
                     # R-3080. Beside those, one whose own place in rekordbox the new order has not.
                     f", and {len(one.unread_unplaced)} of them could not be placed in the account's "
@@ -1431,6 +1447,10 @@ def _warnings(planned: Plan) -> list[dict[str, str]]:
                         ", except that where the account's order leads rekordbox holds one "
                         f"it already has where {there}"
                         for there in rows_go
+                    )
+                    + "".join(
+                        f", except that {behind}"
+                        for behind in sorted({_goes_behind(one) for one, _named in unread} - {""})
                     )
                     + "".join(
                         # R-3080.

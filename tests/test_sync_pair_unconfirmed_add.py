@@ -314,7 +314,7 @@ def test_a_later_stopped_order_is_what_the_pair_left_and_an_old_one_is_not(monke
 
     def left(pending: float, began: float | None):
         write = None if began is None else SimpleNamespace(
-            at=now - timedelta(hours=began), moving_at=None, start=("a",), target=("a",)
+            at=now - timedelta(hours=began), moving_at=None, start=("a",), target=("a",), pending=False
         )
         held = SimpleNamespace(
             account=("a", "b"), kept_off=(), synced=(now - timedelta(days=2)).isoformat(),
