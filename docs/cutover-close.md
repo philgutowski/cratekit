@@ -145,7 +145,8 @@ Row 12's last part and A5's line 9: "A bare metal restore onto a spare drive"
 its box for line 9 left unticked, so no sitting runs this check and row 12
 stays in part. The verb stays in the product.
 `crate restore bare-metal --target SPARE_DRIVE --accept-replacement --dry-run`
-is its plan (`docs/GUIDE.md`); it has never run onto a real drive.
+is its plan (`docs/GUIDE.md`); no record shows it run
+onto a drive.
 
 ## Where the records disagree
 
@@ -213,9 +214,9 @@ for the row the records do not sort, and the full cycle question, each with a co
      proved both, was dropped on 2026-12-27 and is not proven.
    - Declare it enough: row 12's `restore run` part closes on its
      rehearsals to scratch.
-6. **A full cycle.** A5 is closed, its line 9 dropped and not proven. What
-   #29's comments still ask is your word that you have lived a full cycle on
-   Cratekit alone. Have you?
+6. **A full cycle.** #29's comments retire DJ_tools once every A5 line is
+   closed and you say you have lived a full cycle on Cratekit alone. A5 is
+   closed, its line 9 dropped and not proven. Have you lived one?
    - **Not yet (recommended):** the answer waits on the throwaway sittings
      above.
    - Yes: recorded on U29 at the next sitting, retirement then waiting on

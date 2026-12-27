@@ -101,11 +101,11 @@ DJ needs cannot finish, **(d)** a guard on a path that writes or deletes is
 absent or kills nothing. A maintainer facing finding, a wording fix, a count
 in a document, or anything that closes only at an attended sitting does not.
 
-**A `sync pair` finding about song order is ledger only when it needs a rare
-start**, decided by Phillip on 2026-12-27: one that needs a stopped or skipped
-sync, or a track Tidal lists with no title or artist, before it earns no
-issue. It still earns one when a track, a row or a file can be lost, or when
-an ordinary sync can reach it. Cards already filed are finished.
+**A `sync pair` finding about song order is ledger only, and earns no issue,
+when a stopped or skipped sync, or a track Tidal lists with no title or
+artist, has to come before it**, decided by Phillip on 2026-12-27. It still
+earns one when a track, a row or a file can be lost, or when an ordinary sync
+can reach it. Cards already filed are finished.
 
 Its issue, labelled `residual` and put on project 2, is titled `R-N: ` and the
 ledger heading EXACTLY, since `board.py audit` compares the two, and its body
