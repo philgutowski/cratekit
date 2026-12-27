@@ -244,6 +244,58 @@ def test_a_row_moved_in_rekordbox_after_a_stop_takes_no_unread_track_along(four,
     _ends(four, tidal, tidal, tidal)
 
 
+@pytest.mark.parametrize(
+    "rows, moved, tidal",
+    (
+        ("34261", "63421", "26341"),
+        ("34261", "36421", "64213"),
+        ("43261", "64321", "43216"),
+        ("342651", "653421", "265341"),
+        ("342651", "534261", "253461"),
+    ),
+)
+def test_a_row_moved_in_rekordbox_once_added_takes_no_unread_track_along(four, rows, moved, tidal):
+    """With no stop: 1 stood behind 6 on Tidal, whose order followed rekordbox's with 1 still behind it."""
+    _put_in(four, rows, tidal=rows.translate({ord("5"): None, ord("6"): None}))
+    exited(sync())
+    four.puts(*moved)
+    exited(sync())
+    _stands(four, moved, moved)
+    _on_tidal(four, tidal)
+    _ends(four, tidal, tidal, tidal)
+
+
+def test_nor_does_one_it_always_stood_behind(four):
+    _put_in(four, "3421", tidal="3421")
+    four.puts(*"2341")
+    exited(sync())
+    _stands(four, "2341", "2341")
+    _on_tidal(four, "4231")
+    _ends(four, "4231", "4231", "4231")
+
+
+def test_where_another_was_moved_past_it_the_unread_track_stays_behind_the_one_it_followed(four):
+    """R-1264's rule: 2 stood still, and 3 was moved to just before 1."""
+    _put_in(four, "3421", tidal="3421")
+    four.puts(*"4231")
+    exited(sync())
+    _stands(four, "4231", "4213")
+
+
+def test_a_finish_moves_no_unread_track_ahead_for_another_with_no_row(four):
+    """Round two: 1 went to the head of Tidal's list, though no row was added or moved after the stop."""
+    four.world.unreadable = {"t1", "t21"}
+    _on_tidal(four, "2314")
+    exited(sync())
+    four.provider.members.append("t21")
+    exited(sync())
+    four.puts(*"4231")
+    _stops_before_a_move(four, rekordbox="apply")
+    four.right()
+    exited(sync())
+    assert "".join(four.held) == "4231" and four.provider.members == ["t4", "t21", "t2", "t3", "t1"]
+
+
 @pytest.mark.parametrize("rows", ("342561", "342651", "3426"), ids=("before-both", "between", "1-taken-out"))
 def test_a_change_beside_it_after_a_stop_keeps_it_before(four, rows):
     _put_in(four, "34261")
