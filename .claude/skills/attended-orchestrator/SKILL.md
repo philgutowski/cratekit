@@ -561,9 +561,10 @@ lived on that workflow, and the line that moves it quotes him and names the
 sitting. List what each unproven one needs. A5 is closed: it is read as a
 record and no line of it is run, and its line 9, the bare metal restore onto
 a spare drive, was dropped and not proven, decided by Phillip on 2026-12-27.
-DJ_tools is not retired until Phillip has said he has lived through a full
-cycle on Cratekit alone. Post the summary and the decision on #29 as
-Progress, and leave it open.
+Whether that meets #29's own condition is his to say. DJ_tools is not retired
+until he has said so, and has said he has lived through a full cycle on
+Cratekit alone. Post the summary and the decision on #29 as Progress, and
+leave it open.
 
 **What waits on Phillip or the world.** Check each such card at the start
 and again before the end; run it if its condition has come true, otherwise

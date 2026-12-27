@@ -50,7 +50,7 @@ from these records, each cited below by the short name in brackets:
 | Cut or deferred | 3: rows 16, 19, 32 | [s134]; [parity] reads 16 and 19 `cut`, 32 `defer` |
 
 So the cutover is mechanically possible, every owed row having a landed verb
-[parity], and what is left is live proof or Phillip's word on the 6 rows
+[parity], and what is left is live proof or Phillip's word on the rows
 below.
 
 ## Every row still owed
@@ -64,7 +64,7 @@ row closes when every part of it has.
 | 7 | fallback lossy acquisition | `acquire fallback`, `acquire fallback-fetch`, `acquire audit`, `acquire download` | never run live, off by Phillip's lossless policy [s101] | Phillip's word |
 | 12 | guarded database writes, per surface | `rebuild`, `restore run`, `restore bare-metal`, `tree revert`, `session release`, and others | in part: `rebuild`, `tree revert`, `session release`, `restore run` and the bare metal restore not live; `restore prune` live at sitting 126 [s126], [#29/126]; the rest owed [#29] | split: `tree revert` and `session release` Phillip's word, `rebuild` a throwaway, the bare metal restore dropped and not proven [A5], `restore run` not sorted by the records |
 | 22 | label import and label harvest | `label harvest`, `label import`, `label approved` | in part: `label harvest` in no live row [s101], [#29] | throwaway |
-| 23 | label to streaming playlist folders | `label heard`, `label mark`, `label playlists`, `label prune` | in part: waits only on `label heard`, the created playlist prune having run live at sitting 121 [s134] | Phillip or hardware |
+| 23 | label to streaming playlist folders | `label heard`, `label mark`, `label playlists`, `label prune` | in part: waits only on `label heard`, the created playlist prune having run live at sitting 121 [s134] | needs Phillip |
 | 33 | operator skill layer | `skills install` | in part: 12 installed into a scratch folder at sitting 104; the install into the home skills directory owed [s104] | Phillip's word |
 
 ### The three cut or deferred rows
@@ -132,7 +132,7 @@ below is for an attended card to carry; none ran here.
   prove it live cannot be read from the records; it is left to Phillip
   (question 5 below).
 
-## Needs Phillip or hardware
+## Needs Phillip
 
 - **Row 23, `label heard`.** It moves a dated playlist's tracks into the year
   playlist and removes the dated one once Tidal lists it whole (`docs/GUIDE.md`), so it needs a dated
@@ -143,7 +143,8 @@ below is for an attended card to carry; none ran here.
 Row 12's last part and A5's line 9: "A bare metal restore onto a spare drive"
 [A5]. **Dropped, not proven**: Phillip closed A5 as not planned on 2026-12-27,
 its box for line 9 left unticked, so no sitting runs this check and row 12
-stays in part. The verb stays in the product.
+stays in part. Whether U29 can close without this part is his to say, and no
+record says he has. The verb stays in the product.
 `crate restore bare-metal --target SPARE_DRIVE --accept-replacement --dry-run`
 is its plan (`docs/GUIDE.md`); no record shows it run
 onto a drive.
@@ -172,7 +173,7 @@ that he has lived a full cycle on Cratekit alone [#29], [s101]. #29's own
 body asks more: its Approach cuts over one workflow at a time, "each after
 its replacement runs correctly on the live library at least once", and its
 Verification is "every inventory row maps to a verb; a full sync cycle runs
-on Cratekit alone". Read by the body, the 6 rows above are owed as well, or
+on Cratekit alone". Read by the body, the rows above are owed as well, or
 Phillip's word on each. A5 is closed since 2026-12-27 with line 9 dropped and
 not proven [A5]; whether a dropped line meets the comments' condition is not
 recorded, and he has not said he has lived a full cycle, so DJ_tools is not

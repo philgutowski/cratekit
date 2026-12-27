@@ -1430,8 +1430,9 @@ sitting he said it in.
 **As of U1216 (2026-12-27).** Phillip closed A5 (#178) as not planned. Its
 line 8 was closed on his word at sitting 113; its line 9, the bare metal
 restore onto a spare drive, is dropped and not proven, so no sitting runs it.
-U29 still waits on the rows `docs/cutover-close.md` lists and on Phillip
-having lived through a full cycle on Cratekit alone.
+U29 is not closed by that: `docs/cutover-close.md` says what its body and its
+comments each still ask, Phillip having lived through a full cycle on Cratekit
+alone among them.
 
 ## Sitting 43, 2026-10-16, the operator session, U153's live colour backfill
 
