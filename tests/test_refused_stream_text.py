@@ -189,6 +189,9 @@ def test_the_downloaders_own_login_is_refused_without_its_identifier(tmp_path, m
         def login_token(self, **_kwargs):
             raise _http(SIGNED)
 
+    # The tool's settings are one object a process, which writes a file of its own.
+    monkeypatch.setattr(tool, "Settings", lambda: SimpleNamespace(data=None))
+    monkeypatch.setattr(vendored, "apply_settings", lambda *_args: None)
     monkeypatch.setattr(tool, "Tidal", Tidal)
     monkeypatch.setattr(vendored, "login_mode", lambda *_args, **_kwargs: None)
     settings = AdapterSettings(download_staging=tmp_path)
