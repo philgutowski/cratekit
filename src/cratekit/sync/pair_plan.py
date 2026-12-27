@@ -740,7 +740,12 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             stopped = replace(
                 stopped,
                 unseen_moved=_unseen_at_lone_stop(
-                    held, stopped_write, listed_keys, rekordbox_keys, alias=alias
+                    held,
+                    stopped_write,
+                    listed_keys,
+                    rekordbox_keys,
+                    asked=frozenset(alias(one.track) for one in asked_rows),
+                    alias=alias,
                 ),
             )
     judged = stopped
@@ -1534,6 +1539,7 @@ def _unseen_at_stop(
     now: Sequence[str],
     *,
     alias: Callable[[str], str],
+    by_hand: Collection[str] | None = None,
 ) -> bool:
     """Whether a track of ``left`` that reads now stood moved on the account where ``write`` began (R-3049).
 
@@ -1542,6 +1548,8 @@ def _unseen_at_stop(
     LED FOR ONLY WHILE IT IS STILL THERE: the account stands in an order those moves can have
     left, or else the track does as one has it and is not back for certain where it was before.
     One moved again since is not, since the order finished would not be where it was put.
+    ``by_hand`` are those a person moved where stops before that write may have carried the rest past
+    one (R-3102), or None where that write alone says it.
     """
     ways = [tuple(alias(one) for one in way) for way in write.ways]
     began = pair_merge.distinct(alias(one) for one in write.start)
@@ -1553,7 +1561,7 @@ def _unseen_at_stop(
         moved = {alias(one) for one in unseen.moved}
         for track in {alias(one) for one in unseen.tracks} & set(found):
             was_moved = (
-                bool(pair_merge.passed_by(track, known, began) & reads)
+                bool(pair_merge.passed_by(track, known, began) & reads if by_hand is None else track in by_hand)
                 if track in moved
                 else bool(pair_merge.moved_among(known, found, (track,), found))
             )
@@ -1572,31 +1580,61 @@ def _unseen_at_lone_stop(
     now: Sequence[str],
     rekordbox: Sequence[str],
     *,
+    asked: Collection[str],
     alias: Callable[[str], str],
 ) -> bool:
     """Whether a track ``write`` could not read leads now it reads, no sync before it having skipped a side (R-3073).
 
-    ONLY WHERE IT IS THE ONE STOP SINCE THE SNAPSHOT, which kept that track before any move of
-    ours: a later one found it where the first one's own moves may have carried it.
+    AFTER ANY NUMBER OF STOPS (R-3102): what the last kept is no move of an earlier one's own
+    (``pair_write._unseen``), and leads only where one up to ``write`` found it moved (:func:`_by_hand`).
     AMONG THE TRACKS BOTH SIDES STILL HOLD, since a move of one this sync takes off, or past
     one, leaves no order to keep.
-    NOR WHERE REKORDBOX STANDS AS THE ACCOUNT does, or did as that write found it: the person
+    NOR WHERE REKORDBOX STANDS AS THE ACCOUNT does, or did as any of those stops found it: the person
     has the order they made there on both sides, and the stopped one would undo it on both.
-    Asked of the tracks it found there alone, since its own adds land last, where nobody put them.
+    Asked of the tracks the last found there alone, less any an earlier one ``asked`` for, since our
+    own adds land last, where nobody put them.
     """
-    if held.order_left is None or len(write.stops) != 1:
+    if held.order_left is None:
         return False
+    in_turn = sorted(write.stops, key=lambda one: one.at)
+    before = [pair_merge.distinct(alias(one) for one in stop.start) for stop in in_turn[:-1]]
     here = set(rekordbox)
     both = [key for key in now if key in here]
     shown = set(both)
     rows = [key for key in rekordbox if key in shown]
     found = pair_merge.distinct(alias(one) for one in held.order_left.account)
-    then = set(found)
-    return (
-        pair_merge.order_changed(rows, [key for key in both if key in then])
-        and pair_merge.order_changed(rows, found)
-        and _unseen_at_stop(held.order_left, write, both, alias=alias)
+    own = {alias(one) for stop in in_turn[:-1] for one in stop.target}.intersection(asked)
+    then = set(found) - own
+    return all(
+        pair_merge.order_changed(rows, [key for key in order if key in then]) for order in (both, found, *before)
+    ) and _unseen_at_stop(
+        held.order_left,
+        write,
+        both,
+        alias=alias,
+        by_hand=_by_hand(held, [stop for stop in in_turn if stop.at <= write.at], alias=alias) if before else None,
     )
+
+
+def _by_hand(
+    held: Any, stops: Sequence[pair_stopped.StoppedWrite], *, alias: Callable[[str], str]
+) -> frozenset[str]:
+    """The tracks a person moved on the account before one of ``stops``, in turn, the first since the snapshot (R-3102).
+
+    Each stop is asked of the orders the moves of the one before it can have left, the first of the
+    snapshot. MOVED FROM EVERY ONE, or a last move not known to have landed names a track nobody moved.
+    """
+    left: Sequence[Sequence[str]] = (held.account or (),)
+    moved: set[str] = set()
+    for stop in stops:
+        found = pair_merge.distinct(alias(one) for one in stop.start)
+        moved.update(
+            frozenset.intersection(
+                *(pair_merge.moved_among([alias(one) for one in way], found, found, found) for way in left)
+            )
+        )
+        left = stop.ways
+    return frozenset(moved)
 
 
 def _unread_followed(

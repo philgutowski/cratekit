@@ -1854,17 +1854,77 @@ def test_a_track_not_moved_or_put_back_leads_nothing_after_a_stop_alone(four, st
 @pytest.mark.parametrize(
     "steps, last",
     [
-        # Nobody touched Tidal: the first one's own moves are what the second found.
-        (("unread 4", "rekordbox 3124", "move 2 skip", "rekordbox 2431", "pending", "rekordbox 4231"), "4231"),
-        # A person did, and the move is undone as it was before: a residual.
-        (("unread 4", "account 1243", "rekordbox 1324", "older move 1", "syncs", "rekordbox 2134", "before apply", "rekordbox 1432"), "1432"),
-        # Nor where neither sent a move, though the second kept it as moved.
-        (("unread 3", "account 1243", "rekordbox 2431", "older before apply", "rekordbox 4213", "older before apply", "rekordbox 2134"), "2134"),
-        (("unread 3", "account 3124", "rekordbox 3421", "older pending", "rekordbox 3241", "older pending", "rekordbox 4321"), "4321"),
+        # The card: the first one's own move put 3 before 4 again, and the second sent none.
+        (("unread 4", "account 1243", "rekordbox 1324", "older move 1", "syncs", "rekordbox 2134", "before apply", "rekordbox 1432"), "2413"),
+        # The second sent one too, so it found 4 where nothing says it had been moved.
+        (("unread 4", "account 1243", "rekordbox 1324", "older move 1", "syncs", "rekordbox 2134", "older move 1", "rekordbox 1432"), "2413"),
+        # Neither sent a move, or both sent every one.
+        (("unread 3", "account 1243", "rekordbox 2431", "older before apply", "rekordbox 4213", "older before apply", "rekordbox 2134"), "4321"),
+        (("unread 3", "account 3124", "rekordbox 3421", "older pending", "rekordbox 3241", "older pending", "rekordbox 4321"), "3241"),
+        # Moved between the two.
+        (("unread 4", "rekordbox 1324", "before apply", "account 1423", "rekordbox 2134", "before apply", "rekordbox 1432"), "2143"),
+        # After three.
+        (
+            ("unread 4", "account 1243", "rekordbox 1324", "older move 1", "syncs", "rekordbox 2134", "older move 1", "syncs")
+            + ("rekordbox 3214", "before apply", "rekordbox 1432"),
+            "3241",
+        ),
+        # A sync that skipped a side since keeps what the second stop kept.
+        (("unread 4", "account 1243", "rekordbox 1324", "older move 1", "syncs", "rekordbox 2134", "before apply", "skips account", "rekordbox 1432"), "2413"),
     ],
 )
-def test_after_two_stops_alone_a_track_not_read_leads_nothing_as_it_did(four, steps, last):
+def test_a_move_of_a_track_not_read_leads_after_stops_alone(four, steps, last):
+    """R-3102. The order the last stop owed is finished, the track behind the one it was put after."""
     _told(four, *steps, "unread", "syncs", "syncs", "syncs")
+    _settled_as(four, *last)
+
+
+@pytest.mark.parametrize(
+    "steps, last",
+    [
+        # Nobody touched Tidal: the first one's own moves are what the second found.
+        (("unread 4", "rekordbox 1324", "move 1", "syncs", "rekordbox 2134", "before apply", "rekordbox 1432"), "1432"),
+        (("unread 4", "rekordbox 3124", "move 2 skip", "rekordbox 2431", "pending", "rekordbox 4231"), "4231"),
+        # Put back between the two, or after both.
+        (("unread 4", "account 1243", "rekordbox 1324", "older before apply", "account 1234", "rekordbox 2134", "before apply", "rekordbox 1432"), "1432"),
+        (("unread 4", "account 1243", "rekordbox 1324", "older before apply", "rekordbox 2134", "older before apply", "account 1234", "rekordbox 1432"), "1432"),
+        # A person moved another one between the two, which reads as this one's move only had the first's never landed.
+        (("unread 4", "rekordbox 3124", "older move 1", "syncs", "account 4213", "rekordbox 1243", "syncs", "older move 1", "syncs", "rekordbox 3124"), "3124"),
+        # Moved between the two, then put by hand where the first one's move had left it.
+        (("unread 4", "rekordbox 1324", "move 1", "syncs", "account 1423", "rekordbox 2134", "syncs", "before apply", "account 4123", "rekordbox 1432"), "1432"),
+    ],
+)
+def test_after_two_stops_alone_a_track_nobody_moved_leads_nothing(four, steps, last):
+    _told(four, *steps, "unread", "syncs", "syncs", "syncs")
+    _settled_as(four, *last)
+
+
+@pytest.mark.parametrize("side", SIDES)
+def test_a_move_a_stop_alone_took_others_past_is_let_go_of_by_a_sync_that_skips_a_side(four, side):
+    """As it was: that sync keeps its order twice, and the first, as it began, is a stop's."""
+    _told(four, "unread 4", "account 1243", "rekordbox 1324", "older move 1", "syncs", f"skips {side}")
+    assert _said_moved(four) == []
+    _told(four, "rekordbox 1432", "unread", "syncs", "syncs", "syncs")
+    _settled_as(four, "1", "4", "3", "2")
+
+
+@pytest.mark.parametrize("second", ("before apply", "move 1"))
+@pytest.mark.parametrize("last", ("1243", "3124"), ids=("as the first found it", "as the second did"))
+def test_rekordbox_put_as_either_of_two_stops_found_tidal_is_undone_on_neither(four, second, last):
+    _told(four, "unread 4", "account 1243", "rekordbox 1324", "older move 1", "syncs")
+    assert four.provider.members == ["t3", "t1", "t2", "t4"]
+    _told(four, "rekordbox 2134", f"older {second}", f"rekordbox {last}", "unread", "syncs", "syncs", "syncs")
+    _settled_as(four, *last)
+
+
+@pytest.mark.parametrize("last", ("51243", "12435", "12453"))
+def test_an_order_made_on_both_sides_stays_though_the_first_of_two_stops_added_a_track(four, last):
+    """5 lands last on Tidal, by that sync's own add, and the second found it there."""
+    _told(four, "unread 4", "account 1243")
+    four.puts("1", "3", "2", "4", "5", add=("5",))
+    _told(four, "older before apply", "rekordbox 21345", "older before apply")
+    assert four.provider.members == ["t1", "t2", "t4", "t3", "t5"]
+    _told(four, f"rekordbox {last}", "unread", "syncs", "syncs", "syncs")
     _settled_as(four, *last)
 
 
