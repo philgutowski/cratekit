@@ -1,0 +1,213 @@
+name = "r3149"
+pass_kind = "full"
+
+[[rows]]
+id = "C1_error_text_keeps_queries"
+description = "without_credentials: every_query is ignored, so an HTTP error keeps an unknown value"
+file = "src/cratekit/core/cause.py"
+surface = "user"
+tests = ["tests/test_refused_stream_text.py"]
+old = '''    if every_query:
+        text ='''
+new = '''    if False:
+        text ='''
+
+[[rows]]
+id = "C2_second_value_missed"
+description = "the credential is looked for as the query's first value only"
+file = "src/cratekit/core/cause.py"
+surface = "user"
+tests = ["tests/test_refused_stream_text.py"]
+old = '''r"(?:^|[?&;#]|%3F|%26)"'''
+new = '''r"(?:^)"'''
+
+[[rows]]
+id = "C3_every_address_cut"
+description = "without_credentials: an ordinary address loses its query too"
+file = "src/cratekit/core/cause.py"
+surface = "user"
+tests = ["tests/test_refused_stream_text.py"]
+old = '''if _CREDENTIAL.search(found[1]) else found[0]'''
+new = '''if found[1] else found[0]'''
+
+[[rows]]
+id = "C4_bare_path_missed"
+description = "a bare path after url: is not read as an address"
+file = "src/cratekit/core/cause.py"
+surface = "user"
+tests = ["tests/test_refused_stream_text.py"]
+old = '''(?:https?://|(?<=url: ))'''
+new = '''(?:https?://)'''
+
+[[rows]]
+id = "C5_punctuation_lost"
+description = "the sentence's punctuation after an address is dropped with the query"
+file = "src/cratekit/core/cause.py"
+surface = "user"
+tests = ["tests/test_refused_stream_text.py"]
+old = '''return _CLOSING.search(tail).group()'''
+new = '''return ""'''
+
+[[rows]]
+id = "J1_cause_raw"
+description = "Cause: the message is kept as written"
+file = "src/cratekit/core/cause.py"
+surface = "user"
+tests = ["tests/test_refused_stream_text.py"]
+old = '''object.__setattr__(self, "message", without_credentials(self.message))'''
+new = '''object.__setattr__(self, "message", self.message)'''
+
+[[rows]]
+id = "J2_client_log_raw"
+description = "client_log: the client's record is kept as it said it"
+file = "src/cratekit/core/client_log.py"
+surface = "user"
+tests = ["tests/test_refused_stream_text.py"]
+old = '''without_credentials(text, every_query=True)'''
+new = '''text'''
+
+[[rows]]
+id = "A1_track_detail_raw"
+description = "TrackResult: the detail is kept as the adapter wrote it"
+file = "src/cratekit/acquire/adapter.py"
+surface = "user"
+tests = ["tests/test_refused_stream_text.py"]
+old = '''        object.__setattr__(self, "detail", error_text(self.detail))
+        if self.outcome is TrackOutcome.ACQUIRED:'''
+new = '''        if self.outcome is TrackOutcome.ACQUIRED:'''
+
+[[rows]]
+id = "A2_run_detail_raw"
+description = "InvocationResult: the detail is kept as the adapter wrote it"
+file = "src/cratekit/acquire/adapter.py"
+surface = "user"
+tests = ["tests/test_refused_stream_text.py"]
+old = '''        object.__setattr__(self, "detail", error_text(self.detail))
+        if self.requested:'''
+new = '''        if self.requested:'''
+
+[[rows]]
+id = "V1_refused_stream_raw"
+description = "_judge_stream: the refusal quotes the error whole"
+file = "src/cratekit/acquire/vendored.py"
+surface = "user"
+tests = ["tests/test_refused_stream_text.py"]
+old = '''                f"({error_text(exc)})"'''
+new = '''                f"({exc})"'''
+
+[[rows]]
+id = "V2_dead_session_raw"
+description = "raise_if_session_dead: the refusal quotes the error whole"
+file = "src/cratekit/acquire/vendored.py"
+surface = "user"
+tests = ["tests/test_refused_stream_text.py"]
+old = '''rejected the session mid-run ({error_text(exc)})'''
+new = '''rejected the session mid-run ({exc})'''
+
+[[rows]]
+id = "V3_swallowed_cause_raw"
+description = "describe_cause: the exception is quoted whole"
+file = "src/cratekit/acquire/vendored.py"
+surface = "user"
+tests = ["tests/test_refused_stream_text.py"]
+old = '''    said = error_text(cause)'''
+new = '''    said = str(cause)'''
+
+[[rows]]
+id = "V4_logged_message_raw"
+description = "describe_cause: the tool's logged message is quoted whole"
+file = "src/cratekit/acquire/vendored.py"
+surface = "user"
+tests = ["tests/test_refused_stream_text.py"]
+old = '''logged {error_text(cause)!r}'''
+new = '''logged {cause!r}'''
+
+[[rows]]
+id = "V5_tool_login_raw"
+description = "_authenticate: the tool's login refusal quotes the error whole"
+file = "src/cratekit/acquire/vendored.py"
+surface = "user"
+tests = ["tests/test_refused_stream_text.py"]
+old = '''rejected the stored session ({error_text(exc)})'''
+new = '''rejected the stored session ({exc})'''
+
+[[rows]]
+id = "P1_login_rejected_raw"
+description = "_open: a rejected session quotes the error whole"
+file = "src/cratekit/acquire/provider_session.py"
+surface = "user"
+tests = ["tests/test_refused_stream_text.py"]
+old = '''rejected the stored session ({error_text(exc)})'''
+new = '''rejected the stored session ({exc})'''
+
+[[rows]]
+id = "P2_login_unreachable_raw"
+description = "_open: an unreachable provider quotes the error whole"
+file = "src/cratekit/acquire/provider_session.py"
+surface = "user"
+tests = ["tests/test_refused_stream_text.py"]
+old = '''open the stored session ({error_text(exc)})'''
+new = '''open the stored session ({exc})'''
+
+[[rows]]
+id = "S1_streamrip_login_raw"
+description = "streamrip: the login refusal quotes the error whole"
+file = "src/cratekit/acquire/streamrip.py"
+surface = "user"
+tests = ["tests/test_adapter_contract.py", "tests/test_refused_stream_text.py"]
+old = '''stored session ({error_text(exc)})'''
+new = '''stored session ({exc})'''
+
+[[rows]]
+id = "L1_read_raw"
+description = "LeftoversLog.read: the entries are handed on as the file spells them"
+file = "src/cratekit/sync/leftovers.py"
+surface = "user"
+tests = ["tests/test_refused_stream_text.py"]
+old = '''return _cleaned(self._stored())'''
+new = '''return self._stored()'''
+
+[[rows]]
+id = "L2_change_hides_the_old_entry"
+description = "update: compared against the cleaned entries, so an old identifier waits for another change"
+file = "src/cratekit/sync/leftovers.py"
+surface = "user"
+tests = ["tests/test_refused_stream_text.py"]
+old = '''if after != stored:'''
+new = '''if after != _cleaned(stored):'''
+
+[[rows]]
+id = "L3_written_as_handed"
+description = "update: an entry handed over by a mark is written as it came"
+file = "src/cratekit/sync/leftovers.py"
+surface = "user"
+tests = ["tests/test_refused_stream_text.py"]
+old = '''after = _cleaned(change(_cleaned(stored)))'''
+new = '''after = change(_cleaned(stored))'''
+
+[[rows]]
+id = "L4_unchanged_log_rewritten"
+description = "update: every update writes the file"
+file = "src/cratekit/sync/leftovers.py"
+surface = "user"
+tests = ["tests/test_refused_stream_text.py"]
+old = '''if after != stored:'''
+new = '''if True:'''
+
+[[rows]]
+id = "J3_detail_raw"
+description = "Cause.to_json: what the cause details leaves as it was written"
+file = "src/cratekit/core/cause.py"
+surface = "user"
+tests = ["tests/test_refused_stream_text.py"]
+old = '''"detail": _told(self.detail),'''
+new = '''"detail": dict(self.detail),'''
+
+[[rows]]
+id = "J4_item_error_raw"
+description = "increment: an item's error is reported whole"
+file = "src/cratekit/sync/run.py"
+surface = "user"
+tests = ["tests/test_refused_stream_text.py"]
+old = '''{without_credentials(str(exc))}'''
+new = '''{exc}'''

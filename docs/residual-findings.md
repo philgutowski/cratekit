@@ -4804,3 +4804,5 @@ step named always works.
 **Measured cost.** Ten entries of the live log carried it at this sitting, one distinct value. Whether the identifier alone still signs a request was not tried, and whether the files backup carries that folder was not read. `src/cratekit/tagging/discogs.py` already takes its own token out of every note it keeps, so this is the one catalogue path seen to keep a credential.
 
 **Closes when:** a refused stream's reason names the track, the status and the endpoint with no query, wherever an HTTP error's text is kept or printed on the acquire path, a test holds it, and the next write of the leftovers log takes the identifier out of the entries already there. It earns an issue: a credential is written to disk and printed.
+
+**Closed 2026-12-27, #1975.** `cause.without_credentials` cuts an address naming a credential to its endpoint: the acquire adapters use it where a message is made, a `Cause` for every job record and envelope, and the leftovers log as it is read and written (`docs/restart/r3149.md`). `tests/test_refused_stream_text.py` drives it. What an older job database holds at rest is filed apart.
