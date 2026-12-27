@@ -41,7 +41,7 @@ from cratekit.acquire.adapter import (
 )
 from cratekit.cli.output import Envelope, load_config, no_job
 from cratekit.core import config, jobs, naming, session
-from cratekit.core.cause import Cause, CratekitError, Outcome, Scope, refuse
+from cratekit.core.cause import Cause, CratekitError, Outcome, Scope, refuse, without_credentials
 from cratekit.core.exit_codes import ExitCode, Remedy
 
 # ---------------------------------------------------------------------------
@@ -657,7 +657,8 @@ def read_quality(job_id: str, landed: Iterable[jobs.Item]) -> tuple[dict[str, An
             found.append({"item_id": item.item_id, "unreadable": f"{path}: {exc}"})
             continue
         try:
-            record = json.loads(text)
+            # An older record may quote an address with the account in it (R-3149).
+            record = json.loads(without_credentials(text))
         except ValueError as exc:
             record = {"unreadable": f"{path}: {exc}"}
         if not isinstance(record, dict):

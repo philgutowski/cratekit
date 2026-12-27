@@ -7,10 +7,8 @@ description = "without_credentials: every_query is ignored, so an HTTP error kee
 file = "src/cratekit/core/cause.py"
 surface = "user"
 tests = ["tests/test_refused_stream_text.py"]
-old = '''    if every_query:
-        text ='''
-new = '''    if False:
-        text ='''
+old = '''if every_query or _CREDENTIAL'''
+new = '''if _CREDENTIAL'''
 
 [[rows]]
 id = "C2_second_value_missed"
@@ -18,7 +16,7 @@ description = "the credential is looked for as the query's first value only"
 file = "src/cratekit/core/cause.py"
 surface = "user"
 tests = ["tests/test_refused_stream_text.py"]
-old = '''r"(?:^|[?&;#]|%3F|%26)"'''
+old = '''r"(?:^|[?&;#]|%3F|%26|\\u0026)"'''
 new = '''r"(?:^)"'''
 
 [[rows]]
@@ -27,8 +25,8 @@ description = "without_credentials: an ordinary address loses its query too"
 file = "src/cratekit/core/cause.py"
 surface = "user"
 tests = ["tests/test_refused_stream_text.py"]
-old = '''if _CREDENTIAL.search(found[1]) else found[0]'''
-new = '''if found[1] else found[0]'''
+old = '''if every_query or _CREDENTIAL.search(found[2]):'''
+new = '''if True:'''
 
 [[rows]]
 id = "C4_bare_path_missed"
@@ -45,8 +43,8 @@ description = "the sentence's punctuation after an address is dropped with the q
 file = "src/cratekit/core/cause.py"
 surface = "user"
 tests = ["tests/test_refused_stream_text.py"]
-old = '''return _CLOSING.search(tail).group()'''
-new = '''return ""'''
+old = '''return found[1] + _CLOSING.search(found[2]).group()'''
+new = '''return found[1]'''
 
 [[rows]]
 id = "J1_cause_raw"
@@ -211,3 +209,12 @@ surface = "user"
 tests = ["tests/test_refused_stream_text.py"]
 old = '''{without_credentials(str(exc))}'''
 new = '''{exc}'''
+
+[[rows]]
+id = "Q1_old_quality_record_raw"
+description = "read_quality: an older record's reason is read as it was written"
+file = "src/cratekit/acquire/cli.py"
+surface = "user"
+tests = ["tests/test_refused_stream_text.py"]
+old = '''json.loads(without_credentials(text))'''
+new = '''json.loads(text)'''

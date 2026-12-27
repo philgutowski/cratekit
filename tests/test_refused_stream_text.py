@@ -14,6 +14,7 @@ from types import SimpleNamespace
 import pytest
 import requests
 
+from cratekit.acquire import cli as acquire_cli
 from cratekit.acquire import provider_session, streamrip, vendored
 from cratekit.acquire.adapter import (
     AdapterAuthFailed,
@@ -65,8 +66,10 @@ def _http(address: str, status: int = 401, reason: str = "Unauthorized") -> requ
     (f"{STREAM}#access_token={IDENTIFIER}.", f"{STREAM}."),
     (f"https://example.invalid/in?next=%2Fx%3FsessionId%3D{IDENTIFIER}", "https://example.invalid/in"),
     (f"two: {SIGNED} and {SIGNED}", f"two: {STREAM} and {STREAM}"),
+    (f"{STREAM}?q=it's&sessionId={IDENTIFIER}", STREAM),
+    (f"{STREAM}?a=1\\u0026sessionId={IDENTIFIER}", STREAM),
 ], ids=["session", "second-value", "in-brackets", "quoted", "bare-path", "fragment", "encoded",
-        "every-one"])
+        "every-one", "apostrophe", "escaped"])
 @pytest.mark.parametrize("every_query", [False, True], ids=["kept-text", "error-text"])
 def test_an_address_naming_a_credential_keeps_only_its_endpoint(said, kept, every_query):
     assert without_credentials(said, every_query=every_query) == kept
@@ -86,6 +89,7 @@ def test_a_query_value_named_for_a_credential_is_one(name):
     "listen at https://example.invalid/watch?v=abc123&t=9 (a mix)",
     "by https://example.invalid/list?author=Someone&design=2#top",
     "was it refused? the token = none",
+    "/music/A?token=b/track.flac and Who Is It? #session=2.json could not be read",
     "",
 ])
 def test_text_with_no_credential_in_an_address_is_kept_as_it_was(text):
@@ -225,6 +229,17 @@ def test_any_adapters_result_keeps_no_query_of_an_error_it_quotes():
 
 
 # 3. Job records and envelopes
+
+
+def test_an_older_downloads_quality_record_is_read_without_the_identifier(slim):
+    job = _downloaded(slim, "p_synced", **{"101": None})
+    path = acquire_cli.quality_path(job.job_id, 0)
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps({"tier": "lossless", "passed_over": f"unread ({SIGNED})"}))
+    with jobs.open_store() as store:
+        (record,) = acquire_cli.read_quality(job.job_id, jobs.items(store, job.job_id))
+    assert record == {"item_id": "101", "tier": "lossless", "passed_over": f"unread ({STREAM})"}
+    assert IDENTIFIER not in acquire_cli.quality_sentence([record])
 
 
 def test_a_cause_never_holds_the_identifier_and_one_already_kept_is_read_without_it():

@@ -1342,20 +1342,19 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
 #: An address and its query or fragment. A bare path is one only after ``url: ``, as
 #: ``requests`` and ``urllib3`` spell the request an error answered.
 _ADDRESS_QUERY = re.compile(
-    r"((?:https?://|(?<=url: ))[^\s'\"<>?#]*)[?#]([^\s'\"<>]*)", re.IGNORECASE
+    r"((?:https?://|(?<=url: ))[^\s'\"<>?#]*)[?#]([^\s\"<>]*)", re.IGNORECASE
 )
-_QUERY = re.compile(r"[?#]([^\s'\"<>]*)")
 
 #: A query value whose name says it signs a request or stands for an account.
 _CREDENTIAL = re.compile(
-    r"(?:^|[?&;#]|%3F|%26)"
+    r"(?:^|[?&;#]|%3F|%26|\\u0026)"
     r"(?:[\w.-]*(?:session|token|secret|passw|signature|credential|(?:api|access)[_-]?key)[\w.-]*"
     r"|\w*sig|sid|jwt|auth|authorization)(?:=|%3D)",
     re.IGNORECASE,
 )
 
 #: The sentence's own punctuation after an address, which is given back.
-_CLOSING = re.compile(r"[).,;:\]}]*$")
+_CLOSING = re.compile(r"[).,;:\]}']*$")
 
 
 def without_credentials(text: str, *, every_query: bool = False) -> str:
@@ -1365,18 +1364,16 @@ def without_credentials(text: str, *, every_query: bool = False) -> str:
     session identifier is in that address's query. An address naming a
     credential loses its whole query, since a value beside it whose name is not
     known here may be one too; every other word, an ordinary address with its
-    query among them, stays as it was. ``every_query`` is for text that IS an
+    query and a file's own name among them, stays as it was. ``every_query`` is for text that IS an
     HTTP error's: every address in it keeps its endpoint alone.
     """
 
-    def closing(tail: str) -> str:
-        return _CLOSING.search(tail).group()
+    def told(found: re.Match[str]) -> str:
+        if every_query or _CREDENTIAL.search(found[2]):
+            return found[1] + _CLOSING.search(found[2]).group()
+        return found[0]
 
-    if every_query:
-        text = _ADDRESS_QUERY.sub(lambda found: found[1] + closing(found[2]), text)
-    return _QUERY.sub(
-        lambda found: closing(found[1]) if _CREDENTIAL.search(found[1]) else found[0], text
-    )
+    return _ADDRESS_QUERY.sub(told, text)
 
 
 def _told(value: Any) -> Any:
