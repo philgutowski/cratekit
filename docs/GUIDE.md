@@ -3422,8 +3422,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   stands in, or stood in before that sync wrote there, where you have since taken the track you moved, or
   every one it passed, out of rekordbox, and where Tidal still did not name the track at a second
   stopped sync (R-3073). Nor is a track read as moved that a stopped sync's own moves carried
-  while Tidal did not name it, where it stands as those moves leave it (R-3060); anywhere else it is
-  judged as said here.
+  while Tidal did not name it, where it stands as those moves leave it (R-3060), also where you moved
+  other tracks on Tidal since and never it (R-3074); anywhere else it is judged as said here.
 - An order is sent in one go, then read once, about 30 seconds later or
   after the other pairs are written. Not served yet, the pair is pending: the
   run ends ok and names it, every track is on Tidal and rekordbox is
@@ -3545,13 +3545,14 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   no side puts such a row before it on Tidal as it adds it, whichever side's
   order leads, so moving the row on Tidal later moves that row alone (R-3131),
   except on a pair whose Tidal order is never written, and for a row added by a
-  sync that finishes a stopped order, which goes last there. A sync
-  that skipped a side after a stopped sync of the pair, and took a later order
-  than the stopped one, counts the same, where the stop came before its first
-  move on Tidal (R-3079). A sync by a version before these, one that finishes a
-  stopped order, or stops while finishing one, and any after it until a whole
-  sync, one after a stop that had sent moves, and a whole sync straight after a
-  stop that does not place the row itself do not say which led, so there
+  sync that finishes a stopped order, which goes last there. A sync that takes a
+  later order than a stopped sync's, where the stop came before its first move on
+  Tidal, counts the same: after a stop rekordbox's order led it places the row
+  itself (R-3118), and where it skips a side the next sync does (R-3079). A sync
+  by a version before these, one that finishes a stopped order, or stops while
+  finishing one, and any after it until a whole sync, one after a stop that had
+  sent moves, and a whole sync straight after a stop Tidal's order led that does
+  not place the row itself do not say which led, so there
   rekordbox's place is kept wherever the two sides differ. A place rekordbox still had
   for it at the last sync of both sides stands though you replace the row with
   another of the same recording before the track reads, whether the old one is
