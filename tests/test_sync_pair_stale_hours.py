@@ -282,10 +282,12 @@ def test_a_list_short_of_its_count_says_what_it_declares_and_served_and_no_hours
     assert _left_out(pair) == _whole(pair, "declares 4 track(s) and served 3")
 
 
-@pytest.mark.parametrize("at", ("add", "move"))
+@pytest.mark.parametrize(
+    ("order", "at"), ((("1", "2", "6", "5"), "add"), (("2", "1", "6"), "move")), ids=("add-alone", "order-alone")
+)
 @pytest.mark.parametrize(("since", "said"), ((1, "was synced lately and"), (8, "was 8 hours ago and it")))
-def test_a_sync_that_stopped_since_is_the_last_one_said(pair, at, since, said):
-    """It put 5 on Tidal or moved it and lost the answer, so the pair's own record still says the sync before it."""
+def test_a_sync_that_stopped_since_is_the_last_one_said(pair, order, at, since, said):
+    """It put 5 on Tidal, or moved a track there, and lost the answer, so the pair's own record still says the sync before it."""
     _put_there_and_taken_off(pair)
     held = pair.pair()
     # ten hours back, every moment the pair keeps of the sync before
@@ -297,7 +299,7 @@ def test_a_sync_that_stopped_since_is_the_last_one_said(pair, at, since, said):
     pairs.PairStore(pair.world.cfg)._replace(
         pair.account_id, left_at=then[held.left_at], synced=then[held.synced], asked=asked
     )
-    pair.puts("5", "1", "2", "6", add=("5",))
+    pair.puts(*order, add=("5",) if "5" in order else ())
     pair.stopped_by(lands=True, rekordbox="skip", **{at: 1})
     assert pair.pair().left_at == then[held.left_at]
     _in(pair, since)

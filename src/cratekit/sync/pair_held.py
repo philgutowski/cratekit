@@ -172,7 +172,8 @@ def recorded_at(held: Any) -> Any:
 def hours_since_write(reader: Any, target: Any, held: Any) -> int:
     """How many hours ago this pair was last written, 0 while that is :func:`lately` or not known (R-3140).
 
-    A SYNC THAT STOPPED SINCE THE LAST ONE ON RECORD counts, though it recorded nothing it left.
+    A SYNC THAT STOPPED SINCE THE LAST ONE ON RECORD counts where it kept its order or a track it
+    asked for. One that stopped at a removal alone kept neither, so it is not known here.
     """
     from cratekit.sync import pair_read
 
