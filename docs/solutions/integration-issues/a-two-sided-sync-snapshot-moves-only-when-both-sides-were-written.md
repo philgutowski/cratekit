@@ -294,9 +294,17 @@ so one that says moved says it as of then: the plan asks whether the track stood
 finishes began.
 
 A stop keeps this for itself too (R-3073): before its first move it writes down what it could not read, so
-the record is there with no skipped sync before it. It is read only while that is the one stop since the
+the record is there with no skipped sync before it. It was read only while that was the one stop since the
 snapshot, since a second one's record is judged from where the first one's moves left the rest, and it said a
 track nobody touched was moved.
+
+After several stops in a row (R-3102) two things are asked. A stop keeps a move an earlier one knew of while
+the whole list stands as that one's own moves can have left it, or a move of ours past the track reads as the
+person having put it back. And the record alone does not lead: it can name a track nobody moved, where the
+last move is not known to have landed and another track was moved since. So the plan walks the stops in turn
+and asks for one that found the track moved from EVERY order the one before it can have left. Reading the
+record as enough led for such a track in one of the first 48 random histories. The same walk says which
+orders the person made on Tidal: rekordbox put as any of the stops found it is no disagreement.
 
 A kept move is a reason to lead only while the two sides disagree about it. The first build led for one the
 person had since made in rekordbox too, and rewrote both sides, which already agreed, to the stopped order;

@@ -3702,6 +3702,8 @@ R-3050 names the same function for another cause, three skipped syncs in a row w
 
 **Amended 2026-12-25, #1892.** Since R-3060 the same listing is read as the stop's own doing after a stop with no skipped sync before it too, and since R-3074 also where a person moved other tracks: a person who makes by hand the very move that was sent and never landed no longer leads there. The track nobody moved, whose move did land, leaves the same listing. Nor can a list be told apart where the stop's last move is not known to have landed and another track moved since reads, from the order before that move, as a move of the one not read: that one still leads, though nobody moved it.
 
+**Amended 2026-12-27, #1918.** The same holds now after two stops in a row with no skipped sync before them, where a person put the track back after the first exactly as its last move, sent and never landed, would have.
+
 **Closes when:** never by what Tidal lists, since the two histories leave the same listing. Not an issue: rare, and the order is one move to put right.
 
 ---
@@ -4114,6 +4116,8 @@ beside it agrees. The sync's own add, off in rekordbox alone since, then comes b
 **With the limit lifted, on the code with R-3060 merged in.** 130 random histories of two or three stops with nobody touching Tidal: none ends differently. 240 with a move made there, some with more after: 27 more end in the stopped order with the moved track in it; in the few where Tidal was reordered again after a stop, whether it should was not judged. The history above still ends 1, 4, 3, 2, since the first stop's move put 3 before 4 again and the second kept 4 as not moved.
 
 **Closes when:** a move made on Tidal of a track two stops in a row could not read leads once it reads, the history above among them, `_unseen_at_lone_stop` no longer asking for the one stop, driven through `sync pair`. Beside R-3074, #1892. An issue: an order a person made on Tidal is undone and the pair said synced.
+
+**Closed 2026-12-27, #1918.** A stop keeps a move an earlier one knew of while the whole list stands as that one's own moves can have left it (`pair_write._unseen`), and the plan leads by it after any number of stops where one of them found the track moved from every order the one before can have left (`pair_plan._by_hand`). `tests/test_sync_pair_order_since.py` drives it, `docs/restart/r3102.md` has the rest. A sync that skips a side after one stop is a residual of its own.
 
 ---
 
