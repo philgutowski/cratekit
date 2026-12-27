@@ -189,7 +189,7 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_added.py", "tests/test_sync_pair_unread_place.py"]
 old = '''
-            stood_there = stopped.rekordbox if stopped is not None else ()
+            stood_there = stopped.rekordbox
 '''
 new = '''
             stood_there = ()
@@ -202,10 +202,10 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_added.py", "tests/test_sync_pair_unread_place.py"]
 old = '''
-                stood_there = base.rekordbox
+            stood_there, placed_there = base.rekordbox, put_there
 '''
 new = '''
-                stood_there = ()
+            pass
 '''
 
 [[rows]]
@@ -288,7 +288,7 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_added.py", "tests/test_sync_pair_unread_place.py"]
 old = '''
-    put_there = {alias(one) for one in put_before}
+    put_there = {alias(one) for one in ours_before}
 '''
 new = '''
     put_there = set()
@@ -314,10 +314,10 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_added.py", "tests/test_sync_pair_unread_place.py"]
 old = '''
-        put_before = _just_before(account_order or after, put_there, unread, alias=alias)
+        ours_before = _just_before(account_order or after, put_there, unread, alias=alias)
 '''
 new = '''
-        put_before = tuple(one for one in account_order or after if alias(one) in put_there)
+        ours_before = tuple(one for one in account_order or after if alias(one) in put_there)
 '''
 
 [[rows]]
@@ -330,4 +330,30 @@ old = '''
         put_before=one.put_before,
 '''
 new = '''
+'''
+
+[[rows]]
+id = "R29_past_it_alone"
+description = "plan_pair: a row moved past the unread track alone is not sent"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_added.py", "tests/test_sync_pair_unread_place.py"]
+old = '''
+        traded = bool(parted) and order_kept and stopped is None
+'''
+new = '''
+        traded = False
+'''
+
+[[rows]]
+id = "R30_over_tidals_own"
+description = "plan_pair: it is sent though Tidal was reordered since"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_added.py", "tests/test_sync_pair_unread_place.py"]
+old = '''
+            or not pair_merge.order_changed(listed_as, list(map(alias, held.account or ())))
+'''
+new = '''
+            or True
 '''

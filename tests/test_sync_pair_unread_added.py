@@ -280,6 +280,27 @@ def test_a_row_moved_in_rekordbox_once_added_takes_no_unread_track_along(four, r
     _ends(four, tidal, tidal, tidal)
 
 
+def test_a_row_put_back_behind_it_in_rekordbox_goes_behind_it_on_tidal_too(four):
+    """No track that reads moved, and unsent 1 followed 2 at 2's next move there."""
+    _put_in(four, "34261", tidal="3421")
+    exited(sync())
+    four.puts(*"34216")
+    exited(sync())
+    _stands(four, "34216", "34216")
+    _on_tidal(four, "23416")
+    _ends(four, "23416", "23416", "23416")
+
+
+def test_unless_tidal_was_reordered_since_too(four):
+    _put_in(four, "34261", tidal="3421")
+    exited(sync())
+    sent = len(four.provider.moves)
+    four.puts(*"34216")
+    _on_tidal(four, "23461")
+    exited(sync())
+    assert _tidal(four) == "23461" and len(four.provider.moves) == sent
+
+
 def test_nor_once_a_sync_since_has_read_it_there(four):
     """The snapshot of that sync keeps which row an order of ours put there."""
     _put_in(four)

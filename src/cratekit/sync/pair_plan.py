@@ -1000,8 +1000,8 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     order_unkept = False
     order_skipping: tuple[str, ...] | None = None
     adds_before = False
-    put_before = tuple(held.put_before) if held is not None else ()
-    put_there = {alias(one) for one in put_before}
+    ours_before = tuple(held.put_before) if held is not None else ()
+    put_there = {alias(one) for one in ours_before}
     row_order: tuple[str, ...] | None = None
     if short is None:
         # U208. Every release of a removed track goes.
@@ -1032,22 +1032,28 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         wanted_keys = pair_merge.as_held(merged.order, set(firsts))
         # U231. Only a pair that keeps the account's order has it written.
         order_unkept = wanted_keys != firsts and not order_kept
-        if (wanted_keys != firsts or put_before) and not order_unkept:
+        # R-3131. NEVER BEHIND A ROW A PERSON MOVED FROM JUST BEFORE IT in rekordbox, where our own
+        # order put that row there, or its move takes the track along: it goes behind the one ahead
+        # of them both. A row that always stood there takes it along, as it did.
+        stood_there: Sequence[str] = ()
+        placed_there: set[str] = set()
+        if stopped is not None and not first_sync:
+            stood_there = stopped.rekordbox
+            placed_there = put_there | set(map(alias, ordered.target)).difference(map(alias, held.account or ()))
+        elif stopped_write is None and not first_sync and (
+            merged.leader == pair_merge.REKORDBOX
+            or not pair_merge.order_changed(listed_as, list(map(alias, held.account or ())))
+        ):
+            stood_there, placed_there = base.rekordbox, put_there
+        parted = _parted(
+            stood_there, merged.order, unread_rows, placed_there, beside={*map(alias, account_adds)}
+        )
+        # MOVED PAST IT ALONE, no track that reads stands elsewhere, and it is sent all the same.
+        traded = bool(parted) and order_kept and stopped is None
+        if (wanted_keys != firsts or put_before or traded) and not order_unkept:
             if put_before:
                 # Each unread one placed too, so a row this write adds stays on its side of it.
                 wanted_keys = pair_merge.as_held(merged.order, {*firsts, *followed})
-            # R-3131. NEVER BEHIND A ROW A PERSON MOVED FROM JUST BEFORE IT in rekordbox, where our
-            # own order put that row there, or its move takes the track along: it goes behind the
-            # one ahead of them both. A row that always stood there takes it along, as it did.
-            stood_there = stopped.rekordbox if stopped is not None else ()
-            if stopped is None and not first_sync and merged.leader == pair_merge.REKORDBOX:
-                stood_there = base.rekordbox
-            placed_there = {*map(alias, held.put_before)} if not first_sync else set()
-            if stopped is not None and not first_sync:
-                placed_there |= set(map(alias, ordered.target)).difference(map(alias, held.account or ()))
-            parted = _parted(
-                stood_there, merged.order, unread_rows, placed_there, beside={*map(alias, account_adds)}
-            )
             # A row's releases move together.
             account_order = _with_unread_placed(
                 [
@@ -1062,6 +1068,8 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                 alias=alias,
             )
             account_before = tuple(listed_order or account_now)
+            if wanted_keys == firsts and account_order == after:
+                account_order, account_before = None, ()
         order_skipping = account_order
         if order_kept and (unsent or account_adds and stopped_write is None):
             # R-3131. A ROW THIS SYNC ADDS IS PUT BEFORE THE TRACK NOT READ IT STANDS JUST BEFORE
@@ -1080,7 +1088,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                 account_order, account_before = passing, tuple(listed_order or account_now)
                 put_there |= _passed(as_added, passing, {alias(one) for one in as_added}, alias=alias)
         put_there |= kept_before
-        put_before = _just_before(account_order or after, put_there, unread, alias=alias)
+        ours_before = _just_before(account_order or after, put_there, unread, alias=alias)
 
     for remote_id in acquire:
         reader.asked.setdefault(remote_id, (target.key, name))
@@ -1098,7 +1106,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         account_order=account_order,
         order_skipping=order_skipping,
         adds_before=adds_before,
-        put_before=put_before,
+        put_before=ours_before,
         unmatched=tuple(unmatched),
         acquire=acquire,
         awaiting=tuple(awaiting),
