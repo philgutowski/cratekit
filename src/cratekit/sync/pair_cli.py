@@ -977,6 +977,7 @@ def sync_pair(ctx) -> Envelope:
                         continues=shlex.join(
                             ["crate", "--run", run_id, *_writing(ctx.run.argv)]
                         ),
+                        planned_at=held_plan.held_at(run_id),
                     )
                 except CratekitError as exc:
                     if not refused_stale(exc):
