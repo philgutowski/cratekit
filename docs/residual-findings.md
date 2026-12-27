@@ -4896,3 +4896,27 @@ step named always works.
 **Measured cost.** Driven on fakes through `sync pair`: a pair synced as 1, 4, 2, 3, the row of 4 two releases that Tidal lists together; both served with no title, rekordbox put to 4, 1, 2, 3 and synced; the second release alone moved past 2 and 3 on Tidal, 5 added, one sync with rekordbox skipped, then every track reads: rekordbox ends 4, 1, 2, 3, 5, where whole syncs end 1, 4, 2, 3, 5.
 
 **Closes when:** the two read a row of two releases alike. Ledger only: the release that places the row did not move, and the place kept is one a person gave.
+
+---
+
+## R-3157. The rule that takes a credential out of an error's text knows an address's query and no other spelling
+
+**Found:** at review round one of R-3149, #1975, 2026-12-27.
+
+**The mechanism.** `without_credentials` reads an address after `http://`, `https://` or `url: `, up to the next space, double quote, `<` or `>`. Left in are a value after one of those, a `;jsessionid=` in a path, a `user:password@` before a host, a `Bearer` header in prose, an address of any other scheme, and a bare path that does not follow `url: `, as in `Invalid URL 'v1/x?...'`. The narrower rule is on purpose: one that read any `?` or `#` cut a file's own name.
+
+**Measured cost.** None driven. Sixteen real failures of the provider's client and twelve of aiohttp came out clean, but where the review made a server redirect to an address of a made up scheme. No real producer of the spellings above was found.
+
+**Closes when:** a producer of one is found, or the rule learns them. Ledger only.
+
+---
+
+## R-3158. Files a build before R-3149 wrote, the job database, the quality records, the label sync record and the review queue, still hold the account's session identifier
+
+**Found:** at the build and review round one of R-3149, #1975, 2026-12-27.
+
+**The mechanism.** R-3149 takes the identifier out of an error's words as a message is made, and out of a job item's cause, a download's quality record, a label sync question, a review item's payload and the leftovers log as each is read. Only the leftovers log is written again. A settled row of the job database, an older `acquired_quality` file, a genre gate note in `label_sync.json` or in the review queue, and any backup taken before, are as they were.
+
+**Measured cost.** Driven on fixtures: a job row, a quality file, a label question and a review item holding a made up identifier read clean, through `crate label sync`, `crate review show` and `crate review export` among others, and an answer copies none of it into the queue. The files still hold it. Whether a live file holds any was not read, and whether an old identifier still signs a request is out of that card's scope.
+
+**Closes when:** a sitting counts them, never printing a value, and either a pass rewrites them through `without_credentials` or the files are judged private enough to leave. Ledger only.
