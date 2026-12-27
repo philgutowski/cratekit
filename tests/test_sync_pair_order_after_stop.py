@@ -1613,16 +1613,26 @@ def test_what_a_sync_that_skipped_tidal_said_was_moved_is_let_go_of_once_the_fin
     _settled_as(four, *"4123")
 
 
-@pytest.mark.parametrize("order, move, listed, unread, second", (("3142", 2, "2143", "2", 1), ("3142", 2, "2143", "2", 2), ("2413", 1, "1423", "4", 1)))
-def test_nor_where_the_sync_sending_the_rest_stopped_and_another_finished_it(four, order, move, listed, unread, second):
+@pytest.mark.parametrize(
+    "order, move, listed, unread, stops", (
+        ("3142", 2, "2143", "2", (1,)),
+        ("3142", 2, "2143", "2", (2,)),
+        ("2413", 1, "1423", "4", (1,)),
+        # The last began at 4, 2, 1, 3, where the one before had put 2 behind 4 itself.
+        ("3142", 2, "2143", "2", (1, 1)),
+    ),
+)
+def test_nor_where_the_sync_sending_the_rest_stopped_and_another_finished_it(four, order, move, listed, unread, stops):
     """That stop began with the track where the person put it, and its order did not keep it there."""
     four.puts(*order)
     four.stopped_by(lands=True, move=move)
     four.world.unreadable = {f"t{unread}"}
     _on_tidal(four, listed)
-    _skipping("rekordbox")
-    four.right()
-    four.stopped_by(lands=True, move=second, rekordbox="skip")
+    for stop in stops:
+        four.right()
+        _skipping("rekordbox")
+        four.right()
+        four.stopped_by(lands=True, move=stop, rekordbox="skip")
     assert _said_unseen(four) == [("1234", unread, unread)] and _tidal(four) != order
     _finishes_unread(four, unread)
     assert _tidal(four) == order and _said_unseen(four) == []
@@ -1656,6 +1666,81 @@ def test_a_move_from_before_the_stop_that_the_order_sent_holds_leads_however_oft
         four.puts(*since)
     _twice(four)
     _settled_as(four, *ends)
+
+
+def _syncs_twice_unread(pair: Twice, track: str) -> None:
+    """Two syncs that skip rekordbox while ``track`` does not read: a reading, and the one it agrees with."""
+    pair.world.unreadable = {f"t{track}"}
+    for _ in range(2):
+        pair.right()
+        _skipping("rekordbox")
+
+
+def _leads_once_read(pair: Twice, stood: str, since: str) -> None:
+    """``stood``, which holds a person's move of a track not read, leads over rekordbox's order made since."""
+    assert _tidal(pair) == stood and any(one[2] for one in _said_unseen(pair))
+    pair.world.unreadable = set()
+    pair.right()
+    pair.puts(*since)
+    _twice(pair)
+    _settled_as(pair, *stood)
+
+
+def test_a_move_from_before_the_stop_leads_though_others_were_moved_past_the_track_before_a_second(four):
+    """Tidal 2, 3, 4, 1 as the first began, which the order sent keeps 1 behind 4 as, and 2, 1, 3, 4 at the second."""
+    four.world.unreadable = {"t1"}
+    _on_tidal(four, "2341")
+    _skipping("rekordbox")
+    four.right()
+    four.puts(*"2143")
+    four.stopped_by(lands=True, move=1)
+    _on_tidal(four, "2134")
+    _skipping("rekordbox")
+    four.right()
+    four.stopped_by(lands=True, move=1)
+    _syncs_twice_unread(four, "1")
+    _leads_once_read(four, "2413", "4312")
+
+
+def test_a_move_made_between_two_stops_leads_where_the_second_ones_order_was_made_around_it(four):
+    """The first one's order was finished, 2 put first on Tidal since, and the second's order keeps it there."""
+    four.puts(*"3142")
+    four.stopped_by(lands=True, move=2)
+    _syncs_twice_unread(four, "2")
+    _on_tidal(four, "2314")
+    _syncs_twice_unread(four, "2")
+    four.right()
+    four.puts(*"4123")
+    four.stopped_by(lands=True, move=1)
+    _syncs_twice_unread(four, "2")
+    _leads_once_read(four, "2413", "1324")
+
+
+def test_a_move_from_before_the_stop_leads_though_a_move_of_another_could_explain_where_the_stop_found_it(four):
+    """A sync's own order had gone around 1, to 4, 3, 1, 2, where 3 and 4 were moved past it too."""
+    four.world.unreadable = {"t1"}
+    _on_tidal(four, "2314")
+    _skipping("rekordbox")
+    four.puts(*"4321")
+    _syncs_twice_unread(four, "1")
+    assert _tidal(four) == "4312"
+    four.right()
+    four.puts(*"3142")
+    four.stopped_by(lands=True, move=1)
+    _syncs_twice_unread(four, "1")
+    _leads_once_read(four, "3142", "1324")
+
+
+def test_a_move_made_once_the_order_was_finished_leads_though_that_order_is_sent_again(four):
+    """An order the stop's own moves passed, served again, has the one last left sent again, which holds the person's 2."""
+    four.puts(*"3142")
+    four.stopped_by(lands=True, move=2)
+    _syncs_twice_unread(four, "2")
+    _on_tidal(four, "2314")
+    _syncs_twice_unread(four, "2")
+    _on_tidal(four, "1423")
+    _syncs_twice_unread(four, "2")
+    _leads_once_read(four, "2314", "4123")
 
 
 @pytest.mark.parametrize(
