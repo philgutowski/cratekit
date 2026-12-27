@@ -185,6 +185,17 @@ def test_nor_two_of_them(four):
     _ends(four, "432561", "432561", "432561")
 
 
+@pytest.mark.parametrize("rows, then", (("61432", "651432"), ("43261", "432651")))
+def test_a_row_put_in_after_such_a_stop_just_behind_the_one_it_left_stands_there_too(four, rows, then):
+    """Tidal's list had 5 behind 1, or both of them, which the next move there took along."""
+    _put_in(four, rows, tidal=rows.replace("6", ""))
+    _stops_before_a_move(four, rekordbox="apply")
+    four.right()
+    four.puts(*then, add=("5",))
+    exited(sync())
+    _stands(four, then, then)
+
+
 def test_a_track_that_reads_moved_on_tidal_after_such_a_stop_leads(four):
     _put_in(four)
     _stops_before_a_move(four, rekordbox="apply")
@@ -301,6 +312,17 @@ def test_unless_tidal_was_reordered_since_too(four):
     assert _tidal(four) == "23461" and len(four.provider.moves) == sent
 
 
+def test_nor_where_the_sync_between_skipped_tidal(four):
+    """The order a person gave Tidal's list stands as they left it."""
+    _put_in(four, "34261", tidal="3421")
+    exited(sync())
+    four.puts(*"34216")
+    _skipping("account")
+    _on_tidal(four, "61342")
+    exited(sync())
+    assert _tidal(four) == "61342"
+
+
 def test_nor_once_a_sync_since_has_read_it_there(four):
     """The snapshot of that sync keeps which row an order of ours put there."""
     _put_in(four)
@@ -363,6 +385,16 @@ def test_where_another_was_moved_past_it_the_unread_track_stays_behind_the_one_i
     four.puts(*"4231")
     exited(sync())
     _stands(four, "4231", "4213")
+
+
+@pytest.mark.parametrize("moved, tidal", (("13426", "34261"), ("32641", "32614")), ids=("the-unread-track", "another"))
+def test_nor_does_it_leave_a_row_a_sync_put_before_it_that_stood_still(four, moved, tidal):
+    """6 was not moved, so 1 stays behind it on Tidal, as behind a row that always stood there."""
+    _put_in(four, "34261", tidal="3421")
+    exited(sync())
+    four.puts(*moved)
+    exited(sync())
+    _stands(four, moved, tidal)
 
 
 def test_a_finish_moves_no_unread_track_ahead_for_another_with_no_row(four):
