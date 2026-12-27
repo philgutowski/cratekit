@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from cratekit.sync import pair_cli, pair_stopped
+from cratekit.sync import pair_cli, pair_plan, pair_stopped
 from tests._sync_builders import exited
 from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_rebuild import _release_process_locks as _release_process_locks  # noqa: PLC0414
@@ -25,7 +25,7 @@ from tests.test_sync_pair_order_after_stop import (
     _tidal,
     _twice,
 )
-from tests.test_sync_pair_order_since import _on_tidal
+from tests.test_sync_pair_order_since import _on_tidal, _served_short
 from tests.test_sync_pair_order_since import four as four  # noqa: PLC0414
 from tests.test_sync_pair_two_stops import Twice
 from tests.test_sync_pair_two_stops import pair as pair  # noqa: PLC0414
@@ -170,6 +170,48 @@ def test_a_track_taken_off_tidal_after_the_stop_leaves_rekordbox_once_a_second_r
     _waits(four, "4321")
     exited(sync())
     _settled_as(four, *"4321")
+
+
+@pytest.mark.parametrize("before", (False, True), ids=("added-by-the-stop", "added-by-a-sync"))
+@pytest.mark.parametrize("move", (1, 4))
+@pytest.mark.parametrize("last", ("43521", "45321"))
+def test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads(four, before, move, last):
+    """The review: 5 is not in the list kept, so its move alone read as none and the stopped order was sent over it."""
+    _stopped_with_five(four, before=before, move=move)
+    _waits(four, "4321")
+    _on_tidal(four, last)
+    for _ in range(4):
+        four.right()
+        exited(sync())
+    _settled_as(four, *last)
+
+
+@pytest.mark.parametrize("place, last", ((3, "43251"), (1, "45321")))
+def test_the_added_track_taken_off_tidal_and_put_back_elsewhere_leads(four, place, last):
+    """With no old list at all: the wait is over the list its taking off left."""
+    _stopped_with_five(four, move=4)
+    four.takes_off("account", "5")
+    four.right()
+    exited(sync())
+    four.provider.members.insert(place, "t5")
+    assert _tidal(four) == last
+    for _ in range(4):
+        four.right()
+        exited(sync())
+    _settled_as(four, *last)
+
+
+@pytest.mark.parametrize("short", (True, False))
+def test_a_list_served_short_is_no_order_tidal_stood_in(four, monkeypatch, short):
+    """It lacks a track Tidal holds, so one like it says nothing of when it is from."""
+    four.right()
+    if short:
+        _served_short(four, "hidden", "2")
+    read = []
+    real = pair_plan._ways_gone
+    monkeypatch.setattr(pair_plan, "_ways_gone", lambda held, write, reading: read.append(reading) or real(held, write, reading))
+    sync()
+    assert read and set(read) == {() if short else ("t1", "t2", "t3", "t4")}
 
 
 def test_a_row_put_in_rekordbox_anew_does_not_let_a_half_done_order_through(four):

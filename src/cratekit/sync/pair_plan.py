@@ -2451,7 +2451,10 @@ def _pending(
             # a person's once it settles, as it was when this reading was itself recorded as synced.
             from cratekit.modules.outbound import pairs
 
-            reader.see_stop(target.account_id, pairs.StopReading(write.run_id, now, timestamp(), settled=True))
+            # R-3143. A TRACK THE LIST LACKS STANDS WHERE THE MOVES LEAVE IT, or a person moving it alone is
+            # read as no change and undone.
+            owed = pair_merge.placed(write.end, now)
+            reader.see_stop(target.account_id, pairs.StopReading(write.run_id, owed, timestamp(), settled=True))
     raise _settling(target.account_id, name, write.run_id, lag=False)
 
 
