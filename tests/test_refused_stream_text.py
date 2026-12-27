@@ -38,9 +38,9 @@ from tests.test_sync_mark import fresh_cache as fresh_cache  # noqa: PLC0414 - a
 from tests.test_sync_mark import slim as slim  # noqa: PLC0414 - the fixture, re-exported
 
 #: Made up, and no form a real identifier takes.
-SECRET = "made-up-session-0001"
+IDENTIFIER = "made-up-session-0001"
 STREAM = "https://api.example.invalid/v1/tracks/1/playbackinfopostpaywall"
-SIGNED = f"{STREAM}?sessionId={SECRET}&countryCode=ZZ"
+SIGNED = f"{STREAM}?sessionId={IDENTIFIER}&countryCode=ZZ"
 
 
 def _http(address: str, status: int = 401, reason: str = "Unauthorized") -> requests.HTTPError:
@@ -57,13 +57,13 @@ def _http(address: str, status: int = 401, reason: str = "Unauthorized") -> requ
 
 @pytest.mark.parametrize(("said", "kept"), [
     (f"401 for url: {SIGNED}", f"401 for url: {STREAM}"),
-    (f"401 for url: {STREAM}?countryCode=ZZ&sessionId={SECRET}", f"401 for url: {STREAM}"),
+    (f"401 for url: {STREAM}?countryCode=ZZ&sessionId={IDENTIFIER}", f"401 for url: {STREAM}"),
     (f"refused (401 for url: {SIGNED}); it stays queued", f"refused (401 for url: {STREAM}); it stays queued"),
     (f"url='{SIGNED}', retried", f"url='{STREAM}', retried"),
-    (f"Max retries exceeded with url: /v1/tracks/1?sessionId={SECRET} (Caused by X)",
+    (f"Max retries exceeded with url: /v1/tracks/1?sessionId={IDENTIFIER} (Caused by X)",
      "Max retries exceeded with url: /v1/tracks/1 (Caused by X)"),
-    (f"{STREAM}#access_token={SECRET}.", f"{STREAM}."),
-    (f"https://example.invalid/in?next=%2Fx%3FsessionId%3D{SECRET}", "https://example.invalid/in"),
+    (f"{STREAM}#access_token={IDENTIFIER}.", f"{STREAM}."),
+    (f"https://example.invalid/in?next=%2Fx%3FsessionId%3D{IDENTIFIER}", "https://example.invalid/in"),
     (f"two: {SIGNED} and {SIGNED}", f"two: {STREAM} and {STREAM}"),
 ], ids=["session", "second-value", "in-brackets", "quoted", "bare-path", "fragment", "encoded",
         "every-one"])
@@ -78,7 +78,7 @@ def test_an_address_naming_a_credential_keeps_only_its_endpoint(said, kept, ever
     "X-Amz-Credential", "auth", "Authorization",
 ])
 def test_a_query_value_named_for_a_credential_is_one(name):
-    assert without_credentials(f"at {STREAM}?a=1&{name}={SECRET}") == f"at {STREAM}"
+    assert without_credentials(f"at {STREAM}?a=1&{name}={IDENTIFIER}") == f"at {STREAM}"
 
 
 @pytest.mark.parametrize("text", [
@@ -168,7 +168,7 @@ def test_a_login_the_provider_refused_is_said_without_its_identifier(
     gate = SimpleNamespace(attach=lambda _client: None)
     with pytest.raises(raised) as caught:
         provider_session._open(SimpleNamespace(path=stored), gate)
-    assert SECRET not in str(caught.value) and f"for url: {STREAM})" in str(caught.value)
+    assert IDENTIFIER not in str(caught.value) and f"for url: {STREAM})" in str(caught.value)
 
 
 def test_the_downloaders_own_login_is_refused_without_its_identifier(tmp_path, monkeypatch):
@@ -233,7 +233,7 @@ def test_a_cause_never_holds_the_identifier_and_one_already_kept_is_read_without
     older = {**cause.to_json(), "message": f"refused ({SIGNED})"}
     older["inner"] = dict(older)
     read = Cause.from_json(json.loads(json.dumps(older)))
-    assert SECRET not in read.to_text() and read.inner.message == f"refused ({STREAM})"
+    assert IDENTIFIER not in read.to_text() and read.inner.message == f"refused ({STREAM})"
 
 
 def test_what_a_cause_details_leaves_without_the_identifier():
@@ -304,7 +304,7 @@ def test_an_older_log_is_listed_without_the_identifier_and_left_unwritten(slim):
     _older_log(slim, **{"102": _WHY.format(SIGNED)})
     before = leftovers.path_of(slim).read_bytes()
     listed = _listed()
-    assert SECRET not in json.dumps(listed)
+    assert IDENTIFIER not in json.dumps(listed)
     (track,) = listed["data"]["summary"]["playlists"][0]["tracks"]
     assert track["why"] == _WHY.format(STREAM)
     assert leftovers.path_of(slim).read_bytes() == before
@@ -314,7 +314,7 @@ def test_the_next_write_takes_it_out_of_every_entry_and_changes_no_other_word(sl
     ordinary = "see https://example.invalid/watch?v=abc123&t=9 (a mix), refused"
     older = _older_log(slim, **{"102": _WHY.format(SIGNED), "103": ordinary, "104": _WHY.format(SIGNED)})
     leftovers.LeftoversLog(slim).drop_playlists(["pl-another"])
-    assert SECRET not in leftovers.path_of(slim).read_text(encoding="utf-8")
+    assert IDENTIFIER not in leftovers.path_of(slim).read_text(encoding="utf-8")
     assert _stored(slim) == [
         {**one, "why": one["why"].replace(SIGNED, STREAM)} for one in older
     ]
@@ -353,5 +353,5 @@ def test_a_mark_over_a_download_an_older_build_settled_logs_no_identifier(slim, 
     assert kept.cause.message == f"the provider refused the stream of 102 ({STREAM})"
     exited(_answered(_land(slim, name, "101")))
     assert _log(slim)[("pl-a", "102")].why == _WHY.format(STREAM)
-    assert SECRET not in leftovers.path_of(slim).read_text(encoding="utf-8")
-    assert SECRET not in json.dumps(_listed())
+    assert IDENTIFIER not in leftovers.path_of(slim).read_text(encoding="utf-8")
+    assert IDENTIFIER not in json.dumps(_listed())
