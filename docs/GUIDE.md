@@ -3538,7 +3538,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   the last sync held is gone from the rekordbox playlist, or for a pair whose Tidal
   order `sync pair` never writes:
    there the row stays behind the one before it in rekordbox, or, beside
-   another that follows Tidal, goes where the rule for such a pair below puts it.
+   another that follows Tidal or that a stopped order places, goes where the rule for
+   such a pair below puts it.
    A track you added on Tidal ahead of it stays ahead of it, unless Tidal served the
    playlist short, a stopped order is being finished or that Tidal order is never
    written. A withdrawn track back last keeps its row's place once it reads too, and
@@ -3582,13 +3583,13 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   another of the same recording before the track reads, whether the old one is
   still in your collection or not, unless the row had several releases or
   another row of the playlist or track Tidal lists carries its ISRC. Where one such track follows
-  Tidal's order and another keeps rekordbox's place, and no stopped order is being
-  finished, the second goes in Tidal's
+  Tidal's order, or goes where a stopped order this sync finishes has it (R-3107),
+  and another keeps rekordbox's place, the second goes in that
   order where every other track stands on the side of it rekordbox has it on. Where
-  Tidal's order has no such place, two tracks it stood between having changed sides,
+  that order has no such place, two tracks it stood between having changed sides,
   it stays behind the nearest one before it in rekordbox that stays, and unless
-  that is where Tidal lists it, the gate and the sync's warning name it, since once
-  it reads Tidal may take that place too (R-3080). Moving one on Tidal while a plan
+  that is where Tidal lists it, or the stopped order has it, the gate and the sync's
+  warning name it, since once it reads Tidal may take that place too (R-3080). Moving one on Tidal while a plan
   that places it, or leaves it because it was back last, waits at its gate stops the
   write as moved. An order written on
   Tidal keeps it behind the track it follows there, except that a sync finishing a stopped order puts it

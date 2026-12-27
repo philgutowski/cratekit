@@ -772,6 +772,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     # each row by it too (R-3118). Where the account's led, by the order it owed those rows (R-3082).
     followed: Mapping[str, str] = {}
     places: Sequence[str] = listed_order
+    account_stands: Sequence[str] = listed_order
     unread_rows = {alias(one) for one in unread if one in links} & unread_keys
     rekordbox_owed: tuple[str, ...] | None = None
     kept_before: frozenset[str] = frozenset()
@@ -833,9 +834,12 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         if short is not None:
             followed = {}
     elif judging and stopped is not None and ordered is not None and short is None and unread_rows:
+        finished = [one for key in account_keys for one in account_now if alias(one) == key]
+        # R-3107. As the finish leaves the account, never as the interrupted moves did.
+        account_stands = _with_unread_placed(finished, listed_order, taking)
         places, followed = _finish_followed(
             ordered,
-            [one for key in account_keys for one in account_now if alias(one) == key],
+            finished,
             listed_order,
             rekordbox_keys,
             unread=unread_rows,
@@ -880,18 +884,18 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     unread_reordered = judging and stopped_write is None and _unread_reordered(
         held, order_left, unread=counting, reads=readable_keys, listed=listed_order, alias=alias
     )
-    # R-3080. BESIDE A ROW THAT FOLLOWS THE ACCOUNT, one that keeps its place in rekordbox is put
-    # where every other track stands on the side of it rekordbox has it on, since the row before
-    # it may itself have moved. One with no such place goes behind that row, and is named. Never
-    # while a stopped order is finished, which places its own.
-    listed_as = [alias(one) for one in listed_order]
+    # R-3080. BESIDE A ROW THAT FOLLOWS THE ACCOUNT, or that a stopped order this finishes places
+    # (R-3107), one that keeps its place in rekordbox is put where every other track stands on the
+    # side of it rekordbox has it on, since the row before it may itself have moved. One with no
+    # such place goes behind that row, and is named.
+    listed_as = [alias(one) for one in account_stands]
     leading: tuple[str, ...] = ()
     unplaced: frozenset[str] = frozenset()
     if followed or left_there:
         leading = tuple(
             key for key in map(alias, places) if key not in stay and (key in readable_keys or key in followed)
         )
-        if stopped is None and followed.keys() & set(rekordbox_keys):
+        if followed.keys() & set(rekordbox_keys):
             leading, unplaced = pair_merge.standing_as(
                 leading, rekordbox_keys, unread_keys - followed.keys(), listed_as
             )
