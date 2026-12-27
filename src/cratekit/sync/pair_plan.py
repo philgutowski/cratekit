@@ -92,7 +92,8 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         if listing.window == provider_listing.WINDOW_LAGS:
             raise _lagging(target.account_id, name)
         if listing.window == provider_listing.WINDOW_STALE:
-            raise _served_stale(target, name, listing.short, len(listing.order))
+            hours = pair_held.hours_since_write(reader, target, held)
+            raise _served_stale(target, name, listing.short, len(listing.order), hours)
         left = pair_held.left_by(reader, target, held)
         if left is not None and left.opening_alone(listing.order):
             # R-2964. An old list or a person's own swap, and nothing here says which.

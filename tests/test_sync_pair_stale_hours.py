@@ -1,4 +1,4 @@
-"""R-3094: what the check before the write says of a list served old, and the step it advises. D1 applies."""
+"""R-3094, R-3140: what the check before the write, and the plan, say of a list served old, and the step. D1 applies."""
 
 from __future__ import annotations
 
@@ -7,8 +7,9 @@ from types import SimpleNamespace
 
 import pytest
 
+from cratekit.core.exit_codes import ExitCode
 from cratekit.modules.outbound import pairs
-from cratekit.sync import held_plan, pair_check, pair_model, pair_read, unavailable
+from cratekit.sync import held_plan, pair_check, pair_model, pair_read, pair_stopped, unavailable
 from tests._sync_builders import exited
 from tests.cli_drive import drive
 from tests.test_outbound_failed_add_read_back import lost
@@ -18,6 +19,7 @@ from tests.test_rebuild import cfg as cfg  # noqa: PLC0414
 from tests.test_rebuild import gates_pass as gates_pass  # noqa: PLC0414
 from tests.test_rebuild import library as library  # noqa: PLC0414
 from tests.test_sync_pair import pair_cli, pair_decide
+from tests.test_sync_pair import sync as gated
 from tests.test_sync_pair_continue_stale import _again, _swap
 from tests.test_sync_pair_discover import VERB
 from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
@@ -211,3 +213,94 @@ def test_a_runs_own_write_is_what_a_part_written_pair_is_held_to(monkeypatch, ho
     one = SimpleNamespace(taken_off_there=(), unread=())
     long_ago = SimpleNamespace(left_at="", synced=(now - timedelta(days=9)).isoformat())
     assert (pair_check._as_planned(one, steps, long_ago) is not None) is asks
+
+
+# ── R-3140: the plan's own sentence for a pair left out over an old list ─────────────────────────
+
+
+def _left_out(pair) -> str:
+    """What the next sync says of the pair, left out with nothing written or recorded and named with the step as ever."""
+    before = list(pair.held), list(pair.provider.members), pair.pair()
+    done = exited(gated())
+    (said,) = [one["message"] for one in done["warnings"] if one["code"] == pair_cli.LEFT_OUT]
+    assert done["data"]["items"] == []
+    cause = exited(gated([*VERB, pair.account_id]), ExitCode.UPSTREAM_UNAVAILABLE)["cause"]
+    assert (list(pair.held), list(pair.provider.members), pair.pair()) == before
+    assert said == f"1 marked pair(s) were not synced: {pair.account_id}: {cause['message']}"
+    assert cause["reason"] == "sync-pair-account-lagging"
+    assert cause["detail"]["problem"] == "read-stale"
+    assert cause["remediation"]["steps"] == [
+        f"wait a few minutes for the provider to serve the playlist as it stands, "
+        f"then run crate sync pair {pair.account_id}"
+    ]
+    return cause["message"]
+
+
+def _whole(pair, served: str) -> str:
+    """The whole message with ``served`` in it, every other word as before R-3140."""
+    return (
+        f"the account playlist GIG READY Opener {served}, and a read from further on does not agree with them, "
+        f"so what it served is from before a recent change; the pair was not synced this run and nothing was "
+        f"recorded for it, and crate sync pair {pair.account_id} tries it again in a few minutes"
+    )
+
+
+def _put_there_and_taken_off(pair) -> None:
+    """The card: a sync that skipped rekordbox put 6 on Tidal, a person took it off there."""
+    _skipping(pair, "6")
+    _off_tidal(pair, "6")
+
+
+@pytest.mark.parametrize(
+    ("hours", "said"),
+    (
+        (0, "was synced lately and"),
+        (5.9, "was synced lately and"),
+        (6.5, "was served stale: its last sync on record was 6 hours ago and it"),
+        (7, "was served stale: its last sync on record was 7 hours ago and it"),
+        (50, "was served stale: its last sync on record was 50 hours ago and it"),
+    ),
+)
+def test_a_pair_left_out_over_an_old_list_says_the_hours_once_they_are_six(pair, hours, said):
+    """The card: it was said to be synced lately however long ago its last sync was."""
+    _put_there_and_taken_off(pair)
+    _in(pair, hours)
+    _puts_on_tidal(pair, "7", "6")
+    pair.serves("t1", "t2", "t7")
+    assert _left_out(pair) == _whole(pair, f"{said} served 3 track(s) other than that sync left")
+    if hours > 6:
+        _ends(pair, "1", "2", "7", "6")
+
+
+@pytest.mark.parametrize("hours", (0, 7))
+def test_a_list_short_of_its_count_says_what_it_declares_and_served_and_no_hours(pair, hours):
+    _put_there_and_taken_off(pair)
+    _in(pair, hours)
+    _puts_on_tidal(pair, "7", "6")
+    pair.serves("t1", "t2", "t7")
+    pair.provider.counted_before = False
+    assert _left_out(pair) == _whole(pair, "declares 4 track(s) and served 3")
+
+
+@pytest.mark.parametrize("at", ("add", "move"))
+@pytest.mark.parametrize(("since", "said"), ((1, "was synced lately and"), (8, "was 8 hours ago and it")))
+def test_a_sync_that_stopped_since_is_the_last_one_said(pair, at, since, said):
+    """It put 5 on Tidal or moved it and lost the answer, so the pair's own record still says the sync before it."""
+    _put_there_and_taken_off(pair)
+    held = pair.pair()
+    # ten hours back, every moment the pair keeps of the sync before
+    then = {at: (pair_read.moment(at) - timedelta(hours=10)).isoformat() for at in (held.left_at, held.synced)}
+    asked = {
+        one: {**row, pair_stopped.AT: (pair_read.moment(row[pair_stopped.AT]) - timedelta(hours=10)).isoformat()}
+        for one, row in held.asked.items()
+    }
+    pairs.PairStore(pair.world.cfg)._replace(
+        pair.account_id, left_at=then[held.left_at], synced=then[held.synced], asked=asked
+    )
+    pair.puts("5", "1", "2", "6", add=("5",))
+    pair.stopped_by(lands=True, rekordbox="skip", **{at: 1})
+    assert pair.pair().left_at == then[held.left_at]
+    _in(pair, since)
+    _puts_on_tidal(pair, "7")
+    pair.serves("t1", "t2", "t7")
+    assert said in _left_out(pair)

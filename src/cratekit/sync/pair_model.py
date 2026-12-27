@@ -351,11 +351,21 @@ def _own_add_unsure(target: Target, name: str) -> CratekitError:
 
 
 
-def _served_stale(target: Target, name: str, short: Any, listed: int = 0) -> CratekitError:
+def _synced_said(hours: int) -> str:
+    """When the pair was last synced, as a sentence over a list served old opens: ``hours`` ago, 0 inside six (R-3094).
+
+    ON RECORD, since a sync that skips a side and changes nothing on the account records no moment.
+    """
+    return f"its last sync on record was {hours} hours ago and it" if hours else "it was synced lately and"
+
+
+
+def _served_stale(target: Target, name: str, short: Any, listed: int = 0, hours: int = 0) -> CratekitError:
     """The pair held whole for this run, its account side served from before a change (R-2926).
 
     ``short`` is its shortfall, or None for a listing of ``listed`` tracks that is
-    as long as its count or longer (R-2942).
+    as long as its count or longer (R-2942), whose pair was last synced ``hours`` ago,
+    0 inside six (R-3140).
 
     NEVER CALLED WITHHELD: a read from further on does not agree with the listing. Held as :func:`_lagging` holds a pair, so an order still owed
     stays owed. The message names the retry, since a sync of every pair shows
@@ -365,7 +375,8 @@ def _served_stale(target: Target, name: str, short: Any, listed: int = 0) -> Cra
     served = (
         f"declares {short.declared} track(s) and served {short.listed}"
         if short is not None
-        else f"was synced lately and served {listed} track(s) other than that sync left"
+        else f"{f'was served stale: {_synced_said(hours)}' if hours else 'was synced lately and'} "
+        f"served {listed} track(s) other than that sync left"
     )
     return refuse(
         LAGGING,
