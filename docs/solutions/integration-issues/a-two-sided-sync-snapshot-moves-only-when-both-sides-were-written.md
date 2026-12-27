@@ -249,6 +249,17 @@ finished and moved the account leaves no stop, so the bound is kept with the ord
 even where a later list ends the hours. And the list's age counts from when it was asked for, not from
 the write, since a gate may be answered hours after its plan.
 
+A stop's own moves have the same trap at their other end (R-3085, 2026-12-25). A list in the order
+they leave was taken for their landing, since nothing serves an order before it was made. An order
+Tidal had stood in earlier and was moved back from is served by any lag, and taking it ended the stop
+with Tidal half way. The snapshot is what forgot that earlier order, so each one now says what it lets
+go of (`Pair.ways_before`), and the write says beside its moves whether their end is one of those.
+Where every move was accepted no list is needed: the account stands there. Three things the first
+version missed, each found by driving it: the end is what the moves really leave, not the plan's order,
+which may name a track Tidal refused; an earlier stop's own record is the only place that says which
+orders its moves left, so the snapshot has to take them from there too; and a wait keeps the pair from
+being recorded, so an order a person makes meanwhile has to be told by what the wait itself read.
+
 ## A stop leaves an order as a skipped side does (R-3044, 2026-12-24)
 
 A sync that stops moves no snapshot either, so what it wrote in rekordbox, or found on the account

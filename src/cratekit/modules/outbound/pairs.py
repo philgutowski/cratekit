@@ -275,6 +275,9 @@ class Pair:
     #: latest last, :data:`WAYS_KEPT` at most. Apart from ``order_ways``, since the last of
     #: a person's order may come after one served late. Cleared once the snapshot moves.
     read_past: tuple[tuple[str, ...], ...] = ()
+    #: R-3085. The ways it had gone before the snapshot, each with when a snapshot let go of
+    #: it, which the provider may still serve. Said anew by each snapshot, never cleared by one.
+    ways_before: tuple[tuple[str, Way], ...] = ()
     #: R-3040. Tracks a stopped write asked the account for that may be there though the
     #: list this snapshot was taken from shows none, by remote identifier, each as that
     #: write kept it (``sync/pair_stopped.asked_row``). R-3057. And those a write since this
@@ -341,6 +344,10 @@ class Pair:
             record["order_ways"] = [[list(one) for one in way] for way in self.order_ways]
         if self.read_past:
             record["read_past"] = [list(one) for one in self.read_past]
+        if self.ways_before:
+            record["ways_before"] = [
+                {"until": until, "way": [list(one) for one in way]} for until, way in self.ways_before
+            ]
         if self.asked:
             record["asked"] = {track: dict(said) for track, said in sorted(self.asked.items())}
         if self.owed:
@@ -597,6 +604,11 @@ class PairStore:
         past = value.get("read_past", [])
         if not (_ways(ways) and isinstance(past, list) and all(_ids(one) for one in past)):
             raise refused("says the orders the account stood in as something that is not a list of them")
+        before = value.get("ways_before", [])
+        if not isinstance(before, list) or not all(
+            isinstance(one, Mapping) and _moment(one.get("until")) and _ways([one.get("way")]) for one in before
+        ):
+            raise refused("says the orders from before the last sync as something that is not a list of them")
         asked = value.get("asked") or {}
         if not isinstance(asked, Mapping) or not all(
             isinstance(track, str) and track and _id_map(said) for track, said in asked.items()
@@ -646,6 +658,9 @@ class PairStore:
             ),
             order_ways=tuple((tuple(start), tuple(end)) for start, end in ways),
             read_past=tuple(tuple(one) for one in past),
+            ways_before=tuple(
+                (one["until"], (tuple(one["way"][0]), tuple(one["way"][1]))) for one in before
+            ),
             asked=MappingProxyType({track: dict(said) for track, said in asked.items()}),
             owed=tuple(owed),
         )
@@ -760,6 +775,7 @@ class PairStore:
         name: str | None = None, account_added: Mapping[str, str] | None = None,
         kept_off: Sequence[str] = (), returned: Sequence[str] = (),
         asked: Mapping[str, Mapping[str, str]] | None = None, owed: Sequence[str] = (),
+        ways_before: Sequence[tuple[str, Way]] = (),
     ) -> Pair:
         """Record what a side holds now that it was written. A side passed None is kept.
 
@@ -770,7 +786,8 @@ class PairStore:
         ``kept_off`` (U1112) and ``returned`` (R-3072) replace what is held, and only beside
         an account side, as the dates do. ``asked`` (R-3040, R-3057) replaces
         what is kept of the adds of writes before this one, and only with a side,
-        as ``owed`` (R-3070) replaces the tracks held owed their place.
+        as ``owed`` (R-3070) replaces the tracks held owed their place and ``ways_before``
+        (R-3085) the ways the account's order went before it.
         """
         with self._locked():
             pairs = self._load()
@@ -809,6 +826,7 @@ class PairStore:
                 order_left=None if moved else held.order_left,
                 order_ways=() if moved else held.order_ways,
                 read_past=() if moved else held.read_past,
+                ways_before=tuple(ways_before)[-WAYS_KEPT:] if moved else held.ways_before,
                 asked=MappingProxyType(dict(asked or {})) if moved else held.asked,
                 owed=tuple(owed) if moved else held.owed,
             )

@@ -107,6 +107,9 @@ class Settle:
     #: When its last move was sent, or the moves began in an earlier command.
     moved_at: datetime
     rekordbox_after: tuple[playlist_pair.Row, ...] | None
+    #: R-3085. Whether those moves were an earlier command's, not all known to have landed, and
+    #: their end is an order the account stood in before them, which a list from then shows.
+    unsure: bool = False
 
 
 
@@ -164,6 +167,7 @@ def _record(
         # R-3040. WHAT A STOPPED WRITE'S OWN ADD MAY HAVE PUT THERE that the plan's list did
         # not show, or this snapshot ends what that write said and its track reads as a person's.
         asked=one.own_adds_kept,
+        ways_before=_ways_before(store.get(one.target.account_id), one, account_after) if whole else (),
         owed=owed,
     )
     if whole:
@@ -542,8 +546,7 @@ def _order_ways(one: PairPlan, held: Any, left: Any, account_after: Sequence[str
         read = (*held.read_past, *held.readings)
     ways += [(order, order) for order in read if not pair_stopped.shows(now, order)]
     if not one.withheld:
-        there = set(now)
-        ways.append((pair_merge.appended(began, [x for x in began if x not in there], now), now))
+        ways.append(_way(one, now))
     return ways
 
 
@@ -592,6 +595,30 @@ def _order_kept(cfg: config.Config, one: PairPlan) -> bool:
 
     held = pairs.PairStore(cfg).get(one.target.account_id)
     return held is not None and held.order_left is not None
+
+
+
+def _way(one: PairPlan, now: Sequence[str]) -> Any:
+    """The way a write of ``one`` took the account's order, from what its plan read to ``now`` (R-3041)."""
+    began, there = tuple(one.account_listed), set(now)
+    return pair_merge.appended(began, [x for x in began if x not in there], now), tuple(now)
+
+
+
+def _ways_before(held: Any, one: PairPlan, now: Sequence[str]) -> list[tuple[str, Any]]:
+    """What the snapshot this write takes of ``now`` lets go of: each way the account's order went before it (R-3085).
+
+    WITH WHEN IT IS LET GO, the latest the account can have left it, since the provider may serve
+    it for :data:`pair_held.LATELY` from then. Not the order it stands in.
+    """
+    if held is None:
+        return []
+    gone: dict[Any, str] = {}
+    for until, way in (*one.ways_gone, *(("", way) for way in (*held.order_ways, _way(one, now)))):
+        gone.pop(way, None)
+        gone[way] = until
+    stamp, stands = timestamp(), (tuple(now), tuple(now))
+    return [(until or stamp, way) for way, until in gone.items() if way not in (stands, ((), ()))]
 
 
 
@@ -1685,6 +1712,7 @@ def _write_account(
                 end=tuple(str(x) for x in end) if isinstance(end, list) else (),
                 moved_at=began or pair_model._now(),
                 rekordbox_after=None,
+                unsure=_unsure(cfg, one, moving, steps),
             )
             return None
     if done.unconfirmed:
@@ -1787,7 +1815,9 @@ def _write_account(
             # R-3045. The reading these moves are planned from is the first since the add
             # that a write whose adds were all answered makes.
             steps.mark(STEP_DATES, {**own_dates(), **(steps.get(STEP_DATES) or {})})
-            steps.mark(STEP_MOVING, pair_stopped.moving_step(at=at, start=start, end=end))
+            # THE ORDER THESE LEAVE, which has no track the account refused or never took.
+            stood = pair_stopped.stood_before((way for _until, way in one.ways_gone), end)
+            steps.mark(STEP_MOVING, pair_stopped.moving_step(at=at, start=start, end=end, stood=stood))
             steps.carry()
             moves_sent.append(end)
 
@@ -1798,7 +1828,7 @@ def _write_account(
                 steps.mark(
                     STEP_MOVING,
                     pair_stopped.moving_step(
-                        at=at, start=start, end=end, sent=sent, landed=landed, sent_at=timestamp()
+                        at=at, start=start, end=end, sent=sent, landed=landed, sent_at=timestamp(), stood=stood
                     ),
                 )
                 steps.carry()
@@ -1851,6 +1881,24 @@ def _write_account(
 
 
 
+def _unsure(
+    cfg: config.Config | None, one: PairPlan, moving: Mapping[str, Any], steps: PairSteps
+) -> bool:
+    """:attr:`Settle.unsure` of the moves ``moving`` records, never once a sync since finished them (R-3085)."""
+    from cratekit.favorites import placeholders
+    from cratekit.modules.outbound import pairs
+    from cratekit.sync import pair_held
+
+    if not moving.get(pair_stopped.STOOD) or steps.get(STEP_MOVED) or steps.carried(STEP_MOVED):
+        return False
+    held = pairs.PairStore(cfg).get(one.target.account_id) if cfg is not None else None
+    if held is not None and _was_finished(held, steps.steps.run_id):
+        return False
+    last = moving.get(pair_stopped.SENT_AT) or moving.get(pair_stopped.AT)
+    return pair_held.lately(placeholders.parse_hearted(last))
+
+
+
 def _settle(cfg: config.Config, done: Sequence[Done]) -> None:
     """Read each order sent this command once, after its window, and finish or leave it pending (U231).
 
@@ -1887,6 +1935,7 @@ def _settle(cfg: config.Config, done: Sequence[Done]) -> None:
         if (
             reading is not None
             and tuple(reading) == tuple(settle.end)
+            and not settle.unsure
             # R-2941. A continue's add not known whole, beside moves an earlier command sent.
             and set(one.unconfirmed) <= set(reading)
         ):
