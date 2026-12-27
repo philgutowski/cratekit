@@ -795,7 +795,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     elif judging:
         if stopped is not None and ordered is not None:
             going = pair_stopped.finished(going, ordered.target)
-        since = _held_beside(held, based_on, listed=listed_order or account_now, going=going, alias=alias)
+        since = _held_beside(held, based_on, listed=listed_order or account_now, alias=alias)
     if judges_unread:
         followed, owed = _unread_followed(
             None if first_sync else held,
@@ -851,10 +851,8 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         followed = {**beside, **placed} if placed else {}
     stay = since & readable_keys & set(rekordbox_keys)
     left_there = stay
-    if based_on is not None:
-        followed = {key: one for key, one in followed.items() if key not in since}
-        if stopped is not None and not followed:
-            places = going
+    if stopped is not None and not followed:
+        places = going
     if judging and places_unread and short is None:
         followed = {key: one for key, one in followed.items() if key not in returned}
         left_there |= unread_keys.intersection(rekordbox_keys).difference(followed)
@@ -1831,41 +1829,39 @@ def _held_beside(
     write: pair_stopped.StoppedWrite,
     *,
     listed: Sequence[str],
-    going: Sequence[str],
     alias: Callable[[str], str],
 ) -> frozenset[str]:
     """:func:`_held_since` beside a stopped ``write``, over or finished here: whose rows stay in rekordbox (R-3150).
 
     ONLY THOSE A SYNC THAT SKIPPED A SIDE NAMED and each since has said again, never one the record
-    alone shows, since what a stop sent may be what put it there. NONE where the last snapshot's
-    tracks stand in another order than was kept, in the list or in the one this sync is ``going`` to.
-    AFTER A SYNC SINCE THAT SKIPPED A SIDE, by :func:`_held_since` as it is. Before one, EACH WHERE
-    THE ACCOUNT LISTS IT AS THE LAST STOP LEFT IT, as far as its moves may have gone and what it
-    asked for last: one a person may have moved past another follows that move.
+    alone shows, since what a stop sent may be what put it there. After a sync since that skipped a
+    side, by :func:`_held_since` as it is. Before one, EACH WHERE THE ACCOUNT LISTS IT AS THE LAST
+    STOP LEFT IT, as far as its moves may have gone and what it asked for last: one a person may have
+    moved past another follows that move, and so do all where the last snapshot's tracks stand in an
+    order that stop cannot have left.
+
+    NONE WHERE THE ACCOUNT LISTS A TRACK THE LAST SNAPSHOT HAD AND THE ORDER KEPT DOES NOT: taken off
+    and put back since, it stands where a person put it, which no order here says. NOR ONE that
+    stood on another side of such a track by the order kept than at the snapshot.
     """
     kept = held.order_left
     if kept is None or not kept.returned:
         return frozenset()
-    known = {alias(one) for one in (*(held.account or ()), *kept.returned)}
-
-    def order(ids: Iterable[str]) -> tuple[str, ...]:
-        return pair_merge.distinct(map(alias, ids))
-
-    def among(ids: Iterable[str]) -> list[str]:
-        return [key for key in order(ids) if key in known]
-
-    if pair_merge.order_changed(among(going), among((*kept.account, *kept.returned))):
+    was, left = (pair_merge.distinct(map(alias, ids)) for ids in (held.account or (), (*kept.account, *kept.returned)))
+    if set(was).intersection(map(alias, listed)).difference(left):
         return frozenset()
     last = max(write.stops or (write,), key=lambda one: one.at)
     if _kept_order(held, last) is not None:
         return _held_since(kept, listed=listed, alias=alias)
-    ways = [(*way, *last.target, *kept.returned) for way in last.ways]
-    now = order(listed)
-    stood = [order(way) for way in ways if not pair_merge.order_changed(among(way), among(listed))]
+    known = {*was, *map(alias, kept.returned)}
+    now = pair_merge.distinct(map(alias, listed))
+    ways = [pair_merge.distinct(map(alias, (*way, *last.target, *kept.returned))) for way in last.ways]
+    stood = [way for way in ways if not pair_merge.order_changed([one for one in way if one in known], now)]
     return frozenset(
         key
         for key in map(alias, kept.returned)
-        if any(key not in pair_merge.moved_among(way, now, (key,), now, in_doubt=True) for way in stood)
+        if (key not in was or pair_merge.stands_as(key, left, was))
+        and any(key not in pair_merge.moved_among(way, now, (key,), now) for way in stood)
     )
 
 
