@@ -223,9 +223,10 @@ moved is true of the list and no longer of the account. So once the order is sen
 has where the stopped order was taking it is not kept as moved. Two things tell the wrong tracks from the
 right. The plan alone knows which tracks it placed by the stopped order and which it left where the person
 put them. And a move from before the stop is in that order, since a write puts a track it cannot read behind
-the one listed before it: so it is kept where that order has it behind the same track as where it began. Asking
-only whether it had been moved where the stop began let a finishing sync that itself stopped keep the fault,
-its record beginning from the person's list while its order undid it.
+the one listed before it: so it is kept where that order has it behind the same track as where a stop began.
+Which stop took two tries. The first's start misses a move made between two; the last's start may be a half
+done order the first one's own moves left, and asking it alone undid a person's move on both sides, which the
+review drove. Each stop's start is asked, less any an earlier stop's own moves explain.
 
 What was known of the past was at first held against a person for good, so putting Tidal back as it had
 stood was undone days later. It lapses (R-3061): past the six hours a list may be old, two readings

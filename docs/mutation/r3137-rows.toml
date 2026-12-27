@@ -8,13 +8,15 @@ file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py"]
 old = '''
-        if sent and track in one.unread_finished and not pair_merge.moved_among(
-            order, one.finished_from, (track,), readable, in_doubt=track in moved_before
+        if sent and track in one.unread_finished and not any(
+            pair_merge.moved_among(order, start, (track,), readable, in_doubt=track in moved_before)
+            for start in one.finished_from
         ):
 '''
 new = '''
-        if False and track in one.unread_finished and not pair_merge.moved_among(
-            order, one.finished_from, (track,), readable, in_doubt=track in moved_before
+        if False and track in one.unread_finished and not any(
+            pair_merge.moved_among(order, start, (track,), readable, in_doubt=track in moved_before)
+            for start in one.finished_from
         ):
 '''
 
@@ -25,13 +27,15 @@ file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py"]
 old = '''
-        if sent and track in one.unread_finished and not pair_merge.moved_among(
-            order, one.finished_from, (track,), readable, in_doubt=track in moved_before
+        if sent and track in one.unread_finished and not any(
+            pair_merge.moved_among(order, start, (track,), readable, in_doubt=track in moved_before)
+            for start in one.finished_from
         ):
 '''
 new = '''
-        if track in one.unread_finished and not pair_merge.moved_among(
-            order, one.finished_from, (track,), readable, in_doubt=track in moved_before
+        if track in one.unread_finished and not any(
+            pair_merge.moved_among(order, start, (track,), readable, in_doubt=track in moved_before)
+            for start in one.finished_from
         ):
 '''
 
@@ -42,13 +46,15 @@ file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py"]
 old = '''
-        if sent and track in one.unread_finished and not pair_merge.moved_among(
-            order, one.finished_from, (track,), readable, in_doubt=track in moved_before
+        if sent and track in one.unread_finished and not any(
+            pair_merge.moved_among(order, start, (track,), readable, in_doubt=track in moved_before)
+            for start in one.finished_from
         ):
 '''
 new = '''
-        if sent and True and not pair_merge.moved_among(
-            order, one.finished_from, (track,), readable, in_doubt=track in moved_before
+        if sent and True and not any(
+            pair_merge.moved_among(order, start, (track,), readable, in_doubt=track in moved_before)
+            for start in one.finished_from
         ):
 '''
 
@@ -59,8 +65,9 @@ file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py"]
 old = '''
-        if sent and track in one.unread_finished and not pair_merge.moved_among(
-            order, one.finished_from, (track,), readable, in_doubt=track in moved_before
+        if sent and track in one.unread_finished and not any(
+            pair_merge.moved_among(order, start, (track,), readable, in_doubt=track in moved_before)
+            for start in one.finished_from
         ):
 '''
 new = '''
@@ -74,13 +81,15 @@ file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py"]
 old = '''
-        if sent and track in one.unread_finished and not pair_merge.moved_among(
-            order, one.finished_from, (track,), readable, in_doubt=track in moved_before
+        if sent and track in one.unread_finished and not any(
+            pair_merge.moved_among(order, start, (track,), readable, in_doubt=track in moved_before)
+            for start in one.finished_from
         ):
 '''
 new = '''
-        if sent and track in one.unread_finished and not pair_merge.moved_among(
-            order, one.stop_began, (track,), readable, in_doubt=track in moved_before
+        if sent and track in one.unread_finished and not any(
+            pair_merge.moved_among(order, start, (track,), readable, in_doubt=track in moved_before)
+            for start in (one.stop_began,)
         ):
 '''
 
@@ -91,13 +100,15 @@ file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py"]
 old = '''
-        if sent and track in one.unread_finished and not pair_merge.moved_among(
-            order, one.finished_from, (track,), readable, in_doubt=track in moved_before
+        if sent and track in one.unread_finished and not any(
+            pair_merge.moved_among(order, start, (track,), readable, in_doubt=track in moved_before)
+            for start in one.finished_from
         ):
 '''
 new = '''
-        if sent and track in one.unread_finished and not pair_merge.moved_among(
-            order, listed, (track,), readable, in_doubt=track in moved_before
+        if sent and track in one.unread_finished and not any(
+            pair_merge.moved_among(order, start, (track,), readable, in_doubt=track in moved_before)
+            for start in (listed,)
         ):
 '''
 
@@ -108,19 +119,40 @@ file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py"]
 old = '''
-        if sent and track in one.unread_finished and not pair_merge.moved_among(
-            order, one.finished_from, (track,), readable, in_doubt=track in moved_before
+        if sent and track in one.unread_finished and not any(
+            pair_merge.moved_among(order, start, (track,), readable, in_doubt=track in moved_before)
+            for start in one.finished_from
         ):
 '''
 new = '''
-        if sent and track in one.unread_finished and not pair_merge.moved_among(
-            order, one.finished_from, (track,), readable, in_doubt=False
+        if sent and track in one.unread_finished and not any(
+            pair_merge.moved_among(order, start, (track,), readable, in_doubt=False)
+            for start in one.finished_from
         ):
 '''
 
 [[rows]]
-id = "N8_moved_flag"
-description = "order_left: the rule is told an order was sent whenever Tidal was read back, one that sent none among them"
+id = "N8_every_start"
+description = "_unseen: the move must be in every order a stop began from, not in one"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+        if sent and track in one.unread_finished and not any(
+            pair_merge.moved_among(order, start, (track,), readable, in_doubt=track in moved_before)
+            for start in one.finished_from
+        ):
+'''
+new = '''
+        if sent and track in one.unread_finished and not all(
+            pair_merge.moved_among(order, start, (track,), readable, in_doubt=track in moved_before)
+            for start in one.finished_from
+        ):
+'''
+
+[[rows]]
+id = "N9_sent"
+description = "order_left: the rule is told an order was sent whenever Tidal was read back"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py"]
@@ -132,7 +164,7 @@ new = '''
 '''
 
 [[rows]]
-id = "N9_no_order"
+id = "N10_no_order"
 description = "plan: the tracks are named though the plan has no order to send"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
@@ -145,7 +177,7 @@ new = '''
 '''
 
 [[rows]]
-id = "N10_ended"
+id = "N11_ended"
 description = "plan: named also once a sync since finished that order, so a move it kept in place is let go of"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
@@ -158,7 +190,7 @@ new = '''
 '''
 
 [[rows]]
-id = "N11_all_unread"
+id = "N12_all_unread"
 description = "plan: every track not read is named, one kept where the person put it too"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
@@ -171,7 +203,59 @@ new = '''
 '''
 
 [[rows]]
-id = "N12_behind_kept"
+id = "N13_last_stop"
+description = "plan: the stop whose order is finished alone is asked where it began, a half done order of ours among them"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+pair_stopped.made_around(stopped_write.stops, ordered.target, unread_finished) if unread_finished else ()
+'''
+new = '''
+(pair_stopped.kept_behind(ordered.start, ordered.target, unread_finished),) if unread_finished else ()
+'''
+
+[[rows]]
+id = "N14_own_moves"
+description = "made_around: where an earlier stop's own moves left the account is asked too"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+        if before is None or not reached(before.start, before.target, stop.start):
+'''
+new = '''
+        if True:
+'''
+
+[[rows]]
+id = "N15_first_stop"
+description = "made_around: only the first stop is asked, so a move made between two is let go of"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+        if before is None or not reached(before.start, before.target, stop.start):
+'''
+new = '''
+        if before is None:
+'''
+
+[[rows]]
+id = "N16_in_turn"
+description = "made_around: the stops are taken last first"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py"]
+old = '''
+    for stop in sorted(stops, key=lambda one: one.at):
+        if before is None'''
+new = '''
+    for stop in sorted(stops, key=lambda one: one.at, reverse=True):
+        if before is None'''
+
+[[rows]]
+id = "N17_behind_kept"
 description = "kept_behind: a track is kept whatever it stands behind in the order owed"
 file = "src/cratekit/sync/pair_stopped.py"
 surface = "user"
@@ -184,7 +268,7 @@ new = '''
 '''
 
 [[rows]]
-id = "N13_behind_dropped"
+id = "N18_behind_dropped"
 description = "kept_behind: every one of the tracks is left out"
 file = "src/cratekit/sync/pair_stopped.py"
 surface = "user"
@@ -197,7 +281,7 @@ new = '''
 '''
 
 [[rows]]
-id = "N14_front"
+id = "N19_front"
 description = "kept_behind: one first in both is behind nothing, so is not kept"
 file = "src/cratekit/sync/pair_stopped.py"
 surface = "user"
@@ -210,7 +294,7 @@ new = '''
 '''
 
 [[rows]]
-id = "N15_only_shared"
+id = "N20_only_shared"
 description = "kept_behind: a track only one of the two orders holds counts as the one it stands behind"
 file = "src/cratekit/sync/pair_stopped.py"
 surface = "user"
