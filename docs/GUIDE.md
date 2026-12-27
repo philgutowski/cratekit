@@ -3673,7 +3673,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   out old is left out the same way, saying the pair `was synced lately and served`
   other tracks (R-2942). A pair that lacks a track a sync put on Tidal is asked about
   so however long ago that was, and past six hours the message says how many hours ago
-  its last sync on record was instead (R-3140). One short of its count is asked about the same way, and is
+  its last sync on record was instead (R-3140), which a sync that skipped a side and
+  changed nothing on Tidal is not. One short of its count is asked about the same way, and is
   left out saying how many it declares and served (R-3007). A change of your own on Tidal still syncs, though it can
   wait while Tidal serves the list two ways. Where only the first track differs
   from what that sync left, no second read tells an old list from a change made on

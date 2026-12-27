@@ -57,14 +57,13 @@ new = '''
 return 0 if at is None else int('''
 
 [[rows]]
-id = "M6_stop_unread"
-description = "hours_since_write: neither a stopped order nor a stopped add counts as the last write"
+id = "M6_stopped_order_unread"
+description = "hours_since_write: a stopped order does not count as the last write"
 file = "src/cratekit/sync/pair_held.py"
 surface = "user"
 tests = ["tests/test_sync_pair_stale_hours.py"]
 old = '''
     moments += [] if stop is None else [stop.at, stop.moving_at, *(one.at for one in stop.stops)]
-    moments += [one.at for one in reader.asked_rows(target.account_id, held)]
 '''
 new = '''
 '''
@@ -90,3 +89,15 @@ old = '''
 return (held.left_at or held.synced or None)'''
 new = '''
 return (held.synced or None)'''
+
+[[rows]]
+id = "M9_stopped_add_unread"
+description = "hours_since_write: a stopped add does not count as the last write"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_hours.py"]
+old = '''
+    moments += [one.at for one in reader.asked_rows(target.account_id, held)]
+'''
+new = '''
+'''
