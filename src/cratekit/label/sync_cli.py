@@ -34,7 +34,7 @@ from cratekit.acquire import match_cli
 from cratekit.cli import prompt
 from cratekit.cli.output import Envelope, count_of, from_cause, timestamp
 from cratekit.core import active_taxonomy, config, provider_gate, review
-from cratekit.core.cause import Cause, CratekitError, Outcome, Scope, refuse
+from cratekit.core.cause import Cause, CratekitError, Outcome, Scope, refuse, without_credentials
 from cratekit.core.review import Queue, Verdict
 from cratekit.core.routing import KindVerdict
 from cratekit.core.taxonomy import Taxonomy
@@ -541,7 +541,7 @@ def _question_for(
     try:
         candidates = source.list_recent(-1)
     except run.LookupFailure as exc:
-        return _Listed(skipped=f"its catalogue could not be listed: {exc}")
+        return _Listed(skipped=f"its catalogue could not be listed: {without_credentials(str(exc))}")
     ((_swept, listing),) = source.listings
     unconfirmed = len(source.dropped) + source.held_unconfirmed
     if not candidates and source.dropped and unconfirmed == source.read:

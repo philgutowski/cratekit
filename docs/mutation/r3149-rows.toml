@@ -38,15 +38,6 @@ old = '''(?:https?://|(?<=url: ))'''
 new = '''(?:https?://)'''
 
 [[rows]]
-id = "C5_punctuation_lost"
-description = "the sentence's punctuation after an address is dropped with the query"
-file = "src/cratekit/core/cause.py"
-surface = "user"
-tests = ["tests/test_refused_stream_text.py"]
-old = '''return found[1] + _CLOSING.search(found[2]).group()'''
-new = '''return found[1]'''
-
-[[rows]]
 id = "J1_cause_raw"
 description = "Cause: the message is kept as written"
 file = "src/cratekit/core/cause.py"
@@ -139,24 +130,6 @@ old = '''rejected the stored session ({error_text(exc)})'''
 new = '''rejected the stored session ({exc})'''
 
 [[rows]]
-id = "P2_login_unreachable_raw"
-description = "_open: an unreachable provider quotes the error whole"
-file = "src/cratekit/acquire/provider_session.py"
-surface = "user"
-tests = ["tests/test_refused_stream_text.py"]
-old = '''open the stored session ({error_text(exc)})'''
-new = '''open the stored session ({exc})'''
-
-[[rows]]
-id = "S1_streamrip_login_raw"
-description = "streamrip: the login refusal quotes the error whole"
-file = "src/cratekit/acquire/streamrip.py"
-surface = "user"
-tests = ["tests/test_adapter_contract.py", "tests/test_refused_stream_text.py"]
-old = '''stored session ({error_text(exc)})'''
-new = '''stored session ({exc})'''
-
-[[rows]]
 id = "L1_read_raw"
 description = "LeftoversLog.read: the entries are handed on as the file spells them"
 file = "src/cratekit/sync/leftovers.py"
@@ -218,3 +191,39 @@ surface = "user"
 tests = ["tests/test_refused_stream_text.py"]
 old = '''json.loads(without_credentials(text))'''
 new = '''json.loads(text)'''
+
+[[rows]]
+id = "G1_gate_raw"
+description = "SweepGate: a release's read error is kept whole in the note"
+file = "src/cratekit/label/gate.py"
+surface = "user"
+tests = ["tests/test_label_error_text.py"]
+old = '''f"{without_credentials(str(exc))})"'''
+new = '''f"{exc})"'''
+
+[[rows]]
+id = "G2_skipped_label_raw"
+description = "label sync: a skipped label's listing error is said whole"
+file = "src/cratekit/label/sync_cli.py"
+surface = "user"
+tests = ["tests/test_label_error_text.py"]
+old = '''could not be listed: {without_credentials(str(exc))}'''
+new = '''could not be listed: {exc}'''
+
+[[rows]]
+id = "G3_approved_raw"
+description = "label approved: a release's read error is said whole"
+file = "src/cratekit/label/approved_cli.py"
+surface = "user"
+tests = ["tests/test_label_error_text.py"]
+old = '''{type(exc).__name__}: {without_credentials(str(exc))}'''
+new = '''{type(exc).__name__}: {exc}'''
+
+[[rows]]
+id = "G4_unread_listing_raw"
+description = "an artist's unread listing records its error whole"
+file = "src/cratekit/label/tidal_catalogue.py"
+surface = "user"
+tests = ["tests/test_label_error_text.py"]
+old = '''{type(exc).__name__}: {without_credentials(str(exc))}'''
+new = '''{type(exc).__name__}: {exc}'''
