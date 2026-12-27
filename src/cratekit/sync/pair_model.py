@@ -624,6 +624,11 @@ class PairPlan:
     account_before: tuple[str, ...] = ()
     #: R-3038. The same whether or not anything is written there.
     account_listed: tuple[str, ...] = ()
+    #: R-3084. When that list was asked for, where a write stopped among its moves, so it was read
+    #: then and is no held one; and when the last move of any such write was sent, empty where none
+    #: was and None where one does not say.
+    listed_at: str = ""
+    stops_sent_at: str | None = ""
     #: R-3044. Whether a later plan tells who changed the order from what this write leaves
     #: on each side: the account's order is written, and a sync has recorded the pair.
     order_judged: bool = False
@@ -631,6 +636,9 @@ class PairPlan:
     #: a sync since kept an order; and the one a stopped write began from.
     stop_ways: tuple[tuple[str, ...], ...] = ()
     stop_began: tuple[str, ...] = ()
+    #: R-3085. Each way the account's order is known to have gone before this write, a list from
+    #: which the provider may serve again, with when a snapshot let go of it, "" for one since.
+    ways_gone: tuple[tuple[str, tuple[tuple[str, ...], tuple[str, ...]]], ...] = ()
     #: U225. The run whose stopped order this plan finishes, or empty; and
     #: whether the account stood where its moves left it, so the order was finished.
     finishing: str = ""
@@ -683,6 +691,15 @@ class PairPlan:
     unread_unplaced: tuple[Named, ...] = ()
     #: R-3072. Those the service withdrew and lists again, unmoved, whose rows stay where rekordbox has them.
     unread_held: tuple[str, ...] = ()
+    #: R-3099. The same, a short listing's among them, and those that read since a sync that skipped
+    #: a side left them so, which another that skips one says again (``pairs.OrderLeft.returned``).
+    #: Those of ``places_kept`` too (R-3114), which nobody withdrew.
+    rows_held: tuple[str, ...] = ()
+    #: R-3114. The account tracks that read since a sync that skipped a side, whose rows keep their
+    #: place in rekordbox, still owed to the account, whose order is written to match.
+    places_kept: tuple[str, ...] = ()
+    #: R-3114. Those of ``places_kept`` that stand elsewhere on the account, whose order is written for them.
+    places_sent: tuple[str, ...] = ()
     #: R-3072. Those the record goes on saying nobody has placed since the service listed them again.
     returned: tuple[str, ...] = ()
     #: R-3052. The order rekordbox's rows are taken to, by the account track that places each,

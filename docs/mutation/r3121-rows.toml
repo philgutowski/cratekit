@@ -25,8 +25,8 @@ description = "plan_pair: a stop that sent moves is judged from where they began
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py"]
-old = '''since = [stopped_write.start if unread_unsent else kept_after.order if moved_unread else ()]'''
-new = '''since = [stopped_write.start]'''
+old = '''stood_in = [stopped_write.start if unread_unsent else kept_after.order if moved_unread else ()]'''
+new = '''stood_in = [stopped_write.start]'''
 
 [[rows]]
 id = "R4_since_the_second_stop"
@@ -166,7 +166,7 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py"]
 old = '''held_then = [one for one in listed_order if one in stopped_write.start and alias(one) not in gone]'''
-new = '''held_then = [one for one in listed_order if one in since[0] and alias(one) not in gone]'''
+new = '''held_then = [one for one in listed_order if one in stood_in[0] and alias(one) not in gone]'''
 
 [[rows]]
 id = "R19_taken_off"
@@ -174,5 +174,7 @@ description = "plan_pair: a track taken off in rekordbox places the moved one"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py"]
-old = '''gone = set(base.rekordbox).difference(rekordbox_keys)'''
-new = '''gone = set()'''
+old = '''gone = set(base.rekordbox).difference(rekordbox_keys)
+                held_then = [one'''
+new = '''gone = set()
+                held_then = [one'''

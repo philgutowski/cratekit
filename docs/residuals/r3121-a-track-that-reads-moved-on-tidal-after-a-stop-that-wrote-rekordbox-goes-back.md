@@ -1,7 +1,7 @@
 ---
 title: Where a track that reads was moved on Tidal too, after a sync pair that stopped once it had written rekordbox, a move of a track Tidal lists with no title or artist is not followed and is undone once it reads
 found: at the review of R-3121, #1942, 2026-12-26.
-issue: yes
+issue: no
 ---
 
 **The mechanism.** A track that reads having moved since, nothing of the stop is finished and Tidal's order leads. The rule for a stop passed over so (`pair_plan._since_followed`, R-3082) follows a row only where the stop says the order it owed rekordbox's rows, and one that wrote rekordbox owed none. R-3121 follows a sure move at a finish alone.
@@ -12,4 +12,4 @@ R-3118, R-3119 and R-3120 name the same function and are other losses, in other 
 
 `test_after_a_stop_that_wrote_rekordbox_it_keeps_its_place_there` holds the row where a move is not sure.
 
-**Closes when:** the sync that passes over a stop that wrote rekordbox follows a track surely moved on Tidal since, driven through `sync pair`. An issue: an order a person made on Tidal is undone and the pair said synced.
+**Closes when:** the sync that passes over a stop that wrote rekordbox follows a track surely moved on Tidal since, driven through `sync pair`. No issue: a song order after a stopped sync, which the board bar keeps in the ledger.

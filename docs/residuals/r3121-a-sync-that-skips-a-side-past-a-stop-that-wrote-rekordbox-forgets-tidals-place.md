@@ -1,7 +1,7 @@
 ---
 title: After a sync pair that wrote rekordbox by its own order and stopped, and a sync that skipped a side, a track Tidal lists with no title or artist that was moved on Tidal keeps its old row, and Tidal's place for it is undone once it reads
 found: at the build of R-3121, #1942, 2026-12-26.
-issue: yes
+issue: no
 ---
 
 **The mechanism.** Two ways to one loss. A sync that follows such a move at a finish and skips rekordbox writes the finished order to Tidal, which then reads as reordered since the stop, and what it kept does not say whose place the row stands in (`pair_write._owed` answers None while a stopped order is being finished, as R-3117 has it). And after a sync that skipped Tidal and finished the stop by rekordbox's order, that order is the one owed, never the stop's, so a move of the track after it is not followed (`plan_pair`, the clause before `pair_plan._finish_moved`): followed on the stop's own order it undid the later one.
@@ -10,4 +10,4 @@ issue: yes
 
 With nothing skipped the track is followed.
 
-**Closes when:** a sync that finishes a stopped order and skips a side says which rows followed Tidal, and one after a finish by rekordbox's order follows a move made since that sync onto that order, driven through `sync pair`. An issue: an order a person made on Tidal is undone and the pair said synced.
+**Closes when:** a sync that finishes a stopped order and skips a side says which rows followed Tidal, and one after a finish by rekordbox's order follows a move made since that sync onto that order, driven through `sync pair`. No issue: a song order after a stopped sync, which the board bar keeps in the ledger.

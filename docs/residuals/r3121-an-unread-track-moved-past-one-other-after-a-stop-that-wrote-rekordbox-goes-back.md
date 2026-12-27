@@ -1,7 +1,7 @@
 ---
 title: Where a track Tidal lists with no title or artist changes sides with one other track alone on Tidal, after a sync pair that stopped once it had written rekordbox, its row stays where that write put it and both sides are put in rekordbox's order once it reads
 found: at the build of R-3121, #1942, 2026-12-26.
-issue: yes
+issue: no
 ---
 
 **The mechanism.** The finish of such a stop follows a track surely moved on Tidal since, and of two that changed sides alone, one of them read, which a person moved is a guess, so it is left (`pair_plan._finish_moved`, the function its sibling residual on a skipped side names for another loss, the reading the card asked for). Whichever of the two was moved, their order on Tidal is the person's, and rekordbox's row stands against it.
@@ -14,4 +14,4 @@ The same reading holds after a sync since that followed the track and skipped Ti
 
 After a stop that skipped rekordbox such a track is followed (R-3052).
 
-**Closes when:** the finish of such a stop takes Tidal's order of two that changed sides since, whichever was moved, unless the stop's own moves may be why, driven through `sync pair`. An issue: an order a person made on Tidal is undone and the pair said synced.
+**Closes when:** the finish of such a stop takes Tidal's order of two that changed sides since, whichever was moved, unless the stop's own moves may be why, driven through `sync pair`. No issue: a song order after a stopped sync, which the board bar keeps in the ledger.
