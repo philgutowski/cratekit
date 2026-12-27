@@ -588,7 +588,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                     listed_order or account_now,
                     listed_keys,
                     rekordbox_keys,
-                    gone=set(base.rekordbox).difference(rekordbox_keys),
+                    gone=frozenset(base.rekordbox).difference(rekordbox_keys),
                     own=frozenset(one.track for one in asked_rows),
                     alias=alias,
                 )
@@ -1651,7 +1651,7 @@ def _leads_past_stop(
     now: Sequence[str],
     rekordbox: Sequence[str],
     *,
-    gone: Collection[str],
+    gone: frozenset[str],
     own: Collection[str],
     alias: Callable[[str], str],
 ) -> bool:
@@ -1671,19 +1671,14 @@ def _leads_past_stop(
     if not _at_odds(began, now, rekordbox, alias=alias, ours=ours):
         return False
     where = found if ours else now
-    judged = False
     for unseen in left.unseen:
         known = [alias(one) for one in unseen.account]
-        moved = {alias(one) for one in unseen.moved}
-        for track in {alias(one) for one in unseen.tracks}.intersection(now):
+        for track in {alias(one) for one in unseen.tracks}.intersection(now) - gone:
             passed = pair_merge.passed_by(track, known, where)
-            if not passed and track not in moved:
-                continue
-            if track not in gone and not (passed and passed <= gone):
+            # One it is not told to have passed any of leads as the order kept says.
+            if not passed or passed - gone:
                 return True
-            judged = True
-    # Where none is told to have moved, the kept order alone says one was, and leads as it did.
-    return not judged
+    return False
 
 
 def _moved_by_none(held: Any, stop: pair_stopped.StoppedWrite, reading: Sequence[str]) -> bool:

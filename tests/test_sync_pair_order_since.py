@@ -2140,11 +2140,21 @@ def test_a_track_taken_out_that_only_the_stops_own_moves_passed_leaves_the_move_
     _settled_as(four, "2", "1", "3")
 
 
-def test_what_the_last_of_two_stops_found_is_what_rekordbox_may_stand_in(four):
-    _told(four, *SKIPPED_THEN, "before apply", "account 4123", "rekordbox 2314", "before skip", "skips rekordbox")
-    assert _tidal(four) != "4123"
-    _told(four, "rekordbox 4123", "unread", "syncs", "syncs")
-    _settled_as(four, "4", "1", "2", "3")
+@pytest.mark.parametrize(
+    "steps, last",
+    [
+        ((*SKIPPED_THEN[3:], "before apply", "account 4123", "rekordbox 2314", "before skip"), "4123"),
+        # The first one's own moves are what the last found.
+        (("rekordbox 3412", "pending", "rekordbox 4321", "before skip"), "3124"),
+    ],
+)
+def test_what_the_last_of_two_stops_found_is_what_rekordbox_may_stand_in(four, steps, last):
+    _told(four, *SKIPPED_THEN[:3], *steps)
+    assert _tidal(four) == last
+    _told(four, "skips rekordbox")
+    assert _tidal(four) != last
+    _told(four, f"rekordbox {last}", "unread", "syncs", "syncs")
+    _settled_as(four, *last)
 
 
 def test_rekordbox_stands_as_tidal_though_one_of_two_not_read_still_does_not_and_stands_elsewhere(four):
@@ -2163,3 +2173,20 @@ def test_a_track_added_on_tidal_since_the_stop_and_moved_there_leads_after_a_lat
     _told(four, "unread 45", "skips account", "account 51234", "skips account")
     _told(four, "rekordbox 4321", "unread", "syncs", "syncs")
     _settled_as(four, "1", "3", "4", "5", "2")
+
+
+def test_a_track_moved_again_on_tidal_since_the_stop_is_judged_by_where_it_was_put_then(four):
+    """4 was moved past 3, which is gone, and since the stop past 2 and 1 too. As it ended before."""
+    _told(four, "unread 43", "account 1243", "skips rekordbox", "rekordbox 3421", "pending")
+    _told(four, "account 2431", "skips account", "account 4231", "skips account")
+    four.takes_off("rekordbox", "3")
+    _told(four, "rekordbox 124", "unread", "syncs", "syncs")
+    _settled_as(four, "4", "2", "1")
+
+
+def test_a_move_beside_an_order_of_tidals_a_later_skipped_sync_took_leads_though_all_it_passed_is_gone(four):
+    """That sync finished no stopped order, so neither question is asked. As it ended before."""
+    _told(four, *SKIPPED_THEN, "before apply", "account 2143", "skips rekordbox")
+    four.takes_off("rekordbox", "3")
+    _told(four, "rekordbox 421", "unread", "syncs", "syncs")
+    _settled_as(four, "2", "1", "4")
