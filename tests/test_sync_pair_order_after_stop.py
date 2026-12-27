@@ -1733,9 +1733,15 @@ def test_a_move_to_where_a_finished_stops_moves_had_passed_is_a_persons_at_the_n
     _leads_once_read(four, ends, "2143")
 
 
-def test_where_a_finished_stop_began_says_of_no_later_one_that_its_order_holds_a_move(four):
-    """2 stood behind 1 as the first began, as the second's order has it, and was moved by nobody then."""
+@pytest.mark.parametrize("old", ("", "1423"))
+def test_where_a_finished_stop_began_says_of_no_later_one_that_its_order_holds_a_move(four, old):
+    """2 stood behind 1 as the first began, as the second's order has it, and was moved by nobody then.
+
+    Also where Tidal still serves an order the first one's moves passed as the second begins.
+    """
     _finished(four, move=2, order="3142")
+    if old:
+        _on_tidal(four, old)
     four.puts(*"4123")
     four.stopped_by(lands=True, move=1)
     _on_tidal(four, "3214")

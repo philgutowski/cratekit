@@ -249,10 +249,10 @@ surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py"]
 old = '''
     for stop in sorted(stops, key=lambda one: one.at):
-        if before is None'''
+        if stop.afresh:'''
 new = '''
     for stop in sorted(stops, key=lambda one: one.at, reverse=True):
-        if before is None'''
+        if stop.afresh:'''
 
 [[rows]]
 id = "N17_behind_kept"
