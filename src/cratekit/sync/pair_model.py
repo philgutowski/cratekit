@@ -690,6 +690,7 @@ class PairPlan:
     unread_held: tuple[str, ...] = ()
     #: R-3099. The same, a short listing's among them, and those that read since a sync that skipped
     #: a side left them so, which another that skips one says again (``pairs.OrderLeft.returned``).
+    #: R-3151. And those withdrawn that it does not list now, which are to stay so once it does.
     rows_held: tuple[str, ...] = ()
     #: R-3072. Those the record goes on saying nobody has placed since the service listed them again.
     returned: tuple[str, ...] = ()

@@ -849,6 +849,8 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         followed = {**beside, **placed} if placed else {}
     stay = since & readable_keys & set(rekordbox_keys)
     left_there = stay
+    known_then = {member.content_id for member in held.rekordbox or ()} if held is not None else set()
+    off_now = _off_now(withdrawn, order_left, rows=rekordbox_keys, known=known_then, alias=alias)
     if judging and places_unread and short is None:
         followed = {key: one for key, one in followed.items() if key not in returned}
         left_there |= unread_keys.intersection(rekordbox_keys).difference(followed)
@@ -1157,12 +1159,13 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         rows_held=(
             _rows_held(
                 order_left,
-                since.union(returned).difference(merged.remove_rekordbox),
+                since.union(returned, off_now).difference(merged.remove_rekordbox),
+                off=off_now,
                 listed=listed_order,
                 rows=rekordbox_keys,
                 alias=alias,
                 content_of=content_of,
-                known={member.content_id for member in held.rekordbox or ()} if held is not None else (),
+                known=known_then,
             )
             if merged.leader == pair_merge.ACCOUNT and based_on is None
             else ()
@@ -1807,8 +1810,8 @@ def _held_since(kept: Any, *, listed: Sequence[str], alias: Callable[[str], str]
     """The keys whose rows a sync that skipped a side (``kept``) left where rekordbox has them, all unmoved since (R-3099).
 
     None once anything it knew stands elsewhere on the account, one that does not read among
-    them: a person made that order, so it leads. One the service withdrew again by then stands
-    last, where the record keeps it.
+    them: a person made that order, so it leads. One the account did not list then, the service
+    having withdrawn it (R-3151), stands last, where the record keeps it.
     """
     if kept is None:
         return frozenset()
@@ -1818,17 +1821,46 @@ def _held_since(kept: Any, *, listed: Sequence[str], alias: Callable[[str], str]
     return frozenset(map(alias, kept.returned))
 
 
+def _off_now(
+    withdrawn: Sequence[Named],
+    kept: Any,
+    *,
+    rows: Sequence[str],
+    known: Collection[str],
+    alias: Callable[[str], str],
+) -> dict[str, str]:
+    """The keys the account does not list now since the service withdrew them, and a release of each (R-3151).
+
+    A sync that skips a side names their rows beside those :func:`_held_since` holds, so that
+    one back last is told from one a person put there. NONE WHERE A PERSON MAY HAVE TAKEN ONE
+    OFF, the catalogue not saying, MOVED ONE on the account that ``rows`` does not have yet, by the
+    order the last sync that skipped a side ``kept``, or put another row in for one since the last
+    whole sync, which held no such row (``known``): the others named without it would stand by an
+    order it is no part of. One off the account by then too, and not named then, may be any of these.
+    """
+    off = {alias(named.remote_id): named for named in withdrawn}
+    if any(named.reason == OFFER_UNTOLD or named.content_id not in known for named in off.values()):
+        return {}
+    if kept is not None:
+        stood = pair_merge.distinct(map(alias, kept.account))
+        unnamed = off.keys() - set(map(alias, kept.returned))
+        if unnamed.difference(stood) or pair_merge.moved_among(stood, rows, unnamed, rows, in_doubt=True):
+            return {}
+    return {key: named.remote_id for key, named in off.items()}
+
+
 def _rows_held(
     kept: Any,
     keys: Collection[str],
     *,
+    off: Mapping[str, str],
     listed: Sequence[str],
     rows: Sequence[str],
     alias: Callable[[str], str],
     content_of: Mapping[str, str],
     known: Collection[str],
 ) -> tuple[str, ...]:
-    """The release of each of ``keys``, as listed now or else as ``kept`` named it, in the order of ``rows`` (R-3099).
+    """The release of each of ``keys``, as listed now or else as ``off`` or ``kept`` names it, in the order of ``rows`` (R-3099).
 
     NONE where a person put another row in for one of them since the last whole sync, which held
     no such row (``known``): whether a write of ours carried it since cannot be told by its place.
@@ -1836,7 +1868,7 @@ def _rows_held(
     held = [key for key in pair_merge.distinct(rows) if key in keys]
     if any(content_of.get(key) not in known for key in held):
         return ()
-    releases = (*(kept.returned if kept is not None else ()), *reversed(listed))
+    releases = (*(kept.returned if kept is not None else ()), *off.values(), *reversed(listed))
     release = {alias(one): one for one in releases}
     return tuple(release[key] for key in held)
 
@@ -1972,7 +2004,8 @@ def _with_rows_left(
     for index, key in enumerate(rows):
         if key not in left:
             continue
-        ahead = set(listed[: listed.index(key)]).difference(held_then)
+        # One a person took off in rekordbox since is passed too, or it would stand before such a track.
+        ahead = set(listed[: listed.index(key)]).difference(set(held_then).intersection(rows))
         by = placed if key not in reads else set(held_then).intersection(placed)
         at = next((placed.index(one) + 1 for one in reversed(rows[:index]) if one in by), 0)
         if key in reads:

@@ -174,7 +174,9 @@ class OrderLeft:
 
     ``returned`` (R-3099) is the account tracks the service withdrew and listed again that
     nobody had moved, whose rows that write left where rekordbox has them: that place is the
-    one owed, though the account's order led. Said only once a side was skipped.
+    one owed, though the account's order led. Said only once a side was skipped. Among them are
+    those it withdrew and had not listed again (R-3151), in none of ``account``: back last, a
+    person did not put them there.
     """
 
     account: tuple[str, ...]
