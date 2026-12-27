@@ -311,6 +311,13 @@ the second's record reads as one a later sync kept while still finishing the fir
 record alone: the review found it undoing an order the person had made on both sides. And of two tracks not
 read, the one the record does not name as moved is asked of the walk too, or our own moves name it.
 
+Leading is only ever by the order the last stop owes, so a move that order does not hold must not lead: it
+undoes the order made last in rekordbox and gives the person nothing for it. Once any stop has sent moves,
+the orders owed after it put a track not read back where they had it (R-3049). So the walk counts a move
+found while nothing had been sent, and lets go of a track found moved again after. The review found the
+first shape; the second led back to where the person had FIRST put the track, and a stop that sent none
+between two that did hid the first from a build that asked only the stop just before.
+
 A kept move is a reason to lead only while the two sides disagree about it. The first build led for one the
 person had since made in rekordbox too, and rewrote both sides, which already agreed, to the stopped order;
 and for one of a track the same sync was taking off. So it is judged over the tracks both sides still hold,

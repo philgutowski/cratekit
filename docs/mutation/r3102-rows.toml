@@ -88,22 +88,11 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_since.py"]
 old = '''
-            frozenset.intersection(
-                *(pair_merge'''
+        since = frozenset.intersection(
+            *(pair_merge'''
 new = '''
-            frozenset().union(
-                *(pair_merge'''
-
-[[rows]]
-id = "P4_stops_after_the_write"
-description = "_by_hand: a stop later than the write being finished says a track was moved too"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = ["tests/test_sync_pair_order_since.py"]
-old = '''
-[stop for stop in in_turn if stop.at <= write.at]'''
-new = '''
-in_turn'''
+        since = frozenset().union(
+            *(pair_merge'''
 
 [[rows]]
 id = "P5_as_the_first_found"
@@ -138,11 +127,11 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_since.py"]
 old = '''
-        left = stop.ways
-    return'''
+        left, sent = stop.ways, sent or not stop.sent_nothing
+'''
 new = '''
-        left = left
-    return'''
+        left, sent = left, sent or not stop.sent_nothing
+'''
 
 [[rows]]
 id = "P8_as_the_first_left"
@@ -164,10 +153,10 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_since.py"]
 old = '''
-if ended or held.side_skipped or len(stopped_write.stops) < 2
+if held.side_skipped else at_lone_stops(),
 '''
 new = '''
-if True
+if True else at_lone_stops(),
 '''
 
 [[rows]]
@@ -181,4 +170,56 @@ old = '''
 '''
 new = '''
 
+'''
+
+[[rows]]
+id = "P11_after_sent_moves"
+description = "_by_hand: a move made after a stop that sent moves counts, though the order owed does not hold it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+moved - since if sent else moved | since
+'''
+new = '''
+moved | since
+'''
+
+[[rows]]
+id = "P12_moved_again"
+description = "_by_hand: one found moved before the moves were sent and moved again after still counts, and leads back to its first place"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+moved - since if sent else moved | since
+'''
+new = '''
+moved if sent else moved | since
+'''
+
+[[rows]]
+id = "P13_the_last_alone"
+description = "_by_hand: only the stop just before is asked whether it sent moves, so one that sent none hides an earlier one that did"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+sent or not stop.sent_nothing
+'''
+new = '''
+not stop.sent_nothing
+'''
+
+[[rows]]
+id = "P14_after_a_skipped_side"
+description = "plan_pair: what a sync that skipped a side kept while finishing a stop is asked the lone stop's questions, so it ends another way than before"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+kept.unseen_moved if held.side_skipped else at_lone_stops(),
+'''
+new = '''
+at_lone_stops(),
 '''

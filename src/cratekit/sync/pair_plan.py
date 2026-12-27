@@ -736,11 +736,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                 rekordbox=kept.rekordbox,
                 leader=kept.leader,
                 # R-3102. A LATER STOP KEPT IT where no sync skipped a side, and is asked as below.
-                unseen_moved=(
-                    kept.unseen_moved
-                    if ended or held.side_skipped or len(stopped_write.stops) < 2
-                    else at_lone_stops()
-                ),
+                unseen_moved=kept.unseen_moved if held.side_skipped else at_lone_stops(),
             )
         elif judging and held.side_skipped:
             # R-3049. NOR DOES A STOP LATER THAN THAT SYNC know of a move it could not read. IT LEADS
@@ -1596,7 +1592,7 @@ def _unseen_at_lone_stop(
     """Whether a track ``write`` could not read leads now it reads, no sync before it having skipped a side (R-3073).
 
     AFTER ANY NUMBER OF STOPS (R-3102): what the last kept is no move of an earlier one's own
-    (``pair_write._unseen``), and leads only where one up to ``write`` found it moved (:func:`_by_hand`).
+    (``pair_write._unseen``), and leads only where one of them found it moved (:func:`_by_hand`).
     AMONG THE TRACKS BOTH SIDES STILL HOLD, since a move of one this sync takes off, or past
     one, leaves no order to keep.
     NOR WHERE REKORDBOX STANDS AS THE ACCOUNT does, or did as any of those stops found or left it: the person
@@ -1624,7 +1620,7 @@ def _unseen_at_lone_stop(
         write,
         both,
         alias=alias,
-        by_hand=_by_hand(held, [stop for stop in in_turn if stop.at <= write.at], alias=alias) if before else None,
+        by_hand=_by_hand(held, in_turn, alias=alias) if before else None,
     )
 
 
@@ -1635,18 +1631,20 @@ def _by_hand(
 
     Each stop is asked of the orders the moves of the one before it can have left, the first of the
     snapshot. MOVED FROM EVERY ONE, or a last move not known to have landed names a track nobody moved.
+    LESS EACH MOVED AFTER ANY THAT SENT MOVES, which the order a later one owes puts back where that
+    order had it, never where the person did, as after one stop (R-3049).
     """
     left: Sequence[Sequence[str]] = (held.account or (),)
-    moved: set[str] = set()
+    moved: frozenset[str] = frozenset()
+    sent = False
     for stop in stops:
         found = pair_merge.distinct(alias(one) for one in stop.start)
-        moved.update(
-            frozenset.intersection(
-                *(pair_merge.moved_among([alias(one) for one in way], found, found, found) for way in left)
-            )
+        since = frozenset.intersection(
+            *(pair_merge.moved_among([alias(one) for one in way], found, found, found) for way in left)
         )
-        left = stop.ways
-    return frozenset(moved)
+        moved = moved - since if sent else moved | since
+        left, sent = stop.ways, sent or not stop.sent_nothing
+    return moved
 
 
 def _unread_followed(
