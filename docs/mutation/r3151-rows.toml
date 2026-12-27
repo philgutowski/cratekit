@@ -90,8 +90,8 @@ description = "_with_rows_left: a row taken off before the held one stops it pas
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_returned.py"]
-old = '''difference(set(held_then) - off)'''
-new = '''difference(held_then)'''
+old = '''difference(set(then) - off)'''
+new = '''difference(then)'''
 
 [[rows]]
 id = "R10_release"
@@ -139,11 +139,9 @@ description = "_held_since: the row stays though Tidal was reordered since"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_returned.py"]
-old = '''    if pair_merge.order_changed(pair_merge.distinct(map(alias, listed)), stood):
-        return frozenset()
+old = '''    if pair_merge.order_changed(now, stood) or set(now).intersection(then).difference(stood):
 '''
-new = '''    if False:
-        return frozenset()
+new = '''    if set(now).intersection(then).difference(stood):
 '''
 
 [[rows]]
@@ -196,8 +194,8 @@ description = "_with_rows_left: a row taken off behind the held one lets it pass
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_returned.py"]
-old = '''held_then[: held_then.index(key)] if key in held_then else ()'''
-new = '''held_then'''
+old = '''then[: then.index(key)] if key in then else ()'''
+new = '''then'''
 
 [[rows]]
 id = "R20_kept_by_a_whole_sync"
@@ -209,3 +207,12 @@ old = '''    off = {alias(named.remote_id): named for named in withdrawn if name
 '''
 new = '''    off = {alias(named.remote_id): named for named in withdrawn}
 '''
+
+[[rows]]
+id = "R21_one_back_beside_it"
+description = "_held_since: a track the skipped sync did not list and Tidal lists again is not seen"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = ''' or set(now).intersection(then).difference(stood):'''
+new = ''':'''
