@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import replace
 from datetime import datetime, timedelta
+from itertools import takewhile
 from typing import Any
 
 from cratekit.acquire import listing as provider_listing
@@ -1026,6 +1027,13 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             if put_before:
                 # Each unread one placed too, so a row this write adds stays on its side of it.
                 wanted_keys = pair_merge.as_held(merged.order, {*firsts, *followed})
+            if taking and stopped_write is not None:
+                # R-3131. NEVER BEHIND A ROW REKORDBOX NO LONGER HAS JUST BEFORE IT, moved there since
+                # the stop: the track goes behind the one that order has ahead of them both.
+                parted = _parted_since(
+                    stopped_write, merged.order, unread, beside={*map(alias, account_adds)}, alias=alias
+                )
+                taking = tuple(one for one in taking if alias(one) not in parted)
             # A row's releases move together.
             account_order = _with_unread_placed(
                 [
@@ -2023,15 +2031,44 @@ def _added_unsent(
     One moved since, by a person or by the moves that write sent, is left where it stands.
     """
     stood = {alias(one) for one in held.account or ()}
-    asked, started = set(), ()
+    asked = _asked_before(write, unread, alias=alias)
+    last = (write.stops or (write,))[-1]
+    started = pair_merge.appended(last.start, (), last.target)
+    return _last_still(stood, map(alias, started), map(alias, listed), asked.keys())
+
+
+def _asked_before(
+    write: pair_stopped.StoppedWrite, unread: Collection[str], *, alias: Callable[[str], str]
+) -> dict[str, set[str]]:
+    """The keys an order of ``write`` or a stop beside it took past an unread track, each with those (R-3131)."""
+    asked: dict[str, set[str]] = {}
     for one in write.stops or (write,):
         started = pair_merge.appended(one.start, (), one.target)
-        asked |= {
-            alias(track)
-            for track in one.target
-            if track not in unread and pair_merge.passed_by(track, one.target, started).intersection(unread)
-        }
-    return _last_still(stood, map(alias, started), map(alias, listed), asked)
+        for track in one.target:
+            if track not in unread and (past := pair_merge.passed_by(track, one.target, started).intersection(unread)):
+                asked.setdefault(alias(track), set()).update(map(alias, past))
+    return asked
+
+
+def _parted_since(
+    write: pair_stopped.StoppedWrite,
+    rows: Sequence[str],
+    unread: Collection[str],
+    *,
+    beside: Collection[str],
+    alias: Callable[[str], str],
+) -> frozenset[str]:
+    """The keys ``write`` took past an unread track that ``rows`` no longer has just before it (R-3131).
+
+    Another not read, or a row of ``beside`` this sync adds, may stand between the two.
+    """
+    between = {*map(alias, unread), *beside}
+    parted = set()
+    for key, past in _asked_before(write, unread, alias=alias).items():
+        behind = rows[rows.index(key) + 1 :] if key in rows else ()
+        if past.isdisjoint(takewhile(between.__contains__, behind)):
+            parted.add(key)
+    return frozenset(parted)
 
 
 def _last_still(stood: Collection[str], was: Iterable[str], now: Iterable[str], among: Collection[str]) -> frozenset[str]:
@@ -2078,7 +2115,7 @@ def _put_before_unsent(write: pair_stopped.StoppedWrite, held: Any, unread: Coll
     Its order moves no track that reads, so finished as a stopped one it would send nothing, and
     the sides be recorded apart there. NEVER ONE THAT SENT A MOVE, nor where the order kept since
     does not say what is owed. Where no sync before it skipped a side the row is one it was adding
-    itself (R-3131), whichever side led, and one not known to have landed is last in its order.
+    itself (R-3131), and one not known to have landed is last in its order.
     """
     kept = held.order_left
     if kept is None or kept.owed is None:
@@ -2086,9 +2123,8 @@ def _put_before_unsent(write: pair_stopped.StoppedWrite, held: Any, unread: Coll
 
     def alone(one: pair_stopped.StoppedWrite) -> bool:
         start, target = ([track for track in ids if track not in unread] for ids in (one.start, one.target))
-        if kept.stops_alone:
-            return one.sent_nothing and start == target[: len(start)]
-        return one.sent_nothing and one.leader == pair_merge.ACCOUNT and start == target
+        added = target[len(start) :] if kept.stops_alone else []
+        return one.sent_nothing and one.leader == pair_merge.ACCOUNT and [*start, *added] == target
 
     return all(map(alone, write.stops or (write,)))
 

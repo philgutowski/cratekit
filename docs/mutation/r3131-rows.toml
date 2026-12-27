@@ -85,32 +85,19 @@ new = '''
 '''
 
 [[rows]]
-id = "R8_led_by_rekordbox"
-description = "_put_before_unsent: only where Tidal's order led"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = ["tests/test_sync_pair_unread_added.py", "tests/test_sync_pair_unread_place.py"]
-old = '''
-            return one.sent_nothing and start == target[: len(start)]
-'''
-new = '''
-            return one.sent_nothing and one.leader == pair_merge.ACCOUNT and start == target[: len(start)]
-'''
-
-[[rows]]
 id = "R9_add_in_doubt"
 description = "_put_before_unsent: not where the add is not known to have landed"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_added.py", "tests/test_sync_pair_unread_place.py"]
 old = '''
-start == target[: len(start)]'''
+target[len(start) :] if kept.stops_alone else []'''
 new = '''
-start == target'''
+[]'''
 
 [[rows]]
 id = "R10_any_row_passed"
-description = "_added_unsent: a row the stopped order puts past any track counts"
+description = "_asked_before: a row the stopped order puts past any track counts"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_added.py", "tests/test_sync_pair_unread_place.py"]
@@ -180,4 +167,41 @@ old = '''
 '''
 new = '''
     if False:
+'''
+
+[[rows]]
+id = "R16_goes_with_the_row"
+description = "plan_pair: a finish keeps the unread track behind a row moved in rekordbox since"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_added.py", "tests/test_sync_pair_unread_place.py"]
+old = '''
+            if taking and stopped_write is not None:
+'''
+new = '''
+            if False:
+'''
+
+[[rows]]
+id = "R17_never_behind_it"
+description = "_parted_since: a row still just before it is left out too"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_added.py", "tests/test_sync_pair_unread_place.py"]
+old = '''
+        if past.isdisjoint('''
+new = '''
+        if True or past.isdisjoint('''
+
+[[rows]]
+id = "R18_one_added_between"
+description = "_parted_since: a row this sync adds between the two parts them"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_added.py", "tests/test_sync_pair_unread_place.py"]
+old = '''
+    between = {*map(alias, unread), *beside}
+'''
+new = '''
+    between = {*map(alias, unread)}
 '''

@@ -1011,7 +1011,7 @@ def _goes_behind(one: PairPlan) -> str:
     if one.adds_before:
         return (
             "the account's order puts a row a sync adds there before the one it stands just "
-            "before in rekordbox, unless rekordbox is skipped, where it is added last"
+            "before in rekordbox, unless rekordbox is skipped, where it goes behind that one"
         )
     if not (one.unread_behind and one.account_order):
         return ""

@@ -188,6 +188,15 @@ def test_a_track_that_reads_moved_on_tidal_after_such_a_stop_leads(four):
     _ends(four, "34261", "34261", "34261")
 
 
+def test_one_that_reads_moved_on_tidal_after_a_stop_at_the_add_leads_too(four):
+    """Rekordbox led the stopped order, which its reorder on Tidal ends."""
+    _put_in(four, "34261")
+    four.stopped_by(lands=True, add=1)
+    four.right()
+    _on_tidal(four, "24316")
+    _ends(four, "24361", "24361", "24361")
+
+
 @LANDS
 @WAYS
 def test_a_stop_at_the_add_forgets_no_place(four, lands, way):
@@ -208,6 +217,45 @@ def test_a_stop_among_its_moves_is_finished(four, rows, move, way):
     four.right()
     four.again(way, run_id)
     _ends(four, rows, rows, rows)
+
+
+@pytest.mark.parametrize(
+    "stop, lands",
+    (({"add": 1}, True), ({"add": 1}, False), ({"move": 1}, True)),
+    ids=("at-the-add", "at-the-add-lost", "at-a-move"),
+)
+@pytest.mark.parametrize("rows", ("43261", "34261"), ids=("tidal-leads", "rekordbox-leads"))
+@pytest.mark.parametrize("since", ("head", "among", "behind"))
+def test_a_row_moved_in_rekordbox_after_a_stop_takes_no_unread_track_along(four, rows, since, stop, lands):
+    """The stopped order has 1 just behind 6: finished so, 1 went wherever 6 did and the next move there took it."""
+    _put_in(four, rows)
+    four.stopped_by(lands=lands, **stop)
+    four.right()
+    a, b, c = rows[:3]
+    ends = {"head": f"6{a}{b}{c}1", "among": f"{a}6{b}{c}1", "behind": f"{a}{b}{c}16"}[since]
+    four.puts(*ends)
+    exited(sync())
+    if "move" in stop:
+        # Its first reading after a move with no answer writes nothing.
+        exited(sync())
+    _stands(four, ends, ends)
+    tidal = "2" + ends.replace("2", "")
+    _on_tidal(four, tidal)
+    _ends(four, tidal, tidal, tidal)
+
+
+@pytest.mark.parametrize("rows", ("342561", "342651", "3426"), ids=("before-both", "between", "1-taken-out"))
+def test_a_change_beside_it_after_a_stop_keeps_it_before(four, rows):
+    _put_in(four, "34261")
+    four.stopped_by(lands=True, move=1)
+    four.right()
+    if "5" in rows:
+        four.puts(*rows, add=("5",))
+    else:
+        four.takes_off("rekordbox", "1")
+    exited(sync())
+    stands = _tidal(four)
+    assert stands.index("6") < (stands + "1").index("1")
 
 
 def test_a_first_sync_puts_it_there_too(world):
