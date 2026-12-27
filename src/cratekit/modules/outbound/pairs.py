@@ -157,9 +157,11 @@ class OrderLeft:
     ``finished`` (R-3041) is whether that write, or one before it, finished that run's order
     and read the account back in it. False in a store from before it was kept.
     ``finished_at`` (R-3061) is when a write last moved the account there and read it back, or
-    when a sync since took a person's order: a list served late may be from before that.
-    Empty where a list alone shows ``account``, which may be an old one, and in a store from
-    before it was kept.
+    when a sync since took a person's order: a list served late may be from before that. Or
+    when a list no older than ``sent_at`` first showed it there (R-3084). Empty where any other
+    list alone shows ``account``, and in a store from before it was kept.
+    ``sent_at`` (R-3084) is when any write since the snapshot last sent the account a move,
+    empty where none did, and None where that is not known, as in a store from before it was kept.
 
     ``stops_alone`` (R-3044) is whether only syncs that stopped kept an order since the
     snapshot, this one among them. False once one that finished skipped a side, and in a
@@ -180,6 +182,7 @@ class OrderLeft:
     owed: tuple[str, ...] | None = None
     finished: bool = False
     finished_at: str = ""
+    sent_at: str | None = None
     stops_alone: bool = False
     may_stand: tuple[tuple[str, ...], ...] = ()
     added: tuple[str, ...] = ()
@@ -193,6 +196,7 @@ class OrderLeft:
             **({"owed": list(self.owed)} if self.owed is not None else {}),
             **({"finished": True} if self.finished else {}),
             **({"finished_at": self.finished_at} if self.finished_at else {}),
+            **({"sent_at": self.sent_at} if self.sent_at is not None else {}),
             **({"stops_alone": True} if self.stops_alone else {}),
             **({"may_stand": [list(one) for one in self.may_stand]} if self.may_stand else {}),
             **({"added": list(self.added)} if self.added else {}),
@@ -572,6 +576,7 @@ class PairStore:
             and _ids(ordered.get("owed", []))
             and isinstance(ordered.get("finished", False), bool)
             and isinstance(ordered.get("finished_at", ""), str)
+            and isinstance(ordered.get("sent_at", ""), str)
             and isinstance(ordered.get("stops_alone", False), bool)
             and isinstance(ordered.get("may_stand", []), list)
             and all(_ids(one) for one in ordered.get("may_stand", []))
@@ -634,6 +639,7 @@ class PairStore:
                 tuple(ordered["owed"]) if "owed" in ordered else None,
                 ordered.get("finished", False),
                 ordered.get("finished_at", ""),
+                ordered.get("sent_at"),
                 ordered.get("stops_alone", False),
                 tuple(tuple(one) for one in ordered.get("may_stand", [])),
                 tuple(ordered.get("added", [])),
