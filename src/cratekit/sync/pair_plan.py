@@ -1865,14 +1865,13 @@ def _held_beside(
             key for key in names if any(key not in pair_merge.moved_among(way, reading, (key,), reading) for way in stood)
         )
 
-    stops = write.stops or (write,)
-    last = max(stops, key=lambda one: one.at)
-    left = {one.at: [keys(*way, *one.target, *kept.returned) for way in one.ways] for one in stops}
-    if _kept_order(held, last) is not None:
+    last = _last_stop(write)
+    left = [keys(*way, *last.target, *kept.returned) for way in last.ways]
+    if _kept_order(held, write) is not None:
         stay = _held_since(kept, listed=listed, alias=alias)
     else:
-        stay = unmoved(now, left[last.at])
-    ways = [keys(*kept.account, *kept.returned), *(way for one in left.values() for way in one)]
+        stay = unmoved(now, left)
+    ways = [keys(*kept.account, *kept.returned), *left]
     return stay.difference(back).intersection(*(unmoved(reading, ways) for reading in readings))
 
 

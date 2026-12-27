@@ -1124,6 +1124,17 @@ def test_one_keeps_its_place_over_a_sync_after_the_stop_that_read_an_order_the_s
     _reads_and_settles(four, "51234")
 
 
+@pytest.mark.parametrize("between", ("rekordbox", "account"))
+def test_one_keeps_its_place_over_two_stops_with_a_side_skipped_between(four, between):
+    """The later stop's order is the one Tidal is read against."""
+    _stopped_after_a_skip(four, "rekordbox")
+    _skipping(between)
+    four.puts("6", "5", "1", "2", "3", "4", add=("6",))
+    four.stopped_by(lands=True, add=1)
+    four.right()
+    _reads_and_settles(four, "651234")
+
+
 @pytest.mark.parametrize("before", (True, False))
 @pytest.mark.parametrize("lands", (True, False))
 @pytest.mark.parametrize(
