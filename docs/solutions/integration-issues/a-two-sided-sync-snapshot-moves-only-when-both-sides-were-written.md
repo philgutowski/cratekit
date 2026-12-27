@@ -398,7 +398,7 @@ first is in rekordbox's list there, not in the account's, and is not said to be 
 between the first and the unread track and both lost their place. The stop's own record has what is missing:
 the account as read back after the adds, and the order it owed. A row in the first and not in the kept order is
 its own add; one a person added on the account is in both. That holds only until another sync keeps an order: a row
-that one lacks was taken off by a person, and put back since it stands where they put it.
+that one lacks may have been taken off by a person, and put back since it stands where they put it.
 
 ## And a move of it is a change of the account's order (R-3054, 2026-12-24)
 

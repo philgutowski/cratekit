@@ -2038,8 +2038,8 @@ def _added_unsent(held: Any, write: pair_stopped.StoppedWrite) -> tuple[str, ...
 
     Asked where :func:`_put_before_unsent` says so. THE ORDER IT KEPT IS FROM BEFORE THAT ADD, so says
     neither where it landed nor that its place is owed; the stop read the account back after it. Only one
-    its own order has elsewhere than the add left it. NONE ONCE A SYNC SINCE KEPT ANOTHER, which says both:
-    one that order lacks a person took off, and put back since it stands where they put it.
+    its own order has elsewhere than the add left it. NONE ONCE A SYNC SINCE KEPT ANOTHER: one
+    that order lacks a person may have taken off, and put back since it stands where they put it.
     """
     if _kept_order(held, write) is not None:
         return ()
