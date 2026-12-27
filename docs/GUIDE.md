@@ -3568,9 +3568,10 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   that places it, or leaves it because it was back last, waits at its gate stops the
   write as moved. An order written on
   Tidal keeps it behind the track it follows there, except that a sync finishing a stopped order puts it
-  where that order was taking it, not where the stopped move left it, unless that was behind an added
-  row you have moved in rekordbox since, and that it goes behind
-  a row this sync or an earlier one added after it, as above. Moving
+  where that order was taking it, not where the stopped move left it, that it goes behind
+  a row this sync or an earlier one added after it, as above, and that where you moved the row just
+  before it in rekordbox, and that order leads or finishes a stopped one, it stays behind
+  the one ahead of them both (R-3131). Moving
   only such tracks on Tidal after a stop is not read as reordering the
   playlist: the sync still finishes the stopped order, so rekordbox keeps
   your order, and each track you moved stays where you put it on Tidal, its row
