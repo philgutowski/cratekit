@@ -171,6 +171,10 @@ class OrderLeft:
     only added to it over a list that may be an old one, and ``added`` the tracks so added: a
     list holding one is from after that, and in none of those orders ends the doubt. Empty in a
     store from before it was kept.
+
+    ``returned`` (R-3099) is the account tracks the service withdrew and listed again that
+    nobody had moved, whose rows that write left where rekordbox has them: that place is the
+    one owed, though the account's order led. Said only once a side was skipped.
     """
 
     account: tuple[str, ...]
@@ -186,6 +190,7 @@ class OrderLeft:
     stops_alone: bool = False
     may_stand: tuple[tuple[str, ...], ...] = ()
     added: tuple[str, ...] = ()
+    returned: tuple[str, ...] = ()
 
     def to_json(self) -> dict[str, Any]:
         return {
@@ -200,6 +205,7 @@ class OrderLeft:
             **({"stops_alone": True} if self.stops_alone else {}),
             **({"may_stand": [list(one) for one in self.may_stand]} if self.may_stand else {}),
             **({"added": list(self.added)} if self.added else {}),
+            **({"returned": list(self.returned)} if self.returned else {}),
         }
 
 
@@ -588,6 +594,7 @@ class PairStore:
             and isinstance(ordered.get("may_stand", []), list)
             and all(_ids(one) for one in ordered.get("may_stand", []))
             and _ids(ordered.get("added", []))
+            and _ids(ordered.get("returned", []))
             and isinstance(ordered.get("unseen", []), list)
             and all(
                 isinstance(one, Mapping)
@@ -655,6 +662,7 @@ class PairStore:
                 ordered.get("stops_alone", False),
                 tuple(tuple(one) for one in ordered.get("may_stand", [])),
                 tuple(ordered.get("added", [])),
+                tuple(ordered.get("returned", ())),
             ),
             order_ways=tuple((tuple(start), tuple(end)) for start, end in ways),
             read_past=tuple(tuple(one) for one in past),
