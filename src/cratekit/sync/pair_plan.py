@@ -790,7 +790,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     # WHILE A STOP IS ON RECORD, one read as leaving no order to finish among them: the sync that
     # passes it does not say who moved the track since.
     since = (
-        _held_since(order_left, listed=listed_order, alias=alias)
+        _held_since(order_left, listed=listed_order, then=base.rekordbox, alias=alias)
         if judging and based_on is None
         else frozenset()
     )
@@ -1806,17 +1806,22 @@ def _not_owed(kept: Any, *, alias: Callable[[str], str], as_key: Callable[[str],
     return frozenset(both - {as_key(row) for row in kept.owed})
 
 
-def _held_since(kept: Any, *, listed: Sequence[str], alias: Callable[[str], str]) -> frozenset[str]:
+def _held_since(
+    kept: Any, *, listed: Sequence[str], then: Collection[str], alias: Callable[[str], str]
+) -> frozenset[str]:
     """The keys whose rows a sync that skipped a side (``kept``) left where rekordbox has them, all unmoved since (R-3099).
 
     None once anything it knew stands elsewhere on the account, one that does not read among
     them: a person made that order, so it leads. One the account did not list then, the service
-    having withdrawn it (R-3151), stands last, where the record keeps it.
+    having withdrawn it (R-3151), stands last, where the record keeps it. NOR WHERE IT LISTS ONE the
+    last whole sync held (``then``) that it did not list then either and nothing says so: a person
+    may have put that one where it stands, and the held row would be put on another side of it.
     """
     if kept is None:
         return frozenset()
     stood = pair_merge.distinct(map(alias, (*kept.account, *kept.returned)))
-    if pair_merge.order_changed(pair_merge.distinct(map(alias, listed)), stood):
+    now = pair_merge.distinct(map(alias, listed))
+    if pair_merge.order_changed(now, stood) or set(now).intersection(then).difference(stood):
         return frozenset()
     return frozenset(map(alias, kept.returned))
 
@@ -1997,11 +2002,11 @@ def _with_rows_left(
     left: Collection[str],
     *,
     reads: Collection[str],
-    held_then: Sequence[str],
+    held_then: Collection[str],
 ) -> tuple[str, ...]:
     """``leading`` with each key of ``left`` put behind the row before it in rekordbox, its place there (R-3072).
 
-    And behind a track rekordbox did not hold at the last sync (``held_then``) that stands
+    And behind a track rekordbox did not hold at the last sync (``held_then``, in order) that stands
     there and is ``listed`` ahead of it, so one put first on the account stays first, as it
     does once every track reads. One that ``reads`` goes by every row held then and not by the
     one before it alone, which may be new or stand elsewhere on the account (R-3099). A row that
@@ -2009,11 +2014,12 @@ def _with_rows_left(
     new track (R-3151); one that stood behind it still does.
     """
     placed = list(pair_merge.distinct(leading))
+    then = tuple(held_then)
     for index, key in enumerate(rows):
         if key not in left:
             continue
-        off = set(held_then[: held_then.index(key)] if key in held_then else ()).difference(rows)
-        ahead = set(listed[: listed.index(key)]).difference(set(held_then) - off)
+        off = set(then[: then.index(key)] if key in then else ()).difference(rows)
+        ahead = set(listed[: listed.index(key)]).difference(set(then) - off)
         by = placed if key not in reads else set(held_then).intersection(placed)
         at = next((placed.index(one) + 1 for one in reversed(rows[:index]) if one in by), 0)
         if key in reads:
