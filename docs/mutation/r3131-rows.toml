@@ -78,10 +78,10 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_added.py", "tests/test_sync_pair_unread_place.py"]
 old = '''
-            late |= unsent
+        if unsent and (stopped_write is None or passed_here and says_owed.stops_alone):
 '''
 new = '''
-            pass
+        if False:
 '''
 
 [[rows]]
@@ -253,8 +253,81 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_added.py", "tests/test_sync_pair_unread_place.py"]
 old = '''
-        if stopped_write is None or passed_here and says_owed.stops_alone:
+        if unsent and (stopped_write is None or passed_here and says_owed.stops_alone):
 '''
 new = '''
-        if stopped_write is None:
+        if unsent and stopped_write is None:
+'''
+
+[[rows]]
+id = "R23_any_row"
+description = "_parted: a row no order of ours put there counts"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_added.py", "tests/test_sync_pair_unread_place.py"]
+old = '''
+if one not in placed or one =='''
+new = '''
+if one is None or one =='''
+
+[[rows]]
+id = "R24_moved_since_the_stop"
+description = "plan_pair: a row moved in rekordbox since the stop is put back before it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_added.py", "tests/test_sync_pair_unread_place.py"]
+old = '''
+late |= unsent.difference(*_parted(asked, rekordbox_keys, unread_rows, unsent, beside=()).values())'''
+new = '''
+late |= unsent'''
+
+[[rows]]
+id = "R25_forgotten_by_the_next"
+description = "plan_pair: the next sync forgets which rows an order put there"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_added.py", "tests/test_sync_pair_unread_place.py"]
+old = '''
+    put_there = {alias(one) for one in put_before}
+'''
+new = '''
+    put_there = set()
+'''
+
+[[rows]]
+id = "R26_after_a_skipped_side"
+description = "plan_pair: a row put there after a skipped sync is not kept"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_added.py", "tests/test_sync_pair_unread_place.py"]
+old = '''
+        put_there |= kept_before
+'''
+new = '''
+        pass
+'''
+
+[[rows]]
+id = "R27_kept_for_good"
+description = "plan_pair: the word is kept though the row stands elsewhere"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_added.py", "tests/test_sync_pair_unread_place.py"]
+old = '''
+        put_before = _just_before(account_order or after, put_there, unread, alias=alias)
+'''
+new = '''
+        put_before = tuple(one for one in account_order or after if alias(one) in put_there)
+'''
+
+[[rows]]
+id = "R28_not_recorded"
+description = "_record: the snapshot does not keep it"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_added.py", "tests/test_sync_pair_unread_place.py"]
+old = '''
+        put_before=one.put_before,
+'''
+new = '''
 '''

@@ -197,6 +197,17 @@ def test_one_that_reads_moved_on_tidal_after_a_stop_at_the_add_leads_too(four):
     _ends(four, "24361", "24361", "24361")
 
 
+@pytest.mark.parametrize("rows", ("43261", "34261"), ids=("tidal-leads", "rekordbox-leads"))
+def test_unless_the_row_was_moved_in_rekordbox_since_too(four, rows):
+    """Tidal's order leads, which has 6 last, and rekordbox no longer has it just before 1."""
+    _put_in(four, rows)
+    four.stopped_by(lands=True, add=1)
+    four.right()
+    four.puts(*("6" + rows.replace("6", "")))
+    _on_tidal(four, "24316")
+    _ends(four, "24316", "24316", "24316")
+
+
 @LANDS
 @WAYS
 def test_a_stop_at_the_add_forgets_no_place(four, lands, way):
@@ -265,13 +276,23 @@ def test_a_row_moved_in_rekordbox_once_added_takes_no_unread_track_along(four, r
     _ends(four, tidal, tidal, tidal)
 
 
-def test_nor_does_one_it_always_stood_behind(four):
+def test_nor_once_a_sync_since_has_read_it_there(four):
+    """The snapshot of that sync keeps which row an order of ours put there."""
+    _put_in(four)
+    exited(sync())
+    _on_tidal(four, "34261")
+    exited(sync())
+    four.puts(*"63421")
+    exited(sync())
+    _stands(four, "63421", "63421")
+
+
+def test_one_it_always_stood_behind_still_takes_it_along(four):
+    """R-1264's rule, as on a pair no sync of ours put a row before it on."""
     _put_in(four, "3421", tidal="3421")
     four.puts(*"2341")
     exited(sync())
-    _stands(four, "2341", "2341")
-    _on_tidal(four, "4231")
-    _ends(four, "4231", "4231", "4231")
+    _stands(four, "2341", "2134")
 
 
 def test_where_another_was_moved_past_it_the_unread_track_stays_behind_the_one_it_followed(four):

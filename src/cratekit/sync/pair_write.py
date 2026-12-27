@@ -165,6 +165,7 @@ def _record(
         # not show, or this snapshot ends what that write said and its track reads as a person's.
         asked=one.own_adds_kept,
         owed=owed,
+        put_before=one.put_before,
     )
     if whole:
         _let_go_passed(one.target.account_id, recorded.synced)

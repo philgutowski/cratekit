@@ -410,6 +410,12 @@ the same way, so it sends that order with the add, whichever side leads. One tha
 not, since the place it keeps as owed is what the next one reads. The kept order of a stop says nothing
 of a row that stop was adding itself, so there its place is read from the stopped write's own order.
 
+An order written there then ties the two together: the unread track keeps its place behind the row
+(R-1264), so a person who moves the row in rekordbox, with a stop or with none, takes the track along on
+the account, where a row merely added last had not. Whether the row was put there by us or always stood
+there is not in either order, and changing the rule for both changed fourteen ends other tests hold. So
+the pair keeps which rows an order of ours put before such a track (`pairs.Pair.put_before`).
+
 ## And a move of it is a change of the account's order (R-3054, 2026-12-24)
 
 Who changed the order was told from the tracks that read, so a move of one that does not, alone, was no

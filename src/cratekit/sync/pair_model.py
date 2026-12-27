@@ -590,6 +590,8 @@ class PairPlan:
     order_skipping: tuple[str, ...] | None = None
     #: R-3131. Whether ``account_order`` puts a row this write adds before a track not read there.
     adds_before: bool = False
+    #: R-3131. The account tracks this write's order, or one before it, put just before one not read.
+    put_before: tuple[str, ...] = ()
     #: Rekordbox rows the account has no track for, named with the reason.
     unmatched: tuple[Named, ...] = ()
     #: Account tracks the library lacks, by remote id, as the intake job freezes them.

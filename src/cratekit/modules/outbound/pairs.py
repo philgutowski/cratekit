@@ -272,6 +272,10 @@ class Pair:
     #: rekordbox than the account lists them, so the place stays known where the row is
     #: replaced by another of the recording. Replaced by each snapshot.
     owed: tuple[str, ...] = ()
+    #: R-3131. The account tracks an order of ours put just before one it could not read, which
+    #: an add alone leaves behind it: a move of the row in rekordbox leaves that one where it
+    #: is. Replaced by each snapshot.
+    put_before: tuple[str, ...] = ()
 
     @property
     def side_skipped(self) -> bool:
@@ -333,6 +337,8 @@ class Pair:
             record["asked"] = {track: dict(said) for track, said in sorted(self.asked.items())}
         if self.owed:
             record["owed"] = list(self.owed)
+        if self.put_before:
+            record["put_before"] = list(self.put_before)
         return record
 
 
@@ -591,6 +597,9 @@ class PairStore:
         owed = value.get("owed") or []
         if not _ids(owed):
             raise refused("says which tracks are owed a place as something that is not ids")
+        put_before = value.get("put_before") or []
+        if not _ids(put_before):
+            raise refused("says which tracks an order put before another as something that is not ids")
         return Pair(
             account_id=account_id,
             rekordbox_id=rekordbox_id,
@@ -631,6 +640,7 @@ class PairStore:
             read_past=tuple(tuple(one) for one in past),
             asked=MappingProxyType({track: dict(said) for track, said in asked.items()}),
             owed=tuple(owed),
+            put_before=tuple(put_before),
         )
 
     def _stop_reading(self, account_id: str, value: Any) -> StopReading:
@@ -743,6 +753,7 @@ class PairStore:
         name: str | None = None, account_added: Mapping[str, str] | None = None,
         kept_off: Sequence[str] = (), returned: Sequence[str] = (),
         asked: Mapping[str, Mapping[str, str]] | None = None, owed: Sequence[str] = (),
+        put_before: Sequence[str] = (),
     ) -> Pair:
         """Record what a side holds now that it was written. A side passed None is kept.
 
@@ -753,7 +764,8 @@ class PairStore:
         ``kept_off`` (U1112) and ``returned`` (R-3072) replace what is held, and only beside
         an account side, as the dates do. ``asked`` (R-3040, R-3057) replaces
         what is kept of the adds of writes before this one, and only with a side,
-        as ``owed`` (R-3070) replaces the tracks held owed their place.
+        as ``owed`` (R-3070) replaces the tracks held owed their place, and ``put_before``
+        (R-3131) those an order put before one not read.
         """
         with self._locked():
             pairs = self._load()
@@ -794,6 +806,7 @@ class PairStore:
                 read_past=() if moved else held.read_past,
                 asked=MappingProxyType(dict(asked or {})) if moved else held.asked,
                 owed=tuple(owed) if moved else held.owed,
+                put_before=tuple(put_before) if moved else held.put_before,
             )
             pairs[str(account_id)] = pair
             self._write(pairs)
