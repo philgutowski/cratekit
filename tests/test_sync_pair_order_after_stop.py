@@ -1297,6 +1297,270 @@ def test_where_the_moves_that_put_a_track_where_it_stands_began(ways, now, track
     assert "".join(said) == began
 
 
+# ── a track not read that a person moved off where a stop left it (R-3096) ───
+
+
+@pytest.fixture
+def aged(four) -> Twice:
+    """The pair synced whole seven hours ago, so no order from before that is served any more."""
+    _hours_on(four, 7)
+    return four
+
+
+@pytest.mark.parametrize("since", ("", "4123"))
+@pytest.mark.parametrize(
+    "order, move, listed, unread", (
+        ("3142", 3, "2314", "2"),
+        # Neither of the two is where the older order would say it was moved from.
+        ("3142", 3, "2314", "24"),
+        ("4321", 3, "3421", "3"),
+        # Two put past each other, which the ones that read say nothing of.
+        ("1243", 3, "2143", "12"),
+    ),
+)
+def test_a_move_off_where_a_stop_left_it_leads_though_the_older_order_reads_it_unmoved(
+    aged, order, move, listed, unread, since
+):
+    _carried_unread(aged, *unread, order=order, move=move, listed=listed)
+    assert [one[0] for one in _said_unseen(aged) if one[2]] == [order]
+    if since:
+        aged.puts(*since)
+    _twice(aged)
+    _settled_as(aged, *listed)
+
+
+@pytest.mark.parametrize("unread", ("2", "24"))
+def test_with_nobody_having_moved_it_off_there_the_later_rekordbox_order_leads(aged, unread):
+    _carried_unread(aged, *unread, order="3142", move=3)
+    assert _said_unseen(aged) == []
+    aged.puts(*"4123")
+    exited(sync())
+    _settled_as(aged, *"4123")
+
+
+def _finishes_on_an_old_list(pair: Twice, old: str, *, unread: str = "2", order: str = "3142", move: int = 3) -> None:
+    """A stop, the card's, then syncs that skip rekordbox while ``old`` is served and ``unread`` does not read, which then does."""
+    pair.puts(*order)
+    pair.stopped_by(lands=True, move=move)
+    pair.world.unreadable = {f"t{one}" for one in unread}
+    _on_tidal(pair, old)
+    for _ in range(3):
+        pair.right()
+        _skipping("rekordbox")
+    pair.world.unreadable = set()
+    pair.right()
+
+
+def test_the_order_the_stop_began_from_served_again_keeps_nothing_as_moved(aged):
+    _finishes_on_an_old_list(aged, "1234")
+    assert _said_unseen(aged) == []
+    _on_tidal(aged, "3142")
+    aged.puts(*"4123")
+    _twice(aged)
+    _settled_as(aged, *"4123")
+
+
+OFF_IT = pytest.mark.parametrize(
+    "order, move, off, unread", (
+        ("3142", 3, "2314", "2"),
+        ("3142", 3, "2314", "24"),
+        # The last move was of the one not read, so the ones that read stand so with it landed or not.
+        ("3214", 2, "2314", "3"),
+    ),
+)
+
+
+@OFF_IT
+@pytest.mark.parametrize("since", ("4123", ""))
+def test_one_put_back_where_the_stop_left_it_before_it_reads_leads_nothing(aged, since, order, move, off, unread):
+    """Kept as moved from the one list, which the next says no longer holds."""
+    _finishes_on_an_old_list(aged, off, unread=unread, order=order, move=move)
+    assert (order, unread[0], unread[0]) in _said_unseen(aged)
+    _on_tidal(aged, order)
+    if since:
+        aged.puts(*since)
+    _twice(aged)
+    _settled_as(aged, *(since or order))
+
+
+def test_one_read_back_where_the_stop_left_it_is_let_go_of_though_it_still_does_not_read(aged):
+    """So a later list that has it off there again says nothing new."""
+    _finishes_on_an_old_list(aged, "2314")
+    assert _said_unseen(aged) == [("3142", "2", "2")]
+    aged.world.unreadable = {"t2"}
+    _on_tidal(aged, "3142")
+    _skipping("rekordbox")
+    assert _said_unseen(aged) == []
+
+
+@pytest.mark.parametrize(
+    "short, back, said, ends", (("4", "3142", ("3142", "4", ""), "4123"), ("2", "2314", ("3142", "2", "2"), "2314"))
+)
+def test_a_list_served_short_lets_go_only_of_one_it_shows_back_where_the_stop_left_it(aged, short, back, said, ends):
+    """With 4 left out it shows 2 back there, so 2 put off there again is no older move; with 2 left out it shows nothing."""
+    _finishes_on_an_old_list(aged, "2314")
+    aged.world.unreadable = {"t2"}
+    _on_tidal(aged, back)
+    _served_short(aged, "missing", short)
+    for _ in range(2):
+        aged.right()
+        _skipping("rekordbox")
+    assert _said_unseen(aged) == [said]
+    aged.right()
+    _served_whole(aged, "2314")
+    aged.puts(*"4123")
+    _twice(aged)
+    _settled_as(aged, *ends)
+
+
+@pytest.mark.parametrize("said", (None, "soon", "2999-01-01T00:00:00+00:00"))
+def test_a_snapshot_whose_date_does_not_read_or_is_ahead_keeps_nothing_as_moved_off_there(aged, said):
+    path = pairs.PairStore(aged.world.cfg).path
+    document = json.loads(path.read_text())
+    held = document["pairs"][aged.account_id]
+    held["synced"] = said
+    if said is None:
+        del held["synced"]
+    path.write_text(json.dumps(document))
+    _finishes_on_an_old_list(aged, "2314")
+    assert not any(one.by_stop for one in aged.pair().order_left.unseen)
+
+
+@OFF_IT
+@pytest.mark.parametrize("synced", (0, 5.9))
+@pytest.mark.parametrize("still", (True, False))
+def test_within_six_hours_of_the_snapshot_an_order_from_before_it_served_again_keeps_nothing(
+    four, order, move, off, unread, still, synced
+):
+    """No sync knows of it and no list tells it from a person's move, so the last rekordbox order leads as it did."""
+    _hours_on(four, synced)
+    _finishes_on_an_old_list(four, off, unread=unread, order=order, move=move)
+    assert not any(one.by_stop for one in four.pair().order_left.unseen)
+    if not still:
+        _on_tidal(four, order)
+    four.puts(*"4123")
+    _twice(four)
+    _settled_as(four, *"4123")
+
+
+@pytest.mark.parametrize(
+    "listed, said", (
+        # From 1, 2, 4, 3 it is 2 alone, and from 2, 4, 1, 3, where the last move had not landed, 1 or 2.
+        ("1423", [("1243", "2", "2")]),
+        # And the other way about: 1 or 2 from the first, and from the second 1 alone, or 2 alone.
+        ("2143", [("1243", "1", "1"), ("1234", "2", "")]),
+        ("4213", [("1234", "1", ""), ("1243", "2", "2")]),
+    ),
+)
+def test_of_two_not_read_the_one_that_each_order_the_moves_can_have_left_says_was_moved_is_kept(aged, listed, said):
+    _carried_unread(aged, "1", "2", order="1243", move=3, listed=listed)
+    assert _said_unseen(aged) == said
+
+
+def test_a_track_moved_again_after_a_stop_that_carried_its_earlier_move_leads_no_more_than_it_did(aged):
+    """Put first while Tidal did not name it, which a sync kept, then last once a stop had moved others (R-3049)."""
+    aged.world.unreadable = {"t3"}
+    _on_tidal(aged, "3142")
+    _skipping("rekordbox")
+    assert _said_unseen(aged) == [("1234", "3", "3")]
+    _carried_unread(aged, "3", order="4132", move=2, listed="4123")
+    aged.puts(*"1342")
+    _twice(aged)
+    _settled_as(aged, *"1342")
+
+
+def _on_both_then_moved_back(pair: Twice, skipped: bool) -> None:
+    """Tidal stood as 2, 3, 1, 4 at the last whole sync, or at a skipped one since it, and as 1, 2, 3, 4 at one after."""
+    _on_tidal(pair, "2314")
+    _skipping("rekordbox") if skipped else exited(sync())
+    _on_tidal(pair, "1234")
+    _skipping("rekordbox")
+
+
+@pytest.mark.parametrize("skipped", (True, False))
+def test_an_order_tidal_is_known_to_have_stood_in_since_the_snapshot_is_no_move_though_served_throughout(four, skipped):
+    _on_both_then_moved_back(four, skipped)
+    _hours_on(four, 7)
+    _finishes_on_an_old_list(four, "2314")
+    assert not any(one.by_stop for one in four.pair().order_left.unseen)
+    four.puts(*"4123")
+    _twice(four)
+    assert four.held == list("4123")
+
+
+@pytest.mark.parametrize(
+    "order, move, listed, unread, since", (
+        ("2431", 1, "2314", "2", "2143"),
+        # The order put to rekordbox since, which the finishing sync sends, is what stands there.
+        ("4213", 1, "2134", "2", "3412"),
+    ),
+)
+def test_where_the_finishing_sync_sends_the_rest_its_own_order_does_not_lead_as_a_persons(
+    aged, order, move, listed, unread, since
+):
+    _carried_unread(aged, *unread, order=order, move=move, listed=listed)
+    assert _tidal(aged) == order and not any(one.by_stop for one in aged.pair().order_left.unseen)
+    aged.puts(*since)
+    exited(sync())
+    _settled_as(aged, *since)
+
+
+def test_a_move_off_where_a_stop_left_it_leads_where_the_sync_that_kept_it_skipped_tidal(aged):
+    aged.puts(*"3142")
+    aged.stopped_by(lands=True, move=3)
+    aged.world.unreadable = {"t2"}
+    _on_tidal(aged, "2314")
+    for _ in range(2):
+        aged.right()
+        _skipping("account")
+    aged.world.unreadable = set()
+    aged.right()
+    assert _said_unseen(aged) == [("3142", "2", "2")]
+    aged.puts(*"4123")
+    _twice(aged)
+    _settled_as(aged, *"2314")
+
+
+def test_a_list_served_short_says_of_no_track_that_it_was_moved_off_there(aged):
+    aged.puts(*"3142")
+    aged.stopped_by(lands=True, move=3)
+    _served_short(aged, "missing", "4")
+    aged.world.unreadable = {"t2"}
+    _on_tidal(aged, "231")
+    for _ in range(3):
+        aged.right()
+        _skipping("rekordbox")
+    assert not any(one.by_stop for one in aged.pair().order_left.unseen)
+
+
+def test_one_track_that_reads_alone_shows_no_order_so_nothing_is_kept_as_moved_off_there(aged):
+    _carried_unread(aged, "1", "2", "3", order="1243", move=3, listed="3124")
+    assert not any(one.by_stop for one in aged.pair().order_left.unseen)
+
+
+def test_an_order_the_first_of_two_stops_moves_passed_is_no_move_off_where_the_second_left_it(aged):
+    """The first took Tidal through 4, 1, 2, 3, an old list of which has 4 alone off where the second left it."""
+    aged.puts(*"1243")
+    aged.stopped_by(lands=True, move=2)
+    aged.puts(*"1234")
+    exited(sync())
+    aged.right()
+    aged.stopped_by(lands=True, move=3)
+    assert "4123" not in " ".join(_ways(aged)) and _tidal(aged) == "1234"
+    aged.world.unreadable = {"t4"}
+    _on_tidal(aged, "4123")
+    _finishes_unread(aged, "4")
+    assert not any(one.by_stop for one in aged.pair().order_left.unseen)
+
+
+def test_a_track_put_by_hand_where_the_stopped_order_was_taking_it_does_not_lead(aged):
+    _carried_unread(aged, "1", order="1243", move=2, listed="1243")
+    assert _said_unseen(aged) == []
+    aged.puts(*"4123")
+    exited(sync())
+    _settled_as(aged, *"4123")
+
+
 # ── a track added over an old list (R-3086) ─────────────────────────────────
 
 

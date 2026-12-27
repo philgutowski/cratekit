@@ -172,6 +172,43 @@ def _record(
 
 
 
+def _moved_off(
+    one: PairPlan,
+    held: Any,
+    listed: Sequence[str],
+    judged: Collection[str],
+    readable: Sequence[str],
+) -> tuple[tuple[str, ...], frozenset[str]]:
+    """Where the last stop's moves left the account, and which of ``judged``, not read, a person moved off that (R-3096).
+
+    THE TRACKS THAT READ STAND WHERE THOSE MOVES CAN HAVE LEFT THEM and one that does not
+    read is elsewhere, so a person moved it, however few moves say so against the order kept
+    before. NOT IN AN ORDER THE ACCOUNT IS KNOWN TO HAVE STOOD IN, which the provider may
+    serve again, nor in one a stop was taking it to, which put there by hand is no reorder,
+    nor off a list served short. Fewer than two that read show no order.
+    NOR WHERE THIS WRITE HAS AN ORDER TO SEND: what it finishes is then what stands there, and
+    would lead in place of the person's.
+    NOR WHILE THE PROVIDER MAY SERVE AN ORDER FROM BEFORE THE SNAPSHOT, which no record knows
+    and nothing in the list tells from a person's: :data:`pair_held.LATELY` from that sync.
+    One a person made and undid since, with no sync between, is not known either, and served
+    again past that it is kept as theirs.
+    """
+    from cratekit.favorites import placeholders
+    from cratekit.sync import pair_held
+
+    none: tuple[tuple[str, ...], frozenset[str]] = ((), frozenset())
+    if one.withheld or one.account_order is not None:
+        return none
+    if pair_held.lately(placeholders.parse_hearted(held.synced), pair_model._now()):
+        return none
+    ways = [way for way in one.stop_ways if len(set(way).intersection(readable)) > 1 and pair_stopped.shows(way, readable)]
+    snapshot = tuple(held.account or ())
+    known = [(snapshot, snapshot), *held.order_ways, *((start, target) for start, target, _sent, _later in one.stop_went)]
+    if not ways or any(pair_stopped.reached(start, end, listed) for start, end in known):
+        return none
+    return ways[-1], frozenset.intersection(*(pair_merge.moved_among(way, listed, judged, listed) for way in ways))
+
+
 def _owed_places(
     one: PairPlan,
     account: Sequence[str],
@@ -244,7 +281,7 @@ def _unseen(
             last = pair_merge.placed([track for track in last if track not in unseen.tracks], unseen.account)
         return last
 
-    known: dict[tuple[str, ...], dict[str, bool]] = {unseen.account: {} for unseen in kept}
+    known: dict[tuple[tuple[str, ...], bool], dict[str, bool]] = {(one.account, one.by_stop): {} for one in kept}
     moved_before = {track for unseen in kept for track in unseen.moved}
     # Only after a sync that skipped a side: a stop with none before it is judged by R-3060's rule.
     ways = one.stop_ways if held.side_skipped else ()
@@ -261,6 +298,9 @@ def _unseen(
     if one.stop_ways and not any(pair_merge.moved_among(way, listed, judged, listed) for way in one.stop_ways):
         since = one.stop_ways[-1]
     began = pair_stopped.began_before(() if ways else one.stop_went, since, judged)
+    # R-3096. AND ONE OFF WHERE THEY LEFT IT, the ones that read being there, a person moved: kept
+    # from there, so an older list says nothing once the account reads as those moves left it.
+    left_at, off = _moved_off(one, held, listed, judged, readable)
     for track in last:
         if track not in absent and track not in unread:
             continue
@@ -274,6 +314,11 @@ def _unseen(
             else any(pair_merge.stands_as(track, listed, way) for way in ways)
         )
         before = earlier.get(track)
+        if before is not None and before.by_stop and track in one.account_listed and not pair_merge.moved_among(
+            before.account, one.account_listed, (track,), one.account_listed
+        ):
+            # R-3096. LISTED BACK WHERE THE STOP LEFT IT, so the list that showed it off there says nothing now.
+            continue
         order = last if before is None else before.account
         there = listed if not left else order if before is None else one.stop_began
         places = (there, began) if began else (there,)
@@ -293,15 +338,19 @@ def _unseen(
                 moved = pair_merge.stands_as(track, listed, found) or all(
                     pair_merge.moved_among(then, listed, (track,), readable, in_doubt=True) for then in stood
                 )
+        if not moved and before is None and track in off:
+            known.setdefault((left_at, True), {})[track] = True
+            continue
         if moved or track in absent or all(pair_merge.moved_among(order, place, (track,), unread) for place in places):
-            known.setdefault(order, {})[track] = moved
+            known.setdefault((order, before is not None and before.by_stop), {})[track] = moved
     return tuple(
         pairs.Unseen(
             order,
             tuple(track for track in order if track in tracks),
             tuple(track for track in order if tracks.get(track)),
+            by_stop,
         )
-        for order, tracks in known.items()
+        for (order, by_stop), tracks in known.items()
         if tracks
     )
 
