@@ -8,6 +8,7 @@ matched whole, since ``--run-id`` contains ``--run``.
 from __future__ import annotations
 
 import importlib
+import shlex
 import shutil
 from pathlib import Path
 
@@ -24,6 +25,7 @@ from cratekit.tagging.tag import SearchHit
 from tests import outbound_fakes
 from tests._containers import synth_container
 from tests.cli_drive import approve_and_queue as _approve_and_queue
+from tests.cli_drive import approved_not_run as _approved_not_run
 from tests.cli_drive import drive as _drive
 from tests.test_cli_contract import UNREACHABLE_GATES
 from tests.test_config import valid_data
@@ -178,12 +180,15 @@ def test_the_resume_the_job_driver_spawns_can_actually_proceed(
         job = jobs.get(store, job_id)
     argv = cli_jobs.argv_for(job)
     assert "--run" in argv, argv
+    # The owed list names that same command until the job is run (U1213).
+    assert [one["command"] for one in _approved_not_run()] == [shlex.join(["crate", *argv])]
     code, resumed = _drive(argv)
     assert code == int(ExitCode.OK), (
         f"the resume the driver spawns refuses: {resumed.get('cause')}, so nothing can "
         f"advance the job"
     )
     assert resumed["data"]["job_id"] == job_id
+    assert _approved_not_run() == []
 
 
 def test_the_favorites_intake_run_and_its_gate_run_are_separate_fields(installed, no_rekordbox, remote):
