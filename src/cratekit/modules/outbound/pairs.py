@@ -98,7 +98,8 @@ class StopReading:
     ``order`` was first read at ``at``; ``settled`` says a plan at least the
     agreement window later read the same order, so the provider no longer
     moves it. ``after`` is a later order differing from a settled one, first
-    read at ``after_at``, the person's reorder once it settles in turn.
+    read at ``after_at``, the person's reorder once it settles in turn. A track the list
+    lacked stands in ``order`` where the stop's moves leave it, which no list showed (R-3143).
     """
 
     run: str
@@ -842,7 +843,8 @@ class PairStore:
             if held is None:
                 return None
             pair = replace(held, **changes)
-            # R-3041. A READING ANOTHER TAKES THE PLACE OF was still one the provider served.
+            # R-3041. A READING ANOTHER TAKES THE PLACE OF was still one the provider served, but for
+            # a track it lacked that R-3143 gave a place, which costs a later stop one more wait at most.
             gone = [one for one in held.readings if one not in pair.readings]
             if gone:
                 pair = replace(pair, read_past=_latest((*held.read_past, *gone)))

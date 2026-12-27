@@ -2447,7 +2447,7 @@ def _pending(
     if not kept:
         reader.see(target.account_id, now)
         if pair_stopped.shows(write.end, now):
-            # R-3085. THE ORDER THE STOP OWED, READ THERE. So an order off the moves' path read since is
+            # R-3085. THE ORDER THE STOP OWED, READ THERE, or the rest of it. So an order off the moves' path read since is
             # a person's once it settles, as it was when this reading was itself recorded as synced.
             from cratekit.modules.outbound import pairs
 

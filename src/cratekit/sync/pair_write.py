@@ -533,7 +533,8 @@ def _order_ways(one: PairPlan, held: Any, left: Any, account_after: Sequence[str
     WHAT EARLIER SYNCS READ AND HELD IS KNOWN TOO, once this one says where the account
     stands: as this write left it, or as a stopped order was found finished. Where a plan
     took an order two readings agree on, only what was read before those: the last reading may be
-    a person's order, and this list one served late. Never the order it stands in now.
+    a person's order, and this list one served late. Never the order it stands in now. One may hold a
+    track its list lacked, where a stop's moves leave it (R-3143).
     """
     ways = list(held.order_ways)
     if not ways and held.order_left is not None:

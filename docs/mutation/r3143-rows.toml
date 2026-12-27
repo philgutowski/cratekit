@@ -1,0 +1,332 @@
+name = "r3143"
+pass_kind = "full"
+
+[[rows]]
+id = "S1_never_short"
+description = "may_be_from_before: a list lacking one of the order's tracks is never an old one, as before"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_old_short_list.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_order_after_stop.py"]
+old = '''
+    return any(here <= set(held) and order.isdisjoint(set(held) - here) for held in write.stood_short)
+'''
+new = '''
+    return False
+'''
+
+[[rows]]
+id = "S2_holds_more"
+description = "may_be_from_before: a short list may show a track Tidal did not hold then"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_old_short_list.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_order_after_stop.py"]
+old = '''
+    return any(here <= set(held) and order.isdisjoint(set(held) - here) for held in write.stood_short)
+'''
+new = '''
+    return any(order.isdisjoint(set(held) - here) for held in write.stood_short)
+'''
+
+[[rows]]
+id = "S3_lacks_one_held"
+description = "may_be_from_before: a short list may lack a track Tidal held then"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_old_short_list.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_order_after_stop.py"]
+old = '''
+    return any(here <= set(held) and order.isdisjoint(set(held) - here) for held in write.stood_short)
+'''
+new = '''
+    return any(here <= set(held) for held in write.stood_short)
+'''
+
+[[rows]]
+id = "S4_moved_all"
+description = "may_be_from_before: asked though every move was accepted"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_old_short_list.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_order_after_stop.py"]
+old = '''
+    if write.landed >= len(front_moves(write.start, write.target)) or not shows(write.end, now):
+'''
+new = '''
+    if not shows(write.end, now):
+'''
+
+[[rows]]
+id = "S5_any_order"
+description = "may_be_from_before: asked of a list in another order"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_old_short_list.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_order_after_stop.py"]
+old = '''
+    if write.landed >= len(front_moves(write.start, write.target)) or not shows(write.end, now):
+'''
+new = '''
+    if write.landed >= len(front_moves(write.start, write.target)):
+'''
+
+[[rows]]
+id = "S6_put_anew_waits"
+description = "may_be_from_before: a track put back in rekordbox makes no difference"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_old_short_list.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_order_after_stop.py"]
+old = '''
+    if order - here <= set(put_anew) and shows(write.start, now):
+        return False
+'''
+new = '''
+'''
+
+[[rows]]
+id = "S7_put_anew_alone"
+description = "may_be_from_before: a track put back is enough though the moves took others past each other"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_old_short_list.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_order_after_stop.py"]
+old = '''
+    if order - here <= set(put_anew) and shows(write.start, now):
+'''
+new = '''
+    if order - here <= set(put_anew):
+'''
+
+[[rows]]
+id = "S8_unmoved_alone"
+description = "may_be_from_before: others not moved is enough though no track was put back"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_old_short_list.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_order_after_stop.py"]
+old = '''
+    if order - here <= set(put_anew) and shows(write.start, now):
+'''
+new = '''
+    if shows(write.start, now):
+'''
+
+[[rows]]
+id = "S9_one_put_anew"
+description = "may_be_from_before: one of the lacking tracks put back is enough"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_old_short_list.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_order_after_stop.py"]
+old = '''
+    if order - here <= set(put_anew) and shows(write.start, now):
+'''
+new = '''
+    if (order - here) & set(put_anew) and shows(write.start, now):
+'''
+
+[[rows]]
+id = "S10_whole_too"
+description = "stood_short: the whole of the order is a rest of it"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_old_short_list.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_order_after_stop.py"]
+old = '''
+        if rest and len(rest) < len(wanted) and _passes(start, end, list(rest)):
+'''
+new = '''
+        if rest and _passes(start, end, list(rest)):
+'''
+
+[[rows]]
+id = "S11_no_order"
+description = "stood_short: any way that held some of the order, whatever its order"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_old_short_list.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_order_after_stop.py"]
+old = '''
+        if rest and len(rest) < len(wanted) and _passes(start, end, list(rest)):
+'''
+new = '''
+        if rest and len(rest) < len(wanted):
+'''
+
+[[rows]]
+id = "S12_rests_merged"
+description = "stood_short: every rest kept as one"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_old_short_list.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_order_after_stop.py"]
+old = '''
+            rests.setdefault(rest, {}).update(dict.fromkeys(start))
+'''
+new = '''
+            rests.setdefault((), {}).update(dict.fromkeys(start))
+'''
+
+[[rows]]
+id = "S13_order_only"
+description = "stood_short: only the order's own tracks kept, not others Tidal then held"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_old_short_list.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_order_after_stop.py"]
+old = '''
+            rests.setdefault(rest, {}).update(dict.fromkeys(start))
+'''
+new = '''
+            rests.setdefault(rest, {}).update(dict.fromkeys(rest))
+'''
+
+[[rows]]
+id = "S14_not_read_back"
+description = "_read: what the record says of it is not read"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_old_short_list.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_order_after_stop.py"]
+old = '''
+        stood_short=_short_lists(moving.get(STOOD_SHORT)) if sent is not None else (),
+'''
+new = '''
+'''
+
+[[rows]]
+id = "S15_not_recorded"
+description = "moving_step: it is not recorded"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_old_short_list.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_order_after_stop.py"]
+old = '''
+        **({STOOD_SHORT: [[str(one) for one in held] for held in stood_short]} if stood_short else {}),
+'''
+new = '''
+'''
+
+[[rows]]
+id = "S16_bad_list"
+description = "_short_lists: a value that is no list is walked"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_old_short_list.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_order_after_stop.py"]
+old = '''
+    return tuple(held for one in value if (held := _ids(one))) if isinstance(value, list) else ()
+
+
+def left_by(step: Any) -> tuple[str, ...] | None:
+'''
+new = '''
+    return tuple(held for one in value if (held := _ids(one))) if value else ()
+
+
+def left_by(step: Any) -> tuple[str, ...] | None:
+'''
+
+[[rows]]
+id = "W1_first_step_only"
+description = "_order: the steps before each later move do not say it"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_old_short_list.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_order_after_stop.py"]
+old = '''
+                        at=at, start=start, end=end, sent=sent, landed=landed, sent_at=timestamp(), **stood
+'''
+new = '''
+                        at=at, start=start, end=end, sent=sent, landed=landed, sent_at=timestamp(), stood=stood["stood"]
+'''
+
+[[rows]]
+id = "W2_never_asked"
+description = "_order: the write never asks where Tidal stood in a rest of it"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_old_short_list.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_order_after_stop.py"]
+old = '''
+                "stood_short": pair_stopped.stood_short(gone, end),
+'''
+new = '''
+'''
+
+[[rows]]
+id = "P1_reading"
+description = "_ways_gone: the plan's own reading is not one Tidal stood in"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_old_short_list.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_order_after_stop.py"]
+old = '''
+    since = ((snapshot, snapshot), *held.order_ways, *landed, read)
+'''
+new = '''
+    since = ((snapshot, snapshot), *held.order_ways, *landed)
+'''
+
+[[rows]]
+id = "P2_short_reading"
+description = "plan_pair: a list served short is one Tidal stood in"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_old_short_list.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_order_after_stop.py"]
+old = '''
+        ways_gone=_ways_gone(held, stopped_write, () if short is not None else tuple(listed_order or account_now)),
+'''
+new = '''
+        ways_gone=_ways_gone(held, stopped_write, tuple(listed_order or account_now)),
+'''
+
+[[rows]]
+id = "P3_anew_none"
+description = "plan_pair: no row is ever put anew"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_old_short_list.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_order_after_stop.py"]
+old = '''
+        _pending(reader, target, held, name, stopped_write, tuple(listed_order or account_now), put_anew=put_anew)
+    # U225. When the stopped write committed rekordbox too, the bases are what
+'''
+new = '''
+        _pending(reader, target, held, name, stopped_write, tuple(listed_order or account_now), put_anew=())
+    # U225. When the stopped write committed rekordbox too, the bases are what
+'''
+
+[[rows]]
+id = "P4_anew_all"
+description = "plan_pair: every row is put anew"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_old_short_list.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_order_after_stop.py"]
+old = '''
+        put_anew = {canon[row] for row, member in rekordbox.memberships() if row in canon and (row, member) not in then}
+'''
+new = '''
+        put_anew = {canon[row] for row, member in rekordbox.memberships() if row in canon}
+'''
+
+[[rows]]
+id = "H1_anew_dropped"
+description = "maybe_old_end: what was put anew is not passed on"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_old_short_list.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_order_after_stop.py"]
+old = '''
+    return _end_unsure(held, write) and pair_stopped.may_be_from_before(write, ids, put_anew)
+'''
+new = '''
+    return _end_unsure(held, write) and pair_stopped.may_be_from_before(write, ids)
+'''
+
+[[rows]]
+id = "H2_no_hours"
+description = "_end_unsure: asked past the six hours"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_old_short_list.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_order_after_stop.py"]
+old = '''
+    if held is None or not write.pending or not lately(write.sent_at):
+'''
+new = '''
+    if held is None or not write.pending:
+'''
+
+[[rows]]
+id = "P5_kept_as_listed"
+description = "_pending: the list is kept as it reads, the track it lacks given no place"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_old_short_list.py", "tests/test_sync_pair_hidden_stop.py", "tests/test_sync_pair_order_after_stop.py"]
+old = '''
+            owed = pair_merge.placed(write.end, now)
+'''
+new = '''
+            owed = now
+'''
