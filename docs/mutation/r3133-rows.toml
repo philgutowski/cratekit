@@ -116,3 +116,14 @@ surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py"]
 old = '''rows.get(one, len(rows)) < rows[key]'''
 new = '''rows.get(one, -1) < rows[key]'''
+
+[[rows]]
+id = "R12_put_behind_since"
+description = "_left_behind: a track the row was put behind in rekordbox since is one still"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''    return frozenset(found - since)
+'''
+new = '''    return frozenset(found)
+'''

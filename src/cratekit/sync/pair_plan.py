@@ -835,7 +835,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         # add left it behind: read again, it stands on the account where it did. OFF A SHORT LIST AS WELL,
         # whose order of the tracks that read goes into rekordbox and would undo the place there.
         late = _added_last(held, order_left, listed_order, alias=alias, as_key=as_key)
-        behind = _left_behind(order_left, late, alias=alias, as_key=as_key) if late else frozenset()
+        behind = _left_behind(order_left, late, rekordbox_keys, alias=alias, as_key=as_key) if late else frozenset()
         again = {alias(one): one for one in reversed(account_now) if alias(one) in behind}
         if late and (followed or again):
             stood = tuple(map(as_key, order_left.rekordbox))
@@ -2021,6 +2021,7 @@ def _added_last(
 def _left_behind(
     kept: Any,
     late: Collection[str],
+    here: Sequence[str],
     *,
     alias: Callable[[str], str],
     as_key: Callable[[str], str],
@@ -2029,7 +2030,8 @@ def _left_behind(
 
     BY THE ORDER ``kept``, whatever reads now. The account's order put each of ``late`` before these, which
     a track that reads would have had written, so none did: a track moved between them since is not one.
-    One rekordbox had no row for is one too.
+    One rekordbox had no row for is one too. NOT ONE THAT A PERSON HAS PUT A ROW OF ``late`` BEHIND in
+    rekordbox since, whose rows now are ``here``: both sides then have it so.
     """
     keys = [alias(one) for one in kept.account]
     rows = {key: index for index, key in enumerate(map(as_key, kept.rekordbox))}
@@ -2043,7 +2045,9 @@ def _left_behind(
             if rows.get(one, len(rows)) < rows[key]:
                 break
             found.add(one)
-    return frozenset(found)
+    now = {key: index for index, key in enumerate(here)}
+    since = {one for one in found for key in late if rows.get(one, -1) > rows[key] and now.get(one, len(now)) < now.get(key, -1)}
+    return frozenset(found - since)
 
 
 def _put_before_unsent(write: pair_stopped.StoppedWrite, held: Any, unread: Collection[str]) -> bool:

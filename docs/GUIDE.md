@@ -3542,7 +3542,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   rekordbox, which that sync added to Tidal and so listed last there, goes
   before it on Tidal too at the next sync Tidal's order leads, whether the track
   reads by then or not (R-3133), unless you
-  moved it on Tidal since: it then goes where Tidal has it. A sync
+  moved it on Tidal since, or put it behind that track in rekordbox once it reads:
+  it then goes where Tidal has it. A sync
   that skipped a side after a stopped sync of the pair, and took a later order
   than the stopped one, counts the same, where the stop came before its first
   move on Tidal (R-3079). A sync by a version before these, one that finishes a

@@ -2379,3 +2379,28 @@ def test_a_list_served_short_places_no_other_row(four, why, held):
     four.right()
     _short_of(four, "3", skips_rekordbox=False)
     assert "".join(four.held) == held
+
+
+@pytest.mark.parametrize("since", ("43216", "14326", "43162"))
+@pytest.mark.parametrize("again", ((), ("account",), ("rekordbox",)))
+def test_a_row_put_behind_it_in_rekordbox_since_stays_behind_once_it_reads(four, since, again):
+    """Tidal was reordered too, so its order leads, and both sides have 6 behind 1: neither is put to 2, 6, 1."""
+    _added_behind(four)
+    _reads(four)
+    four.puts(*since)
+    _on_tidal(four, "34216")
+    for side in again:
+        _skipping(side)
+    _reads_again(four, "34216")
+
+
+def test_of_two_rows_added_so_one_put_behind_it_since_is_not_brought_back(four):
+    _reads(four, "1")
+    _on_tidal(four, "4321")
+    exited(sync())
+    four.puts(*"432561", add=("5", "6"))
+    _skipping("rekordbox")
+    _reads(four)
+    four.puts(*"432516")
+    _on_tidal(four, "342156")
+    _reads_again(four, "342156")
