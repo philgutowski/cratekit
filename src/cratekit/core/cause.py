@@ -28,6 +28,7 @@ from __future__ import annotations
 import errno
 import json
 import os
+import re
 import sqlite3
 import stat
 from dataclasses import dataclass, field, replace
@@ -1338,6 +1339,57 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
 )
 
 
+#: An address and its query or fragment. A bare path is one only after ``url: ``, as
+#: ``requests`` and ``urllib3`` spell the request an error answered.
+_ADDRESS_QUERY = re.compile(
+    r"((?:https?://|(?<=url: ))[^\s'\"<>?#]*)[?#]([^\s'\"<>]*)", re.IGNORECASE
+)
+_QUERY = re.compile(r"[?#]([^\s'\"<>]*)")
+
+#: A query value whose name says it signs a request or stands for an account.
+_CREDENTIAL = re.compile(
+    r"(?:^|[?&;#]|%3F|%26)"
+    r"(?:[\w.-]*(?:session|token|secret|passw|signature|credential|(?:api|access)[_-]?key)[\w.-]*"
+    r"|\w*sig|sid|jwt|auth|authorization)(?:=|%3D)",
+    re.IGNORECASE,
+)
+
+#: The sentence's own punctuation after an address, which is given back.
+_CLOSING = re.compile(r"[).,;:\]}]*$")
+
+
+def without_credentials(text: str, *, every_query: bool = False) -> str:
+    """``text`` with no account credential left in an address it quotes (R-3149).
+
+    A provider's HTTP error ends in the address it asked for, and the account's
+    session identifier is in that address's query. An address naming a
+    credential loses its whole query, since a value beside it whose name is not
+    known here may be one too; every other word, an ordinary address with its
+    query among them, stays as it was. ``every_query`` is for text that IS an
+    HTTP error's: every address in it keeps its endpoint alone.
+    """
+
+    def closing(tail: str) -> str:
+        return _CLOSING.search(tail).group()
+
+    if every_query:
+        text = _ADDRESS_QUERY.sub(lambda found: found[1] + closing(found[2]), text)
+    return _QUERY.sub(
+        lambda found: closing(found[1]) if _CREDENTIAL.search(found[1]) else found[0], text
+    )
+
+
+def _told(value: Any) -> Any:
+    """``value`` with every text in it told by :func:`without_credentials`."""
+    if isinstance(value, str):
+        return without_credentials(value)
+    if isinstance(value, Mapping):
+        return {name: _told(held) for name, held in value.items()}
+    if type(value) in (list, tuple):
+        return type(value)(_told(held) for held in value)
+    return value
+
+
 class UnknownReason(KeyError):
     """A cause was built with a slug the registry does not declare."""
 
@@ -1350,6 +1402,11 @@ class Cause:
     CLI means a hop re-created the cause and lost what was below. ``detail`` is
     never read for control flow; anything a caller branches on is a declared
     field.
+
+    ``message`` never holds a credential an address carried (R-3149), whoever
+    wrote it: a job record and an envelope keep it as it stands here, and an
+    older record that holds one is read without it. ``detail`` is told the same way
+    as it leaves, in :meth:`to_json`.
     """
 
     reason: str
@@ -1369,6 +1426,7 @@ class Cause:
                 f"inventing two slugs for one failure is how a vocabulary "
                 f"becomes three vocabularies."
             )
+        object.__setattr__(self, "message", without_credentials(self.message))
 
     @property
     def code(self) -> ExitCode:
@@ -1402,7 +1460,7 @@ class Cause:
             "scope": str(self.scope),
             "retryable": self.retryable,
             "origin": list(self.origin),
-            "detail": dict(self.detail),
+            "detail": _told(self.detail),
             "inner": self.inner.to_json() if self.inner is not None else None,
         }
 
@@ -1571,4 +1629,5 @@ __all__ = [
     "Remediation", "Scope", "UnknownReason", "access_refusal", "access_remedy",
     "answered_not_found", "answered_status", "classified", "failure_links", "name_the_database",
     "nearest_status", "permission_denied", "rebuilt", "refuse", "widest_scope",
+    "without_credentials",
 ]
