@@ -82,6 +82,20 @@ new = '''
 '''
 
 [[rows]]
+id = "L6_composite_nothing_since"
+description = "what L6 holds: neither a track that came after the stop nor a person's move on Tidal since is looked for"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+pairs_with = "L6_came_after"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+    if not waited.issubset(found) or not _moved_by_none(held, stop, reading, now, alias=alias):
+'''
+new = '''
+    if False:
+'''
+
+[[rows]]
 id = "L7_moved_since"
 description = "_leads_past_stop: a person's move on Tidal since the stop is not looked for"
 file = "src/cratekit/sync/pair_plan.py"

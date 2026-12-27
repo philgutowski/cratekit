@@ -2280,3 +2280,30 @@ def test_a_move_made_last_on_tidal_stays_though_another_release_stands_there_sin
     four.provider.members[four.provider.members.index(f"t{swapped}")] = "t9"
     _told(four, f"account {last}", "unread", "syncs", "syncs")
     assert ("".join(four.held), _tidal(four)) == ("1342", last)
+
+
+@pytest.mark.parametrize(
+    "stopped, last",
+    ((("rekordbox 1432", "move 1"), "3241"), (("rekordbox 4312", "lost 1", "account 2314"), "2314")),
+    ids=("as its moves left it", "moved again since"),
+)
+def test_rekordbox_put_as_tidal_stands_after_two_later_skipped_syncs_is_undone_on_neither(four, stopped, last):
+    """Tidal no longer stands as the stop found it, so only that the two sides agree says it."""
+    _told(four, "unread 1", "account 2341", "skips rekordbox", *stopped, "skips account", "skips account")
+    assert _tidal(four) == last
+    _told(four, f"rekordbox {last}", "unread", "syncs", "syncs")
+    _settled_as(four, *last)
+
+
+def test_a_move_an_earlier_stop_took_back_and_none_can_tell_from_what_it_passed_leads_as_it_did(four):
+    """Rekordbox is as the stopped sync found it, so nobody made an order since. As it ended before."""
+    _told(four, *SKIPPED_THEN[:3], "rekordbox 1324", "skips rekordbox", "rekordbox 4321", "before apply")
+    _told(four, "skips account", "unread", "syncs", "syncs")
+    _settled_as(four, "3", "2", "4", "1")
+
+
+def test_neither_question_is_asked_once_a_later_sync_kept_an_order_of_its_own(four):
+    """The first sync since put the stopped order on Tidal, and the second was finishing nothing. As it ended before."""
+    _told(four, "unread 2", "account 1342", "skips rekordbox", "rekordbox 2314", "before skip")
+    _told(four, "skips rekordbox", "skips rekordbox", "rekordbox 1342", "unread", "syncs", "syncs")
+    _settled_as(four, "3", "1", "4", "2")
