@@ -343,6 +343,14 @@ person's. The first build left out every track rekordbox does not hold now, and 
 only a track of the merge's base that rekordbox no longer holds is left out. That is not quite what the sync
 takes off: one also put back on Tidal since is kept.
 
+And with a skipped sync after the stop (R-3148), where the order last kept is no longer the one the stop
+found. Three things that were one there come apart. The skipped sync may have moved Tidal itself, so "as
+the stop found it" is read off the stop's own start, less the tracks that stop added, which its record
+counts as found. A person may have moved Tidal since, a later order than the one found, so that question
+is asked only while our own moves can account for where Tidal stands. And what the track passed is told
+where the stop found it, since the skipped sync's moves may have taken it past others. The first build
+missed all three, and the card's own histories passed.
+
 ## A track the merge cannot read still has a place (R-3043, 2026-12-24)
 
 A track the account lists with no title is left out of the merge and does not hold the snapshot
