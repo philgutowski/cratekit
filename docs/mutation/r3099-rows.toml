@@ -91,11 +91,11 @@ surface = "user"
 tests = ["tests/test_sync_pair_unread_returned.py"]
 old = '''if held is not None else (),
             )
-            if merged.leader == pair_merge.ACCOUNT and stopped_write is None
+            if merged.leader == pair_merge.ACCOUNT and based_on is None
 '''
 new = '''if held is not None else (),
             )
-            if stopped_write is None
+            if based_on is None
 '''
 
 [[rows]]
@@ -240,7 +240,7 @@ description = "a skipped sync names a row while a stop is on record"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_returned.py"]
-old = """            if merged.leader == pair_merge.ACCOUNT and stopped_write is None
+old = """            if merged.leader == pair_merge.ACCOUNT and based_on is None
 """
 new = """            if merged.leader == pair_merge.ACCOUNT
 """
