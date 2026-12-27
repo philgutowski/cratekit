@@ -2440,6 +2440,7 @@ def test_a_place_a_short_list_gave_the_row_itself_moves_nothing(four, tidal, aga
 
 @pytest.mark.parametrize("absent", ("5", "6"))
 def test_two_rows_added_together_are_not_parted_by_a_short_list_without_one(four, absent):
+    """Both end where they did, and never one before 1 and one behind it."""
     _reads(four, "1")
     _on_tidal(four, "4321")
     exited(sync())
@@ -2449,7 +2450,7 @@ def test_two_rows_added_together_are_not_parted_by_a_short_list_without_one(four
     four.right()
     _short_whole(four, absent)
     exited(sync())
-    assert "".join(four.held) in ("432165", "432651")
+    assert "".join(four.held) == "432165"
 
 
 def test_a_row_taken_off_in_rekordbox_since_comes_back_where_tidal_has_it(four):
