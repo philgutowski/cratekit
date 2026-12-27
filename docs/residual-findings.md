@@ -4825,7 +4825,7 @@ step named always works.
 
 **Found:** building R-3099, #1917, 2026-12-26.
 
-**Closed 2026-12-27, #1977.** A sync that skips a side names those rows too, beside the ones R-3099 has it name (`pair_plan._off_now`, `docs/restart/r3151.md`), and the next leaves them in place where nothing else on Tidal has moved. Not one the catalogue could not answer for, nor one a person had moved on Tidal that rekordbox was not given yet. `tests/test_sync_pair_unread_returned.py` drives it.
+**Closed 2026-12-27, #1977.** A sync that skips a side names those rows too, beside the ones R-3099 has it name (`pair_plan._off_now`, `docs/restart/r3151.md`), and the next leaves them in place. None where anything moved on Tidal since the last whole sync, or where the catalogue could not answer for one. `tests/test_sync_pair_unread_returned.py` drives it.
 
 **The mechanism.** A row keeps its place where the record says the service withdrew its track (`pairs.Pair.kept_off`), and only a sync that writes both sides records that. Where the first sync after the withdrawal skipped a side, the record still has the track at its old place, so back last it reads as moved there by a person, and Tidal's order leads.
 

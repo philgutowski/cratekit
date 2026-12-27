@@ -389,11 +389,12 @@ move of ours read as a person's.
 
 Which tracks the service withdrew has to be said there too (R-3151). Only the snapshot said it, so
 one a skipped sync was the first to miss was still at its old place in the record, and listed last again it
-read as moved there. Naming each such row looked enough and undid a person's move: a track moved on the
-account, that move not yet in rekordbox, and then withdrawn has no place on the account to show it by. So one
-is named only where the order the last skipped sync kept has it unmoved, and one off the account by
-then and not named is not known, or the second skipped sync forgets what the first knew. One the catalogue
-could not answer for is in doubt, and takes the others' names with it: of two listed again the
+read as moved there. Naming each such row looked enough and undid a person's move twice over. A track
+moved on the account, that move not yet in rekordbox, and then withdrawn has no place on the account to show
+it by; and where a person reordered the others, that order leads. So one is named only where nothing on the
+account has moved since the snapshot, now or in the order the last skipped sync kept, and one off the
+account by then and not named is not known, or the second skipped sync forgets what the first knew. One the
+catalogue could not answer for is in doubt, and takes the others' names with it: of two listed again the
 other way about, the one named alone would stand by an order the other is no part of.
 
 Where a row stays is a question about every row, not the one before it. Put straight behind its

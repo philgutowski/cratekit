@@ -27,9 +27,9 @@ description = "_off_now: one in doubt is left out and the others named"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_returned.py"]
-old = '''    off = {alias(named.remote_id): named for named in withdrawn}
+old = '''    off = {alias(named.remote_id): named for named in withdrawn if named.reason != KEPT_BEFORE}
 '''
-new = '''    off = {alias(named.remote_id): named for named in withdrawn if named.reason != OFFER_UNTOLD}
+new = '''    off = {alias(named.remote_id): named for named in withdrawn if named.reason not in (KEPT_BEFORE, OFFER_UNTOLD)}
 '''
 
 [[rows]]
@@ -47,43 +47,50 @@ description = "_off_now: one off the account at the sync before and not named th
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_returned.py"]
-old = '''if unnamed.difference(stood) or pair_merge.moved_among('''
-new = '''if pair_merge.moved_among('''
+old = '''        if off.keys() - set(map(alias, (*kept.account, *kept.returned))):
+'''
+new = '''        if False:
+'''
 
 [[rows]]
 id = "R6_moved_before"
-description = "_off_now: one a person had moved on the account is named"
+description = "_off_now: the order the last skipped sync kept is not asked, so one moved and then withdrawn is named"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_returned.py"]
-old = '''if unnamed.difference(stood) or pair_merge.moved_among(stood, rows, unnamed, rows, in_doubt=True):'''
-new = '''if unnamed.difference(stood):'''
+old = '''        orders.append(kept.account)
+'''
+new = ''''''
 
 [[rows]]
-id = "R7_either_of_two"
-description = "_off_now: of two that traded places, one that may be the one moved is named"
+id = "R7_moved_now"
+description = "_off_now: one is named beside an order a person makes on Tidal by that very sync"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_returned.py"]
-old = '''moved_among(stood, rows, unnamed, rows, in_doubt=True)'''
-new = '''moved_among(stood, rows, unnamed, rows)'''
+old = '''    orders = [listed]
+'''
+new = '''    orders = []
+'''
 
 [[rows]]
 id = "R8_named_before_forgotten"
-description = "_off_now: one the sync before named is not known once Tidal is reordered"
+description = "_off_now: one the sync before named is not known, so no other is named beside it"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_returned.py"]
-old = '''unnamed = off.keys() - set(map(alias, kept.returned))'''
-new = '''unnamed = off.keys()'''
+old = '''(*kept.account, *kept.returned))):
+            return {}'''
+new = '''(*kept.account,))):
+            return {}'''
 
 [[rows]]
 id = "R9_row_taken_off"
-description = "_with_rows_left: a row taken off beside it stops the held row passing a new track"
+description = "_with_rows_left: a row taken off before the held one stops it passing a new track"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_returned.py"]
-old = '''difference(set(held_then).intersection(rows))'''
+old = '''difference(set(held_then) - off)'''
 new = '''difference(held_then)'''
 
 [[rows]]
@@ -123,8 +130,8 @@ description = "_held_since: one off the account by then has no place in what was
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_returned.py"]
-old = '''(*kept.account, *kept.returned)'''
-new = '''(*kept.account,)'''
+old = '''stood = pair_merge.distinct(map(alias, (*kept.account, *kept.returned)))'''
+new = '''stood = pair_merge.distinct(map(alias, (*kept.account,)))'''
 
 [[rows]]
 id = "R14_beside_a_move"
@@ -181,4 +188,24 @@ old = '''    if any(content_of.get(key) not in known for key in held):
 '''
 new = '''    if False:
         return ()
+'''
+
+[[rows]]
+id = "R19_row_taken_off_behind"
+description = "_with_rows_left: a row taken off behind the held one lets it pass a new track"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''held_then[: held_then.index(key)] if key in held_then else ()'''
+new = '''held_then'''
+
+[[rows]]
+id = "R20_kept_by_a_whole_sync"
+description = "_off_now: one a whole sync had kept off is named"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''    off = {alias(named.remote_id): named for named in withdrawn if named.reason != KEPT_BEFORE}
+'''
+new = '''    off = {alias(named.remote_id): named for named in withdrawn}
 '''
