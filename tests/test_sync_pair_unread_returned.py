@@ -987,3 +987,36 @@ def test_one_withdrawn_again_after_the_stop_is_still_said_and_keeps_its_place(fo
     assert four.held == ["5", "1", "2", "3", "4"] and four.pair().order_left.returned == ("t3",)
     _back(four, "12453")
     _reads_and_settles(four, "51234")
+
+
+@pytest.mark.parametrize(
+    ("tidal", "rows", "held_then", "ends"),
+    (
+        ("1253x", "12x53", "12x3", "125x3"),
+        ("5123x", "51x23", "1x23", "51x23"),
+        ("123x5", "12x53", "12x3", "12x35"),
+        ("12x5", "125x", "12x", "12x5"),
+    ),
+)
+def test_with_no_stop_on_record_a_new_row_beside_one_left_goes_where_it_did(tidal, rows, held_then, ends):
+    """The ends of R-3099, read off it: only a stopped sync's own adds go by rekordbox's order."""
+    placed = pair_plan._with_rows_left(
+        tidal.replace("x", ""), rows, tidal, {"x"}, reads={"x"}, held_then=set(held_then)
+    )
+    assert "".join(placed) == ends
+
+
+@pytest.mark.parametrize("stopped", (True, False))
+def test_only_beside_a_stop_does_a_syncs_own_add_go_by_rekordboxs_order(four, monkeypatch, stopped):
+    _back_over_a_skip(four, "3", "1243", "rekordbox")
+    four.puts("1", "2", "3", "5", "4", add=("5",))
+    if stopped:
+        _stops_before_a_move(four)
+    else:
+        _skipping("rekordbox")
+    four.right()
+    _reads(four)
+    given, asked = pair_plan._with_rows_left, []
+    monkeypatch.setattr(pair_plan, "_with_rows_left", lambda *a, **said: asked.append(said["own"]) or given(*a, **said))
+    _skipping("rekordbox")
+    assert asked and all(bool(own) is stopped for own in asked)
