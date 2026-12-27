@@ -1342,7 +1342,7 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
 #: An address and its query or fragment. A bare path is one only after ``url: ``, as
 #: ``requests`` and ``urllib3`` spell the request an error answered.
 _ADDRESS_QUERY = re.compile(
-    r"((?:https?://|(?<=url: ))[^\s'\"<>?#]*)[?#]([^\s\"<>]*)", re.IGNORECASE
+    r"((?:https?://|(?<=url: ))[^\s\"<>?#]*)[?#]([^\s\"<>]*)", re.IGNORECASE
 )
 
 #: A query value whose name says it signs a request or stands for an account.
@@ -1376,14 +1376,14 @@ def without_credentials(text: str, *, every_query: bool = False) -> str:
     return _ADDRESS_QUERY.sub(told, text)
 
 
-def _told(value: Any) -> Any:
+def told_without_credentials(value: Any) -> Any:
     """``value`` with every text in it told by :func:`without_credentials`."""
     if isinstance(value, str):
         return without_credentials(value)
     if isinstance(value, Mapping):
-        return {name: _told(held) for name, held in value.items()}
+        return {name: told_without_credentials(held) for name, held in value.items()}
     if type(value) in (list, tuple):
-        return type(value)(_told(held) for held in value)
+        return type(value)(told_without_credentials(held) for held in value)
     return value
 
 
@@ -1457,7 +1457,7 @@ class Cause:
             "scope": str(self.scope),
             "retryable": self.retryable,
             "origin": list(self.origin),
-            "detail": _told(self.detail),
+            "detail": told_without_credentials(self.detail),
             "inner": self.inner.to_json() if self.inner is not None else None,
         }
 
@@ -1625,6 +1625,6 @@ __all__ = [
     "AccessRefusal", "Cause", "CratekitError", "JobBlocked", "JobCancelled", "Outcome",
     "Remediation", "Scope", "UnknownReason", "access_refusal", "access_remedy",
     "answered_not_found", "answered_status", "classified", "failure_links", "name_the_database",
-    "nearest_status", "permission_denied", "rebuilt", "refuse", "widest_scope",
+    "nearest_status", "permission_denied", "rebuilt", "refuse", "told_without_credentials", "widest_scope",
     "without_credentials",
 ]

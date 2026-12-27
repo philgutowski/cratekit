@@ -171,7 +171,7 @@ description = "Cause.to_json: what the cause details leaves as it was written"
 file = "src/cratekit/core/cause.py"
 surface = "user"
 tests = ["tests/test_refused_stream_text.py"]
-old = '''"detail": _told(self.detail),'''
+old = '''"detail": told_without_credentials(self.detail),'''
 new = '''"detail": dict(self.detail),'''
 
 [[rows]]
@@ -189,8 +189,8 @@ description = "read_quality: an older record's reason is read as it was written"
 file = "src/cratekit/acquire/cli.py"
 surface = "user"
 tests = ["tests/test_refused_stream_text.py"]
-old = '''json.loads(without_credentials(text))'''
-new = '''json.loads(text)'''
+old = '''without_credentials(held) if isinstance(held, str) else held'''
+new = '''held'''
 
 [[rows]]
 id = "G1_gate_raw"

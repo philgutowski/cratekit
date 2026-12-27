@@ -68,8 +68,9 @@ def _http(address: str, status: int = 401, reason: str = "Unauthorized") -> requ
     (f"two: {SIGNED} and {SIGNED}", f"two: {STREAM} and {STREAM}"),
     (f"{STREAM}?q=it's&sessionId={IDENTIFIER}", STREAM),
     (f"{STREAM}?a=1\\u0026sessionId={IDENTIFIER}", STREAM),
+    (f"https://example.invalid/it's?sessionId={IDENTIFIER}", "https://example.invalid/it's"),
 ], ids=["session", "second-value", "in-brackets", "quoted", "bare-path", "fragment", "encoded",
-        "every-one", "apostrophe", "escaped"])
+        "every-one", "apostrophe", "escaped", "in-the-path"])
 @pytest.mark.parametrize("every_query", [False, True], ids=["kept-text", "error-text"])
 def test_an_address_naming_a_credential_keeps_only_its_endpoint(said, kept, every_query):
     assert without_credentials(said, every_query=every_query) == kept
@@ -235,10 +236,10 @@ def test_an_older_downloads_quality_record_is_read_without_the_identifier(slim):
     job = _downloaded(slim, "p_synced", **{"101": None})
     path = acquire_cli.quality_path(job.job_id, 0)
     path.parent.mkdir(parents=True)
-    path.write_text(json.dumps({"tier": "lossless", "passed_over": f"unread ({SIGNED})"}))
+    path.write_text(json.dumps({"tier": "lossless", "passed_over": f'unread "{SIGNED}"'}))
     with jobs.open_store() as store:
         (record,) = acquire_cli.read_quality(job.job_id, jobs.items(store, job.job_id))
-    assert record == {"item_id": "101", "tier": "lossless", "passed_over": f"unread ({STREAM})"}
+    assert record == {"item_id": "101", "tier": "lossless", "passed_over": f'unread "{STREAM}"'}
     assert IDENTIFIER not in acquire_cli.quality_sentence([record])
 
 

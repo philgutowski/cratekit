@@ -657,13 +657,17 @@ def read_quality(job_id: str, landed: Iterable[jobs.Item]) -> tuple[dict[str, An
             found.append({"item_id": item.item_id, "unreadable": f"{path}: {exc}"})
             continue
         try:
-            # An older record may quote an address with the account in it (R-3149).
-            record = json.loads(without_credentials(text))
+            record = json.loads(text)
         except ValueError as exc:
             record = {"unreadable": f"{path}: {exc}"}
         if not isinstance(record, dict):
             record = {"unreadable": f"{path}: not a record"}
-        found.append({**record, "item_id": item.item_id})
+        # An older record may quote an address with the account in it (R-3149).
+        told = {
+            name: without_credentials(held) if isinstance(held, str) else held
+            for name, held in record.items()
+        }
+        found.append({**told, "item_id": item.item_id})
     return tuple(found)
 
 
