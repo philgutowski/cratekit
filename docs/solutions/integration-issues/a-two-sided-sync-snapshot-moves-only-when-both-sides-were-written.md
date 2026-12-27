@@ -399,6 +399,10 @@ order is read after those moves, so the row is one nobody moved where it stands 
 by the fewest moves that explain the listing now (`pair_merge.moved_among`). Asking that no track have
 changed sides with it is too strict, since another moved past it is no move of the row. And the unread
 track is asked the same: one a person put between two such rows stays there, so neither row passes it.
+That question has two traps, both found by the review. One that moved and passed none of those rows
+says nothing of them. And the kept order is no measure for it after a list served short: that sync kept
+a move nobody took as where the track stands, or a guess at where one not listed does, so it is judged
+from where it was last known to stand, which the kept order says beside it (`pairs.Unseen`).
 
 ## And a move of it is a change of the account's order (R-3054, 2026-12-24)
 
