@@ -4085,6 +4085,8 @@ beside it agrees. The sync's own add, off in rekordbox alone since, then comes b
 
 **Closes when:** a sync that holds such a row and skips a side keeps rekordbox's place as the one owed, driven through `sync pair` with the track read at the next. An issue: an order in rekordbox is undone and the pair said synced.
 
+**Closed 2026-12-26, #1917.** The sync that skips a side records which such rows it left in place, and the next leaves them there, read or not, where nothing else on Tidal has moved (`pairs.OrderLeft.returned`, `pair_plan._held_since`, `docs/restart/r3099.md`). `tests/test_sync_pair_unread_returned.py` drives it. A stop after the skipped sync and a withdrawal a skipped sync was the first to miss are filed apart, and a row with no title beside one new on both sides is R-3106's.
+
 ---
 
 ## R-3100. After a sync pair stopped at its add with an order still owed to Tidal, a person's move there of that track past only tracks a sync added since the last whole one is undone by the next sync
@@ -4794,3 +4796,39 @@ step named always works.
 **Closes when:** both questions are asked there too, driven through `sync pair`. An issue: the order a person made is undone on both sides and the pair said synced.
 
 **Closed 2026-12-27, #1970.** Where the order a later skipped sync kept was still finishing the stopped one, both questions are asked of the move it kept (`pair_plan._leads_past_stop`, `docs/restart/r3148.md`). Where a person may have moved Tidal since (`_moved_by_none`), only rekordbox standing as Tidal does counts. `tests/test_sync_pair_order_since.py` drives it.
+
+---
+
+## R-3149. a stream the provider refused is recorded with its full request address, the account's session identifier in it
+
+**Found:** at sitting 137, 2026-12-27, reading `crate sync leftovers`.
+
+**The mechanism.** `_judge_stream` in `src/cratekit/acquire/vendored.py` builds the `StreamRefused` message with the HTTP error's own text, and that text ends in the request's full address, whose query carries `sessionId`. The message is kept as the track's reason, so the leftovers log (`.cratekit/local/sync_leftovers.json` on the library volume) holds the identifier, and `crate sync leftovers` prints it on every read, to a terminal, a JSON envelope or a session's transcript.
+
+**Measured cost.** Ten entries of the live log carried it at this sitting, one distinct value. Whether the identifier alone still signs a request was not tried, and whether the files backup carries that folder was not read. `src/cratekit/tagging/discogs.py` already takes its own token out of every note it keeps, so this is the one catalogue path seen to keep a credential.
+
+**Closes when:** a refused stream's reason names the track, the status and the endpoint with no query, wherever an HTTP error's text is kept or printed on the acquire path, a test holds it, and the next write of the leftovers log takes the identifier out of the entries already there. It earns an issue: a credential is written to disk and printed.
+
+---
+
+## R-3150. A sync that stops after one that skipped a side loses the place of a track Tidal withdrew that is back last, once it reads
+
+**Found:** at the review of R-3099, #1917, 2026-12-26.
+
+**The mechanism.** The rows a sync that skipped a side left in place (`pairs.OrderLeft.returned`) are read only where no stopped write waits. A sync that then stops while the track still has no title owes Tidal an order that has the track last, and the sync that finishes it takes that order to rekordbox. Nor does a sync that skips a side name one while a stop stays on record with nothing left to finish (R-3079): it does not say whether a person moved the track on Tidal since the stop, and one who did would lose the place given.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same on `main`: a pair synced as 1, 2, 3, 4, `t3` withdrawn and synced, back last with no title, one sync with rekordbox skipped, 5 put first in rekordbox, a sync stopped at its add, then 3 reads: both sides end 5, 1, 2, 4, 3. No track is lost.
+
+**Closes when:** a sync that finishes or passes such a stop leaves the row where rekordbox has it, but for a track a person moved on Tidal since, driven through `sync pair`. An issue: an order in rekordbox is undone and the pair said synced.
+
+---
+
+## R-3151. A track Tidal withdrew that a sync skipping a side was the first to miss goes last in rekordbox once it is back last
+
+**Found:** building R-3099, #1917, 2026-12-26.
+
+**The mechanism.** A row keeps its place where the record says the service withdrew its track (`pairs.Pair.kept_off`), and only a sync that writes both sides records that. Where the first sync after the withdrawal skipped a side, the record still has the track at its old place, so back last it reads as moved there by a person, and Tidal's order leads.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same on `main`: a pair synced as 1, 2, 3, 4, `t3` withdrawn, one sync with rekordbox skipped, then `t3` back last, read or not: both sides end 1, 2, 4, 3. With no side skipped they end 1, 2, 3, 4. No track is lost.
+
+**Closes when:** a sync that skips a side keeps which tracks it found withdrawn, driven through `sync pair`. An issue: an order in rekordbox is undone and the pair said synced.
