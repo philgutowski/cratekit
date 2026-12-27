@@ -45,7 +45,10 @@ person's own swap of that one track alike, since nothing here tells them apart.
 A TRACK A SYNC PUT THERE ITSELF AND NO SNAPSHOT HOLDS, gone from a list, IS ASKED ABOUT ON
 EVERY PAGE PAST THE FIRST TRACK (R-3067), whatever the list was expected to be and however
 long ago: only a list that agrees with all of them may take its row out of rekordbox. The first
-place, which no such read shows, is judged by itself (:func:`known_gone`).
+place, which no such read shows, is judged by itself (:func:`known_gone`). FOR SIX HOURS AFTER
+THAT ADD the same list may be served where a person moved the track first and took the first one
+off, so the pair is left out for as long (R-3093), WHATEVER ELSE THE LIST SHOWS: a track dated
+later may stand on a page read as it is now, joined to an old one.
 
 Layer: modules.
 """
@@ -251,7 +254,7 @@ def _end_unsure(held: Any, write: Any) -> bool:
     NOT ONCE A SYNC SINCE finished them and read them back (R-3041), nor :data:`LATELY` past
     the last of them, nor on a pair with no record to keep a reading on.
     """
-    if held is None or not write.pending or not lately(write.last_at):
+    if held is None or not write.pending or not lately(write.sent_at):
         return False
     kept = held.order_left
     return kept is None or not (kept.finished and kept.finishing == write.run_id)

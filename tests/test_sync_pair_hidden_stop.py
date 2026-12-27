@@ -588,6 +588,8 @@ class Dating:
         self.pair, self.ahead = pair, ahead
         #: What a read of the write's serves in place of a track's date now.
         self.served: dict[str, datetime | None] = {}
+        #: Each playlist says when its last track was added, as the client reads it inside an add (R-3059).
+        self.says_last = False
         listed, sent = MovingPlaylist.tracks, MovingPlaylist.add
 
         def tracks(one, limit=None, offset=0):
@@ -600,9 +602,14 @@ class Dating:
                 return sent(one, media_ids, allow_duplicates)
             finally:
                 pair.world.dates.update(dict.fromkeys(set(pair.provider.members) - before, self.now()))
+                one.num_tracks = pair.provider.declared
 
         pair.monkeypatch.setattr(MovingPlaylist, "tracks", tracks)
+        def last(_one):
+            return max((at for at in pair.world.dates.values() if at is not None), default=None) if self.says_last else None
+
         pair.monkeypatch.setattr(MovingPlaylist, "add", add)
+        pair.monkeypatch.setattr(MovingPlaylist, "last_item_added_at", property(last), raising=False)
 
     def now(self) -> datetime:
         return datetime.now(UTC) + self.ahead
@@ -937,9 +944,11 @@ def test_a_list_from_before_the_add_is_told_by_a_track_a_person_added_since(pair
 @AHEAD
 @pytest.mark.parametrize("back", (False, True), ids=("in-rekordbox-alone", "put-back"))
 @pytest.mark.parametrize("track", ("3", "4", "7"), ids=("continued", "continued-another", "a-second-sync"))
-def test_a_date_an_earlier_sync_moved_on_does_not_hide_the_date_of_a_later_add(pair, ahead, back, track):
-    """The snapshot dated 3, and the sync that asked for it again put a later date there that is not Tidal's (R-3046)."""
+@pytest.mark.parametrize("says_last", (False, True), ids=("ten-minutes", "dated-by-the-answer"))
+def test_a_date_an_earlier_sync_moved_on_does_not_hide_the_date_of_a_later_add(pair, ahead, back, track, says_last):
+    """The snapshot dated 3, and the sync that asked for it again put a later date there that is not Tidal's (R-3046, R-3059)."""
     tidal = Dating(pair, timedelta(seconds=ahead))
+    tidal.says_last = says_last
     pair.world.dates["t3"] = tidal.now()
     pair.add("3")
     pair.right()

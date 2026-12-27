@@ -104,7 +104,7 @@ file = "src/cratekit/sync/pair_held.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_settle.py"]
 old = '''
-    if held is None or not write.pending or not lately(write.last_at):
+    if held is None or not write.pending or not lately(write.sent_at):
 '''
 new = '''
     if held is None or not write.pending:
@@ -117,7 +117,7 @@ file = "src/cratekit/sync/pair_held.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_settle.py"]
 old = '''
-not lately(write.last_at):
+not lately(write.sent_at):
 '''
 new = '''
 not lately(write.moving_at):
