@@ -10,7 +10,7 @@ tests = ["tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_plac
 old = '''
         if followed.keys() & set(rekordbox_keys):'''
 new = '''
-        if stopped_write is None and followed.keys() & set(rekordbox_keys):'''
+        if stopped is None and followed.keys() & set(rekordbox_keys):'''
 
 [[rows]]
 id = "R2_beside_none"
