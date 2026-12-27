@@ -324,6 +324,33 @@ def _opening_unsure(target: Target, name: str) -> CratekitError:
 
 
 
+def _own_add_unsure(target: Target, name: str) -> CratekitError:
+    """The pair held whole for this run, a track its own sync put on the account lately not listed there (R-3093).
+
+    Held as :func:`_opening_unsure` holds a pair, and NEVER SAID TO BE TAKEN OFF: the list from
+    before that add, served again, reads the same where a person moved the track first.
+    """
+    command = _retry(target)
+    return refuse(
+        LAGGING,
+        f"the account playlist {name or target.account_id} was served without a track this "
+        f"pair's own sync put there under six hours ago, which is either an old read or that "
+        f"track taken off on the account since, and nothing it serves tells which, so the pair "
+        f"waits for the account's list for up to six hours after that sync; nothing was written "
+        f"or recorded for it and nothing is lost, and {command} tries it again in a few minutes. "
+        f"A track taken off on the account leaves rekordbox once those six hours have passed, "
+        f"while two tracks or more are left there",
+        steps=(
+            f"wait a few minutes for the provider to serve the playlist as it stands, "
+            f"then run {command}; if you took the track off on the account yourself, run it "
+            f"once six hours have passed since that sync",
+        ),
+        origin=_ORIGIN,
+        detail={"account_id": target.account_id, "problem": "own-add-unsure"},
+    )
+
+
+
 def _served_stale(target: Target, name: str, short: Any, listed: int = 0) -> CratekitError:
     """The pair held whole for this run, its account side served from before a change (R-2926).
 
@@ -618,7 +645,8 @@ class PairPlan:
     #: R-3025. The earlier stopped run that wrote rekordbox where that one skipped it,
     #: so what it left there is what the plan merged against, or empty.
     finishing_over: str = ""
-    #: U234. Whether that write sent no move, so an order off its path is the person's.
+    #: U234. Whether that write sent no move, so an order off its path is the person's, or
+    #: one of its own adds moved since (R-3076).
     stop_moved_nothing: bool = False
     #: R-3038. Whether a sync since, one side of it skipped or itself stopped (R-3044), took
     #: an order other than that write's, so each side is read against what that sync left.
@@ -644,12 +672,24 @@ class PairPlan:
     #: R-3043. The unread account tracks whose rows go where the account lists them, its order leading,
     #: or where the stopped order this plan finishes has them (R-3052).
     unread_placed: tuple[str, ...] = ()
+    #: R-3081. Whether a row a sync that skipped a side added behind one of those on the account
+    #: goes before it on both sides, where it was put in rekordbox.
+    unread_behind: bool = False
+    #: R-3080. The rows beside those that keep rekordbox's place and have none in the account's
+    #: order: each goes behind the row before it in rekordbox, and the gate names it.
+    unread_unplaced: tuple[Named, ...] = ()
+    #: R-3072. Those the service withdrew and lists again, unmoved, whose rows stay where rekordbox has them.
+    unread_held: tuple[str, ...] = ()
+    #: R-3072. Those the record goes on saying nobody has placed since the service listed them again.
+    returned: tuple[str, ...] = ()
     #: R-3052. The order rekordbox's rows are taken to, by the account track that places each,
     #: where the account's order leads; None where it does not, or was served short.
     row_order: tuple[str, ...] | None = None
     #: R-3053. The rows no track that reads names whose place in rekordbox the account was owed
     #: when this was planned, which a write that skips a side says again; None where not known.
     rekordbox_owed: tuple[str, ...] | None = None
+    #: R-3054. Whether a person moved one with a row here on the account since it was last left in order.
+    unread_reordered: bool = False
     #: U1112. Rows kept for a release the service swapped in for the one held.
     relinked: tuple[Relinked, ...] = ()
     #: U1112. Rows kept for an account track gone from the playlist that the
