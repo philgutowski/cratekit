@@ -780,6 +780,8 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     # BESIDE A STOP WITH NOTHING LEFT TO FINISH, only where the order kept since says what is
     # owed. The sync that passes that stop says it, and where rekordbox's order led the stop places
     # each row by it too (R-3118). Where the account's led, by the order it owed those rows (R-3082).
+    # R-3117. ONE THAT FINISHES A STOPPED ORDER SAYS IT TOO, or it is lost where that one stops or skips
+    # a side. It moves no row by it: that order places them, below.
     followed: Mapping[str, str] = {}
     places: Sequence[str] = listed_order
     account_stands: Sequence[str] = listed_order
@@ -790,7 +792,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     judges_unread = judging or order_kept and short is None
     if stopped_write is not None:
         says_owed = None
-        if judging and stopped is None:
+        if judging:
             says_owed = _says_owed(
                 held,
                 stopped_write,
@@ -799,6 +801,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                 # With no row, or another in for it, a track Tidal lists stands where it does all the same.
                 unread=unread_keys.union(key for row in rows if (key := as_key(row)) not in readable_keys),
                 whole=short is None,
+                finishing=stopped is not None,
                 alias=alias,
             )
         judges_unread = says_owed is not None
@@ -806,7 +809,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     # AFTER ONE THAT SENT MOVES what is owed is said for the next sync, and this one places as ever (R-3116).
     only_says = passed_here and not stopped_write.sent_nothing
     # THE STOP'S OWN LEADER: a run continued and stopped again leaves what an earlier skipped sync kept.
-    places_unread = judges_unread and not only_says and (
+    places_unread = judges_unread and stopped is None and not only_says and (
         not passed_here or _last_stop(stopped_write).leader == pair_merge.REKORDBOX
     )
     returned: Mapping[str, str] = {}
@@ -854,9 +857,9 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                 returned = _returned_unmoved(
                     held, says_owed, followed, since=since, listed=listed_order, alias=alias
                 )
-        if short is not None or only_says:
+        if short is not None or stopped is not None or only_says:
             followed = {}
-    elif judging and stopped is not None and ordered is not None and short is None and unread_rows:
+    if judging and stopped is not None and ordered is not None and short is None and unread_rows:
         finished = [one for key in account_keys for one in account_now if alias(one) == key]
         # R-3107. As the finish leaves the account, never as the interrupted moves did.
         account_stands = _with_unread_placed(finished, listed_order, taking)
@@ -2025,9 +2028,10 @@ def _says_owed(
     listed: Sequence[str],
     unread: Collection[str],
     whole: bool,
+    finishing: bool,
     alias: Callable[[str], str],
 ) -> Any:
-    """The ``pairs.OrderLeft`` that says whose place each row stands in beside ``write``, nothing of it left to finish (R-3079).
+    """The ``pairs.OrderLeft`` that says whose place each row stands in beside ``write``, or None (R-3079, R-3117).
 
     The one a sync since the last stop ``kept``, or else the last one kept before it asked the
     account anything: that stop's as it began, or, for a run continued and stopped again, which
@@ -2036,11 +2040,14 @@ def _says_owed(
     not read of the rows and of what the account has ``listed``, stands where it does (R-3116):
     moves half done carry a track where nobody chose, and its row may be off the playlist now
     and put back after, or another be in for it. Asked of them all together, since what is kept
-    is known of every row or of none. None where it does not say, as in a record from before R-3053 or
-    one kept while a stopped order was being finished.
+    is known of every row or of none. Where the stopped order is still ``finishing``, only where
+    no stop sent a move. None where it does not say, as in a record from before R-3053 or one
+    kept past a stop whose moves may be why.
     """
-    if kept is None and not pair_stopped.may_have_placed(
-        write.stops, listed, unread, whole=whole, alias=alias
+    if kept is None and (
+        write.sent_nothing
+        if finishing
+        else not pair_stopped.may_have_placed(write.stops, listed, unread, whole=whole, alias=alias)
     ):
         kept = held.order_left
     return kept if kept is not None and kept.owed is not None else None
