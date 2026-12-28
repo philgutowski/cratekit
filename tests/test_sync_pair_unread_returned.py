@@ -889,3 +889,22 @@ def test_an_order_made_on_tidal_after_a_stop_leads_though_it_is_the_one_the_trac
     _skipping("account")
     _skipping("rekordbox")
     _reads_and_settles(four, "1243")
+
+
+# R-3115: rekordbox back in the last whole sync's order after a sync that skipped a side
+
+
+@pytest.mark.parametrize(
+    "gone, back, rows, tidal",
+    (("2", "1342", ("4231", "1234"), "1432"), ("2", "1342", ("4231", "1234"), "3142"), ("3", "1243", ("", "2134", "1234"), "4213")),
+)
+def test_one_the_service_put_last_is_owed_no_place_over_a_later_tidal_order(four, gone, back, rows, tidal):
+    _withdrawn(four, gone)
+    _back(four, back, gone)
+    for order in rows:
+        four.puts(*(order or four.held))
+        _skipping("rekordbox")
+    _on_tidal(four, tidal)
+    exited(sync())
+    assert "".join(four.held) == tidal
+    _reads_and_settles(four, tidal)

@@ -771,6 +771,8 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     # BESIDE A STOP WITH NOTHING LEFT TO FINISH, only where the order kept since says what is
     # owed. The sync that passes that stop says it, and where rekordbox's order led the stop places
     # each row by it too (R-3118). Where the account's led, by the order it owed those rows (R-3082).
+    # R-3117. ONE THAT FINISHES A STOPPED ORDER SAYS IT TOO, or it is lost where that one stops or skips
+    # a side. It moves no row by it: that order places them, below.
     followed: Mapping[str, str] = {}
     places: Sequence[str] = listed_order
     account_stands: Sequence[str] = listed_order
@@ -780,11 +782,11 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     says_owed = order_left
     judges_unread = judging or order_kept and short is None
     if stopped_write is not None:
-        says_owed = _says_owed(held, stopped_write, order_left) if judging and stopped is None else None
+        says_owed = _says_owed(held, stopped_write, order_left) if judging else None
         judges_unread = says_owed is not None
     passed_here = stopped_write is not None and order_left is None
     # THE STOP'S OWN LEADER: a run continued and stopped again leaves what an earlier skipped sync kept.
-    places_unread = judges_unread and (
+    places_unread = judges_unread and stopped is None and (
         not passed_here or _last_stop(stopped_write).leader == pair_merge.REKORDBOX
     )
     returned: Mapping[str, str] = {}
@@ -819,6 +821,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             matched=matched,
             alias=alias,
             as_key=as_key,
+            passing=passed_here,
         )
         if judging:
             # R-3053. What a sync that skips a side says again. ONE THE ACCOUNT DOES NOT LIST is
@@ -832,9 +835,9 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                 returned = _returned_unmoved(
                     held, says_owed, followed, since=since, listed=listed_order, alias=alias
                 )
-        if short is not None:
+        if short is not None or stopped is not None:
             followed = {}
-    elif judging and stopped is not None and ordered is not None and short is None and unread_rows:
+    if judging and stopped is not None and ordered is not None and short is None and unread_rows:
         finished = [one for key in account_keys for one in account_now if alias(one) == key]
         # R-3107. As the finish leaves the account, never as the interrupted moves did.
         account_stands = _with_unread_placed(finished, listed_order, taking)
@@ -1818,6 +1821,7 @@ def _unread_followed(
     matched: Mapping[str, str],
     alias: Callable[[str], str],
     as_key: Callable[[str], str],
+    passing: bool,
 ) -> tuple[dict[str, str], frozenset[str]]:
     """The keys of ``unread`` whose rows go where the account lists them, and the release that places each (R-3043).
 
@@ -1832,6 +1836,14 @@ def _unread_followed(
     order is then the later one, and every row follows it, since which of two that traded
     places was moved is a guess, and half of a trade is an order nobody made. Among others
     that moved, whether one of these did is a guess too.
+
+    R-3115. ONE ``kept`` SAYS IS OWED ITS PLACE IS HELD THOUGH REKORDBOX'S ORDER THERE IS THE LAST
+    SYNC'S, put back since: a write led by rekordbox may have moved the others on the account and
+    left that one, where nobody put it. OF TWO THAT STAND APART ONLY ON EACH OTHER, one, as at the
+    last sync. Not where such tracks alone moved there since, nor one read as moved there itself, for
+    certain, nor one whose row the last sync did not hold, which may stand where an import put it.
+    Nor where that sync, led by rekordbox, reads as having moved nothing on the account. Nor by a sync
+    ``passing`` a stop, whose order says where each goes (R-3082, R-3118).
 
     With them, the keys of ``unread`` whose place in rekordbox the account is still owed
     (R-3053). WHAT THIS PLAN FOLLOWS CHANGES NONE OF IT: one is owed until a write puts its
@@ -1912,14 +1924,37 @@ def _unread_followed(
         there = tuple(matched.get(row) or as_key(row) for row in kept.rekordbox)
         replaced -= moved | (set(there) - pair_merge.out_of_run(left, there, replaced))
     owed = (owed | replaced) - settled
-    now = tuple(key for key in now if key not in swapped)
+    all_now, now = now, tuple(key for key in now if key not in swapped)
     others = [key for key in now if key not in keys]
+    since = [left]
+    if kept is not None:
+        since.extend(tuple(map(alias, one.account)) for one in kept.unseen if one.moved)
     if skipped:
-        orders.extend(tuple(map(alias, one.account)) for one in kept.unseen if one.moved)
-    if any(pair_merge.order_changed(now, one) and not pair_merge.order_changed(others, one) for one in orders):
+        orders.extend(since[1:])
+
+    def alone(stood: Sequence[str]) -> bool:
+        return pair_merge.order_changed(now, stood) and not pair_merge.order_changed(others, stood)
+
+    if any(map(alone, orders)):
         owed = frozenset()
-    elif pair_merge.order_changed(now, left) and not pair_merge.order_changed(others, left):
+    elif alone(left):
         owed -= replaced
+    if kept is not None and kept.owed is not None and not passing and not any(map(alone, since)):
+        # Apart from a track moved on the account alone, then or since, withdrawn, gone from a side, or in
+        # rekordbox since the last sync, is that, never a place owed.
+        elsewhere = moved | set(withdrawn) | pair_merge.moved_among(left, all_now, others, all_now, surely=True)
+        there = tuple(key for key in left if key in all_now and key not in elsewhere)
+        stood = tuple(as_key(row) for row in kept.rekordbox if row in standing and row in rows)
+        named = keys.intersection(there, stood) & set(map(as_key, kept.owed))
+        if kept.leader == pair_merge.REKORDBOX and pair_merge.order_changed(
+            [key for key in left if key not in here], [as_key(row) for row in kept.rekordbox]
+        ):
+            # Its order never reached the account, so no track was moved there around one left. Told by the
+            # tracks that read now: one that did not then can make an order written look like one not taken.
+            named = frozenset()
+        apart = pair_merge.out_of_run(there, stood, named)
+        apart |= {key for key in named if pair_merge.passed_by(key, there, stood) - named}
+        owed |= apart - pair_merge.moved_among(left, all_now, named, all_now)
     followed = keys - owed
     return {key: here[key] for key in followed}, still | (frozenset(unread) - keys)
 
@@ -2016,15 +2051,14 @@ def _rows_held(
 
 
 def _says_owed(held: Any, write: pair_stopped.StoppedWrite, kept: Any) -> Any:
-    """The ``pairs.OrderLeft`` that says whose place each row stands in beside ``write``, nothing of it left to finish (R-3079).
+    """The ``pairs.OrderLeft`` that says whose place each row stands in beside ``write``, or None (R-3079, R-3117).
 
     The one a sync since the last stop ``kept``, or else the last one kept before it asked the
     account anything: that stop's as it began, or, for a run continued and stopped again, which
     keeps none of its own, that of a sync before the continue.
     THAT ONE ONLY WHERE NO STOP SENT A MOVE, ``write`` being one that did where any has: the
     account may then list a track where moves half done left it, which nobody chose. None
-    where it does not say, as in a record from before R-3053 or one kept while a stopped
-    order was being finished.
+    where it does not say, as in a record from before R-3053 or one kept past a stop that did.
     """
     if kept is None and write.sent_nothing:
         kept = held.order_left
@@ -2176,6 +2210,7 @@ def counted_move(
         matched=move.matched,
         alias=alias,
         as_key=as_key,
+        passing=False,
     )
     # One the service withdrew and lists again unmoved (R-3072) is followed here, and counts for nothing.
     counting = move.counting & followed.keys()
