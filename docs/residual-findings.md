@@ -45,3 +45,23 @@ all. An amendment to an archived entry is made in its archive file.
 **Measured cost.** Driven on fakes through `sync pair`: a pair synced as 1, 2, 3, 4; 2 served with no title and put behind 3 on Tidal; rekordbox put to 3, 2, 1, 4 and that sync, one from before R-3054, stopped after two moves; Tidal put to 2, 3, 1, 4; rekordbox put to 4, 3, 2, 1 and 2 read again: both sides end 3, 2, 1, 4, on `main` before R-3102 too. Since R-3102 a second stop between, rekordbox put to 4, 1, 3, 2 and stopped at its first move, ends 4, 1, 3, 2 the same way, where it ended in the order made last. The order is one move to put right, and no track is lost.
 
 **Closes when:** a track moved on Tidal and moved again before it reads leads only by where it stands then, after one stop and after several, driven through `sync pair`. Not an issue: it takes two moves of one track Tidal does not name with a stop between, and a third order in rekordbox.
+
+---
+
+## R-3166. A phone's genre answer kept because the taxonomy no longer declares it gives no reason and no genre that works
+
+**Found:** at the review of #1973, U1214, 2026-12-27.
+
+**The mechanism.** `crate swipe apply` keeps a waiting genre answer whose word
+the active taxonomy stopped declaring, by the test `tag set` asks, and writes
+"no longer a genre the active taxonomy declares" beside it
+(`UNDECLARED` in `src/cratekit/swipe/genres.py`). U1214 gave the refusals of
+that test the taxonomy's own reason and the genres that work. This line is not
+a refusal: it is stored with the answer and is part of the plan a gate's digest
+covers, so a card that changed refusal wording alone left it.
+
+**Measured cost.** Driven on a stand in database: an answer of `Electronica`
+reads kept, with that sentence alone. Reached only when the taxonomy is edited
+between the answer and the pass, which was not driven end to end.
+
+**Closes when:** the kept reason carries `Taxonomy.folder_problem`. Ledger only.
