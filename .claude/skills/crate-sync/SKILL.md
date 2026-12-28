@@ -26,6 +26,13 @@ mid run to ask. The one thing said to Phillip mid run asks no decision: step
 6's presence ask, whether he is at the Mac, before the visit asks for the
 screen.
 
+**Every permission is named up front** (U1215), on Phillip's words, "Always
+ask for all the permissions you need up front." Step 1 opens with the whole
+list and asks for the app access in the first minutes, so he answers there
+and can walk away. No step may wait behind an unanswered dialog (U1148), so a
+request goes out only straight after a message of his, the app access beside
+work already running and full screen control with no step of the pass running.
+
 **Every step that needs no screen runs before the visit** (U1137). At sitting
 131 the visit's desktop control request waited unanswered for about eleven of
 the pass's twelve hours while the pairs, the review questions, the marks, the
@@ -44,7 +51,24 @@ from it; the field names below are the JSON's.
 
 ## 1. Preflight
 
-Every one of these holds, or the pass does not start.
+**Open with one message that lists every permission the pass may need**
+(U1215), each with why and when, before any check below:
+
+- **App access for rekordbox**, for the visit. Its card comes in the next few
+  minutes, item 5 below.
+- **Full screen control**, for the visit's dialogs and menus. It takes the
+  screen and is given back after use, so it is asked for once, at the visit
+  (step 6), never now.
+- **A keychain prompt**, possible when a `crate` command first reads the
+  account's credentials, most likely in the first minutes. The answer is
+  Always Allow.
+- **The gates**, nothing to answer: CLAUDE.md already gives the session a
+  standing yes to answer each as `session`, under its rules, and what those
+  rules stop still stops.
+
+The message asks him for no reply, and the checks go on under it. Items 1 to 4
+hold, or the pass does not start; a refusal or no answer at item 5 never stops
+the pass.
 
 1. **The copy of Cratekit in use carries the verbs below.** `crate sync land
    --help` and `crate analyze check --help` both answer. If either refuses an
@@ -57,8 +81,9 @@ Every one of these holds, or the pass does not start.
 
 3. **The backups are fresh enough.** `crate doctor` shows `backup.age.files`
    and `backup.age.database`. At five days or more, or with either unknown,
-   run `crate backup run` first and read the ages again, as CLAUDE.md's backup
-   rule says. Under five days, no backup. A backup over a library that barely
+   a backup is owed first, as CLAUDE.md's backup rule says: read item 4, start
+   it as item 5 says, and read the ages again when it ends. Step 2 waits for
+   that. Under five days, no backup. A backup over a library that barely
    changed is quick or skipped, and both reset the ages as a full one does;
    one that fails resets nothing, and the next is a full check. One refused
    `library-root-unproven` or `library-root-foreign` found no library at the
@@ -71,6 +96,26 @@ Every one of these holds, or the pass does not start.
    rekordbox may be opened, a pass over 30 tracks, tell Phillip he may open it
    for the download and the tail, and that it must be quit again, the agent
    gone, before the rehearsal (U1149). At 30 or fewer it stays closed.
+5. **The app access goes out now, beside work already running** (U1215).
+   First start in the background the next command that needs no screen: the
+   backup when item 3 calls for one (`crate backup run` only queues, so drive
+   the job it prints with `crate backup run --job ID` under `nohup`), or else
+   what step 2 says to run once the night's record is read: the pass, the
+   night's pass continued, or its landing where step 3 answers it, under
+   every rule there. Where a rule stops all of these, send nothing and record
+   that. Only once it runs, send `request_access` for rekordbox, and only
+   while Phillip's last message is under ten minutes old, so he is there to
+   see the card. Sitting 137 saw that grant last the session. It opens
+   nothing: rekordbox stays closed as item 4 says.
+
+   - **Already held**, as in an attended orchestrator's sitting that asked at
+     readiness: send nothing, and record that this sitting holds it.
+   - **Granted**: record that this sitting holds it, and go on.
+   - **Refused, or nobody answered**: record it with the time and go on with
+     the pass. It is **never sent again until he writes**; step 6 says what
+     the visit does then.
+   - **His last message is older**, in a pass resumed or left running: send
+     nothing, record that, and leave the request to step 6.
 
 ## 2. The pass, to its landing gate
 
@@ -660,15 +705,31 @@ and report each heart it took off and each it left, by name.
 
 Start this step only once steps 4 and 5 are answered, or stopped and
 reported. **Ask whether Phillip is at the Mac** as the visit's preflight
-says, once its items 1 to 5 hold: before the visit's first `request_access`
-for rekordbox, unless his last message is under ten minutes old or this
-sitting already holds that access (an attended orchestrator asks for it at
-the start), say in chat that every step that
-needs no screen is done and the rekordbox visit is next, and ask him to reply
-when he is at the Mac, so his reply is what sends the access request and its
-card is waiting for him when he looks. Asking is not waiting idle: the pass
-has nothing left to run without the screen. **No access is requested while
-any step of the pass still runs**, a download among them (U1148).
+says, once its items 1 to 5 hold: before the request for full screen control,
+unless his last message is under ten minutes old and came after the last
+request that was refused or went unanswered, say in chat that every step
+that needs no screen is done and the rekordbox visit is next, and ask him to
+reply when he is at the Mac, so his reply is what sends the request and its
+card is waiting for him when he looks. **This step asks for full screen
+control alone, once** (U1215), since step 1 asked for the app access, and
+never while any step of the pass still runs, a download among them (U1148).
+Keep it until the visit's last need of it, a change in rekordbox Phillip
+already asked for in this sitting among them, so it is not asked for twice.
+Only where this sitting does not hold the app access does his reply send that
+request first and full screen control after it.
+
+**No answer never stops the pass.** Ten minutes after the presence ask with
+no reply, kept by a background timer, or when the full screen request is
+refused or closes unanswered, record it, send nothing more until he writes,
+and go on:
+
+- **With the app access held**, make the visit by its background route (the
+  `rekordbox-visit` skill's When full screen control is refused or times out).
+- **Without it**, make no visit: the rows wait in INBOX / Analyze, the report
+  names them, and the steps below that need no visit still run.
+
+If he writes before the report while rows still wait, finish the step that is
+running, then ask for what is missing and make the visit.
 
 Follow the project's `rekordbox-visit` skill step by step: its preflight, the
 analysis of INBOX / Analyze on Phillip's standard settings, by its Auto
@@ -684,7 +745,9 @@ analyzed`, each rehearsed by its own `--rehearse` before its live gate
 and nothing it says is repeated here. Its verdict is this pass's: a check that
 ends waiting or suspect stops the pass there, and the report says what it
 named. A title that differs from rekordbox's never makes the check suspect;
-the adopt corrects it.
+the adopt corrects it. A background visit whose dialog was cancelled or never
+showed, and which analysed nothing, is read as no visit: the rows wait, the
+report names them, and the steps below still run.
 
 **Then rotate INBOX** (U1119), after the visit's clear, or in place of the
 visit when the pass made none, once the landing has landed: a `--pairs` pass that
@@ -836,14 +899,18 @@ One message, in this order, and nothing before it except a stop:
    and the library state, records the digest and removes the area, queueing
    nothing (U1138), and its live gate refuses an apply no equal rehearsal
    covers, before anything is queued.
+   **A question whose yes needs a permission names it** (U1215), with why, so
+   his answer carries it: a playlist deleted in rekordbox, say, needs full
+   screen control again, and the request goes out straight after his yes.
 8. **State.** The installed copy against the latest release (`crate doctor`'s
    `install.release`), whether the checkout that ran it is clean and current,
    and the attended cards now ready on the board.
 
 Record the pass in `docs/cutover.md` as a sitting: one row per step, in the
-order run, with its run or job and its result, the time the presence ask went
-out and the wall time from the landing's apply to the visit's first click, and the number of messages Phillip sent and the
-wall time from start to report, against sitting 47's 25 messages and about
+order run, with its run or job and its result, the time each permission was
+asked for and its answer, the time the presence ask went out, the wall time
+from the landing's apply to the visit's first click, and the number of
+messages Phillip sent and the wall time from start to report, against sitting 47's 25 messages and about
 three hours. **Each row carries its seconds** (U1127): after the last verb, run
 `crate sync land --timings --output json` and copy each step's and each
 verb's `seconds` from `data.summary.record.timings` into its row; a verb the
