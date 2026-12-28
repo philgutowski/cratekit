@@ -121,8 +121,8 @@ def test_a_record_from_before_what_is_owed_was_kept_is_judged_as_it_was(four, fo
     _stands(four, "4321", "1432")
 
 
-def test_a_stop_that_sent_moves_says_nothing_of_whose_place_it_is(four):
-    """Tidal's place for it may be one those half done moves alone gave it, so it is judged as it was."""
+def test_a_stop_whose_moves_cannot_be_why_it_stands_there_says_whose_place_it_is(four):
+    """R-3116's card: the move put 4 before 1, and a person has put 1 first again. It kept 4, 3, 2, 1."""
     _reads(four, "1")
     four.puts("1", "2", "4", "3")
     four.stopped_by(lands=True, rekordbox="skip", move=1)
@@ -135,9 +135,9 @@ def test_a_stop_that_sent_moves_says_nothing_of_whose_place_it_is(four):
     four.puts("2", "4", "3", "1")
     _skipping("rekordbox")
     kept = four.pair().order_left
-    assert not kept.finishing and kept.owed is None
+    assert not kept.finishing and kept.owed == ()
     exited(sync())
-    _stands(four, "4321", "1432")
+    _stands(four, "1432", "1432")
 
 
 def test_the_sync_that_passes_the_stop_places_such_a_row_itself(four):
@@ -278,8 +278,9 @@ def test_a_track_not_listed_as_the_stop_is_passed_is_owed_no_place_the_stop_knew
     _stands(four, "1432", "1432")
 
 
-def test_the_moves_a_second_stop_sent_leave_it_not_known_though_the_first_sent_none(four):
-    """The first wrote rekordbox, so it is the one still read, and the last is the one that sent moves."""
+@pytest.mark.parametrize("later, owed, ends", (("2143", None, "2431"), ("1432", ("1",), "4321")))
+def test_the_moves_a_second_stop_sent_are_asked_of_though_the_first_sent_none(four, later, owed, ends):
+    """The first wrote rekordbox, so it is the one still read, and the last is the one that put 2 before 1."""
     _stops_over(four, "1243", rekordbox="apply")
     _on_tidal(four, "1342")
     _skipping("rekordbox")
@@ -287,12 +288,17 @@ def test_the_moves_a_second_stop_sent_leave_it_not_known_though_the_first_sent_n
     four.puts("4", "2", "3", "1")
     four.stopped_by(lands=True, rekordbox="skip", move=1)
     four.right()
-    for order, readings in (("1324", 3), ("1432", 2)):
+    assert four.provider.members == ["t2", "t1", "t3", "t4"]
+    for order, readings in (("1324", 3), (later, 2)):
         _on_tidal(four, order)
         for _ in range(readings):
             gated(rekordbox="skip", account="skip")
     _skipping("rekordbox")
-    assert four.pair().order_left.owed is None
+    kept = four.pair().order_left
+    assert not kept.finishing and kept.owed == owed
+    exited(sync())
+    # Rekordbox had 1 last before that stop, so its place is kept either way.
+    _stands(four, ends, later)
 
 
 def test_a_pair_released_after_a_stop_and_paired_again_takes_tidals_later_order(four):
@@ -551,21 +557,15 @@ def _between(pair, *orders: tuple[str, int]) -> None:
             gated(rekordbox="skip", account="skip")
 
 
-@pytest.mark.parametrize("sent", ("first", "second"))
-def test_a_try_beside_moves_already_sent_leaves_it_not_known(four, sent):
-    """Whichever of the two sent them, the place they left 1 in is nobody's."""
-    if sent == "first":
-        _reads(four, "1")
-        four.puts("1", "4", "3", "2")
-        four.stopped_by(lands=True, rekordbox="skip", move=1)
-        assert four.provider.members == ["t3", "t1", "t2", "t4"]
-        _between(four, ("3124", 3))
-        _stops_before_a_move(four)
-        assert four.pair().order_left.owed is None
-    else:
-        _stops_over(four, "1432")
-        four.right()
-        four.stopped_by(lands=True, rekordbox="skip", move=1)
+def test_a_try_beside_moves_already_sent_leaves_it_not_known(four):
+    """The place they left 1 in is nobody's, and what the second stop kept does not say."""
+    _reads(four, "1")
+    four.puts("1", "4", "3", "2")
+    four.stopped_by(lands=True, rekordbox="skip", move=1)
+    assert four.provider.members == ["t3", "t1", "t2", "t4"]
+    _between(four, ("3124", 3))
+    _stops_before_a_move(four)
+    assert four.pair().order_left.owed is None
     _between(four, ("1324", 3), ("1423", 2))
     four.puts("2", "4", "3", "1")
     _skipping("rekordbox")
@@ -573,6 +573,24 @@ def test_a_try_beside_moves_already_sent_leaves_it_not_known(four, sent):
     assert not kept.finishing and kept.owed is None
     exited(sync())
     _stands(four, "4231", "1423")
+
+
+def test_a_try_that_sent_the_moves_itself_says_whose_place_it_is(four):
+    """R-3116 past R-3117's second stop: the one move sent put 3 before 1, and a person has put 1 back before 3."""
+    _stops_over(four, "1432")
+    four.right()
+    four.stopped_by(lands=True, rekordbox="skip", move=1)
+    assert four.provider.members == ["t3", "t1", "t2", "t4"]
+    _between(four, ("1324", 3), ("1423", 2))
+    four.puts("2", "4", "3", "1")
+    _skipping("rekordbox")
+    kept = four.pair().order_left
+    assert not kept.finishing and kept.owed == ()
+    exited(sync())
+    _stands(four, "1423", "1423")
+    _reads(four)
+    exited(sync())
+    _settled_as(four, *"1423")
 
 
 @pytest.mark.parametrize("tries", (1, 2))

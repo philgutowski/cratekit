@@ -782,11 +782,25 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     says_owed = order_left
     judges_unread = judging or order_kept and short is None
     if stopped_write is not None:
-        says_owed = _says_owed(held, stopped_write, order_left) if judging else None
+        says_owed = None
+        if judging:
+            says_owed = _says_owed(
+                held,
+                stopped_write,
+                order_left,
+                listed=listed_order,
+                # With no row, or another in for it, a track Tidal lists stands where it does all the same.
+                unread=unread_keys.union(key for row in rows if (key := as_key(row)) not in readable_keys),
+                whole=short is None,
+                finishing=stopped is not None,
+                alias=alias,
+            )
         judges_unread = says_owed is not None
     passed_here = stopped_write is not None and order_left is None
+    # AFTER ONE THAT SENT MOVES what is owed is said for the next sync, and this one places as ever (R-3116).
+    only_says = passed_here and not stopped_write.sent_nothing
     # THE STOP'S OWN LEADER: a run continued and stopped again leaves what an earlier skipped sync kept.
-    places_unread = judges_unread and stopped is None and (
+    places_unread = judges_unread and stopped is None and not only_says and (
         not passed_here or _last_stop(stopped_write).leader == pair_merge.REKORDBOX
     )
     returned: Mapping[str, str] = {}
@@ -835,7 +849,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                 returned = _returned_unmoved(
                     held, says_owed, followed, since=since, listed=listed_order, alias=alias
                 )
-        if short is not None or stopped is not None:
+        if short is not None or stopped is not None or only_says:
             followed = {}
     if judging and stopped is not None and ordered is not None and short is None and unread_rows:
         finished = [one for key in account_keys for one in account_now if alias(one) == key]
@@ -2050,17 +2064,35 @@ def _rows_held(
     return tuple(release[key] for key in held)
 
 
-def _says_owed(held: Any, write: pair_stopped.StoppedWrite, kept: Any) -> Any:
+def _says_owed(
+    held: Any,
+    write: pair_stopped.StoppedWrite,
+    kept: Any,
+    *,
+    listed: Sequence[str],
+    unread: Collection[str],
+    whole: bool,
+    finishing: bool,
+    alias: Callable[[str], str],
+) -> Any:
     """The ``pairs.OrderLeft`` that says whose place each row stands in beside ``write``, or None (R-3079, R-3117).
 
     The one a sync since the last stop ``kept``, or else the last one kept before it asked the
     account anything: that stop's as it began, or, for a run continued and stopped again, which
     keeps none of its own, that of a sync before the continue.
-    THAT ONE ONLY WHERE NO STOP SENT A MOVE, ``write`` being one that did where any has: the
-    account may then list a track where moves half done left it, which nobody chose. None
-    where it does not say, as in a record from before R-3053 or one kept past a stop that did.
+    THAT ONE ONLY WHERE NO STOP'S OWN MOVES may be why one of ``unread``, the keys that do
+    not read of the rows and of what the account has ``listed``, stands where it does (R-3116):
+    moves half done carry a track where nobody chose, and its row may be off the playlist now
+    and put back after, or another be in for it. Asked of them all together, since what is kept
+    is known of every row or of none. Where the stopped order is still ``finishing``, only where
+    no stop sent a move. None where it does not say, as in a record from before R-3053 or one
+    kept past a stop whose moves may be why.
     """
-    if kept is None and write.sent_nothing:
+    if kept is None and (
+        write.sent_nothing
+        if finishing
+        else not pair_stopped.may_have_placed(write.stops, listed, unread, whole=whole, alias=alias)
+    ):
         kept = held.order_left
     return kept if kept is not None and kept.owed is not None else None
 

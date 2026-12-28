@@ -451,9 +451,12 @@ kept apart from knowing that nothing is owed (None and an empty list), and is ju
 A stop with nothing left to finish knows as much as a skipped sync does (R-3079). It stays on record
 until a whole sync, so "a stopped write is on record" is not "its order is being finished", and read as
 that it left every sync after the stop not knowing. What the stop kept before it asked the account
-anything says what was owed then, and holds only while it sent no move: a half done move carries a track
-the merge cannot read past others, and the place that leaves it in is nobody's. The sync
-that passes the stop is to place the row by it as well as say it (R-3118): where that sync is whole it moves the
+anything says what was owed then, and holds where its moves cannot be why a track stands where it does: a
+half done move carries a track the merge cannot read past others, and the place that leaves it in is
+nobody's. Which places those are is read off the moves it recorded, one other track at a time (R-3116),
+not by comparing whole places: a person who then moves a third track gives the first a place no move
+passed through, and it is still behind the one a move put before it. The sync
+that passes a stop which sent none is to place the row by it as well as say it (R-3118): where that sync is whole it moves the
 snapshot with the row where rekordbox had it, and the next reads the sides standing apart as a place still owed.
 
 What is owed was read only while the track did not read (R-3114, 2026-12-26). Once it did, the kept order
