@@ -246,7 +246,9 @@ skipped the account over the same old list agree on it, and the second keeps it 
 was left in, so the add after them named that list's order and none of the stop's. What is known of a
 stop is said again by each sync that learns nothing more (`OrderLeft.stop_left`), never only by the first,
 until the add takes it over. And the doubt then ends one order at a time: a list with the track in it that
-shows the account in one of them tells it is in none of the rest.
+shows the account in one of them tells it is in none of the rest. Carried past a list that proves itself,
+the doubt undid a person's order: one read six hours after the last move, or in the order those moves end in
+where the account never stood before, is right, so it ends there and not at the add.
 
 Past those six hours a list does prove its age (R-3084), or a stop whose every move had landed, finished
 by a sync that sent none, would never start the hours at all. One asked for six hours after the last move ANY write sent

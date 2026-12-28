@@ -2148,6 +2148,20 @@ def test_a_list_that_shows_the_stops_moves_landed_ends_every_other_order_they_ca
     _stays_from_here(four, "42135")
 
 
+def test_an_old_list_in_the_order_those_moves_were_going_to_ends_none_of_them_where_tidal_stood_in_it_before(four):
+    """The second stop was on its way back to the snapshot's own order, which any lag serves again."""
+    four.puts(*"4321")
+    four.stopped_by(lands=True, move=2)
+    four.puts(*"1234")
+    _left_out(four)
+    four.stopped_by(lands=True, move=1)
+    assert _tidal(four) == "2314"
+    _keeps_an_old_list(four, "1234", 3)
+    assert _stop_left(four) == ["3214", "2314"]
+    _five_lands_over(four, "1234")
+    _stays_from_here(four, "12345")
+
+
 def _stays_from_here(pair: Twice, order: str) -> None:
     """Four plain syncs leave both sides in ``order``."""
     for _ in range(4):

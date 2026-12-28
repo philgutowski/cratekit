@@ -1631,7 +1631,8 @@ def _stop_left(
     """The orders ``write``'s own moves can still have left the account in, whatever list a sync since kept (R-3124).
 
     What the last sync since that stop said of them, or else all. The last alone where ``listed``
-    shows their end and is not from before them (:func:`pair_held.maybe_old_end`): they landed.
+    shows their end and cannot be from before them (:func:`pair_stopped.may_be_from_before`),
+    which a sync since having taken that end for a landing does not say.
     NONE AFTER A FIRST STOP ALONE, which is judged as it was.
     """
     if held is None or write is None or not write.pending or not any(one.at < write.at for one in write.stops):
@@ -1639,7 +1640,7 @@ def _stop_left(
     kept = held.order_left
     left = kept.stop_left if kept is not None and kept.finishing == write.run_id else write.ways
     ended = set(write.end) <= set(listed) and pair_stopped.shows(write.end, listed)
-    return (write.end,) if left and ended and not pair_held.maybe_old_end(held, write, listed) else left
+    return (write.end,) if left and ended and not pair_stopped.may_be_from_before(write, listed) else left
 
 
 def _old_until(kept: Any) -> datetime | None:
