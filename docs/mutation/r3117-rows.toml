@@ -1,0 +1,107 @@
+name = "r3117"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_a_finish_says_nothing"
+description = "plan_pair: a plan finishing a stopped order says nothing of what is owed, the change off"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_passed_stop.py", "tests/test_sync_pair_unread_place.py"]
+old = '''order_left) if judging else None'''
+new = '''order_left) if judging and stopped is None else None'''
+
+[[rows]]
+id = "R2_a_finish_places_as_a_skipped_sync_does"
+description = "plan_pair: a plan finishing a stopped order asks what the service brought back, and leaves rows by it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_passed_stop.py", "tests/test_sync_pair_unread_place.py"]
+old = '''places_unread = judges_unread and stopped is None and ('''
+new = '''places_unread = judges_unread and ('''
+
+[[rows]]
+id = "R3_a_finish_that_says_places_none"
+description = "plan_pair: a finish that says what is owed no longer puts rows where the stopped order has them"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_passed_stop.py", "tests/test_sync_pair_unread_place.py"]
+old = '''    if judging and stopped is not None and ordered is not None and short'''
+new = '''    elif judging and stopped is not None and ordered is not None and short'''
+
+[[rows]]
+id = "R4_moves_sent_read_as_none"
+description = "_says_owed: a stop that sent moves is read as one that sent none"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_passed_stop.py", "tests/test_sync_pair_unread_place.py"]
+old = '''    if kept is None and write.sent_nothing:'''
+new = '''    if kept is None:'''
+
+[[rows]]
+id = "R5_the_stop_says_nothing"
+description = "_says_owed: what the stop itself kept is not read"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_passed_stop.py", "tests/test_sync_pair_unread_place.py"]
+old = '''    if kept is None and write.sent_nothing:'''
+new = '''    if False and write.sent_nothing:'''
+
+[[rows]]
+id = "R6_not_known_read_as_known"
+description = "_says_owed: a kept order that does not say what is owed is judged by"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_passed_stop.py", "tests/test_sync_pair_unread_place.py"]
+old = '''    return kept if kept is not None and kept.owed is not None else None'''
+new = '''    return kept'''
+
+[[rows]]
+id = "R7_judged_with_nothing_said"
+description = "plan_pair: beside a stop the rows are judged though nothing says what is owed"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_passed_stop.py", "tests/test_sync_pair_unread_place.py"]
+old = '''        judges_unread = says_owed is not None
+'''
+new = '''        judges_unread = judging
+'''
+
+[[rows]]
+id = "R8_what_was_owed_is_not_said_again"
+description = "plan_pair: a row still owed its place is dropped from what is said again, of rows judged"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_passed_stop.py", "tests/test_sync_pair_unread_place.py"]
+old = '''if (key := as_key(row)) in owed or key not in judged_keys'''
+new = '''if (key := as_key(row)) not in judged_keys'''
+
+[[rows]]
+id = "R9_nothing_owed_where_tidals_order_led"
+description = "_owed: where Tidal's order led, a row it was owed before is owed no more"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_passed_stop.py", "tests/test_sync_pair_unread_place.py"]
+old = '''        apart &= before
+'''
+new = '''        apart = frozenset()
+'''
+
+[[rows]]
+id = "R10_owed_where_tidals_order_led"
+description = "_owed: where Tidal's order led, every row that stands apart is owed"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_passed_stop.py", "tests/test_sync_pair_unread_place.py"]
+old = '''        apart &= before
+'''
+new = '''        pass
+'''
+
+[[rows]]
+id = "R11_a_finish_moves_a_row_no_sync_linked"
+description = "plan_pair: a finish puts a row no past sync linked where the account lists it, not where the stopped order has it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_passed_stop.py", "tests/test_sync_pair_unread_place.py"]
+old = '''        if short is not None or stopped is not None:'''
+new = '''        if short is not None:'''
