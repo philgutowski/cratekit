@@ -65,3 +65,63 @@ reads kept, with that sentence alone. Reached only when the taxonomy is edited
 between the answer and the pass, which was not driven end to end.
 
 **Closes when:** the kept reason carries `Taxonomy.folder_problem`. Ledger only.
+
+---
+
+## R-3167. Where Tidal serves a list without a track it gives no title, the sync writes its row past others with nothing named, and that place is later kept as a person's
+
+**Found:** at the review of R-3106's merge, #1921, 2026-12-28.
+
+**The mechanism.** A track the short list does not show, with no place left beside the others in Tidal's order, goes behind the row before it in rekordbox. `main` does so too. Nothing says that place was ours, so the next sync reads it as rekordbox's own.
+
+**Measured cost.** Driven on fakes, no stop and no skipped sync. 1, 2, 3, 4 synced; 2 has no title; rekordbox put to 4, 2, 1, 3 and synced. Tidal put to 1, 2, 3, 4 and served without 2: `main` and this unit both write 1, 3, 4, 2 to rekordbox, unnamed. Tidal then listed whole and put to 1, 2, 4, 3, both sides end 1, 4, 2, 3 on `main` and 1, 4, 3, 2 with R-3106, though a person's rekordbox order and Tidal both had 2 ahead of 3. SO R-3106 MAKES THIS ONE WORSE: it holds 2 to its side of every row, one of which our own write gave it, where `main` puts it behind the nearest, which moved. Of 130 random histories of this shape, two tracks the person's rekordbox order and Tidal both had one way ended the other, unnamed, in 2 with R-3106 alone, 13 on `main` alone and 10 on both. No track is lost.
+
+**Closes when:** a sync off a short list records a place it gave a track the list does not show, and the next does not read it as a person's. Ledger only, by the board bar: it needs a track with no title and a list served short, and no track is lost.
+
+---
+
+## R-3168. Where Tidal's order leads a sync pair and a track added on Tidal cannot stand on both Tidal's side of a row kept in rekordbox's place and of the tracks both sides hold, it goes on another side of that row than Tidal has it, nothing names it, and once the row's track reads Tidal is put so too
+
+**Found:** at the review of R-3106, #1921, 2026-12-26.
+
+**The mechanism.** `pair_merge.standing_as` holds a row that keeps rekordbox's place to rekordbox's side of every track rekordbox has, and Tidal's order to the rest. A track only Tidal has can then fall on the other side of that row than Tidal lists it, where a track both hold has changed sides between them. The row has its place beside every track rekordbox has, so it is not one the plan says it could not place.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same on `main` before R-3106: synced as 1, 2, 3, 4 with 3 served with no title, rekordbox put to 1, 2, 4, 3, a whole sync, then Tidal put to 2, 1, 3, 5, 4 with 5 added. Rekordbox was written 2, 1, 5, 4, 3, where Tidal has 5 behind 3, and neither the gate nor the warning names 3. Since R-3106 it can happen where no other such track follows Tidal: past three stopped syncs, rekordbox 1, 6, 3, 2, 7, 4 and Tidal 2, 7, 1, 5, 3, 6, 4 with 7 served with no title, rekordbox was written 2, 1, 5, 3, 6, 7, 4, with 5 ahead of 7, where `main` left it in Tidal's order. No track is lost.
+
+**Closes when:** such a row is named at the gate and in the warning, in words true of it, driven through `sync pair`. Ledger only, by the board bar: it needs a track Tidal lists with no title or artist, and no track is lost.
+
+---
+
+## R-3169. Where a sync pair places two rows in rekordbox's place and the first goes past a track added on both sides, the second is named as having no place in Tidal's order though one that fits both exists
+
+**Found:** at the review of R-3106, #1921, 2026-12-26.
+
+**The mechanism.** `pair_merge.standing_as` places the rows one at a time in rekordbox's order, each past the tracks added since that Tidal lists ahead of it. It does not ask whether a later row must stand before such a track.
+
+**Measured cost.** Driven on fakes: 1 and 3 served with no title, rekordbox 2, 4, 3, 1 synced, then 5 added last in rekordbox and Tidal put to 1, 4, 2, 5, 3. Rekordbox was written 4, 2, 5, 3, 1 with 1 named, where 4, 2, 3, 1, 5 has every track on a side one of them had it. `main` wrote 4, 3, 1, 2, 5 and named nothing.
+
+**Closes when:** the rows are placed together, or a row goes past such a track only where every later one still has a place. Ledger only: the track is named.
+
+---
+
+## R-3170. Where a sync pair finishes a stopped order beside a track Tidal lists with no title or artist, two tracks that read can end in an order neither side had them in, and nothing names them
+
+**Found:** at the merge of R-3106, #1921, driving the finish of a stopped order beside it on main, 2026-12-28.
+
+**The mechanism.** Not traced. The stopped order is finished as it was owed, and a track the stopped sync was adding is placed by that order, though a person has moved others since and both sides have the track elsewhere.
+
+**Measured cost.** Driven on fakes, the same on `main` and with R-3106, in five of 1,177 histories: 3 and 4 served with no title, rekordbox 3, 1, 2, 4 synced, Tidal put to 4, 3, 1, 2, rekordbox to 4, 1, 3, 5, 2 with 5 added, a sync that stopped at that add with rekordbox skipped, then Tidal put to 3, 4, 1, 5, 2. Both sides ended 3, 4, 5, 1, 2, where both had 1 ahead of 5. No track is lost.
+
+**Closes when:** a finish leaves no two tracks in an order neither side had, or names them. Ledger only, by the board bar: it needs a stopped sync, and no track is lost.
+
+---
+
+## R-3171. The warning of a sync pair that skipped rekordbox says where rows with no place in Tidal's order go, though nothing was written there
+
+**Found:** at the review of R-3106, #1921, 2026-12-26.
+
+**The mechanism.** `pair_screen` says a row that could not be placed "goes behind the nearest track before it in rekordbox that stays" of the plan, whichever side the sync skipped, as it does the clause on rows that go where Tidal lists them.
+
+**Measured cost.** Driven on fakes: 3 served with no title, rekordbox 1, 3, 2, 4 synced, Tidal put to 2, 1, 4, 3, and two syncs that skipped rekordbox. Each said so, and rekordbox was not touched.
+
+**Closes when:** both clauses say the row will go there once rekordbox is synced. Ledger only: a wording.
