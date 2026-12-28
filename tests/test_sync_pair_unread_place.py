@@ -1873,6 +1873,19 @@ def test_an_older_order_served_short_is_waited_on(four):
     assert four.held == ["4", "3", "2", "1"]
 
 
+def test_an_older_order_served_after_a_stop_at_an_add_stops_nothing(four):
+    """R-3111. It shows 5, which that stop added, and the pages after it show 1 where it was."""
+    _reads(four, "1")
+    four.puts("2", "3", "4", "1", "5", add=("5",))
+    four.stopped_by(lands=True, rekordbox="skip", add=1)
+    _dates(four, *"234", then="5")
+    four.right()
+    asked = _shown(four)
+    four.provider.old = ["t2", "t1", "t3", "t4", "t5"]
+    assert not _approved(asked).get("cause")
+    assert "".join(four.held) == "23415"
+
+
 def test_a_place_in_an_older_order_is_not_recorded_where_tidal_has_nothing_to_write(four):
     """The sync only brings 5 into rekordbox, so what it recorded of Tidal is what the check answered."""
     _reads(four, "1")

@@ -977,3 +977,16 @@ tests = [
 ]
 old = '''listing.order, listing.dates):'''
 new = '''listing.order):'''
+
+[[rows]]
+id = "M31_no_dates_refuses"
+description = "_listed_since: a doubted list, with no dates to ask, is never taken as from after the add"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_unread_place.py::test_an_older_order_served_after_a_stop_at_an_add_stops_nothing",
+]
+old = '''        if dates is None:
+            continue'''
+new = '''        if dates is None:
+            return False'''
