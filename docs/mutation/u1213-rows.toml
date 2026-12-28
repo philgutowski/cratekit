@@ -1,0 +1,263 @@
+name = "u1213"
+pass_kind = "light"
+
+[[rows]]
+id = "M01_apply_warns"
+description = "adopt apply: queue without the approved-not-run warning"
+file = "src/cratekit/adopt/apply_cli.py"
+surface = "user"
+tests = ["tests/test_approved_not_run_u1213.py", "tests/test_adopt_apply_cli.py"]
+old = '''            warnings=(ctx.approved_not_run(job),),'''
+new = '''            warnings=(),'''
+
+[[rows]]
+id = "M02_move_warns"
+description = "adopt move: queue without the approved-not-run warning"
+file = "src/cratekit/adopt/move_cli.py"
+surface = "user"
+tests = ["tests/test_approved_not_run_u1213.py", "tests/test_adopt_move.py"]
+old = '''            warnings=(ctx.approved_not_run(job),),'''
+new = '''            warnings=(),'''
+
+[[rows]]
+id = "M03_resort_warns"
+description = "route resort: queue without the approved-not-run warning"
+file = "src/cratekit/cli/verbs/route_resort.py"
+surface = "user"
+tests = ["tests/test_resort_scope.py"]
+old = '''            warnings=[*warnings, ctx.approved_not_run(job)],'''
+new = '''            warnings=warnings,'''
+
+[[rows]]
+id = "M04_retag_warns"
+description = "tag retag: queue without the approved-not-run warning"
+file = "src/cratekit/tagging/retag_cli.py"
+surface = "user"
+tests = ["tests/test_queued_resume_contract.py", "tests/test_genre_retag.py"]
+old = '''            warnings=(library_row_warning(folder), ctx.approved_not_run(job)),'''
+new = '''            warnings=(library_row_warning(folder),),'''
+
+[[rows]]
+id = "M05_export_warns"
+description = "export playlist: queue without the approved-not-run warning"
+file = "src/cratekit/export/cli.py"
+surface = "user"
+tests = ["tests/test_queued_resume_contract.py"]
+old = '''            ctx.approved_not_run(job),
+'''
+new = ''''''
+
+[[rows]]
+id = "M06_favorites_warns"
+description = "sync favorites: queue without the approved-not-run warning"
+file = "src/cratekit/favorites/cli.py"
+surface = "user"
+tests = ["tests/test_queued_resume_contract.py"]
+old = '''                ctx.approved_not_run(job),
+'''
+new = ''''''
+
+[[rows]]
+id = "M07_sync_all_warns"
+description = "sync all: file the approved sweep without the approved-not-run warning"
+file = "src/cratekit/sync/cli.py"
+surface = "user"
+tests = ["tests/test_sync_all.py"]
+old = '''            plan.warnings = (*plan.warnings, ctx.approved_not_run(job))
+'''
+new = ''''''
+
+[[rows]]
+id = "M08_not_closed"
+description = "adopt apply --job: a moved plan meets the gate and leaves its job queued"
+file = "src/cratekit/adopt/apply_cli.py"
+surface = "user"
+tests = ["tests/test_approved_not_run_u1213.py", "tests/test_adopt_apply_cli.py", "tests/test_adopt_workers.py"]
+old = '''    _close_if_moved(ctx, cfg, plan)
+'''
+new = ''''''
+
+[[rows]]
+id = "M10_other_verbs_job"
+description = "adopt apply --job: close a job another verb queued"
+file = "src/cratekit/adopt/apply_cli.py"
+surface = "user"
+tests = ["tests/test_approved_not_run_u1213.py"]
+old = '''            or job.handler_key != ctx.entry.handler_key
+'''
+new = ''''''
+
+[[rows]]
+id = "M11_other_library"
+description = "adopt apply --job: close another library's job over this library's plan"
+file = "src/cratekit/adopt/apply_cli.py"
+surface = "user"
+tests = ["tests/test_approved_not_run_u1213.py"]
+old = '''            or job.library_id != cfg.library.volume_id
+        ):
+            return
+        if job.is_open():'''
+new = '''        ):
+            return
+        if job.is_open():'''
+
+[[rows]]
+id = "M12_said_again"
+description = "adopt apply --job: a job closed as stale is asked at the gate again when it is run again"
+file = "src/cratekit/adopt/apply_cli.py"
+surface = "user"
+tests = ["tests/test_approved_not_run_u1213.py"]
+old = '''        if job.cause is not None and job.cause.reason == "decision-stale":'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M13_close_lock"
+description = "close_refused: close a job a live driver holds"
+file = "src/cratekit/core/jobs.py"
+surface = "user"
+tests = ["tests/test_approved_not_run_u1213.py"]
+old = '''    with driver_lock(job_id, root=root):
+        if not get(store, job_id).is_open():'''
+new = '''    with contextmanager(lambda: iter((None,)))():
+        if not get(store, job_id).is_open():'''
+
+[[rows]]
+id = "M14_close_terminal"
+description = "close_refused: rewrite a job that closed meanwhile"
+file = "src/cratekit/core/jobs.py"
+surface = "user"
+tests = ["tests/test_approved_not_run_u1213.py"]
+old = '''        if not get(store, job_id).is_open():
+            return get(store, job_id)
+'''
+new = ''''''
+
+[[rows]]
+id = "M15_close_items"
+description = "close_refused: leave the items pending under a failed job"
+file = "src/cratekit/core/jobs.py"
+surface = "user"
+tests = ["tests/test_approved_not_run_u1213.py"]
+old = '''            if item.state is ItemState.PENDING:
+                fail_item(store, job_id, item.item_id, cause)
+        return transition'''
+new = '''            pass
+        return transition'''
+
+[[rows]]
+id = "M16_close_orphans"
+description = "close_refused: leave a dead driver's claim claimed"
+file = "src/cratekit/core/jobs.py"
+surface = "user"
+tests = ["tests/test_approved_not_run_u1213.py"]
+old = '''        release_claims(store, job_id)
+        for item in items(store, job_id):'''
+new = '''        for item in items(store, job_id):'''
+
+[[rows]]
+id = "M09_away_closes"
+description = "adopt apply --job: a file away for one run closes the approved job"
+file = "src/cratekit/adopt/apply_cli.py"
+surface = "user"
+tests = ["tests/test_approved_not_run_u1213.py"]
+old = '''            _refuse_if_unread(job, plan)
+'''
+new = ''''''
+
+[[rows]]
+id = "M17_close_done_items"
+description = "close_refused: fail an item already done"
+file = "src/cratekit/core/jobs.py"
+surface = "user"
+tests = ["tests/test_approved_not_run_u1213.py"]
+old = '''            if item.state is ItemState.PENDING:
+                fail_item(store, job_id, item.item_id, cause)
+        return transition'''
+new = '''            fail_item(store, job_id, item.item_id, cause)
+        return transition'''
+
+[[rows]]
+id = "M18_owed_unreadable"
+description = "approved_not_run: an unreadable queue reads as nothing owed"
+file = "src/cratekit/cli/status_owed.py"
+surface = "user"
+tests = ["tests/test_approved_not_run_u1213.py", "tests/test_status_owed.py"]
+old = '''            queued = jobs.list_jobs(store, states=(jobs.JobState.QUEUED,))
+    except Exception as exc:  # noqa: BLE001 - every failure to read is said, never folded
+        return [_unreadable(kind, exc)]'''
+new = '''            queued = jobs.list_jobs(store, states=(jobs.JobState.QUEUED,))
+    except Exception:  # noqa: BLE001 - every failure to read is said, never folded
+        return []'''
+
+[[rows]]
+id = "M19_owed_states"
+description = "approved_not_run: name a job in any state, a finished one included"
+file = "src/cratekit/cli/status_owed.py"
+surface = "user"
+tests = ["tests/test_approved_not_run_u1213.py", "tests/test_status_owed.py"]
+old = '''jobs.list_jobs(store, states=(jobs.JobState.QUEUED,))'''
+new = '''jobs.list_jobs(store)'''
+
+[[rows]]
+id = "M20_owed_intake"
+description = "approved_not_run: name a set waiting for the next pass by design"
+file = "src/cratekit/cli/status_owed.py"
+surface = "user"
+tests = ["tests/test_approved_not_run_u1213.py", "tests/test_status_owed.py"]
+old = '''        if job.handler_key in cli_jobs.INTAKE_HANDLERS:
+            continue
+'''
+new = ''''''
+
+[[rows]]
+id = "M21_owed_library"
+description = "approved_not_run: name another library's job"
+file = "src/cratekit/cli/status_owed.py"
+surface = "user"
+tests = ["tests/test_approved_not_run_u1213.py", "tests/test_status_owed.py"]
+old = '''        if not run or job.library_id != cfg.library.volume_id:'''
+new = '''        if not run:'''
+
+[[rows]]
+id = "M22_owed_no_run"
+description = "approved_not_run: name a job that carries no approval"
+file = "src/cratekit/cli/status_owed.py"
+surface = "user"
+tests = ["tests/test_approved_not_run_u1213.py", "tests/test_status_owed.py"]
+old = '''        if not run or job.library_id != cfg.library.volume_id:'''
+new = '''        if job.library_id != cfg.library.volume_id:'''
+
+[[rows]]
+id = "M23_owed_no_command"
+description = "approved_not_run: a job whose command cannot be built is left out"
+file = "src/cratekit/cli/status_owed.py"
+surface = "user"
+tests = ["tests/test_approved_not_run_u1213.py", "tests/test_status_owed.py"]
+old = '''            found.append(_unreadable(
+                kind, RuntimeError(f"the command that runs job {job.job_id} could not be read: {exc}")
+            ))
+            continue'''
+new = '''            del exc
+            continue'''
+
+[[rows]]
+id = "M24_owed_started"
+description = "approved_not_run: call a job a dead driver started never run"
+file = "src/cratekit/cli/status_owed.py"
+surface = "user"
+tests = ["tests/test_approved_not_run_u1213.py", "tests/test_status_owed.py"]
+old = '''            if job.attempts else'''
+new = '''            if False else'''
+
+[[rows]]
+id = "M25_owed_volume"
+description = "owed: wait for the library volume before the queue is read"
+file = "src/cratekit/cli/status_owed.py"
+surface = "user"
+tests = ["tests/test_approved_not_run_u1213.py", "tests/test_status_owed.py"]
+old = '''    found: list[Entry] = [*pairs_waiting(runs), *approved_not_run(cfg)]
+    away = _volume_unread(cfg)
+'''
+new = '''    away = _volume_unread(cfg)
+    found: list[Entry] = [*pairs_waiting(runs), *(approved_not_run(cfg) if away is None else [])]
+'''

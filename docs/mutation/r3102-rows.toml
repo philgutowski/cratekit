@@ -1,0 +1,225 @@
+name = "r3102"
+pass_kind = "full"
+
+[[rows]]
+id = "W1_let_go_at_the_next_stop"
+description = "_unseen: a move an earlier stop knew of is let go of where that stop's own move took others past the track, as before R-3102"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+            on_way and not skipped
+'''
+new = '''
+            False
+'''
+
+[[rows]]
+id = "W2_whatever_the_list"
+description = "_unseen: such a move is kept wherever the list stands, so one put back between two stops still leads"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+            on_way and not skipped
+'''
+new = '''
+            not skipped
+'''
+
+[[rows]]
+id = "W3_kept_at_a_skipped_side"
+description = "_unseen: a sync that skips a side keeps such a move too, after one stop"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+            if moved and track in moved_before and skipped and on_way and not ways:
+'''
+new = '''
+            if False:
+'''
+
+[[rows]]
+id = "W4_let_go_whatever"
+description = "_unseen: a sync that skips a side lets go of every move a stop alone kept"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+                moved = pair_merge.stands_as(track, listed, found) or all(
+'''
+new = '''
+                moved = False and all(
+'''
+
+[[rows]]
+id = "P1_one_stop_alone"
+description = "_unseen_at_lone_stop: read only after one stop, as before R-3102"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+    if held.order_left is None:
+        return False
+    in_turn'''
+new = '''
+    if held.order_left is None or len(write.stops) != 1:
+        return False
+    in_turn'''
+
+[[rows]]
+id = "P2_the_record_is_enough"
+description = "_unseen_at_stop: after several stops, one kept as moved need only stand elsewhere where the write read began"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+alias=alias) if before else None,
+'''
+new = '''
+alias=alias) if False else None,
+'''
+
+[[rows]]
+id = "P3_from_any_order"
+description = "_by_hand: moved from any order the stop before can have left, so a move not known to have landed names a track nobody moved"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+        since = frozenset.intersection(
+            *(pair_merge'''
+new = '''
+        since = frozenset().union(
+            *(pair_merge'''
+
+[[rows]]
+id = "P5_as_the_first_found"
+description = "_unseen_at_lone_stop: leads though rekordbox stands as Tidal did when an earlier stop read it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+for order in (both, found, *before)
+'''
+new = '''
+for order in (both, found)
+'''
+
+[[rows]]
+id = "P6_own_add"
+description = "_unseen_at_lone_stop: an earlier stop's own add is asked about, last on Tidal where nobody put it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+    then = set(found).difference(own)
+'''
+new = '''
+    then = set(found)
+'''
+
+[[rows]]
+id = "P7_from_the_snapshot_alone"
+description = "_by_hand: each stop is asked of the snapshot, so the first one's own moves are a person's"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+        left, sent = stop.ways, sent or not stop.sent_nothing
+'''
+new = '''
+        left, sent = left, sent or not stop.sent_nothing
+'''
+
+[[rows]]
+id = "P8_as_the_first_left"
+description = "_unseen_at_lone_stop: leads though rekordbox stands as an earlier stop's own moves left Tidal"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+in (stop.start, *stop.ways)
+'''
+new = '''
+in (stop.start,)
+'''
+
+[[rows]]
+id = "P9_still_being_finished"
+description = "plan_pair: where the first stop skipped rekordbox, what a later one kept leads with none of the limits"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+if held.side_skipped else at_lone_stops(),
+'''
+new = '''
+if True else at_lone_stops(),
+'''
+
+[[rows]]
+id = "P10_nobody_moved"
+description = "_unseen_at_stop: one not kept as moved leads, though no stop found it moved by hand"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+                and (by_hand is None or track in by_hand)
+'''
+new = '''
+
+'''
+
+[[rows]]
+id = "P11_after_sent_moves"
+description = "_by_hand: a move made after a stop that sent moves counts, though the order owed does not hold it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+moved - since if sent else moved | since
+'''
+new = '''
+moved | since
+'''
+
+[[rows]]
+id = "P12_moved_again"
+description = "_by_hand: one found moved before the moves were sent and moved again after still counts, and leads back to its first place"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+moved - since if sent else moved | since
+'''
+new = '''
+moved if sent else moved | since
+'''
+
+[[rows]]
+id = "P13_the_last_alone"
+description = "_by_hand: only the stop just before is asked whether it sent moves, so one that sent none hides an earlier one that did"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+sent or not stop.sent_nothing
+'''
+new = '''
+not stop.sent_nothing
+'''
+
+[[rows]]
+id = "P14_after_a_skipped_side"
+description = "plan_pair: what a sync that skipped a side kept while finishing a stop is asked the lone stop's questions, so it ends another way than before"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+kept.unseen_moved if held.side_skipped else at_lone_stops(),
+'''
+new = '''
+at_lone_stops(),
+'''

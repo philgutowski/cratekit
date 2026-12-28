@@ -33,9 +33,9 @@ def build_status(parser: argparse.ArgumentParser, entry: registry.Entry) -> None
         "--owed", action="store_true",
         help=(
             "also list what is still owed, each with its count and the command that clears "
-            "it: sync pair runs waiting at a gate, trees a resort owes, open review "
-            "questions, rows held back playlists owe, and releases the label genre gate "
-            "holds; reads only"
+            "it: sync pair runs waiting at a gate, approved jobs nobody ran, trees a resort "
+            "owes, open review questions, rows held back playlists owe, and releases the "
+            "label genre gate holds; reads only"
         ),
     )
     parser.set_defaults(_handler=status)
