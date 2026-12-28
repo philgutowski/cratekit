@@ -158,6 +158,8 @@ crate status --owed
 
 Lists, under `Owed`, every waiting item with its count and the command that
 clears it: `pairs-waiting` (a `sync pair` run at a gate, `crate run show RUN`),
+`approved-not-run` (a job an approval queued and nobody has run, with the
+command that runs it, so an approval is never read as a write),
 `resort-due` (`crate route resort`), `review-open` per queue (`crate review list
 --queue QUEUE`), `held-back` (rows held back playlists owe, `crate sync land`)
 and `label-held` (`crate label held`, only while the labels module is on). It

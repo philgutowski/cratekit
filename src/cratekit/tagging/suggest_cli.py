@@ -31,7 +31,7 @@ from cratekit.cli.output import Envelope, confirm_gate, load_config
 from cratekit.core import active_taxonomy, analysis_store, config, rb_writer, session, taxonomy
 from cratekit.core.cause import CratekitError, Outcome, refuse
 from cratekit.intake import file_steps, rehearsal_verbs
-from cratekit.tagging import plan_verbs, rehearsed, rows, searchers, suggest
+from cratekit.tagging import not_a_genre, plan_verbs, rehearsed, rows, searchers, suggest
 from cratekit.tagging.plan_verbs import counted, named, warning
 from cratekit.write import playlist_add
 
@@ -222,13 +222,13 @@ def picks(values: list[str], declared: taxonomy.Taxonomy) -> dict[str, str]:
                 detail={"set": value},
             )
         if not suggest.suggestable(declared, genre):
+            refused = not_a_genre.why_not(declared, genre)
             raise refuse(
                 "review-selection-invalid",
-                f"--set {value!r} names {genre!r}, which the active taxonomy does "
-                f"not declare as a genre adoption files by, so this verb will not "
-                f"write it",
+                f"--set {value!r}: {refused.sentence}; this verb will not write it on any row",
+                steps=refused.steps,
                 origin=_ORIGIN,
-                detail={"set": value, "genre": genre},
+                detail={"set": value, **refused.detail},
             )
         if found.get(content_id, genre) != genre:
             raise refuse(

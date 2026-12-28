@@ -8,6 +8,7 @@ matched whole, since ``--run-id`` contains ``--run``.
 from __future__ import annotations
 
 import importlib
+import shlex
 import shutil
 from pathlib import Path
 
@@ -24,6 +25,7 @@ from cratekit.tagging.tag import SearchHit
 from tests import outbound_fakes
 from tests._containers import synth_container
 from tests.cli_drive import approve_and_queue as _approve_and_queue
+from tests.cli_drive import approved_not_run as _approved_not_run
 from tests.cli_drive import drive as _drive
 from tests.test_cli_contract import UNREACHABLE_GATES
 from tests.test_config import valid_data
@@ -157,7 +159,7 @@ def _resolved(verb: list[str]) -> list[str]:
     return [substitutions.get(part, part) for part in verb]
 
 
-@pytest.mark.parametrize(
+OUTBOUND_AND_RETAG = pytest.mark.parametrize(
     "verb, gate",
     [
         (["export", "playlist", outbound_fakes.CRATE, "--export", LIBRARY_EXPORT],
@@ -167,6 +169,25 @@ def _resolved(verb: list[str]) -> list[str]:
     ],
     ids=["export.playlist", "sync.favorites", "tag.retag"],
 )
+
+
+@OUTBOUND_AND_RETAG
+def test_the_answer_that_queues_says_nothing_is_written_yet(
+    installed, no_rekordbox, remote, catalogue, coarse_folder, verb, gate
+):
+    """U1213, on the queueing envelope: the job, and the command the driver would spawn."""
+    verb = _resolved(verb)
+    run_id, _job_id = _approve_and_queue(verb, gate)
+    code, queued = _drive(["--run", run_id, *verb])
+    assert code == int(ExitCode.OK), queued
+    with jobs.open_store() as store:
+        job = jobs.get(store, queued["data"]["job_id"])
+    (said,) = [one for one in queued["warnings"] if one["code"] == "approved-not-run"]
+    assert "nothing is written yet" in said["message"]
+    assert said["message"].endswith(shlex.join(["crate", *cli_jobs.argv_for(job)]))
+
+
+@OUTBOUND_AND_RETAG
 def test_the_resume_the_job_driver_spawns_can_actually_proceed(
     installed, no_rekordbox, remote, catalogue, request, verb, gate
 ):
@@ -178,12 +199,15 @@ def test_the_resume_the_job_driver_spawns_can_actually_proceed(
         job = jobs.get(store, job_id)
     argv = cli_jobs.argv_for(job)
     assert "--run" in argv, argv
+    # The owed list names that same command until the job is run (U1213).
+    assert [one["command"] for one in _approved_not_run()] == [shlex.join(["crate", *argv])]
     code, resumed = _drive(argv)
     assert code == int(ExitCode.OK), (
         f"the resume the driver spawns refuses: {resumed.get('cause')}, so nothing can "
         f"advance the job"
     )
     assert resumed["data"]["job_id"] == job_id
+    assert _approved_not_run() == []
 
 
 def test_the_favorites_intake_run_and_its_gate_run_are_separate_fields(installed, no_rekordbox, remote):

@@ -442,6 +442,7 @@ KEBAB_LITERALS = {
         'utf-8',
     ],
     'core/jobs.py': [
+        'approved-not-run',  # 2026-12-27, U1213: a warning and an owed kind, no cause.
         'internal-error',
         'job-driver-held',
         'job-not-retryable',

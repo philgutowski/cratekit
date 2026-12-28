@@ -207,7 +207,11 @@ the tab. Only a change to a playlist of Phillip's own is his.
 **3. Lay out the plan in one message.** What is in place; what this
 sitting will supply itself and how; what it needs from him, in the order it
 will ask; and what waits on the world. Short lines, no card numbers without
-their name.
+their name. **Among what it needs, list every permission**, each with
+why and when: the app access for rekordbox, asked for now; full screen
+control, asked for once when the sitting first needs rekordbox's screen,
+since it takes the screen and is given back after use; the keychain prompts;
+and the gates, which CLAUDE.md already gives the session to answer.
 
 **4. Ask for each missing piece, one step at a time.** Each message carries
 one step, in the form below. Post a macOS notification naming the same
@@ -218,10 +222,14 @@ it done, by the system's own record where there is one (below). Order the
 steps so the ones that unblock the most come first:
 desktop control, then the drive and power, then the keychain prompts (say
 before running each touch that prompts are coming and to answer Always
-Allow), then choices only he can make. **"Begin", "go", "start with what you
+Allow), then choices only he can make. A `request_access` goes out only
+straight after a message of his, with any backup the ages call for already
+running in the background; one nobody answers is recorded and not sent again
+until he writes. **"Begin", "go", "start with what you
 have" or anything like it ends readiness at once**: record what was not in
 place in STATE.md, plan around it, and ask nothing more for the rest of the
-sitting. When every step is satisfied, say so in one line and begin.
+sitting but the one request for full screen control the plan named, sent as
+the `rekordbox-visit` skill's step 1.6 says. When every step is satisfied, say so in one line and begin.
 
 **A step for Phillip's hands is a numbered list of single actions**, one
 action to a line, naming each screen and control as the device shows it
@@ -558,14 +566,18 @@ line, naming its proving sitting, with its state written "proven live",
 since a run on the live library is half of what that file's header asks of
 a cutover. A state moves to "cut over" only on Phillip's word that he has
 lived on that workflow, and the line that moves it quotes him and names the
-sitting. List what each unproven one needs. DJ_tools is not retired while any A5 line is open or until Phillip
-has said he has lived through a full cycle on Cratekit alone. Post the
-summary and the decision on #29 as Progress, and leave it open.
+sitting. List what each unproven one needs. A5 is closed: it is read as a
+record and no line of it is run, and its line 9, the bare metal restore onto
+a spare drive, was dropped and not proven, decided by Phillip on 2026-12-27.
+Whether that meets #29's own condition is his to say. DJ_tools is not retired
+until he has said so, and has said he has lived through a full cycle on
+Cratekit alone. Post the summary and the decision on #29 as Progress, and
+leave it open.
 
 **What waits on Phillip or the world.** Check each such card at the start
 and again before the end; run it if its condition has come true, otherwise
 record why it waits and leave it open. These never start without him:
-hardware he must connect (a real player, a spare drive); a step the
+hardware he must connect, such as a real player; a step the
 permission system refuses, such as the trash answer in `crate delete review`
 on a removal he chose, named in the closing report as the one command he
 would run; and a card waiting on a unit still open, new music, a new

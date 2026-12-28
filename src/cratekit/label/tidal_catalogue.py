@@ -30,7 +30,7 @@ from typing import Any
 import tidalapi
 
 from cratekit.acquire import isrc_cache, listing, provider_session
-from cratekit.core.cause import CratekitError, answered_not_found
+from cratekit.core.cause import CratekitError, answered_not_found, without_credentials
 from cratekit.label import harvest, kept_listing, registry
 from cratekit.label import verify as label_verify
 from cratekit.label.catalogue import (
@@ -498,7 +498,7 @@ class TidalCatalogue:
                     Unread(
                         artist=str(getattr(artist, "name", "") or artist_id),
                         listing="artist_releases",
-                        reason=f"{type(exc).__name__}: {exc}",
+                        reason=f"{type(exc).__name__}: {without_credentials(str(exc))}",
                         # A listing that cannot page or ran out of pages fails the same way again.
                         transient=not isinstance(
                             exc, (listing.ListingNotPaginated, listing.ListingTruncated)

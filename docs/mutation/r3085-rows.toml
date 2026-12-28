@@ -1,0 +1,316 @@
+name = "r3085"
+pass_kind = "full"
+
+[[rows]]
+id = "P1_no_wait"
+description = "_pending: a list in the moves' end is a landing at once, as before R-3085"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_settle.py"]
+old = '''
+    if pair_stopped.shows(write.end, now) and not pair_held.maybe_old_end(held, write, now):
+'''
+new = '''
+    if pair_stopped.shows(write.end, now):
+'''
+
+[[rows]]
+id = "P3_never_too_old"
+description = "_ways_gone: a way a snapshot let go of is known however long ago"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_settle.py"]
+old = '''
+    before = (one for one in held.ways_before if pair_held.lately(placeholders.parse_hearted(one[0])))
+'''
+new = '''
+    before = held.ways_before
+'''
+
+[[rows]]
+id = "P4_the_snapshot"
+description = "_ways_gone: the snapshot's own order is not known"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_settle.py"]
+old = '''
+    since = ((snapshot, snapshot), *held'''
+new = '''
+    since = (*held'''
+
+[[rows]]
+id = "P5_ways_since"
+description = "_ways_gone: the ways since the snapshot are not known"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_settle.py"]
+old = '''
+(snapshot, snapshot), *held.order_ways, *landed'''
+new = '''
+(snapshot, snapshot), *landed'''
+
+[[rows]]
+id = "P6_earlier_stops"
+description = "_ways_gone: what an earlier stop's moves passed is not known"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_settle.py"]
+old = '''
+[: one.landed + 1][-1]) for'''
+new = '''
+[:1][-1]) for'''
+
+[[rows]]
+id = "P7_a_move_not_known"
+description = "_ways_gone: a move with no answer is taken as landed"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_settle.py"]
+old = '''
+[: one.landed + 1][-1]) for'''
+new = '''
+[: one.sent + 1][-1]) for'''
+
+[[rows]]
+id = "P8_the_owed_order_read"
+description = "_pending: the owed order read while it waits is not kept as where the stop left Tidal"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_settle.py"]
+old = '''
+            reader.see_stop(target.account_id, pairs.StopReading(write.run_id, now, timestamp(), settled=True))
+'''
+new = '''
+            pairs.StopReading(write.run_id, now, timestamp(), settled=True)
+'''
+
+[[rows]]
+id = "H1_finished_since"
+description = "_end_unsure: a sync since that finished the moves ends no wait"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_settle.py"]
+old = '''
+    return kept is None or not (kept.finished and kept.finishing == write.run_id)
+'''
+new = '''
+    return True
+'''
+
+[[rows]]
+id = "H2_no_hours"
+description = "_end_unsure: the wait has no end in time"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_settle.py"]
+old = '''
+    if held is None or not write.pending or not lately(write.sent_at):
+'''
+new = '''
+    if held is None or not write.pending:
+'''
+
+[[rows]]
+id = "H3_from_the_first_move"
+description = "_end_unsure: the hours count from the first move"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_settle.py"]
+old = '''
+not lately(write.sent_at):
+'''
+new = '''
+not lately(write.moving_at):
+'''
+
+[[rows]]
+id = "H4_no_read_from_further_on"
+description = "Left.doubt: a list in the moves' end is not asked about from further on"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_settle.py"]
+old = '''
+        if self.old_end and set(ids) == there and pair_stopped.may_be_from_before(self.write, ids):
+'''
+new = '''
+        if False:
+'''
+
+[[rows]]
+id = "H5_the_first_track"
+description = "opening_alone: the end of the moves is judged as a list that may be old"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_settle.py"]
+old = '''
+        return opening_alone(ids, replace(self, old_end=False).doubt, members)
+'''
+new = '''
+        return opening_alone(ids, self.doubt, members)
+'''
+
+[[rows]]
+id = "S1_every_move_accepted"
+description = "may_be_from_before: an order whose every move was accepted waits too"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_settle.py"]
+old = '''
+        write.landed < len(front_moves(write.start, write.target))
+        and set'''
+new = '''
+        set'''
+
+[[rows]]
+id = "S2_a_track_since"
+description = "may_be_from_before: a list holding a track Tidal did not hold then waits"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_settle.py"]
+old = '''
+        and set(write.end) <= set(now) <= set(write.stood)
+'''
+new = '''
+        and write.stood and set(write.end) <= set(now)
+'''
+
+[[rows]]
+id = "S3_a_track_lacking"
+description = "may_be_from_before: a list lacking one of the order's tracks waits"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_settle.py", "tests/test_sync_pair_hidden_stop.py"]
+old = '''
+        and set(write.end) <= set(now) <= set(write.stood)
+'''
+new = '''
+        and set(now) <= set(write.stood)
+'''
+
+[[rows]]
+id = "S4_the_order_in_part"
+description = "stood_before: standing in part of the order is standing in it"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_settle.py", "tests/test_sync_pair_hidden_stop.py"]
+old = '''
+    there = set(wanted)
+    began = '''
+new = '''
+    wanted = [one for one in wanted if one in start]
+    there = set(wanted)
+    began = '''
+
+[[rows]]
+id = "W1_what_was_read"
+description = "_ways_before: the orders that sync's own moves passed are not kept"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_settle.py"]
+old = '''
+(*held.order_ways, _way(one, now)))):
+'''
+new = '''
+held.order_ways)):
+'''
+
+[[rows]]
+id = "W3_one_snapshot_back"
+description = "_ways_before: only what the last snapshot let go of is kept"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_settle.py"]
+old = '''
+    for until, way in (*one.ways_gone, *'''
+new = '''
+    for until, way in (*(one for one in one.ways_gone if not one[0]), *'''
+
+[[rows]]
+id = "W4_what_was_known_since"
+description = "_ways_before: the orders a held sync read are not kept"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_settle.py"]
+old = '''
+(*held.order_ways, _way(one, now)))):
+'''
+new = '''
+(_way(one, now),))):
+'''
+
+[[rows]]
+id = "W5_a_continue"
+description = "_settle: a continue takes the list for the landing"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_settle.py"]
+old = '''
+            and not settle.unsure
+'''
+new = '''
+'''
+
+[[rows]]
+id = "W6_a_continue_all_accepted"
+description = "_unsure: a continue waits though every move was accepted"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_settle.py"]
+old = '''
+    if not moving.get(pair_stopped.STOOD) or steps.get(STEP_MOVED) or steps.carried(STEP_MOVED):
+'''
+new = '''
+    if not moving.get(pair_stopped.STOOD):
+'''
+
+[[rows]]
+id = "W7_a_continue_no_hours"
+description = "_unsure: a continue waits however long ago the last move went"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_settle.py"]
+old = '''
+    return pair_held.lately(placeholders.parse_hearted(last))
+'''
+new = '''
+    return True
+'''
+
+[[rows]]
+id = "W8_the_plans_order"
+description = "_write_account: the order is the plan's, with a track Tidal refused"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_settle.py"]
+old = '''
+for _until, way in one.ways_gone), end)
+'''
+new = '''
+for _until, way in one.ways_gone), one.account_order)
+'''
+
+[[rows]]
+id = "W9_finished_since"
+description = "_unsure: a continue waits though a sync since finished the moves"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_settle.py"]
+old = '''
+    if held is not None and _was_finished(held, steps.steps.run_id):
+'''
+new = '''
+    if held is None:
+'''
+
+[[rows]]
+id = "R1_let_go"
+description = "PairStore.record: a snapshot keeps nothing from before it"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_settle.py"]
+old = '''
+                ways_before=tuple(ways_before)[-WAYS_KEPT:] if moved else held.ways_before,
+'''
+new = '''
+                ways_before=() if moved else held.ways_before,
+'''

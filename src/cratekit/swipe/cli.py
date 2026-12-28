@@ -56,6 +56,16 @@ def _is_genre(cfg: config.Config, text: str):
     return lambda genre: suggest.suggestable(declared, genre)
 
 
+def _why_not(cfg: config.Config) -> answers.WhyNot:
+    """What a genre that test turned down is refused with, read only on a refusal."""
+    def why(genre: str):
+        from cratekit.tagging import not_a_genre
+
+        return not_a_genre.why_not(active_taxonomy.load(cfg), genre)
+
+    return why
+
+
 def record(ctx: Any) -> Envelope:
     path = Path(ctx.args.file)
     try:
@@ -68,7 +78,7 @@ def record(ctx: Any) -> Envelope:
             origin=_ORIGIN, detail={"path": str(path)},
         ) from exc
     cfg = config.load()
-    parsed = answers.parse_batch(text, _is_genre(cfg, text))
+    parsed = answers.parse_batch(text, _is_genre(cfg, text), _why_not(cfg))
     with store.open_store(cfg) as held:
         replies = store.record(held, parsed, now=timestamp())
         waiting = len(store.history(held, state=answers.State.WAITING))
