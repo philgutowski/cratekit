@@ -142,6 +142,14 @@ class Unseen:
         }
 
 
+def _unseen(said: Iterable[Mapping[str, Any]]) -> tuple[Unseen, ...]:
+    """The tracks a kept order could not place, read back from what :meth:`Unseen.to_json` said."""
+    return tuple(
+        Unseen(tuple(one["account"]), tuple(one["tracks"]), tuple(one["moved"]), one.get("by_stop", False))
+        for one in said
+    )
+
+
 @dataclass(frozen=True, slots=True)
 class OrderLeft:
     """The order each side stood in after the last write that moved no snapshot (R-3038).
@@ -152,14 +160,20 @@ class OrderLeft:
     it took another since, which ends that stop's. ``unseen`` (R-3042) is the account
     tracks whose place in ``account`` says nothing of whether a person moved them.
     ``owed`` (R-3053) is the rows whose place in ``rekordbox`` the account is still owed,
-    or None where that is not known, as in a record from before it was kept.
+    or None where that is not known, as in a record from before it was kept. Read for
+    a track that has read since too, while nobody moves anything there (R-3114).
+    ``leading`` (R-3108) is what of ``unseen`` may still have the account's order lead once it
+    reads, without the moves a sync has already let lead, or None where that is all of it, as in
+    a store from before it was kept. A row is placed by ``unseen`` all the same.
 
     ``finished`` (R-3041) is whether that write, or one before it, finished that run's order
     and read the account back in it. False in a store from before it was kept.
     ``finished_at`` (R-3061) is when a write last moved the account there and read it back, or
-    when a sync since took a person's order: a list served late may be from before that.
-    Empty where a list alone shows ``account``, which may be an old one, and in a store from
-    before it was kept.
+    when a sync since took a person's order: a list served late may be from before that. Or
+    when a list no older than ``sent_at`` first showed it there (R-3084). Empty where any other
+    list alone shows ``account``, and in a store from before it was kept.
+    ``sent_at`` (R-3084) is when any write since the snapshot last sent the account a move,
+    empty where none did, and None where that is not known, as in a store from before it was kept.
 
     ``stops_alone`` (R-3044) is whether only syncs that stopped kept an order since the
     snapshot, this one among them. False once one that finished skipped a side, and in a
@@ -175,6 +189,11 @@ class OrderLeft:
     WHOLE OF IT, since where the account still stands there, who changed the order is told from
     where rekordbox stood and which side led then. One with no ``leader`` is the snapshot, no
     order having been kept since. Each holds none itself.
+
+    ``returned`` (R-3099) is the account tracks the service withdrew and listed again that
+    nobody had moved, whose rows that write left where rekordbox has them: that place is the
+    one owed, though the account's order led. Said only once a side was skipped. So is one
+    ``owed`` its place at a sync before that has read since (R-3114).
     """
 
     account: tuple[str, ...]
@@ -186,10 +205,18 @@ class OrderLeft:
     owed: tuple[str, ...] | None = None
     finished: bool = False
     finished_at: str = ""
+    sent_at: str | None = None
     stops_alone: bool = False
     may_stand: tuple[tuple[str, ...], ...] = ()
     added: tuple[str, ...] = ()
+    returned: tuple[str, ...] = ()
+    leading: tuple[Unseen, ...] | None = None
     before: tuple[OrderLeft, ...] = ()
+
+    @property
+    def may_lead(self) -> tuple[Unseen, ...]:
+        """The tracks not placed whose move may still lead once they read (R-3108)."""
+        return self.unseen if self.leading is None else self.leading
 
     def to_json(self) -> dict[str, Any]:
         return {
@@ -200,9 +227,12 @@ class OrderLeft:
             **({"owed": list(self.owed)} if self.owed is not None else {}),
             **({"finished": True} if self.finished else {}),
             **({"finished_at": self.finished_at} if self.finished_at else {}),
+            **({"sent_at": self.sent_at} if self.sent_at is not None else {}),
             **({"stops_alone": True} if self.stops_alone else {}),
             **({"may_stand": [list(one) for one in self.may_stand]} if self.may_stand else {}),
             **({"added": list(self.added)} if self.added else {}),
+            **({"returned": list(self.returned)} if self.returned else {}),
+            **({"leading": [one.to_json() for one in self.leading]} if self.leading is not None else {}),
             **({"before": [one.to_json() for one in self.before]} if self.before else {}),
         }
 
@@ -219,11 +249,14 @@ def _is_order(said: Any, *, within: bool = False) -> bool:
         and _ids(said.get("owed", []))
         and isinstance(said.get("finished", False), bool)
         and isinstance(said.get("finished_at", ""), str)
+        and isinstance(said.get("sent_at", ""), str)
         and isinstance(said.get("stops_alone", False), bool)
         and isinstance(said.get("may_stand", []), list)
         and all(_ids(one) for one in said.get("may_stand", []))
         and _ids(said.get("added", []))
+        and _ids(said.get("returned", []))
         and isinstance(said.get("unseen", []), list)
+        and isinstance(said.get("leading", []), list)
         and all(
             isinstance(one, Mapping)
             and _ids(one.get("account"))
@@ -231,7 +264,7 @@ def _is_order(said: Any, *, within: bool = False) -> bool:
             and _ids(one.get("moved"))
             and set(one["moved"]) <= set(one["tracks"]) <= set(one["account"])
             and isinstance(one.get("by_stop", False), bool)
-            for one in said.get("unseen", [])
+            for one in (*said.get("unseen", []), *said.get("leading", []))
         )
         and isinstance(said.get("before", []), list)
         and not (within and said.get("before"))
@@ -244,16 +277,16 @@ def _order_of(said: Mapping[str, Any]) -> OrderLeft:
     return OrderLeft(
         tuple(said["account"]), tuple(said["rekordbox"]), said["leader"],
         said["at"], said.get("finishing", ""),
-        tuple(
-            Unseen(tuple(one["account"]), tuple(one["tracks"]), tuple(one["moved"]), one.get("by_stop", False))
-            for one in said.get("unseen", [])
-        ),
+        _unseen(said.get("unseen", [])),
         tuple(said["owed"]) if "owed" in said else None,
         said.get("finished", False),
         said.get("finished_at", ""),
+        said.get("sent_at"),
         said.get("stops_alone", False),
         tuple(tuple(one) for one in said.get("may_stand", [])),
         tuple(said.get("added", [])),
+        tuple(said.get("returned", ())),
+        _unseen(said["leading"]) if "leading" in said else None,
         tuple(_order_of(one) for one in said.get("before", [])),
     )
 
@@ -330,6 +363,9 @@ class Pair:
     #: latest last, :data:`WAYS_KEPT` at most. Apart from ``order_ways``, since the last of
     #: a person's order may come after one served late. Cleared once the snapshot moves.
     read_past: tuple[tuple[str, ...], ...] = ()
+    #: R-3085. The ways it had gone before the snapshot, each with when a snapshot let go of
+    #: it, which the provider may still serve. Said anew by each snapshot, never cleared by one.
+    ways_before: tuple[tuple[str, Way], ...] = ()
     #: R-3040. Tracks a stopped write asked the account for that may be there though the
     #: list this snapshot was taken from shows none, by remote identifier, each as that
     #: write kept it (``sync/pair_stopped.asked_row``). R-3057. And those a write since this
@@ -339,6 +375,10 @@ class Pair:
     #: rekordbox than the account lists them, so the place stays known where the row is
     #: replaced by another of the recording. Replaced by each snapshot.
     owed: tuple[str, ...] = ()
+    #: R-3113. Whether the snapshot's two orders are as they were made: alike, or rekordbox's
+    #: apart by an order made there, every track read, and rekordbox not written since. False
+    #: too where no sync said, as in a record from before.
+    order_told: bool = False
 
     @property
     def side_skipped(self) -> bool:
@@ -396,10 +436,16 @@ class Pair:
             record["order_ways"] = [[list(one) for one in way] for way in self.order_ways]
         if self.read_past:
             record["read_past"] = [list(one) for one in self.read_past]
+        if self.ways_before:
+            record["ways_before"] = [
+                {"until": until, "way": [list(one) for one in way]} for until, way in self.ways_before
+            ]
         if self.asked:
             record["asked"] = {track: dict(said) for track, said in sorted(self.asked.items())}
         if self.owed:
             record["owed"] = list(self.owed)
+        if self.order_told:
+            record["order_told"] = True
         return record
 
 
@@ -627,6 +673,11 @@ class PairStore:
         past = value.get("read_past", [])
         if not (_ways(ways) and isinstance(past, list) and all(_ids(one) for one in past)):
             raise refused("says the orders the account stood in as something that is not a list of them")
+        before = value.get("ways_before", [])
+        if not isinstance(before, list) or not all(
+            isinstance(one, Mapping) and _moment(one.get("until")) and _ways([one.get("way")]) for one in before
+        ):
+            raise refused("says the orders from before the last sync as something that is not a list of them")
         asked = value.get("asked") or {}
         if not isinstance(asked, Mapping) or not all(
             isinstance(track, str) and track and _id_map(said) for track, said in asked.items()
@@ -635,6 +686,8 @@ class PairStore:
         owed = value.get("owed") or []
         if not _ids(owed):
             raise refused("says which tracks are owed a place as something that is not ids")
+        if not isinstance(value.get("order_told", False), bool):
+            raise refused("says whether its orders are as they were made as something that is not yes or no")
         return Pair(
             account_id=account_id,
             rekordbox_id=rekordbox_id,
@@ -660,8 +713,12 @@ class PairStore:
             order_left=None if ordered is None else _order_of(ordered),
             order_ways=tuple((tuple(start), tuple(end)) for start, end in ways),
             read_past=tuple(tuple(one) for one in past),
+            ways_before=tuple(
+                (one["until"], (tuple(one["way"][0]), tuple(one["way"][1]))) for one in before
+            ),
             asked=MappingProxyType({track: dict(said) for track, said in asked.items()}),
             owed=tuple(owed),
+            order_told=value.get("order_told", False),
         )
 
     def _stop_reading(self, account_id: str, value: Any) -> StopReading:
@@ -774,6 +831,7 @@ class PairStore:
         name: str | None = None, account_added: Mapping[str, str] | None = None,
         kept_off: Sequence[str] = (), returned: Sequence[str] = (),
         asked: Mapping[str, Mapping[str, str]] | None = None, owed: Sequence[str] = (),
+        ways_before: Sequence[tuple[str, Way]] = (), order_told: bool = False,
     ) -> Pair:
         """Record what a side holds now that it was written. A side passed None is kept.
 
@@ -784,7 +842,9 @@ class PairStore:
         ``kept_off`` (U1112) and ``returned`` (R-3072) replace what is held, and only beside
         an account side, as the dates do. ``asked`` (R-3040, R-3057) replaces
         what is kept of the adds of writes before this one, and only with a side,
-        as ``owed`` (R-3070) replaces the tracks held owed their place.
+        as ``owed`` (R-3070) replaces the tracks held owed their place, ``ways_before``
+        (R-3085) the ways the account's order went before it and ``order_told`` (R-3113)
+        what is held of the two orders.
         """
         with self._locked():
             pairs = self._load()
@@ -823,8 +883,10 @@ class PairStore:
                 order_left=None if moved else held.order_left,
                 order_ways=() if moved else held.order_ways,
                 read_past=() if moved else held.read_past,
+                ways_before=tuple(ways_before)[-WAYS_KEPT:] if moved else held.ways_before,
                 asked=MappingProxyType(dict(asked or {})) if moved else held.asked,
                 owed=tuple(owed) if moved else held.owed,
+                order_told=bool(order_told) if moved else held.order_told,
             )
             pairs[str(account_id)] = pair
             self._write(pairs)
@@ -860,6 +922,17 @@ class PairStore:
     def leave(self, account_id: str, tracks: Sequence[str], *, at: str) -> Pair | None:
         """Keep what a write that recorded no snapshot left on the account, as :meth:`see` (R-2941)."""
         return self._replace(account_id, left=tuple(str(one) for one in tracks), left_at=str(at))
+
+    def doubt_order(self, account_id: str) -> bool:
+        """Say rekordbox may no longer stand as a person left it since the snapshot, before a sync writes it (R-3113).
+
+        Returns whether it was told until now, for the snapshot that sync may record.
+        """
+        held = self.get(account_id)
+        if held is None or not held.order_told:
+            return False
+        self._replace(account_id, order_told=False)
+        return True
 
     def leave_order(self, account_id: str, order: OrderLeft | None, ways: Sequence[Way]) -> Pair | None:
         """Keep the order a write that recorded no snapshot left on each side, or None, as :meth:`see` (R-3038).

@@ -469,6 +469,12 @@ def test_what_was_kept_before_the_add_reads_back_and_one_that_is_no_order_is_ref
         store.get("pl-1")
 
 
+def test_the_snapshot_kept_before_an_add_says_no_move_was_sent_since(four):
+    _sent(four, whole=True)
+    _five_lands_over(four, "2134")
+    assert [(one.leader, one.sent_at) for one in four.pair().order_left.before] == [("", "")]
+
+
 def test_a_store_from_before_this_was_kept_is_judged_as_it_was(four):
     _sent(four)
     _five_lands_over(four, "2134")
