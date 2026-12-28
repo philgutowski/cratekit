@@ -486,6 +486,19 @@ def test_the_genres_route_offers_every_genre_folder_and_keeps_the_old_shape(serv
     assert all(accepts(word) for word in reply["genres"]), "a genre the phone offers is never refused"
 
 
+def test_a_genre_the_taxonomy_turns_down_reaches_the_phone_with_its_reason(served):
+    """U1214: the phone is told why, not only that the word is not a genre."""
+    from cratekit.core import active_taxonomy
+
+    phone, token = _pair(served)
+    sent = _batch(_answer(phone, "a", "genre", value="Electronica"))
+    refused = _post(served, f"{API}/answers", sent, token)
+    said = refused.json()["error"]
+    assert (refused.status, said["code"]) == (400, "swipe-batch-invalid")
+    reason = active_taxonomy.load(served.cfg).folder_problem("Electronica")
+    assert "too coarse" in reason and reason in said["message"]
+
+
 def test_the_playlists_route_names_each_playlists_live_members(served):
     """U1045: the phone filters the tracks it holds by playlist, so the route gives
     each plain playlist its live rows; a folder names none."""

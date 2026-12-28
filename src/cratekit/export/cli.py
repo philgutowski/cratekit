@@ -374,7 +374,11 @@ def export_playlist(ctx) -> Envelope:
             cfg=cfg,
         )
         data = shell.reported(store, job, cfg, summary)
-        warnings = (*shell.queue_warnings(resolved, noun="track", age=age), *said)
+        warnings = (
+            *shell.queue_warnings(resolved, noun="track", age=age), *said,
+            # QUEUED IS NOT WRITTEN (U1213), with the command that writes it.
+            ctx.approved_not_run(job),
+        )
         return ctx.envelope(data=data, warnings=warnings)
 
 

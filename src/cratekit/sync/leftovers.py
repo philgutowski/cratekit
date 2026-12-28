@@ -22,18 +22,22 @@ restored, beside the mark record it follows.
 AN UNREAD RECORD REFUSES, never reading as empty: a mark over it could not
 write its own entries either, so it would mark a playlist over tracks nobody
 named.
+
+NO ENTRY'S REASON HOLDS A CREDENTIAL (R-3149). An older log may hold the
+account's session identifier, in the address a refused stream asked for: it is
+taken out as the log is read, and the next write leaves it out of the file.
 """
 
 from __future__ import annotations
 
 import json
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
 from cratekit.core import config, review
-from cratekit.core.cause import CratekitError, Scope, refuse
+from cratekit.core.cause import CratekitError, Scope, refuse, without_credentials
 from cratekit.sync import record_file
 
 RECORD_VERSION = 1
@@ -102,6 +106,13 @@ class Leftover:
 
     def to_json(self) -> dict[str, Any]:
         return {**{name: getattr(self, name) for name in _TEXT}, "track": dict(self.track)}
+
+
+def _cleaned(entries: Mapping[tuple[str, str], Leftover]) -> dict[tuple[str, str], Leftover]:
+    """The entries with no credential in a reason, every other word as it was (R-3149)."""
+    return {
+        key: replace(one, why=without_credentials(one.why)) for key, one in entries.items()
+    }
 
 
 def grouped(entries: Iterable[Leftover]) -> list[dict[str, Any]]:
@@ -191,6 +202,10 @@ class LeftoversLog:
 
     def read(self) -> dict[tuple[str, str], Leftover]:
         """Every entry by playlist and track, or the refusal; an absent log holds none."""
+        return _cleaned(self._stored())
+
+    def _stored(self) -> dict[tuple[str, str], Leftover]:
+        """The entries exactly as the file spells them."""
         raw = record_file.read_json(self.path, self._unusable)
         return {} if raw is None else self._recognize(raw)
 
@@ -237,12 +252,13 @@ class LeftoversLog:
     def update(
         self, change: Callable[[dict[tuple[str, str], Leftover]], dict[tuple[str, str], Leftover]]
     ) -> dict[tuple[str, str], Leftover]:
-        """Apply ``change`` to the entries under the lock; writes only on a change."""
+        """Apply ``change`` to the entries under the lock; writes only when the file would
+        change, a credential taken out of an older entry among the changes."""
         try:
             with config.exclusive_lock(self.lock_path):
-                entries = self.read()
-                after = change(dict(entries))
-                if after != entries:
+                stored = self._stored()
+                after = _cleaned(change(_cleaned(stored)))
+                if after != stored:
                     self._write(after)
                 return after
         except config.ConfigLockUnavailable as exc:

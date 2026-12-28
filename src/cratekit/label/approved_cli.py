@@ -46,7 +46,7 @@ from typing import Any
 from cratekit.acquire import listdoc, match, match_cli
 from cratekit.cli.output import Envelope
 from cratekit.core import active_taxonomy, review, routing, taxonomy
-from cratekit.core.cause import CratekitError, Outcome, refuse
+from cratekit.core.cause import CratekitError, Outcome, refuse, without_credentials
 from cratekit.core.review import Queue
 from cratekit.intake.missing_cli import LISTS_DIR
 from cratekit.label import catalogue, review_common, sweep
@@ -334,7 +334,9 @@ def _tracks_or_failure(found: catalogue.Catalogue, release: _Release) -> _Read |
     except catalogue.ReleaseUnresolvable as exc:
         return _Failed(release, GONE, str(exc))
     except Exception as exc:  # noqa: BLE001 - named per release, never swallowed
-        return _Failed(release, PROVIDER, f"{type(exc).__name__}: {exc}")
+        return _Failed(
+            release, PROVIDER, f"{type(exc).__name__}: {without_credentials(str(exc))}"
+        )
     wanted: list[match.Wanted] = []
     unreadable: list[str] = []
     for row in rows:
