@@ -598,6 +598,12 @@ def test_put_in_where_the_other_stood_it_moves_nothing(replaced, new):
     _all_stand(replaced, "1238", new=new)
 
 
+def test_and_where_the_one_it_replaced_has_left_the_collection(replaced):
+    _replaced(replaced, "8123", old="9", new="8")
+    exited(sync())
+    _all_stand(replaced, "8123")
+
+
 def test_so_does_each_put_in_after_it(replaced):
     """Each snapshot says anew which row the track was, though its link names the first."""
     _again(replaced, "8123")
