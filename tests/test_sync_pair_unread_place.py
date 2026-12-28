@@ -2971,6 +2971,7 @@ def test_a_place_the_kept_order_says_is_owed_is_held_there(four, order, unread, 
             "2341",
         ),
         ("1342", "34", (("rekordbox", "4321", "3421"), ("rekordbox", "1342", ""), ("", "1342", "4321")), "4321"),
+        ("4231", "24", (("account", "2431", ""), ("rekordbox", "4231", "2413"), ("", "4231", "2314")), "2314"),
     ),
     ids=(
         "never-owed",
@@ -2981,6 +2982,7 @@ def test_a_place_the_kept_order_says_is_owed_is_held_there(four, order, unread, 
         "one-alone-moved-there",
         "one-alone-moved-there-before",
         "two-traded-there-and-two-that-read",
+        "two-apart-from-each-other",
     ),
 )
 def test_a_place_tidal_has_stands_with_rekordbox_back_in_the_last_whole_syncs_order(four, order, unread, steps, tidal):
@@ -3034,11 +3036,12 @@ def test_a_place_owed_only_past_a_track_moved_on_tidal_since_is_owed_no_more(fou
     _stands(four, tidal, tidal)
 
 
-@pytest.mark.parametrize("skipped, ends", (("rekordbox", "4321"), ("account", "3214")))
+@pytest.mark.parametrize("skipped, ends", (("rekordbox", "3142"), ("account", "2314")))
 def test_a_place_is_owed_there_only_where_rekordboxs_order_was_written_to_tidal(four, skipped, ends):
-    """Written, it moved the others around 4 there. Skipped, nothing was moved, and Tidal's later order stands."""
-    _through(four, "1423", "4", ("account", "1324", "1342"), (skipped, "1423", ""), ("", "4132", "3214"))
-    _stands(four, ends, "3214")
+    """Written, it moved 3 and 4 around 2 there. Skipped, nothing was moved, and Tidal's later order stands."""
+    then = (skipped, "1432", ""), ("", "1432", "2314")
+    _through(four, "1432", "2", ("account", "1432", "2134"), ("rekordbox", "1342", ""), *then)
+    _stands(four, ends, "2314")
 
 
 # ── What a sync that skips a side says of a place the stop followed Tidal for (R-3120) ──
