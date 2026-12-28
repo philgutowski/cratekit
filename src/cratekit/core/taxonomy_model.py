@@ -506,6 +506,17 @@ class Taxonomy:
         )
         return place
 
+    def folder_problem(self, genre: str) -> str:
+        """Why :meth:`named_folder` answers None for a genre, or empty when it names a folder.
+
+        The other half of the same answer, so a refusal gives the reason the
+        test itself found (U1214).
+        """
+        _place, problem = _tag_place(
+            genre, self._by_id, self._by_display, self._routing_alias, self.fallback
+        )
+        return problem
+
     def former_places(self, bucket_id: str) -> tuple[tuple[str, "FormerPlace"], ...]:
         """Every former place one bucket declares or holds, with its declarer."""
         return self._former_places.get(bucket_id, ())
