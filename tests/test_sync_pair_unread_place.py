@@ -1472,6 +1472,8 @@ TAKEN = (
     (("unread 1", "account 2314", "skips rekordbox", "rekordbox 3214", "skips rekordbox", "account 1324", "skips rekordbox"), "1324"),
     # Two that changed places on Tidal then: which one moved is not known, and neither is let go.
     (("unread 12", "rekordbox 3124", "skips rekordbox", "account 2134", "skips rekordbox"), "2134"),
+    # Put back where it first stood, with rekordbox's order still owed and no stop: Tidal's is the last made.
+    (("unread 4", "account 1243", "skips rekordbox", "rekordbox 2134", "skips account", "account 1234", "skips account"), "1234"),
 )
 
 

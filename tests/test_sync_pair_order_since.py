@@ -2195,7 +2195,10 @@ def test_a_track_rekordbox_never_held_is_none_taken_out_of_it(four, last, ends):
     ids=("another order", "as Tidal", "4 out", "3 out"),
 )
 def test_a_move_no_sync_took_leads_after_a_skipped_sync_and_a_stop_by_both_questions(four, stop, off, last, ends):
-    """R-3108. Over an order made in rekordbox since, but none both sides stood in, nor past a track taken out."""
+    """R-3108. But not where both sides stood in one order since, nor past a track taken out.
+
+    "another order" ends as before R-3104 and this: with every track read it ends 4321, the order made last.
+    """
     _told(four, *KEPT_THEN, stop)
     assert _said_moved(four, leading=True) == [("1234", "4", "4")]
     if off:
