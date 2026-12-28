@@ -794,6 +794,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                 whole=short is None,
                 finishing=stopped is not None,
                 alias=alias,
+                as_key=as_key,
             )
         judges_unread = says_owed is not None
     passed_here = stopped_write is not None and order_left is None
@@ -1861,7 +1862,8 @@ def _unread_followed(
 
     With them, the keys of ``unread`` whose place in rekordbox the account is still owed
     (R-3053). WHAT THIS PLAN FOLLOWS CHANGES NONE OF IT: one is owed until a write puts its
-    row where the account lists it, or it reads where the account's order leads, since a sync
+    row where the account lists it, or stops with that owed (:func:`_says_owed`), or it reads
+    where the account's order leads, since a sync
     may skip rekordbox, and what reads here as such tracks alone moved may be another's move
     past them, or be put back.
 
@@ -2074,6 +2076,7 @@ def _says_owed(
     whole: bool,
     finishing: bool,
     alias: Callable[[str], str],
+    as_key: Callable[[str], str],
 ) -> Any:
     """The ``pairs.OrderLeft`` that says whose place each row stands in beside ``write``, or None (R-3079, R-3117).
 
@@ -2087,6 +2090,11 @@ def _says_owed(
     is known of every row or of none. Where the stopped order is still ``finishing``, only where
     no stop sent a move. None where it does not say, as in a record from before R-3053 or one
     kept past a stop whose moves may be why.
+
+    R-3120. NOR IS A ROW THE ORDER THAT STOP OWED REKORDBOX HOLDS still owed its place where no stop
+    sent a move: it followed the account there, later than what it kept as it began. One that order
+    leaves out is owed still, and so is one whose first release then is not the one ``listed`` first
+    now.
     """
     if kept is None and (
         write.sent_nothing
@@ -2094,6 +2102,10 @@ def _says_owed(
         else not pair_stopped.may_have_placed(write.stops, listed, unread, whole=whole, alias=alias)
     ):
         kept = held.order_left
+        if kept is not None and kept.owed is not None and write.sent_nothing:
+            then, now = ({alias(one): one for one in reversed(ids)} for ids in (write.row_order or (), listed))
+            took = {key for key, one in then.items() if now.get(key, one) == one}
+            kept = replace(kept, owed=tuple(row for row in kept.owed if as_key(row) not in took))
     return kept if kept is not None and kept.owed is not None else None
 
 
