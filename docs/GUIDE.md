@@ -3430,8 +3430,12 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   order made last in rekordbox still leads where you put rekordbox in the order Tidal stands in,
   or stood in before that sync wrote there, or where you have since taken out of rekordbox the
   track you moved, or every one it passed, that it held at the last sync that wrote both sides
-  (R-3104). With no sync you answered `skip` on before the stopped ones, it leads too where Tidal
-  still did not name the track at a second stopped sync (R-3073). Nor is a track read as moved
+  (R-3104). With no sync you answered `skip` on before the stopped ones, all this holds however
+  many stopped in a row, rekordbox put in the order any of them found Tidal in or left it in among
+  it, and the order the last of them owed is the one finished; but a track you move, or move again,
+  after one of them had sent moves to Tidal does not lead (R-3102), nor one that a sync you
+  answered `skip` on came next for before Tidal named it, where the stopped one's moves had put it
+  back among the others as it was. Nor is a track read as moved
   that a stopped sync's own moves carried while Tidal did not name it, where it stands as those
   moves leave it (R-3060), also where you moved other tracks on Tidal since and never it (R-3074);
   anywhere else it is judged as said here. Where the tracks Tidal names do stand as those moves
