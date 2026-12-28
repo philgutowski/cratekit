@@ -11,6 +11,7 @@ import ast
 import io
 import json
 import os
+import shlex
 from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
@@ -1234,8 +1235,12 @@ def test_the_jobs_a_pass_queues_run_to_done_through_the_existing_workers(
 
 
 def test_the_favourites_job_carries_a_gate_run_its_own_verb_owns(installed, exported):
-    run_id, _, _ = _confirmed(exported)
+    run_id, _, passed = _confirmed(exported)
     (job,) = [j for j in _jobs() if j.handler_key == "sync.favorites"]
+    # The approved sweep is only queued, and says so with its command (U1213).
+    (said,) = [one for one in passed["warnings"] if one["code"] == "approved-not-run"]
+    assert job.job_id in said["message"]
+    assert said["message"].endswith(shlex.join(["crate", *cli_jobs.argv_for(job)]))
     handed = gates.load(job.payload[jobs.GATE_RUN_KEY])
     assert handed.run_id != run_id
     assert handed.verb == sync_cli.FAVORITES_VERB

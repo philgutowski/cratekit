@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
 import shutil
 import sqlite3
 import subprocess
@@ -724,6 +725,25 @@ def block(store: JobStore, job_id: str, cause: Cause) -> Job:
     return transition(store, job_id, JobState.BLOCKED, cause=cause)
 
 
+def close_refused(store: JobStore, job_id: str, cause: Cause, *, root: Path | None = None) -> Job:
+    """Close an open job whose verb refuses it before any drive, as FAILED with ``cause`` (U1213).
+
+    For a refusal no later run of the job can get past, which would otherwise
+    leave it queued for ever. Under the driver lock, so a job a live driver
+    holds raises :class:`DriverHeld` and is not touched, and read again inside
+    it, so a job that closed meanwhile comes back as it ended. Every item not
+    settled fails with the cause, as the driver would have left it.
+    """
+    with driver_lock(job_id, root=root):
+        if not get(store, job_id).is_open():
+            return get(store, job_id)
+        release_claims(store, job_id)
+        for item in items(store, job_id):
+            if item.state is ItemState.PENDING:
+                fail_item(store, job_id, item.item_id, cause)
+        return transition(store, job_id, JobState.FAILED, cause=cause)
+
+
 def raise_for_state(job: Job) -> None:
     """Refuse for a job that did not end cleanly. THE ONE MAPPING every shell uses.
 
@@ -1214,6 +1234,32 @@ def evidence_or_raise(
 #: (R34). Deliberately not ``run_id``, which is the INTAKE run, another concept.
 GATE_RUN_KEY = "gate_run_id"
 
+#: What an envelope whose approval only queued its job warns with, and the kind
+#: ``status --owed`` lists such a job under while it stays queued (U1213).
+APPROVED_NOT_RUN = "approved-not-run"
+
+
+def command_line(argv: Sequence[str]) -> str:
+    """``argv`` as a person types it, the program's name in front."""
+    return shlex.join(["crate", *argv])
+
+
+def not_run_warning(job: Job, argv: Sequence[str]) -> dict[str, str]:
+    """Say that an approval only queued ``job``, with the command that runs it (U1213).
+
+    ``argv`` is the verb's own resume builder's, so the words and the resume
+    name one command. A queued job read as a finished one is how three tracks
+    were recorded as filed that nothing had filed.
+    """
+    return {
+        "code": APPROVED_NOT_RUN,
+        "message": (
+            f"nothing is written yet: the approval only queued job {job.job_id}, and "
+            f"nothing runs it by itself; to finish it, run: {command_line(argv)}"
+        ),
+    }
+
+
 #: The module the engine re-invokes, a module and never an installed console script.
 ENTRY_MODULE = "cratekit.cli"
 
@@ -1265,15 +1311,23 @@ def spawn(
 # The shell a queued verb drives its job through (U298)
 
 
-def advance(ctx, store: JobStore, job: Job, *, origin: Sequence[str], nothing_to_run: str):
+def advance(
+    ctx, store: JobStore, job: Job, *, origin: Sequence[str], nothing_to_run: str,
+    refused: Cause | None = None,
+):
     """Reconcile, refuse an empty job, drive it, and raise if it did not finish.
 
     NOT NAMED ``drive``: ``tests/test_handlers.py`` counts every call named
     ``drive`` and allows one. A job with no items is REFUSED, never driven,
     since :func:`drive` would take it straight to succeeded; ``nothing_to_run``
     says what that would have done. Returns as :func:`resumed` does.
+
+    ``refused`` is the verb's own refusal of a job it will not drive: an open
+    job is closed with it instead and it is raised (U1213, :func:`close_refused`).
     """
     job = reconcile(store, job.job_id)
+    if refused is not None and job.is_open():
+        job = close_refused(store, job.job_id, refused)
     if job.is_open() and not items(store, job.job_id):
         raise refuse(
             "internal-error",
@@ -1327,13 +1381,13 @@ del _moved
 # queue, and this module with every worker the pool spawns.
 __all__ = [
     "Scan", "frozen_walk", "item_path", "scan_audio", "walk_warnings", "warnings_of",
-    "ENTRY_MODULE", "GATE_RUN_KEY", "QUEUE_FILENAME", "SCHEMA_VERSION", "TERMINAL_STATES",
+    "APPROVED_NOT_RUN", "ENTRY_MODULE", "GATE_RUN_KEY", "QUEUE_FILENAME", "SCHEMA_VERSION", "TERMINAL_STATES",
     "Artifacts", "BatchHandler", "Batching", "DriveResult", "assert_free", "DriverHeld", "Handler",
     "Interrupt", "Item", "ItemState", "Job", "Declined", "Parked", "JobState", "JobStore",
     "Produced", "advance", "block", "by_ordinal", "cancel", "child_command", "claim",
-    "claim_batch", "commit_artifact", "complete_item", "decline_item", "drift", "drive",
+    "claim_batch", "close_refused", "command_line", "commit_artifact", "complete_item", "decline_item", "drift", "drive",
     "driver_lock", "enqueue", "evidence_or_raise", "fail_item", "frozen_config", "get",
-    "interruptible", "items", "join_run", "list_jobs", "lock_path", "log_path", "open_store", "read_store",
+    "interruptible", "items", "join_run", "list_jobs", "lock_path", "log_path", "not_run_warning", "open_store", "read_store",
     "READ_ONLY_TIMEOUT", "read_jobs",
     "progress", "queue_path", "raise_for_state", "read_reports", "reconcile", "release_claims",
     "reopen", "reported", "resumed", "retry", "spawn", "states_of", "store_dir", "transition",

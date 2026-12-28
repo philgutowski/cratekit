@@ -24,7 +24,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
-from cratekit.core.cause import answered_not_found
+from cratekit.core.cause import answered_not_found, without_credentials
 from cratekit.core.config import RemediedError
 from cratekit.core.provider_gate import GateSettings
 
@@ -120,6 +120,16 @@ class StreamRefused(RuntimeError):
     stream with a dead session's 401, so only a source that saw the lookup of that
     very track succeed raises this, and only once a track.
     """
+
+
+def error_text(exc: BaseException | str) -> str:
+    """A provider error's words with every address cut to its endpoint (R-3149).
+
+    An HTTP error quotes the whole address it asked for, the account's session
+    identifier in its query. Every message that quotes one takes its words here;
+    code that classifies an error reads the exception itself.
+    """
+    return without_credentials(str(exc), every_query=True)
 
 
 # The two outcome vocabularies
@@ -220,6 +230,8 @@ class TrackResult:
     tier: TierChoice | None = None
 
     def __post_init__(self) -> None:
+        # Kept as the job item's cause, so no adapter's error text is taken raw (R-3149).
+        object.__setattr__(self, "detail", error_text(self.detail))
         if self.outcome is TrackOutcome.ACQUIRED:
             if self.path is None:
                 raise ValueError(f"{self.key}: an acquired track must name the file it produced")
@@ -265,6 +277,7 @@ class InvocationResult:
     alternatives: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
+        object.__setattr__(self, "detail", error_text(self.detail))
         if self.requested:
             asked = set(self.requested)
             stray = [r.key for r in self.results if r.key not in asked]
@@ -793,5 +806,5 @@ __all__ = [
     "TrackOutcome",
     "TrackRequest", "TrackResult", "TrackSource", "UnknownAdapter", "acquire_one",
     "acquire_with_source", "classify_unavailable", "raise_if_defect", "decide_lossless", "dispatch",
-    "dispatch_invocation", "verify_applied",
+    "dispatch_invocation", "error_text", "verify_applied",
 ]

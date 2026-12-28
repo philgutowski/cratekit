@@ -25,7 +25,7 @@ from typing import Any
 
 from cratekit.acquire import match
 from cratekit.core import review, routing
-from cratekit.core.cause import CratekitError
+from cratekit.core.cause import CratekitError, without_credentials
 from cratekit.core.review import Queue
 from cratekit.core.routing import KindVerdict
 from cratekit.core.taxonomy import Taxonomy
@@ -416,7 +416,10 @@ class SweepGate:
         except ReleasesUnasked as exc:
             return unjudged(f"its tracks were not read: {exc}")
         except Exception as exc:  # noqa: BLE001 - not judged, and the release is filed
-            why = f"its tracks could not be read from the provider ({type(exc).__name__}: {exc})"
+            why = (
+                f"its tracks could not be read from the provider ({type(exc).__name__}: "
+                f"{without_credentials(str(exc))})"
+            )
             return unjudged(why)
         return judge_rows(self.declared, label_kind, rows, self._asking)
 
