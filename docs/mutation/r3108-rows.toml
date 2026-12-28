@@ -22,15 +22,13 @@ new = '''    led = True
 '''
 
 [[rows]]
-id = "M3_led_only_where_counted"
-description = "_leading: a move is let go only by a sync that itself counted one"
+id = "M3_taken_back_asked_at_every_sync"
+description = "_leading: a move put back where it was known is let go after stops alone too, which R-3102 keeps"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
-old = '''    led = one.merged.leader == pair_merge.ACCOUNT
-'''
-new = '''    led = one.unread_reordered and one.merged.leader == pair_merge.ACCOUNT
-'''
+old = '''return skipped and held.side_skipped and moved and not pair_merge.moved_among(known, now, (track,), one.account_now)'''
+new = '''return moved and not pair_merge.moved_among(known, now, (track,), one.account_now)'''
 
 [[rows]]
 id = "M4_earlier_lead_kept"
@@ -67,8 +65,8 @@ description = "_leading: a track our own write put back where it was known stays
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
-old = '''return moved and not'''
-new = '''return False and not'''
+old = '''return skipped and held.side_skipped and moved and not pair_merge.moved_among(known, now, (track,), one.account_now)'''
+new = '''return False'''
 
 [[rows]]
 id = "M8_where_it_stands_not_asked"
@@ -76,8 +74,8 @@ description = "_leading: a move is let go wherever the order kept has the track"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
-old = '''return moved and not pair_merge.moved_among(known, now, (track,), one.account_now)'''
-new = '''return moved'''
+old = '''return skipped and held.side_skipped and moved and not pair_merge.moved_among(known, now, (track,), one.account_now)'''
+new = '''return skipped and held.side_skipped and moved'''
 
 [[rows]]
 id = "M9_judged_by_the_list_read"
@@ -85,19 +83,17 @@ description = "_leading: whether our own write put a track back is judged by the
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
-old = '''listed, now, unseen)
-    return pairs.OrderLeft'''
-new = '''listed, one.account_listed, unseen)
-    return pairs.OrderLeft'''
+old = '''leading = _leading(one, held, was, taken, listed, now, unseen,'''
+new = '''leading = _leading(one, held, was, taken, listed, one.account_listed, unseen,'''
 
 [[rows]]
-id = "M10_unmoved_let_go"
-description = "_leading: a track that was not moved is let go with those that were"
-file = "src/cratekit/sync/pair_write.py"
+id = "M10_short_listing_asks_a_gate"
+description = "_said_again: a list served short with nothing to write asks a gate for what may lead alone"
+file = "src/cratekit/sync/pair_screen.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
-old = '''return moved and not pair_merge'''
-new = '''return not pair_merge'''
+old = '''return (replace(again, leading=said.leading) if one.withheld else again) == said'''
+new = '''return again == said'''
 
 [[rows]]
 id = "M11_leading_never_kept"
@@ -125,8 +121,8 @@ description = "_leading: starts from every move kept, not from those that may st
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py"]
-old = '''listed, kept.may_lead if kept is not None else (), lets_go)'''
-new = '''listed, kept.unseen if kept is not None else (), lets_go)'''
+old = '''listed, kept.may_lead if kept is not None else (), lets_go, skipped=skipped)'''
+new = '''listed, kept.unseen if kept is not None else (), lets_go, skipped=skipped)'''
 
 [[rows]]
 id = "M14_plan_leads_by_all"

@@ -1,7 +1,7 @@
 ---
 title: A track Tidal lists with no title or artist, moved there while a stopped sync pair's order is still to be finished, undoes the order made in rekordbox once it reads and a sync skipped a side
 found: at the review of R-3108, #1926, 2026-12-26.
-issue: yes
+issue: no
 ---
 
 **The mechanism.** The sync after the stop reads the move and holds the pair as it is, keeping nothing of the move. The next sync skips a side: only that one says the track was moved, so Tidal's order leads once the track reads, over the order the stop was making and over one made in rekordbox since. With every track read rekordbox's order leads. R-3108 mended the same end where a sync since the last whole one had already let the move lead (`pair_write._leading`); here the pair was synced whole in that order first, so what the track is judged from is the same order both ways. Not R-3110, which needs no stop.
@@ -10,4 +10,4 @@ issue: yes
 
 **Beside it**, in the same function and each its own fault: `r3108-a-place-put-back-after-a-write-that-sent-nothing.md` and `r3108-a-short-listing-after-a-stop.md`.
 
-**Closes when:** the script above ends 2, 3, 1, 4 through `sync pair`, and the one with no order made in rekordbox since 1, 3, 4, 2. An issue: an order a person made in rekordbox is undone and the pair said synced.
+**Closes when:** the script above ends 2, 3, 1, 4 through `sync pair`, and the one with no order made in rekordbox since 1, 3, 4, 2. Ledger only, by the board bar: it needs a stopped sync, a skipped side and a track with no title before it, and no track, row or file is lost.

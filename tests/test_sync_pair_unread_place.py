@@ -1485,6 +1485,13 @@ def test_a_move_a_sync_took_as_tidals_order_leads_over_none_made_since(four, ste
     _settled_as(four, *last)
 
 
+def test_known_wrong_an_order_made_after_one_put_back_under_an_owed_order_ends_1243_not_4231(four):
+    """R-3108's residual: that sync keeps the move back, which leads over the order made in rekordbox after it."""
+    _told(four, "unread 2", "account 2134", "skips rekordbox", "rekordbox 1243", "skips account", "account 1234")
+    _told(four, "skips rekordbox", "rekordbox 4231", "unread", "syncs", "syncs")
+    _settled_as(four, "1", "2", "4", "3")
+
+
 @pytest.mark.parametrize("synced, last", (((), "2134"), (("skips account",), "3214")), ids=("read-at-once", "synced-first"))
 def test_an_order_kept_by_a_sync_from_before_this_reads_as_it_did(four, synced, last):
     """R-3108. It says nothing of what may lead, so all it kept as moved does, until a sync since lets go of it."""

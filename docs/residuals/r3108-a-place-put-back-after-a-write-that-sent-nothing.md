@@ -1,7 +1,7 @@
 ---
 title: A track Tidal lists with no title or artist, put back there after a sync pair whose write stopped before its first move, loses that order once it reads where a sync since skipped a side
 found: at the second review of R-3108, #1926, 2026-12-26.
-issue: yes
+issue: no
 ---
 
 **The mechanism.** With a stopped write in hand a sync lets go of a track that stands where it was last known before the stop, since that write's own moves may have put it there (`pair_write._leading`, where `PairPlan.stop_ways` is not empty). A write that stopped before its first move has the order it began in as its one way, so it is asked the same, though it moved nothing. The end is what it was before R-3108. Kin to R-3096.
@@ -12,4 +12,4 @@ issue: yes
 
 **Beside it**, in the same function and each its own fault: `r3108-a-move-read-while-a-stopped-write-is-in-hand.md` and `r3108-a-short-listing-after-a-stop.md`.
 
-**Closes when:** the script above ends 1, 2, 3, 4 through `sync pair`, `test_a_move_a_sync_took_as_tidals_order_leads_over_none_made_since` holding. An issue: an order a person made on Tidal is undone and the pair said synced.
+**Closes when:** the script above ends 1, 2, 3, 4 through `sync pair`, `test_a_move_a_sync_took_as_tidals_order_leads_over_none_made_since` holding. Ledger only, by the board bar: it needs a stopped sync, a skipped side and a track with no title before it, and no track, row or file is lost.
