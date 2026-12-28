@@ -34,12 +34,14 @@ takes a card which is not attended first checks its comments carry no live
 
 `board.py show 11` reads the brief; CLAUDE.md's board section has the rest.
 
-**Opening rekordbox** (CLAUDE.md's standing constraints): a sync pass asks
-for it last, once every step that needs no screen is done, and asks in chat
-whether Phillip is at the Mac before the first `request_access` unless his
-last message is under ten minutes old or the sitting already holds that
-access (U1137, the `crate-sync` and
-`rekordbox-visit` skills); before it, no
+**Opening rekordbox** (CLAUDE.md's standing constraints): a sync pass
+lists every permission it may need in its first message and asks for the app
+access in its first minutes, beside a command already running (U1215). It
+opens rekordbox last, once every step that needs no screen is done, and asks
+in chat whether Phillip is at the Mac before it asks for full screen control,
+unless his last message is under ten minutes old (U1137, the `crate-sync` and
+`rekordbox-visit` skills). A request nobody answers is recorded and never
+sent again until he writes; before opening rekordbox, no
 Cratekit job is running and `crate doctor` reads both backup ages under five
 days; after quitting it, `rekordbox` and `rekordboxAgent` are both confirmed
 gone before any verb runs. Below five days a session opens rekordbox and

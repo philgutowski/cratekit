@@ -9,6 +9,7 @@ import contextlib
 import dataclasses
 import io
 import json
+import shlex
 import sqlite3
 from datetime import date
 from pathlib import Path
@@ -31,7 +32,7 @@ from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode
 from cratekit.write import rebuild, routing_cli
 from tests import _rehearse_witness as witness
-from tests.cli_drive import approve_and_queue
+from tests.cli_drive import approve_and_queue, approved_not_run
 from tests.test_config import valid_data
 from tests.test_rb_writer_db import RECORDED_APP_VERSION, _build_disposable_database
 from tests.test_restore import _refusal
@@ -293,6 +294,30 @@ def test_a_resort_with_no_change_plans_nothing_and_queues_nothing(both_native):
     again = _exited(_drive(["--run", run_id, "route", "resort"]))
     assert again["data"]["job_id"] == "", "a resort with nothing to add queued a job"
     assert again["data"]["state"] == "nothing-to-add"
+
+
+def test_an_approved_resort_says_it_is_only_queued_and_the_old_job_refuses(both_native):
+    """U1213: the warning names the run's own command, and a plan another run wrote refuses by name."""
+    cfg = config.load()
+    _run_a, old = approve_and_queue(["route", "resort"], GATE, rehearse=True)
+    run_id = _offered()["run_id"]
+    _decide(run_id, "apply")
+    queued = _exited(_drive(["--run", run_id, "route", "resort"]))
+    new = queued["data"]["job_id"]
+    command = f"crate --run {run_id} route resort --job {new}"
+    (warning,) = [one for one in queued["warnings"] if one["code"] == "approved-not-run"]
+    assert "nothing is written yet" in warning["message"], warning
+    assert warning["message"].endswith(command), warning
+    by_job = {shlex.split(one["command"])[-1]: one["command"] for one in approved_not_run()}
+    assert set(by_job) == {old, new} and by_job[new] == command
+
+    _exited(_drive(shlex.split(by_job[new])[1:]))
+    after = _below(cfg, both_native["genre"])
+    assert after, "the resort wrote nothing, so the old job has nothing to repeat"
+    code, refused = _drive(shlex.split(by_job[old])[1:])
+    assert code != int(ExitCode.OK) and "resort-plan-stale" in json.dumps(refused), refused
+    assert _below(cfg, both_native["genre"]) == after
+    assert approved_not_run() == []
 
 
 def _split(first: str, second: str):
