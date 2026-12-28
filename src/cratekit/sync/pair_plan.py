@@ -934,7 +934,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                 {remote_of(key): row for row, key in matched.items() if key in owed_now}
                 | {
                     one: content_of.get(alias(one), known[one])
-                    for one in _in_question(judged_pair, unread, known=known, links=links, alias=alias)
+                    for one in _in_question(held, unread, known=known, links=links, alias=alias)
                 }
             ),
             standing=frozenset(rows),

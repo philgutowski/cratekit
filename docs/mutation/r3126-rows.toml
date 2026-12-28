@@ -100,15 +100,13 @@ new = '''    held = _judged_from(one, held)
 '''
 
 [[rows]]
-id = "P1_never_asked"
-description = "plan_pair: a list in the order before is a person's, as before R-3126"
+id = "P1_untitled_by_the_add"
+description = "plan_pair: whether an untitled track moved, told from the add's own record"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_add_over_old_list.py"]
-old = '''        stood_before = _stood_before(held, order_left, tuple(listed_order or account_now), whole=short is None)
-'''
-new = '''        stood_before = None
-'''
+old = '''        counted_move(unread_move, judged_pair, listed_order,'''
+new = '''        counted_move(unread_move, held, listed_order,'''
 
 [[rows]]
 id = "P3_the_adds_leader"
@@ -116,7 +114,7 @@ description = "plan_pair: only the account's order put right, the leader and rek
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_add_over_old_list.py"]
-old = '''            order_left = stood_before if stood_before.leader else None
+old = '''            order_left = judged_pair.order_left
 '''
 new = '''            order_left = replace(order_left, account=stood_before.account)
 '''

@@ -273,7 +273,7 @@ from between the add and an order a person made since it reads just the same, so
 until a second reading minutes later agrees. That lapses six hours after the add, and is not said
 where the record was already that old when the add was asked for, since the list was then no old
 one. "The whole record" binds every rule that reads who moved what: one written later judged a track
-with no title from the add's own record, and had the old order lead again, so a plan hands them all
+with no title from the add's own record, and had the old order lead again, so a plan hands that one
 the pair as it judges it (`pair_plan._as_judged`).
 
 ## A stop leaves an order as a skipped side does (R-3044, 2026-12-24)
