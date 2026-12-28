@@ -39,6 +39,7 @@ from cratekit.acquire.adapter import (
     TierChoice,
     TrackRequest,
     TrackSource,
+    error_text,
     raise_if_defect,
     verify_applied,
 )
@@ -209,7 +210,7 @@ def raise_if_session_dead(exc: BaseException) -> None:
         return
     if is_authentication_failure(exc):
         raise AdapterAuthFailed(
-            f"the provider rejected the session mid-run ({exc})",
+            f"the provider rejected the session mid-run ({error_text(exc)})",
             remedy=Remedy.REAUTHENTICATE_PROVIDER,
         ) from exc
 
@@ -333,7 +334,7 @@ class _VendoredSource:
             authorised = tidal.login_token(do_pkce=True)
         except Exception as exc:  # noqa: BLE001 - translated, never swallowed
             raise AdapterAuthFailed(
-                f"the provider rejected the stored session ({exc})",
+                f"the provider rejected the stored session ({error_text(exc)})",
                 remedy=Remedy.REAUTHENTICATE_PROVIDER,
             ) from exc
         # Asked again after the login (R-705): the tool swallows a trip as False,
@@ -390,7 +391,7 @@ class _VendoredSource:
             raise StreamRefused(
                 f"the provider refused the stream of {key} right after the same session "
                 f"looked it up, so the account may not stream it; no sign in is needed "
-                f"({exc})"
+                f"({error_text(exc)})"
             ) from exc
 
     def _answers_now(self, key: str) -> bool:
@@ -730,8 +731,9 @@ def describe_cause(cause: BaseException | str) -> str:
     "The provider answered" only for a provider class, not the tool's own flow.
     """
     if isinstance(cause, str):
-        return f"the downloader logged {cause!r}"
-    named = f"{type(cause).__name__}: {cause}" if str(cause) else type(cause).__name__
+        return f"the downloader logged {error_text(cause)!r}"
+    said = error_text(cause)
+    named = f"{type(cause).__name__}: {said}" if said else type(cause).__name__
     if is_rate_limit(cause):
         return f"the provider rate limited the lookup ({named}), retry after the limit lifts"
     if isinstance(cause, _provider_errors()):
