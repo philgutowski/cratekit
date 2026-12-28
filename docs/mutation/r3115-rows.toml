@@ -200,3 +200,30 @@ surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_replaced.py", "tests/test_sync_pair_unread_first.py"]
 old = '''others, all_now, surely=True)'''
 new = '''others, all_now, in_doubt=True)'''
+
+[[rows]]
+id = "R23_an_order_tidal_never_took"
+description = "_unread_followed: a row is held though the sync that owed it skipped the account and moved nothing there"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_replaced.py", "tests/test_sync_pair_unread_first.py"]
+old = '''        if kept.leader == pair_merge.REKORDBOX and pair_merge.order_changed('''
+new = '''        if False and pair_merge.order_changed('''
+
+[[rows]]
+id = "R24_an_order_tidal_led"
+description = "_unread_followed: a place still owed after a sync the account's order led is let go"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_replaced.py", "tests/test_sync_pair_unread_first.py"]
+old = '''        if kept.leader == pair_merge.REKORDBOX and pair_merge.order_changed('''
+new = '''        if pair_merge.order_changed('''
+
+[[rows]]
+id = "R25_beside_those_not_read"
+description = "_unread_followed: an order Tidal took but for the tracks that do not read counts as never taken"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_replaced.py", "tests/test_sync_pair_unread_first.py"]
+old = '''            [key for key in left if key not in here], [as_key(row) for row in kept.rekordbox]'''
+new = '''            left, [as_key(row) for row in kept.rekordbox]'''
