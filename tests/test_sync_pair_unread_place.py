@@ -2489,3 +2489,201 @@ def test_a_stop_among_its_moves_is_finished(four, landed):
     four.right()
     exited(sync())
     _ends(four, "43251", "43251", "43251")
+
+
+def _owed_where_rekordbox_was_put_back(pair: Twice, unread: str = "4") -> None:
+    """R-3115. Synced whole as 1, 4, 2, 3, and rekordbox in that order again after a sync that skipped Tidal.
+
+    One that skipped rekordbox then put Tidal in it but for ``unread``, whose place there is where that write left it.
+    """
+    pair.puts("1", "4", "2", "3")
+    exited(sync())
+    _reads(pair, *unread)
+    pair.puts("1", "3", "2", "4")
+    _on_tidal(pair, "1342")
+    _skipping("account")
+    pair.puts("1", "4", "2", "3")
+    _skipping("rekordbox")
+
+
+@pytest.mark.parametrize("again", ((), ("account",), ("rekordbox",), ("rekordbox", "account")))
+def test_a_place_owed_is_held_though_rekordbox_is_back_in_the_last_whole_syncs_order(four, again):
+    """The card's, with a sync that skipped Tidal: both sides were left at 3, 2, 1, 4."""
+    _owed_where_rekordbox_was_put_back(four)
+    assert four.provider.members == ["t1", "t2", "t3", "t4"] and _owed(four) == "423"
+    four.puts("4", "1", "3", "2")
+    _on_tidal(four, "3214")
+    for side in again:
+        _skipping(side)
+        assert _owed(four) == "4"
+    for _ in range(2):
+        exited(sync())
+        _stands(four, "4321", "3214")
+    _reads(four)
+    exited(sync())
+    _settled_as(four, *"4321")
+
+
+def test_a_place_owed_is_held_with_neither_side_changed_since(four):
+    _owed_where_rekordbox_was_put_back(four)
+    exited(sync())
+    _stands(four, "1423", "1234")
+
+
+@pytest.mark.parametrize("tidal", ("4132", "4213"))
+def test_a_track_moved_on_tidal_since_its_place_was_owed_goes_where_it_was_moved(four, tidal):
+    _owed_where_rekordbox_was_put_back(four)
+    _on_tidal(four, tidal)
+    exited(sync())
+    _stands(four, tidal, tidal)
+
+
+def test_a_kept_order_that_does_not_say_what_is_owed_holds_no_place(four):
+    _owed_where_rekordbox_was_put_back(four)
+    _forgets_what_is_owed(four)
+    four.puts("4", "1", "3", "2")
+    _on_tidal(four, "3214")
+    exited(sync())
+    _stands(four, "3214", "3214")
+
+
+def test_with_every_track_read_tidals_order_leads_there_as_it_did(four):
+    _owed_where_rekordbox_was_put_back(four, unread="")
+    four.puts("4", "1", "3", "2")
+    _on_tidal(four, "3214")
+    exited(sync())
+    _settled_as(four, *"3214")
+
+
+def _through(pair: Twice, order: str, unread: str, *steps: tuple[str, str, str]) -> None:
+    """Synced whole in ``order``, then each sync's skipped side, if any, with where a person put each side before it."""
+    pair.puts(*order)
+    _on_tidal(pair, order)
+    exited(sync())
+    _reads(pair, *unread)
+    for skipped, rekordbox, tidal in steps:
+        pair.puts(*rekordbox)
+        if tidal:
+            _on_tidal(pair, tidal)
+        _skipping(skipped) if skipped else exited(sync())
+
+
+@pytest.mark.parametrize(
+    "order, unread, steps, ends",
+    (
+        # 1 put 2 past 4 on Tidal and never past 1, so 1 may not have moved.
+        ("1234", "1", (("account", "3241", "2314"), ("rekordbox", "1234", ""), ("", "1324", "2143")), ("1243", "2143")),
+        # Tidal's own move of 4 left 3 between the others, on another side of 2 than rekordbox has it.
+        (
+            "4231",
+            "3",
+            (("rekordbox", "2431", "2431"), ("rekordbox", "4231", ""), ("rekordbox", "4231", "4312"), ("", "4231", "")),
+            ("4123", "4312"),
+        ),
+        # Neither 3 nor 4 stands apart from a track that reads, and one of them is held.
+        ("4312", "34", (("account", "4312", "3421"), ("rekordbox", "4312", ""), ("", "4312", "3421")), ("4321", "3421")),
+    ),
+    ids=("another-moved-past-it", "between-two-moved", "apart-from-each-other"),
+)
+def test_a_place_the_kept_order_says_is_owed_is_held_there(four, order, unread, steps, ends):
+    _through(four, order, unread, *steps)
+    _stands(four, *ends)
+
+
+@pytest.mark.parametrize(
+    "order, unread, steps, tidal",
+    (
+        ("2314", "3", (("rekordbox", "3142", "1234"), ("rekordbox", "2314", "2134"), ("", "2314", "")), "2134"),
+        (
+            "3142",
+            "34",
+            (("account", "3412", ""), ("rekordbox", "3142", ""), ("rekordbox", "3142", "1432"), ("", "3124", "4321")),
+            "4321",
+        ),
+        ("3412", "31", (("account", "3412", "4132"), ("rekordbox", "3412", ""), ("", "1432", "4312")), "4312"),
+        ("4132", "23", (("account", "4123", "1342"), ("rekordbox", "4132", ""), ("", "4312", "2413")), "2413"),
+        (
+            "2143",
+            "14",
+            (("account", "3214", "2341"), ("rekordbox", "2143", ""), ("rekordbox", "4123", "2431"), ("", "4123", "")),
+            "2431",
+        ),
+        ("1234", "12", (("account", "1234", "2314"), ("rekordbox", "1234", ""), ("", "1243", "3124")), "3124"),
+        (
+            "2413",
+            "34",
+            (("rekordbox", "3421", "1234"), ("rekordbox", "2413", ""), ("rekordbox", "2413", "1342"), ("", "2413", "2341")),
+            "2341",
+        ),
+        ("1342", "34", (("rekordbox", "4321", "3421"), ("rekordbox", "1342", ""), ("", "1342", "4321")), "4321"),
+        ("4231", "24", (("account", "2431", ""), ("rekordbox", "4231", "2413"), ("", "4231", "2314")), "2314"),
+    ),
+    ids=(
+        "never-owed",
+        "apart-from-one-moved-there",
+        "traded-there",
+        "one-of-two-moved-there",
+        "rekordbox-moved-since",
+        "one-alone-moved-there",
+        "one-alone-moved-there-before",
+        "two-traded-there-and-two-that-read",
+        "two-apart-from-each-other",
+    ),
+)
+def test_a_place_tidal_has_stands_with_rekordbox_back_in_the_last_whole_syncs_order(four, order, unread, steps, tidal):
+    """Each as before R-3115."""
+    _through(four, order, unread, *steps)
+    _stands(four, tidal, tidal)
+
+
+@pytest.mark.parametrize("side", ("account", "rekordbox"))
+def test_a_place_owed_only_past_a_track_taken_off_since_is_owed_no_more(four, side):
+    _through(four, "1234", "1", ("account", "1234", "2134"), ("rekordbox", "1234", ""))
+    assert _owed(four) == "12"
+    four.puts("3", "1", "2", "4")
+    _on_tidal(four, "2143")
+    four.takes_off(side, "2")
+    exited(sync())
+    _stands(four, "143", "143")
+
+
+@pytest.mark.parametrize(
+    "skipped, moved, tidal", (("rekordbox", "", "12345"), ("account", "", "12345"), ("account", "1243", "23145"))
+)
+def test_a_place_owed_only_past_a_row_added_since_the_last_whole_sync_holds_no_row(four, skipped, moved, tidal):
+    """Nobody moved 2, and 5, put before it in rekordbox, was moved on Tidal since."""
+    _through(four, "1234", "2", (skipped, "1243", moved))
+    four.puts("1", "5", "2", "3", "4", add=("5",))
+    _skipping("rekordbox")
+    assert "2" in _owed(four)
+    _on_tidal(four, tidal)
+    exited(sync())
+    _stands(four, tidal, tidal)
+    _reads(four)
+    exited(sync())
+    _settled_as(four, *tidal)
+
+
+@pytest.mark.parametrize(
+    "order, unread, steps, tidal",
+    (
+        ("2431", "3", (("account", "4231", "4231"), ("rekordbox", "2431", ""), ("", "2143", "4231")), "4231"),
+        (
+            "4123",
+            "2",
+            (("rekordbox", "3241", "4231"), ("account", "3241", "1432"), ("account", "4123", ""), ("", "2134", "3142")),
+            "3142",
+        ),
+    ),
+)
+def test_a_place_owed_only_past_a_track_moved_on_tidal_since_is_owed_no_more(four, order, unread, steps, tidal):
+    _through(four, order, unread, *steps)
+    _stands(four, tidal, tidal)
+
+
+@pytest.mark.parametrize("skipped, ends", (("rekordbox", "3142"), ("account", "2314")))
+def test_a_place_is_owed_there_only_where_rekordboxs_order_was_written_to_tidal(four, skipped, ends):
+    """Written, it moved 3 and 4 around 2 there. Skipped, nothing was moved, and Tidal's later order stands."""
+    then = (skipped, "1432", ""), ("", "1432", "2314")
+    _through(four, "1432", "2", ("account", "1432", "2134"), ("rekordbox", "1342", ""), *then)
+    _stands(four, ends, "2314")

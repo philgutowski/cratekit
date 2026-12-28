@@ -470,6 +470,12 @@ carried a track that does not read along with it, since one of those stays behin
 rekordbox then followed it to a place nobody gave it. It now stays behind the one before that, but where two such
 rows change places and it follows the second.
 
+And rekordbox standing where the snapshot has it does not mean the snapshot is the last word (R-3115). A
+person can put it back there, and a skipped sync that order led has then moved the others on the account
+around a track it could not read. Asked whether rekordbox had changed, the plan judged by a snapshot whose
+sides agree. But the kept order names every row that stands on another side of any, so one is held only where
+a track that reads is between, or one of two that stand apart on each other alone.
+
 Nor is a sync that finishes the stopped order one that knows nothing (R-3117, 2026-12-26). Where it puts each row and
 what is owed are two questions: the stopped order answers the first, and what the stop kept still answers the second.
 Asked as one, the plan said not known, and as each write that keeps an order replaces the last, a plain second try that
