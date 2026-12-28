@@ -3536,8 +3536,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   since a stop that skipped rekordbox with Tidal's order leading, nothing of the
   stopped order is finished, and a row past syncs linked goes where Tidal lists it
   now (R-3082). A place rekordbox gave it that Tidal still lacked at the
-  stop is kept, unless you moved it on Tidal since past more than another one's move
-  explains. After a stop that had sent moves, only one you so moved since the syncs
+  stop is kept, unless the stop was itself taking Tidal's place for it, or you moved
+  it on Tidal since past more than another one's move explains. After a stop that had sent moves, only one you so moved since the syncs
   that read the playlist settled goes there, since a half done move may be what put
   any other where it stands. Nor is it placed where Tidal
   served the playlist short, where, of
@@ -3595,10 +3595,20 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   first move on Tidal, counts the same: after a stop rekordbox's order led it
   places the row itself (R-3118), and where it skips a side the next sync does
   (R-3079). So does one that finishes the stopped order with a side skipped, or
-  stops again before a move while finishing it (R-3117). A sync by a version
-  before these, one after a stop that had sent moves, and any after either until
-  a whole sync, and a whole sync straight after a stop Tidal's order
-  led that does not place the row itself do not say which led, so there
+  stops again before a move while finishing it (R-3117). At each of those, where
+  the stop was itself taking Tidal's place for the track to rekordbox, Tidal's
+  stands (R-3120). A sync counts the same too that skips a
+  side after a stop that had sent moves, with nothing left to finish, where none of
+  them can be why such a track stands where Tidal lists it, and the next sync places
+  the row: each track they took it past is back on its old side of it, or the fewest
+  moves that explain the order since have it moved itself (R-3116). A sync by a
+  version before these, one that finishes the order of a stop that had sent moves
+  where none since that stop has said it, one
+  after a stop whose moves may have put any such track where it stands or that Tidal
+  served without a track those moves knew, and any after either until a whole sync,
+  and a whole sync straight after a stop
+  that had sent moves, or that Tidal's order led and that does not place the row
+  itself, do not say which led, so there
   rekordbox's place is kept wherever the two sides differ. A place rekordbox still had
   for it at the last sync of both sides stands though you replace the row with
   another of the same recording before the track reads, whether the old one is
@@ -3628,7 +3638,14 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   beside another such track that the stopped order places (R-3107). With none, it stays behind
   that nearest one, and nothing names it. Moving one on Tidal while a plan
   that places it, or leaves it because it was back last, waits at its gate stops the
-  write as moved. An order written on
+  write as moved. So does moving one while a plan that rekordbox's order leads waits
+  there, where Tidal's order would lead a plan made after the move: nothing more is written,
+  and `crate sync pair` run again as a new run shows the plan that takes it. While
+  Tidal is still owed rekordbox's order, as once that run has written rekordbox, only a
+  move the next sync would take over that order stops it (R-3110), so not one back to
+  where Tidal is known to have had the track. Nor does Tidal found serving an older order,
+  asked for six hours after the pair's last sync. Otherwise an older order Tidal serves in
+  every read cannot be told from a move, so it stops the write too (R-3111). An order written on
   Tidal keeps it behind the track it follows there, except that a sync finishing a stopped order puts it
   where that order was taking it, not where the stopped move left it, and that it goes behind
   a row an earlier sync added after it, as above. Moving

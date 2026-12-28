@@ -174,6 +174,8 @@ between the answer and the pass, which was not driven end to end.
 
 **Closes when:** the list reads the answer the run holds now, or answering abort cancels the job that run queued. Ledger only.
 
+**Closed 2026-12-26, #1941.** A row the order the stop owed rekordbox holds is no longer said to be owed rekordbox's place, if the release that placed it is still its first on Tidal; one that order leaves out is owed still (`pair_plan._says_owed`). Two skipped syncs and no stop, which lose it the same way, are a residual of their own (`docs/restart/r3120.md`).
+
 ---
 
 ## R-3176. An approved job a dead driver left running, or one that is blocked, is not on the owed list

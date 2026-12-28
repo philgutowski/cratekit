@@ -344,6 +344,23 @@ def stands_as(track: str, now: Sequence[str], was: Sequence[str]) -> bool:
     return track in now and track in was and not passed_by(track, now, was)
 
 
+def surely_moved(track: str, was: Sequence[str], now: Sequence[str]) -> bool:
+    """Whether ``track``, which both orders hold, is itself moved in every reading of the fewest moves between them (R-3116).
+
+    No longest run that kept its order holds it. One that may as well have stood while others
+    were moved past it is not. More moves than the fewest may have been made, which no order says.
+    """
+    then = {key: index for index, key in enumerate(distinct(was))}
+    shown = [key for key in distinct(now) if key in then]
+    at = shown.index(track)
+    beside = [key for index, key in enumerate(shown) if (index < at) == (then[key] < then[track])]
+
+    def longest(keys: Sequence[str]) -> int:
+        return max(_rising([then[key] for key in keys]))
+
+    return longest(beside) < longest(shown)
+
+
 def _rising(values: Sequence[int]) -> list[int]:
     """How long the longest rising run ending at each value is."""
     ends: list[int] = []
@@ -543,5 +560,6 @@ def appended(now: Sequence[str], removed: Iterable[str], added: Sequence[str]) -
 __all__ = [
     "ACCOUNT", "ADDITION_LATER", "REKORDBOX", "REMOVAL_LATER", "TIME_UNKNOWN", "Base", "Call",
     "Merged", "Side", "Stopped", "appended", "as_held", "crossed", "distinct", "merge", "moved_among",
-    "order_changed", "out_of_run", "passed_by", "placed", "standing_as", "stands_as"
+    "order_changed", "out_of_run", "passed_by", "placed", "standing_as", "stands_as",
+    "surely_moved"
 ]
