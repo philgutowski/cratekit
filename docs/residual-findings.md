@@ -125,3 +125,63 @@ between the answer and the pass, which was not driven end to end.
 **Measured cost.** Driven on fakes: 3 served with no title, rekordbox 1, 3, 2, 4 synced, Tidal put to 2, 1, 4, 3, and two syncs that skipped rekordbox. Each said so, and rekordbox was not touched.
 
 **Closes when:** both clauses say the row will go there once rekordbox is synced. Ledger only: a wording.
+
+---
+
+## R-3172. A lapsed backup acknowledgment or an open rekordbox closes an approved adoption when its job is run late
+
+**Found:** at the round one review of #1972, U1213, 2026-12-27.
+
+**The mechanism.** `adopt move` checks the acknowledgment before it touches its job, so a late run refuses and the job stays queued. `adopt apply --job` leaves it to the worker, whose refusal fails the item, and the job closes. An approval found days later through the owed list is likely to meet exactly that, and must be planned and approved again. This was so before U1213, and changing it is an end the card does not name.
+
+**Measured cost.** One more plan, rehearsal and approval. Nothing is written, and the refusal says why.
+
+**Closes when:** `adopt apply --job` checks what a person can put right before it claims its item, as `adopt move` does. Ledger only.
+
+---
+
+## R-3173. A rekordbox playlist key that starts with a hyphen makes an export resume command the parser refuses
+
+**Found:** at the round one review of #1972, U1213, 2026-12-27.
+
+**The mechanism.** The resume line of a queued `export playlist` job prints the playlist as a bare word after the verb. A key that starts with a hyphen is read as an option, so the command the warning and the owed list give is refused before the verb runs. The line was built the same way before U1213, which only prints it in two more places.
+
+**Measured cost.** The reviewer drove the parser alone. rekordbox gives numeric ids, so only a playlist named by a title that starts with a hyphen can meet it.
+
+**Closes when:** the resume line puts the playlist where no value can be read as an option. Ledger only.
+
+---
+
+## R-3174. A queued rebuild gives no warning that nothing is written and is not on the owed list
+
+**Found:** at the round one review of #1972, U1213, 2026-12-27.
+
+**The mechanism.** `crate rebuild` queues a job and returns, as the approved verbs do, but its job carries no gate run, which is how U1213 tells an approval that only queued from work that waits by design. So its envelope gives no `approved-not-run` warning and the owed list does not name the job.
+
+**Measured cost.** Read, not driven. It is a recovery verb, run by hand with somebody watching.
+
+**Closes when:** the rebuild's queueing envelope says that nothing is written yet, with its command, and the owed list names its job. Ledger only.
+
+---
+
+## R-3175. A gate answered abort after its job was queued leaves the job on the owed list as approved
+
+**Found:** at the round one review of #1972, U1213, 2026-12-27.
+
+**The mechanism.** The owed list reads the queue and not the run's answers, so a run decided again as abort after its job was queued is still listed as approved and never run. Its command then meets the abort at the gate and writes nothing.
+
+**Measured cost.** One line that asks for a command which declines. The entry's detail names `crate job cancel`, which clears it.
+
+**Closes when:** the list reads the answer the run holds now, or answering abort cancels the job that run queued. Ledger only.
+
+---
+
+## R-3176. An approved job a dead driver left running, or one that is blocked, is not on the owed list
+
+**Found:** at the round one review of #1972, U1213, 2026-12-27.
+
+**The mechanism.** The `approved-not-run` kind of `crate status --owed` lists queued jobs alone, as card #1972 asks. A driver killed inside its item leaves the job `running` until the next resume moves it, and a job that stopped for a refusal a person can clear is `blocked`. Neither is listed, though each still holds an approval nobody finished.
+
+**Measured cost.** Read, not driven on a library. `crate job list` shows both, and the same resume command finishes the first.
+
+**Closes when:** the kind reads every open job that carries a gate run, saying which state it is in, without naming one a live driver holds. Ledger only.
