@@ -8,9 +8,11 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_one_unread.py", "tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_returned.py"]
 old = '''
-- followed.keys() if stopped is None else'''
+    if stopped is None or followed.keys() & set(rekordbox_keys):
+'''
 new = '''
-- followed.keys() if stopped is None and followed else'''
+    if followed.keys() & set(rekordbox_keys):
+'''
 
 [[rows]]
 id = "R2_never_after_a_stop"
@@ -19,9 +21,11 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_one_unread.py", "tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_returned.py"]
 old = '''
-- followed.keys() if stopped is None else'''
+    if stopped is None or followed.keys() & set(rekordbox_keys):
+'''
 new = '''
-- followed.keys() if stopped_write is None else'''
+    if stopped_write is None or stopped is not None and followed.keys() & set(rekordbox_keys):
+'''
 
 [[rows]]
 id = "R3_at_a_finish"
@@ -30,9 +34,11 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_one_unread.py", "tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_returned.py"]
 old = '''
- - followed.keys() if stopped is None else frozenset()'''
+    if stopped is None or followed.keys() & set(rekordbox_keys):
+'''
 new = '''
- - followed.keys()'''
+    if True:
+'''
 
 [[rows]]
 id = "R4_not_off_a_short_list"
@@ -41,9 +47,11 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_one_unread.py", "tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_returned.py"]
 old = '''
-- followed.keys() if stopped is None else'''
+    if stopped is None or followed.keys() & set(rekordbox_keys):
+'''
 new = '''
-- followed.keys() if stopped is None and short is None else'''
+    if stopped is None and short is None or followed.keys() & set(rekordbox_keys):
+'''
 
 [[rows]]
 id = "R5_not_where_no_order_is_written"
@@ -52,9 +60,11 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_one_unread.py", "tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_returned.py"]
 old = '''
-- followed.keys() if stopped is None else'''
+    if stopped is None or followed.keys() & set(rekordbox_keys):
+'''
 new = '''
-- followed.keys() if stopped is None and order_kept else'''
+    if stopped is None and order_kept or followed.keys() & set(rekordbox_keys):
+'''
 
 [[rows]]
 id = "R6_added_on_both_is_held_to_rekordbox"
@@ -63,7 +73,7 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_one_unread.py", "tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_returned.py"]
 old = '''
-    gained = frozenset(rekordbox_keys) if order_kept else frozenset()
+    gained = frozenset(rekordbox_keys) - held_then if order_kept else frozenset()
 '''
 new = '''
     gained = frozenset()
@@ -76,11 +86,11 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_one_unread.py", "tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_returned.py"]
 old = '''
-    if judging and held.order_left is not None:
-        # Kept'''
+    if judging and stopped is None and held.order_left is not None:
+'''
 new = '''
     if False:
-        # Kept'''
+'''
 
 [[rows]]
 id = "R8_not_beside_a_later_stop"
@@ -89,11 +99,11 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_one_unread.py"]
 old = '''
-    if judging and held.order_left is not None:
-        # Kept'''
+    if judging and stopped is None and held.order_left is not None:
+'''
 new = '''
-    if judging and order_left is not None:
-        # Kept'''
+    if judging and stopped is None and order_left is not None:
+'''
 
 [[rows]]
 id = "R9_no_place_left_to_the_merge"
@@ -102,9 +112,13 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_one_unread.py", "tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_returned.py"]
 old = '''
-listed_as, unplaced, gained=gained'''
+listed_as,
+            unplaced,
+            reads=(),'''
 new = '''
-listed_as, (), gained=gained'''
+listed_as,
+            (),
+            reads=(),'''
 
 [[rows]]
 id = "R10_added_on_both_leaves_no_place"
@@ -174,10 +188,10 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_one_unread.py", "tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_returned.py"]
 old = '''
-    gained = frozenset(rekordbox_keys) if order_kept else frozenset()
+ - held_then if order_kept else frozenset()
 '''
 new = '''
-    gained = frozenset(rekordbox_keys)
+ - held_then
 '''
 
 [[rows]]
@@ -187,12 +201,11 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_one_unread.py", "tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_returned.py"]
 old = '''
-    if base is not None:
-        gained -= set(base.rekordbox)'''
+    held_then = frozenset() if first_sync else frozenset(base.rekordbox)
+'''
 new = '''
-    gained -= set(base.rekordbox) if base is not None else gained
-    if False:
-        pass'''
+    held_then = frozenset(rekordbox_keys) if first_sync else frozenset(base.rekordbox)
+'''
 
 [[rows]]
 id = "R17_withheld_as_it_was"
@@ -225,9 +238,13 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_one_unread.py", "tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_returned.py"]
 old = '''
-listed_as, unplaced, gained=gained'''
+            reads=(),
+            held_then=held_then,
+'''
 new = '''
-listed_as, unplaced, gained=()'''
+            reads=(),
+            held_then=frozenset(rekordbox_keys),
+'''
 
 [[rows]]
 id = "R20_only_those_of_the_last_sync"
@@ -252,3 +269,72 @@ old = '''
 placed.insert(max((placed.index(one) + 1 for one in rows[:index] if one in placed), default=0), key)'''
 new = '''
 placed.insert(next((placed.index(one) + 1 for one in reversed(rows[:index]) if one in placed), 0), key)'''
+
+[[rows]]
+id = "R22_behind_one_held_at_a_skipped_sync"
+description = "plan_pair: one with no place goes behind a track rekordbox had behind it at a skipped sync"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_one_unread.py", "tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_reads.py", "tests/test_sync_pair_unread_returned.py"]
+old = '''
+            stood=frozenset(rekordbox_keys) - gained,
+'''
+new = '''
+            stood=(),
+'''
+
+[[rows]]
+id = "R23_ahead_of_one_both_have_ahead"
+description = "_with_rows_left: one with no place stays ahead of a track held at a skipped sync that both sides have ahead of it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_one_unread.py", "tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_reads.py", "tests/test_sync_pair_unread_returned.py"]
+old = '''
+set(stood).intersection(rows[index:])
+'''
+new = '''
+stood
+'''
+
+[[rows]]
+id = "R24_gained_taken_at_a_finish"
+description = "plan_pair: the finish of a stopped order takes Tidal's side of a track added since"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_one_unread.py", "tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_reads.py", "tests/test_sync_pair_unread_returned.py"]
+old = '''
+gained if stopped is None else ()
+'''
+new = '''
+gained
+'''
+
+[[rows]]
+id = "R25_not_held_to_those_that_read"
+description = "plan_pair: a row that reads and stays is put after those that do not, which are not held to it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_one_unread.py", "tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_reads.py", "tests/test_sync_pair_unread_returned.py"]
+old = '''
+            stay.difference(leading),
+            reads=stay,
+            given=given,
+            held_then=held_then,
+        )
+        leading, unplaced = pair_merge.standing_as(
+            leading, rekordbox_keys, keeping | withheld, listed_as, gained if stopped is None else ()
+        )
+'''
+new = '''
+            (),
+            reads=stay,
+            given=given,
+            held_then=held_then,
+        )
+        leading, unplaced = pair_merge.standing_as(
+            leading, rekordbox_keys, keeping | withheld, listed_as, gained if stopped is None else ()
+        )
+        leading = _with_rows_left(
+            leading, rekordbox_keys, listed_as, stay.difference(leading), reads=stay, given=given, held_then=held_then
+        )
+'''

@@ -58,8 +58,9 @@ The caller puts one that keeps rekordbox's place there too (R-3080, R-3106,
 
 **A MOVE OF SUCH A TRACK THERE IS A CHANGE OF THE ACCOUNT'S ORDER (R-3054).** ``keys`` cannot
 show one, so the caller says so (``Side.reordered``), and the account leads over an order
-made in rekordbox since, as it does for a track that reads. IT ENDS NO ORDER STILL OWED:
-with rekordbox as it was, the side that leads is the one that would have.
+made in rekordbox since, as it does for a track that reads. SO IT DOES OVER REKORDBOX'S ORDER
+the last sync left owed (R-3110), only where the caller takes the move as the later of the two
+(``Side.newer``). Not over one the base alone says is owed (R-1404).
 
 **AFTER A WRITE STOPPED PART WAY THROUGH ITS ORDER, CHANGED SINCE THAT WRITE
 (U225).** The caller hands in what it left (:class:`Stopped`), and each
@@ -116,7 +117,8 @@ class Side:
     ``listed`` is ``keys`` with the tracks it lists and cannot read in their
     places (R-3043), read only where it leads; empty says it has none to place.
     ``reordered`` says a person moved one of those since the order each side's change is
-    measured against (R-3054), read of the account alone.
+    measured against (R-3054), read of the account alone. ``newer`` says that move is taken
+    as later than the sync that left it (R-3110), the list being in no order known from before.
     """
 
     keys: tuple[str, ...]
@@ -125,6 +127,7 @@ class Side:
     removed_at: Mapping[str, datetime] = _NO_MOMENTS
     listed: tuple[str, ...] = ()
     reordered: bool = False
+    newer: bool = False
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "keys", distinct(self.keys))
@@ -280,12 +283,14 @@ def moved_among(
     beside: Iterable[str],
     *,
     in_doubt: bool = False,
+    surely: bool = False,
 ) -> frozenset[str]:
     """The ``tracks`` moved between two orders, judged by the ones ``beside`` them, over what both hold (R-3042).
 
     By the fewest moves that explain it: one is moved where it fits no longest run of
     ``beside`` that kept its order, so a track others were moved past is not. With
-    ``in_doubt`` one that fits some such run and not another is moved too.
+    ``in_doubt`` one that fits some such run and not another is moved too. With ``surely``
+    one is not where a move of another explains it in as few (R-3082).
     """
     then = {key: index for index, key in enumerate(distinct(was))}
     since = {key: index for index, key in enumerate(distinct(now)) if key in then}
@@ -306,7 +311,7 @@ def moved_among(
                 crossed = crossed or up + down - 1 == longest
             else:
                 ends[side] = max(ends[side], up if side < 0 else down)
-        if sum(ends.values()) < longest or in_doubt and crossed:
+        if sum(ends.values()) + surely < longest or in_doubt and crossed:
             moved.add(one)
     return frozenset(moved)
 
@@ -487,7 +492,7 @@ def merge(
         rekordbox_moved = order_changed(rekordbox.keys, stopped.rekordbox)
         if rekordbox_moved and not account_moved and not account.reordered:
             leader = REKORDBOX
-        elif not rekordbox_moved and not account_moved and stopped.leader == REKORDBOX:
+        elif not rekordbox_moved and not account_moved and stopped.leader == REKORDBOX and not account.newer:
             leader = REKORDBOX
     elif base is None and not order_kept and rekordbox.keys:
         # R-1416. A FIRST SYNC WHOSE ACCOUNT ORDER IS NEVER WRITTEN keeps the

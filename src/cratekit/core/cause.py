@@ -28,6 +28,7 @@ from __future__ import annotations
 import errno
 import json
 import os
+import re
 import sqlite3
 import stat
 from dataclasses import dataclass, field, replace
@@ -1338,6 +1339,54 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
 )
 
 
+#: An address and its query or fragment. A bare path is one only after ``url: ``, as
+#: ``requests`` and ``urllib3`` spell the request an error answered.
+_ADDRESS_QUERY = re.compile(
+    r"((?:https?://|(?<=url: ))[^\s\"<>?#]*)[?#]([^\s\"<>]*)", re.IGNORECASE
+)
+
+#: A query value whose name says it signs a request or stands for an account.
+_CREDENTIAL = re.compile(
+    r"(?:^|[?&;#]|%3F|%26|\\u0026)"
+    r"(?:[\w.-]*(?:session|token|secret|passw|signature|credential|(?:api|access)[_-]?key)[\w.-]*"
+    r"|\w*sig|sid|jwt|auth|authorization)(?:=|%3D)",
+    re.IGNORECASE,
+)
+
+#: The sentence's own punctuation after an address, which is given back.
+_CLOSING = re.compile(r"[).,;:\]}']*$")
+
+
+def without_credentials(text: str, *, every_query: bool = False) -> str:
+    """``text`` with no account credential left in an address it quotes (R-3149).
+
+    A provider's HTTP error ends in the address it asked for, and the account's
+    session identifier is in that address's query. An address naming a
+    credential loses its whole query, since a value beside it whose name is not
+    known here may be one too; every other word, an ordinary address with its
+    query and a file's own name among them, stays as it was. ``every_query`` is for text that IS an
+    HTTP error's: every address in it keeps its endpoint alone.
+    """
+
+    def told(found: re.Match[str]) -> str:
+        if every_query or _CREDENTIAL.search(found[2]):
+            return found[1] + _CLOSING.search(found[2]).group()
+        return found[0]
+
+    return _ADDRESS_QUERY.sub(told, text)
+
+
+def told_without_credentials(value: Any) -> Any:
+    """``value`` with every text in it told by :func:`without_credentials`."""
+    if isinstance(value, str):
+        return without_credentials(value)
+    if isinstance(value, Mapping):
+        return {name: told_without_credentials(held) for name, held in value.items()}
+    if type(value) in (list, tuple):
+        return type(value)(told_without_credentials(held) for held in value)
+    return value
+
+
 class UnknownReason(KeyError):
     """A cause was built with a slug the registry does not declare."""
 
@@ -1350,6 +1399,11 @@ class Cause:
     CLI means a hop re-created the cause and lost what was below. ``detail`` is
     never read for control flow; anything a caller branches on is a declared
     field.
+
+    ``message`` never holds a credential an address carried (R-3149), whoever
+    wrote it: a job record and an envelope keep it as it stands here, and an
+    older record that holds one is read without it. ``detail`` is told the same way
+    as it leaves, in :meth:`to_json`.
     """
 
     reason: str
@@ -1369,6 +1423,7 @@ class Cause:
                 f"inventing two slugs for one failure is how a vocabulary "
                 f"becomes three vocabularies."
             )
+        object.__setattr__(self, "message", without_credentials(self.message))
 
     @property
     def code(self) -> ExitCode:
@@ -1402,7 +1457,7 @@ class Cause:
             "scope": str(self.scope),
             "retryable": self.retryable,
             "origin": list(self.origin),
-            "detail": dict(self.detail),
+            "detail": told_without_credentials(self.detail),
             "inner": self.inner.to_json() if self.inner is not None else None,
         }
 
@@ -1570,5 +1625,6 @@ __all__ = [
     "AccessRefusal", "Cause", "CratekitError", "JobBlocked", "JobCancelled", "Outcome",
     "Remediation", "Scope", "UnknownReason", "access_refusal", "access_remedy",
     "answered_not_found", "answered_status", "classified", "failure_links", "name_the_database",
-    "nearest_status", "permission_denied", "rebuilt", "refuse", "widest_scope",
+    "nearest_status", "permission_denied", "rebuilt", "refuse", "told_without_credentials", "widest_scope",
+    "without_credentials",
 ]

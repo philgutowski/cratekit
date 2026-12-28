@@ -23,6 +23,7 @@ from tests.test_sync_pair_two_stops import pair as pair  # noqa: PLC0414
 from tests.test_sync_pair_two_unread import UNPLACED
 from tests.test_sync_pair_unread_place import _gate, _reads, _said, _stands, _stopped
 from tests.test_sync_pair_unread_replaced import _replaced
+from tests.test_sync_pair_unread_returned import _back, _withdrawn
 
 
 def _ends(four: Twice, rekordbox: str, tidal: str) -> None:
@@ -204,6 +205,19 @@ def test_so_too_beside_another_whose_row_was_replaced_since(four):
     _on_tidal(four, "4312")
     exited(sync())
     _stands(four, "1293", "4312")
+
+
+def test_one_with_no_place_goes_behind_a_track_a_skipped_sync_held_that_both_have_ahead(four):
+    """1 goes behind 3, the nearest, and 5, which stands there, is ahead of 1 on both sides."""
+    _withdrawn(four, "1")
+    _back(four, "2341", "1")
+    _skipping("account")
+    four.puts("4", "5", "3", "1", "2", add=("5",))
+    _back(four, "52341", "1")
+    _skipping("account")
+    _on_tidal(four, "42351")
+    exited(sync())
+    _stands(four, "42351", "42351")
 
 
 def _short(four: Twice, tidal: str) -> None:
