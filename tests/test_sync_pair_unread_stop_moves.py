@@ -52,7 +52,7 @@ WROTE = pytest.mark.parametrize("rekordbox", ("skip", "apply"))
 @pytest.mark.parametrize("again", ((), ("rekordbox",), ("account",)))
 @pytest.mark.parametrize("skipped", ("rekordbox", "account"))
 def test_tidals_place_stands_after_a_skipped_sync_past_a_stop_that_sent_moves(four, rekordbox, skipped, again):
-    """The first is the card's: rekordbox ended 4, 3, 1, 2, and Tidal too once 1 read."""
+    """The first is the card's: without the rule rekordbox ends 4, 3, 2, 1, and Tidal too once 1 reads."""
     _stops_among(four, "1243", rekordbox=rekordbox)
     assert _tidal(four) == "4123"
     _reordered_since(four, "1324", "1432")

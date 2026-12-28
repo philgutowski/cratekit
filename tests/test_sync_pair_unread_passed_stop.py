@@ -121,7 +121,7 @@ def test_a_record_from_before_what_is_owed_was_kept_is_judged_as_it_was(four, fo
 
 
 def test_a_stop_whose_moves_cannot_be_why_it_stands_there_says_whose_place_it_is(four):
-    """R-3116's card: the move put 4 before 1, and a person has put 1 first again. Rekordbox ended 4, 3, 1, 2."""
+    """R-3116's card: the move put 4 before 1, and a person has put 1 first again. It kept 4, 3, 2, 1."""
     _reads(four, "1")
     four.puts("1", "2", "4", "3")
     four.stopped_by(lands=True, rekordbox="skip", move=1)
