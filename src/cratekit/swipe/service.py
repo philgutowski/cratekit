@@ -419,7 +419,7 @@ class App:
         })
 
     def _answers(self, *, phone: str, body: bytes, **_ignored: Any) -> Response:
-        from cratekit.swipe.cli import _is_genre
+        from cratekit.swipe.cli import _is_genre, _why_not
 
         try:
             text = body.decode("utf-8")
@@ -427,7 +427,7 @@ class App:
             raise _bad("the batch is not UTF-8 text, so none of it was recorded",
                        "swipe-batch-invalid") from None
         try:
-            parsed = answers.parse_batch(text, _is_genre(self.cfg, text))
+            parsed = answers.parse_batch(text, _is_genre(self.cfg, text), _why_not(self.cfg))
         except RecursionError:
             raise _bad("the batch is nested too deeply to read, so none of it was recorded",
                        "swipe-batch-invalid") from None
