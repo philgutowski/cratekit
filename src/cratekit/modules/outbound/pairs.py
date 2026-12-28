@@ -828,11 +828,16 @@ class PairStore:
         """Keep what a write that recorded no snapshot left on the account, as :meth:`see` (R-2941)."""
         return self._replace(account_id, left=tuple(str(one) for one in tracks), left_at=str(at))
 
-    def doubt_order(self, account_id: str) -> None:
-        """Say rekordbox may no longer stand as a person left it since the snapshot, before a sync writes it (R-3113)."""
+    def doubt_order(self, account_id: str) -> bool:
+        """Say rekordbox may no longer stand as a person left it since the snapshot, before a sync writes it (R-3113).
+
+        Returns whether it was told until now, for the snapshot that sync may record.
+        """
         held = self.get(account_id)
-        if held is not None and held.order_told:
-            self._replace(account_id, order_told=False)
+        if held is None or not held.order_told:
+            return False
+        self._replace(account_id, order_told=False)
+        return True
 
     def leave_order(self, account_id: str, order: OrderLeft | None, ways: Sequence[Way]) -> Pair | None:
         """Keep the order a write that recorded no snapshot left on each side, or None, as :meth:`see` (R-3038).

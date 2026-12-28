@@ -116,11 +116,13 @@ def _record(
     *,
     rekordbox_after: Sequence[playlist_pair.Row] | None,
     account_after: Sequence[str] | None,
+    told: bool = False,
 ) -> bool:
     """Record both snapshots when the whole pair was written, else the links; whether it moved.
 
     A track held twice is recorded with both rows, so a later sync can tell
-    a removed copy from a track taken out and put back.
+    a removed copy from a track taken out and put back. ``told`` is whether the
+    last snapshot's order was, where this write has taken that off since (R-3113).
     """
     from cratekit.modules.outbound import pairs
 
@@ -143,7 +145,7 @@ def _record(
     owed: tuple[str, ...] = ()
     order_told = False
     if whole and (held := store.get(one.target.account_id)) is not None:
-        order_told = _order_told(one, held, account_after, rekordbox_after)
+        order_told = _order_told(one, held, account_after, rekordbox_after, told=told or held.order_told)
         if one.unread:
             owed = _owed_places(one, account_after, rekordbox_after, links={**held.links, **one.links})
     recorded = store.record(
@@ -191,13 +193,14 @@ def _stand_as(
 
 
 def _order_told(
-    one: PairPlan, held: Any, account: Sequence[str], rekordbox: Sequence[playlist_pair.Row]
+    one: PairPlan, held: Any, account: Sequence[str], rekordbox: Sequence[playlist_pair.Row], *, told: bool
 ) -> bool:
     """Whether the sides ``one`` leaves stand alike, or apart only by an order made in rekordbox (R-3113).
 
     Said as it is known, since a snapshot whose sides stand apart does not say whose order it
     is: one made on the account may never have been taken, where a track did not read or the
-    pair's account order is never written. Rekordbox's led by its own change, or had before.
+    pair's account order is never written. Rekordbox's led by its own change, or had before, as
+    the last snapshot ``told``.
     """
     there, here = _stand_as(one, account, rekordbox)
     if not pair_merge.order_changed(here, there):
@@ -207,7 +210,7 @@ def _order_told(
     before = [content_id for content_id, _row in one.rekordbox_before]
     return (
         held.rekordbox is None
-        or held.order_told
+        or told
         or pair_merge.order_changed(before, [member.content_id for member in held.rekordbox])
     )
 
@@ -905,6 +908,7 @@ def apply_pair(
     # NOR AGAIN IN A CONTINUE of a run that recorded its order: said later than that
     # record, it would read as a sync since that took another, and end the order owed.
     ordered_before = bool(steps.get(STEP_ORDERING) or steps.carried(STEP_ORDERING))
+    told = False
     if rekordbox:
         landed = steps.get(STEP_REKORDBOX)
         if isinstance(landed, dict):
@@ -915,7 +919,7 @@ def apply_pair(
             try:
                 if one.rekordbox_writes:
                     # R-3113. BEFORE THE COMMIT, since what follows may record no snapshot.
-                    pairs.PairStore(cfg).doubt_order(one.target.account_id)
+                    told = pairs.PairStore(cfg).doubt_order(one.target.account_id)
                     _forget_asked(one.target.account_id, one.change.removes, cfg)
                     with rb_writer.adds_only(db, adds_only):
                         written = playlist_pair.apply(
@@ -979,7 +983,7 @@ def apply_pair(
                 _leave_pending(cfg, one, done, rekordbox_after)
             return done
     done.snapshot = _record(
-        cfg, one, rekordbox_after=rekordbox_after, account_after=account_after
+        cfg, one, rekordbox_after=rekordbox_after, account_after=account_after, told=told
     )
     if account_after is not None and not done.snapshot and (done.account_added or done.account_removed):
         # R-2941. NOR DOES A SIDE SKIPPED AT ITS GATE move the snapshot over this write.
