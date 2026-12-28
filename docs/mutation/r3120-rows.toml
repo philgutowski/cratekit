@@ -52,23 +52,21 @@ description = "_says_owed: the stop's order is read over what a sync since kept"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py"]
-old = '''    if kept is not None or not write.sent_nothing:
-        return kept if kept is not None and kept.owed is not None else None
-    kept = held.order_left
-'''
-new = '''    if not write.sent_nothing:
-        return kept if kept is not None and kept.owed is not None else None
-    kept = held.order_left
-'''
+old = '''    if kept is None and (
+        write.sent_nothing
+        if finishing'''
+new = '''    if (
+        write.sent_nothing
+        if finishing'''
 
 [[rows]]
 id = "R7_sent_moves"
-description = "_says_owed: what a stop that sent moves kept is read"
+description = "_says_owed: a stop that sent moves is read as one that followed the account"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_passed_stop.py", "tests/test_sync_pair_unread_place.py"]
-old = '''    if kept is not None or not write.sent_nothing:'''
-new = '''    if kept is not None:'''
+tests = ["tests/test_sync_pair_unread_stop_moves.py", "tests/test_sync_pair_unread_place.py"]
+old = '''kept.owed is not None and write.sent_nothing:'''
+new = '''kept.owed is not None:'''
 
 [[rows]]
 id = "R8_last_release"
@@ -78,3 +76,12 @@ surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py"]
 old = '''({alias(one): one for one in reversed(ids)} for ids in (write.row_order or (), listed))'''
 new = '''({alias(one): one for one in ids} for ids in (write.row_order or (), listed))'''
+
+[[rows]]
+id = "R9_finishing"
+description = "_says_owed: at a sync that finishes the stopped order, that order is not read"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''kept.owed is not None and write.sent_nothing:'''
+new = '''kept.owed is not None and write.sent_nothing and not finishing:'''
