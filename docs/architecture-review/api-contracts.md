@@ -251,11 +251,11 @@ for an energy answer (`docs/GUIDE.md:756-757`, `:4364-4366`). A test pins this c
 (`tests/test_swipe_status.py:177-184`).
 
 The same facts are spelled in `src/cratekit/swipe/approve.py:66`, `web/contract.json:217`, `web/app.js:1311-1318`,
-`GateScreen.swift:120-126` and `GateSummary.swift:98-127`, which makes eight, and once more in the browser fake. The sentence for
-one wait, rekordbox left open, is written six times in three languages (`src/cratekit/swipe/auto_apply.py:96`,
-`src/cratekit/swipe/landing.py:88`, `web/app.js:1029`, `:1046`, `MenuSummary.swift:374`, `StatusReading.swift:511`). Some of that is
-right, since a menu and a phone speak differently, but they disagree too: after too many codes the service says to wait ten minutes
-(`src/cratekit/swipe/service.py:346`) and the page says a minute (`web/app.js:117`).
+`GateScreen.swift:120-126` and `GateSummary.swift:98-127`, which makes eight, and once more in the browser fake. UI-3 counts every
+such list, fourteen in all. The sentence for one wait, rekordbox left open, is written six times in three languages
+(`src/cratekit/swipe/auto_apply.py:96`, `src/cratekit/swipe/landing.py:88`, `web/app.js:1029`, `:1046`, `MenuSummary.swift:374`,
+`StatusReading.swift:511`). Some of that is right, since a menu and a phone speak differently, but they disagree too: after too many
+codes the service says to wait ten minutes (`src/cratekit/swipe/service.py:346`) and the page says a minute (`web/app.js:117`).
 
 **Why it matters as the code grows.** A sixth kind needs eight edits in four languages. Tests hold the two Swift lists and
 `approve.py` to the engine, and nothing holds the others. Energy was the fifth kind, and this is what happened.

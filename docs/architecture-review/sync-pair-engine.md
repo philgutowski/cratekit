@@ -269,7 +269,7 @@ From 8 November to 22 December `plan_pair` stayed between about 600 and 680 line
 - **Why it matters as the code grows:** the gate is the last brake on a wrong order, and by a search of their words 43 of the 88 open findings since R-2900 end in an order or a place undone. The brake does not say what it would catch.
 - **Recommended fix:** count the tracks that change place on each side and name them, in the item, the totals and `per_pair`. The plan already holds every moved rekordbox row with its old and new place (`held_moves`, `pair_model.py:732-734`), so that side needs only to be shown. Say it in the app. Keep both earlier orders of every pair written, for 30 days, in a file of their own. Then add `crate sync pair --undo RUN`, which plans from that file and asks the same gates. Verify with an order only fixture in the app's tests and a behaviour scenario. **Effort:** S for the first three, M for the undo. **Risk of ignoring it:** a hand made order is lost with a person's approval on record.
 
-### PAIR-7. Nearly half of the planner serves a case the records show once, and that once was our own reader's mistake
+### PAIR-7. Nearly half of the planner serves a case the records show once, and that once was the product's own reading mistake
 
 - **Severity:** MEDIUM.
 - **Status:** NEW as a cost. The records say openly that the case was never measured (R-1264, `docs/ledger/R-1100-R-1335.md:3328-3331`).

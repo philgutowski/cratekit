@@ -431,7 +431,7 @@ fine for a write path that should rarely change. It is a file split, not a decom
 of `STATE_FILES` (`core/state_files.py:331`) are named by one feature and 15 by several. One closed table is why a word cannot mean two exit codes and
 why a restore knows every file, and rows rarely conflict, so I would keep both for now.
 
-**Why it matters as the code grows.** `core` can never settle while feature facts live in it. 41 and 27 units changed these two files in 33 days.
+**Why it matters as the code grows.** `core` can never settle while feature facts live in it. 40 and 26 merges changed these two files since 25 November.
 
 **Recommended fix.** When either file passes about 2,000 lines, let each package declare its rows in a data only module and let `core` assemble them
 under the same tests. **Effort:** M, later. **Risk of ignoring it:** low.

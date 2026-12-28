@@ -50,7 +50,7 @@ seconds and each time the menu opens (`CratekitBar/CratekitBarApp.swift:107-119`
 | Phone, Stats sheet (U1048, `9eb424388`) | 7 | 646 | missed two screen lists, see UI-2 |
 | Phone, landing card (U1187, `1644e54e0`) | 19 | 1,014 | 293 of them one new Python module |
 | Menu bar, schedule panel (U1074, `c0183ead7`) | 18 | 1,236 | 4 Swift sources |
-| Menu bar, Back up now (U1081, `e05dd8e7e`) | 22 | 1,631 | 11 Swift sources for one button |
+| Menu bar, Back up now (U1081, `e05dd8e7e`) | 22 | 1,631 | 11 Swift sources, for one button and three small changes beside it |
 
 ## What is sound
 
@@ -261,7 +261,7 @@ These hold up and should be kept as they are.
   - "May this start now" is answered in five places in the engine: `SyncPass.swift:30-78`, `BackupRun.swift:86-114`,
     `SwipeReview.swift:82-88`, `SwipeWatch.swift:84` with `:96-99`, and `MenuSummary.swift:325-363`. `MenuSummary.swift:585` repeats
     the order of the first in a comment, so that the words match. Back up now had to teach itself to most of them, which is why it
-    touched 11 Swift files.
+    touched 11 Swift source files.
   - Work is slow because most sessions compile by pushing. One issue took 34 workflow runs with 24 failures, and 63 runs on five
     branches named for mutants had 60 failures, as intended there. A solution file says the engine builds on Linux, which the testing
     note covers.
@@ -328,8 +328,8 @@ These hold up and should be kept as they are.
 - **Status:** NEW as a count. Single cases are known in the ledger.
 - **Evidence.** `render()` is a fixed list (`src/cratekit/cli/render.py:843-888`). The items or totals of a plan are printed only for
   two named shapes (`:746`, `:774`). I gave a sample plan to the renderer for each of the 68 verbs that declare one: 67 printed
-  neither items nor totals. Both match verbs print nothing either. Gate screens are generic and do show their facts (`:966-1005`), so
-  a person approving a write is not blind.
+  neither items nor totals, and `setbuild` prints its report only when `--from-sets` asks for it. Both match verbs print nothing
+  either. Gate screens are generic and do show their facts (`:966-1005`), so a person approving a write is not blind.
 - **Why it matters as the code grows.** A person who tries a new verb by hand sees a run id, and must ask for JSON.
 - **Recommended fix.** One general summary: the totals, then the first ten items, then where the whole plan is.
 - **Effort:** S.

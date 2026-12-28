@@ -236,7 +236,7 @@ flowchart TB
 
 | Part | What | Note |
 |---|---|---|
-| Language | Python 3.12 and 3.13, Swift 5 for the app, plain JavaScript | 3.13 is allowed and never tested (ARCH-062) |
+| Language | Python 3.12 and 3.13, Swift 5 for the app, plain JavaScript | CI installs and lints on both, and the test suite never runs on 3.13 (ARCH-062) |
 | Command line | argparse over a static registry, 160 commands in 45 groups, 79 with a gate | |
 | Library database | pyrekordbox 0.4.4 exactly, SQLAlchemy 2.1 | 0.5.0 is out. The pin is deliberate, since the binding follows rekordbox's schema |
 | Streaming account | tidalapi 0.8, one paced gate (`core/provider_gate.py`) | 0.9 is out, held back by the vendored downloader |
@@ -257,7 +257,7 @@ flowchart TB
 | Type check | none in the project. One run of mypy for this review: 1,178 errors in 189 files, two of them live faults |
 | Coverage | configured and never run |
 | Browser scenarios of the phone page, twice | 123 and 124 of 125 passed. Two scenarios are unsteady, and the page is not at fault in the one that was traced (ARCH-034) |
-| Swift tests | not run here, they need the Mac toolchain. The project's own workflow runs them for changes under `app/` |
+| Swift tests | not run here, since this container has no Swift toolchain. The project's own workflow runs them on a Mac for changes under `app/` |
 | Build | the wheel installs in CI on 3.12 and 3.13, checked there on each pull request |
 
 ### What the history says
@@ -923,7 +923,8 @@ Paths in a list that start with a folder name such as `sync/` are under `src/cra
   `MenuSummary.swift:325-363`.
 - **What is wrong:** the split into a tested engine and thin views is right. But the order in which the app may start a
   sync, a backup or an apply by itself lives in the part with no tests, 1,395 lines. Five functions each answer "may this
-  start now". Adding one button, Back up now, touched 11 Swift files.
+  start now". The commit that added the Back up now button, with three small changes beside it, touched 11 Swift source
+  files.
 - **Why it matters as the code grows:** each long action must be taught to every other. Four actions make six pairs,
   eight make 28.
 - **Fix:** one type in the engine that knows what is running and answers `canStart(action)` with a reason in words. Then
@@ -1020,9 +1021,9 @@ Paths in a list that start with a folder name such as `sync/` are under `src/cra
 
 - **Where:** `tests/test_config.py`, `tests/test_restore.py`, `tests/test_sync_pair_order_since.py:16-30`,
   `docs/DEVELOPING.md:297-330`.
-- **What is wrong:** about 600 of 762 test files import another test file, in chains up to 20 deep. 2,900 patches name a
-  function by its module, so a function cannot move until every patch of its name is found, and a patch that stops
-  biting fails silently.
+- **What is wrong:** 600 of the 762 Python files under `tests/` import a test file, in chains up to 20 deep. 2,900
+  patches name a function by its module, so a function cannot move until every patch of its name is found, and a patch
+  that stops biting fails silently.
 - **Why it matters as the code grows:** every refactor asked for in this report pays this price.
 - **Fix:** a package `tests/worlds/` for the shared builders, and a guard that no test file imports another, with
   today's list only shrinking. Pass the few real seams (processes, clock, database opener, account, file mover) in as
@@ -1099,7 +1100,7 @@ Paths in a list that start with a folder name such as `sync/` are under `src/cra
 | ARCH-049. A run record is read, changed and saved with no lock | `cli/verbs/runs.py:194-221`, `cli/gates.py:674-683` | a terminal, the app, a phone and the night can all answer a gate | a revision number checked on save | S | a lost or misnamed answer |
 | ARCH-050. A feature toggle hides a command and switches nothing off | `core/profiles.py`, `pyproject.toml:145`, 33 modules outside `label` import it whatever the toggle says | it forces hidden imports, and the `web` and `desktop` extras are used by nothing | say that a toggle is a presentation setting, and drop the two extras | S | confusion |
 | ARCH-051. Some split files are still one module | `core/rb_call_time.py:14`, `core/session_call_time.py:14`, `core/restore_perform.py:35` | about 130 lookups that only a run can check, on the code that writes the library | no new use of the pattern, pass the collaborator in | S | low while there are three |
-| ARCH-052. Two central tables hold mostly facts about features | `core/cause.py:544`, `core/state_files.py:331` | 41 and 27 units changed them in 33 days | keep them now, let each package declare its rows once they pass about 2,000 lines | M, later | low |
+| ARCH-052. Two central tables hold mostly facts about features | `core/cause.py:544`, `core/state_files.py:331` | 40 and 26 merges changed them since 25 November | keep them now, let each package declare its rows once they pass about 2,000 lines | M, later | low |
 | ARCH-053. Small leaks at the edges | `cli/__init__.py:608` and `:942`, `tests/test_layering.py:97-106` | lists of features kept by hand in the dispatcher and in a guard | derive both | S | low |
 | ARCH-054. A second list of 35 refusal words that the product hardly reads | `cli/exit_codes.py:76-523` | a new author has two lists to choose from | move the remedies into `REASONS` | S | low |
 | ARCH-055. Reading the phone's deal changes the store | `swipe/store.py:755-768` | anything that repeats a GET deals again | a deal id from the page | S | tracks that come round late |
@@ -1108,13 +1109,13 @@ Paths in a list that start with a folder name such as `sync/` are under `src/cra
 | ARCH-058. 12 declared state entries have no reader or writer | `core/state_files.py` | restore and `doctor` trust this list | a test for it, and remove the dead ones | S | confusion |
 | ARCH-059. Some pair costs grow with the square of the data | `sync/pair_stopped.py:927-939`, `write/playlist_pair.py:432-438` | each written pair copies the whole database | one copy for the whole rekordbox half | M | little at 240 pairs |
 | ARCH-060. The merge does not check what it needs from its caller | `sync/pair_merge.py:508-515` | a track left out of its input vanishes with nothing said | assert that every kept track is in the result | S | a silent loss after a later edit |
-| ARCH-061. Most literal pins guard nothing | `tests/ratchets/reserved_causes/` | 42 percent of units edit a pin file | keep the check and the 132 pins that matter | S | friction |
-| ARCH-062. Python 3.13 is supported and never tested, coverage is configured and never run | `pyproject.toml:13` and `:235`, `.github/workflows/ci.yml:119-135` | the first user on 3.13 is its first tester | run both once a week | S | low |
+| ARCH-061. Most literal pins guard nothing | `tests/ratchets/reserved_causes/` | 42 percent of the changes to source edit a pin file | keep the check and the 132 pins that matter | S | friction |
+| ARCH-062. The test suite never runs on Python 3.13, and coverage is configured and never run | `pyproject.toml:13` and `:235`, `.github/workflows/ci.yml:119-135` | CI only installs, imports and lints on 3.13 (accepted, R-115), so a user there is the first to run most of the code | run both once a week | S | low |
 | ARCH-063. A second developer meets stale facts first | `README.md:26`, `docs/METHOD.md:242`, `:267`, `:409` | only the owner and the build sessions can continue the project | one page, `CONTRIBUTING.md`, under 600 words | S | a lost first day |
 | ARCH-064. Two open pages overwrite each other's answers | `swipe/web/outbox.js:159-189` and `:193-226` | a tablet or a desktop browser makes two tabs normal | one record per answer, keyed by its id | S to M | answers vanish with no message. The installed page has one window |
 | ARCH-065. Lists and settings on the phone have no room to grow | `swipe/web/app.js:615-668` and `:908-926` | each new option goes to whichever sheet has space | a settings sheet, a filter over the playlists, older pages of history | M | the page gets harder to use |
 | ARCH-066. Weak contrast on Approve, fixed text size, sheets that are not dialogs | `swipe/web/app.css:722-725`, `swipe/web/index.html:113` | every new screen copies the same values | a darker accent for buttons, sizes that follow the phone's setting | S | hard to read outdoors |
-| ARCH-067. The terminal prints nothing of most plans | `cli/render.py:746` and `:774` | 67 of 68 commands with a plan show neither its items nor its totals | one general summary | S | low, gates do show their facts |
+| ARCH-067. The terminal prints nothing of most plans | `cli/render.py:746` and `:774` | of the 68 commands with a plan, one prints its items, one does for a single option, and 66 print neither items nor totals | one general summary | S | low, gates do show their facts |
 | ARCH-068. No history of time or calls is kept | `core/pass_timings.py:9` | every fixed budget is met one day, and is found by hitting it | one line per step, and `doctor` warns at 80 percent | S | nights that stop for a reason known a week before |
 
 ## 5. Major changes and incremental improvements
@@ -1593,9 +1594,10 @@ These came up in the audits and are right as they are, for the reason the projec
 
 Nine domains were audited in parallel, each with its own note and its own evidence. Every Critical and High finding was
 then opened again line by line by the author of this report, and eight of them were driven or measured a second time on
-throwaway data. Claims that did not hold were corrected, dropped or lowered. Where a note and this report give different
-severities, the report is the later judgement. Numbers without a source next to them were measured
-for this review at the commit named on the first page.
+throwaway data. For the Medium and Low findings the cited lines were opened and most of the counts were made again with
+a second script. Claims that did not hold were corrected, dropped or lowered. Where a note and this report give
+different severities, the report is the later judgement. Numbers without a source next to them were measured for this
+review at the commit named on the first page.
 
 ### E. What might deserve a card
 

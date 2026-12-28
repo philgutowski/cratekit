@@ -242,20 +242,20 @@ This run: 33,976 cases, 38.0 minutes of wall time, 8,837 seconds of summed test 
 
 - **Severity:** LOW
 - **Status:** KNOWN AND ACCEPTED (U125, U296, R-61 at `docs/ledger/R-0001-R-0067.md:3772`). They fixed the merge conflicts and left the pins.
-- **Evidence.** `tests/ratchets/reserved_causes/` pins every kebab shaped string of 400 modules, 2,499 entries. 132 of them are one of the 35 reserved causes. The others are ordinary words, `utf-8` 92 times among them (`tests/ratchets/reserved_causes/core.py:6`). The check that catches the defect needs no list: it adds every literal in the tree to the key set and asserts that no offender appears (`tests/test_reserved_causes.py:3386-3396`). The pins only show that the population moved (`:3371`). 42% of units edit a pin file. 35 commits in the window edited nothing but pins or contract lists, and one changed product code "so no reserved cause pin moves" (`f809db266`). `CORE_NAMES_CEILING` was raised by one or two nine times since 2026-11-30, each time with a paragraph (`tests/test_import_rules.py:202`).
+- **Evidence.** `tests/ratchets/reserved_causes/` pins every kebab shaped string of 400 modules, 2,499 entries. 132 of them are one of the 35 reserved causes. The others are ordinary words, `utf-8` 92 times among them (`tests/ratchets/reserved_causes/core.py:6`). The check that catches the defect needs no list: it adds every literal in the tree to the key set and asserts that no offender appears (`tests/test_reserved_causes.py:3386-3396`). The pins only show that the population moved (`:3371`). 42% of the changes to source edit a pin file. 35 commits in the window edited nothing but pins or contract lists, and one changed product code "so no reserved cause pin moves" (`f809db266`). `CORE_NAMES_CEILING` was raised by one or two nine times since 2026-11-30, each time with a paragraph (`tests/test_import_rules.py:202`).
 - **Why it matters as the code grows.** The cost is small each time and falls on almost every second unit. A pin that is always updated and never argued with teaches builders to update pins.
 - **Recommended fix.** Keep the offender check and the pins of modules that hold a reserved cause. Drop the other 2,367 entries. For the ceiling, assert the list of approved names instead of its length, so the reason sits beside the name. Verify by planting one offender and seeing the test fail.
 - **Effort:** S.
 - **Risk of ignoring it:** friction only.
 
-### DX-12. Python 3.13 is supported and never tested, coverage is configured and never measured
+### DX-12. The test suite never runs on Python 3.13, and coverage is configured and never measured
 
 - **Severity:** LOW
 - **Status:** 3.13 is KNOWN AND ACCEPTED (R-115, `docs/ledger/R-0068-R-0156.md:2844`). Coverage is NEW.
 - **Evidence.** `pyproject.toml:13` allows 3.13. CI installs on it and runs no test there, "a real loss" by its own words (`.github/workflows/ci.yml:119-135`). `[tool.coverage]` stands at `pyproject.toml:235-246`. No workflow, script or doc runs it, and `pytest-cov` is not in the dev extra. 41 of 522 modules (12,518 lines) are named by no test file. Most are parts reached through a parent, such as `src/cratekit/modules/outbound/ledger_reserve.py` (708 lines) and `tidal_reads.py` (595). I did not measure whether their lines run.
 - **Recommended fix.** Run the check of DX-2 on 3.13 once a week. Run coverage with contexts once a week and keep the map from test to module. It shows which lines no test reaches, and it is the only sound base for running a change's own tests first, since the import graph cannot do it (DX-7).
 - **Effort:** S.
-- **Risk of ignoring it:** the first user on 3.13 is its first tester.
+- **Risk of ignoring it:** a user on 3.13 is the first to run most of the code there.
 
 ### DX-13. A second human developer would lose the first day to facts the repository does not state
 
