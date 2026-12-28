@@ -1,0 +1,164 @@
+name = "r3094"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_lately_always"
+description = "_old_said: a list other than the plan's is said synced lately whatever the hours"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_hours.py"]
+old = '''
+hours} hours ago and it" if hours else'''
+new = '''
+hours} hours ago and it" if False else'''
+
+[[rows]]
+id = "M2_own_no_hours"
+description = "_old_said: the plan's own list never says the hours"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_hours.py"]
+old = '''
+last sync on record" if hours else'''
+new = '''
+last sync on record" if False else'''
+
+[[rows]]
+id = "M3_days_for_hours"
+description = "_old_said: the hours counted in days"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_hours.py"]
+old = '''
+written) / timedelta(hours=1))'''
+new = '''
+written) / timedelta(days=1))'''
+
+[[rows]]
+id = "M4_continue_kept"
+description = "check: a list that gained a track still names a continue"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_hours.py"]
+old = '''
+                        lags=not gained,
+'''
+new = '''
+                        lags=True,
+'''
+
+[[rows]]
+id = "M5_read_kept"
+description = "check: the held read is not let go for the new run"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_hours.py"]
+old = '''
+                        listed=bool(gained),
+'''
+new = '''
+                        listed=False,
+'''
+
+[[rows]]
+id = "M6_gain_unsaid"
+description = "check: the gain is not said"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_hours.py"]
+old = '''
+track(s) since the plan" if gained else ""),'''
+new = '''
+track(s) since the plan" if False else ""),'''
+
+[[rows]]
+id = "M7_older_track_gained"
+description = "_gained: a track dated from before the plan counts"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_hours.py"]
+old = '''
+return put is not None and planned is not None and put > planned'''
+new = '''
+return put is not None and planned is not None'''
+
+[[rows]]
+id = "M8_at_that_moment"
+description = "_gained: a track dated at that very moment counts"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_hours.py"]
+old = '''
+return put is not None and planned is not None and put > planned'''
+new = '''
+return put is not None and planned is not None and put >= planned'''
+
+[[rows]]
+id = "M9_undated_gained"
+description = "_gained: an undated track counts"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_hours.py"]
+old = '''
+return put is not None and planned is not None and put > planned'''
+new = '''
+return put is None or (planned is not None and put > planned)'''
+
+[[rows]]
+id = "M10_own_adds"
+description = "_gained: the run's own additions count"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_hours.py"]
+old = '''
+known = {*one.account_listed, *one.account_adds}'''
+new = '''
+known = {*one.account_listed}'''
+
+[[rows]]
+id = "M11_any_track"
+description = "_gained: a track the plan read counts"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_hours.py"]
+old = '''
+known = {*one.account_listed, *one.account_adds}'''
+new = '''
+known = {*one.account_adds}'''
+
+[[rows]]
+id = "M12_own_write_unread"
+description = "_last_write: a run's own write is not what its pair is held to"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_hours.py"]
+old = '''
+        return steps.get(STEP_ACCOUNT)
+    return (held.left_at'''
+new = '''
+        return None
+    return (held.left_at'''
+
+[[rows]]
+id = "M13_no_moment"
+description = "held_at: the plan's moment never reads"
+file = "src/cratekit/sync/held_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_hours.py"]
+old = '''
+return str(raw.get("held") or "")'''
+new = '''
+return str("")'''
+
+[[rows]]
+id = "M14_not_given"
+description = "sync pair: the check is not told when the plan was held"
+file = "src/cratekit/sync/pair_cli.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_hours.py"]
+old = '''
+                        planned_at=held_plan.held_at(run_id),
+'''
+new = '''
+                        planned_at="",
+'''
