@@ -3430,8 +3430,12 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   order made last in rekordbox still leads where you put rekordbox in the order Tidal stands in,
   or stood in before that sync wrote there, or where you have since taken out of rekordbox the
   track you moved, or every one it passed, that it held at the last sync that wrote both sides
-  (R-3104). With no sync you answered `skip` on before the stopped ones, it leads too where Tidal
-  still did not name the track at a second stopped sync (R-3073). Nor is a track read as moved
+  (R-3104). With no sync you answered `skip` on before the stopped ones, all this holds however
+  many stopped in a row, rekordbox put in the order any of them found Tidal in or left it in among
+  it, and the order the last of them owed is the one finished; but a track you move, or move again,
+  after one of them had sent moves to Tidal does not lead (R-3102), nor one that a sync you
+  answered `skip` on came next for before Tidal named it, where the stopped one's moves had put it
+  back among the others as it was. Nor is a track read as moved
   that a stopped sync's own moves carried while Tidal did not name it, where it stands as those
   moves leave it (R-3060), also where you moved other tracks on Tidal since and never it (R-3074);
   anywhere else it is judged as said here. Where the tracks Tidal names do stand as those moves
@@ -3846,7 +3850,8 @@ crate swipe unheart
   `low`, `medium` or `high`.
 - **Whole or not at all.** One malformed answer, an unknown kind, an unknown
   genre or an answer with no phone refuses the whole batch and records
-  nothing. A batch sent twice is recorded once.
+  nothing. An unknown genre is refused with the reason `tag set` gives for
+  it. A batch sent twice is recorded once.
 - **Which answer stands.** For the four swipes, the latest by the phone's own
   time wins on a row across every phone, a tie going to the one that arrived
   later: a Keep on one phone after another phone's Delete keeps the track, and
@@ -5162,16 +5167,21 @@ folder's often does, is written as it is (`--playlist "BY GENRE + ENERGY /
 House / Funky House / Disco / High"`). A path that names no plain playlist, or
 two nodes, refuses. The genre must be one the taxonomy
 declares as a genre folder files by, and is refused before anything is read
-otherwise. It reads the backup acknowledgment, then shows every named row with
-its genre on the row and the file, what changes, and the genre folder it leaves
-(the one the tree files it in under its old genre) at an explicit gate
-(`tag.set.confirm`); a row is left and named when it has left the collection,
-its file is missing or unreadable, its file holds several genres, it already
-carries the genre on both and its file is marked set by hand, or `--leave
-CONTENT_ID` holds it. The run that
-applies takes the plan again and refuses `decision-stale` if anything moved.
-It writes the file's genre tag with its hand mark, and then the row's genre,
-and nothing else.
+otherwise, with the taxonomy's own reason (too coarse, filed by no exact
+declaration, or no row of its own in a folder that files by source genre) and
+the genres that work: first those nearest the word, a folder's own when the
+word names the folder, then every other. The refusal's detail carries
+`reason`, `offered` and `usable`. A `tag suggest --set` pick and a batch given
+to `swipe record` are refused in the same words, and a phone is sent the
+reason alone (U1214). It reads the backup acknowledgment, then shows every
+named row with its genre on the row and the file, what changes, and the genre
+folder it leaves (the one the tree files it in under its old genre) at an
+explicit gate (`tag.set.confirm`); a row is left and named when it has left
+the collection, its file is missing or unreadable, its file holds several
+genres, it already carries the genre on both and its file is marked set by
+hand, or `--leave CONTENT_ID` holds it. The run that applies takes the plan
+again and refuses `decision-stale` if anything moved. It writes the file's
+genre tag with its hand mark, and then the row's genre, and nothing else.
 
 **Suggesting genres for one batch (U1153).** `tag suggest --playlist PATH`
 offers only the rows the named playlist holds, by its row id or its path from

@@ -327,9 +327,29 @@ so one that says moved says it as of then: the plan asks whether the track stood
 finishes began.
 
 A stop keeps this for itself too (R-3073): before its first move it writes down what it could not read, so
-the record is there with no skipped sync before it. It is read only while that is the one stop since the
+the record is there with no skipped sync before it. It was read only while that was the one stop since the
 snapshot, since a second one's record is judged from where the first one's moves left the rest, and it said a
 track nobody touched was moved.
+
+After several stops in a row (R-3102) two things are asked. A stop keeps a move an earlier one knew of while
+the whole list stands as that one's own moves can have left it, or a move of ours past the track reads as the
+person having put it back. And the record alone does not lead: it can name a track nobody moved, where the
+last move is not known to have landed and another track was moved since. So the plan walks the stops in turn
+and asks for one that found the track moved from EVERY order the one before it can have left. Reading the
+record as enough led for such a track in one of the first 48 random histories. The same walk says which
+orders the person made on Tidal: rekordbox put as any of the stops found it or left it is no disagreement.
+
+The plan comes to such a move by two ways, and both must ask this. Where the first stop left rekordbox out,
+the second's record reads as one a later sync kept while still finishing the first, and that way led by the
+record alone: the review found it undoing an order the person had made on both sides. And of two tracks not
+read, the one the record does not name as moved is asked of the walk too, or our own moves name it.
+
+Leading is only ever by the order the last stop owes, so a move that order does not hold must not lead: it
+undoes the order made last in rekordbox and gives the person nothing for it. Once any stop has sent moves,
+the orders owed after it put a track not read back where they had it (R-3049). So the walk counts a move
+found while nothing had been sent, and lets go of a track found moved again after. The review found the
+first shape; the second led back to where the person had FIRST put the track, and a stop that sent none
+between two that did hid the first from a build that asked only the stop just before.
 
 A kept move is a reason to lead only while the two sides disagree about it. The first build led for one the
 person had since made in rekordbox too, and rewrote both sides, which already agreed, to the stopped order;
