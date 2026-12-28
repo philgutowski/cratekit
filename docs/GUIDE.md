@@ -3620,7 +3620,10 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   as one that stopped, was served a short list or skipped Tidal in a pair whose Tidal order
   is never written, nor after one that left a track it could not read in another place on
   each side, nor at the first sync of a pair by this version: there Tidal's order stands
-  as before, and the next move of the row is kept. Where Tidal's order
+  as before, and the next move of the row is kept. Under those limits too, a row put in for one
+  that was itself put in, the first still in your collection, stays where you put it in rekordbox,
+  and so does the first where you put it back (R-3196), where the last sync that recorded both
+  sides had the one it replaces. Where Tidal's order
   leads and such a track keeps rekordbox's place, it goes in Tidal's order where every other track
   stands on the side of it rekordbox has it on, whether or not another such track
   follows Tidal. A track you added on Tidal ahead of it stays ahead of it, unless

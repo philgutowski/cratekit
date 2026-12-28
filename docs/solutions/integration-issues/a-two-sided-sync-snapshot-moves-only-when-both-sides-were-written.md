@@ -451,6 +451,13 @@ and the review found four ways that lacked both and were in doubt. So the pair s
 every track read, and taken off before a sync writes rekordbox. A record without it is read as before. Record
 what is known, and let its absence mean not known. A row never replaced has that defect still.
 
+Where that row is itself replaced, it is in no playlist to be matched, and the link names neither it nor the
+one there now, so a place given with the second replacement was no change of order again (R-3196, 2026-12-28).
+Its match is known while it is there and never after, so the snapshot keeps it (`pairs.Pair.put_in`), and a
+gone row is read by what was said of it and never by the link. An entry is good only beside the link it was
+taken with: a sync that skips a side records links and moves no snapshot, so one whose link it changes is let
+go there, or a row the collection lost would be read by a rule for one that stayed.
+
 ## Where two sides stand says nothing of whose place it is (R-3053, 2026-12-24)
 
 After a skipped sync the sides stand apart by design, so that same disagreement is no longer a place
