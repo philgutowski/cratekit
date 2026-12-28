@@ -647,6 +647,19 @@ def test_it_stays_where_it_is_put_in_after_a_sync_that_skipped_a_side(replaced, 
     _all_stand(replaced, "8213")
 
 
+def test_it_stays_where_the_sync_before_finished_one_that_stopped(replaced):
+    """That sync's snapshot says which row the track was as any other's does."""
+    replaced.puts(*"9213")
+    replaced.stopped_by(lands=True, move=1)
+    for _ in range(2):
+        replaced.right()
+        exited(sync())
+    _held(replaced, "9213", "4213")
+    _again(replaced, "2183")
+    exited(sync())
+    _all_stand(replaced, "2183")
+
+
 def test_put_in_so_in_a_pair_whose_tidal_order_is_never_written_rekordbox_keeps_it(unordered):
     unordered.puts_in("8", "812")
     unordered.syncs("812", "123")
@@ -736,6 +749,46 @@ def test_with_the_first_gone_from_the_collection_since_it_is_as_it_was(replaced,
     _again(replaced, "8123")
     if skipped:
         _skipping(skipped)
+    exited(sync())
+    _held(replaced, "1238", "1234")
+
+
+def test_nor_does_a_sync_that_renewed_that_link_read_it_as_the_track(unordered):
+    """That sync moved no snapshot, whose word of the row is from beside the old link."""
+    unordered.world.sql("UPDATE djmdContent SET rb_local_deleted = 1 WHERE ID = '3'")
+    unordered.puts_in("8", "812")
+    _skipping("rekordbox")
+    unordered.stands("812", "123")
+    unordered.syncs("128", "123")
+
+
+def test_put_in_for_one_a_second_release_was_linked_to_since_is_as_it_was(replaced):
+    """The service withdrew that release again, and the row's link is its."""
+    replaced.world.codes["t4d"] = isrc("4")
+    replaced.provider.members.append("t4d")
+    _skipping("rekordbox")
+    replaced.provider.members.remove("t4d")
+    replaced.world.account.withdrawn.add("t4d")
+    _again(replaced, "8123")
+    exited(sync())
+    _held(replaced, "1238", "1234")
+
+
+@pytest.mark.parametrize("order, end", (("41239", "12394"), ("49123", "49123")))
+def test_the_first_back_beside_it_is_the_track_and_it_is_none(replaced, order, end):
+    """Tidal lists the track with no ISRC, so the link alone says which it is."""
+    replaced.world.codes["t4"] = ""
+    replaced.puts(*order, add=("4",))
+    exited(sync())
+    _held(replaced, end, end.replace("9", ""))
+
+
+@pytest.mark.parametrize("skipped", SIDES)
+def test_beside_the_first_at_a_sync_that_skipped_a_side_it_is_no_track_there(replaced, skipped):
+    replaced.puts(*"91243", add=("4",))
+    _skipping(skipped)
+    replaced.takes_off("rekordbox", "4")
+    _again(replaced, "1283")
     exited(sync())
     _held(replaced, "1238", "1234")
 

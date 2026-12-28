@@ -2508,13 +2508,13 @@ def _put_in_before(
 
     With the key it was read as, and the rows that are the track where one stands beside it: the
     one its link names, still in the collection, and the one there now, whose match is ``certain``.
+    Never one another release was linked to since, as which of the two it stood for is not known.
     """
-    releases = Counter(links.values())
-    here = set(content_of.values())
+    taken = {*content_of.values(), *links.values()}
     now = {
         track: content_of[remote_key(track)]
         for track, row in before.items()
-        if row not in here and remote_key(track) in content_of and track in links and releases[links[track]] == 1
+        if row not in taken and track in links and remote_key(track) in content_of
     }
     return {before[track]: (remote_key(track), (links[track], now[track])) for track in certain(now)}
 
