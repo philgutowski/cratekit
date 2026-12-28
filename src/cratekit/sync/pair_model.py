@@ -596,8 +596,9 @@ class UnreadMove:
     aliased: dict[str, str]
     canon: dict[str, str]
     #: R-3113. Each row put in for another its track's link still names, with the key it is read as
-    #: and that other row.
-    put_in: dict[str, tuple[str, str]] = field(default_factory=dict)
+    #: and the rows that are the track where one stands beside it: that other, and the one there now
+    #: where this one is gone (R-3196).
+    put_in: dict[str, tuple[str, tuple[str, ...]]] = field(default_factory=dict)
 
 
 @dataclass
@@ -740,6 +741,8 @@ class PairPlan:
     unread_reordered: bool = False
     #: R-3111. What a move of one after this plan is judged by, where rekordbox's order leads it.
     unread_move: UnreadMove | None = None
+    #: R-3196. Each track matched for certain to a row put in for the one its link still names, to that row.
+    put_in: dict[str, str] = field(default_factory=dict)
     #: U1112. Rows kept for a release the service swapped in for the one held.
     relinked: tuple[Relinked, ...] = ()
     #: U1112. Rows kept for an account track gone from the playlist that the

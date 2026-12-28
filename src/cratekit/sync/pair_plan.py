@@ -538,10 +538,11 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     listed_keys = tuple(account_keys)
     order_left = _kept_order(held, stopped_write) if judging else None
     matched = {content_of[key]: key for key in rekordbox_keys}
-    put_in: Mapping[str, tuple[str, str]] = {}
+    put_in: Mapping[str, tuple[str, tuple[str, ...]]] = {}
+    matched_in = _put_in_for(content_of, links, certain=certain)
     if not first_sync and based_on is None:
         # NEVER WHILE A STOP IS ON RECORD, one that leaves no order to finish among them (R-3081).
-        put_in = _put_in_for(content_of, links, certain=certain)
+        put_in = {**_put_in_before(held.put_in, content_of, links, certain=certain), **matched_in}
 
     def order_keys(content_ids: Sequence[str]) -> tuple[str, ...]:
         return _order_keys(content_ids, put_in, as_key=as_key)
@@ -1306,6 +1307,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         rekordbox_owed=rekordbox_owed,
         unread_reordered=unread_reordered,
         unread_move=unread_move if merged.leader == pair_merge.REKORDBOX else None,
+        put_in={remote_of(key): row for row, (key, _beside) in matched_in.items()},
         relinked=relinked,
         withdrawn=withdrawn,
         own_adds_off=tuple(one for one in account_removes if alias(one) in taken_off),
@@ -2479,7 +2481,7 @@ def _put_in_for(
     links: Mapping[str, str],
     *,
     certain: Callable[[Mapping[str, str]], Collection[str]],
-) -> dict[str, tuple[str, str]]:
+) -> dict[str, tuple[str, tuple[str, ...]]]:
     """Each row put in for another that is still in the collection, with the key it is read as and that other row (R-3113).
 
     The link of its track names the other for as long as the collection holds it, so a past
@@ -2492,19 +2494,41 @@ def _put_in_for(
         for key, row in content_of.items()
         if (track := remote_of(key)) in links and links[track] != row and releases[links[track]] == 1
     }
-    return {matches[track]: (remote_key(track), links[track]) for track in certain(matches)}
+    return {matches[track]: (remote_key(track), (links[track],)) for track in certain(matches)}
+
+
+def _put_in_before(
+    before: Mapping[str, str],
+    content_of: Mapping[str, str],
+    links: Mapping[str, str],
+    *,
+    certain: Callable[[Mapping[str, str]], Collection[str]],
+) -> dict[str, tuple[str, tuple[str, ...]]]:
+    """Each row :func:`_put_in_for` had at the last snapshot (``before``) that is gone since, another put in for it (R-3196).
+
+    With the key it was read as, and the rows that are the track where one stands beside it: the
+    one its link names, still in the collection, and the one there now, whose match is ``certain``.
+    """
+    releases = Counter(links.values())
+    here = set(content_of.values())
+    now = {
+        track: content_of[remote_key(track)]
+        for track, row in before.items()
+        if row not in here and remote_key(track) in content_of and track in links and releases[links[track]] == 1
+    }
+    return {before[track]: (remote_key(track), (links[track], now[track])) for track in certain(now)}
 
 
 def _order_keys(
-    content_ids: Sequence[str], put_in: Mapping[str, tuple[str, str]], *, as_key: Callable[[str], str]
+    content_ids: Sequence[str], put_in: Mapping[str, tuple[str, tuple[str, ...]]], *, as_key: Callable[[str], str]
 ) -> tuple[str, ...]:
     """The keys of the rows a side stood in, for who changed its order alone (R-3113).
 
     A row ``put_in`` for one its track's link still names stood as that track there too,
-    unless the linked one stood beside it.
+    unless the linked one stood beside it, or the one put in for it since (R-3196).
     """
     return tuple(
-        put_in[one][0] if one in put_in and put_in[one][1] not in content_ids else as_key(one)
+        put_in[one][0] if one in put_in and not set(put_in[one][1]).intersection(content_ids) else as_key(one)
         for one in content_ids
     )
 

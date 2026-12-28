@@ -175,6 +175,7 @@ def _record(
         ways_before=_ways_before(store.get(one.target.account_id), one, account_after) if whole else (),
         owed=owed,
         order_told=order_told,
+        put_in=one.put_in,
     )
     if whole:
         _let_go_passed(one.target.account_id, recorded.synced)
