@@ -7,6 +7,7 @@ from collections.abc import Sequence
 from contextlib import contextmanager
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 
@@ -19,6 +20,7 @@ from cratekit.sync import (
     pair_held,
     pair_merge,
     pair_model,
+    pair_plan,
     pair_stopped,
     pair_write,
 )
@@ -3201,3 +3203,19 @@ def test_a_row_of_two_releases_stands_where_the_first_does_after_that_stop(four,
         four.right()
     exited(sync())
     assert "".join(four.held) == "34125"
+
+
+@pytest.mark.parametrize("sent, owed", ((0, "4"), (1, "34")))
+def test_only_a_stop_that_sent_no_move_is_read_as_one_that_followed_tidal(sent, owed):
+    """Asked of the rule itself: no script found stops so after a move, where Tidal's order led."""
+    at = datetime(2026, 12, 1, tzinfo=UTC)
+    stop = pair_stopped.StoppedWrite(
+        run_id="run", account_id="pl", at=at, start=tuple("3124"), target=tuple("3124"), leader=pair_merge.ACCOUNT,
+        rekordbox=(), written=False, links={}, moving_at=at if sent else None, sent=sent, moves_recorded=True,
+        row_order=("3",),
+    )
+    left = pairs.OrderLeft(tuple("3124"), tuple("1243"), pair_merge.ACCOUNT, at.isoformat(), owed=("3", "4"))
+    said = pair_plan._says_owed(
+        SimpleNamespace(order_left=left), stop, None, listed=tuple("3412"), unread={"3"}, whole=True, finishing=False, alias=str, as_key=str
+    )
+    assert "".join(said.owed) == owed
