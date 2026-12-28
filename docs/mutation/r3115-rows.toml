@@ -44,8 +44,8 @@ description = "_unread_followed: a row apart only from a track moved on the acco
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_replaced.py", "tests/test_sync_pair_unread_first.py"]
-old = '''if key in all_now and key not in moved and'''
-new = '''if key in all_now and'''
+old = '''elsewhere = moved | set(withdrawn)'''
+new = '''elsewhere = set(withdrawn)'''
 
 [[rows]]
 id = "R6_apart_from_one_taken_off"
@@ -53,8 +53,8 @@ description = "_unread_followed: a row apart only from a track gone from the acc
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_replaced.py", "tests/test_sync_pair_unread_first.py"]
-old = '''if key in all_now and key not in moved and'''
-new = '''if key not in moved and'''
+old = '''if key in all_now and key not in elsewhere'''
+new = '''if key not in elsewhere'''
 
 [[rows]]
 id = "R7_every_row_is_named"
@@ -153,8 +153,8 @@ description = "_unread_followed: a row whose release the service swapped is read
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_replaced.py", "tests/test_sync_pair_unread_first.py"]
-old = '''if key in all_now and key not in moved and'''
-new = '''if key in now and key not in moved and'''
+old = '''if key in all_now and key not in elsewhere'''
+new = '''if key in now and key not in elsewhere'''
 
 [[rows]]
 id = "R18_a_swapped_one_never_moved"
@@ -180,5 +180,23 @@ description = "_unread_followed: a track the service withdrew and listed again l
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_returned.py"]
-old = ''' and key not in withdrawn)'''
-new = ''')'''
+old = '''moved | set(withdrawn) | pair_merge'''
+new = '''moved | pair_merge'''
+
+[[rows]]
+id = "R21_apart_from_one_moved_since"
+description = "_unread_followed: a row is held past a track that reads and was moved on the account since"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_replaced.py", "tests/test_sync_pair_unread_first.py"]
+old = '''moved | set(withdrawn) | pair_merge.moved_among(left, all_now, others, all_now, surely=True)'''
+new = '''moved | set(withdrawn)'''
+
+[[rows]]
+id = "R22_that_track_moved_for_certain"
+description = "_unread_followed: one that a move of another explains as well counts as moved since"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_replaced.py", "tests/test_sync_pair_unread_first.py"]
+old = '''others, all_now, surely=True)'''
+new = '''others, all_now, in_doubt=True)'''

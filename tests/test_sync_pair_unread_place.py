@@ -2656,3 +2656,20 @@ def test_a_place_owed_only_past_a_row_added_since_the_last_whole_sync_holds_no_r
     _reads(four)
     exited(sync())
     _settled_as(four, *tidal)
+
+
+@pytest.mark.parametrize(
+    "order, unread, steps, tidal",
+    (
+        ("2431", "3", (("account", "4231", "4231"), ("rekordbox", "2431", ""), ("", "2143", "4231")), "4231"),
+        (
+            "4123",
+            "2",
+            (("rekordbox", "3241", "4231"), ("account", "3241", "1432"), ("account", "4123", ""), ("", "2134", "3142")),
+            "3142",
+        ),
+    ),
+)
+def test_a_place_owed_only_past_a_track_moved_on_tidal_since_is_owed_no_more(four, order, unread, steps, tidal):
+    _through(four, order, unread, *steps)
+    _stands(four, tidal, tidal)
