@@ -1,7 +1,7 @@
 ---
 title: Where a sync that skipped rekordbox added a row on Tidal and moved it up its list behind a track Tidal lists with no title or artist, and a list served short comes before the whole sync, or such a track was moved on Tidal before the row was added, the row goes behind it on both sides
 found: at the second review of R-3130, #1953, 2026-12-27.
-issue: yes
+issue: no
 ---
 
 **The mechanism.** The kept order then holds a guess at where a track not listed stands, or a move no sync took as where the track stands, and names it (`pairs.OrderLeft.unseen`). It cannot say whether a person moved the row, the unread track or neither, so `pair_plan.plan_pair` asks R-3130's rule only where it names none, and leaves every other row to R-3081's, which puts back only one still last on Tidal. Judging from where each track was last known to stand was tried at R-3130 and undid moves a person had made on Tidal, in four ways.
@@ -10,4 +10,4 @@ issue: yes
 
 Neither R-3132, a stop before its first move, nor R-3133, an unread track that reads again, whose rows are last on Tidal.
 
-**Closes when:** the kept order says of each unread track and each row owed its place whether a person moved it since the row was added, a list served short included, and the rule asks that, driven through `sync pair`. An issue: an order a person made in rekordbox is undone and the pair said synced.
+**Closes when:** the kept order says of each unread track and each row owed its place whether a person moved it since the row was added, a list served short included, and the rule asks that, driven through `sync pair`. Ledger only, by the board bar: it needs a skipped sync and a track with no title before it, and no track, row or file is lost.

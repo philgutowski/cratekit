@@ -3,14 +3,15 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from datetime import datetime, timedelta
 from typing import Any
 
 from cratekit.acquire import listing as provider_listing
 from cratekit.core import config, rb_writer
 from cratekit.core.cause import CratekitError, refuse
 from cratekit.intake import cli as intake_cli
-from cratekit.sync import pair_merge, pair_stopped, unavailable
+from cratekit.sync import pair_merge, pair_plan, pair_stopped, unavailable
 from cratekit.sync.pair_model import (
     _ORIGIN,
     ACCOUNT_GATE,
@@ -30,6 +31,7 @@ from cratekit.sync.pair_model import (
     Place,
     Relinked,
     Target,
+    UnreadMove,
     scoped_tops,
 )
 from cratekit.sync.pair_read import pair_jobs
@@ -63,6 +65,7 @@ def _held_classes() -> dict[str, type]:
         Place,
         Relinked,
         Unpaired,
+        UnreadMove,
         pair_merge.Merged,
         pair_merge.Call,
         playlist_pair.Change,
@@ -211,7 +214,8 @@ class Moved:
     #: U1144. The account listing read now holds other tracks than the plan
     #: read, so the read the plan was made from no longer stands.
     listed: bool = False
-    #: R-2926. The provider served it out of step, so nothing says it moved and
+    #: R-2926. The provider served it out of step and it holds no track put there
+    #: since the plan (R-3094), so nothing says it moved and
     #: the run goes on once it is served as it stands.
     lags: bool = False
 
@@ -241,7 +245,7 @@ class Moved:
 
 def check(
     cfg: config.Config, planned: Plan, steps: Any = None, *, store, unread: str = "",
-    continues: str = "",
+    continues: str = "", planned_at: str = "",
 ) -> dict[str, tuple[str, ...]]:
     """Refuse a write whose lists moved since the plan the gates showed, before anything is written.
 
@@ -253,7 +257,8 @@ def check(
     a track. Anything moved refuses ``decision-stale`` naming every list,
     and the held read of each account playlist read other than the plan read
     it is let go (U1144), so the next plan is made from the account. ``continues``
-    is the command that continues this run, named when only the provider is waited on.
+    is the command that continues this run, named when only the provider is waited on, and
+    ``planned_at`` when its plan was held, which tells a track put on the account since.
 
     Answers each account listing as read, every unread track in its place
     (R-1264), so a pair with nothing to write there keeps it as its snapshot.
@@ -265,7 +270,7 @@ def check(
     from cratekit.label import catalogue
     from cratekit.modules.outbound import pairs
     from cratekit.modules.outbound.pairs import ACCOUNT_SIDE, REKORDBOX_SIDE
-    from cratekit.sync import pair_held
+    from cratekit.sync import pair_held, pair_read
 
     def of(one: PairPlan) -> PairSteps:
         return PairSteps(steps, one.target.key)
@@ -336,28 +341,27 @@ def check(
                     )
                 )
                 continue
+            if listing.window == provider_listing.WINDOW_STALE and _old_place_alone(
+                one, document.pairs.get(account_id), there, listing
+            ):
+                # R-3111. NO MOVE, so the write goes on from the order the plan read.
+                listing = replace(
+                    listing, window=provider_listing.WINDOW_AGREES, order=one.account_listed
+                )
             if listing.window == provider_listing.WINDOW_STALE:
                 # R-2926. Served from before a recent change, so never read as withheld.
-                short = listing.short
-                served = (
-                    f"it declares {short.declared} track(s) and served {short.listed}"
-                    if short is not None
-                    else f"it served the {len(listing.order)} track(s) the plan read"
-                    if one.taken_off_there and tuple(listing.order) == tuple(one.account_listed)
-                    else f"it was synced lately and served {len(listing.order)} track(s) "
-                    f"other than the plan's"
-                    if there is None or there.doubt(listing.order) is None
-                    else f"this pair was written lately and it served "
-                    f"{len(listing.order)} track(s) other than that write left"
-                )
+                written = pair_read.moment(_last_write(of(one), document.pairs.get(account_id)))
+                gained = _gained(one, listing, pair_read.moment(planned_at))
                 moved.append(
                     Moved(
                         ACCOUNT_SIDE,
                         account_id,
                         one.name,
-                        f"was served stale: {served}, and a read from further on does "
-                        f"not agree with them, so they are from before a recent change",
-                        lags=True,
+                        _old_said(one, listing, there, written)
+                        + (f", and it has gained {gained} track(s) since the plan" if gained else ""),
+                        # R-3094. A CONTINUE WOULD BE REFUSED over a track put there since.
+                        listed=bool(gained),
+                        lags=not gained,
                     )
                 )
                 continue
@@ -376,7 +380,8 @@ def check(
                 continue
             withheld = listing.short.block() if listing.short is not None else None
             # AS A SET (R-1264): where an unread track sits decides nothing the merge did,
-            # but for one whose row goes where the plan read it listed (R-3043), below.
+            # but for one whose row goes where the plan read it listed (R-3043), and one
+            # whose move would have the account's order lead a new plan (R-3111), below.
             unread_moved = set(listing.unread) != {named.remote_id for named in one.unread}
             #: R-1264. Said when only the tracks it cannot read moved.
             unread_said = "lists a different set of tracks it cannot read than the plan read"
@@ -447,6 +452,17 @@ def check(
                         account_id,
                         one.name,
                         "lists a track it cannot read in another place than the plan read",
+                        listed=True,
+                    )
+                )
+            elif _unread_leads(one, document.pairs.get(account_id), listing.order, listing.dates):
+                moved.append(
+                    Moved(
+                        ACCOUNT_SIDE,
+                        account_id,
+                        one.name,
+                        "lists a track with no title or no artist in another place than the "
+                        "plan read, so it may have been moved there since",
                         listed=True,
                     )
                 )
@@ -764,7 +780,8 @@ def _stale(
     When the store cannot be written that is said, and the remedy names the
     file to delete, since a plan made from the old read would refuse again.
 
-    LISTS THE PROVIDER SERVED OUT OF STEP ARE NOT KNOWN TO HAVE MOVED (R-2926), so
+    LISTS THE PROVIDER SERVED OUT OF STEP ARE NOT KNOWN TO HAVE MOVED (R-2926), but for
+    one that holds a track put there since the plan (R-3094), so
     when nothing else refused, the remedy is a wait and a continue, which refuses
     by the list's name and asks for a new run if one did. A new run now would
     leave behind what this one recorded its own writes left, which an order over
@@ -855,6 +872,43 @@ def _unread_replaced(one: PairPlan, now: Sequence[str]) -> bool:
     others = {named.remote_id for named in one.unread} - set(judged)
     was = [track for track in one.account_listed if track not in others]
     return bool(pair_merge.out_of_run(was, now, judged))
+
+
+def _unread_leads(
+    one: PairPlan, held: Any, now: Sequence[str], dates: Mapping[str, str] | None = None
+) -> bool:
+    """Whether a track it cannot read moved on the account since a plan rekordbox's order leads, so a new one is led by the account's (R-3111).
+
+    Written anyway, the snapshot would hold the new place beside rekordbox's order, and the
+    move be undone once the track reads. ``dates`` is when the account says each track was
+    added, or None where the list is only asked about, never refused by.
+    """
+    from cratekit.sync import held_plan, pair_read
+
+    if held is None or one.unread_move is None:
+        return False
+    # Read only for an order still owed, over which a move leads where the list is newer (R-3110).
+    records = held_plan.carried()[0] if held.order_left is not None else ()
+    asked = pair_read.asked_rows(records, held.account_id, held)
+    return pair_plan.unread_move_leads(one, held, now, asked=asked, dates=dates)
+
+
+def _old_place_alone(one: PairPlan, held: Any, there: Any, listing: intake_cli.Readable) -> bool:
+    """Whether an old listing differs from the plan's only in where such a track stands (R-3111).
+
+    It was asked about again for that alone (:func:`_as_planned`), so where the track stands
+    in it says nothing of a move since the plan. Not where every such plan's list is asked
+    about, since a track put back may be what it hides (R-3067). NOR WHERE IT IS FROM BEFORE
+    A WRITE THE PAIR RECORDS (``there``), another sync's while the gate waited, whose order
+    the plan's would undo.
+    """
+    return (
+        listing.short is None
+        and not one.taken_off_there
+        and (there is None or there.doubt(listing.order) is None)
+        and pair_merge.distinct(listing.tracks) == tuple(one.account_now)
+        and _unread_leads(one, held, listing.order)
+    )
 
 
 def _ordered_by_this_run(one: PairPlan, steps: PairSteps) -> bool:
@@ -1002,6 +1056,59 @@ def _left_there(one: PairPlan, steps: PairSteps, held: Any) -> LeftThere | None:
 
 
 
+def _last_write(steps: PairSteps, held: Any) -> Any:
+    """When this pair was last written, as recorded: by this run, or else by a sync before it."""
+    if steps.has(STEP_ACCOUNT):
+        return steps.get(STEP_ACCOUNT)
+    return (held.left_at or held.synced or None) if held is not None else None
+
+
+def _gained(one: PairPlan, listing: intake_cli.Readable, planned: datetime | None) -> int:
+    """How many tracks a list read as old holds that were put there since the plan, which refuses a continue (R-3094).
+
+    TOLD BY THE ACCOUNT'S OWN DATE ALONE, later than ``planned``, when the plan was held: a
+    track from before that and not in the plan was gone again by it, so it is on a list from
+    before the plan, which a continue waits out. With no date nothing tells the two apart.
+    """
+    from cratekit.favorites import placeholders
+
+    def anew(track: str) -> bool:
+        put = placeholders.parse_hearted(listing.dates.get(track))
+        return put is not None and planned is not None and put > planned
+
+    known = {*one.account_listed, *one.account_adds}
+    return sum(track not in known and anew(track) for track in listing.order)
+
+
+def _old_said(
+    one: PairPlan, listing: intake_cli.Readable, there: LeftThere | None, written: datetime | None
+) -> str:
+    """What the check says of a list served from before a recent change, with the hours since the
+    pair's last sync on record once they are past six (R-3094).
+
+    ON RECORD, since a sync that skips a side and changes nothing on the account records no moment.
+    """
+    from cratekit.sync import pair_held
+
+    hours = 0 if pair_held.lately(written) else int((unavailable.now() - written) / timedelta(hours=1))
+    short, count = listing.short, len(listing.order)
+    if short is not None:
+        served = f"it declares {short.declared} track(s) and served {short.listed}"
+    elif one.taken_off_there and tuple(listing.order) == tuple(one.account_listed):
+        served = f"it served the {count} track(s) the plan read" + (
+            f", {hours} hours after the pair's last sync on record" if hours else ""
+        )
+    elif there is None or there.doubt(listing.order) is None:
+        ago = f"its last sync on record was {hours} hours ago and it" if hours else "it was synced lately and"
+        served = f"{ago} served {count} track(s) other than the plan's"
+    else:
+        served = f"this pair was written lately and it served {count} track(s) other than that write left"
+    return (
+        f"was served stale: {served}, and a read from further on does "
+        f"not agree with them, so they are from before a recent change"
+    )
+
+
 def _as_planned(
     one: PairPlan, steps: PairSteps, held: Any, there: LeftThere | None = None
 ) -> Any:
@@ -1023,12 +1130,7 @@ def _as_planned(
 
     if one.taken_off_there and not steps.has(STEP_ACCOUNT):
         return lambda ids: provider_listing.every_page(len(ids) + 1)
-    if steps.has(STEP_ACCOUNT):
-        written = steps.get(STEP_ACCOUNT)
-    elif held is not None and (held.left_at or held.synced):
-        written = held.left_at or held.synced
-    else:
-        written = None
+    written = _last_write(steps, held)
     if written is None or not pair_held.lately(pair_read.moment(written)):
         return None if there is None else there.doubt
     unread = {named.remote_id for named in one.unread}
@@ -1040,7 +1142,11 @@ def _as_planned(
         now = tuple(track for track in dict.fromkeys(ids) if track not in unread)
         if one.target.new or steps.has(STEP_ACCOUNT):
             return 0 if _beyond(one, now, ordering=_ordered_by_this_run(one, steps)) else None
-        return pair_held.first_difference(now, one.account_now)
+        differs = pair_held.first_difference(now, one.account_now)
+        if differs is None and _unread_leads(one, held, ids):
+            # R-3111. ONE THAT DOES NOT READ ALONE STANDS ELSEWHERE, as an old list has it too.
+            return pair_held.first_difference(tuple(dict.fromkeys(ids)), one.account_listed)
+        return differs
 
     return doubt
 
