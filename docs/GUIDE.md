@@ -3850,7 +3850,8 @@ crate swipe unheart
   `low`, `medium` or `high`.
 - **Whole or not at all.** One malformed answer, an unknown kind, an unknown
   genre or an answer with no phone refuses the whole batch and records
-  nothing. A batch sent twice is recorded once.
+  nothing. An unknown genre is refused with the reason `tag set` gives for
+  it. A batch sent twice is recorded once.
 - **Which answer stands.** For the four swipes, the latest by the phone's own
   time wins on a row across every phone, a tie going to the one that arrived
   later: a Keep on one phone after another phone's Delete keeps the track, and
@@ -5166,16 +5167,21 @@ folder's often does, is written as it is (`--playlist "BY GENRE + ENERGY /
 House / Funky House / Disco / High"`). A path that names no plain playlist, or
 two nodes, refuses. The genre must be one the taxonomy
 declares as a genre folder files by, and is refused before anything is read
-otherwise. It reads the backup acknowledgment, then shows every named row with
-its genre on the row and the file, what changes, and the genre folder it leaves
-(the one the tree files it in under its old genre) at an explicit gate
-(`tag.set.confirm`); a row is left and named when it has left the collection,
-its file is missing or unreadable, its file holds several genres, it already
-carries the genre on both and its file is marked set by hand, or `--leave
-CONTENT_ID` holds it. The run that
-applies takes the plan again and refuses `decision-stale` if anything moved.
-It writes the file's genre tag with its hand mark, and then the row's genre,
-and nothing else.
+otherwise, with the taxonomy's own reason (too coarse, filed by no exact
+declaration, or no row of its own in a folder that files by source genre) and
+the genres that work: first those nearest the word, a folder's own when the
+word names the folder, then every other. The refusal's detail carries
+`reason`, `offered` and `usable`. A `tag suggest --set` pick and a batch given
+to `swipe record` are refused in the same words, and a phone is sent the
+reason alone (U1214). It reads the backup acknowledgment, then shows every
+named row with its genre on the row and the file, what changes, and the genre
+folder it leaves (the one the tree files it in under its old genre) at an
+explicit gate (`tag.set.confirm`); a row is left and named when it has left
+the collection, its file is missing or unreadable, its file holds several
+genres, it already carries the genre on both and its file is marked set by
+hand, or `--leave CONTENT_ID` holds it. The run that applies takes the plan
+again and refuses `decision-stale` if anything moved. It writes the file's
+genre tag with its hand mark, and then the row's genre, and nothing else.
 
 **Suggesting genres for one batch (U1153).** `tag suggest --playlist PATH`
 offers only the rows the named playlist holds, by its row id or its path from
