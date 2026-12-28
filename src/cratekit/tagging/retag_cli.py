@@ -249,7 +249,8 @@ def retag_genres(ctx) -> Envelope:
         # the detached child runs, and a sweep correcting none is the rare case.
         return ctx.envelope(
             data=shell.reported(store, job),
-            warnings=(library_row_warning(folder),),
+            # QUEUED IS NOT WRITTEN (U1213), with the command that writes it.
+            warnings=(library_row_warning(folder), ctx.approved_not_run(job)),
         )
 
 
