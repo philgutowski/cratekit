@@ -528,3 +528,17 @@ the order in rekordbox. So the move leads only where the tracks stand as in no o
 had since the snapshot. A six hour limit on that question was wrong: the reading is new by then, but a sync
 that read an old list had kept it as the order it left, so the true list after it read as the move. How old
 a reading may be says nothing of how old the order it is measured against is.
+
+The plan is held while its gates wait, so the check before the write has to judge the same move
+again (R-3111). It asks the plan's own functions and the merge of the list it has just read
+(`pair_plan.unread_move_leads`), with what the plan knew of the tracks held beside it
+(`pair_model.UnreadMove`). The first build held the answer to half of it, whether such a move would
+have Tidal's order lead, as the plan found the pair. Another sync may skip a side while the gate waits
+and change that answer both ways, so who leads is asked of the record as it stands at the check. It also
+asked only of keys no release of which reads, and an unread release listed first places its row's key. A later
+trim then gave the merge the record with the unread tracks in it, and it read an order still owed that
+no plan would: whatever a plan leaves out of a merge, one asked again must leave out too. Three cards that landed
+beside it each gave a plan one more thing to read (R-3070, R-3096, R-3110), and each time git merged the
+text or nearly so while the check went on asking the old question. So the plan and the check share the
+functions that answer it (`pair_plan.counted_move`, `pair_plan._stood_in`), and a random history is held to
+one rule: the check refuses exactly where a plan made at that moment would be led by Tidal.
