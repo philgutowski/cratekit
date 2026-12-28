@@ -3600,7 +3600,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   them can be why such a track stands where Tidal lists it, and the next sync places
   the row: each track they took it past is back on its old side of it, or the fewest
   moves that explain the order since have it moved itself (R-3116). A sync by a
-  version before these, one that finishes the order of a stop that had sent moves, one
+  version before these, one that finishes the order of a stop that had sent moves
+  where none since that stop has said it, one
   after a stop whose moves may have put any such track where it stands or that Tidal
   served without a track those moves knew, and any after either until a whole sync,
   and a whole sync straight after a stop
