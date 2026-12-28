@@ -97,12 +97,12 @@ def test_a_track_a_person_moved_itself_stands_though_a_move_had_carried_it_past_
     "move, order, ends",
     (
         # 1 is behind 4, where the first move left it, and a person moved the others.
-        (1, "4132", "4312"),
-        (3, "4132", "4312"),
+        (1, "4132", "4321"),
+        (3, "4132", "4321"),
         # Behind 4 and 2: whether 1 was moved or 2 was, the orders do not say.
         (1, "4213", "4231"),
         # Behind 3 and 4, and either may be what a person moved.
-        (1, "3412", "3142"),
+        (1, "3412", "3421"),
     ),
 )
 def test_a_place_the_moves_may_have_given_it_is_judged_as_it_was(four, move, order, ends):

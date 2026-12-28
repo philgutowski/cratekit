@@ -76,10 +76,10 @@ def test_a_place_rekordbox_gave_it_before_the_stop_is_still_owed(four, rekordbox
     for side in again:
         _skipping(side)
     exited(sync())
-    _stands(four, "3142", "1342")
+    _stands(four, "3421", "1342")
     _reads(four)
     exited(sync())
-    _settled_as(four, *"3142")
+    _settled_as(four, *"3421")
 
 
 def test_a_place_owed_before_the_sync_that_stopped_is_still_owed(four):
@@ -92,7 +92,7 @@ def test_a_place_owed_before_the_sync_that_stopped_is_still_owed(four):
     _skipping("rekordbox")
     assert _owed(four) == "1"
     exited(sync())
-    _stands(four, "2413", "1243")
+    _stands(four, "2431", "1243")
 
 
 def test_a_skipped_sync_that_finishes_the_stopped_order_says_nothing_of_what_is_owed(four):
@@ -117,7 +117,7 @@ def test_a_record_from_before_what_is_owed_was_kept_is_judged_as_it_was(four, fo
     _skipping("rekordbox")
     assert four.pair().order_left.owed is None
     exited(sync())
-    _stands(four, "4312", "1432")
+    _stands(four, "4321", "1432")
 
 
 def test_a_stop_whose_moves_cannot_be_why_it_stands_there_says_whose_place_it_is(four):
@@ -176,10 +176,10 @@ def test_a_place_rekordbox_gave_it_before_the_stop_is_kept_by_the_whole_sync_str
     _on_tidal(four, "1342")
     for _ in range(2):
         exited(sync())
-        _stands(four, "3142", "1342")
+        _stands(four, "3421", "1342")
     _reads(four)
     exited(sync())
-    _settled_as(four, *"3142")
+    _settled_as(four, *"3421")
 
 
 def test_a_place_owed_before_the_sync_that_stopped_is_kept_by_the_whole_sync_straight_after(four):
@@ -189,7 +189,7 @@ def test_a_place_owed_before_the_sync_that_stopped_is_kept_by_the_whole_sync_str
     _stops_over(four, "3241")
     _on_tidal(four, "1243")
     exited(sync())
-    _stands(four, "2413", "1243")
+    _stands(four, "2431", "1243")
 
 
 def test_a_record_from_before_what_is_owed_was_kept_places_no_row_straight_after_the_stop(four):
@@ -198,7 +198,7 @@ def test_a_record_from_before_what_is_owed_was_kept_places_no_row_straight_after
     four.puts("2", "4", "3", "1")
     _on_tidal(four, "1432")
     exited(sync())
-    _stands(four, "4312", "1432")
+    _stands(four, "4321", "1432")
 
 
 def test_a_list_served_short_straight_after_the_stop_places_no_row_and_the_next_does(four):
@@ -223,7 +223,7 @@ def test_a_stop_that_sent_moves_places_no_row_at_the_whole_sync_straight_after(f
             gated(rekordbox="skip", account="skip")
     four.puts("2", "4", "3", "1")
     exited(sync())
-    _stands(four, "4312", "1432")
+    _stands(four, "4321", "1432")
 
 
 @pytest.mark.parametrize("last", ("1", ""))
@@ -241,7 +241,7 @@ def test_an_order_made_in_rekordbox_after_the_sync_that_passed_the_stop_leads(fo
     _settled_as(four, *"3421")
 
 
-@pytest.mark.parametrize("first, owed, ends", (("2431", "1", "2413"), ("1432", "", "1243")))
+@pytest.mark.parametrize("first, owed, ends", (("2431", "1", "2431"), ("1432", "", "1243")))
 def test_what_is_owed_is_said_past_a_second_stop(four, first, owed, ends):
     """Each stop is passed by a sync that skipped rekordbox, and the second kept what the first left owed."""
     _stops_over(four, first)
@@ -277,7 +277,7 @@ def test_a_track_not_listed_as_the_stop_is_passed_is_owed_no_place_the_stop_knew
     _stands(four, "1432", "1432")
 
 
-@pytest.mark.parametrize("later, owed, ends", (("2143", None, "2431"), ("1432", ("1",), "4312")))
+@pytest.mark.parametrize("later, owed, ends", (("2143", None, "2431"), ("1432", ("1",), "4321")))
 def test_the_moves_a_second_stop_sent_are_asked_of_though_the_first_sent_none(four, later, owed, ends):
     """The first wrote rekordbox, so it is the one still read, and the last is the one that put 2 before 1."""
     _stops_over(four, "1243", rekordbox="apply")
@@ -362,7 +362,7 @@ def test_one_the_service_brought_back_goes_where_tidals_later_order_has_it(four,
     _settled_as(four, *tidal)
 
 
-@pytest.mark.parametrize("tidal, ends", (("51342", "51234"), ("15342", "15234")))
+@pytest.mark.parametrize("tidal, ends", (("51342", "51234"), ("15342", "12534")))
 def test_one_the_service_brought_back_last_stays_where_only_the_stops_own_add_was_moved(four, tidal, ends):
     """As with no stop (R-3072): nobody is known to have put 2 last, and 5 goes where Tidal has it.
 

@@ -366,7 +366,9 @@ and the command that clears it (U1188), under an `Owed` heading, or `Nothing
 is owed`, and for a script as `data.summary.owed`, a list of `{kind, count,
 detail, command}`: `pairs-waiting`, one per `sync pair` run waiting at
 `sync.pair.rekordbox` or `sync.pair.account` (`crate run show RUN`);
-`resort-due`, the trees the convergence record marks blocking (`crate route
+`approved-not-run`, one per job an approval queued and nobody has run (U1213),
+with the run that approved it, the day it was queued and the command that runs
+it, never an intake job, which waits for the next pass by design; `resort-due`, the trees the convergence record marks blocking (`crate route
 resort`); `review-open`, open review items per queue (`crate review list
 --queue QUEUE`, and `crate review list` for items in a queue this build does
 not declare); `held-back`, the rows playlists held back by an earlier pass
@@ -374,8 +376,8 @@ still owe (`crate sync land`, whose listing joins them); and `label-held`,
 releases the label genre gate holds (`crate label held`), only while the
 labels module is on. A source it could not read is `{kind, unreadable}` and
 fails the call as `status-owed-unreadable`, never a zero; every kind but
-`pairs-waiting` is read from the library volume, so while the volume cannot be
-established each of those is unreadable. It only reads: a
+`pairs-waiting` and `approved-not-run` is read from the library volume, so
+while the volume cannot be established each of those is unreadable. It only reads: a
 queue never made is not created, and the job and review queues are opened
 read only. Plain `crate status`, which the menu bar app polls, carries no
 `owed` key, and `tests/schemas/status_owed.v1.json` is the list's shape.
@@ -3545,22 +3547,18 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   put there (a track you added beside it is no move), where no past sync linked the row and one
   the last sync held is gone from the rekordbox playlist, or for a pair whose Tidal
   order `sync pair` never writes:
-   there the row stays behind the one before it in rekordbox, or, beside
-   another that follows Tidal or that a stopped order places, goes where the rule for
-   such a pair below puts it.
-   A track you added on Tidal ahead of it stays ahead of it, unless Tidal served the
-   playlist short, a stopped order is being finished or that Tidal order is never
-   written. A withdrawn track back last keeps its row's place once it reads too, and
-   Tidal takes that place, a sync that skipped a side between them or not, as long as
-   you have moved nothing on either side since and no sync stopped part way (R-3099).
-   Where rekordbox's
+  there the row keeps rekordbox's place, by the rule below. A withdrawn track back
+  last keeps its row's place once it reads too, and
+  Tidal takes that place, a sync that skipped a side between them or not, as long as
+  you have moved nothing on either side since and no sync stopped part way (R-3099).
+  Where rekordbox's
   order leads, rekordbox keeps its own place for it and Tidal takes that once it
   reads, unless a sync before then finds only such tracks moved on Tidal: Tidal's
   order then leads. Moving one on Tidal counts as reordering the Tidal playlist, so
   where you reordered rekordbox since the last sync too, Tidal's order leads, as it
   does for any track. Not one whose row a past sync has not linked or that is no
-  longer in the rekordbox playlist, and not in the cases above where the row stays
-  behind the one before it. So it does after a sync that skipped a side, or stopped
+  longer in the rekordbox playlist, and not in the cases above where the row keeps
+  rekordbox's place. So it does after a sync that skipped a side, or stopped
   with none of its moves sent, with rekordbox's order still to send, if you moved the
   track since that sync. Not where it stands as Tidal is known to have had it since
   the last whole sync, since that list may be an old one served again; nor, for six
@@ -3604,14 +3602,24 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   for it at the last sync of both sides stands though you replace the row with
   another of the same recording before the track reads, whether the old one is
   still in your collection or not, unless the row had several releases or
-  another row of the playlist or track Tidal lists carries its ISRC. Where one such track follows
-  Tidal's order, or goes where a stopped order this sync finishes has it (R-3107),
-  and another keeps rekordbox's place, the second goes in that
-  order where every other track stands on the side of it rekordbox has it on. Where
-  that order has no such place, two tracks it stood between having changed sides,
+  another row of the playlist or track Tidal lists carries its ISRC. Where Tidal's
+  order leads and such a
+  track keeps rekordbox's place, it goes in Tidal's order where every other track
+  stands on the side of it rekordbox has it on, whether or not another such track
+  follows Tidal. A track you added on Tidal ahead of it stays ahead of it, unless
+  that would put it on another side of a track both sides hold. Where you added that track
+  in rekordbox too, behind it and since the last sync, skipped or stopped ones included,
+  Tidal's side is taken, and so it is for every track on a pair's first sync, but not for
+  a pair whose Tidal order is never written. Where
+  Tidal's order has no such place, two tracks it stood between having changed sides,
   it stays behind the nearest one before it in rekordbox that stays, and unless
-  that is where Tidal lists it, or the stopped order has it, the gate and the sync's
-  warning name it, since once it reads Tidal may take that place too (R-3080). Moving one on Tidal while a plan
+  that is where Tidal lists it, the gate and the sync's warning name it, since once
+  it reads Tidal may take that place too (R-3080, R-3106). Where Tidal served the
+  playlist short, each track it did not list keeps rekordbox's side of such a track, and is
+  not named. While a stopped order is
+  being finished the same holds in that order, by rekordbox's side of every track, but only
+  beside another such track that the stopped order places (R-3107). With none, it stays behind
+  that nearest one, and nothing names it. Moving one on Tidal while a plan
   that places it, or leaves it because it was back last, waits at its gate stops the
   write as moved. An order written on
   Tidal keeps it behind the track it follows there, except that a sync finishing a stopped order puts it
@@ -5028,7 +5036,15 @@ already held in a playlist it inserts into, its genre Favorites among them
 where a favourite it files joins, that a commit moves as it closes that
 playlist's gaps a change; an apply the
 rule requires a rehearsal for is refused `rehearsal-required` before a job is
-queued, and again by the job if a gap appears after. `crate adopt apply
+queued, and again by the job if a gap appears after. The approval only queues
+the job: nothing is written until it is run, and the answer's
+`approved-not-run` warning gives the command, `crate --run RUN_ID adopt apply
+--job JOB_ID` (U1213), as `adopt move`, `route resort`, `tag retag`, `export
+playlist`, `sync favorites` and `sync all` do. An adoption the library has
+moved under by the time its job is run closes as `decision-stale` with nothing
+written, so run `crate adopt apply` again; one another run already applied
+finds everything filed and settles; and while a file it could read then cannot
+be read, it refuses and stays queued. `crate adopt apply
 --rehearse` files the plan on a copy and records it under the plan's digest
 and its gaps, and `--if-required` answers `skipped` and copies nothing when
 no rehearsal is required; a plan that only adds is filed on handles marked
@@ -6539,7 +6555,7 @@ Read the refusal's reason and remedy before retrying, then `crate doctor`.
 | Symptom | Do |
 |---|---|
 | "Decision required" | `crate run show RUN_ID`. |
-| A job that never moves | `crate job show JOB_ID`; queued work needs `crate job resume`. |
+| A job that never moves | `crate job show JOB_ID`; queued work needs `crate job resume`. `crate status --owed` names each approved job nobody ran, with its command. |
 | A blocked job | `job show` gives the cause, usually a review item or a credential. |
 | A resume that refuses the same way | `crate job cancel JOB_ID` and queue a fresh one. |
 | `provider-call-ceiling` | The command hit the provider call ceiling (`[provider] calls_per_command`, 500, or for the account mirror a sync pass plans, `[provider] mirror_calls`, 1,000). Run the printed command; `--calls N` raises it for one run, as `crate --calls N job resume JOB_ID`, with `--calls-per-hour` beside it when N is above the hour's budget, 1,500. |

@@ -200,7 +200,7 @@ def test_a_row_a_skipped_syncs_own_write_carried_is_not_held_there(four):
     four.puts(*"54132", add=("5",))
     _listed(four, "15234")
     _skipping("account")
-    assert "".join(four.held) == "15342"
+    assert "".join(four.held) == "15432"
     _reads_and_ends(four, "15234")
 
 

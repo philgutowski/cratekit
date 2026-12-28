@@ -249,7 +249,7 @@ KEBAB_LITERALS = {
     ],
     # 2026-11-25, U960: crate status's glance, whose attention word is no cause.
     'cli/status_glance.py': ['backup-due', 'swipes-waiting'],
-    # 2026-12-22, U1188: crate status --owed's reason and its five kinds, no cause.
+    # 2026-12-22, U1188: crate status --owed's reason and its kinds, no cause.
     'cli/status.py': ['status-owed-unreadable'],
     'cli/status_owed.py': ['held-back', 'label-held', 'pairs-waiting', 'resort-due', 'review-open'],
     # 2026-11-01, U179: the Bandcamp source of the same driver, its fetch verb's

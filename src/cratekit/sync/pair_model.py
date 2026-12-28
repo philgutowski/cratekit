@@ -683,8 +683,9 @@ class PairPlan:
     #: R-3081. Whether a row a sync that skipped a side added behind one of those on the account
     #: goes before it on both sides, where it was put in rekordbox.
     unread_behind: bool = False
-    #: R-3080. The rows beside those that keep rekordbox's place and have none in the account's
-    #: order, or in the stopped one this plan finishes (R-3107): each goes behind the row before it in rekordbox, and the gate names it.
+    #: R-3080, R-3106. The unread account tracks whose rows keep rekordbox's place and have none in the
+    #: account's order, or in the stopped one this plan finishes (R-3107): each goes behind the row before
+    #: it in rekordbox, and the gate names it.
     unread_unplaced: tuple[Named, ...] = ()
     #: R-3072. Those the service withdrew and lists again, unmoved, whose rows stay where rekordbox has them.
     unread_held: tuple[str, ...] = ()
