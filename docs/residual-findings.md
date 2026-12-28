@@ -4924,3 +4924,43 @@ step named always works.
 **Measured cost.** Driven on fixtures: a job row, a quality file, a label question and a review item holding a made up identifier read clean, through `crate label sync`, `crate review show` and `crate review export` among others, and an answer copies none of it into the queue. The files still hold it. Whether a live file holds any was not read, and whether an old identifier still signs a request is out of that card's scope.
 
 **Closes when:** a sitting counts them, never printing a value, and either a pass rewrites them through `without_credentials` or the files are judged private enough to leave. Ledger only.
+
+---
+
+## R-3159. An access request nobody answers still holds the session that sent it once its background command ends
+
+**Found:** building #1974, U1215, 2026-12-27.
+
+**The mechanism.** The `crate-sync` skill's step 1 sends `request_access` for
+rekordbox only straight after a message of Phillip's and beside a command
+already running in the background. The request is one tool call, and the
+session takes no other step until that call returns. So the background command
+finishes, but the step after it waits until the dialog closes. Step 6's request
+for full screen control holds the rotation, the swipe steps and the mirror the
+same way.
+
+**Measured cost.** Not driven here, since no container has desktop control. At
+sitting 133 a request sent mid pass closed unanswered only after ten hours and
+held the session behind it (the card). The rule narrows it to a dialog sent
+within ten minutes of his own message, and does not remove it.
+
+**Closes when:** an attended sitting shows a request can be given a time limit
+or withdrawn, and the skill uses it. Ledger only: no file or row is at risk.
+
+---
+
+## R-3160. The placeholder track skill gives back the app access a sync may still hold for its visit
+
+**Found:** review of #1974, U1215, 2026-12-27.
+
+**The mechanism.** The `placeholder-track` skill ends by releasing full screen
+control and the app. A sync now holds the app access from its first minutes
+until its visit, so a placeholder track asked for between the two could give
+it back.
+
+**Measured cost.** Not driven: whether the release drops the grant is not
+known. At worst Phillip is asked for the app access once more at the visit.
+
+**Closes when:** the skill keeps the app access while a sync of the same
+sitting still owes its visit, or a sitting shows the grant outlives the
+release. Ledger only: one more dialog, nothing lost.
