@@ -1,0 +1,104 @@
+name = "u1214"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_no_reason"
+description = "folder_problem: always empty, so a refusal gives no reason"
+file = "src/cratekit/core/taxonomy_model.py"
+surface = "user"
+tests = ["tests/test_not_a_genre.py", "tests/test_swipe_service.py"]
+old = '''        return problem
+
+    def former_places('''
+new = '''        return ""
+
+    def former_places('''
+
+[[rows]]
+id = "R2_usable_unproved"
+description = "usable: a word is listed without asking whether it is accepted"
+file = "src/cratekit/tagging/not_a_genre.py"
+surface = "user"
+tests = ["tests/test_not_a_genre.py"]
+old = '''            place = declared.named_folder(word)
+            if place is not None and suggest.suggestable(declared, word):
+'''
+new = '''            place = declared.named_folder(word) or (bucket.id, None)
+            if word:
+'''
+
+[[rows]]
+id = "R3_no_alias"
+description = "offered: a word that is a folder's alias, not its name, offers nothing"
+file = "src/cratekit/tagging/not_a_genre.py"
+surface = "user"
+tests = ["tests/test_not_a_genre.py"]
+old = '''(bucket.id, bucket.display, *bucket.aliases)}:'''
+new = '''(bucket.id, bucket.display)}:'''
+
+[[rows]]
+id = "R4_whole_folder_for_a_sub"
+description = "offered: a style sub's name offers every genre of its folder"
+file = "src/cratekit/tagging/not_a_genre.py"
+surface = "user"
+tests = ["tests/test_not_a_genre.py"]
+old = '''[genre for genre in inside if genres[genre][1] == sub.id]'''
+new = '''list(inside)'''
+
+[[rows]]
+id = "R5_no_genre_sub"
+description = "offered: a genre sub's name offers nothing"
+file = "src/cratekit/tagging/not_a_genre.py"
+surface = "user"
+tests = ["tests/test_not_a_genre.py"]
+old = '''        for sub in bucket.genre_subs:
+'''
+new = '''        for sub in ():
+'''
+
+[[rows]]
+id = "R6_any_prefix"
+description = "offered: a genre is under a word it only begins with"
+file = "src/cratekit/tagging/not_a_genre.py"
+surface = "user"
+tests = ["tests/test_not_a_genre.py"]
+old = '''startswith(f"{said} / ")'''
+new = '''startswith(f"{said} & ")'''
+
+[[rows]]
+id = "R7_rest_unlisted"
+description = "why_not: the other usable genres are dropped from the steps"
+file = "src/cratekit/tagging/not_a_genre.py"
+surface = "user"
+tests = ["tests/test_not_a_genre.py"]
+old = '''    if rest:
+'''
+new = '''    if rest and not near:
+'''
+
+[[rows]]
+id = "R8_a_command_that_is_not"
+description = "second: a refusal's step names a crate command that does not exist"
+file = "src/cratekit/tagging/second.py"
+surface = "user"
+tests = ["tests/test_not_a_genre.py"]
+old = '''`crate report genres` lists'''
+new = '''`crate taxonomy show` lists'''
+
+[[rows]]
+id = "R9_phone_unwired"
+description = "service: a phone's batch is refused without the reason"
+file = "src/cratekit/swipe/service.py"
+surface = "user"
+tests = ["tests/test_swipe_service.py", "tests/test_not_a_genre.py"]
+old = '''_is_genre(self.cfg, text), _why_not(self.cfg))'''
+new = '''_is_genre(self.cfg, text))'''
+
+[[rows]]
+id = "R10_record_unwired"
+description = "swipe record: a batch is refused without the reason"
+file = "src/cratekit/swipe/cli.py"
+surface = "user"
+tests = ["tests/test_not_a_genre.py", "tests/test_swipe_verdicts.py"]
+old = '''_is_genre(cfg, text), _why_not(cfg))'''
+new = '''_is_genre(cfg, text))'''
