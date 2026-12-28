@@ -4894,3 +4894,167 @@ step named always works.
 
 **Closes when:** the two read a row of two releases alike. Ledger only: the release that places the row did not move, and the place kept is one a person gave.
 **Closes when:** a sitting measures whether every offset can serve an old list, and, if it can, the orders from before the last whole sync are kept as known for as long as Tidal may serve them. Ledger only: its input was never seen produced.
+
+---
+
+## R-3164. Where one sync pair stops among its moves and the next skips a side, a move made on Tidal before both of a track Tidal did not name does not lead once the track reads
+
+**Found:** at the build of R-3102, #1918, 2026-12-27.
+
+**The mechanism.** A stop keeps which tracks it could not read had been moved. Where its own move then puts another track past one of them again, a sync that skips a side reads that track as put back, and keeps nothing of it (`pair_write._unseen`). R-3102 has a second stop keep it, the whole list standing as the first one's moves can have left it, and leaves a skipped side as it was, since its card held one stop out of scope.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same on `main`: a pair synced as 1, 2, 3, 4; 4 served with no title and put before 3 on Tidal; rekordbox put to 1, 3, 2, 4 and that sync, one from before R-3054, stopped at its first move; the next sync skips either side, rekordbox put to 2, 1, 3, 4 before it or not; rekordbox put to 1, 4, 3, 2 and 4 read again: both sides end 1, 4, 3, 2 in all four, and the move made on Tidal is undone. With what R-3102 has a stop do done at a skipped side too, all four ended with that move leading. No track is lost.
+
+**Closes when:** a sync that skips a side after one stop alone keeps such a move, as a second stop does, and one of a track nobody moved still leads nothing, driven through `sync pair`. R-3135 is another way such a move is let go of: others moved past it by the person. Ledger only, by METHOD's rule on song order findings: a stopped and a skipped sync and a track with no title come before it, and no track is lost.
+
+---
+
+## R-3165. A track Tidal did not name, moved there and then only partly put back after a stopped sync pair, still leads over an order made last in rekordbox once it reads
+
+**Found:** at the review of R-3102, #1918, 2026-12-27.
+
+**The mechanism.** A move of a track Tidal did not name is let go of only where the track is back for certain where it was before (`pair_plan._unseen_at_stop`). One moved again, neither where the person first put it nor quite where it began, is not told from one left where it was put, so it still leads.
+
+**Measured cost.** Driven on fakes through `sync pair`: a pair synced as 1, 2, 3, 4; 2 served with no title and put behind 3 on Tidal; rekordbox put to 3, 2, 1, 4 and that sync, one from before R-3054, stopped after two moves; Tidal put to 2, 3, 1, 4; rekordbox put to 4, 3, 2, 1 and 2 read again: both sides end 3, 2, 1, 4, on `main` before R-3102 too. Since R-3102 a second stop between, rekordbox put to 4, 1, 3, 2 and stopped at its first move, ends 4, 1, 3, 2 the same way, where it ended in the order made last. The order is one move to put right, and no track is lost.
+
+**Closes when:** a track moved on Tidal and moved again before it reads leads only by where it stands then, after one stop and after several, driven through `sync pair`. Not an issue: it takes two moves of one track Tidal does not name with a stop between, and a third order in rekordbox.
+
+---
+
+## R-3166. A phone's genre answer kept because the taxonomy no longer declares it gives no reason and no genre that works
+
+**Found:** at the review of #1973, U1214, 2026-12-27.
+
+**The mechanism.** `crate swipe apply` keeps a waiting genre answer whose word
+the active taxonomy stopped declaring, by the test `tag set` asks, and writes
+"no longer a genre the active taxonomy declares" beside it
+(`UNDECLARED` in `src/cratekit/swipe/genres.py`). U1214 gave the refusals of
+that test the taxonomy's own reason and the genres that work. This line is not
+a refusal: it is stored with the answer and is part of the plan a gate's digest
+covers, so a card that changed refusal wording alone left it.
+
+**Measured cost.** Driven on a stand in database: an answer of `Electronica`
+reads kept, with that sentence alone. Reached only when the taxonomy is edited
+between the answer and the pass, which was not driven end to end.
+
+**Closes when:** the kept reason carries `Taxonomy.folder_problem`. Ledger only.
+
+---
+
+## R-3167. Where Tidal serves a list without a track it gives no title, the sync writes its row past others with nothing named, and that place is later kept as a person's
+
+**Found:** at the review of R-3106's merge, #1921, 2026-12-28.
+
+**The mechanism.** A track the short list does not show, with no place left beside the others in Tidal's order, goes behind the row before it in rekordbox. `main` does so too. Nothing says that place was ours, so the next sync reads it as rekordbox's own.
+
+**Measured cost.** Driven on fakes, no stop and no skipped sync. 1, 2, 3, 4 synced; 2 has no title; rekordbox put to 4, 2, 1, 3 and synced. Tidal put to 1, 2, 3, 4 and served without 2: `main` and this unit both write 1, 3, 4, 2 to rekordbox, unnamed. Tidal then listed whole and put to 1, 2, 4, 3, both sides end 1, 4, 2, 3 on `main` and 1, 4, 3, 2 with R-3106, though a person's rekordbox order and Tidal both had 2 ahead of 3. SO R-3106 MAKES THIS ONE WORSE: it holds 2 to its side of every row, one of which our own write gave it, where `main` puts it behind the nearest, which moved. Of 130 random histories of this shape, two tracks the person's rekordbox order and Tidal both had one way ended the other, unnamed, in 2 with R-3106 alone, 13 on `main` alone and 10 on both. No track is lost.
+
+**Closes when:** a sync off a short list records a place it gave a track the list does not show, and the next does not read it as a person's. Ledger only, by the board bar: it needs a track with no title and a list served short, and no track is lost.
+
+---
+
+## R-3168. Where Tidal's order leads a sync pair and a track added on Tidal cannot stand on both Tidal's side of a row kept in rekordbox's place and of the tracks both sides hold, it goes on another side of that row than Tidal has it, nothing names it, and once the row's track reads Tidal is put so too
+
+**Found:** at the review of R-3106, #1921, 2026-12-26.
+
+**The mechanism.** `pair_merge.standing_as` holds a row that keeps rekordbox's place to rekordbox's side of every track rekordbox has, and Tidal's order to the rest. A track only Tidal has can then fall on the other side of that row than Tidal lists it, where a track both hold has changed sides between them. The row has its place beside every track rekordbox has, so it is not one the plan says it could not place.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same on `main` before R-3106: synced as 1, 2, 3, 4 with 3 served with no title, rekordbox put to 1, 2, 4, 3, a whole sync, then Tidal put to 2, 1, 3, 5, 4 with 5 added. Rekordbox was written 2, 1, 5, 4, 3, where Tidal has 5 behind 3, and neither the gate nor the warning names 3. Since R-3106 it can happen where no other such track follows Tidal: past three stopped syncs, rekordbox 1, 6, 3, 2, 7, 4 and Tidal 2, 7, 1, 5, 3, 6, 4 with 7 served with no title, rekordbox was written 2, 1, 5, 3, 6, 7, 4, with 5 ahead of 7, where `main` left it in Tidal's order. No track is lost.
+
+**Closes when:** such a row is named at the gate and in the warning, in words true of it, driven through `sync pair`. Ledger only, by the board bar: it needs a track Tidal lists with no title or artist, and no track is lost.
+
+---
+
+## R-3169. Where a sync pair places two rows in rekordbox's place and the first goes past a track added on both sides, the second is named as having no place in Tidal's order though one that fits both exists
+
+**Found:** at the review of R-3106, #1921, 2026-12-26.
+
+**The mechanism.** `pair_merge.standing_as` places the rows one at a time in rekordbox's order, each past the tracks added since that Tidal lists ahead of it. It does not ask whether a later row must stand before such a track.
+
+**Measured cost.** Driven on fakes: 1 and 3 served with no title, rekordbox 2, 4, 3, 1 synced, then 5 added last in rekordbox and Tidal put to 1, 4, 2, 5, 3. Rekordbox was written 4, 2, 5, 3, 1 with 1 named, where 4, 2, 3, 1, 5 has every track on a side one of them had it. `main` wrote 4, 3, 1, 2, 5 and named nothing.
+
+**Closes when:** the rows are placed together, or a row goes past such a track only where every later one still has a place. Ledger only: the track is named.
+
+---
+
+## R-3170. Where a sync pair finishes a stopped order beside a track Tidal lists with no title or artist, two tracks that read can end in an order neither side had them in, and nothing names them
+
+**Found:** at the merge of R-3106, #1921, driving the finish of a stopped order beside it on main, 2026-12-28.
+
+**The mechanism.** Not traced. The stopped order is finished as it was owed, and a track the stopped sync was adding is placed by that order, though a person has moved others since and both sides have the track elsewhere.
+
+**Measured cost.** Driven on fakes, the same on `main` and with R-3106, in five of 1,177 histories: 3 and 4 served with no title, rekordbox 3, 1, 2, 4 synced, Tidal put to 4, 3, 1, 2, rekordbox to 4, 1, 3, 5, 2 with 5 added, a sync that stopped at that add with rekordbox skipped, then Tidal put to 3, 4, 1, 5, 2. Both sides ended 3, 4, 5, 1, 2, where both had 1 ahead of 5. No track is lost.
+
+**Closes when:** a finish leaves no two tracks in an order neither side had, or names them. Ledger only, by the board bar: it needs a stopped sync, and no track is lost.
+
+---
+
+## R-3171. The warning of a sync pair that skipped rekordbox says where rows with no place in Tidal's order go, though nothing was written there
+
+**Found:** at the review of R-3106, #1921, 2026-12-26.
+
+**The mechanism.** `pair_screen` says a row that could not be placed "goes behind the nearest track before it in rekordbox that stays" of the plan, whichever side the sync skipped, as it does the clause on rows that go where Tidal lists them.
+
+**Measured cost.** Driven on fakes: 3 served with no title, rekordbox 1, 3, 2, 4 synced, Tidal put to 2, 1, 4, 3, and two syncs that skipped rekordbox. Each said so, and rekordbox was not touched.
+
+**Closes when:** both clauses say the row will go there once rekordbox is synced. Ledger only: a wording.
+
+---
+
+## R-3172. A lapsed backup acknowledgment or an open rekordbox closes an approved adoption when its job is run late
+
+**Found:** at the round one review of #1972, U1213, 2026-12-27.
+
+**The mechanism.** `adopt move` checks the acknowledgment before it touches its job, so a late run refuses and the job stays queued. `adopt apply --job` leaves it to the worker, whose refusal fails the item, and the job closes. An approval found days later through the owed list is likely to meet exactly that, and must be planned and approved again. This was so before U1213, and changing it is an end the card does not name.
+
+**Measured cost.** One more plan, rehearsal and approval. Nothing is written, and the refusal says why.
+
+**Closes when:** `adopt apply --job` checks what a person can put right before it claims its item, as `adopt move` does. Ledger only.
+
+---
+
+## R-3173. A rekordbox playlist key that starts with a hyphen makes an export resume command the parser refuses
+
+**Found:** at the round one review of #1972, U1213, 2026-12-27.
+
+**The mechanism.** The resume line of a queued `export playlist` job prints the playlist as a bare word after the verb. A key that starts with a hyphen is read as an option, so the command the warning and the owed list give is refused before the verb runs. The line was built the same way before U1213, which only prints it in two more places.
+
+**Measured cost.** The reviewer drove the parser alone. rekordbox gives numeric ids, so only a playlist named by a title that starts with a hyphen can meet it.
+
+**Closes when:** the resume line puts the playlist where no value can be read as an option. Ledger only.
+
+---
+
+## R-3174. A queued rebuild gives no warning that nothing is written and is not on the owed list
+
+**Found:** at the round one review of #1972, U1213, 2026-12-27.
+
+**The mechanism.** `crate rebuild` queues a job and returns, as the approved verbs do, but its job carries no gate run, which is how U1213 tells an approval that only queued from work that waits by design. So its envelope gives no `approved-not-run` warning and the owed list does not name the job.
+
+**Measured cost.** Read, not driven. It is a recovery verb, run by hand with somebody watching.
+
+**Closes when:** the rebuild's queueing envelope says that nothing is written yet, with its command, and the owed list names its job. Ledger only.
+
+---
+
+## R-3175. A gate answered abort after its job was queued leaves the job on the owed list as approved
+
+**Found:** at the round one review of #1972, U1213, 2026-12-27.
+
+**The mechanism.** The owed list reads the queue and not the run's answers, so a run decided again as abort after its job was queued is still listed as approved and never run. Its command then meets the abort at the gate and writes nothing.
+
+**Measured cost.** One line that asks for a command which declines. The entry's detail names `crate job cancel`, which clears it.
+
+**Closes when:** the list reads the answer the run holds now, or answering abort cancels the job that run queued. Ledger only.
+
+---
+
+## R-3176. An approved job a dead driver left running, or one that is blocked, is not on the owed list
+
+**Found:** at the round one review of #1972, U1213, 2026-12-27.
+
+**The mechanism.** The `approved-not-run` kind of `crate status --owed` lists queued jobs alone, as card #1972 asks. A driver killed inside its item leaves the job `running` until the next resume moves it, and a job that stopped for a refusal a person can clear is `blocked`. Neither is listed, though each still holds an approval nobody finished.
+
+**Measured cost.** Read, not driven on a library. `crate job list` shows both, and the same resume command finishes the first.
+
+**Closes when:** the kind reads every open job that carries a gate run, saying which state it is in, without naming one a live driver holds. Ledger only.

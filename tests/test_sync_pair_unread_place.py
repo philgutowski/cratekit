@@ -125,10 +125,10 @@ def test_a_place_rekordbox_gave_it_stands_over_a_tidal_order_that_left_it_alone(
     _stands(four, "2341", "1234")
     _on_tidal(four, "1243")
     exited(sync())
-    _stands(four, "2413", "1243")
+    _stands(four, "2431", "1243")
     _reads(four)
     exited(sync())
-    _settled_as(four, *"2413")
+    _settled_as(four, *"2431")
 
 
 def test_a_place_tidal_gave_it_after_rekordbox_did_leads(four):
@@ -143,7 +143,7 @@ def test_a_place_tidal_gave_it_after_rekordbox_did_leads(four):
     _settled_as(four, *"2134")
 
 
-@pytest.mark.parametrize("tidal, ends", (("1243", "2413"), ("2143", "2413"), ("1234", "2341")))
+@pytest.mark.parametrize("tidal, ends", (("1243", "2431"), ("2143", "2431"), ("1234", "2341")))
 def test_a_place_rekordbox_gave_it_at_a_sync_that_skipped_rekordbox_is_owed_the_same(four, tidal, ends):
     """Only the order that sync kept says so, the snapshot being from before it."""
     _reads(four, "1")
@@ -222,7 +222,7 @@ def test_one_moved_on_tidal_among_others_is_followed_once_it_is_known_to_have_mo
 
 @pytest.mark.parametrize("second", ("rekordbox", "account"))
 @pytest.mark.parametrize(
-    "rekordbox, tidal, ends", (("2341", "1243", "2413"), ("2314", "1423", "4231"), ("2143", "1432", "4321"))
+    "rekordbox, tidal, ends", (("2341", "1243", "2431"), ("2314", "1423", "4231"), ("2143", "1432", "4321"))
 )
 def test_a_place_rekordbox_gave_it_is_owed_over_every_skipped_sync(four, rekordbox, tidal, ends, second):
     """The second is led by Tidal, and what it kept says nothing of whose place the first left owed."""
@@ -300,10 +300,10 @@ def test_a_place_rekordbox_gave_it_while_it_read_is_owed_once_it_does_not(four, 
         _skipping(second)
         assert _owed(four) == "1"
     exited(sync())
-    _stands(four, "2413", "1243")
+    _stands(four, "2431", "1243")
     _reads(four)
     exited(sync())
-    _settled_as(four, *"2413")
+    _settled_as(four, *"2431")
 
 
 def test_a_place_rekordbox_gives_it_after_tidals_led_a_skipped_sync_is_owed(four):
@@ -339,7 +339,7 @@ def test_a_place_owed_at_the_last_sync_is_said_again_by_a_skipped_one_tidal_led(
     _skipping("rekordbox")
     assert _owed(four) == "1"
     exited(sync())
-    _stands(four, "2413", "1243")
+    _stands(four, "2431", "1243")
 
 
 def test_a_short_listing_between_keeps_whose_place_it_is(four):
@@ -371,7 +371,7 @@ def test_a_short_listing_between_keeps_a_place_rekordbox_gave_it(four):
     assert _owed(four) == "1"
     four.provider.members[:] = ["t1", "t2", "t4", "t3"]
     exited(sync())
-    _stands(four, "2413", "1243")
+    _stands(four, "2431", "1243")
 
 
 def test_a_place_owed_outlasts_a_move_on_tidal_that_was_put_back(four):
@@ -416,7 +416,7 @@ def test_another_moved_past_it_while_a_third_is_not_listed_takes_no_place_from_i
 
 @pytest.mark.parametrize(
     "unread, rekordbox, tidal, ends",
-    (("1", "2341", ("1243", "2143", "1243"), "2413"), ("14", "4123", ("1324", "3124", "2314"), "4231")),
+    (("1", "2341", ("1243", "2143", "1243"), "2431"), ("14", "4123", ("1324", "3124", "2314"), "4231")),
 )
 def test_a_move_of_one_alone_that_no_sync_took_forgets_no_place_owed(four, unread, rekordbox, tidal, ends):
     """Tidal's order led each skipped sync. The one moved alone was put back, or another took its place."""
@@ -459,7 +459,7 @@ def test_nor_where_rekordboxs_order_led_the_sync_served_short(four):
 @pytest.mark.parametrize("skipped", (False, True))
 @pytest.mark.parametrize(
     "unread, rekordbox, tidal, read, ends",
-    (("34", "1243", "2134", "3", "2413"), ("12", "2134", "1243", "2", "2143")),
+    (("34", "1243", "2134", "3", "2143"), ("12", "2134", "1243", "2", "2143")),
 )
 def test_each_of_two_traded_in_rekordbox_is_owed_its_place(four, unread, rekordbox, tidal, read, ends, skipped):
     """Which one was moved is not known, so the one that still does not read keeps it as the other reads."""
@@ -613,7 +613,7 @@ def test_a_kept_order_that_lacked_it_on_tidal_says_nothing_of_its_place(four):
     assert _owed(four) == "" and four.held == ["2", "3", "4", "1"]
     four.provider.members[:] = ["t1", "t2", "t4", "t3"]
     exited(sync())
-    _stands(four, "2413", "1243")
+    _stands(four, "2431", "1243")
 
 
 def test_a_skipped_sync_finishing_a_stopped_order_does_not_say_what_is_owed(four):
@@ -637,7 +637,7 @@ def test_a_kept_order_from_before_this_is_judged_as_it_was(four):
     _skipping("rekordbox")
     _forgets_what_is_owed(four)
     exited(sync())
-    _stands(four, "4312", "1432")
+    _stands(four, "4321", "1432")
 
 
 def test_a_kept_order_from_before_this_asks_nothing_new(four):
@@ -1699,13 +1699,13 @@ def test_one_moved_on_tidal_since_the_stop_goes_where_it_was_moved(four):
     _ends(four, "43152", "43152", "43152")
 
 
-@pytest.mark.parametrize("moved, ends", (("", "24153"), ("21435", "21453")))
+@pytest.mark.parametrize("moved, ends", (("", "24513"), ("21435", "21453")))
 def test_a_place_rekordbox_gave_it_is_still_owed_at_a_finish_unless_it_was_moved_on_tidal_since(four, moved, ends):
     _reads(four, "1")
     four.puts("2", "3", "4", "1")
     exited(sync())
     _stands(four, "2341", "1234")
-    _stopped(four, rows="23415", tidal="1243")
+    _stopped(four, rows="23451", tidal="1243")
     if moved:
         _on_tidal(four, moved)
     exited(sync())
@@ -1986,12 +1986,12 @@ def test_a_side_skipped_by_the_sync_that_reads_the_cards_reorder_loses_no_place(
 
 
 @pytest.mark.parametrize("skipped", ("rekordbox", "account"))
-@pytest.mark.parametrize("since, ends", (("14325", "41325"), ("42315", "42315")))
-def test_a_side_skipped_then_changes_nothing_of_a_place_rekordbox_gave_it(four, skipped, since, ends):
+@pytest.mark.parametrize("rows, since, ends", (("23451", "14325", "43251"), ("23415", "42315", "42315")))
+def test_a_side_skipped_then_changes_nothing_of_a_place_rekordbox_gave_it(four, skipped, rows, since, ends):
     _reads(four, "1")
     four.puts("2", "3", "4", "1")
     exited(sync())
-    _stopped(four, rows="23415", tidal="1243")
+    _stopped(four, rows=rows, tidal="1243")
     _on_tidal(four, since)
     _skipping(skipped)
     four.right()
@@ -2025,7 +2025,7 @@ def test_two_that_traded_places_on_tidal_are_placed_together(four, unread, first
     "since, ends",
     (
         # ANOTHER MOVED: 1 is still owed the place rekordbox gave it, behind 4.
-        ("14325", "41325"),
+        ("14325", "43251"),
         # WHICH OF 1 AND 2 WAS MOVED past the other is a guess, 4 and 5 being moved too.
         ("21534", "25341"),
         # No move of another explains 1 behind 2 and 3 both.
@@ -2037,7 +2037,7 @@ def test_a_place_rekordbox_gave_it_before_the_stop_is_owed_unless_it_moved_on_ti
     four.puts("2", "3", "4", "1")
     exited(sync())
     _stands(four, "2341", "1234")
-    _stopped(four, rows="23415", tidal="1243")
+    _stopped(four, rows="23451", tidal="1243")
     _on_tidal(four, since)
     _ends(four, ends, since, ends)
 

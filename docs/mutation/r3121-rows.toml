@@ -63,8 +63,8 @@ description = "plan_pair: the moved track is placed by the track the stop added 
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py"]
-old = '''held_then = [one for one in listed_order if one in stopped_write.start and alias(one) not in gone]'''
-new = '''held_then = [one for one in listed_order if alias(one) not in gone]'''
+old = '''began_with = [one for one in listed_order if one in stopped_write.start and alias(one) not in gone]'''
+new = '''began_with = [one for one in listed_order if alias(one) not in gone]'''
 
 [[rows]]
 id = "R8_moved_past"
@@ -72,8 +72,8 @@ description = "plan_pair: one with no such place is not placed by the tracks it 
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py"]
-old = '''(held_then, [x for x in held_then if x in past])'''
-new = '''(held_then,)'''
+old = '''(began_with, [x for x in began_with if x in past])'''
+new = '''(began_with,)'''
 
 [[rows]]
 id = "R9_tidal_place"
@@ -165,8 +165,8 @@ description = "plan_pair: one put back where the stop had it is placed only by a
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py"]
-old = '''held_then = [one for one in listed_order if one in stopped_write.start and alias(one) not in gone]'''
-new = '''held_then = [one for one in listed_order if one in stood_in[0] and alias(one) not in gone]'''
+old = '''began_with = [one for one in listed_order if one in stopped_write.start and alias(one) not in gone]'''
+new = '''began_with = [one for one in listed_order if one in stood_in[0] and alias(one) not in gone]'''
 
 [[rows]]
 id = "R19_taken_off"
@@ -175,6 +175,6 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py"]
 old = '''gone = set(base.rekordbox).difference(rekordbox_keys)
-                held_then = [one'''
+                began_with = [one'''
 new = '''gone = set()
-                held_then = [one'''
+                began_with = [one'''

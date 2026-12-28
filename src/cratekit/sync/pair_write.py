@@ -241,7 +241,13 @@ def _owed_places(
 
 
 def _unseen(
-    one: PairPlan, held: Any, was: Sequence[str], taken: Collection[str], listed: Sequence[str]
+    one: PairPlan,
+    held: Any,
+    was: Sequence[str],
+    taken: Collection[str],
+    listed: Sequence[str],
+    *,
+    skipped: bool,
 ) -> Any:
     """The ``pairs.Unseen`` of the tracks ``one`` could not read, ``was`` the order last kept for the account (R-3042).
 
@@ -254,6 +260,10 @@ def _unseen(
     NOR IS ONE A STOPPED WRITE'S OWN MOVES CARRIED (R-3060): beside the tracks that read, all
     not read stand where those moves leave them, and where they began it had not been moved.
     With one of either off that way, each is judged as if there were none.
+
+    AND ONE KEPT AS MOVED STAYS SO AT A STOP where the whole list stands as an earlier one's own
+    moves can have left it, no sync before them having skipped a side (R-3102). A sync that is
+    ``skipped`` a side lets go of it as it did, though it kept it as it began.
     """
     from cratekit.modules.outbound import pairs
 
@@ -279,7 +289,8 @@ def _unseen(
     moved_before = {track for unseen in kept for track in unseen.moved}
     # Only after a sync that skipped a side: a stop with none before it is judged by R-3060's rule.
     ways = one.stop_ways if held.side_skipped else ()
-    as_left = any(not pair_merge.order_changed(listed, way) for way in ways)
+    on_way = any(not pair_merge.order_changed(listed, way) for way in one.stop_ways)
+    as_left = on_way and bool(ways)
     last = last_known(was)
     # R-3060. WHETHER THOSE MOVES PUT THEM ALL THERE, never each alone: where a person moved
     # one, another can stand on their way and read as the one moved.
@@ -302,7 +313,9 @@ def _unseen(
         # One known moved is there only where the whole list is, or it may have been put back.
         # A stop since kept the order after some of them, and with it whatever a person had moved.
         left = as_left or (
-            track not in moved_before and any(pair_merge.stands_as(track, listed, way) for way in ways)
+            on_way and not skipped
+            if track in moved_before
+            else any(pair_merge.stands_as(track, listed, way) for way in ways)
         )
         before = earlier.get(track)
         if before is not None and before.by_stop and track in one.account_listed and not pair_merge.moved_among(
@@ -324,6 +337,11 @@ def _unseen(
                 or all(pair_merge.moved_among(then, place, (track,), readable, in_doubt=moved) for then in stood)
                 for place in places
             )
+            if moved and track in moved_before and skipped and on_way and not ways:
+                found = one.stop_went[-1][0]
+                moved = pair_merge.stands_as(track, listed, found) or all(
+                    pair_merge.moved_among(then, listed, (track,), readable, in_doubt=True) for then in stood
+                )
         if not moved and before is None and track in off:
             known.setdefault((left_at, True), {})[track] = True
             continue
@@ -457,7 +475,7 @@ def order_left(
         finished=finished,
         finished_at=finished_at,
         sent_at=sent_at,
-        unseen=_unseen(one, held, was, taken, listed),
+        unseen=_unseen(one, held, was, taken, listed, skipped=skipped),
         owed=_owed(one, held, now, rekordbox),
         stops_alone=not skipped and (held.order_left is None or held.order_left.stops_alone),
         may_stand=may_stand,
