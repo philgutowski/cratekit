@@ -95,10 +95,10 @@ description = "plan_pair: a row put in is looked for beside a stopped write too"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "maintainer"
 tests = ["tests/test_sync_pair_replaced_moved.py", "tests/test_sync_pair_unread_replaced.py"]
-old = '''    if not first_sync and stopped_write is None:
-        put_in'''
+old = '''    if not first_sync and based_on is None:
+'''
 new = '''    if not first_sync:
-        put_in'''
+'''
 
 [[rows]]
 id = "R10_owed_order"

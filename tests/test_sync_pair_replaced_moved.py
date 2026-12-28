@@ -67,6 +67,22 @@ def test_it_stays_at_each_move_after_too(replaced):
         _both(replaced, order)
 
 
+@pytest.mark.parametrize(
+    ("before", "unread", "order", "end"), (("1234", "1", "9123", "1923"), ("4123", "2", "1923", "1293"))
+)
+def test_a_move_beside_a_track_that_does_not_read_is_half_undone_as_it_reads(replaced, before, unread, order, end):
+    """As it stands, a residual: with no row replaced the order made in rekordbox stands."""
+    _on_tidal(replaced, before)
+    exited(sync())
+    replaced.world.unreadable = {f"t{unread}"}
+    replaced.puts(*order)
+    exited(sync())
+    exited(sync())
+    replaced.world.unreadable = set()
+    exited(sync())
+    _both(replaced, end)
+
+
 @pytest.mark.parametrize("skipped", SIDES)
 def test_it_stays_where_a_sync_that_skipped_a_side_saw_the_move(replaced, skipped):
     replaced.puts(*"9123")
