@@ -24,6 +24,7 @@ from tests.test_sync_pair_order_since import four as four  # noqa: PLC0414
 from tests.test_sync_pair_two_stops import Twice
 from tests.test_sync_pair_two_stops import pair as pair  # noqa: PLC0414
 from tests.test_sync_pair_unread_first import Hand, _same_isrc
+from tests.test_sync_pair_unread_place import _approved_after, _reads
 from tests.test_sync_pair_unread_replaced import _held, _replaced, _with_a_duplicate
 
 
@@ -65,6 +66,29 @@ def test_it_stays_at_each_move_after_too(replaced):
         replaced.puts(*order)
         exited(sync())
         _both(replaced, order)
+
+
+def test_a_move_on_tidal_at_the_gate_stops_the_write_of_a_plan_its_move_led(replaced):
+    """The check before the write (R-3111) reads the row as the plan did, or rekordbox's order went over the move of 1."""
+    _reads(replaced, "1")
+    replaced.puts(*"9213")
+    _skipping("rekordbox")
+    replaced.puts(*"2193")
+    assert _approved_after(replaced, "4123")["cause"]["reason"] == "decision-stale"
+    exited(sync())
+    _both(replaced, "9123")
+
+
+def test_nor_does_one_no_new_plan_would_follow_stop_it(replaced):
+    """1 is owed the place rekordbox gave it, so a plan made after leads by rekordbox too, as with no row replaced."""
+    _reads(replaced, "1")
+    replaced.puts(*"3219")
+    exited(sync())
+    _on_tidal(replaced, "1234")
+    _skipping("rekordbox")
+    replaced.puts(*"3921")
+    assert not _approved_after(replaced, "2134").get("cause")
+    assert "".join(replaced.held) == "3921"
 
 
 @pytest.mark.parametrize(

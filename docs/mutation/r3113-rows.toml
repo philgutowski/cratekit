@@ -18,9 +18,11 @@ description = "as_left: the order a skipped sync kept reads a row put in by its 
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_replaced_moved.py", "tests/test_sync_pair_unread_replaced.py"]
-old = '''            rekordbox=order_keys(left.rekordbox),
+old = '''        return _stood_in(left, now, shown=listed_keys, alias=alias, order_keys=order_keys, back=back)
 '''
-new = '''            rekordbox=tuple(as_key(content_id) for content_id in left.rekordbox),
+new = '''        return _stood_in(
+            left, now, shown=listed_keys, alias=alias, order_keys=lambda ids: tuple(map(as_key, ids)), back=back
+        )
 '''
 
 [[rows]]
@@ -242,3 +244,14 @@ surface = "user"
 tests = ["tests/test_sync_pair_replaced_moved.py", "tests/test_sync_pair_unread_replaced.py"]
 old = '''rekordbox_after, told=told or held.order_told)'''
 new = '''rekordbox_after, told=held.order_told)'''
+
+[[rows]]
+id = "R23_at_the_gate"
+description = "unread_move_leads: the check before the write reads a row put in by its track's link in the order a skipped sync kept"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_moved.py", "tests/test_sync_pair_unread_replaced.py"]
+old = '''        return _order_keys(content_ids, move.put_in, as_key=as_key)
+'''
+new = '''        return tuple(map(as_key, content_ids))
+'''
