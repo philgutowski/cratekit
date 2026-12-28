@@ -325,3 +325,51 @@ R-3082 names the same function for another cause, a stop before the reorder.
 **Measured cost.** Driven on fakes through `sync pair` by the reviewer, the same before R-3111: 1 served with no title, the plan read Tidal at 2, 1, 3, 4 with rekordbox at 4, 3, 2, 1; Tidal put to 2, 3, 4, 1 at the gate and its first page serving 1, 2, 3, 4. Both sides ended 4, 3, 2, 1 once 1 read. It takes a move and a list older than the plan at once, and how often Tidal serves one is not measured. No track is lost.
 
 **Closes when:** such a list has the run wait and continue, as one with a track that reads elsewhere does, which reverses what R-3111's card asked, or the later pages are read for where the track stands. Ledger only: its reach is unmeasured.
+
+---
+
+## R-3188. After a sync pair that stopped among its moves on Tidal, a place a person gave there to a track Tidal lists with no title or artist is still undone once it reads where the stopped moves may be why it stands there, though a list read settled since the stop had it elsewhere
+
+**Found:** at the build of R-3116, #1936, 2026-12-26.
+
+**The mechanism.** R-3116 follows such a track only where no move the stop recorded can be why it stands on that side of another track (`may_have_placed`). Where one can, what is owed stays not known and rekordbox's place is kept, though a person may have made that order. It is told off the recorded moves alone, not off the order the syncs since the stop read settled, which may show the track off the side the moves put it on. It is said of every such track of the playlist together, so one the moves may have placed holds the others too, as does one Tidal does not list at that sync.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same on `main`: a pair synced as 1, 2, 3, 4; 1 served with no title, rekordbox put to 1, 2, 4, 3, the sync stopped at its first move, which put 4 first; Tidal put to 1, 3, 2, 4 and then to 4, 1, 3, 2, each read until it settled; rekordbox put to 2, 4, 3, 1 and a sync skipped rekordbox. The next left rekordbox at 4, 3, 2, 1 and Tidal at 4, 1, 3, 2, and with 1 read again Tidal was put to 4, 3, 2, 1. No track is lost.
+
+**Closes when:** a track the order read settled since the stop has off the side the moves put it on, and that stands on it again, is known for one a person moved, and each such track is judged apart, driven through `sync pair`. Ledger only: a `sync pair` finding about song order that needs a stopped sync first earns no issue (METHOD).
+
+---
+
+## R-3189. Where our own order carried a track Tidal lists with no title or artist to another place there, and a person then puts the tracks that read back as they stood at the last whole sync, the next sync reads the untitled one as moved by them and rekordbox takes that place
+
+**Found:** at the review of R-3116, #1936, 2026-12-28.
+
+**The mechanism.** `_unread_followed` in `pair_plan` compares Tidal's order with the one the last whole sync kept. A sync that skipped rekordbox wrote rekordbox's order there, which carried the untitled track along. Once the tracks that read stand as they did before that write, only the untitled one stands elsewhere, and it is taken for the one a person moved. R-3115 is another fault of that function, where rekordbox is the side put back in the order of the last whole sync.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same on `main`: a pair synced as 1, 2, 3, 4 with 1 served with no title; Tidal put to 2, 1, 3, 4 and a sync skipped rekordbox; rekordbox put to 3, 1, 4, 2 and a sync skipped it again; Tidal put to 2, 3, 4, 1. The next whole sync ends both sides so. Since R-3116 it is reached after a sync that stopped among its moves too: rekordbox put to 3, 1, 4, 2 and the sync stopped at its first move, Tidal put to 4, 2, 1, 3 and then to 2, 1, 3, 4, a sync skipped rekordbox, and Tidal put to 2, 3, 4, 1. Both sides end 2, 3, 4, 1, as with every track read, where before R-3116 they ended 2, 3, 1, 4, the place rekordbox was owed. 2 of 480 random histories aimed at such rules differ so, and none of 1,440 others. No track is lost.
+
+**Closes when:** a place one of our own orders gave such a track is told from one a person gave it. Ledger only: a `sync pair` finding about song order that needs a skipped sync and an untitled track first earns no issue (METHOD).
+
+---
+
+## R-3190. After a sync pair that stopped among its moves on Tidal, a track Tidal lists with no title or artist that a person moved more tracks past than it stood still among is read as moved itself, and goes where the stopped moves helped put it
+
+**Found:** at the review of R-3116, #1936, 2026-12-26.
+
+**The mechanism.** Where a stopped sync's own move took such a track past another, R-3116 follows its place only if the fewest moves that explain Tidal's order since have the track itself moved (`surely_moved`). A person who moved more others past it than that, one at a time, leaves the same order, and no order says which it was.
+
+**Measured cost.** Driven on fakes through `sync pair`: a pair synced as 1 to 6; 1 served with no title, rekordbox put to 1, 2, 3, 4, 6, 5, the sync stopped at its first move, which put 6 first; 2, 3, 5 and 4 put first on Tidal in turn, each read until it settled, leaving 2, 3, 5, 4, 6, 1; rekordbox put back to 1 to 6, a sync skipped rekordbox, then a whole one. Both sides end 2, 3, 5, 4, 6, 1, as they do with every track read. With no stop they end 2, 3, 5, 4, 1, 6, and before R-3116 they ended 1, 2, 3, 5, 4, 6. Reached with six tracks; the tries with four and five tied and were held back. No track is lost.
+
+**Closes when:** the settled orders kept since the stop say which track was moved in each step. Ledger only: the end is the order Tidal shows, nearer what the person made there than the one before.
+
+---
+
+## R-3191. A whole sync straight after a sync pair that stopped among its moves on Tidal still undoes a place a person gave there to a track Tidal lists with no title or artist, where a sync that skips a side now keeps it
+
+**Found:** at the merge of R-3116, #1936, with R-3118, #1938, 2026-12-27.
+
+**The mechanism.** The sync that passes a stop with nothing left to finish places rows by what is owed only where that stop sent no move (R-3118, #1938), and R-3116 says what is owed after one that did, for the next sync. Each card put the other's half out of scope, so where no side is skipped at the sync that passes the stop, `only_says` in `plan_pair` leaves the row where rekordbox had it. That sync moves the snapshot, and the next reads the sides standing apart as a place Tidal is still owed.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same on `main`: a pair synced as 1, 2, 3, 4; 1 served with no title, rekordbox put to 1, 2, 4, 3, the sync stopped at its first move; Tidal put to 1, 3, 2, 4 and then to 1, 4, 3, 2, each read until it settled; rekordbox put to 2, 4, 3, 1 and a whole sync. Rekordbox ends 4, 3, 2, 1, and Tidal too once 1 reads. After a stop Tidal's order led, one of two such tracks moved there can go where Tidal has it and the other stay (`test_the_whole_sync_that_passes_such_a_stop_places_none_by_it`), half of the order made. No track is lost.
+
+**Closes when:** that sync places each such row by the same answer, which already holds off where the stopped moves may be why a track stands there. With `only_says` taken out in a copy, 9 of 198 random scripts end otherwise, each as with every track read, and none worse. Two tests change their end: that one, and `test_a_stop_that_sent_moves_places_no_row_at_the_whole_sync_straight_after`. Ledger only: a `sync pair` finding about song order that needs a stopped sync first earns no issue (METHOD).
