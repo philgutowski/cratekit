@@ -994,7 +994,9 @@ def waiting(planned: Plan, unsettled: frozenset[str] = frozenset()) -> int:
 
 
 def _rows_go(one: PairPlan) -> str:
-    """Where the rows of ``one.unread_placed`` go, as the gate and the warning say it (R-3043, R-3052)."""
+    """Where the rows of ``one.unread_placed`` go, as the gate and the warning say it (R-3043, R-3052, R-3081)."""
+    if one.unread_behind:
+        return "the account lists it, behind any row put just before it here that a sync added after it there"
     if not one.finishing_order:
         return "the account lists it"
     if not one.stop_unread_moved:
@@ -1002,6 +1004,16 @@ def _rows_go(one: PairPlan) -> str:
     if not one.stop_unread_others:
         return "it was moved to on the account"
     return "the stopped order has it, or it was moved to on the account since"
+
+
+def _goes_behind(one: PairPlan) -> str:
+    """What the account's order does to a track not read whose place it changes, or nothing (R-3081)."""
+    if not (one.unread_behind and one.account_order):
+        return ""
+    return (
+        "the account's order puts a row put just before it in rekordbox, which an earlier sync "
+        "added after it there, before it"
+    )
 
 
 def facts(planned: Plan, unsettled: frozenset[str] = frozenset()) -> dict[str, Any]:
@@ -1113,10 +1125,12 @@ def facts(planned: Plan, unsettled: frozenset[str] = frozenset()) -> dict[str, A
                     if one.unread_placed and one.rekordbox_writes
                     else ""
                 )
+                + (f", except that {behind}" if (behind := _goes_behind(one)) else "")
                 + (
-                    # R-3080. Beside those, one whose own place in rekordbox the new order has not.
-                    f", and {len(one.unread_unplaced)} of them could not be placed in the account's "
-                    f"order where rekordbox has them, so each goes behind the nearest track before "
+                    # R-3080. One that keeps rekordbox's place, which the new order has not.
+                    f", and {len(one.unread_unplaced)} of them could not be placed in "
+                    + ("the finished" if one.finishing_order else "the account's")
+                    + f" order where rekordbox has them, so each goes behind the nearest track before "
                     f"it in rekordbox that stays: {_unplaced(one)}"
                     if one.unread_unplaced
                     else ""
@@ -1132,6 +1146,23 @@ def facts(planned: Plan, unsettled: frozenset[str] = frozenset()) -> dict[str, A
                     else ""
                 )
                 if one.unread
+                else ""
+            )
+            + (
+                # R-3099. It follows the account's but for these, whose place there nobody gave them.
+                f"; the account withdrew {len(back)} track(s) and lists each again, so the row of each "
+                f"keeps its place in rekordbox and the account's order is written to match"
+                if one.account_order and (
+                    back := set(one.rows_held).intersection(one.account_now).difference(one.places_kept)
+                )
+                else ""
+            )
+            + (
+                # R-3114. Nor these, which a person placed there while the account gave no title.
+                f"; {len(one.places_sent)} track(s) the account listed with no title or no artist read "
+                f"now, so the row of each keeps its place in rekordbox and the account's "
+                f"order is written to match"
+                if one.account_order and one.places_sent
                 else ""
             )
             + (
@@ -1434,6 +1465,10 @@ def _warnings(planned: Plan) -> list[dict[str, str]]:
                         ", except that where the account's order leads rekordbox holds one "
                         f"it already has where {there}"
                         for there in rows_go
+                    )
+                    + "".join(
+                        f", except that {behind}"
+                        for behind in sorted({_goes_behind(one) for one, _named in unread} - {""})
                     )
                     + "".join(
                         # R-3080.

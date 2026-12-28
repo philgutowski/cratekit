@@ -1,7 +1,7 @@
 ---
 title: Where a person moved one of two tracks Tidal lists with no title or artist in rekordbox, a sync skipped rekordbox, and they put it back, the place is still counted as owed, and an order made on Tidal after is undone
 found: at the build of R-3115, #1935, 2026-12-26.
-issue: yes
+issue: no
 ---
 
 **The mechanism.** The order a skipped sync keeps says every row that stands apart from Tidal where rekordbox's order led, and each write after says it again until one puts the row where Tidal lists it. A person putting the row back where both sides had it, before any write gave Tidal the place, ends nothing: where Tidal's order leads the next sync, `_unread_followed` in `src/cratekit/sync/pair_plan.py` holds the row at rekordbox's place, though no place there was ever owed any more.
@@ -10,4 +10,4 @@ issue: yes
 
 R-3082 names the same function for another cause, a stop before the reorder.
 
-**Closes when:** a row a person put back in rekordbox before a write gave Tidal its place is owed none, driven through `sync pair`. An issue: an order a person made on Tidal is undone and the pair said synced.
+**Closes when:** a row a person put back in rekordbox before a write gave Tidal its place is owed none, driven through `sync pair`. Ledger only, by METHOD's rule on song order findings: a skipped sync and a track with no title come before it, and no track is lost.

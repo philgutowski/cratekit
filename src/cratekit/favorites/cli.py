@@ -324,6 +324,8 @@ def sync_favorites(ctx) -> Envelope:
             warnings=(
                 *shell.queue_warnings(resolved, noun="favourite", age=age),
                 *local_write_warning(),
+                # QUEUED IS NOT WRITTEN (U1213), with the command that writes it.
+                ctx.approved_not_run(job),
             ),
         )
 

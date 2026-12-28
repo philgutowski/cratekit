@@ -79,6 +79,16 @@ VERB = rehearsal_verbs.Verb(name="adopt apply", rehearse="crate adopt apply --re
 #: the rule before anything is queued (:mod:`cratekit.organize.rehearsed`).
 RULE_KEY = "rehearsal_rule"
 
+#: The payload key holding the tracks the approved plan could not read (U1213).
+UNREAD_KEY = "unread"
+
+#: The census categories that may read again at the next run, unlike a track
+#: that is not the library's to file.
+_UNREAD = frozenset({
+    scan.Readability.MISSING, scan.Readability.UNREADABLE,
+    scan.Readability.ONLINE_ONLY, scan.Readability.UNMAPPED,
+})
+
 #: Who a rehearsal's filing records as approving it on the copy: a rehearsal
 #: asks no gate, and the copy's ledger is removed with its area.
 REHEARSAL_ACTOR = "rehearsal"
@@ -557,10 +567,13 @@ def _digested(plan: plan_engine.AdoptionPlan) -> tuple[dict, dict]:
     )
 
 
-def _ask(ctx, cfg: config.Config, declared: taxonomy.Taxonomy):
-    """Rebuild the plan and ask the approval gate against it: the plan, the gate,
-    the answer, and the rule's requirement and verdict (U1096), shown beside it."""
-    plan = current_plan(cfg, declared)
+def _ask(
+    ctx, cfg: config.Config, declared: taxonomy.Taxonomy,
+    plan: plan_engine.AdoptionPlan | None = None,
+):
+    """Rebuild the plan, unless the caller did, and ask the approval gate against it: the plan,
+    the gate, the answer, and the rule's requirement and verdict (U1096), shown beside it."""
+    plan = current_plan(cfg, declared) if plan is None else plan
     spec = _approval_gate(ctx.entry)
     digested, facts = _digested(plan)
     needed, found = judged(cfg, plan, declared)
@@ -622,6 +635,9 @@ def apply_adoption(ctx) -> Envelope:
                 ACTOR_KEY: actor,
                 # THE WORKER HOLDS THE RULE AGAIN, on the plan it rebuilds.
                 RULE_KEY: True,
+                # WHAT COULD NOT BE READ when this was approved (U1213), so a file
+                # that only went away since is told from a plan that moved.
+                UNREAD_KEY: unread_tracks(plan),
                 # THE RUN, under the shared key, so the resume can answer the
                 # explicit gate; see ``adopt_apply_argv``.
                 jobs.GATE_RUN_KEY: ctx.run.run_id,
@@ -629,18 +645,26 @@ def apply_adoption(ctx) -> Envelope:
             item_ids=(plan.digest(),),
             cfg=cfg,
         )
-        return ctx.envelope(data=jobs.reported(store, job))
+        return ctx.envelope(
+            data=jobs.reported(store, job),
+            # QUEUED IS NOT WRITTEN (U1213), with the command that writes it.
+            warnings=(ctx.approved_not_run(job),),
+        )
 
 
 def _resume(ctx, cfg: config.Config) -> Envelope:
     """Answer the gate from the rebuilt plan, then drive the job's one item.
 
-    The gate is asked against the rebuilt plan, so a moved digest meets
-    ``DecisionStale`` before anything opens. :func:`cratekit.core.jobs.advance`
+    The gate is asked against the rebuilt plan. A job whose plan is not that one
+    can never run, since its worker holds the frozen digest, so it is closed
+    first (U1213, :func:`_close_if_moved`). :func:`cratekit.core.jobs.advance`
     reconciles before driving and raises on any closed job carrying a cause
     (R-225).
     """
-    if _ask(ctx, cfg, active_taxonomy.load(cfg))[2] == "abort":
+    declared = active_taxonomy.load(cfg)
+    plan = current_plan(cfg, declared)
+    _close_if_moved(ctx, cfg, plan)
+    if _ask(ctx, cfg, declared, plan)[2] == "abort":
         return ctx.envelope(data=no_job("declined"), outcome=Outcome.NO_OP)
 
     with jobs.open_store() as store:
@@ -656,6 +680,89 @@ def _resume(ctx, cfg: config.Config) -> Envelope:
             data=jobs.reported(store, job, {"adoption": summary}),
             warnings=[*warnings, *favorites_warnings(summary)],
         )
+
+
+def unread_tracks(plan: plan_engine.AdoptionPlan) -> dict[str, list[str]]:
+    """The tracks whose file this plan could not read, and those whose energy tag it could not.
+
+    TWO LISTS, because a file read with no energy tag is still filed, and one
+    that then goes away takes that filing out of the plan.
+    """
+    files = {entry.content_id for entry in plan.entries if entry.category in _UNREAD}
+    tags = {entry.content_id for entry in plan.entries if entry.energy_unreadable}
+    return {"files": sorted(files), "tags": sorted(tags - files)}
+
+
+def _moved(frozen: str, current: str) -> CratekitError:
+    """The refusal of a job whose approved plan is not the plan there is now."""
+    return refuse(
+        "decision-stale",
+        "the collection has changed since this adoption was approved, so the "
+        "plan this job would apply is not the plan anybody agreed to",
+        steps=("run `crate adopt apply` again and approve the plan as it is now",),
+        origin=("adopt", "apply_cli"),
+        detail={"approved": frozen, "current": current},
+    )
+
+
+def _refuse_if_unread(job, plan: plan_engine.AdoptionPlan) -> None:
+    """Refuse, leaving the job queued, when this plan could not read what the approved one could."""
+    known, now = (job.payload or {}).get(UNREAD_KEY), unread_tracks(plan)
+    away: set[str] = set()
+    if known is not None:
+        away = set(now["files"]) - set(known["files"])
+        away |= set(now["tags"]) - set(known["tags"]) - set(known["files"])
+    if plan.placements.read and not away:
+        return
+    what = f"{len(away)} track(s) it could read then" if away else "the library tree"
+    raise refuse(
+        "decision-stale",
+        f"the plan this job was approved over cannot be checked, since {what} cannot be read "
+        f"now, so nothing was written and the job stays queued",
+        steps=(
+            "make them readable again and run the same command",
+            f"or drop the job with `crate job cancel {job.job_id}`, then run "
+            f"`crate adopt apply` again and approve the plan as it is now",
+        ),
+        origin=("adopt", "apply_cli"),
+        detail={"job_id": job.job_id, "unread": sorted(away)},
+    )
+
+
+def _close_if_moved(ctx, cfg: config.Config, plan: plan_engine.AdoptionPlan) -> None:
+    """Close this job and refuse, when the plan it froze is not ``plan`` (U1213).
+
+    Over a library that changed since, it can only refuse, and left queued it
+    would be owed for ever; the same plan applied by another run has the same
+    digest, and settles as done. A PLAN THAT COULD NOT READ WHAT THE APPROVED
+    ONE DID IS NO EVIDENCE: a file that is away, or a tree nobody could read,
+    may be back at the next run, so that refuses and the job stays queued. A
+    job queued before :data:`UNREAD_KEY` names none. Only an adoption queued for
+    THIS library is closed, since the queue is the account's and another
+    library's plan is no evidence about it. A job this closed says so again when it is run again;
+    any other closed job is the gate's and :func:`cratekit.core.jobs.advance`'s.
+    """
+    with jobs.open_store() as store:
+        job = jobs.get(store, ctx.args.job)
+        frozen, current = str((job.payload or {}).get("digest") or ""), plan.digest()
+        if (
+            frozen == current
+            or job.handler_key != ctx.entry.handler_key
+            or job.library_id != cfg.library.volume_id
+        ):
+            return
+        if job.is_open():
+            _refuse_if_unread(job, plan)
+            job, _ = jobs.advance(
+                ctx,
+                store,
+                job,
+                origin=("adopt", "apply_cli"),
+                nothing_to_run="report an adoption over a library it never touched",
+                refused=_moved(frozen, current).cause,
+            )
+        if job.cause is not None and job.cause.reason == "decision-stale":
+            jobs.raise_for_state(job)
 
 
 def _summary(cfg: config.Config, job_id: str) -> dict:
@@ -794,14 +901,7 @@ def handle(job, item, cfg) -> jobs.Produced:
     plan = current_plan(cfg, declared)
     frozen_digest = str((job.payload or {}).get("digest") or "")
     if plan.digest() != frozen_digest:
-        raise refuse(
-            "decision-stale",
-            "the collection has changed since this adoption was approved, so the "
-            "plan this job would apply is not the plan anybody agreed to",
-            steps=("run `crate adopt apply` again and approve the plan as it is now",),
-            origin=("adopt", "apply_cli"),
-            detail={"approved": frozen_digest, "current": plan.digest()},
-        )
+        raise _moved(frozen_digest, plan.digest())
 
     actor = str((job.payload or {}).get(ACTOR_KEY) or "")
     # THE RULE ON THE PERFORMING PATH TOO (U1096), for a job this verb queued.

@@ -7,7 +7,7 @@ description = "_unread_followed: the kept order is never read for what is owed t
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_replaced.py", "tests/test_sync_pair_unread_first.py"]
-old = '''    if kept is not None and kept.owed is not None and not any(map(alone, since)):'''
+old = '''    if kept is not None and kept.owed is not None and not passing and not any(map(alone, since)):'''
 new = '''    if False:'''
 
 [[rows]]
@@ -16,8 +16,8 @@ description = "_unread_followed: a kept order that does not say what is owed is 
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_replaced.py", "tests/test_sync_pair_unread_first.py"]
-old = '''    if kept is not None and kept.owed is not None and not any(map(alone, since)):'''
-new = '''    if kept is not None and not any(map(alone, since)):
+old = '''    if kept is not None and kept.owed is not None and not passing and not any(map(alone, since)):'''
+new = '''    if kept is not None and not passing and not any(map(alone, since)):
         kept = replace(kept, owed=kept.owed if kept.owed is not None else kept.rekordbox)'''
 
 [[rows]]
@@ -164,3 +164,12 @@ surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_replaced.py", "tests/test_sync_pair_unread_first.py"]
 old = '''moved_among(left, all_now, named, all_now)'''
 new = '''moved_among(left, now, named, now)'''
+
+[[rows]]
+id = "R19_beside_a_stop_passed"
+description = "_unread_followed: a row is held at a sync passing a stop whose order says where each goes"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_replaced.py", "tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_passed_stop.py"]
+old = ''' is not None and not passing and'''
+new = ''' is not None and'''
