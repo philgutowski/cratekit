@@ -65,9 +65,13 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py"]
 old = '''        owed = frozenset()
+    elif pair_merge.order_changed(now, left) and not pair_merge.order_changed(others, left):
+        owed -= replaced
     followed = keys - owed
 '''
 new = '''        pass
+    elif pair_merge.order_changed(now, left) and not pair_merge.order_changed(others, left):
+        owed -= replaced
     followed = keys - owed
 '''
 
