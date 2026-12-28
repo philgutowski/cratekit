@@ -3579,8 +3579,10 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   track moved on Tidal or read it where Tidal's order led, and Tidal's stands
   where Tidal's order led it (R-3053). Rekordbox's place is
   kept so though you have put rekordbox back in the order it had at the last sync
-  of both sides, unless the row is new since then (R-3115). A row you put just before it in
-  rekordbox, which that sync added to Tidal and so listed last there, goes
+  of both sides, unless the row is new since then, or it stood apart only from a
+  track new since then, or from one moved on Tidal, or withdrawn there and listed
+  again. Not at a sync that takes a later order than a stopped sync's (R-3115). A
+  row you put just before it in rekordbox, which that sync added to Tidal and so listed last there, goes
   before it on Tidal too at the next sync Tidal's order leads, unless you
   moved it on Tidal since: it then goes where Tidal has it. A place rekordbox
   still had for it at the last sync of both sides stands too where the track
