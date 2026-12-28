@@ -2788,7 +2788,8 @@ def test_a_move_no_settled_reading_shows_after_a_stop_among_its_moves_is_not_fol
     assert "".join(four.held) == "14352"
 
 
-def test_one_moved_since_a_stop_that_wrote_rekordbox_and_rekordbox_led_is_followed_too(four):
+@pytest.mark.parametrize("skipped", ((), ("rekordbox",)))
+def test_one_moved_since_a_stop_that_wrote_rekordbox_and_rekordbox_led_is_followed_too(four, skipped):
     """Tidal's is the later order of the two, and both sides were put to 2, 1, 4, 6, 3, 5 once 1 read.
 
     It was put past 2, 3 and 4, so it goes behind all three, 6 with them, which that stop's order has before 3.
@@ -2800,6 +2801,10 @@ def test_one_moved_since_a_stop_that_wrote_rekordbox_and_rekordbox_led_is_follow
     four.right()
     assert "".join(four.held) == "214635" and four.provider.members == ["t1", "t2", "t3", "t4", "t6", "t5"]
     _on_tidal(four, "234165")
+    for side in skipped:
+        # What that sync left says whose place the row stands in (R-3117).
+        _skipping(side)
+        four.right()
     _ends(four, "246315", "246315", "246315")
 
 
