@@ -436,23 +436,23 @@ def test_tidals_order_leads_where_both_were_reordered(replaced):
     _both(replaced, "2139")
 
 
-def test_a_row_of_a_track_taken_off_tidal_puts_it_back_where_rekordbox_moved_it(replaced):
-    """An addition over a removal, as before: who changed the order says nothing of which tracks a side held."""
+def test_a_row_of_a_track_taken_off_tidal_goes_though_rekordbox_moved_it(replaced):
+    """A move is no addition, so it comes off both, as for a row never replaced (R-3195)."""
     replaced.puts(*"9123")
     replaced.takes_off("account", "4")
     exited(sync())
-    _both(replaced, "9123")
+    _both(replaced, "123")
 
 
-# As it was: which row or track it is cannot be told, or the linked row is there
-
-
-def test_a_row_taken_out_of_rekordbox_brings_the_one_left_back_as_it_did(replaced):
-    """The snapshot holds it as no track's still, so its track reads as one rekordbox never had."""
+def test_a_row_taken_out_of_rekordbox_brings_back_none_left_in_the_collection(replaced):
+    """Its track goes off Tidal, as for a row never replaced (R-3195)."""
     replaced.puts(*"9123")
     replaced.takes_off("rekordbox", "9")
     exited(sync())
-    _held(replaced, "1234", "1234")
+    _both(replaced, "123")
+
+
+# As it was: which row or track it is cannot be told, or the linked row is there
 
 
 def test_with_the_linked_row_back_beside_it_which_is_the_track_is_not_known(replaced):
