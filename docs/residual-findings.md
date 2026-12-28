@@ -185,3 +185,39 @@ between the answer and the pass, which was not driven end to end.
 **Measured cost.** Read, not driven on a library. `crate job list` shows both, and the same resume command finishes the first.
 
 **Closes when:** the kind reads every open job that carries a gate run, saying which state it is in, without naming one a live driver holds. Ledger only.
+
+---
+
+## R-3177. Where a sync pair that skipped rekordbox stopped with Tidal's order leading, a track added on both sides that Tidal lists with no title or artist keeps rekordbox's place at the finish, and Tidal's order is undone once it reads
+
+**Found:** at the merge of R-3117 with R-3082, #1937, 2026-12-26, driven again on 2026-12-28.
+
+**The mechanism.** R-3051 places a row no past sync linked where Tidal's order leads, and R-3052 has the finish of a stopped order place each row where that order has it (`pair_plan._finish_followed`). The finish asks only for rows a past sync linked, so a row matched since stays behind the row before it in rekordbox. R-3107 is the same loss for a linked row beside one that follows, and R-3121 meets the same finish by another way, a linked track moved on Tidal after the stop.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same on `main` before R-3117: a pair synced as 1, 2, 3, 4; 5 added on both sides and served with no title, 6 added in rekordbox, rekordbox at 1, 2, 3, 5, 6, 4 and Tidal at 5, 4, 3, 2, 1; a sync that skipped rekordbox stopped after its add. The next sync left rekordbox at 6, 4, 3, 5, 2, 1, and with 5 read the one after put Tidal there too. With no stop, or with 5 read all along, both sides end 5, 6, 4, 3, 2, 1. No track is lost.
+
+**Closes when:** the finish of a stopped order Tidal's order led places a row no past sync linked, of a certain match, where that order has its track, driven through `sync pair`. Ledger only, by the bar for song order after a stopped sync: no track is lost.
+
+---
+
+## R-3178. Where a sync pair adds a track on Tidal and stops before moving it to its place, and Tidal then lists it with no title or artist, the next whole sync puts it last in rekordbox too
+
+**Found:** at the focused read of the merge of R-3117, #1937, 2026-12-28.
+
+**The mechanism.** `pair_plan._put_before_unsent` (R-3081) sets a stopped order aside where it moves no track that reads, asking it of the start and the target without the tracks unread now. A stop whose only move was the track it had itself added then reads as moving nothing once that track stops reading, so nothing is finished, and rekordbox follows Tidal, where the add landed last. It asks first that what is owed be known, so on `main` before R-3117 a stopped or skipped second try, which said not known, kept clear of it. R-3117 has that try say what is owed, so it is reached there too. R-3132 is reached by the same setting aside and is another fault, of a second row added beside one owed its place.
+
+**Measured cost.** Driven on fakes through `sync pair`: synced as 1, 2, 3, 4; 5 added first in rekordbox; a sync that skipped rekordbox added it on Tidal and stopped before its first move; then 5 served with no title, and a whole sync. Both sides end 1, 2, 3, 4, 5, the place given in rekordbox undone, on `main` and since R-3117 alike. With the sync tried again first, and stopped again or run with Tidal skipped, `main` ended 5, 1, 2, 3, 4 and R-3117 ends 1, 2, 3, 4, 5. Of 40 scripts built for that shape 16 end worse since R-3117; of 169 others in the same read, and 400 random histories beside them, none does. Where 5 reads throughout, all end right. No track is lost.
+
+**Closes when:** a stopped order is set aside only where no track it moves is one the stop itself added, driven through `sync pair` with one try and with two. Ledger only, by the bar for song order after a stopped sync.
+
+---
+
+## R-3179. A sync pair queues for download a track that landed the same day as a favourite alone
+
+**Found:** at sitting 138, 2026-12-28, reading the pair gate after the night's landing.
+
+**The mechanism.** A row a landing adds carries no ISRC in the database until rekordbox has read its file, so a pair knows it by the landing's own record. `landed_anywhere` in `src/cratekit/sync/pair_read.py` reads the rows of the INBOX playlists landings made, and a track that came in from the hearts alone is in no INBOX playlist. The pair then finds no row for it, and its plan lists the track as one to acquire.
+
+**Measured cost.** Three tracks landed from the hearts at 15:44Z (MARXO, BILLIE HOUSE; Elliot Thorne, Erosion; Dominique Fils-Aimé, Feeling Good) and the pair planned a minute later queued all three with three the library did lack, in job `2026-12-28T15:52:19Z-7fba1713a548655d`. No file was downloaded twice: the next pass took the job, counted the three as owned and downloaded the other three. The three reached the paired playlist one pair sync late, and the first plan's gate read as if owned tracks would be fetched again.
+
+**Closes when:** a pair planned after a landing finds a row that landed from the hearts alone, by the ISRC in its file, and adds it to the twin in that sync, a test holding it. Ledger only, since nothing is downloaded twice and the next sync puts it right.
