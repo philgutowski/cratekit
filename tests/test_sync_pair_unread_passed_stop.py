@@ -557,21 +557,15 @@ def _between(pair, *orders: tuple[str, int]) -> None:
             gated(rekordbox="skip", account="skip")
 
 
-@pytest.mark.parametrize("sent", ("first", "second"))
-def test_a_try_beside_moves_already_sent_leaves_it_not_known(four, sent):
-    """Whichever of the two sent them, the place they left 1 in is nobody's."""
-    if sent == "first":
-        _reads(four, "1")
-        four.puts("1", "4", "3", "2")
-        four.stopped_by(lands=True, rekordbox="skip", move=1)
-        assert four.provider.members == ["t3", "t1", "t2", "t4"]
-        _between(four, ("3124", 3))
-        _stops_before_a_move(four)
-        assert four.pair().order_left.owed is None
-    else:
-        _stops_over(four, "1432")
-        four.right()
-        four.stopped_by(lands=True, rekordbox="skip", move=1)
+def test_a_try_beside_moves_already_sent_leaves_it_not_known(four):
+    """The place they left 1 in is nobody's, and what the second stop kept does not say."""
+    _reads(four, "1")
+    four.puts("1", "4", "3", "2")
+    four.stopped_by(lands=True, rekordbox="skip", move=1)
+    assert four.provider.members == ["t3", "t1", "t2", "t4"]
+    _between(four, ("3124", 3))
+    _stops_before_a_move(four)
+    assert four.pair().order_left.owed is None
     _between(four, ("1324", 3), ("1423", 2))
     four.puts("2", "4", "3", "1")
     _skipping("rekordbox")
@@ -579,6 +573,24 @@ def test_a_try_beside_moves_already_sent_leaves_it_not_known(four, sent):
     assert not kept.finishing and kept.owed is None
     exited(sync())
     _stands(four, "4231", "1423")
+
+
+def test_a_try_that_sent_the_moves_itself_says_whose_place_it_is(four):
+    """R-3116 past R-3117's second stop: the one move sent put 3 before 1, and a person has put 1 back before 3."""
+    _stops_over(four, "1432")
+    four.right()
+    four.stopped_by(lands=True, rekordbox="skip", move=1)
+    assert four.provider.members == ["t3", "t1", "t2", "t4"]
+    _between(four, ("1324", 3), ("1423", 2))
+    four.puts("2", "4", "3", "1")
+    _skipping("rekordbox")
+    kept = four.pair().order_left
+    assert not kept.finishing and kept.owed == ()
+    exited(sync())
+    _stands(four, "1423", "1423")
+    _reads(four)
+    exited(sync())
+    _settled_as(four, *"1423")
 
 
 @pytest.mark.parametrize("tries", (1, 2))

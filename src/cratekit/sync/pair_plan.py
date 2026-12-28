@@ -2242,6 +2242,7 @@ def counted_move(
         matched=move.matched,
         alias=alias,
         as_key=as_key,
+        passing=False,
     )
     # One the service withdrew and lists again unmoved (R-3072) is followed here, and counts for nothing.
     counting = move.counting & followed.keys()

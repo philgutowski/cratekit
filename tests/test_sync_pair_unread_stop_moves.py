@@ -131,6 +131,17 @@ def test_tidal_left_where_the_moves_left_it_gives_no_row_a_place(four, move, lef
     _settled_as(four, *"2431")
 
 
+def test_a_sync_that_finishes_such_a_stops_order_still_says_nothing(four):
+    """1 alone put back before 4, which no move explains, and the order of the rest is still owed: as before."""
+    _stops_among(four, "1243")
+    _on_tidal(four, "1423")
+    for _ in range(3):
+        gated(rekordbox="skip", account="skip")
+    _skipping("rekordbox")
+    kept = four.pair().order_left
+    assert kept.finishing and kept.owed is None
+
+
 def test_one_such_track_the_moves_may_have_placed_leaves_every_one_as_it_was(four):
     """2 is before 4, where no move left it, but whether 1 is behind 4 by a person or a move is not said."""
     _stops_among(four, "1243", unread="12")
