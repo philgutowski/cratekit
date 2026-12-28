@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any, Callable, Container, ContextManager, Protocol, Sequence
 
 from cratekit.core import config
-from cratekit.core.cause import CratekitError, refuse
+from cratekit.core.cause import CratekitError, refuse, without_credentials
 from cratekit.core.exit_codes import Remedy
 from cratekit.sync import artifacts, scope
 from cratekit.sync.watermarks import WatermarkStore
@@ -162,7 +162,7 @@ def increment(
             try:
                 source.process(item, artifacts, run_id)
             except Exception as exc:
-                errors.append(f"{item.identity}: {exc}")
+                errors.append(f"{item.identity}: {without_credentials(str(exc))}")
                 continue
             processed.append(item)
 

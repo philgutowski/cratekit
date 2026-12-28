@@ -53,7 +53,7 @@ from cratekit.core import (
 from cratekit.core.cause import refuse
 from cratekit.core.exit_codes import Remedy
 from cratekit.intake import file_steps
-from cratekit.tagging import file_half, rows, suggest
+from cratekit.tagging import file_half, not_a_genre, rows, suggest
 from cratekit.write import hand_marks, metadata, row_baseline, row_defaults, trees
 
 _ORIGIN = ("tagging", "genre_set")
@@ -198,16 +198,13 @@ def assert_declared(declared: taxonomy.Taxonomy, genre: str) -> str:
     word = (genre or "").strip()
     if suggest.suggestable(declared, word):
         return word
+    refused = not_a_genre.why_not(declared, word)
     raise refuse(
         "review-selection-invalid",
-        f"{word!r} is not a genre the active taxonomy declares as one adoption "
-        f"files by, so this verb will not write it on any row",
-        steps=(
-            "name a genre exactly as the taxonomy declares it; `crate taxonomy "
-            "show` lists them",
-        ),
+        f"{refused.sentence}; this verb will not write it on any row",
+        steps=refused.steps,
         origin=_ORIGIN,
-        detail={"genre": word},
+        detail=refused.detail,
     )
 
 

@@ -2584,7 +2584,11 @@ landing bring it in (R-2577). An entry
 leaves when a later mark that takes a playlist finds its track in the library
 (a question answered keep included, or the other version landed), or when
 `sync unmark` lets its playlist go. A log that cannot be read
-refuses the mark, never read as empty. A partial failure names what was taken,
+refuses the mark, never read as empty. A track the provider refused is said
+with the track, the status and the address it asked, never the account's session
+identifier: the listing leaves out one an older version logged, and the next
+`sync mark` or `sync unmark` that writes the log takes it out of the file. A
+partial failure names what was taken,
 and a rerun does the rest. `sync unmark` lets go what the pass took, and puts
 back any title a pass's mark wrote before the prefix was retired, only where
 the title is still exactly what the mark wrote. Unmarking does not make the
@@ -3428,8 +3432,12 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   order made last in rekordbox still leads where you put rekordbox in the order Tidal stands in,
   or stood in before that sync wrote there, or where you have since taken out of rekordbox the
   track you moved, or every one it passed, that it held at the last sync that wrote both sides
-  (R-3104). With no sync you answered `skip` on before the stopped ones, it leads too where Tidal
-  still did not name the track at a second stopped sync (R-3073). Nor is a track read as moved
+  (R-3104). With no sync you answered `skip` on before the stopped ones, all this holds however
+  many stopped in a row, rekordbox put in the order any of them found Tidal in or left it in among
+  it, and the order the last of them owed is the one finished; but a track you move, or move again,
+  after one of them had sent moves to Tidal does not lead (R-3102), nor one that a sync you
+  answered `skip` on came next for before Tidal named it, where the stopped one's moves had put it
+  back among the others as it was. Nor is a track read as moved
   that a stopped sync's own moves carried while Tidal did not name it, where it stands as those
   moves leave it (R-3060), also where you moved other tracks on Tidal since and never it (R-3074);
   anywhere else it is judged as said here. Where the tracks Tidal names do stand as those moves
@@ -3539,19 +3547,27 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   put there (a track you added beside it is no move), where no past sync linked the row and one
   the last sync held is gone from the rekordbox playlist, or for a pair whose Tidal
   order `sync pair` never writes:
-  there the row stays behind the one before it in rekordbox, or, beside
-  another that follows Tidal, goes where the rule for such a pair below puts it.
-  A track you added on Tidal ahead of it stays ahead of it, unless Tidal served the
-  playlist short, a stopped order is being finished or that Tidal order is never
-  written. Where rekordbox's
+  there the row keeps rekordbox's place, by the rule below. A withdrawn track back
+  last keeps its row's place once it reads too, and
+  Tidal takes that place, a sync that skipped a side between them or not, as long as
+  you have moved nothing on either side since and no sync stopped part way (R-3099).
+  Where rekordbox's
   order leads, rekordbox keeps its own place for it and Tidal takes that once it
   reads, unless a sync before then finds only such tracks moved on Tidal: Tidal's
   order then leads. Moving one on Tidal counts as reordering the Tidal playlist, so
   where you reordered rekordbox since the last sync too, Tidal's order leads, as it
   does for any track. Not one whose row a past sync has not linked or that is no
-  longer in the rekordbox playlist, and not in the cases above where the row stays
-  behind the one before it; nor, after a sync that skipped a side with rekordbox's
-  order still to send, while you leave rekordbox as it was. After a sync that
+  longer in the rekordbox playlist, and not in the cases above where the row keeps
+  rekordbox's place. So it does after a sync that skipped a side, or stopped
+  with none of its moves sent, with rekordbox's order still to send, if you moved the
+  track since that sync. Not where it stands as Tidal is known to have had it since
+  the last whole sync, since that list may be an old one served again; nor, for six
+  hours after that sync, where a track it asked Tidal for before it stopped is not
+  listed with a date from about then, or one that had gone from Tidal by then, or that
+  it had still to take off when it stopped, is listed. An old list from before the
+  last whole sync, or one no sync read, is not always known for one, nor after a stop
+  that followed a sync that skipped a side, so look at the order the gate shows
+  (R-3110). After a sync that
   skipped rekordbox where such a move had Tidal's order lead, look at the order
   the next one asks you to approve before you approve it, since there an order
   you made after the skipped sync can still be undone: one you then make in
@@ -3564,26 +3580,40 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   where Tidal's order led it (R-3053). A row you put just before it in
   rekordbox, which that sync added to Tidal and so listed last there, goes
   before it on Tidal too at the next sync Tidal's order leads, unless you
-  moved it on Tidal since: it then goes where Tidal has it. A sync that takes a
-  later order than a stopped sync's, where the stop came before its first move on
-  Tidal, counts the same: after a stop rekordbox's order led it places the row
-  itself (R-3118), and where it skips a side the next sync does (R-3079). A sync
-  by a version before these, one that finishes a stopped order, or stops while
-  finishing one, and any after it until a whole sync, one after a stop that had
-  sent moves, and a whole sync straight after a stop Tidal's order led that does
-  not place the row itself do not say which led, so there
+  moved it on Tidal since: it then goes where Tidal has it. A place rekordbox
+  still had for it at the last sync of both sides stands too where the track
+  reads at a sync after one that skipped a side, and Tidal takes it, as long as
+  you have moved nothing on Tidal since that sync of both that a sync has read,
+  put back or not, and no sync of the pair stopped since (R-3114). A sync that
+  takes a later order than a stopped sync's, where the stop came before its
+  first move on Tidal, counts the same: after a stop rekordbox's order led it
+  places the row itself (R-3118), and where it skips a side the next sync does
+  (R-3079). A sync by a version before these, one that finishes a stopped order,
+  or stops while finishing one, and any after it until a whole sync, one after a
+  stop that had sent moves, and a whole sync straight after a stop Tidal's order
+  led that does not place the row itself do not say which led, so there
   rekordbox's place is kept wherever the two sides differ. A place rekordbox still had
   for it at the last sync of both sides stands though you replace the row with
   another of the same recording before the track reads, whether the old one is
   still in your collection or not, unless the row had several releases or
-  another row of the playlist or track Tidal lists carries its ISRC. Where one such track follows
-  Tidal's order and another keeps rekordbox's place, and no stopped order is being
-  finished, the second goes in Tidal's
-  order where every other track stands on the side of it rekordbox has it on. Where
+  another row of the playlist or track Tidal lists carries its ISRC. Where Tidal's
+  order leads and such a
+  track keeps rekordbox's place, it goes in Tidal's order where every other track
+  stands on the side of it rekordbox has it on, whether or not another such track
+  follows Tidal. A track you added on Tidal ahead of it stays ahead of it, unless
+  that would put it on another side of a track both sides hold. Where you added that track
+  in rekordbox too, behind it and since the last sync, skipped or stopped ones included,
+  Tidal's side is taken, and so it is for every track on a pair's first sync, but not for
+  a pair whose Tidal order is never written. Where
   Tidal's order has no such place, two tracks it stood between having changed sides,
   it stays behind the nearest one before it in rekordbox that stays, and unless
   that is where Tidal lists it, the gate and the sync's warning name it, since once
-  it reads Tidal may take that place too (R-3080). Moving one on Tidal while a plan
+  it reads Tidal may take that place too (R-3080, R-3106). Where Tidal served the
+  playlist short, each track it did not list keeps rekordbox's side of such a track, and is
+  not named. While a stopped order is
+  being finished the same holds in that order, by rekordbox's side of every track, but only
+  beside another such track that the stopped order places (R-3107). With none, it stays behind
+  that nearest one, and nothing names it. Moving one on Tidal while a plan
   that places it, or leaves it because it was back last, waits at its gate stops the
   write as moved. An order written on
   Tidal keeps it behind the track it follows there, except that a sync finishing a stopped order puts it
@@ -3822,7 +3852,8 @@ crate swipe unheart
   `low`, `medium` or `high`.
 - **Whole or not at all.** One malformed answer, an unknown kind, an unknown
   genre or an answer with no phone refuses the whole batch and records
-  nothing. A batch sent twice is recorded once.
+  nothing. An unknown genre is refused with the reason `tag set` gives for
+  it. A batch sent twice is recorded once.
 - **Which answer stands.** For the four swipes, the latest by the phone's own
   time wins on a row across every phone, a tie going to the one that arrived
   later: a Keep on one phone after another phone's Delete keeps the track, and
@@ -5146,16 +5177,21 @@ folder's often does, is written as it is (`--playlist "BY GENRE + ENERGY /
 House / Funky House / Disco / High"`). A path that names no plain playlist, or
 two nodes, refuses. The genre must be one the taxonomy
 declares as a genre folder files by, and is refused before anything is read
-otherwise. It reads the backup acknowledgment, then shows every named row with
-its genre on the row and the file, what changes, and the genre folder it leaves
-(the one the tree files it in under its old genre) at an explicit gate
-(`tag.set.confirm`); a row is left and named when it has left the collection,
-its file is missing or unreadable, its file holds several genres, it already
-carries the genre on both and its file is marked set by hand, or `--leave
-CONTENT_ID` holds it. The run that
-applies takes the plan again and refuses `decision-stale` if anything moved.
-It writes the file's genre tag with its hand mark, and then the row's genre,
-and nothing else.
+otherwise, with the taxonomy's own reason (too coarse, filed by no exact
+declaration, or no row of its own in a folder that files by source genre) and
+the genres that work: first those nearest the word, a folder's own when the
+word names the folder, then every other. The refusal's detail carries
+`reason`, `offered` and `usable`. A `tag suggest --set` pick and a batch given
+to `swipe record` are refused in the same words, and a phone is sent the
+reason alone (U1214). It reads the backup acknowledgment, then shows every
+named row with its genre on the row and the file, what changes, and the genre
+folder it leaves (the one the tree files it in under its old genre) at an
+explicit gate (`tag.set.confirm`); a row is left and named when it has left
+the collection, its file is missing or unreadable, its file holds several
+genres, it already carries the genre on both and its file is marked set by
+hand, or `--leave CONTENT_ID` holds it. The run that applies takes the plan
+again and refuses `decision-stale` if anything moved. It writes the file's
+genre tag with its hand mark, and then the row's genre, and nothing else.
 
 **Suggesting genres for one batch (U1153).** `tag suggest --playlist PATH`
 offers only the rows the named playlist holds, by its row id or its path from

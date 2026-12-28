@@ -683,11 +683,21 @@ class PairPlan:
     #: R-3081. Whether a row a sync that skipped a side added behind one of those on the account
     #: goes before it on both sides, where it was put in rekordbox.
     unread_behind: bool = False
-    #: R-3080. The rows beside those that keep rekordbox's place and have none in the account's
-    #: order: each goes behind the row before it in rekordbox, and the gate names it.
+    #: R-3080, R-3106. The unread account tracks whose rows keep rekordbox's place and have none in the
+    #: account's order, or in the stopped one this plan finishes (R-3107): each goes behind the row before
+    #: it in rekordbox, and the gate names it.
     unread_unplaced: tuple[Named, ...] = ()
     #: R-3072. Those the service withdrew and lists again, unmoved, whose rows stay where rekordbox has them.
     unread_held: tuple[str, ...] = ()
+    #: R-3099. The same, a short listing's among them, and those that read since a sync that skipped
+    #: a side left them so, which another that skips one says again (``pairs.OrderLeft.returned``).
+    #: Those of ``places_kept`` too (R-3114), which nobody withdrew.
+    rows_held: tuple[str, ...] = ()
+    #: R-3114. The account tracks that read since a sync that skipped a side, whose rows keep their
+    #: place in rekordbox, still owed to the account, whose order is written to match.
+    places_kept: tuple[str, ...] = ()
+    #: R-3114. Those of ``places_kept`` that stand elsewhere on the account, whose order is written for them.
+    places_sent: tuple[str, ...] = ()
     #: R-3072. Those the record goes on saying nobody has placed since the service listed them again.
     returned: tuple[str, ...] = ()
     #: R-3052. The order rekordbox's rows are taken to, by the account track that places each,
