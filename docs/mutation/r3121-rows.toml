@@ -81,7 +81,7 @@ description = "plan_pair: Tidal's order keeps the moved track behind its neighbo
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_order_since.py", "tests/test_sync_pair_two_stops.py"]
-old = '''                taking = places
+old = '''                taking = account_stands = places
 '''
 new = '''                pass
 '''

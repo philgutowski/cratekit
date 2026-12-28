@@ -15,7 +15,9 @@ those messages.
 
 **Attended only.** A cloud session, a job, a verb and a test never open
 rekordbox or its background agent. If this session is not one Phillip is
-present for, stop here.
+present for, stop here. A sitting he started and granted the app access in
+stays attended when he steps away, and then makes the visit by the background
+route alone (step 1.6, U1215).
 
 **Two paths, the short one first** (U319). With Auto Analysis on in
 rekordbox's preferences, a launch brought to the front raises one dialog and
@@ -118,14 +120,24 @@ Every one of these holds, or the visit does not start.
    analyse again, which Auto Analysis leaves alone, so that visit takes the Analyze
    Tracks path whatever the launch shows.
 
-6. **Phillip is at the Mac** (U1137). Desktop control needs him to grant its
-   access card, so before the visit's first `request_access` for rekordbox,
-   unless his last message is under ten minutes old or this sitting already
-   holds that access, ask in chat whether he is at the Mac: say the visit is
-   next and ask him to reply when he is there, so his reply is what sends the
-   request and its card is waiting when he looks. In a sync pass this ask
-   comes only once every step that needs no screen is done (the `crate-sync`
-   skill's step 6), so nothing waits behind it.
+6. **Phillip is at the Mac** (U1137). Desktop control needs him to grant two
+   things, the app access for rekordbox and then full screen control. So
+   before the visit's first `request_access` for rekordbox, and before the
+   request for full screen control when this sitting already holds that
+   access, ask in chat whether he is at the Mac, unless his last message is
+   under ten minutes old and came after the last request that was refused or
+   went unanswered: say the visit is next and ask him to reply when he
+   is there, so his reply is what sends the request and its card is waiting
+   when he looks. A sync pass asked for the app access in its first minutes
+   (U1215, the `crate-sync` skill's step 1), so there this ask is for full
+   screen control alone, and comes only once every step that needs no screen
+   is done (its step 6). Full screen control is asked for once and kept until
+   the visit's last need of it.
+
+   **With no reply in ten minutes**, or a request nobody answered, record it
+   and send nothing more until he writes. With the app access held, take the
+   background route (When full screen control is refused or times out, near
+   the end); without it, there is no visit and the rows wait.
 
 ## 2. Open rekordbox: the Auto Analysis path first
 
@@ -600,10 +612,13 @@ is the learning and has the measured numbers.
 
 ## When full screen control is refused or times out
 
-Desktop control's full screen access can be refused, or its request can time
-out unanswered. The visit then has a background route through the app tools,
-which drive rekordbox's windows without taking the screen. It is still the
-attended visit: it changes no check in step 1, step 1.6 among them, and a
+Desktop control's full screen access can be refused, its request can time out
+unanswered, or step 1.6's ask can go ten minutes with no reply, which
+sends no request (U1215). With the app access for rekordbox held, the visit
+then has a background route through the app tools, which drive rekordbox's
+windows without taking the screen. It is still the
+attended visit: it changes no check in step 1, step 1.6 among them, whose last
+paragraph is what sends an unanswered visit here, and a
 cloud session, a job, a verb and a test still never open rekordbox. It also
 changes nothing in the wait, the check, the adopt or the clear beyond what
 this section says.
@@ -616,6 +631,8 @@ this section says.
   rule: every field equal, or Cancel.
 - `app_click` on the dialog's OK analyses the waiting rows, and the wait is
   step 4's, with `expected` the `data.summary.not_analysed` count.
+- A click on a folder's triangle in the playlist tree folds or unfolds it, so
+  folding the upper folders brings the lower ones into view (sitting 137).
 - The track search takes its text by `app_type` and then a Return key, which
   is how a row is found to read it.
 - Quit works through `app_menu`, rekordbox, Quit rekordbox, and step 6 then
@@ -644,6 +661,12 @@ Dynamic run, no closing Normal run and no Analyze Tracks path. So:
   the dialog's OK, since no Analyze Tracks OK ran and that OK was pressed
   only on a dialog reading Normal; after a Cancel, the mode the dialog
   showed, Dynamic included.
+
+**The playlist tree is read here, never changed** (sitting 137): a playlist
+row cannot be selected and the tree does not scroll, so Delete Playlist, and
+anything else that starts from a selected playlist, needs full screen
+control. Where Phillip asked for one, leave it, name it in the record, and
+name the permission in the question that offers it again.
 
 A hand import is not measured on this route, so none is made on it; say so
 if Phillip asked for one.
