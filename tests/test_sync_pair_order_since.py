@@ -1939,8 +1939,8 @@ def test_a_track_moved_before_a_stop_that_sent_moves_and_again_after_it_leads_no
     "first, last",
     [
         # Moved before that stop's moves, it leads. Moved after them, the last order in rekordbox does.
-        (("unread 4", "account 1423", "rekordbox 3124", "older move 1", "rekordbox 1324"), "3124"),
-        (("unread 2", "rekordbox 4321", "move 1", "account 3214", "rekordbox 4213"), "3412"),
+        (("unread 4", "account 1243", "rekordbox 3124", "older move 1", "rekordbox 1324"), "3124"),
+        (("unread 2", "rekordbox 4321", "move 1", "account 3214", "syncs", "rekordbox 4213"), "3412"),
     ],
 )
 def test_a_stop_at_the_job_queue_after_one_that_sent_moves_changes_neither(four, first, last):
