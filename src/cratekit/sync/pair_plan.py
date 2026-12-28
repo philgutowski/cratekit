@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import replace
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from cratekit.acquire import listing as provider_listing
@@ -1580,7 +1580,7 @@ def _since_finished(
     known = any(
         here <= {*start, *end} and pair_stopped.reached(start, end, reading) for start, end in ways
     )
-    old_until = pair_held.old_until(kept) if whole else None
+    old_until = _old_until(kept) if whole else None
     if known and (old_until is None or pair_model._now() < old_until):
         return False
     seen_at = placeholders.parse_hearted(held.seen_at)
@@ -1624,6 +1624,14 @@ def _stood_so(held: Any, track: str, reading: Sequence[str]) -> bool:
         track in start and pair_stopped.reached(start, end, reading)
         for start, end in ((snapshot, snapshot), *held.order_ways)
     )
+
+
+def _old_until(kept: Any) -> datetime | None:
+    """Until when the provider may serve an order from before the sync that left ``kept``, or None where no time says (R-3061)."""
+    from cratekit.favorites import placeholders
+
+    finished_at = placeholders.parse_hearted(kept.finished_at)
+    return None if finished_at is None else finished_at + pair_held.LATELY
 
 
 def _order_stopped(

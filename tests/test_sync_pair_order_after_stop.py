@@ -2067,9 +2067,10 @@ def test_a_track_taken_off_tidal_and_added_again_over_an_old_list_is_last_there(
     _stays(four, order)
 
 
-@pytest.mark.parametrize("skipped, order", (("rekordbox", "52134"), ("account", "25134")))
+@pytest.mark.parametrize("order", ("52134", "25134", "21345"))
+@pytest.mark.parametrize("skipped", SIDES)
 def test_a_list_read_past_the_hours_ends_the_doubt_though_the_track_is_off(four, skipped, order):
-    """5 taken off both sides again, no list with it would ever come."""
+    """5 taken off both sides again, no list with it would ever come. The last order is an add with no moves."""
     _finished(four)
     _on_tidal(four, "2134")
     four.puts(*order, add=("5",))
@@ -2081,7 +2082,7 @@ def test_a_list_read_past_the_hours_ends_the_doubt_though_the_track_is_off(four,
     four.right()
     _skipping(skipped)
     assert _may_stand(four) == []
-    _hours_on(four, 31)
+    _hours_on(four, 14)
     _on_tidal(four, "4321")
     _twice(four)
     _settled_as(four, *"4321")

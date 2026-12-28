@@ -573,21 +573,15 @@ def _may_stand(
     in one as old: each order in doubt is said as they leave it. NOTHING where moves were
     sent and no track added, since no list would then end the doubt.
     """
-    from cratekit.favorites import placeholders
-    from cratekit.sync import pair_held
-
     if moved and not one.account_adds:
         return (), ()
     if not (one.finishing_order or one.stop_finished and pair_stopped.shows(was, one.account_listed)):
         return (), ()
     kept = held.order_left
     told = kept is None or pair_stopped.told_since(kept, (one.account_listed, *held.readings, *held.read_past))
-    # NOR IS ONE READ PAST THE HOURS OF R-3061 from before those moves, the track in it or not. With it
-    # taken off on both sides since, no other list would end the doubt. By when it was read, never by
-    # when the gate was answered.
-    until = None if told else pair_held.old_until(kept)
-    read_at = placeholders.parse_hearted(one.listed_at)
-    if until is not None and read_at is not None and read_at >= until:
+    # NOR IS ONE NO OLDER THAN EVERY MOVE SENT (R-3084) from before those moves, the track in it or not.
+    # With it taken off on both sides since, no other list would end the doubt.
+    if not told and _since_moves(one, _sent_at(one, held)):
         told = not any(pair_stopped.shows(order, one.account_listed) for order in kept.may_stand)
     orders, added = ((), ()) if told else (kept.may_stand, kept.added)
     if asked and one.account_adds:

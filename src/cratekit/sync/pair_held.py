@@ -433,14 +433,6 @@ def let_go(cfg: config.Config, account_ids: Iterable[str]) -> str:
     return store.unkept
 
 
-def old_until(kept: Any) -> datetime | None:
-    """Until when the provider may serve an order from before the sync that left ``kept``, or None where no time says (R-3061)."""
-    from cratekit.favorites import placeholders
-
-    finished_at = placeholders.parse_hearted(kept.finished_at)
-    return None if finished_at is None else finished_at + LATELY
-
-
 def fresh_needed(reader: Any, target: Any, held: Any, now: datetime | None = None) -> str:
     """Why this pair's account playlist is read now whatever is held, or ``""``."""
     from cratekit.sync import pair_read
@@ -481,6 +473,6 @@ def read(reader: Any, target: Any, held: Any) -> intake_cli.Readable:
 
 __all__ = [
     "FROM_HELD", "LATELY", "Left", "PAIR_KEY", "PAIR_READER", "PairReads", "UNKEPT", "UNREAD", "fresh_needed",
-    "known_gone", "lately", "left_by", "let_go", "maybe_old_end", "old_until", "opening_alone", "read", "readable_of",
+    "known_gone", "lately", "left_by", "let_go", "maybe_old_end", "opening_alone", "read", "readable_of",
     "stored",
 ]
