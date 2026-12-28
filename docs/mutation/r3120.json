@@ -1,14 +1,14 @@
 {
   "name": "r3120",
   "pass_kind": "full",
-  "branch": "cloud/1941-stop-followed-tidals-place",
-  "head": "385acc4f5",
-  "when": "2026-12-26 18:13 UTC",
+  "branch": "land/1941",
+  "head": "1101351b7",
+  "when": "2026-12-28 19:21 UTC",
   "valid": true,
   "invalid_reason": "",
-  "baseline_collected": 33095,
+  "baseline_collected": 34191,
   "baseline_exit": 1,
-  "pytest_runs": 11,
+  "pytest_runs": 12,
   "state_guarded": "~/.config/cratekit (0 entries); ~/.local/state/cratekit (0 entries); the names directly under / (25)",
   "reused_rows": 0,
   "known_failures": 28,
@@ -16,7 +16,7 @@
   "temp_place": "disk",
   "temp_on_disk": 0,
   "baseline_source": "read",
-  "baseline_note": "read from the battery's verdict, `.cloud-battery/verdict.json`, written by `cloud_battery.py compare` at 2026-12-26 18:13 UTC for commit `385acc4f5ec9`: the same commit on a clean tree, the same machine, checkout and interpreter, and the same known failures file",
+  "baseline_note": "read from the battery's verdict, `.cloud-battery/verdict.json`, written by `cloud_battery.py compare` at 2026-12-28 18:34 UTC for commit `1101351b79e3`: the same commit on a clean tree, the same machine, checkout and interpreter, and the same known failures file",
   "subset_baselines": 2,
   "control": {
     "id": "NULL_CONTROL",
@@ -30,8 +30,8 @@
     "subset_reason": "full suite",
     "status": "zero",
     "deaths": 0,
-    "collected": 33095,
-    "baseline_collected": 33095,
+    "collected": 34191,
+    "baseline_collected": 34191,
     "collect_drift": false,
     "collect_errors": [],
     "killed": [],
@@ -57,9 +57,9 @@
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 8,
-      "collected": 276,
-      "baseline_collected": 276,
+      "deaths": 12,
+      "collected": 467,
+      "baseline_collected": 467,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -67,10 +67,14 @@
         "tests/test_sync_pair_unread_place.py::test_a_skipped_side_after_a_stop_that_followed_tidals_place_loses_it_not[skips0]",
         "tests/test_sync_pair_unread_place.py::test_a_skipped_side_after_a_stop_that_followed_tidals_place_loses_it_not[skips2]",
         "tests/test_sync_pair_unread_place.py::test_a_skipped_side_after_a_stop_that_followed_tidals_place_loses_it_not[skips3]",
+        "tests/test_sync_pair_unread_place.py::test_nor_where_a_sync_finishes_that_stopped_order_and_leaves_rekordbox[skipped]",
+        "tests/test_sync_pair_unread_place.py::test_nor_where_a_sync_finishes_that_stopped_order_and_leaves_rekordbox[stopped]",
         "tests/test_sync_pair_unread_place.py::test_nor_where_another_row_and_a_second_stop_come_between",
         "tests/test_sync_pair_unread_place.py::test_nor_where_it_is_put_back_on_tidal_since[rekordbox]",
+        "tests/test_sync_pair_unread_place.py::test_nor_where_tidal_is_reordered_again_after_it",
         "tests/test_sync_pair_unread_place.py::test_nor_where_tidal_is_served_short_between[2]",
-        "tests/test_sync_pair_unread_place.py::test_nor_where_tidal_is_served_short_between[3]"
+        "tests/test_sync_pair_unread_place.py::test_nor_where_tidal_is_served_short_between[3]",
+        "tests/test_sync_pair_unread_place.py::test_only_a_stop_that_sent_no_move_is_read_as_one_that_followed_tidal[0-4]"
       ],
       "promoted": false,
       "subset_deaths": null,
@@ -93,9 +97,9 @@
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 7,
-      "collected": 276,
-      "baseline_collected": 276,
+      "deaths": 8,
+      "collected": 467,
+      "baseline_collected": 467,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -103,9 +107,10 @@
         "tests/test_sync_pair_unread_place.py::test_a_place_the_stop_left_out_is_owed_still[rekordbox]",
         "tests/test_sync_pair_unread_place.py::test_a_row_whose_release_was_swapped_since_that_stop_is_owed_its_place_still[account]",
         "tests/test_sync_pair_unread_place.py::test_a_row_whose_release_was_swapped_since_that_stop_is_owed_its_place_still[rekordbox]",
-        "tests/test_sync_pair_unread_place.py::test_a_side_skipped_then_changes_nothing_of_a_place_rekordbox_gave_it[14325-41325-account]",
-        "tests/test_sync_pair_unread_place.py::test_a_side_skipped_then_changes_nothing_of_a_place_rekordbox_gave_it[14325-41325-rekordbox]",
-        "tests/test_sync_pair_unread_place.py::test_of_two_owed_a_place_the_one_moved_on_tidal_alone_gives_it_up"
+        "tests/test_sync_pair_unread_place.py::test_a_side_skipped_then_changes_nothing_of_a_place_rekordbox_gave_it[23451-14325-43251-account]",
+        "tests/test_sync_pair_unread_place.py::test_a_side_skipped_then_changes_nothing_of_a_place_rekordbox_gave_it[23451-14325-43251-rekordbox]",
+        "tests/test_sync_pair_unread_place.py::test_of_two_owed_a_place_the_one_moved_on_tidal_alone_gives_it_up",
+        "tests/test_sync_pair_unread_place.py::test_only_a_stop_that_sent_no_move_is_read_as_one_that_followed_tidal[0-4]"
       ],
       "promoted": false,
       "subset_deaths": null,
@@ -129,8 +134,8 @@
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 2,
-      "collected": 276,
-      "baseline_collected": 276,
+      "collected": 467,
+      "baseline_collected": 467,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -159,8 +164,8 @@
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 1,
-      "collected": 276,
-      "baseline_collected": 276,
+      "collected": 467,
+      "baseline_collected": 467,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -187,14 +192,16 @@
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 2,
-      "collected": 276,
-      "baseline_collected": 276,
+      "deaths": 4,
+      "collected": 467,
+      "baseline_collected": 467,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
+        "tests/test_sync_pair_unread_place.py::test_a_stop_rekordboxs_order_led_followed_nothing[None]",
         "tests/test_sync_pair_unread_place.py::test_a_stop_rekordboxs_order_led_followed_nothing[account]",
-        "tests/test_sync_pair_unread_place.py::test_a_stop_rekordboxs_order_led_followed_nothing[rekordbox]"
+        "tests/test_sync_pair_unread_place.py::test_a_stop_rekordboxs_order_led_followed_nothing[rekordbox]",
+        "tests/test_sync_pair_unread_place.py::test_after_a_stop_rekordbox_led_it_keeps_its_place_there"
       ],
       "promoted": false,
       "subset_deaths": null,
@@ -211,59 +218,59 @@
       "kind": "mutation",
       "surface": "user",
       "pairs_with": null,
-      "fingerprint": "75634bb014c66f53",
+      "fingerprint": "c080468670191aa8",
       "subset": [
         "tests/test_sync_pair_unread_place.py"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 2,
-      "collected": 276,
-      "baseline_collected": 276,
+      "deaths": 3,
+      "collected": 467,
+      "baseline_collected": 467,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
         "tests/test_sync_pair_unread_place.py::test_a_place_rekordbox_gave_it_after_it_took_tidals_is_owed[account]",
-        "tests/test_sync_pair_unread_place.py::test_a_place_rekordbox_gave_it_after_it_took_tidals_is_owed[rekordbox]"
+        "tests/test_sync_pair_unread_place.py::test_a_place_rekordbox_gave_it_after_it_took_tidals_is_owed[rekordbox]",
+        "tests/test_sync_pair_unread_place.py::test_a_place_rekordbox_gave_it_at_a_sync_since_the_stop_is_not_undone_by_a_reorder"
       ],
       "promoted": false,
       "subset_deaths": null,
       "note": "",
       "runs": 1,
       "head_verified": true,
-      "old": "    if kept is not None or not write.sent_nothing:\n        return kept if kept is not None and kept.owed is not None else None\n    kept = held.order_left\n",
-      "new": "    if not write.sent_nothing:\n        return kept if kept is not None and kept.owed is not None else None\n    kept = held.order_left\n"
+      "old": "    if kept is None and (\n        write.sent_nothing\n        if finishing",
+      "new": "    if (\n        write.sent_nothing\n        if finishing"
     },
     {
       "id": "R7_sent_moves",
-      "description": "_says_owed: what a stop that sent moves kept is read",
+      "description": "_says_owed: a stop that sent moves is read as one that followed the account",
       "file": "src/cratekit/sync/pair_plan.py",
       "kind": "mutation",
       "surface": "user",
       "pairs_with": null,
-      "fingerprint": "c1d444e402fe7272",
+      "fingerprint": "465e1a83cdd6f511",
       "subset": [
-        "tests/test_sync_pair_unread_passed_stop.py",
+        "tests/test_sync_pair_unread_stop_moves.py",
         "tests/test_sync_pair_unread_place.py"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 2,
-      "collected": 314,
-      "baseline_collected": 314,
+      "deaths": 1,
+      "collected": 531,
+      "baseline_collected": 531,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
-        "tests/test_sync_pair_unread_passed_stop.py::test_a_stop_that_sent_moves_says_nothing_of_whose_place_it_is",
-        "tests/test_sync_pair_unread_passed_stop.py::test_the_moves_a_second_stop_sent_leave_it_not_known_though_the_first_sent_none"
+        "tests/test_sync_pair_unread_place.py::test_only_a_stop_that_sent_no_move_is_read_as_one_that_followed_tidal[1-34]"
       ],
       "promoted": false,
       "subset_deaths": null,
       "note": "",
       "runs": 1,
       "head_verified": true,
-      "old": "    if kept is not None or not write.sent_nothing:",
-      "new": "    if kept is not None:"
+      "old": "kept.owed is not None and write.sent_nothing:",
+      "new": "kept.owed is not None:"
     },
     {
       "id": "R8_last_release",
@@ -279,8 +286,8 @@
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 1,
-      "collected": 276,
-      "baseline_collected": 276,
+      "collected": 467,
+      "baseline_collected": 467,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -293,6 +300,36 @@
       "head_verified": true,
       "old": "({alias(one): one for one in reversed(ids)} for ids in (write.row_order or (), listed))",
       "new": "({alias(one): one for one in ids} for ids in (write.row_order or (), listed))"
+    },
+    {
+      "id": "R9_finishing",
+      "description": "_says_owed: at a sync that finishes the stopped order, that order is not read",
+      "file": "src/cratekit/sync/pair_plan.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "c2d2f14d5863872e",
+      "subset": [
+        "tests/test_sync_pair_unread_place.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 467,
+      "baseline_collected": 467,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_pair_unread_place.py::test_nor_where_a_sync_finishes_that_stopped_order_and_leaves_rekordbox[skipped]",
+        "tests/test_sync_pair_unread_place.py::test_nor_where_a_sync_finishes_that_stopped_order_and_leaves_rekordbox[stopped]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "kept.owed is not None and write.sent_nothing:",
+      "new": "kept.owed is not None and write.sent_nothing and not finishing:"
     }
   ],
   "dropped": []
