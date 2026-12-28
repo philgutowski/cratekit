@@ -3587,8 +3587,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   skipped a side added to Tidal and so listed last there, goes
   before it on Tidal too at the next sync Tidal's order leads, whether the track
   reads by then or not (R-3133), unless you moved it on Tidal since, or, once
-  the track reads, put it behind that track in rekordbox or had a sync that
-  Tidal served the list without it: it then goes where Tidal has it. A place rekordbox
+  the track reads, put it behind that track in rekordbox or Tidal served a
+  sync since the list without that row: it then goes where Tidal has it. A place rekordbox
   still had for it at the last sync of both sides stands too where the track
   reads at a sync after one that skipped a side, and Tidal takes it, as long as
   you have moved nothing on Tidal since that sync of both that a sync has read,

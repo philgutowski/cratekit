@@ -1,5 +1,5 @@
 ---
-title: Where a person takes the row a sync that skipped rekordbox added last on Tidal off that playlist and adds it back, last again, the next sync Tidal's order leads puts it before the track it was put before in rekordbox
+title: Where a person takes the row a sync that skipped rekordbox added last on Tidal off that playlist and adds it back, last again, or the service withdraws it and lists it again, the next sync Tidal's order leads puts it before the track it was put before in rekordbox
 found: at the review of R-3133, #1956, 2026-12-27.
 issue: no
 ---

@@ -794,7 +794,8 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     unread_rows = {alias(one) for one in unread if one in links} & unread_keys
     rekordbox_owed: tuple[str, ...] | None = None
     kept_before: frozenset[str] = frozenset()
-    behind_unread: frozenset[str] = frozenset()
+    late: frozenset[str] = frozenset()
+    before_unread = False
     says_owed = order_left
     judges_unread = judging or order_kept and short is None
     if stopped_write is not None:
@@ -914,7 +915,11 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             still = [one for one in account_now if alias(one) not in again]
             places = _put_before(listed_order, still, stood, {**again, **followed}, late | absent, alias=alias)
             kept_before = _passed(listed_order, places, late, alias=alias)
-            behind_unread = _passed([one for one in listed_order if alias(one) not in again], places, late, alias=alias)
+            # Said only of a row put just before one still not read, never of one that passes it on the way.
+            before_unread = any(
+                run.intersection(map(alias, pair_merge.passed_by(followed[key], places, listed_order)))
+                for key, run in _just_before(stood, followed, late | absent).items()
+            )
         owing = {*rekordbox_owed, *(row for row in rows if as_key(row) in (late if short is not None else kept_before))}
         rekordbox_owed = tuple(row for row in rows if row in owing)
     # R-3054. Only a row a past sync linked, and that this playlist holds. NEVER WHERE A STOPPED WRITE
@@ -989,7 +994,8 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             stay.difference(leading),
             reads=stay,
             given=given,
-            held_then=held_then,
+            # R-3133. One of these keeps its side of a row a skipped sync added last too.
+            held_then=held_then | late,
         )
         leading, unplaced = pair_merge.standing_as(
             leading, rekordbox_keys, keeping | withheld, listed_as, gained if stopped is None else ()
@@ -1141,7 +1147,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         after = pair_merge.appended(listed_order or account_now, account_removes, account_adds)
         # R-3081. WRITTEN THERE TOO, or the sides are recorded apart on the unread track, which
         # nobody moved, and the next move of the row there takes that track along.
-        put_before = bool(behind_unread) and merged.leader == pair_merge.ACCOUNT
+        put_before = bool(kept_before) and merged.leader == pair_merge.ACCOUNT
         if merged.leader == pair_merge.ACCOUNT:
             placing = {
                 key: one
@@ -1256,7 +1262,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             if merged.leader == pair_merge.ACCOUNT
             else ()
         ),
-        unread_behind=bool(behind_unread) and merged.leader == pair_merge.ACCOUNT,
+        unread_behind=before_unread and merged.leader == pair_merge.ACCOUNT,
         unread_unplaced=(
             tuple(
                 names[key]
@@ -2633,12 +2639,7 @@ def _put_before(
     is among ``followed`` and not ``readable``, as if it did not.
     """
     places, reads = list(listed), set(readable)
-    before: dict[str, set[str]] = {}
-    run: set[str] = set()
-    for key in rows:
-        if key in followed:
-            before[followed[key]] = run
-        run = {*run, key} if key in late else set()
+    before = {followed[key]: run for key, run in _just_before(rows, followed, late).items()}
     held = frozenset().union(*before.values())
     for one in (one for one in readable if alias(one) in held):
         at = start = places.index(one)
@@ -2648,6 +2649,17 @@ def _put_before(
         to = next((to for to in range(start, at) if alias(one) in before.get(places[to], ())), at)
         places.insert(to, places.pop(at))
     return tuple(places)
+
+
+def _just_before(rows: Sequence[str], these: Collection[str], late: Collection[str]) -> dict[str, frozenset[str]]:
+    """The keys of ``late`` that ``rows`` has just before each of ``these``, one behind another."""
+    before: dict[str, frozenset[str]] = {}
+    run: frozenset[str] = frozenset()
+    for key in rows:
+        if key in these:
+            before[key] = run
+        run = run | {key} if key in late else frozenset()
+    return before
 
 
 def _added_last(

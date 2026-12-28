@@ -3286,6 +3286,43 @@ def test_it_passes_a_track_with_no_row_once_either_reads(four, still):
     assert four.provider.members == ["t4", "t3", "t2", "t6", "t1", "t8"]
 
 
+@pytest.mark.parametrize("still, said", (("1", True), ("8", False)))
+def test_the_gate_names_only_a_track_the_row_was_put_just_before(four, still, said):
+    """6 passes 8, which rekordbox has no row for, on its way to 1, and nobody put it before 8."""
+    _reads(four, "1", "8")
+    _on_tidal(four, "4321")
+    four.provider.members.insert(3, "t8")
+    exited(sync())
+    four.puts("4", "3", "2", "6", "1", add=("6",))
+    _skipping("rekordbox")
+    _reads(four, still)
+    assert (BEHIND in _gate(four)) is said
+
+
+def test_the_gate_names_no_track_the_row_passes_with_another_between_in_rekordbox(four):
+    """6 goes before 2, which reads again, and 1 stands behind 2 in rekordbox."""
+    _reads(four, "1", "2")
+    _on_tidal(four, "4312")
+    exited(sync())
+    four.puts("4", "3", "6", "2", "1", add=("6",))
+    _skipping("rekordbox")
+    _reads(four, "1")
+    assert BEHIND not in _gate(four)
+
+
+def test_a_row_put_before_one_whose_place_a_person_gave_goes_before_it_once_it_reads(four):
+    """Tidal still has 4 first there, where R-3114 holds it behind 1 as rekordbox does."""
+    _reads(four, "4")
+    _on_tidal(four, "4321")
+    exited(sync())
+    four.puts(*"3214")
+    exited(sync())
+    assert four.provider.members == [f"t{one}" for one in "4321"]
+    four.puts(*"32164", add=("6",))
+    _skipping("rekordbox")
+    _reads_again(four, "32164")
+
+
 @pytest.mark.parametrize("tidal", ("43621", "64321", "46321"))
 def test_one_moved_on_tidal_since_keeps_tidals_place_once_the_other_reads(four, tidal):
     _added_behind(four)

@@ -45,21 +45,19 @@ description = "plan_pair: the order is not handed to the merge where every track
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py"]
-old = '''    if followed or left_there or kept_before:
+old = '''    if followed or keeping or stay or kept_before:
 '''
-new = '''    if followed or left_there:
+new = '''    if followed or keeping or stay:
 '''
 
 [[rows]]
 id = "R6_unread_said"
-description = "plan_pair: the gate says a track not read goes behind the row where all read"
+description = "plan_pair: the gate names a track not read that the row only passes on its way"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py"]
-old = '''            behind_unread = _passed([one for one in listed_order if alias(one) not in again], places, late, alias=alias)
-'''
-new = '''            behind_unread = kept_before
-'''
+old = '''unread_behind=before_unread and'''
+new = '''unread_behind=bool(kept_before) and'''
 
 [[rows]]
 id = "R7_unread_unwritten"
@@ -67,10 +65,8 @@ description = "plan_pair: Tidal is not written the place before a track still no
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py"]
-old = '''            behind_unread = _passed([one for one in listed_order if alias(one) not in again], places, late, alias=alias)
-'''
-new = '''            behind_unread = frozenset()
-'''
+old = '''put_before = bool(kept_before) and'''
+new = '''put_before = False and'''
 
 [[rows]]
 id = "R8_short"
@@ -147,3 +143,12 @@ surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py"]
 old = '''now.get(key, len(now))}'''
 new = '''now.get(key, -1)}'''
+
+[[rows]]
+id = "R15_held_past_the_row"
+description = "plan_pair: a track kept in rekordbox's place goes behind the rows of the last whole sync alone"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_returned.py"]
+old = '''held_then=held_then | late,'''
+new = '''held_then=held_then,'''
