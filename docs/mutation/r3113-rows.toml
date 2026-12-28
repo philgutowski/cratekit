@@ -130,7 +130,7 @@ description = "apply_pair: a sync that writes rekordbox leaves the snapshot sayi
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_replaced_moved.py", "tests/test_sync_pair_unread_replaced.py"]
-old = '''                    pairs.PairStore(cfg).doubt_order(one.target.account_id)
+old = '''                    told = pairs.PairStore(cfg).doubt_order(one.target.account_id)
 '''
 new = '''                    pass
 '''
@@ -163,7 +163,7 @@ description = "_order_told: rekordbox's order standing from the sync before is n
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_replaced_moved.py", "tests/test_sync_pair_unread_replaced.py"]
-old = '''        or held.order_told
+old = '''        or told
 '''
 new = ''''''
 
@@ -233,3 +233,12 @@ old = '''        if not isinstance(value.get("order_told", False), bool):
 '''
 new = '''        if False:
 '''
+
+[[rows]]
+id = "R22_told_until_this_write"
+description = "_record: what the snapshot said until this write took it off is not asked"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_moved.py", "tests/test_sync_pair_unread_replaced.py"]
+old = '''rekordbox_after, told=told or held.order_told)'''
+new = '''rekordbox_after, told=held.order_told)'''

@@ -240,6 +240,18 @@ def test_rekordboxs_order_is_told_again_at_each_sync_that_leaves_it(unordered):
     unordered.syncs("91", "13")
 
 
+@pytest.mark.parametrize("change", ("off", "added"))
+def test_nor_does_a_sync_that_writes_rekordbox_forget_whose_order_it_is(unordered, change):
+    """A track taken off Tidal or added there is written to rekordbox, whose order leads all the same."""
+    unordered.puts("912")
+    unordered.syncs("912", "123")
+    unordered.lists("13" if change == "off" else "1253")
+    ends = {"off": ("91", "13"), "added": ("9125", "1253")}
+    unordered.syncs(*ends[change])
+    exited(sync())
+    unordered.stands(*ends[change])
+
+
 def test_rekordboxs_order_is_told_by_its_own_change_where_it_was_not_before(unordered):
     unordered.not_told()
     unordered.puts("921")
