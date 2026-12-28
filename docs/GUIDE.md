@@ -3497,8 +3497,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   moves leave that order (R-3123), since the list Tidal answered with may have been an
   older one: the order you made in rekordbox stands, however long since. Once a sync that skipped no side, or
   rekordbox alone, has read Tidal with that track in any other order, that order before is yours too
-  if you put it back. So it is, where that sync moved tracks, once one more than six hours after it has
-  read Tidal in any other order, that track taken off again or not.
+  if you put it back. So it is once one more than six hours after a sync last moved a track on Tidal
+  has read Tidal in any other order, that track taken off again or not.
   Past six hours it is yours too, once two readings from after them agree (R-3061). The six hours
   start again at a later sync that moves tracks on Tidal or takes another order from it. Where every
   move of the stop had landed, so the sync that finished them moved nothing on Tidal itself, or where
