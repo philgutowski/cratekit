@@ -439,7 +439,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             )
 
         def held_as(content_id: str) -> str:
-            """The key a row is read as for which tracks rekordbox held, and when it changed."""
+            """The key a row is read as for which tracks rekordbox held, and when it went."""
             return stood_for.get(content_id) or as_key(content_id)
 
         base_rekordbox = tuple(held_as(member.content_id) for member in base_members)
@@ -493,7 +493,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             stamp = stamped.get(row.row_id)
             if stamp is None or stamp.created is None:
                 continue
-            key = held_as(row.content_id)
+            key = as_key(row.content_id)
             if key not in rekordbox_added or stamp.created > rekordbox_added[key]:
                 rekordbox_added[key] = stamp.created
         for content_id, row_ids in base_rows.items():
@@ -2534,13 +2534,14 @@ def _stood_for(
     on_account: Mapping[str, Sequence[str]],
     tied: Collection[str],
 ) -> dict[str, str]:
-    """Each row rekordbox held at the last sync (``members``) put in for one still in the collection, with its track's key, where one side has that track no more (R-3195).
+    """Each row put in for one still in the collection, with its track's key, where one side has that track no more (R-3195).
 
     Its track's link names the other row, so the removal of this one reads as of no track, and of
     its track as an addition here. ONLY WHERE NOTHING ELSE CAN BE THE TRACK'S: the account held it
-    ``then``, the row its link names has that one release and stood neither there nor here now, and
-    this row alone carries its ISRC, here and at that sync, with no other track ``listed`` under it.
-    The account says that ISRC, or once the track is off it the row the link names, and then the
+    ``then``, the row its link names has that one release, and this row, gone from the playlist or
+    matched to the track in it, alone carries its ISRC, here and among the ``members`` of the last
+    sync, with no other track ``listed`` under it. So never with the linked row beside it. The
+    account says that ISRC, or once the track is off it the row the link names, and then the
     catalogue names the track for this row, not ``tied``. A row gone from the collection too
     says no ISRC, so it may have been the one.
     """
@@ -2548,25 +2549,25 @@ def _stood_for(
     wanted: dict[str, str] = {}
     for track, row in links.items():
         key = remote_key(track)
-        if key not in then or releases[row] > 1 or row in members or row in rows:
-            continue
-        if (key in listed) == (key in content_of):
+        if key not in then or releases[row] > 1 or (key in listed) == (key in content_of):
             continue
         code = codes.get(track, "") if key in listed else _code(reader.cfg, live[row])
-        if code and list(on_account.get(code, ())) == ([track] if key in listed else []):
+        if list(on_account.get(code, ())) == ([track] if key in listed else []):
             wanted[key] = code
     if not wanted:
         return {}
-    gone = playlist_pair.content(reader.db, set(members).difference(rows))
-    if len(gone) < len(set(members).difference(rows)):
+    left = set(members).difference(rows)
+    gone = playlist_pair.content(reader.db, left)
+    if len(gone) < len(left):
         return {}
     carriers = _carriers(reader.cfg, {**rows, **gone}, identities)
     found = {}
     for key, code in wanted.items():
         carrying = carriers.get(code, set())
         row = next(iter(carrying), "")
-        there = content_of.get(key) == row if key in content_of else row in gone
-        if len(carrying) == 1 and there and row in members and not releases[row] and row not in tied:
+        if len(carrying) != 1 or releases[row] or row in tied:
+            continue
+        if content_of[key] == row if key in content_of else row in gone:
             found[row] = key
     return found
 

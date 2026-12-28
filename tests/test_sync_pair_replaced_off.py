@@ -23,6 +23,7 @@ from tests.test_sync_pair_replaced_moved import unordered as unordered  # noqa: 
 from tests.test_sync_pair_two_stops import Twice
 from tests.test_sync_pair_two_stops import pair as pair  # noqa: PLC0414
 from tests.test_sync_pair_unread_first import _same_isrc
+from tests.test_sync_pair_unread_place import _reads
 from tests.test_sync_pair_unread_replaced import _held, _replaced
 
 #: The side a person takes it off, and what it is called there.
@@ -209,6 +210,13 @@ def test_a_short_listing_takes_nothing_off(replaced, side, one):
     assert "".join(replaced.held) == ("1234" if side == "rekordbox" else "1239")
     assert ("t4" in replaced.provider.members) == (side == "rekordbox")
     _counts_as_listed(replaced)
+    if side == "account":
+        _ends(replaced, "123", "123")
+    else:
+        # A residual: the row put back then stays, until it is taken out itself.
+        _ends(replaced, "1234", "1234")
+        replaced.takes_off(side, "4")
+        _ends(replaced, "123", "123")
 
 
 @pytest.mark.parametrize("record", ("read", "unreadable"))
@@ -229,8 +237,26 @@ def test_beside_a_stopped_sync_it_is_as_it_was(replaced, side, one, record):
     assert set("49") & set(replaced.held)
 
 
+def test_a_row_linked_to_another_track_of_the_recording_was_that_tracks(four):
+    """4 taken out while its track did not read, and 9 is the other track's own row."""
+    _same_isrc(four.world, isrc("4"), "9")
+    four.world.codes["t9"] = isrc("4")
+    four.provider.members.append("t9")
+    four.puts(*"12349", add=("9",))
+    exited(sync())
+    assert four.pair().links["t9"] == "9"
+    _reads(four, "4")
+    four.takes_off("rekordbox", "4")
+    exited(sync())
+    assert "".join(four.held) == "1239"
+    _reads(four)
+    four.takes_off("rekordbox", "9")
+    four.takes_off("account", "9")
+    _ends(four, "1234", "1234")
+
+
 def test_a_track_the_last_sync_did_not_have_on_tidal_is_new_there(four):
-    """Added on Tidal as the row that is its recording's is taken out: nothing was removed there."""
+    """Added on Tidal before the row of its recording is taken out, which was no track's then."""
     _same_isrc(four.world, isrc("4"), "9")
     exited(sync())
     four.takes_off("rekordbox", "4")
@@ -239,6 +265,34 @@ def test_a_track_the_last_sync_did_not_have_on_tidal_is_new_there(four):
     four.puts(*"1239", add=("9",))
     exited(sync())
     _held(four, "1239", "123")
-    four.takes_off("rekordbox", "9")
     four.provider.members.append("t4")
+    four.world.dates["t4"] = soon(1)
+    _rekordbox_removed(four.world, four.rekordbox, "9", soon(2))
     _ends(four, "1234", "1234")
+
+
+def test_a_row_still_there_that_the_catalogue_names_no_more_was_not_taken_out(replaced):
+    """Its track has no row here, and the one row of its ISRC never left."""
+    replaced.world.account.catalog.pop("9")
+    exited(sync())
+    assert "t4" in replaced.provider.members and "9" in replaced.held
+
+
+def test_a_second_row_there_the_catalogue_does_not_name_keeps_it(replaced):
+    _same_isrc(replaced.world, isrc("4"), "7")
+    replaced.world.account.catalog.pop("7")
+    replaced.puts(*"12397", add=("7",))
+    exited(sync())
+    replaced.takes_off("rekordbox", "9")
+    exited(sync())
+    assert "t4" in replaced.provider.members and {"4", "7"} <= set(replaced.held)
+
+
+def test_where_the_snapshot_does_not_say_whose_order_it_holds_tidals_leads_still(unordered):
+    """R-3113's rule for the order is as it was: only which tracks each side held is read anew."""
+    unordered.puts("912")
+    exited(sync())
+    unordered.not_told()
+    unordered.world.rekordbox_add(unordered.rekordbox, "5")
+    unordered.lists("512")
+    unordered.syncs("512", "512")

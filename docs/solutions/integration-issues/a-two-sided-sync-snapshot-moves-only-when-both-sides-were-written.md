@@ -438,8 +438,15 @@ a person's move of it in rekordbox was no change of the order there, and Tidal's
 reading (R-3113, 2026-12-26). Who changed the order is now asked of the rows as the tracks they are matched
 to today (`pair_plan._put_in_for`), in the snapshot and in the order a skipped sync kept. That is not the
 reading of a gone row by its link that went wrong before: the row is in the playlist now, its match is
-certain, its track has one release, and the row the link names did not stand beside it. Which tracks a side
-held is still read by the link, since read otherwise a removal would be decided by a guess.
+certain, its track has one release, and the row the link names did not stand beside it.
+
+Which tracks a side held stayed read by the link, so such a row taken out, or its track off Tidal, was read
+as added on the other side and came back (R-3195, 2026-12-28). It is read as its track there too now
+(`pair_plan._stood_for`), a gone row as well, by its own ISRC and never by the link alone: only where one side
+lacks the track and nothing else in the snapshot, the playlist or Tidal's list can be it. A row that left the
+collection since says no ISRC, so it could be. The two readings are kept apart (`Base.order`), since the one
+for the order needs to know whose order the snapshot holds and this one does not. When a row was added,
+removed or put back is keyed by the same reading, or the later of two changes is weighed for no track.
 
 The trap in it was that seeing the row in the snapshot shows the sides apart, and a snapshot does not say
 whose order that is. It is rekordbox's where rekordbox led and that order never crosses. It is Tidal's, never
