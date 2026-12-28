@@ -277,3 +277,51 @@ R-3082 names the same function for another cause, a stop before the reorder.
 **Measured cost.** Driven on fakes through `sync pair`: synced whole as 1, 2, 3, 4, then 2 and 3 served with no title; rekordbox put to 4, 2, 1, 3, Tidal to 2, 4, 3, 1, and a sync skipped Tidal; rekordbox put back and a sync skipped rekordbox, which left Tidal at 2, 1, 4, 3; 3 read again, Tidal put to 2, 1, 3, 4 and a whole sync. Both sides end 2, 1, 3, 4, Tidal's order, as before R-3115 and as with every track read. In 70 scripts aimed at it the condition let go 15 rows, and in 14 the end changed, each time to that of every track read. No track is lost, and no script ended worse than before R-3115 by it.
 
 **Closes when:** the kept order says whether the sync wrote Tidal, or which tracks it could not read, and the rule asks that. Ledger only, by METHOD's rule on song order findings: skipped syncs and tracks with no title come before it.
+
+---
+
+## R-3184. A sync pair plan that finishes a stopped order does not see a move on Tidal of a track with no title or artist, where another sync finished that order while its gate waited
+
+**Found:** at the review of R-3111, #1929, 2026-12-28.
+
+**The mechanism.** A plan that finishes a stopped order counts no such move (R-3054), so it holds nothing for the check to ask of (`pair_model.PairPlan.unread_move`). Where another sync finishes that order first, a plan made now would count one, and the check does not.
+
+**Measured cost.** Two of the reviewer's random histories on fakes through `sync pair`, with the same end as on `main`: a sync stopped at an add, the plan that finishes it shown, another sync finished it whole, then the track with no title moved on Tidal and the old gate approved. The write goes ahead and that move is undone. No track is lost.
+
+**Closes when:** the check asks of such a move once the stopped order is finished by another sync, driven through `sync pair`. Ledger only, by METHOD's rule on song order findings: a stopped sync and a track with no title come before it.
+
+---
+
+## R-3185. A track Tidal lists with no title or artist, whose row another sync of the pair linked while a sync pair plan led by rekordbox's order waited at its gate, loses a move made on Tidal after that
+
+**Found:** at the review of R-3111, #1929, 2026-12-28.
+
+**The mechanism.** The check asks only of the tracks the held plan knew a row for (`pair_model.UnreadMove`), though it reads the pair as recorded now. A row another sync linked while the gate waited, or a release Tidal put in for another, is not among them, so a move of its track is not seen. A second release linked so can also be counted where a plan would not, and stops the write once for nothing.
+
+**Measured cost.** Driven on fakes through `sync pair` by the reviewer, the same on `main`: 1 and 5 served with no title, 5 just added in rekordbox, which stands at 2, 3, 4, 1, 5, and the plan shown; another sync runs whole; Tidal put to 5, 1, 2, 3, 4; the old gate approved. Both sides end 2, 3, 4, 1, 5 once both read, where a new plan has them end 5, 1, 2, 3, 4. The same with a sync between that skipped Tidal. One random history stopped for nothing, at the cost of one more run. Of 400 of the author's random histories, two met it, each with an untitled track's row put in for another before the plan. No track is lost.
+
+**Closes when:** the check reads which tracks have a row from the pair as recorded then, as a plan does, driven through `sync pair`. Ledger only, by METHOD's rule on song order findings: an untitled track and a second sync at the gate come before it.
+
+---
+
+## R-3186. A sync pair plan led by rekordbox's order stops as moved for a track Tidal lists with no title or artist though the next plan is led by rekordbox too, where another sync of the pair stopped before its first move while the gate waited
+
+**Found:** at the review of R-3111, #1929, 2026-12-26.
+
+**The mechanism.** The check asks the merge who would lead a plan made now, of the pair as recorded (`pair_plan.unread_move_leads`). A write another sync left stopped is kept beside that record and the merge there is not told of it, while a plan finishes it and then counts no move (R-3054).
+
+**Measured cost.** Driven on fakes through `sync pair` by the reviewer: 1 served with no title, rekordbox put to 1, 4, 2, 3 and the plan shown; another sync stopped before its first move; Tidal put to 2, 1, 3, 4, then both gates approved. The write stops with nothing written and names a new run, whose plan finishes the stop: both sides end 1, 4, 2, 3, as on `main`, where the write goes ahead at once. Of the random histories where such a stop came at the gate and a verdict could be compared, 14 of 24 did so, and four scripted ones of four. The cost is one more run, and no order or track is lost.
+
+**Closes when:** the check asks of the stopped write as a plan does, driven through `sync pair`. Ledger only: the stop is on the safe side and takes two syncs at once. R-3105 names the same function for another case, a plan led by Tidal's order, which this does not touch.
+
+---
+
+## R-3187. A track Tidal lists with no title or artist, moved on Tidal while a sync pair plan led by rekordbox's order waits at its gate, loses that move once it reads where Tidal's first page then serves an older order
+
+**Found:** at the review of R-3111, #1929, 2026-12-26.
+
+**The mechanism.** The check before a write asks about a listing again where only such a track stands elsewhere in it. One Tidal's later pages show to be old is taken as no move (`pair_check._old_place_alone`), as the card asks, and the write goes ahead. Those pages show it is old, not what the playlist holds now, so a move a person made meanwhile is not seen either.
+
+**Measured cost.** Driven on fakes through `sync pair` by the reviewer, the same before R-3111: 1 served with no title, the plan read Tidal at 2, 1, 3, 4 with rekordbox at 4, 3, 2, 1; Tidal put to 2, 3, 4, 1 at the gate and its first page serving 1, 2, 3, 4. Both sides ended 4, 3, 2, 1 once 1 read. It takes a move and a list older than the plan at once, and how often Tidal serves one is not measured. No track is lost.
+
+**Closes when:** such a list has the run wait and continue, as one with a track that reads elsewhere does, which reverses what R-3111's card asked, or the later pages are read for where the track stands. Ledger only: its reach is unmeasured.
