@@ -566,14 +566,18 @@ line, naming its proving sitting, with its state written "proven live",
 since a run on the live library is half of what that file's header asks of
 a cutover. A state moves to "cut over" only on Phillip's word that he has
 lived on that workflow, and the line that moves it quotes him and names the
-sitting. List what each unproven one needs. DJ_tools is not retired while any A5 line is open or until Phillip
-has said he has lived through a full cycle on Cratekit alone. Post the
-summary and the decision on #29 as Progress, and leave it open.
+sitting. List what each unproven one needs. A5 is closed: it is read as a
+record and no line of it is run, and its line 9, the bare metal restore onto
+a spare drive, was dropped and not proven, decided by Phillip on 2026-12-27.
+Whether that meets #29's own condition is his to say. DJ_tools is not retired
+until he has said so, and has said he has lived through a full cycle on
+Cratekit alone. Post the summary and the decision on #29 as Progress, and
+leave it open.
 
 **What waits on Phillip or the world.** Check each such card at the start
 and again before the end; run it if its condition has come true, otherwise
 record why it waits and leave it open. These never start without him:
-hardware he must connect (a real player, a spare drive); a step the
+hardware he must connect, such as a real player; a step the
 permission system refuses, such as the trash answer in `crate delete review`
 on a removal he chose, named in the closing report as the one command he
 would run; and a card waiting on a unit still open, new music, a new

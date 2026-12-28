@@ -4085,6 +4085,8 @@ beside it agrees. The sync's own add, off in rekordbox alone since, then comes b
 
 **Closes when:** a sync that holds such a row and skips a side keeps rekordbox's place as the one owed, driven through `sync pair` with the track read at the next. An issue: an order in rekordbox is undone and the pair said synced.
 
+**Closed 2026-12-26, #1917.** The sync that skips a side records which such rows it left in place, and the next leaves them there, read or not, where nothing else on Tidal has moved (`pairs.OrderLeft.returned`, `pair_plan._held_since`, `docs/restart/r3099.md`). `tests/test_sync_pair_unread_returned.py` drives it. A stop after the skipped sync and a withdrawal a skipped sync was the first to miss are filed apart, and a row with no title beside one new on both sides is R-3106's.
+
 ---
 
 ## R-3100. After a sync pair stopped at its add with an order still owed to Tidal, a person's move there of that track past only tracks a sync added since the last whole one is undone by the next sync
@@ -4184,6 +4186,8 @@ beside it agrees. The sync's own add, off in rekordbox alone since, then comes b
 **Measured cost.** Driven on fakes through `sync pair`, the same on `main`: a pair synced as 1, 2, 3, 4 with 1 and 3 served with no title, rekordbox put to 1, 2, 4, 3, a whole sync; then 5 added in rekordbox between 4 and 3, Tidal put to 4, 1, 2, 3, and a sync that skipped rekordbox stopped at its add. Both sides had 3 after 1, 2 and 4. The next sync wrote rekordbox 4, 5, 3, 1, 2, and with both read again the one after wrote Tidal the same. No track is lost.
 
 **Closes when:** the finish of a stopped order places such a row as `pair_merge.standing_as` does, or names it at the gate, driven through `sync pair`. `tests/test_sync_pair_unread_place.py` holds two orders of a finish as they are now, which that changes. An issue: an order a person made on Tidal is undone and the pair said synced.
+
+**Closed 2026-12-26, #1922.** The finish of a stopped order asks `pair_merge.standing_as` too, against that order, for a row that keeps rekordbox's place beside one the order places, and one with no such place is named at the gate and in the warning (`docs/restart/r3107.md`). `tests/test_sync_pair_two_unread.py` drives it. One such track alone at a finish is as it was.
 
 ---
 
@@ -4300,6 +4304,8 @@ beside it agrees. The sync's own add, off in rekordbox alone since, then comes b
 **Measured cost.** Driven on fakes through `sync pair`, the same on `main`: a pair synced as 1, 2, 3, 4; 4 served with no title, rekordbox put to 1, 4, 2, 3 and synced; 5 added on Tidal and either side skipped; with 4 read again the next sync put both sides to 1, 2, 3, 4, 5. No track is lost.
 
 **Closes when:** a track that read since, owed its place in the order kept, makes rekordbox lead where neither side changed, driven through `sync pair` with R-3099's scenario beside this one, which one change may mend. An issue: an order a person made in rekordbox is undone and the pair said synced.
+
+**Closed 2026-12-26, #1932.** Such a row keeps the place rekordbox gave it, as one Tidal withdrew and lists again does, and Tidal's order is written to match, unless a person moved something on Tidal since the last sync of both (`docs/restart/r3114.md`). `tests/test_sync_pair_unread_reads.py` drives it.
 
 ---
 
@@ -4804,3 +4810,113 @@ step named always works.
 **Measured cost.** Ten entries of the live log carried it at this sitting, one distinct value. Whether the identifier alone still signs a request was not tried, and whether the files backup carries that folder was not read. `src/cratekit/tagging/discogs.py` already takes its own token out of every note it keeps, so this is the one catalogue path seen to keep a credential.
 
 **Closes when:** a refused stream's reason names the track, the status and the endpoint with no query, wherever an HTTP error's text is kept or printed on the acquire path, a test holds it, and the next write of the leftovers log takes the identifier out of the entries already there. It earns an issue: a credential is written to disk and printed.
+
+**Closed 2026-12-27, #1975.** `cause.without_credentials` cuts an address naming a credential to its endpoint: the acquire adapters use it where a message is made, a `Cause` for its message and detail, the label verbs where they keep an error's words outside one, a download's quality record, a label question and a review item as each is read, and the leftovers log as it is read and written (`docs/restart/r3149.md`). `tests/test_refused_stream_text.py` and `tests/test_label_error_text.py` drive it. What files an older build wrote still hold, and the spellings the rule does not know, are filed apart.
+
+---
+
+## R-3150. A sync that stops after one that skipped a side loses the place of a track Tidal withdrew that is back last, once it reads
+
+**Found:** at the review of R-3099, #1917, 2026-12-26.
+
+**The mechanism.** The rows a sync that skipped a side left in place (`pairs.OrderLeft.returned`) are read only where no stopped write waits. A sync that then stops while the track still has no title owes Tidal an order that has the track last, and the sync that finishes it takes that order to rekordbox. Nor does a sync that skips a side name one while a stop stays on record with nothing left to finish (R-3079): it does not say whether a person moved the track on Tidal since the stop, and one who did would lose the place given.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same on `main`: a pair synced as 1, 2, 3, 4, `t3` withdrawn and synced, back last with no title, one sync with rekordbox skipped, 5 put first in rekordbox, a sync stopped at its add, then 3 reads: both sides end 5, 1, 2, 4, 3. No track is lost.
+
+**Closes when:** a sync that finishes or passes such a stop leaves the row where rekordbox has it, but for a track a person moved on Tidal since, driven through `sync pair`. An issue: an order in rekordbox is undone and the pair said synced.
+
+---
+
+## R-3151. A track Tidal withdrew that a sync skipping a side was the first to miss goes last in rekordbox once it is back last
+
+**Found:** building R-3099, #1917, 2026-12-26.
+
+**The mechanism.** A row keeps its place where the record says the service withdrew its track (`pairs.Pair.kept_off`), and only a sync that writes both sides records that. Where the first sync after the withdrawal skipped a side, the record still has the track at its old place, so back last it reads as moved there by a person, and Tidal's order leads.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same on `main`: a pair synced as 1, 2, 3, 4, `t3` withdrawn, one sync with rekordbox skipped, then `t3` back last, read or not: both sides end 1, 2, 4, 3. With no side skipped they end 1, 2, 3, 4. No track is lost.
+
+**Closes when:** a sync that skips a side keeps which tracks it found withdrawn, driven through `sync pair`. An issue: an order in rekordbox is undone and the pair said synced.
+
+---
+
+## R-3152. A move made on Tidal and put back since the last sync of both is forgotten by a further sync that skips a side, where it was read off a list served short or forty other orders were read after it
+
+**Found:** at the review of R-3114, #1932, 2026-12-26.
+
+**The mechanism.** A track Tidal lists with no title keeps its place in rekordbox once it reads, unless a person moved something on Tidal since the last sync of both (`pair_plan._moved_since_whole`). That is read off the orders the syncs since found, which leave out a list served short and keep the last forty (`pairs.WAYS_KEPT`). The order the last skipped sync kept is read as well, so one short list is seen until the next skipped sync replaces it.
+
+**Measured cost.** Driven on fakes through `sync pair`: a pair synced as 1, 2, 3, 4; 4 served with no title, rekordbox put to 1, 4, 2, 3 and synced; 5 added last on Tidal, one sync with rekordbox skipped; 4 put first on Tidal and 3 withheld from the list, a second skipped; Tidal put back to 1, 2, 3, 4, 5, a third skipped; then every track reads: both sides end 1, 4, 2, 3, 5, where they ended 1, 2, 3, 4, 5 before R-3114. Whole syncs in place of the skipped ones end 1, 4, 2, 3, 5 as well. The forty orders were a script's, and nothing says use makes them.
+
+**Closes when:** a full list of orders, and one read off a short list, say that something moved. Ledger only: the person put the move back, whole syncs forget it too, and the place kept is one a person gave.
+
+---
+
+## R-3153. A row put in for a track Tidal lists with no title, the old row left in the collection, loses the place rekordbox gave it where the track reads straight after a sync that skipped a side
+
+**Found:** at the review of R-3114, #1932, 2026-12-26.
+
+**The mechanism.** The order a skipped sync keeps says which rows Tidal is owed a place for by the row (`pairs.OrderLeft.owed`), and while the replaced row stays in the collection the link of the track names that one. So the new row is read as no track (`pair_plan.plan_pair`, `as_key`), `pair_plan._place_given` finds nothing owed, and Tidal's order leads. With the old row taken out of the collection the place stands. R-3113 is the same link read at another place. R-3115 is another way a place still owed is lost, with no row replaced.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same on `main`: a pair synced as 1, 2, 3, 4; 4 served with no title, rekordbox put to 1, 4, 2, 3 and synced; 9, of 4's recording, put in its place with 4 left in the collection; 5 added last on Tidal, one sync with a side skipped, then every track reads: rekordbox ends 1, 2, 3, 9, 5. With no side skipped it ends 1, 9, 2, 3, 5. No track is lost. Driven the same with the old row gone and the new one put in between two syncs that skip a side: the second forgets what the first said was owed, and both sides end 1, 2, 3, 9, 5, where whole syncs end 1, 9, 2, 3, 5.
+
+**Closes when:** `_place_given` reads a row of that order as the track it is matched to now, as `_unread_followed` does (`matched`), and a second skipped sync says it again for the new row, driven through `sync pair`. Ledger only: it needs a skipped sync and a track Tidal lists with no title before it, and no track, row or file is lost.
+
+---
+
+## R-3154. A sync that stops before one that skips a side loses the place rekordbox gave a track Tidal lists with no title, once it reads
+
+**Found:** at the review of R-3114, #1932, 2026-12-26.
+
+**The mechanism.** A place is held once the track reads only while no stopped write is on record (`pair_plan.plan_pair`, `given`), and a stop stays there until a whole sync. A sync that skips a side past one with nothing left to finish does say which places are owed since R-3079, but not whether a person moved the track on Tidal since the stop, and R-3099 (#1917) tried holding rows there and found such an order undone. So Tidal's order leads once the track reads. One sync finishing the stop says nothing of it at all (R-3117).
+
+**Measured cost.** Driven on fakes through `sync pair`, the same on `main`: a pair synced as 1, 2, 3, 4; 4 served with no title, rekordbox put to 1, 4, 2, 3 and synced; 5 added in rekordbox after 1, a sync stopped at its add, one with rekordbox skipped, then 4 reads: both sides end 1, 5, 2, 3, 4. With whole syncs they end 1, 5, 4, 2, 3. No track is lost.
+
+**Closes when:** a sync past such a stop leaves the row where rekordbox has it, but for a track a person moved on Tidal since, driven through `sync pair`. R-3099's own residual on a stop closes the same way, for a row Tidal withdrew, so one change may mend both. Ledger only: it needs a skipped sync and a track Tidal lists with no title before it, and no track, row or file is lost.
+
+---
+
+## R-3155. A track that does not read is still carried on Tidal with the row it follows, where two rows that keep their place in rekordbox change places or that row was withdrawn and listed again
+
+**Found:** at the review of R-3114, #1932, 2026-12-26.
+
+**The mechanism.** Tidal's order written for a row that keeps its place leaves a track that does not read behind the one before it (`pair_plan.plan_pair`, `sent`). Where two such rows cross, `pair_merge.out_of_run` names one of them as moved, and an unread track behind the other goes with it. One Tidal withdrew and lists again (R-3099) is not among them, so a track behind it is carried as before.
+
+**Measured cost.** Driven on fakes through `sync pair`: a pair synced as 1, 2, 3, 4; 3 and 4 served with no title, rekordbox put to 1, 2, 4, 3 and synced; 5 added last on Tidal, one sync with rekordbox skipped; then 3 and 4 read and 5 does not, a sync of both, and every track reads: both sides end 1, 2, 4, 5, 3, where whole syncs with 5 reading throughout end 1, 2, 4, 3, 5. With 5 unread from the start whole syncs end 1, 2, 4, 5, 3 too, on `main` as well.
+
+**Closes when:** an unread track nobody moved keeps the neighbour a person gave it, whichever row is written past it. Ledger only: whole syncs do the same by the standing rule that such a track stays behind the one listed before it.
+
+---
+
+## R-3156. One of two releases of a row moved on Tidal does not count as a move there, so the place rekordbox gave the row stands
+
+**Found:** at the review of R-3114, #1932, 2026-12-26.
+
+**The mechanism.** `pair_plan._moved_since_whole` reads Tidal's order by row, each row where its first release is listed. The other release moving alone is not seen, while `pair_plan._unread_followed` compares every release.
+
+**Measured cost.** Driven on fakes through `sync pair`: a pair synced as 1, 4, 2, 3, the row of 4 two releases that Tidal lists together; both served with no title, rekordbox put to 4, 1, 2, 3 and synced; the second release alone moved past 2 and 3 on Tidal, 5 added, one sync with rekordbox skipped, then every track reads: rekordbox ends 4, 1, 2, 3, 5, where whole syncs end 1, 4, 2, 3, 5.
+
+**Closes when:** the two read a row of two releases alike. Ledger only: the release that places the row did not move, and the place kept is one a person gave.
+
+---
+
+## R-3157. The rule that takes a credential out of an error's text knows an address's query and no other spelling
+
+**Found:** at review round one of R-3149, #1975, 2026-12-27.
+
+**The mechanism.** `without_credentials` reads an address after `http://`, `https://` or `url: `, up to the next space, double quote, `<` or `>`. Left in are a value after one of those, a `;jsessionid=` in a path, a `user:password@` before a host, a `Bearer` header in prose, an address of any other scheme, and a bare path that does not follow `url: `, as in `Invalid URL 'v1/x?...'`. The narrower rule is on purpose: one that read any `?` or `#` cut a file's own name.
+
+**Measured cost.** None driven. Sixteen real failures of the provider's client and twelve of aiohttp came out clean, but where the review made a server redirect to an address of a made up scheme. No real producer of the spellings above was found.
+
+**Closes when:** a producer of one is found, or the rule learns them. Ledger only.
+
+---
+
+## R-3158. Files a build before R-3149 wrote, the job database, the quality records, the label sync record and the review queue, still hold the account's session identifier
+
+**Found:** at the build and review round one of R-3149, #1975, 2026-12-27.
+
+**The mechanism.** R-3149 takes the identifier out of an error's words as a message is made, and out of a job item's cause, a download's quality record, a label sync question, a review item's payload and the leftovers log as each is read. Only the leftovers log is written again. A settled row of the job database, an older `acquired_quality` file, a genre gate note in `label_sync.json` or in the review queue, and any backup taken before, are as they were.
+
+**Measured cost.** Driven on fixtures: a job row, a quality file, a label question and a review item holding a made up identifier read clean, through `crate label sync`, `crate review show` and `crate review export` among others, and an answer copies none of it into the queue. The files still hold it. Whether a live file holds any was not read, and whether an old identifier still signs a request is out of that card's scope.
+
+**Closes when:** a sitting counts them, never printing a value, and either a pass rewrites them through `without_credentials` or the files are judged private enough to leave. Ledger only.
