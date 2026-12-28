@@ -32,6 +32,7 @@ from cratekit.acquire.adapter import (
     Remedy,
     TrackRequest,
     TrackSource,
+    error_text,
 )
 from cratekit.core import config, provider_gate
 
@@ -248,7 +249,7 @@ class _StreamripSource:
             raise
         except Exception as exc:  # noqa: BLE001 - translated, never swallowed
             raise _reauthenticate(
-                f"{DISTRIBUTION} could not authorise the stored session ({exc})"
+                f"{DISTRIBUTION} could not authorise the stored session ({error_text(exc)})"
             ) from exc
         # Held to the library's account (U976), read where streamrip's login keeps
         # it (R-2141); a client that does not say whose it is is never a match.

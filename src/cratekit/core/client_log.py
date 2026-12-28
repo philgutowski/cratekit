@@ -7,7 +7,8 @@ provider would not take and the raw response it answered with. :func:`quiet`
 gives that logger one handler of Cratekit's, with propagation off, once at the
 command line boundary. Nothing it logs reaches the terminal. A record at error
 level or above is kept, the latest :data:`HOLD` of them, so the run's envelope
-can name what the client said (:func:`kept`); everything below it is dropped.
+can name what the client said (:func:`kept`), an address in it without its
+query (R-3149); everything below it is dropped.
 
 Layer: core.
 """
@@ -16,6 +17,8 @@ from __future__ import annotations
 
 import logging
 from collections import deque
+
+from cratekit.core.cause import without_credentials
 
 #: The client library's logger, the parent of every logger it makes.
 LOGGER = "tidalapi"
@@ -40,7 +43,7 @@ class _Keeper(logging.Handler):
             text = f"{record.name}: {record.getMessage()}"
         except Exception:  # noqa: BLE001 - a bad format string is still a record
             text = f"{record.name}: {record.msg!r}"
-        _RECORDS.append((_SEEN, text))
+        _RECORDS.append((_SEEN, without_credentials(text, every_query=True)))
         _SEEN += 1
 
 
