@@ -479,6 +479,12 @@ Asked as one, the plan said not known, and as each write that keeps an order rep
 stopped the same way wiped what the first had known. A record written again by every later write must be handed on by
 every kind of plan, or the one that has no use for it is the one that loses it.
 
+And rekordbox standing where the snapshot has it does not mean the snapshot is the last word (R-3115). A
+person can put it back there, and a skipped sync that order led has then moved the others on the account
+around a track it could not read. Asked whether rekordbox had changed, the plan judged by a snapshot whose
+sides agree. But the kept order names every row that stands on another side of any, so one is held only where
+a track that reads is between, or one of two that stand apart on each other alone.
+
 ## The order owed one side is not the order owed the other (R-3052, 2026-12-24)
 
 A write that stops after skipping rekordbox records the order it owed the account, and a sync that
