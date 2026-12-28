@@ -2639,3 +2639,20 @@ def test_a_place_owed_only_past_a_track_taken_off_since_is_owed_no_more(four, si
     four.takes_off(side, "2")
     exited(sync())
     _stands(four, "143", "143")
+
+
+@pytest.mark.parametrize(
+    "skipped, moved, tidal", (("rekordbox", "", "12345"), ("account", "", "12345"), ("account", "1243", "23145"))
+)
+def test_a_place_owed_only_past_a_row_added_since_the_last_whole_sync_holds_no_row(four, skipped, moved, tidal):
+    """Nobody moved 2, and 5, put before it in rekordbox, was moved on Tidal since."""
+    _through(four, "1234", "2", (skipped, "1243", moved))
+    four.puts("1", "5", "2", "3", "4", add=("5",))
+    _skipping("rekordbox")
+    assert "2" in _owed(four)
+    _on_tidal(four, tidal)
+    exited(sync())
+    _stands(four, tidal, tidal)
+    _reads(four)
+    exited(sync())
+    _settled_as(four, *tidal)

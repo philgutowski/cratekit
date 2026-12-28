@@ -1926,10 +1926,11 @@ def _unread_followed(
     elif alone(left):
         owed -= replaced
     if kept is not None and kept.owed is not None and not passing and not any(map(alone, since)):
-        # Apart from a track moved on the account alone, or gone from a side, is that, never a place owed.
-        there = tuple(key for key in left if key in all_now and key not in moved)
-        stood = tuple(as_key(row) for row in kept.rekordbox if row in standing)
-        named = keys.intersection(there, stood) & {as_key(row) for row in kept.owed if row in rows}
+        # Apart from a track moved on the account alone, gone from a side, withdrawn, or in rekordbox
+        # since the last sync, is that, never a place owed.
+        there = tuple(key for key in left if key in all_now and key not in moved and key not in withdrawn)
+        stood = tuple(as_key(row) for row in kept.rekordbox if row in standing and row in rows)
+        named = keys.intersection(there, stood) & set(map(as_key, kept.owed))
         apart = pair_merge.out_of_run(there, stood, named)
         apart |= {key for key in named if pair_merge.passed_by(key, there, stood) - named}
         owed |= apart - pair_merge.moved_among(left, all_now, named, all_now)

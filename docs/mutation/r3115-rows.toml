@@ -44,8 +44,8 @@ description = "_unread_followed: a row apart only from a track moved on the acco
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_replaced.py", "tests/test_sync_pair_unread_first.py"]
-old = '''if key in all_now and key not in moved)'''
-new = '''if key in all_now)'''
+old = '''if key in all_now and key not in moved and'''
+new = '''if key in all_now and'''
 
 [[rows]]
 id = "R6_apart_from_one_taken_off"
@@ -53,8 +53,8 @@ description = "_unread_followed: a row apart only from a track gone from the acc
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_replaced.py", "tests/test_sync_pair_unread_first.py"]
-old = '''if key in all_now and key not in moved)'''
-new = '''if key not in moved)'''
+old = '''if key in all_now and key not in moved and'''
+new = '''if key not in moved and'''
 
 [[rows]]
 id = "R7_every_row_is_named"
@@ -62,7 +62,7 @@ description = "_unread_followed: a row the kept order does not name is held"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_replaced.py", "tests/test_sync_pair_unread_first.py"]
-old = ''' & {as_key(row) for row in kept.owed if row in rows}'''
+old = ''' & set(map(as_key, kept.owed))'''
 new = ''''''
 
 [[rows]]
@@ -71,8 +71,8 @@ description = "_unread_followed: a row the last whole sync did not hold is held"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_replaced.py", "tests/test_sync_pair_unread_first.py"]
-old = '''for row in kept.owed if row in rows}'''
-new = '''for row in kept.owed}'''
+old = ''' if row in standing and row in rows)'''
+new = ''' if row in standing)'''
 
 [[rows]]
 id = "R9_none_of_two_apart_from_each_other"
@@ -144,8 +144,8 @@ description = "_unread_followed: a row apart only from a track gone from rekordb
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_replaced.py", "tests/test_sync_pair_unread_first.py"]
-old = '''for row in kept.rekordbox if row in standing)'''
-new = '''for row in kept.rekordbox)'''
+old = ''' if row in standing and row in rows)'''
+new = ''' if row in rows)'''
 
 [[rows]]
 id = "R17_a_swap_is_read_as_gone"
@@ -153,8 +153,8 @@ description = "_unread_followed: a row whose release the service swapped is read
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_replaced.py", "tests/test_sync_pair_unread_first.py"]
-old = '''if key in all_now and key not in moved)'''
-new = '''if key in now and key not in moved)'''
+old = '''if key in all_now and key not in moved and'''
+new = '''if key in now and key not in moved and'''
 
 [[rows]]
 id = "R18_a_swapped_one_never_moved"
@@ -173,3 +173,12 @@ surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_replaced.py", "tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_passed_stop.py"]
 old = ''' is not None and not passing and'''
 new = ''' is not None and'''
+
+[[rows]]
+id = "R20_one_the_service_put_last"
+description = "_unread_followed: a track the service withdrew and listed again last counts as standing apart"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_returned.py"]
+old = ''' and key not in withdrawn)'''
+new = ''')'''
