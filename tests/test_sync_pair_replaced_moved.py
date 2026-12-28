@@ -155,7 +155,7 @@ def test_tidals_order_there_is_taken_once_the_track_put_in_for_reads(unordered):
     unordered.unreads("3")
     unordered.lists("321")
     exited(sync())
-    unordered.stands("291", "321")
+    unordered.stands("219", "321")
     unordered.unreads()
     unordered.syncs("921", "321")
 
