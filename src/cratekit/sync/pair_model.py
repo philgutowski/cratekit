@@ -595,6 +595,9 @@ class UnreadMove:
     #: The key of each account track read as another's, and the account track each row is.
     aliased: dict[str, str]
     canon: dict[str, str]
+    #: R-3113. Each row put in for another its track's link still names, with the key it is read as
+    #: and that other row.
+    put_in: dict[str, tuple[str, str]] = field(default_factory=dict)
 
 
 @dataclass
