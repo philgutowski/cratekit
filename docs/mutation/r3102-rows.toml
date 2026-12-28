@@ -114,7 +114,7 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_since.py"]
 old = '''
-    then = set(found) - own
+    then = set(found).difference(own)
 '''
 new = '''
     then = set(found)
