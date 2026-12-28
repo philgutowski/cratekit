@@ -255,3 +255,14 @@ old = '''        return _order_keys(content_ids, move.put_in, as_key=as_key)
 '''
 new = '''        return tuple(map(as_key, content_ids))
 '''
+
+[[rows]]
+id = "R24_the_snapshot_at_the_gate"
+description = "unread_move_leads: the check before the write reads a row put in by its track's link in the last snapshot"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_moved.py", "tests/test_sync_pair_unread_replaced.py"]
+old = '''        order_keys(members) if held.order_told else base.rekordbox,
+'''
+new = '''        base.rekordbox,
+'''

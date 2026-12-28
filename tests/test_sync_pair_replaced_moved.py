@@ -91,6 +91,33 @@ def test_nor_does_one_no_new_plan_would_follow_stop_it(replaced):
     assert "".join(replaced.held) == "3921"
 
 
+def _withdrawn_and_back(replaced, row: str, tidal: str, unread: str) -> None:
+    """The service withdraws this one, its row kept at a sync, and lists it again last, with ``unread`` not reading."""
+    replaced.world.account.withdrawn.add(f"t{row}")
+    replaced.takes_off("account", row)
+    exited(sync())
+    assert "".join(replaced.held) == "1239"
+    replaced.world.account.withdrawn.clear()
+    replaced.provider.members[:] = [f"t{one}" for one in tidal]
+    _reads(replaced, unread)
+
+
+def test_nor_is_the_snapshots_order_read_otherwise_at_the_gate(replaced):
+    """The record keeps 2 last on Tidal's side alone, so the gate read rekordbox's order as owed, and 1's move was undone."""
+    _withdrawn_and_back(replaced, "2", "1342", "1")
+    replaced.puts(*"9123")
+    assert _approved_after(replaced, "3142")["cause"]["reason"] == "decision-stale"
+    exited(sync())
+    _both(replaced, "3192")
+
+
+def test_nor_does_the_snapshots_order_stop_a_write_a_new_plan_would_make_again(replaced):
+    _withdrawn_and_back(replaced, "3", "1243", "3")
+    replaced.puts(*"1293")
+    assert not _approved_after(replaced, "3124").get("cause")
+    assert "".join(replaced.held) == "1293"
+
+
 @pytest.mark.parametrize(
     ("before", "unread", "order", "end"), (("1234", "1", "9123", "1923"), ("4123", "2", "1923", "1293"))
 )

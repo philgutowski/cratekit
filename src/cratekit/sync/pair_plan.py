@@ -2213,15 +2213,20 @@ def unread_move_leads(
     )
     if not pair_merge.order_changed(now, was):
         return False
+
+    def order_keys(content_ids: Sequence[str]) -> tuple[str, ...]:
+        return _order_keys(content_ids, move.put_in, as_key=as_key)
+
     reads = tuple(key for key in now if key in move.reads)
     rekordbox = tuple(move.matched.get(row) or as_key(row) for row, _entry in one.rekordbox_before)
+    members = [member.content_id for member in held.rekordbox or ()]
     base = pair_merge.Base(
         account=pair_merge.distinct(key for track in held.account or () if (key := alias(track)) not in move.unseen),
-        rekordbox=tuple(as_key(member.content_id) for member in held.rekordbox or ()),
+        rekordbox=tuple(map(as_key, members)),
     )
-    # As the plan reads who changed rekordbox's order (R-3070).
+    # As the plan reads who changed rekordbox's order (R-3070, R-3113).
     stood = _with_owed_placed(
-        base.rekordbox,
+        order_keys(members) if held.order_told else base.rekordbox,
         held.owed,
         now=rekordbox,
         matches={remote_of(key): row for row, key in move.matched.items()},
@@ -2230,11 +2235,6 @@ def unread_move_leads(
     )
     base = replace(base, order=pair_merge.Base(account=base.account, rekordbox=stood))
     left = held.order_left
-
-    def order_keys(content_ids: Sequence[str]) -> tuple[str, ...]:
-        # As the plan reads the order a skipped sync kept (R-3113).
-        return _order_keys(content_ids, move.put_in, as_key=as_key)
-
     reordered, newer = counted_move(move, held, listed, asked=asked, dates=dates)
     return (
         pair_merge.merge(
