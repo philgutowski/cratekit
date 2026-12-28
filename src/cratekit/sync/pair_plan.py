@@ -913,8 +913,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         keeping = frozenset(unread_keys & set(rekordbox_keys)) - followed.keys()
     # A track rekordbox gained since the last sync stays ahead of one where the account has it so. NOT
     # ONE IT HELD AT A SYNC SINCE that skipped a side or stopped, which a person may have moved since,
-    # and none where the account's order is never written, for which no such sync is kept. Where a
-    # stopped order is finished, only one with no such place goes behind it.
+    # and none where the account's order is never written, for which no such sync is kept.
     held_then = frozenset() if first_sync else frozenset(base.rekordbox)
     gained = frozenset(rekordbox_keys) - held_then if order_kept else frozenset()
     if judging and stopped is None and held.order_left is not None:
@@ -930,6 +929,8 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             key for key in map(alias, places) if key not in stay and (key in readable_keys or key in followed)
         )
         # THE ROWS THAT READ FIRST, so that one that does not is held to rekordbox's side of them too.
+        # One with no place goes behind a track rekordbox gained only where ``places_unread`` holds,
+        # so never at the finish of a stopped order.
         leading = _with_rows_left(
             leading,
             rekordbox_keys,
@@ -948,8 +949,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             listed_as,
             unplaced,
             reads=(),
-            held_then=held_then,
-            stood=frozenset(rekordbox_keys) - gained,
+            held_then=held_then if judging and places_unread and short is None else frozenset(listed_as),
         )
     merged = pair_merge.merge(
         base,
@@ -2173,7 +2173,6 @@ def _with_rows_left(
     reads: Collection[str],
     given: Collection[str] = (),
     held_then: Collection[str],
-    stood: Collection[str] = (),
 ) -> tuple[str, ...]:
     """``leading`` with each key of ``left`` put behind the row before it in rekordbox, its place there (R-3072).
 
@@ -2181,9 +2180,9 @@ def _with_rows_left(
     there and is ``listed`` ahead of it, so one put first on the account stays first, as it
     does once every track reads. One that ``reads`` goes by every row held then and not by the
     one before it alone, which may be new or stand elsewhere on the account (R-3099). One whose
-    place a person has ``given`` goes behind no track rekordbox has behind it (R-3114), and no
-    other goes behind one of ``stood`` it has there. One not ``listed``, which a short listing does
-    not show, goes behind every row before it, so no key of ``left`` changes sides with it (R-3106).
+    place a person has ``given`` goes behind no track rekordbox has behind it (R-3114). One
+    not ``listed``, which a short listing does not show, goes behind every row before it, so no
+    key of ``left`` changes sides with it (R-3106).
     """
     placed = list(pair_merge.distinct(leading))
     for index, key in enumerate(rows):
@@ -2192,8 +2191,7 @@ def _with_rows_left(
         if key not in listed:
             placed.insert(max((placed.index(one) + 1 for one in rows[:index] if one in placed), default=0), key)
             continue
-        behind = rows[index:] if key in given else set(stood).intersection(rows[index:])
-        ahead = set(listed[: listed.index(key)]).difference(held_then, behind)
+        ahead = set(listed[: listed.index(key)]).difference(held_then, rows[index:] if key in given else ())
         by = placed if key not in reads else set(held_then).intersection(placed)
         at = next((placed.index(one) + 1 for one in reversed(rows[:index]) if one in by), 0)
         if key in reads:

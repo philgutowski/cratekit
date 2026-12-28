@@ -134,12 +134,13 @@ def test_a_track_a_skipped_sync_brought_in_is_held_to_rekordboxs_side_of_it(four
     _stands(four, "35412", "54123")
 
 
-def test_nor_is_a_track_a_stopped_sync_added_and_a_person_moved_it_ahead_of_since(four):
+@pytest.mark.parametrize("rekordbox", ("apply", "skip"))
+def test_nor_is_a_track_a_stopped_sync_added_and_a_person_moved_it_ahead_of_since(four, rekordbox):
     """rekordbox held 5 ahead of 3 as it stopped, so 3 before 5 is a person's, and Tidal's order has no such place."""
     _reads(four, "3")
     four.puts("1", "2", "4", "3")
     exited(sync())
-    _stopped(four, unread="3", rows="12543", tidal="1234", rekordbox="apply")
+    _stopped(four, unread="3", rows="12543", tidal="1234", rekordbox=rekordbox)
     four.puts("1", "2", "4", "3", "5")
     _on_tidal(four, "45123")
     assert UNPLACED in _gate(four)
@@ -218,6 +219,18 @@ def test_one_with_no_place_goes_behind_a_track_a_skipped_sync_held_that_both_hav
     _on_tidal(four, "42351")
     exited(sync())
     _stands(four, "42351", "42351")
+
+
+def test_one_with_no_place_at_a_finish_goes_past_no_track_added_since(four):
+    """3 is placed by the stopped order; 4 goes behind 1, the nearest, and stays ahead of 6 as rekordbox has it."""
+    _reads(four, "3", "4")
+    four.puts("2", "3", "1", "4")
+    exited(sync())
+    _stopped(four, unread="34", rows="52314", tidal="1234")
+    four.puts("5", "2", "3", "1", "4", "6", add=("6",))
+    four.provider.members[:] = [f"t{one}" for one in "162345"]
+    assert UNPLACED in _gate(four)
+    _ends(four, "514623", "516234")
 
 
 def _short(four: Twice, tidal: str) -> None:

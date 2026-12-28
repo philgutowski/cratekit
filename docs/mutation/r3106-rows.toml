@@ -238,11 +238,9 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_one_unread.py", "tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_returned.py"]
 old = '''
-            reads=(),
-            held_then=held_then,
+            held_then=held_then if judging and places_unread and short is None else frozenset(listed_as),
 '''
 new = '''
-            reads=(),
             held_then=frozenset(rekordbox_keys),
 '''
 
@@ -271,32 +269,6 @@ new = '''
 placed.insert(next((placed.index(one) + 1 for one in reversed(rows[:index]) if one in placed), 0), key)'''
 
 [[rows]]
-id = "R22_behind_one_held_at_a_skipped_sync"
-description = "plan_pair: one with no place goes behind a track rekordbox had behind it at a skipped sync"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = ["tests/test_sync_pair_one_unread.py", "tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_reads.py", "tests/test_sync_pair_unread_returned.py"]
-old = '''
-            stood=frozenset(rekordbox_keys) - gained,
-'''
-new = '''
-            stood=(),
-'''
-
-[[rows]]
-id = "R23_ahead_of_one_both_have_ahead"
-description = "_with_rows_left: one with no place stays ahead of a track held at a skipped sync that both sides have ahead of it"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = ["tests/test_sync_pair_one_unread.py", "tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_reads.py", "tests/test_sync_pair_unread_returned.py"]
-old = '''
-set(stood).intersection(rows[index:])
-'''
-new = '''
-stood
-'''
-
-[[rows]]
 id = "R24_gained_taken_at_a_finish"
 description = "plan_pair: the finish of a stopped order takes Tidal's side of a track added since"
 file = "src/cratekit/sync/pair_plan.py"
@@ -310,31 +282,27 @@ gained
 '''
 
 [[rows]]
-id = "R25_not_held_to_those_that_read"
-description = "plan_pair: a row that reads and stays is put after those that do not, which are not held to it"
+id = "R22_past_a_gained_one_after_a_stop"
+description = "plan_pair: one with no place goes behind a track gained at a finish, and past a stop, too"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_one_unread.py", "tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_first.py", "tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_reads.py", "tests/test_sync_pair_unread_returned.py"]
+tests = ["tests/test_sync_pair_one_unread.py", "tests/test_sync_pair_unread_place.py"]
 old = '''
-            stay.difference(leading),
-            reads=stay,
-            given=given,
-            held_then=held_then,
-        )
-        leading, unplaced = pair_merge.standing_as(
-            leading, rekordbox_keys, keeping | withheld, listed_as, gained if stopped is None else ()
-        )
+            held_then=held_then if judging and places_unread and short is None else frozenset(listed_as),
 '''
 new = '''
-            (),
-            reads=stay,
-            given=given,
             held_then=held_then,
-        )
-        leading, unplaced = pair_merge.standing_as(
-            leading, rekordbox_keys, keeping | withheld, listed_as, gained if stopped is None else ()
-        )
-        leading = _with_rows_left(
-            leading, rekordbox_keys, listed_as, stay.difference(leading), reads=stay, given=given, held_then=held_then
-        )
+'''
+
+[[rows]]
+id = "R23_past_a_gained_one_at_a_finish"
+description = "plan_pair: one with no place goes behind a track gained at a finish, not past a stop"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_one_unread.py", "tests/test_sync_pair_unread_place.py"]
+old = '''
+            held_then=held_then if judging and places_unread and short is None else frozenset(listed_as),
+'''
+new = '''
+            held_then=held_then if stopped is not None or judging and places_unread and short is None else frozenset(listed_as),
 '''
