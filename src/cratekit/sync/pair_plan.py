@@ -1215,7 +1215,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             if stopped_write is not None and order_left is None
             else ()
         ),
-        stop_left=_stop_left(held, stopped_write),
+        stop_left=_stop_left(held, stopped_write, tuple(listed_order or account_now)),
         stop_began=stopped_write.start if stopped_write is not None else (),
         ways_gone=_ways_gone(held, stopped_write),
         finishing=(
@@ -1625,16 +1625,21 @@ def _stood_so(held: Any, track: str, reading: Sequence[str]) -> bool:
     )
 
 
-def _stop_left(held: Any, write: pair_stopped.StoppedWrite | None) -> tuple[tuple[str, ...], ...]:
+def _stop_left(
+    held: Any, write: pair_stopped.StoppedWrite | None, listed: tuple[str, ...]
+) -> tuple[tuple[str, ...], ...]:
     """The orders ``write``'s own moves can still have left the account in, whatever list a sync since kept (R-3124).
 
-    What the last sync since that stop said of them, or else all. NONE AFTER A FIRST STOP
-    ALONE, which is judged as it was.
+    What the last sync since that stop said of them, or else all. The last alone where ``listed``
+    shows their end and is not from before them (:func:`pair_held.maybe_old_end`): they landed.
+    NONE AFTER A FIRST STOP ALONE, which is judged as it was.
     """
     if held is None or write is None or not write.pending or not any(one.at < write.at for one in write.stops):
         return ()
     kept = held.order_left
-    return kept.stop_left if kept is not None and kept.finishing == write.run_id else write.ways
+    left = kept.stop_left if kept is not None and kept.finishing == write.run_id else write.ways
+    ended = set(write.end) <= set(listed) and pair_stopped.shows(write.end, listed)
+    return (write.end,) if left and ended and not pair_held.maybe_old_end(held, write, listed) else left
 
 
 def _old_until(kept: Any) -> datetime | None:

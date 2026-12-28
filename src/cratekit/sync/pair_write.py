@@ -504,7 +504,9 @@ def order_left(
             finished_at = stamp
     elif finished_at and pair_stopped.reordered(was, now):
         finished_at = stamp if one.stop_finished else ""
-    may_stand, added, stop_left = _may_stand(one, held, was, now, moved=moved, asked=asking or account_after is not None)
+    may_stand, added, stop_left = _may_stand(
+        one, held, was, now, moved=moved, asked=asking or account_after is not None, proven=read and _since_moves(one, sent_at)
+    )
     return pairs.OrderLeft(
         account=now,
         rekordbox=rekordbox,
@@ -556,7 +558,7 @@ def _since_moves(one: PairPlan, sent_at: str | None) -> bool:
 
 
 def _may_stand(
-    one: PairPlan, held: Any, was: Sequence[str], now: Sequence[str], *, moved: bool, asked: bool
+    one: PairPlan, held: Any, was: Sequence[str], now: Sequence[str], *, moved: bool, asked: bool, proven: bool
 ) -> tuple[tuple[tuple[str, ...], ...], tuple[str, ...], tuple[tuple[str, ...], ...]]:
     """The orders the account may stand in rather than ``now``, and the tracks whose adds left that in doubt (R-3086).
 
@@ -566,7 +568,8 @@ def _may_stand(
     last. Finishing a stopped order, that list may be from before the order the account really
     holds, on which they land last too: the one last kept for it (``was``), or, after a stop no
     sync kept one since, any its moves can have left. NOR DOES ONE KEPT FROM A LIST ALONE since
-    a second stop say which of those it is, so they are said again until a track is added.
+    a second stop say which of those it is, so they are said again until a track is added, or
+    until a list is ``proven``, read too long after the last move to be from before it.
     EACH LATER ADD LANDS ON THEM ALL, and a list with one in it ends the doubt over each it
     does not show (:func:`pair_stopped.in_doubt`).
 
@@ -581,7 +584,7 @@ def _may_stand(
     if kept is not None:
         orders = pair_stopped.in_doubt(kept, (one.account_listed, *held.readings, *held.read_past))
     added = kept.added if orders else ()
-    stop_left = one.stop_left
+    stop_left = () if proven else one.stop_left
     if asked and one.account_adds:
         there = (*one.account_listed, *one.account_adds)
         orders = tuple(

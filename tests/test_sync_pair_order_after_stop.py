@@ -2113,6 +2113,49 @@ def test_where_a_second_stop_can_have_left_tidal_is_over_once_moves_or_a_persons
     assert _stop_left(four) == []
 
 
+@pytest.mark.parametrize("times", (2, 3))
+@pytest.mark.parametrize("hours, left", ((7, []), (0, ["2134", "4213"])))
+def test_a_list_too_late_to_be_from_before_the_stops_moves_ends_where_they_can_have_left_tidal(four, times, hours, left):
+    """A person put Tidal to 3, 2, 1, 4, read rightly, then back to where the stop had left it: that leads, if the list proves itself."""
+    _half_done(four)
+    _on_tidal(four, "3214")
+    _hours_on(four, hours)
+    for _ in range(times):
+        four.right()
+        _skipping("account")
+    assert _stop_left(four) == left
+    four.puts(*"32145", add=("5",))
+    _adds_five(four)
+    assert _tidal(four) == "32145"
+    _on_tidal(four, "42135")
+    _hours_on(four, hours)
+    _stays_from_here(four, "42135" if hours else "32145")
+
+
+@pytest.mark.parametrize("times", (1, 2))
+def test_a_list_that_shows_the_stops_moves_landed_ends_every_other_order_they_can_have_left(four, times):
+    """Tidal had never stood in 1, 4, 2, 3 before them, so no list from before them shows it."""
+    _half_done(four)
+    _on_tidal(four, "1423")
+    for _ in range(times):
+        four.right()
+        _skipping("account")
+    assert _stop_left(four) == ["1423"]
+    four.puts(*"14235", add=("5",))
+    _adds_five(four)
+    assert _tidal(four) == "14235"
+    _on_tidal(four, "42135")
+    _stays_from_here(four, "42135")
+
+
+def _stays_from_here(pair: Twice, order: str) -> None:
+    """Four plain syncs leave both sides in ``order``."""
+    for _ in range(4):
+        pair.right()
+        exited(sync())
+    assert "".join(pair.held) == _tidal(pair) == order
+
+
 def test_a_track_whose_add_leaves_no_doubt_is_not_said_with_the_next(four):
     """Another sync stopped since 5 landed ends that doubt, and a list with 5 and not 6 is from before 6 was added."""
     _finished(four)
