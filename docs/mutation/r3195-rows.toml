@@ -239,10 +239,19 @@ old = '''linked), *carrying))'''
 new = '''linked)))'''
 
 [[rows]]
-id = "R51_withdrawn"
-description = "apply_pair: a track a sync that skips a side finds withdrawn has its record left as it was"
+id = "R51_untold"
+description = "apply_pair: a track off Tidal that no one is known to have taken off has its record left as it was"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_replaced_record.py"]
-old = '''                    if (row in there or track in off) and row in one.row_marks'''
+old = '''                    if (row in there or track not in told) and row in one.row_marks'''
 new = '''                    if row in there and row in one.row_marks'''
+
+[[rows]]
+id = "R52_person_took"
+description = "apply_pair: one a person is known to have taken off is named beside too, and comes back"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_off.py"]
+old = '''        told = {*one.account_listed, *one.person_took}'''
+new = '''        told = {*one.account_listed}'''

@@ -644,6 +644,9 @@ class PairPlan:
     #: link names among them whether or not it stands there; and the UUID of each of those rows.
     rows_for: dict[str, tuple[str, ...]] = field(default_factory=dict)
     row_marks: dict[str, str] = field(default_factory=dict)
+    #: R-3195. The account tracks this sync can say a person took off the account: gone from a list
+    #: served whole, a row here read as the track, and the service saying it offers it still.
+    person_took: tuple[str, ...] = ()
     #: ``ListingShortfall.block()`` when the account listing was short.
     withheld: dict[str, int] | None = None
     #: R-1264. Unread account tracks in listing order, named with what they lack.

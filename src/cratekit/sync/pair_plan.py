@@ -314,8 +314,9 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     # is never gone (R-1264), and a first sync removes nothing.
     relinked: tuple[Relinked, ...] = ()
     withdrawn: tuple[Named, ...] = ()
+    person_took: tuple[str, ...] = ()
     if not first_sync and base_ids and short is None:
-        relinks, relinked, withdrawn = _service_edits(
+        relinks, relinked, withdrawn, person_took = _service_edits(
             reader,
             base_ids=base_ids,
             listed=account_now,
@@ -1295,6 +1296,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         content_of=content_of,
         rows_for=rows_for,
         row_marks=playlist_pair.marks(reader.db, {*rows, *(row for one in rows_for.values() for row in one)}),
+        person_took=person_took,
         withheld=short.block() if short is not None else None,
         unread=tuple(
             Named(
@@ -1469,7 +1471,7 @@ def _service_edits(
     names: Mapping[str, Named],
     alias: Callable[[str], str],
     asked_under: Mapping[str, str],
-) -> tuple[dict[str, str], tuple[Relinked, ...], tuple[Named, ...]]:
+) -> tuple[dict[str, str], tuple[Relinked, ...], tuple[Named, ...], tuple[str, ...]]:
     """The account's changes since the last sync that the service made, not a person (U1112).
 
     A key the last sync held that the account no longer lists, whose row this
@@ -1486,7 +1488,8 @@ def _service_edits(
     offer, or cannot tell, is WITHDRAWN and kept, since only a person takes a
     track the catalogue offers off a playlist. A release an earlier sync kept
     so (``carried``) was off the account then, so no person has taken it off
-    since: it is kept again and never asked about.
+    since: it is kept again and never asked about. Last come the releases a person
+    did take off, each one the catalogue was asked of here and offers (R-3195).
     """
     listing = {alias(one) for one in (*listed, *unread)}
     gone: dict[str, list[str]] = {}
@@ -1495,7 +1498,7 @@ def _service_edits(
         if key not in listing and key in holding and key in content_of:
             gone.setdefault(key, []).append(one)
     if not gone:
-        return {}, (), ()
+        return {}, (), (), ()
     before = {alias(one) for one in base_ids}
     joined: dict[str, list[str]] = {}
     for one in (*listed, *unread):
@@ -1514,6 +1517,7 @@ def _service_edits(
     taken: dict[str, str] = {}
     relinked: list[Relinked] = []
     withdrawn: list[Named] = []
+    person_took: list[str] = []
     for key, was in gone.items():
         content_id = content_of[key]
         code = asked_under.get(content_id)
@@ -1551,6 +1555,7 @@ def _service_edits(
         if all(one not in carried for one in was) and all(
             answer is True for answer in answers.values()
         ):
+            person_took.extend(was)
             continue
         for one in was:
             answer = answers.get(one)
@@ -1564,7 +1569,7 @@ def _service_edits(
                 else OFFER_UNTOLD
             )
             withdrawn.append(replace(names[key], remote_id=one, reason=reason))
-    return relinks, tuple(relinked), tuple(withdrawn)
+    return relinks, tuple(relinked), tuple(withdrawn), tuple(person_took)
 
 
 

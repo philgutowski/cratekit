@@ -10,6 +10,7 @@ import pytest
 
 from cratekit.core import tags
 from cratekit.modules.outbound import pairs
+from cratekit.modules.outbound.service import UNREADABLE_CANDIDATE
 from tests._sync_builders import exited
 from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_rebuild import _release_process_locks as _release_process_locks  # noqa: PLC0414
@@ -21,6 +22,7 @@ from tests.test_sync_pair_discover import isrc, sync
 from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
 from tests.test_sync_pair_order_since import SIDES, _skipping
 from tests.test_sync_pair_order_since import four as four  # noqa: PLC0414
+from tests.test_sync_pair_replaced_moved import _counts_as_listed, _counts_one_more
 from tests.test_sync_pair_replaced_moved import replaced as replaced  # noqa: PLC0414
 from tests.test_sync_pair_replaced_off import OFF, _ends
 from tests.test_sync_pair_two_stops import Twice
@@ -250,14 +252,74 @@ def test_listed_again_and_synced_it_comes_off_as_before(replaced, side, one, ski
     _ends(replaced, "123", "123")
 
 
+@pytest.mark.parametrize("unseen", ("file-gone", "no-answer", "isrc-cleared", "short-list"))
+@pytest.mark.parametrize("skipped", SIDES)
+@pytest.mark.parametrize("offered", (False, True))
+def test_so_it_is_where_that_sync_could_not_tell(replaced, unseen, skipped, offered):
+    """A whole list and a row read as the track are each asked for, whatever the service offers then."""
+    if unseen == "file-gone":
+        audio = _in_a_wav(replaced, "9")
+        exited(sync())
+        replaced.right()
+        assert _recorded(replaced)["t4"] == {"9"}
+        away = audio.rename(audio.with_suffix(".away"))
+    elif unseen == "no-answer":
+        del replaced.world.account.catalog["9"]
+        replaced.world.account.reasons["9"] = f"a candidate {UNREADABLE_CANDIDATE}"
+    elif unseen == "isrc-cleared":
+        replaced.world.sql("UPDATE djmdContent SET ISRC = '' WHERE ID = '9'")
+    else:
+        # With something to write: one with nothing records nothing, a residual.
+        _counts_one_more(replaced)
+        replaced.puts(*"12395", add=("5",))
+    _withdrawn(replaced)
+    if offered:
+        replaced.world.account.withdrawn.discard("t4")
+    _skipping(skipped)
+    assert _recorded(replaced)["t4"] == {"4", "9"}
+    replaced.right()
+    if unseen == "file-gone":
+        away.rename(audio)
+    elif unseen == "no-answer":
+        replaced.world.account.catalog["9"] = "t4"
+        del replaced.world.account.reasons["9"]
+    elif unseen == "isrc-cleared":
+        _same_isrc(replaced.world, isrc("4"), "9")
+    else:
+        _counts_as_listed(replaced)
+    replaced.world.account.withdrawn.discard("t4")
+    exited(sync())
+    assert "9" in replaced.held and "t4" in replaced.provider.members
+
+
+@pytest.mark.parametrize("skipped", SIDES)
+def test_so_it_is_where_the_service_did_not_say_whether_it_offers_it(replaced, skipped):
+    """The third, missing alone."""
+    replaced.world.account.offer_unknown.add("t4")
+    replaced.takes_off("account", "4")
+    _skipping(skipped)
+    assert _recorded(replaced)["t4"] == {"4", "9"}
+    replaced.right()
+    replaced.world.account.offer_unknown.discard("t4")
+    _ends(replaced, "1239", "1234")
+
+
+@pytest.mark.parametrize("between", ("no-sync", "both-skipped", "short-list-nothing-to-write"))
 @pytest.mark.parametrize("row", ("9", "4"))
-def test_one_withdrawn_and_offered_again_before_any_sync_is_as_one_never_replaced(four, row):
-    """A residual: it stands as one a person took off does, and no sync saw the difference."""
+def test_one_withdrawn_and_offered_again_that_no_sync_recorded_is_as_one_never_replaced(four, row, between):
+    """A residual: it stands as one a person took off does, and nothing was written that says other."""
     if row == "9":
         _replaced(four, "1239", stays=True)
         exited(sync())
         four.right()
     _withdrawn(four)
+    if between == "both-skipped":
+        exited(sync(rekordbox="skip", account="skip"))
+    elif between == "short-list-nothing-to-write":
+        _counts_one_more(four)
+        exited(sync())
+        _counts_as_listed(four)
+    four.right()
     four.world.account.withdrawn.discard("t4")
     _ends(four, "123", "123")
 
