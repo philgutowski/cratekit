@@ -1292,7 +1292,11 @@ async function refreshStatus({ auto = true } = {}) {
     try { localStorage.setItem(STATUS_KEY, JSON.stringify(heldStatus)); } catch { /* this page only */ }
     renderStatus(true);
     clearTimeout(refreshStatus.timer);
+    // U1229: a run asked for starts once the swiping stops, and is read once then. That
+    // read sends no automatic Approve, so a wait never repeats one.
+    const startsIn = Number(reply.starts_in) || 0;
     if (facts.applying) refreshStatus.timer = setTimeout(refreshStatus, STATUS_AGAIN_MS);
+    else if (startsIn > 0) refreshStatus.timer = setTimeout(() => refreshStatus({ auto: false }), (startsIn + 1) * 1000);
     statusReads += 1;
     refreshApproval(facts, { read: statusReads, auto });
     refreshLanding();

@@ -505,6 +505,7 @@ class App:
                 self.runner is not None and self.runner.busy
                 and not (self.runner.waiting
                          and (found["reason"] != status.NONE or found["blockers"]))),
+            "starts_in": None if self.runner is None else self.runner.starts_in(),
         })
 
     def _shares(self, *, phone: str, **_ignored: Any) -> Response:

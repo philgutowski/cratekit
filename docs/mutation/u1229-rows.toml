@@ -132,15 +132,13 @@ old = '''(found["reason"] != status.NONE or found["blockers"])'''
 new = '''found["reason"] != status.NONE'''
 
 [[rows]]
-id = "S4_soon_unsaid"
-description = "_reason: say the next sync of an answer the run asked for will settle"
-file = "src/cratekit/swipe/service.py"
+id = "S4_start_said_in_a_run"
+description = "Runner.starts_in: say a start while the run is under way, so the phone reads late"
+file = "src/cratekit/swipe/auto_apply.py"
 surface = "user"
-tests = ["tests/test_swipe_apply_wait.py::test_every_answer_of_the_wait_is_in_the_one_run"]
-old = '''                waits = auto_apply.SOON
-'''
-new = '''                waits = auto_apply.NEXT_SYNC
-'''
+tests = ["tests/test_swipe_apply_wait.py::test_the_status_says_applying_in_the_wait_only_while_nothing_holds_the_answers"]
+old = '''if self._busy and not self._running else None'''
+new = '''if self._busy else None'''
 
 [[rows]]
 id = "S5_three_deals"
