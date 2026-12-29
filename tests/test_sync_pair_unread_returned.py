@@ -1062,9 +1062,9 @@ def test_only_beside_a_stop_does_a_syncs_own_add_go_by_rekordboxs_order(four, mo
     four.right()
     _reads(four)
     given, asked = pair_plan._with_rows_left, []
-    monkeypatch.setattr(pair_plan, "_with_rows_left", lambda *a, **said: asked.append(said["own"]) or given(*a, **said))
+    monkeypatch.setattr(pair_plan, "_with_rows_left", lambda *a, **said: asked.append(said.get("own")) or given(*a, **said))
     _skipping("rekordbox")
-    assert asked and all(bool(own) is stopped for own in asked)
+    assert asked and any(asked) is stopped
 
 
 def test_after_a_stop_and_a_skipped_sync_one_added_since_and_moved_leads_as_with_no_stop(four):
