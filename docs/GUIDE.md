@@ -3494,7 +3494,11 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   is not read as yours, and the order that sync left stands, or the one you put rekordbox in since.
   Nor, where the sync that finished the moves or one after it only added a track to Tidal, is the
   order Tidal stood in before, that track last, since the list Tidal answered with may have been an
-  older one (R-3086): the order you made in rekordbox stands. Once a sync that skipped no side, or
+  older one (R-3086): the order you made in rekordbox stands. Nor, after a second stop, is the half
+  done order its moves left Tidal in, that track last, where the sync that added it skipped rekordbox,
+  however many that skipped Tidal were served an older list before it (R-3124). It is yours if one of
+  those kept an order it read six hours or more after that stop's last move, or the order its moves end
+  in where Tidal is not known to have stood in it before. Once a sync that skipped no side, or
   rekordbox alone, has read Tidal with that track in any other order, that order before is yours too
   if you put it back.
   Past six hours it is yours too, once two readings from after them agree (R-3061). The six hours

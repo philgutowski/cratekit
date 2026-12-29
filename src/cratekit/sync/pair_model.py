@@ -665,6 +665,8 @@ class PairPlan:
     #: R-3049. The orders a stopped write's own moves can have left the account in, empty where
     #: a sync since kept an order; and the one a stopped write began from.
     stop_ways: tuple[tuple[str, ...], ...] = ()
+    #: R-3124. Those of a stop after another, said still where each sync since kept only a list's.
+    stop_left: tuple[tuple[str, ...], ...] = ()
     stop_began: tuple[str, ...] = ()
     #: R-3085. Each way the account's order is known to have gone before this write, a list from
     #: which the provider may serve again, with when a snapshot let go of it, "" for one since.

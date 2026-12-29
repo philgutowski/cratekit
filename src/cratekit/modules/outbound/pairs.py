@@ -181,13 +181,19 @@ class OrderLeft:
 
     ``may_stand`` (R-3086) is each other order the account may stand in, where the last write
     only added to it over a list that may be an old one, and ``added`` the tracks so added: a
-    list holding one is from after that, and in none of those orders ends the doubt. Empty in a
-    store from before it was kept.
+    list holding one is from after that, and ends the doubt over each order it does not show.
+    Empty in a store from before it was kept.
 
     ``returned`` (R-3099) is the account tracks the service withdrew and listed again that
     nobody had moved, whose rows that write left where rekordbox has them: that place is the
     one owed, though the account's order led. Said only once a side was skipped. So is one
     ``owed`` its place at a sync before that has read since (R-3114).
+
+    ``stop_left`` (R-3124) is each order the moves of a stop after another can have left the
+    account in, while each sync since kept only a list's, which may be an old one: the next
+    track added lands on any of them. Empty once moves were read back, a person's order was
+    taken or a track was added, ``may_stand`` then saying them, and in a store from before it
+    was kept.
     """
 
     account: tuple[str, ...]
@@ -205,6 +211,7 @@ class OrderLeft:
     added: tuple[str, ...] = ()
     returned: tuple[str, ...] = ()
     leading: tuple[Unseen, ...] | None = None
+    stop_left: tuple[tuple[str, ...], ...] = ()
 
     @property
     def may_lead(self) -> tuple[Unseen, ...]:
@@ -226,6 +233,7 @@ class OrderLeft:
             **({"added": list(self.added)} if self.added else {}),
             **({"returned": list(self.returned)} if self.returned else {}),
             **({"leading": [one.to_json() for one in self.leading]} if self.leading is not None else {}),
+            **({"stop_left": [list(one) for one in self.stop_left]} if self.stop_left else {}),
         }
 
 
@@ -617,8 +625,10 @@ class PairStore:
             and isinstance(ordered.get("finished_at", ""), str)
             and isinstance(ordered.get("sent_at", ""), str)
             and isinstance(ordered.get("stops_alone", False), bool)
-            and isinstance(ordered.get("may_stand", []), list)
-            and all(_ids(one) for one in ordered.get("may_stand", []))
+            and all(
+                isinstance(ordered.get(said, []), list) and all(_ids(one) for one in ordered.get(said, []))
+                for said in ("may_stand", "stop_left")
+            )
             and _ids(ordered.get("added", []))
             and _ids(ordered.get("returned", []))
             and isinstance(ordered.get("unseen", []), list)
@@ -688,6 +698,7 @@ class PairStore:
                 tuple(ordered.get("added", [])),
                 tuple(ordered.get("returned", ())),
                 _unseen(ordered["leading"]) if "leading" in ordered else None,
+                tuple(tuple(one) for one in ordered.get("stop_left", [])),
             ),
             order_ways=tuple((tuple(start), tuple(end)) for start, end in ways),
             read_past=tuple(tuple(one) for one in past),
