@@ -156,6 +156,12 @@ def digested(plan: SwipePlan) -> SwipePlan:
     return replace(plan, digest=digest_of(identity(plan)))
 
 
+def settled(answered: Iterable[Planned], replaced: Iterable[Planned]) -> tuple[Planned, ...]:
+    """A genre or an energy plan's answers settled with their reason: no effect and kept, the
+    ones a later answer replaced among them."""
+    return tuple(one for one in (*answered, *replaced) if one.answer in (NO_EFFECT, KEPT))
+
+
 def waiting_dislikes(history: Iterable[answers.Recorded]) -> tuple[answers.Recorded, ...]:
     """Each row's standing swipe, when it is a dislike still waiting, in arrival order."""
     standing = (held.swipe for held in answers.latest(history).values())
@@ -279,7 +285,7 @@ def _same_title(shown: str, now: Any) -> bool:
     dealt, held = _text(shown), _text(now)
     if dealt == held:
         return True
-    dealt, held = (naming.strip_head(one, template=_HEAD).strip() for one in (dealt, held))
+    dealt, held = (naming.split_head(one, template=_HEAD)[1].strip() for one in (dealt, held))
     return bool(dealt) and dealt == held
 
 
