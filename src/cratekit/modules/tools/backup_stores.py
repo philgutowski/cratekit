@@ -284,6 +284,17 @@ class Staging:
         argv = tuple(self._folder.name if arg == COPIES else arg for arg in command.argv)
         return replace(command, argv=argv, feed=backup_record.paths_list(left)), ""
 
+    def unsent(self) -> str:
+        """Why a run that did all it planned still lacks a store, or an empty
+        string: one first made after the plan was in no list to send."""
+        made = [s for s in present(self._cfg) if s not in self._planned and s not in self.sent]
+        if not made:
+            return ""
+        return (
+            f"{made[0]} was made while this backup ran, so what is recorded in it was not "
+            f"sent; the next backup sends it"
+        )
+
     def close(self) -> None:
         if self._folder is not None:
             self._folder.cleanup()
