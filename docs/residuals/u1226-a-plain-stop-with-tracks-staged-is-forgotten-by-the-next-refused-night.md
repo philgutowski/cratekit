@@ -6,6 +6,6 @@ issue: no
 
 **The mechanism.** A refused firing keeps the last record only when that names a pass waiting at a gate, one the next firing continues, or, since U1226, one a fault or a kill ended. A pass stopped by an ordinary refusal after its download, such as `intake-list-unusable`, is none of them, so the next night, refused over the staged tracks, writes its own refusal in its place.
 
-**Measured cost.** Read, not driven, and the same before U1226. The night's record then names no pass, so its command has to be found in `crate run show` of that night's run.
+**Measured cost.** Driven on fakes: a night stopped as `unavailable-transient`, and one as `intake-list-unusable`, each with a track staged, then a refused night, left no pass on the record. The same before U1226. The night's record then names no pass, so its command has to be found in `crate run show` of that night's run.
 
 **Closes when:** every stop that leaves tracks staged keeps its pass until it lands, told apart from a stop that staged nothing, which must not read as owed for ever. Ledger only.

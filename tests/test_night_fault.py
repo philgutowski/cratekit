@@ -195,6 +195,7 @@ def _credentials() -> dict[str, str]:
         "quotes escaped once more": f'{{\\"sessionId\\": \\"{SECRET}\\"}}',
         "an object's own form": f"Session(id='{SECRET}')",
         "a device's code": f"device_code={SECRET}",
+        "a pair of a name and a value": f'{{"name": "token", "value": "{SECRET}"}}',
         "a header folded": f"Cookie: a=1;\n  b={SECRET}",
     }
 
@@ -253,6 +254,9 @@ def test_no_named_credential_reaches_the_record_the_run_or_the_envelope(
     "cannot import name 'load_config' from 'cratekit.cli.output'",
     "no file at '/music/2024/Night Track (Extended Mix).flac'",
     "run 2026-12-19T04:16:06Z-288b122d74b73f06 stopped",
+    "KeyError: ('session', 'title')",
+    "no such columns 'session_id', 'title', 'artist'",
+    "open_session(path, mode) failed",
 ])
 def test_an_ordinary_sentence_is_kept_as_it_is(said):
     assert faults.cut(said) == said
@@ -268,7 +272,7 @@ def test_a_message_quoting_a_whole_answer_is_bounded(plain):
 def test_a_message_is_never_bounded_inside_a_credential(plain, before):
     """Half a key has no longer a key's shape, so the bound falls before it."""
     lead = "word " * (faults.MAX_MESSAGE // 5)
-    lead = lead[: faults.MAX_MESSAGE - len(before) - 12] + " " + before
+    lead = lead[: faults.MAX_MESSAGE - len(before) - 12 - len("RuntimeError: ")] + " " + before
     path, _ = faults.keep(RuntimeError(lead + KEY + "00 and more"), "run-a")
     assert KEY[:6] not in path.read_text()
 
@@ -568,6 +572,39 @@ def test_what_a_fault_left_reads_as_settled_once_its_pass_has_landed(plain, monk
     assert sync_night.settle(record, plain) == record
     monkeypatch.setattr(sync_night, "_landed", lambda cfg, name: name == "p")
     assert sync_night.settle(record, plain)["outcome"] == sync_night.SETTLED
+
+
+def test_a_fault_is_known_without_its_file_and_a_running_night_is_never_settled(
+    plain, foreign, monkeypatch
+):
+    """An access refusal whose traceback could not be written is still a pass left behind."""
+    monkeypatch.setattr(sync_night, "_landed", lambda cfg, name: True)
+    denied = {"outcome": sync_night.STOPPED, "reason": "path-permission-denied", "pass_run": "p",
+              "line": "x"}
+    assert sync_night.settle(denied, plain)["outcome"] == sync_night.STOPPED
+    denied["fault_unwritten"] = "no room"
+    assert sync_night.settle(denied, plain)["outcome"] == sync_night.SETTLED
+    foreign(verb="crate sync night", run_id="night-1")
+    running = {"outcome": sync_night.STARTED, "run_id": "night-1", "pass_run": "p", "begun": "x"}
+    assert sync_night.settle(running, plain)["outcome"] == sync_night.STARTED
+
+
+@pytest.mark.parametrize("after", ["_cut_clips", "refused first"])
+def test_the_passs_own_fault_is_reported_over_one_met_beside_it(plain, monkeypatch, after):
+    """One raised after the pass, and a budget that would not open, over a night gone before."""
+    _write_status(line="night w: nothing new to land")
+    if after == "_cut_clips":
+        monkeypatch.setattr(tail_chain, "dispatch", _raises(KeyError("id")))
+        monkeypatch.setattr(sync_night, "_cut_clips", _raises(KeyError("clip")))
+        envelope = exited(drive(["sync", "night"]), ExitCode.INTERNAL)
+        assert envelope["cause"]["message"] == "KeyError: 'id'"
+        assert _status()["outcome"] == sync_night.STOPPED
+    else:
+        # Its own start is on the record, and its refusal is what replaces it.
+        monkeypatch.setattr(sync_night.provider_gate, "night", _raises(KeyError("budget")))
+        envelope = exited(drive(["sync", "night"]), ExitCode.INTERNAL)
+        assert envelope["cause"]["message"] == "KeyError: 'budget'"
+        assert _status()["run_id"] == envelope["run_id"] and _status()["ended"]
 
 
 @pytest.mark.parametrize("written", [

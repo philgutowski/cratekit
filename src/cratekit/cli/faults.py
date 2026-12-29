@@ -72,24 +72,26 @@ _BEARER = re.compile(r"\b(bearer|basic)\s+[^\s\"',;)}\]]+", re.IGNORECASE)
 #: A name that stands for an account or signs a request.
 _NAME = (
     r"(?:(?<![\w.-])[\w.-]*"
-    r"(?:session|token|secret|passw|signature|credential|cookie|(?:api|access|private|client)[_-]?key"
+    r"(?:session|token|secret|passw|passphrase|pwd|signature|credential|cookie|(?:api|access|private|client)[_-]?key"
     r"|(?:device|user|auth|authorization)_?code)"
     r"[\w.-]*"
     r"|(?<![\w.-])(?:\w*sig|sid|jwt|auth|identity))"
 )
 
-#: A value given to such a name, by a sign or as a pair's second half: quoted,
+#: A value given to such a name, by a sign or as a pair's second half, a list of
+#: ordinary words being told from a pair by the value holding no digit: quoted,
 #: its closing quote there or cut off, in quotes escaped once more, or bare.
 _NAMED = re.compile(
     rf"({_NAME})"
-    r"(\\*[\"']?\s*(?:=|:|%3D|%3A)\s*|\\*[\"']\s*,\s*)(?!\[cut\])"
+    r"(\\*[\"']?\s*(?:=|:|%3D|%3A)\s*|\\*[\"']\s*,\s*(?:[\"']value[\"']\s*:\s*|(?=[\"'][^\"']*\d)))"
+    r"(?!\[cut\])"
     r"(?:\\+[\"'][^\"'\\]*(?:\\+[\"'])?"
     r"|b?\"(?:[^\"\\\n]|\\.)*(?:\"|\\?$)|b?'(?:[^'\\\n]|\\.)*(?:'|\\?$)|[^\s\"',;&)}\]]+)",
     re.IGNORECASE | re.MULTILINE,
 )
 
 #: Such a name's own printed form, ``Session(id='...')``.
-_HOLDER = re.compile(r"(\b\w*(?:session|token|credential|secret)\w*\()[^)]+", re.IGNORECASE)
+_HOLDER = re.compile(r"(\b\w*(?:session|token|credential|secret)\w*\()(?=[^)]*=)[^)]+", re.IGNORECASE)
 
 #: A long word of letters and digits, the shape of a key whatever its name.
 _OPAQUE = re.compile(r"(?<![\w-])(?=[\w-]*\d)(?=[\w-]*[A-Za-z])[\w-]{24,}")

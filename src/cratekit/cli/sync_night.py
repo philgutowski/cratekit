@@ -1149,8 +1149,8 @@ def sync_night(ctx: Context) -> Envelope:
                 try:
                     spent = night_budget.close_night(opened)
                 except Exception:  # noqa: BLE001 - how the pass ended is what is reported
-                    # The mark stands, so the next firing refuses over it, and
-                    # the line says the calls were not read (U1226).
+                    # The mark stands, so the next firing charges it to the
+                    # night, and the line says the calls were not read (U1226).
                     spent = None
                 firing.fields.update(
                     calls=spent,
