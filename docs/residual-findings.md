@@ -2344,3 +2344,39 @@ unchanged, uploads nothing and renews the age.
 **Closes when:** the app asks for the database once its age nears the limit, or
 the age rule counts an unchanged database as backed up. Ledger only: one click
 settles it.
+
+---
+
+## R-3335. A twin given by hand one of the two names of a rename whose sync was killed inside its write reads as named by Cratekit
+
+**Found:** at round two of the review of U1238, #2023, 2026-12-29.
+
+**The mechanism.** `pair_rename.noted` keeps the name it is about to give on the pair (`Pair.naming`) and clears it when the write ends, by an error or Ctrl-C too. A process killed inside the write leaves the note, and the next plan settles it by the name the twin carries: the new one means the rename landed, the old one that it did not. Killed before the commit with the person then typing the new name, or after it with the person putting the old one back, the twin reads as Cratekit's, since nothing kept tells the two apart.
+
+**Measured cost.** Driven on fakes by a child killed at the commit. The person's name is followed by a later rename on Tidal, which the gate lists before anything is written. Any third name stands. No track is touched.
+
+**Closes when:** the write's own session record says whether the rename landed, and the next plan reads that rather than the name. Ledger only: a kill inside one write and then exactly one of two names (METHOD's board bar).
+
+---
+
+## R-3336. After a restore, a playlist copy renamed since that backup is said to have a person's name and never follows its Tidal playlist's name again
+
+**Found:** by the reviewer of #2068, on U1238, #2023, 2026-12-29.
+
+**The mechanism.** `crate restore run`, or an older database copied back by hand, gives a custom playlist twin the name it had then, while its pair still records the account's newer name. `pair_rename.decide` reads any name but the recorded one as a person's, so it keeps the old one as `Pair.own_name`. It does not look at `Pair.forgotten`, which says at that very plan that the database was replaced.
+
+**Measured cost.** Driven on fakes: a twin renamed by a sync, its old name put back and `PairStore.forget_rekordbox` run, as a restore does. The next `sync pair` says on the pair's line at its gate that the twin keeps its own name, though Cratekit gave it, and after a second rename on Tidal the twin still has the old one. No track, order or pair is touched. The way back is to give the twin its Tidal name in rekordbox, after which it follows again.
+
+**Closes when:** a twin whose pair says `forgotten` and holds no `own_name` follows its account playlist's name at the next sync, on the gate and rehearsed like any rename, driven after `crate restore run` and after a copy put back by hand. A name a person gave still stands: one kept as `own_name` before the restore, and one typed between the restore and that sync, which the pair can tell only if it also keeps the names Cratekit gave the twin before. An issue: the product says something false, that a person gave the name (METHOD's board bar, b).
+
+---
+
+## R-3337. A custom playlist twin whose Tidal playlist was renamed before a sync that ran without U1238 keeps its old name until it is given the new one by hand
+
+**Found:** building U1238, #2023, 2026-12-29.
+
+**The mechanism.** A pair keeps the account's name as its last sync read it, and every sync before U1238 replaced it without renaming the twin. Such a twin carries neither the recorded name nor the account's, which is exactly how a twin a person renamed looks, and no record says which it was. The rule is that a person's name stands and nothing is renamed where it is not known who did it, so the twin keeps its name and `sync-pair-name-kept` says so once. An older database put back over a renamed twin reads the same, which is a residual of its own, filed beside this one.
+
+**Measured cost.** Driven on fakes in `tests/test_sync_pair_rename.py`: one warning and one name to give by hand in rekordbox for each such twin, and it follows the account from then on. No track, order or pair is touched.
+
+**Closes when:** each such twin the first sync names has been given its name. Ledger only: a name, said once, with the way out in the warning.
