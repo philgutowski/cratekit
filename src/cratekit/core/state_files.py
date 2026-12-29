@@ -579,6 +579,13 @@ STATE_FILES: tuple[StateFile, ...] = (
         medium=Medium.DIRECTORY,
     ),
     _installation(
+        "pair_orders", "pair_orders",
+        "The order each side of a playlist pair had before a sync moved its tracks (U1224), one "
+        "private file per pair and run, by track id and name. Beside the held plans, which go as "
+        "the run ends. Removed after 30 days; losing it costs only an earlier order to read back.",
+        medium=Medium.DIRECTORY,
+    ),
+    _installation(
         "app_token", "app_token",
         "A random token minted per server start for the local control plane. Not a service "
         "credential and must NOT survive a restart, so it stays a 0600 file outside the keychain.",
