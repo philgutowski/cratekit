@@ -1462,7 +1462,7 @@ A tag beside a field a person set, named for the field with `hand` after it
 (`genrehand`, `TXXX:CratekitGenreHand`), holding the day it was set (U1025).
 Written by `tag set`, a `tag suggest --set` pick and a phone genre through
 `swipe apply`; the energy level's (`energyhand`, `TXXX:CratekitEnergyHand`) by
-a phone's energy band through `swipe apply` (U1024), which `analyze run` and
+a phone's energy band through `swipe apply` (U1024) and `tag energy` (U1244), which `analyze run` and
 `analyze restamp` then leave; every automatic writer of the field asks
 `write.hand_marks.is_hand_set` and leaves a marked file as `set-by-hand`. A
 mark that cannot be read counts as a mark. The field `peak` is nothing but its
@@ -1474,7 +1474,7 @@ The band above the last energy band in every bucket that splits by energy
 of `[energy] bands`: A HAND BAND, with no `max`, so no energy level files a
 track into it. A track is Peak when its file carries the peak hand mark, which
 `crate tag peak` and Sift's Peak answer at `crate swipe apply` set (U1126),
-`crate tag peak --clear` and a Sift Low, Med or High answer clear, and no
+`crate tag peak --clear`, `crate tag energy` and a Sift Low, Med or High answer clear, and no
 automatic pass writes;
 `routing.energy_sub(..., peak=True)` then answers the Peak sub whatever the
 level, which the mark never changes. It competes with the bands

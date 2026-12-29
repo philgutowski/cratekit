@@ -3,6 +3,24 @@
 Read and explained by ``tests/_pinned_reserved_populations.py``."""
 
 KEBAB_LITERALS = {
+    # 2026-12-29, U1244: tag energy, a band set by hand on chosen files.
+    'organize/band_set.py': [
+        'already-in-band',
+        'left-out-of-the-tree',
+        'no-level-files-there',
+        'tag-energy',
+        'tag-energy-no-bands',
+    ],
+    'organize/band_set_cli.py': [
+        'energy-nothing-to-write',
+        'energy-place-not-in-tree',
+        'energy-rehearsed',
+        'energy-rows-left',
+        'energy-written',
+        'tag-energy-no-rows',
+        'tag-energy-playlist-unknown',
+        'tag-energy-unwritten',
+    ],
     # 2026-10-13, U143: the root step's kept warning joined.
     'organize/account.py': ['organize-root-kept'],
     # 2026-10-15, U147: the account mirror step joined.
@@ -49,7 +67,22 @@ KEBAB_LITERALS = {
     'organize/steps.py': ['decision-stale'],
 }
 
+NAMED_WITHOUT_OWN = {
+    # 2026-12-29, U1244: a file that would not take its band.
+    'organize/band_set_cli.py': ['tag-energy-unwritten'],
+}
+
+NAMED_WITH_OWN = {
+    # 2026-12-29, U1244: a file that would not take its band.
+    'organize/band_set_cli.py': ['tag-energy-unwritten'],
+}
+
 LITERAL_HOLDERS = {
+    # 2026-12-29, U1244: tag energy's refusals.
+    'organize/band_set.py': ['tag-energy-no-bands'],
+    'organize/band_set_cli.py': [
+        'tag-energy-no-rows', 'tag-energy-playlist-unknown', 'tag-energy-unwritten',
+    ],
     'organize/cli.py': ['internal-error'],
     'organize/rehearsed.py': ['decision-stale', 'internal-error'],  # 2026-12-22, U1194
     # 2026-10-13, U144: the INSPIRATION parity step's two write refusals.

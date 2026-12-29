@@ -1288,7 +1288,7 @@ noted. A `crate swipe apply` pass, run by the swipe service or at the terminal,
 notes a disliked track's file gone to the Trash (R-2971), in the pass that took
 its row out or a later one that finished it, and a file given a genre, an energy
 band or a Peak mark chosen on the phone (R-2987). `crate tag set`, `tag rows`,
-`tag suggest`, `tag peak`, `analyze adopt`, the account's edits taken into
+`tag suggest`, `tag peak`, `tag energy`, `analyze adopt`, the account's edits taken into
 rekordbox by a sync pass, `intake unland` and `tag campaign`'s rows and suggest
 steps note theirs too (R-3000), each in its own session record. A command that keeps no such record
 notes its files in a journal of their own, `file_steps.jsonl` in the
@@ -5076,8 +5076,8 @@ does not hold the batch: it is filed, and its playlist kept and named after.
   `Deep House Peak`, and any edit of a track you marked Peak (moved to a
   band, to another genre's playlist, or taken off every genre playlist), is
   named on the gate as not taken and nothing is written, since no energy
-  level files a track into Peak and only `crate tag peak` sets or clears the
-  mark. A track with no mark that you dragged into a Peak playlist in
+  level files a track into Peak and only you set or clear the mark, with
+  `crate tag peak`, `crate tag energy` or an answer in Sift. A track with no mark that you dragged into a Peak playlist in
   rekordbox does move out by an edit that puts it in a band.
 - A track with a second genre (`tag second`) sits in two genre folders, and
   an edit in one leaves the other: a band move inside either changes the
@@ -5449,6 +5449,7 @@ Electronica / Other.
 | `tag measure [FOLDER] [--sample N] [--floor N] [--seed N]` | Measures how well a small model trained on the library's own tracks names a genre, beside `tag guess`'s rule and the commonest genre; writes no genre, only its report and its kept listening. |
 | `tag second GENRE \| --clear (--row ID \| --rows-file PATH \| --playlist PATH) [--leave ID]` | Sets or clears a second genre on chosen files, which files each track into that genre's folder too, in its own energy band; writes no row. |
 | `tag peak ROW... [--from-playlist PATH] [--clear] [--leave ID] [--rehearse]` | Marks chosen tracks Peak by hand, or clears the mark, on each file, and moves each track between its energy band and its genre's Peak playlist; writes file and tree, never an energy level. |
+| `tag energy low\|med\|high ROW... [--from-playlist PATH] [--leave ID] [--rehearse]` | Puts chosen tracks in Low, Med or High by hand: the nearest level inside the band and its hand mark on each file, any Peak mark taken off, and each track moved to that band's playlist; writes file and tree, never a genre. |
 | `taxonomy alias WORD GENRE [--folder]` | Saves an unplaced genre word as an alias of a genre folder and retags the files whose one genre is that word. |
 | `taxonomy folder WORD [--like GENRE]` | Makes the word a genre folder of its own with energy bands, copying family, tempo window and rating. |
 | `taxonomy upgrade` | Adds the classes, buckets, source vocabulary tables (`[vocabulary.discogs]`, `[vocabulary.deezer]`) and the Peak band (`[energy.peak]`) the shipped template has and your copy lacks, never changing one your copy holds. A table you hold gains only the rows shipped after it, and only for a word no row, alias or tagging rule of your copy answers and a folder it has. |
@@ -5659,17 +5660,40 @@ and the filing after a landing file a marked track Peak. `adopt move` moves a
 marked track from its level's band into Peak, and takes a marked track out of
 a Peak playlist only with its genre, when you gave it another one. Sift's
 Peak button marks a track as `crate tag peak` does, at `crate swipe apply`
-(U1126), and a phone's Low, Med or High answer on a marked track takes the
-mark off and files the track in that band, so the latest answer always says
-where it is.
+(U1126), and a phone's Low, Med or High answer or `crate tag energy` on a
+marked track takes the mark off and files the track in that band, so the latest
+answer always says where it is.
 
 A track you drag into a Peak playlist in rekordbox without marking it is
 never taken out by an automatic pass: `adopt move` names it as left. It is
-not protected from your own answers, though: a phone's band answer or an edit
-on the account that puts it in a band moves it there, and the next `route
+not protected from your own answers, though: a phone's band answer, `crate tag
+energy` or an edit on the account that puts it in a band moves it there, and the next `route
 resort` also adds it to its level's band. Mark it with `crate tag peak` to
 keep it Peak. A library set up before the band shipped gets it with
 `crate taxonomy upgrade`.
+
+**A band set by hand.** `crate tag energy low 1234 5678` puts the tracks named
+in Low, and `med` or `high` in that band; `--from-playlist "Sets / Warm Up"`
+takes every track of one playlist, which is only read, and `--leave ID` holds a
+row out. It is what a Low, Med or High answer in Sift does, from the terminal,
+for a track Sift does not deal again. Behind `tag.energy.confirm` it writes the
+energy level nearest the file's own inside the band, with the hand mark that
+keeps `analyze restamp` and a landing's analysis off it, takes a Peak mark off,
+and moves the track to that band's playlist in each genre folder that files it,
+out of any other place in the genre tree that routing does not file it into, in
+one write. The gate lists each playlist it leaves and joins. A track already in the band gets the mark alone. No genre, title,
+tempo, beat grid or key is written.
+
+A row that cannot be filed there is left whole and named with why, and the rest
+are written: gone from the collection, a file that cannot be found or read, no
+genre, a genre routing leaves out of the tree, a genre whose folder has no
+energy split, no level that files into the band, or the band's playlist not in
+the tree of a folder that files the track (`route resort` makes it) or there
+twice (settle that in rekordbox). Every write is rehearsed first, as `tag
+peak`'s is: run the same command with `--rehearse`, which moves the memberships
+on a copy and writes no file, then answer the gate; an apply with no equal
+rehearsal is refused `rehearsal-required`. `crate restore run` of its session
+puts the memberships back, and each file's level, hand mark and Peak mark.
 
 **A second genre folder.** A track can sit in a second genre folder of BY
 GENRE + ENERGY beside the one its genre names, with its energy band in each.
@@ -5918,7 +5942,7 @@ crate metadata mytags-vocals [--apply | --rehearse [--if-required]]
   it in `voxdetector`, and `analyze vocals --unscored` scores only the files
   `analyze run` measured that carry no `voxlevel`; a file `analyze adopt` stamped keeps a name with no head and
   is skipped by its mark. `analyze restamp` writes the energy tag alone. A
-  level you chose on the phone (U1024) carries a hand mark, and neither writes
+  level you chose on the phone (U1024) or with `tag energy` carries a hand mark, and neither writes
   over it: `analyze run` writes the rest, `analyze restamp` reports the file
   `set-by-hand`.
   Doctor's `install.extras` row says whether `analyze vocals` can run here;
@@ -6453,7 +6477,7 @@ days are dropped.
 **Restore** puts the database and its coupled state back to a recorded write
 session. It does not undo values written into audio files, with one
 exception: the title tag, key tag, `voxlevel` and `voxdetector` an `analyze adopt` session kept, and the
-genre and its hand mark a `tag set` session kept, and the Peak mark a `tag peak` session kept, are put back, for that session and for every session after it, committed or not, the
+genre and its hand mark a `tag set` session kept, and the Peak mark a `tag peak` session kept, and the energy level and marks a `tag energy` session kept, are put back, for that session and for every session after it, committed or not, the
 earliest kept value winning, before the restore says it finished. A file that
 does not take its old tags back is named and the restore ends refused under
 `restore-tags-unwritten`; run the same restore again once it can be written.
@@ -6778,6 +6802,7 @@ ceiling stop it met is named once (U1131).
 | `tag.set.confirm` | apply | `tag set` |
 | `tag.second.confirm` | apply | `tag second` |
 | `tag.peak.confirm` | apply | `tag peak` |
+| `tag.energy.confirm` | apply | `tag energy` |
 | `tag.campaign.approve` | apply | `tag campaign` |
 | `taxonomy.upgrade.apply` | approve | `taxonomy upgrade` |
 | `taxonomy.alias.apply` | approve | `taxonomy alias` |

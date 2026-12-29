@@ -836,7 +836,7 @@ PEAK_NOT_BY_EDIT = (
     "account sets none: crate tag peak marks it, so nothing is written"
 )
 PEAK_MARKED = (
-    "its file carries the Peak mark, which only crate tag peak sets and clears, so an "
+    "its file carries the Peak mark, which only a person sets and clears, so an "
     "edit on the account does not move it: take the mark off with crate tag peak "
     "--clear first, so nothing is written"
 )
@@ -1294,18 +1294,22 @@ def _month_rows(placed: Any) -> dict[str, str]:
 
 def write(
     cfg: config.Config, db: Any, approved: Planned, *, tree_id: str, registry: Any, intake_id: str = "",
-    workflow: str = WORKFLOW, files: bool = True,
+    workflow: str = WORKFLOW, files: bool = True, kept: Mapping[str, Any] | None = None,
 ) -> Applied:
     """Write every change in one guarded session on the write handle ``db``, and read it back.
 
     ``workflow`` is what the session record names: this step's, ``swipe apply``'s
-    for a band a person chose on the phone (U1024), or ``tag peak``'s (U1125).
+    for a band a person chose on the phone (U1024), ``tag peak``'s (U1125) or ``tag
+    energy``'s (U1244).
 
     ``files`` is False only for a REHEARSAL ON A COPY OF THE DATABASE (U1125),
     whose rows name the library's own files: no file is written or read there,
-    every change is taken as its file would be, and only peak moves and INBOX
-    joins and leaves (R-2917) are admitted, so a caller cannot leave a genre
-    edit's file behind its row.
+    every change is taken as its file would be, and only peak moves, bands a
+    person chose (U1244) and INBOX joins and leaves (R-2917) are admitted, so a
+    caller cannot leave a genre edit's file behind its row.
+
+    ``kept`` is what the caller's record holds of each file as it stood (U1244),
+    on disk before the first file is written, for a restore.
 
     Each file written is noted in this session's record, for a rehearsal that
     watches the folder beside it (:mod:`cratekit.intake.file_steps`), and the
@@ -1325,8 +1329,9 @@ def write(
     done = Applied()
     if not files and not all(_fileless(one) for one in approved.changes):
         raise ValueError(
-            "a write with no file half is a rehearsal of peak moves alone, or of INBOX "
-            "joins and leaves; any other change's row would be written ahead of its file"
+            "a write with no file half is a rehearsal of peak moves alone, of bands set by "
+            "hand, or of INBOX joins and leaves; any other change's row would be written "
+            "ahead of its file"
         )
     # Every change that sets or clears a Peak mark: a peak move, and a band chosen
     # for a marked file (U1126).
@@ -1349,6 +1354,7 @@ def write(
         as gates,
         rb_writer.commit_witness(db) as witness,
     ):
+        gates.record.detail.update(kept or {})
         if peaks and files:
             # BEFORE THE CAPTURE IS ATTACHED, WHICH PERSISTS THE RECORD (U1125):
             # every file a peak move marks or clears is named with the mark it
@@ -1565,11 +1571,16 @@ PARTLY_WRITTEN = (
 
 
 def _fileless(change: Change) -> bool:
-    """Whether a rehearsal writes the change: a peak move, whose file it leaves out, or an
-    INBOX join or leave, which has none."""
+    """Whether a rehearsal writes the change: a peak move or a band a person chose (U1244),
+    whose file it leaves out and whose row's genre it never writes, or an INBOX join or
+    leave, which has none."""
     from cratekit.modules.outbound import mirror_edits as edits
 
-    return change.outcome == PEAK or change.tree == edits.INBOX
+    return (
+        change.outcome == PEAK
+        or (change.outcome == BAND and not change.genre_row)
+        or change.tree == edits.INBOX
+    )
 
 
 def _unrehearsed(planned: Planned) -> str:
