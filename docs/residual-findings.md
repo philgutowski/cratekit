@@ -2104,3 +2104,39 @@ A smaller neighbour: after a deletion, `inbox refill` by the account's name stil
 A sync that skipped one side and wrote the other keeps 9, seen withdrawn or not, unless it can say a person took the track off. Whether Tidal ever offers a withdrawn track again is NOT MEASURED.
 
 **Closes when:** a sync that finds a pair's track off Tidal writes that down though it writes nothing else to the pair, driven through `sync pair` for a row put in and one never replaced, with R-3095. Between two syncs nothing can tell. Ledger only: it needs Tidal to offer again a track it withdrew, and the row can be put back. `test_one_withdrawn_and_offered_again_that_no_sync_recorded_is_as_one_never_replaced` holds the first three.
+
+---
+
+## R-3320. A row put in for one that was itself put in for another goes where Tidal lists the track once either of the two it replaced has left the collection
+
+**Found:** at the build of R-3196, #1995, 2026-12-28.
+
+**The mechanism.** The pair's record names the rows each track was read as (`pairs.Pair.matched`), and `pair_plan._put_in_before` reads the one gone from the playlist as the track only while the track's link stands and that row still carries the track's ISRC. The record does not say whether a match was certain when it was made. Where the row replaced last has left the collection too, nothing is left to check it by. Where the first has, the link is dead and the row put in last is linked anew. In both, the row the snapshot holds is read as no track and rekordbox's order as unchanged. R-3316 names the same record for which tracks a side held, where no sync began it.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same on `main`: a pair synced as 1, 2, 3, 4; 9, of 4's recording, put in for 4 with 4 left in the collection, and synced; then 8, of it too, put in for 9 at the front, with either 4 or 9 removed from the collection. The next sync, with no side skipped, put rekordbox to 1, 2, 3, 8. The same with either side skipped first. No track is lost. `test_with_the_first_gone_from_the_collection_since_it_is_as_it_was` and `test_nor_is_one_that_has_left_the_collection` pin it.
+
+**Closes when:** the pair's record says which of its matches were certain when made, the gone row is read as its track by that with either of the two gone from the collection, driven through `sync pair`, and what R-3112 says of a file merely imported again after a skipped sync is kept or decided. An issue: an ordinary sync undoes an order a person made in rekordbox and says the pair synced.
+
+---
+
+## R-3321. A row put in for one that only a sync that skipped a side saw put in for another goes where Tidal lists the track
+
+**Found:** at the build of R-3196, #1995, 2026-12-28.
+
+**The mechanism.** The rows each track was read as are kept with the pair (`pairs.Pair.matched`), and `pair_plan._put_in_before` reads only those the last whole sync's snapshot holds. A sync that skips a side moves no snapshot, so the row it saw put in stands only in the order it keeps (`pairs.OrderLeft`), and once that row is gone it is read there as no track. Nor is the row the snapshot holds read as the track there, where the record names a third row beside it and the one put in last, since that one may have stood for the track in the order kept, nor where that sync saw the row the track's link names put in, since the link may be that sync's own.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same on `main`: a pair synced as 1, 2, 3, 4; 9, of 4's recording, put in for 4 with 4 left in the collection, and a sync with either side skipped; 8, of it too, put in for 9 at the front. The next sync put rekordbox to 1, 2, 3, 8. No track is lost. `test_put_in_for_one_only_a_sync_that_skipped_a_side_saw_it_is_as_it_was` pins it. In a pair whose Tidal order is never written, which keeps no such order, 9 put in for 3 and synced as 1, 2, 9, 3 put back in for it at the front and a sync that skipped rekordbox ends 1, 2, 3 as well: `test_nor_where_such_a_sync_saw_the_first_put_back`.
+
+**Closes when:** a row of the order a skipped sync kept is read by the record as one of the snapshot is, and a link says whether a whole sync had it. Ledger only, by METHOD's rule of 2026-12-27 on song order findings, since a skipped sync has to come before it.
+
+---
+
+## R-3322. A row put in for one that was itself put in for another goes where Tidal lists the track while another does not read, in a pair whose Tidal order is never written
+
+**Found:** at the review of R-3196, #1995, 2026-12-29.
+
+**The mechanism.** In a pair outside GIG READY a sync with nothing to write moves the snapshot where a row was replaced. Beside a track that does not read, that snapshot takes in a place a person gave the track on Tidal, never put into rekordbox, and nothing says so once it reads. With the gone row read as its track, a second replacement was such a sync, and Tidal's order was lost for good. So `plan_pair` reads the gone row as no track there while any track does not read, as `main` did.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same on `main`: outside GIG READY, synced as 1, 2, 3; 9, of 3's recording, put in for 3 with 3 left in the collection, and synced; 1 stops reading and 8, of 3 too, put in for 9 between 1 and 2. The next sync put rekordbox to 1, 2, 8. No track is lost. `test_put_in_there_beside_a_track_that_does_not_read_it_goes_back_as_it_did` pins it. The first replacement of a row beside such a move on Tidal already loses Tidal's order on `main`: synced as 1, 4, 2, 3 beside 1, 2, 3, 4, 9 put in for 4 where 4 stood, with 2 unread and moved behind 3 on Tidal, ends 1, 9, 2, 3 beside 1, 3, 2, 4 for good.
+
+**Closes when:** a snapshot outside GIG READY says that a track that does not read stands elsewhere on Tidal than in rekordbox, and the sync that reads it takes Tidal's place for it. Ledger only, by METHOD's rule of 2026-12-27 on song order findings, since it needs a track Tidal lists with no title.
