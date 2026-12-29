@@ -71,8 +71,8 @@ list of what could run next is the failure this skill exists to prevent
 3. `git checkout main && git pull --ff-only`, then
    `.venv/bin/python scripts/board.py local` and
    `.venv/bin/python scripts/board.py cloud`. The open attended cards are the
-   work list, and nothing else is. Read each with `board.py show N` and its
-   comments: the issue is the brief, and its steps are the steps. Read its
+   work list, and nothing else is. Read each with `board.py show N` and
+   `board.py comments N`, and no other way: the issue is the brief, and its steps are the steps. Read its
    dependency line and whether each card it names is closed.
 4. **Which `crate` runs each card.** Read `crate --version` and the latest
    tag. For each card, find the merge commit of the unit it proves

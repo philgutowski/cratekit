@@ -55,6 +55,10 @@ Nothing merges until all three are clean:
   a worker that runs out of tests takes queued ones from a busy worker; add
   `-n 0` for a debugger or profiler. While building, run the test files for what you
   touched.
+- The rehearsal rule's hash of the write code is taken once per worker and
+  answered from there (`_write_code_hashed_once` in `tests/conftest.py`,
+  U1222). A test that changes the write code, or points the rule at another
+  package, carries `@pytest.mark.write_code_changes` and reads it afresh.
 - The suite is a macOS proof. On Linux run `scripts/cloud_battery.py baseline`
   on the base commit and `scripts/cloud_battery.py compare` on the branch; it
   fails on tests the branch newly breaks, and stops first on a red ruff or
