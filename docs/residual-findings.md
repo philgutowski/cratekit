@@ -2293,6 +2293,8 @@ R-2413 names the same writer for another reason, guards no test kills.
 
 **Closes when:** the menu bar app runs a refused backup again once the write ends. Ledger only.
 
+**Closed 2026-12-29, #2028.** A backup the app asked for and saw refused stays owed and is tried again after 5, 15, then every 60 minutes until one lands (`BackupWatch`, `docs/restart/u1243.md`); this reason is not among the ones it holds.
+
 ---
 
 ## R-3332. An apply the menu bar app starts is not tried again when a backup refuses it
