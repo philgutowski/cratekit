@@ -1096,7 +1096,8 @@ def apply_rows(
             landed=_landed_rows(
                 db, plan, added_ids,
                 _proof_playlists(
-                    playlist_id, written, placed, labels_written, before=playlists_before
+                    playlist_id, written, twins_written, placed, labels_written,
+                    before=playlists_before,
                 ),
                 before=playlists_before,
             ),
@@ -1737,11 +1738,13 @@ def _homed_rows(plan: NativePlan, by_target: Mapping[str, str]) -> tuple[str, ..
 
 
 def _proof_playlists(
-    playlist_id: str, written: Sequence[WrittenPlaylist], placed: placement.Placed | None,
-    labels: label_filing.Written | None, *, before: frozenset[str],
+    playlist_id: str, written: Sequence[WrittenPlaylist], copies: Sequence[Any],
+    placed: placement.Placed | None, labels: label_filing.Written | None, *,
+    before: frozenset[str],
 ) -> tuple[str, ...]:
     """The playlists whose making proves the landing stood (R-1037): the INBOX playlists
-    it MADE, or, when it made none, the hearts' and labels' it joined (U1121).
+    it MADE, or, when it made none, the permanent copies it made, as where each lives in
+    a working folder (U1239), or, with none of those, the hearts' and labels' it joined (U1121).
 
     The record keeps only those the landing made, those not in ``before``, and
     ``sync removed`` asks that EVERY ONE is still held, so a home playlist joins
@@ -1754,7 +1757,7 @@ def _proof_playlists(
         for one in (playlist_id, *(each.playlist_id for each in written))
         if one and str(one) not in before
     )
-    return inbox or _home_playlists(placed, labels)
+    return inbox or tuple(one.playlist_id for one in copies) or _home_playlists(placed, labels)
 
 
 def _home_playlists(

@@ -41,13 +41,15 @@ old = '''mapped=(*cfg.outbound.twin_homes.values(), *cfg.outbound.twin_name_home
 new = '''mapped=(*cfg.outbound.twin_homes.values(),),'''
 
 [[rows]]
-id = "M05_twin_homes"
-description = "shut_for: only twin_name_homes' folders are read as mapped"
+id = "M05_mapped_folder"
+description = "plan_landing: a copy in a mapped folder already there counts as in a working folder"
 file = "src/cratekit/sync/twins.py"
 surface = "user"
-tests = ["tests/test_inbox_working_folder.py::test_a_year_folder_and_a_folder_a_setting_names_keep_the_inbox_playlist"]
-old = '''mapped=(*cfg.outbound.twin_homes.values(), *cfg.outbound.twin_name_homes.values()),'''
-new = '''mapped=(*cfg.outbound.twin_name_homes.values(),),'''
+tests = ["tests/test_inbox_working_folder.py::test_a_new_playlist_whose_copy_goes_to_a_folder_a_setting_names_keeps_its_inbox_one"]
+old = '''if not why and folder.folder_id and not folder.top
+'''
+new = '''if not why and folder.folder_id
+'''
 
 [[rows]]
 id = "M06_removed"
@@ -66,8 +68,8 @@ description = "lives_in: a folder deleted above it is not asked"
 file = "src/cratekit/sync/twins.py"
 surface = "user"
 tests = ["tests/test_inbox_working_folder.py::test_one_whose_real_playlist_is_gone_gets_its_inbox_playlist_and_why"]
-old = '''if any(row is None or rb_writer.node_removed(row) for row in above) or ('''
-new = '''if any(row is None for row in above) or ('''
+old = '''if any(row is None or rb_writer.node_removed(row) for row in rows) or ('''
+new = '''if any(row is None for row in rows) or ('''
 
 [[rows]]
 id = "M08_lives"
@@ -236,13 +238,13 @@ new = '''        return {}
 '''
 
 [[rows]]
-id = "M24_pair_anywhere"
-description = "sync pair reads another account playlist's such rows as not landed"
-file = "src/cratekit/sync/pair_read.py"
+id = "M24_copy_proves"
+description = "_proof_playlists: the copy this landing made is no proof that it stood"
+file = "src/cratekit/intake/native.py"
 surface = "user"
-tests = ["tests/test_sync_pair.py::test_a_track_landed_with_no_inbox_playlist_is_added_and_never_queued"]
-old = '''return _both(found, self.rows_by_code(rows))'''
-new = '''return found'''
+tests = ["tests/test_inbox_working_folder.py::test_the_copy_proves_the_landing_stood_so_its_removed_track_is_offered"]
+old = '''return inbox or tuple(one.playlist_id for one in copies) or _home'''
+new = '''return inbox or _home'''
 
 [[rows]]
 id = "M25_check"
