@@ -1,0 +1,789 @@
+{
+  "name": "u1234",
+  "pass_kind": "full",
+  "branch": "cloud/2016-credential-cleanup",
+  "head": "abe2bc4e4",
+  "when": "2026-12-29 15:50 UTC",
+  "valid": true,
+  "invalid_reason": "",
+  "baseline_collected": 35340,
+  "baseline_exit": 1,
+  "pytest_runs": 49,
+  "state_guarded": "~/.config/cratekit (0 entries); ~/.local/state/cratekit (0 entries); the names directly under / (25)",
+  "reused_rows": 0,
+  "known_failures": 28,
+  "known_source": ".cloud-battery/baseline.txt",
+  "temp_place": "disk",
+  "temp_on_disk": 0,
+  "baseline_source": "read",
+  "baseline_note": "read from the battery's verdict, `.cloud-battery/verdict.json`, written by `cloud_battery.py compare` at 2026-12-29 14:33 UTC for commit `abe2bc4e4bef`: the same commit on a clean tree, the same machine, checkout and interpreter, and the same known failures file",
+  "subset_baselines": 23,
+  "control": {
+    "id": "NULL_CONTROL",
+    "description": "Automatic control: append a comment line to src/cratekit/cli/record_cleanup.py. Semantically empty, so it must kill zero. Any death here means the measuring apparatus is broken, not the code.",
+    "file": "src/cratekit/cli/record_cleanup.py",
+    "kind": "null-control",
+    "surface": "maintainer",
+    "pairs_with": null,
+    "fingerprint": "0faf2b75f60f3b26",
+    "subset": null,
+    "subset_reason": "full suite",
+    "status": "zero",
+    "deaths": 0,
+    "collected": 35340,
+    "baseline_collected": 35340,
+    "collect_drift": false,
+    "collect_errors": [],
+    "killed": [],
+    "promoted": false,
+    "subset_deaths": null,
+    "note": "measured on the full suite",
+    "runs": 1,
+    "head_verified": true,
+    "old": "",
+    "new": "\n# mutation driver null control, restored automatically\n"
+  },
+  "rows": [
+    {
+      "id": "D1_key_rewritten",
+      "description": "a text that names a record is rewritten as any other",
+      "file": "src/cratekit/cli/record_cleanup.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "94d0aa3d1398ee40",
+      "subset": [
+        "tests/test_repair_records.py::test_a_record_a_digest_covers_or_an_identity_is_left"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 6,
+      "baseline_collected": 6,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_repair_records.py::test_a_record_a_digest_covers_or_an_identity_is_left[name]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "why or IDENTITY\n            yield",
+      "new": "why\n            yield"
+    },
+    {
+      "id": "D2_digest_ignored",
+      "description": "a record holding a digest is rewritten",
+      "file": "src/cratekit/cli/record_cleanup.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "68729370ba11013c",
+      "subset": [
+        "tests/test_repair_records.py::test_a_record_a_digest_covers_or_an_identity_is_left",
+        "tests/test_repair_records.py::test_a_record_beside_one_that_is_left_is_still_cleaned"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 3,
+      "collected": 7,
+      "baseline_collected": 7,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_repair_records.py::test_a_record_a_digest_covers_or_an_identity_is_left[digest-above]",
+        "tests/test_repair_records.py::test_a_record_a_digest_covers_or_an_identity_is_left[digest]",
+        "tests/test_repair_records.py::test_a_record_beside_one_that_is_left_is_still_cleaned"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "why = why or DIGESTED",
+      "new": "pass"
+    },
+    {
+      "id": "D3_identity_ignored",
+      "description": "a text under an identity's name is rewritten",
+      "file": "src/cratekit/cli/record_cleanup.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "a3eaba766bc07654",
+      "subset": [
+        "tests/test_repair_records.py::test_a_record_a_digest_covers_or_an_identity_is_left"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 3,
+      "collected": 6,
+      "baseline_collected": 6,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_repair_records.py::test_a_record_a_digest_covers_or_an_identity_is_left[id]",
+        "tests/test_repair_records.py::test_a_record_a_digest_covers_or_an_identity_is_left[identity]",
+        "tests/test_repair_records.py::test_a_record_a_digest_covers_or_an_identity_is_left[suffixed-id]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "why or (IDENTITY if _IDENTITY_KEY.search(name) else None)",
+      "new": "why"
+    },
+    {
+      "id": "D4_nested_document",
+      "description": "a document kept inside a text is cleaned as plain words, which breaks it",
+      "file": "src/cratekit/cli/record_cleanup.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "0ceab284b1780c5a",
+      "subset": [
+        "tests/test_repair_records.py::test_a_document_kept_inside_a_text_is_still_one_afterwards"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_repair_records.py::test_a_document_kept_inside_a_text_is_still_one_afterwards"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "if text.lstrip()[:1] in (\"{\", \"[\"):",
+      "new": "if False:"
+    },
+    {
+      "id": "C1_log_opened_plainly",
+      "description": "the count opens a database for writing, so it folds in a stopped command's log",
+      "file": "src/cratekit/cli/record_cleanup.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "1268d229131cff38",
+      "subset": [
+        "tests/test_repair_records.py::test_the_count_leaves_the_log_a_stopped_command_left"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_repair_records.py::test_the_count_leaves_the_log_a_stopped_command_left"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "f\"{path.absolute().as_uri()}?{how}\", uri=True,",
+      "new": "str(path),"
+    },
+    {
+      "id": "C2_unread_unsaid",
+      "description": "a file that could not be read is counted as holding nothing",
+      "file": "src/cratekit/cli/record_cleanup.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "ebc9cfa94e0d81aa",
+      "subset": [
+        "tests/test_repair_records.py::test_a_file_that_cannot_be_read_is_named_and_the_rest_is_cleaned"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_repair_records.py::test_a_file_that_cannot_be_read_is_named_and_the_rest_is_cleaned"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    except _UNREADABLE:\n        place.unread += 1\n        return\n    lines",
+      "new": "    except _UNREADABLE:\n        return\n    lines"
+    },
+    {
+      "id": "C4_away_unsaid",
+      "description": "a drive that is away is read as a library with no records",
+      "file": "src/cratekit/cli/record_cleanup.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "b02c72bd5c309308",
+      "subset": [
+        "tests/test_repair_records.py::test_a_drive_that_is_away_is_said_and_never_read_as_clean"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_repair_records.py::test_a_drive_that_is_away_is_said_and_never_read_as_clean"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        return not cfg.library.root.is_dir()",
+      "new": "        return False"
+    },
+    {
+      "id": "C8_torn_unseen",
+      "description": "what a killed write left behind is passed over",
+      "file": "src/cratekit/cli/record_cleanup.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "18175fc1f46df588",
+      "subset": [
+        "tests/test_repair_records.py::test_what_a_killed_write_left_is_counted_and_named"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 3,
+      "collected": 3,
+      "baseline_collected": 3,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_repair_records.py::test_what_a_killed_write_left_is_counted_and_named[.beside.json.tmp]",
+        "tests/test_repair_records.py::test_what_a_killed_write_left_is_counted_and_named[record.json.tmp]",
+        "tests/test_repair_records.py::test_what_a_killed_write_left_is_counted_and_named[tmpab12_cd3.tmp]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "            if name.endswith(_TORN):",
+      "new": "            if False:"
+    },
+    {
+      "id": "C5_free_pages_unseen",
+      "description": "copies in free pages and the log are not looked for",
+      "file": "src/cratekit/cli/record_cleanup.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "259841be7da652af",
+      "subset": [
+        "tests/test_repair_records.py::test_a_deleted_rows_words_leave_the_free_pages",
+        "tests/test_repair_records.py::test_a_log_a_reader_holds_is_told_and_the_next_run_finishes"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 2,
+      "baseline_collected": 2,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_repair_records.py::test_a_deleted_rows_words_leave_the_free_pages",
+        "tests/test_repair_records.py::test_a_log_a_reader_holds_is_told_and_the_next_run_finishes"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    if not raw:\n",
+      "new": "    if raw is not None:\n"
+    },
+    {
+      "id": "C6_snapshots_opened",
+      "description": "the snapshots and the rekordbox database are read",
+      "file": "src/cratekit/cli/record_cleanup.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "f2fd75fd970f3faa",
+      "subset": [
+        "tests/test_repair_records.py::test_backups_the_rekordbox_database_and_music_are_left_byte_for_byte"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_repair_records.py::test_backups_the_rekordbox_database_and_music_are_left_byte_for_byte"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "NEVER_OPENED = frozenset({\"rekordbox_db\", \"snapshots\"})",
+      "new": "NEVER_OPENED = frozenset()"
+    },
+    {
+      "id": "C7_every_kind_opened",
+      "description": "a file of any kind in a folder is opened",
+      "file": "src/cratekit/cli/record_cleanup.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "b864b2023585e078",
+      "subset": [
+        "tests/test_repair_records.py::test_backups_the_rekordbox_database_and_music_are_left_byte_for_byte"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_repair_records.py::test_backups_the_rekordbox_database_and_music_are_left_byte_for_byte"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "if os.path.islink(path) or path.suffix not in _TEXT_SUFFIXES:",
+      "new": "if os.path.islink(path):"
+    },
+    {
+      "id": "W1_payload_rewritten",
+      "description": "a job's frozen payload is rewritten with its cause",
+      "file": "src/cratekit/cli/record_cleanup.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "4c411b32327d70cb",
+      "subset": [
+        "tests/test_repair_records.py::test_a_jobs_frozen_payload_and_settings_are_left"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_repair_records.py::test_a_jobs_frozen_payload_and_settings_are_left"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "{\"jobs\": (\"cause\",),",
+      "new": "{\"jobs\": (\"cause\", \"payload\"),"
+    },
+    {
+      "id": "W4_no_vacuum",
+      "description": "the database is not written afresh",
+      "file": "src/cratekit/cli/record_cleanup.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "7de9dd44048e23d6",
+      "subset": [
+        "tests/test_repair_records.py::test_a_deleted_rows_words_leave_the_free_pages"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_repair_records.py::test_a_deleted_rows_words_leave_the_free_pages"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    store.conn.execute(\"VACUUM\")\n",
+      "new": ""
+    },
+    {
+      "id": "W5_no_checkpoint",
+      "description": "the log is not emptied",
+      "file": "src/cratekit/cli/record_cleanup.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "ec49997669e1fa8a",
+      "subset": [
+        "tests/test_repair_records.py::test_the_log_another_connection_keeps_is_emptied"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_repair_records.py::test_the_log_another_connection_keeps_is_emptied"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    store.conn.execute(\"PRAGMA wal_checkpoint(TRUNCATE)\").fetchall()\n",
+      "new": ""
+    },
+    {
+      "id": "W6_mode_lost",
+      "description": "a rewritten file takes the default permissions",
+      "file": "src/cratekit/cli/record_cleanup.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "23d74c489de85469",
+      "subset": [
+        "tests/test_repair_records.py::test_a_files_permissions_are_kept"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_repair_records.py::test_a_files_permissions_are_kept"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": ", mode=stat.S_IMODE(path.stat().st_mode)",
+      "new": ""
+    },
+    {
+      "id": "W7_other_build",
+      "description": "another build's database is rewritten",
+      "file": "src/cratekit/cli/record_cleanup.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "1953aacd29029cb5",
+      "subset": [
+        "tests/test_repair_records.py::test_another_builds_database_is_left_and_counted"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_repair_records.py::test_another_builds_database_is_left_and_counted"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "if row is None or row[0] != spec.version:",
+      "new": "if row is None:"
+    },
+    {
+      "id": "W8_one_failure_ends_it",
+      "description": "a file that cannot be written ends the run",
+      "file": "src/cratekit/cli/record_cleanup.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "fb5c45103960c3ee",
+      "subset": [
+        "tests/test_repair_records.py::test_a_file_that_cannot_be_written_is_told_and_the_rest_is_cleaned"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_repair_records.py::test_a_file_that_cannot_be_written_is_told_and_the_rest_is_cleaned"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "except (*_UNREADABLE, CratekitError):",
+      "new": "except CratekitError:"
+    },
+    {
+      "id": "L1_running_job",
+      "description": "whether a job runs is not asked",
+      "file": "src/cratekit/cli/record_cleanup.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "d8866aa2dedafb4c",
+      "subset": [
+        "tests/test_repair_records.py::test_it_refuses_while_a_job_runs",
+        "tests/test_repair_records.py::test_it_refuses_while_a_job_runs_though_the_job_database_cannot_be_read"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 2,
+      "baseline_collected": 2,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_repair_records.py::test_it_refuses_while_a_job_runs",
+        "tests/test_repair_records.py::test_it_refuses_while_a_job_runs_though_the_job_database_cannot_be_read"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        _refuse_while_a_job_runs()\n",
+      "new": ""
+    },
+    {
+      "id": "L2_lock_ignored",
+      "description": "a lock another command holds is passed over",
+      "file": "src/cratekit/cli/record_cleanup.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "d520553e38b18375",
+      "subset": [
+        "tests/test_repair_records.py::test_it_refuses_while_another_command_holds_a_record",
+        "tests/test_repair_records.py::test_it_refuses_while_the_job_a_quality_record_is_of_runs_again"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 3,
+      "collected": 3,
+      "baseline_collected": 3,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_repair_records.py::test_it_refuses_while_another_command_holds_a_record[label_sync]",
+        "tests/test_repair_records.py::test_it_refuses_while_another_command_holds_a_record[sync_leftovers]",
+        "tests/test_repair_records.py::test_it_refuses_while_the_job_a_quality_record_is_of_runs_again"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        if not had:\n",
+      "new": "        if False:\n"
+    },
+    {
+      "id": "L4_decision_store",
+      "description": "a decision store is taken for a record with no lock",
+      "file": "src/cratekit/cli/record_cleanup.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "22e3a0d0765d67f9",
+      "subset": [
+        "tests/test_repair_records.py::test_a_decision_store_is_written_under_its_own_lock"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_repair_records.py::test_a_decision_store_is_written_under_its_own_lock"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    if entry.decision_store:",
+      "new": "    if False:"
+    },
+    {
+      "id": "L5_job_lock_at_the_write",
+      "description": "a job's file is replaced without holding that job's lock",
+      "file": "src/cratekit/cli/record_cleanup.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "a3d49ed5a108eb7d",
+      "subset": [
+        "tests/test_repair_records.py::test_a_job_run_again_after_the_locks_were_asked_keeps_its_file"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_repair_records.py::test_a_job_run_again_after_the_locks_were_asked_keeps_its_file"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "                        with _holding(jobs.lock_path(job), _JOB_RUNS):",
+      "new": "                        with contextlib.nullcontext():"
+    },
+    {
+      "id": "L6_handles_kept",
+      "description": "a handle is kept for every job until the end, so many jobs run out of them",
+      "file": "src/cratekit/cli/record_cleanup.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "05a548d0ef86633a",
+      "subset": [
+        "tests/test_repair_records.py::test_many_jobs_need_few_handles"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_repair_records.py::test_many_jobs_need_few_handles"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        with _holding(jobs.store_dir() / name, _JOB_RUNS):\n            pass\n",
+      "new": "        held = _holding(jobs.store_dir() / name, _JOB_RUNS)\n        held.__enter__()\n        globals().setdefault('_KEPT', []).append(held)\n"
+    },
+    {
+      "id": "L3_writer_ignored",
+      "description": "a database another command is writing is found only at its own rewrite",
+      "file": "src/cratekit/cli/record_cleanup.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "6acaea0aa21b909f",
+      "subset": [
+        "tests/test_repair_records.py::test_it_refuses_while_another_command_writes_a_database"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 2,
+      "baseline_collected": 2,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_repair_records.py::test_it_refuses_while_another_command_writes_a_database[jobs]",
+        "tests/test_repair_records.py::test_it_refuses_while_another_command_writes_a_database[review]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "                    with store.immediate():\n                        pass\n",
+      "new": ""
+    },
+    {
+      "id": "V1_apply_always",
+      "description": "the plain command rewrites",
+      "file": "src/cratekit/cli/verbs/repair_records.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "542c80489d580d1a",
+      "subset": [
+        "tests/test_repair_records.py::test_the_plain_command_counts_each_place_and_writes_nothing"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_repair_records.py::test_the_plain_command_counts_each_place_and_writes_nothing"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "applied = bool(ctx.args.apply)",
+      "new": "applied = True"
+    },
+    {
+      "id": "V2_no_second_count",
+      "description": "after the rewrite the first count is told again",
+      "file": "src/cratekit/cli/verbs/repair_records.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "106feb209b5cf28a",
+      "subset": [
+        "tests/test_repair_records.py::test_apply_takes_every_one_out_and_no_file_keeps_its_bytes"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_repair_records.py::test_apply_takes_every_one_out_and_no_file_keeps_its_bytes"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        record_cleanup.clean(cfg, places)\n        places = record_cleanup.census(cfg)\n",
+      "new": "        record_cleanup.clean(cfg, places)\n"
+    }
+  ],
+  "dropped": []
+}
