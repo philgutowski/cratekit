@@ -373,7 +373,7 @@ def test_an_inbox_playlist_whose_batch_left_is_kept_while_a_track_of_it_moved_to
 
 def test_a_track_that_stays_is_kept_beside_one_a_person_put_there():
     said = mirror_scope.Scope(staying={"Techno": {"r1": ("Soul Low",)}})
-    found = mirror_scope.holds(said, folder("Techno", Low=(2,)), {"Techno Low": edits.Hold(keep=frozenset({"r9"}))})
+    found = mirror_scope.holds(said, folder("Techno", Low=(2,)), {"Techno Low": edits.Hold(keep=frozenset({"r9"}))}, {})
     assert found["Techno Low"].keep == {"r1", "r9"}
 
 
@@ -520,7 +520,7 @@ def test_a_with_vox_edit_a_named_run_could_not_read_is_held_too(library_world):
 
 @pytest.mark.parametrize("to", [("Tech House", "High"), ("Tech House", "Med")])
 def test_filing_a_held_track_in_rekordbox_settles_it(library_world, to):
-    """The way out its line gives, for a third place as for the one the account has it in."""
+    """The way out its line gives, in a third place or where the account has it."""
     world = library_world
     _put_there_and_moved_here(world)
     assert _full(world)["r1"].outcome == edits.HELD
@@ -533,7 +533,8 @@ def test_filing_a_held_track_in_rekordbox_settles_it(library_world, to):
     _full(world, "one")
     _full(world, "two")
     assert world.places("1") == {to} and world.held(" ".join(to)) == ["r1"]
-    assert world.held("Deep House High") == [] and "partial" not in _record(world.cfg)["Deep House"]
+    assert world.held("Deep House High") == []
+    assert "partial" not in _record(world.cfg)["Deep House"]
 
 
 def test_a_genre_playlist_always_listed_short_keeps_nothing_remembered(library_world, monkeypatch):
@@ -577,26 +578,71 @@ def test_what_a_named_run_puts_in_a_folder_it_makes_is_remembered_too(world):
     assert set(_record(world.cfg)["Techno"]["partial"]) == {"r1"}
 
 
-@pytest.mark.parametrize("still_offered", [True, False])
 @pytest.mark.parametrize("named", [("Tech House",), ("Deep House", "Tech House")])
-def test_a_release_replaced_before_a_named_run_moved_it_is_followed_by_the_next_full_one(
-    library_world, named, still_offered
-):
-    """The named run asks for the old release, whether or not the account still takes it."""
+def test_a_replaced_release_a_named_run_was_refused_is_followed_by_the_next_full_one(library_world, named):
+    """The refusal is not remembered, or the row would lose its link before the swap is read."""
     world = library_world
     replaced(world, *HOLDING)
-    if not still_offered:
-        world.account.unaddable.add("r1")
-        world.account.withdrawn.add("r1")
+    world.account.unaddable.add("r1")
+    world.account.withdrawn.add("r1")
     _refile(world, ("Deep House", "Low"), ("Tech House", "High"))
     _apply(_plan(world, *named))
-    assert world.held("Tech House High") == (["r1"] if still_offered else [])
-    _plan(world, run_id="gate")
+    assert world.held("Tech House High") == []
     _full(world)
     assert world.held("Tech House High") == [NEW] and world.held("Deep House Low") == []
     assert world.held(SOURCE) == world.held(INBOX_A) == [NEW]
     assert ledger.mirror_links(world.cfg)["1"][0] == NEW
-    assert "narrow" not in _record(world.cfg)["Tech House"]
+
+
+def test_a_replaced_release_a_named_run_put_on_is_held_until_it_is_swapped_by_hand(library_world):
+    """Listed there again, it is no certain swap: both stay and are named, and rekordbox's place too."""
+    world = library_world
+    replaced(world, *HOLDING)
+    _refile(world, ("Deep House", "Low"), ("Tech House", "High"))
+    _apply(_plan(world, "Tech House"))
+    _full(world, "one")
+    assert _full(world, "two")[NEW].outcome == edits.HELD
+    assert world.held("Tech House High") == ["r1"] and world.held("Deep House Low") == [NEW]
+    world.take_off("Tech House High", "r1")
+    world.take_off("Deep House Low", NEW)
+    world.put_in("Tech House High", NEW)
+    _full(world, "three")
+    assert _full(world, "four") == {} and ledger.mirror_links(world.cfg)["1"][0] == NEW
+    assert world.held("Tech House High") == world.held(SOURCE) == [NEW]
+    assert world.places("1") == {("Tech House", "High")}
+
+
+@pytest.mark.parametrize("second", ["High", "with vox"])
+def test_a_release_replaced_where_rekordbox_took_it_off_is_no_edit_after_a_named_run(library_world, second):
+    """Its old name let go of the snapshot, the new one would read as put there by a person."""
+    world = library_world
+    title, at = f"Tech House {second}", "2026-11-02 10:00:00.000 +00:00"
+    world.sql(
+        "INSERT INTO djmdSongPlaylist (ID, PlaylistID, ContentID, TrackNo, rb_local_deleted, created_at, "
+        "updated_at) VALUES ('two', ?, '1', 1, 0, ?, ?)", world.playlists[("Tech House", second)], at, at,
+    )
+    _full(world, "one")
+    _full(world, "two")
+    assert world.held(title) == ["r1"]
+    world.sql("UPDATE djmdSongPlaylist SET rb_local_deleted = 1 WHERE ID = 'two'")
+    genre = world.genre_row("1")
+    replaced(world, *HOLDING, title)
+    _apply(_plan(world, "Tech House"))
+    assert agreed(world, title) == {"r1"}
+    assert _full(world) == {}
+    assert world.genre_row("1") == genre and world.places("1") == {("Deep House", "Low")}
+    assert world.held("Deep House Low") == [NEW] and world.held(title) == []
+
+
+def test_a_release_swapped_by_hand_on_one_playlist_is_no_swap_after_a_named_run(library_world):
+    """What the run put on another playlist says nothing of those it did not touch."""
+    world = library_world
+    world.take_off(MONTHLY, "r1")
+    _apply(_plan(world, "Favorites"))
+    replaced(world, "Deep House Low")
+    before = {title: world.held(title) for title in (SOURCE, MONTHLY)}
+    assert _full(world)["r1"].outcome == edits.HELD
+    assert {title: world.held(title) for title in before} == before and before[SOURCE] == ["r1"]
 
 
 def test_what_a_named_run_moved_is_kept_until_every_genre_playlist_is_read(library_world, monkeypatch):
