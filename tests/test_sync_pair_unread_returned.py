@@ -1567,3 +1567,16 @@ def test_one_a_person_took_off_tidal_and_put_back_last_beside_one_kept_over_a_st
         _skipping(side)
     _back(four, "51243")
     _reads_and_settles(four, "51243")
+
+
+@pytest.mark.parametrize("read", (True, False))
+def test_the_gate_says_the_service_withdrew_one_missed_at_a_skipped_side_and_back_at_another(four, read):
+    """Not that a person placed it while it had no title, R-3114's words, whose rows such a sync names too."""
+    _missed_over_a_skip(four, "3", "rekordbox")
+    _back(four, "1243", *("" if read else "3"))
+    _skipping("account")
+    _reads(four)
+    four.right()
+    _code, asked = drive(["sync", "pair"])
+    (fact,) = [str(one) for key, one in asked["cause"]["detail"]["shown"].items() if key.startswith("pair ")]
+    assert "the account withdrew 1 track(s) and lists each again" in fact and "with no title or no artist read" not in fact
