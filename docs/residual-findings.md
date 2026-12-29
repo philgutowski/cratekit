@@ -777,3 +777,39 @@ Not R-3133, where the track the row was put before is the one whose reading chan
 **Measured cost.** Driven on fakes through `sync pair` with no stop, the same on `main`: 5 put before 1 in rekordbox, 1 served with no title, rekordbox skipped, then the release of 5 replaced on Tidal by another of the same recording, last: both sides end 4, 3, 2, 5, 1, where with every track read they end 4, 3, 2, 1, 5. A row a stopped sync added beside it reads the same way since R-3132. The place it takes is the one the person gave it in rekordbox, and which of the two they meant a listing does not say. No track is lost.
 
 **Closes when:** a release that is not the one the sync added keeps Tidal's place. Ledger only: the order it ends in is one the person made.
+
+---
+
+## R-3222. Where a sync after a stopped sync pair added a track to Tidal and moved it over an old list, and the next sync is served that same list with the write in it, the order Tidal really holds still goes into rekordbox
+
+**Found:** at the review of R-3123, #1948, 2026-12-26.
+
+**The mechanism.** Which order such a write left Tidal in stays in doubt until a list holding the added track shows none of the orders in doubt. A list that is old but shows the write's own add and moves on it does just that, and reads as one from after it.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-3123 and after. Finished as 4, 3, 2, 1; rekordbox put to 5, 2, 1, 3, 4 with 5 new and a sync that skipped rekordbox served 2, 1, 3, 4, so Tidal really stood 5, 4, 3, 2, 1; the next sync served 5, 2, 1, 3, 4 and the one after the true list: both sides end 5, 4, 3, 2, 1. No track is lost.
+
+**Closes when:** the provider says which reading is from after a write, which nothing it serves does today. Ledger only: no list tells this from a right one, and it takes two old lists in a row that already show the write.
+
+---
+
+## R-3223. Once a stopped sync pair was finished, a sync that only moves tracks on Tidal, planned from an old list, leaves an order nobody made there, which the next sync brings into rekordbox
+
+**Found:** at the build of R-3123, #1948, 2026-12-26.
+
+**The mechanism.** R-3123 is this with a track added beside the moves, closed. The moves are sent by their place in the list the plan read, so over an old list they move other tracks than were meant, and the order Tidal then stands in is none known. With a track added, the write says that order is in doubt until a list holding that track shows another (`OrderLeft.may_stand`). With none added no list is known to be from after the moves by what is on it, so nothing is said. A list asked for six hours after the last move sent (R-3084) that shows none of the orders in doubt also ends one since R-3123 (`pair_write._may_stand`), and might end this one.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-3123 and after. A pair synced as 1, 2, 3, 4; finished as 4, 3, 2, 1 after a stop; rekordbox put to 2, 3, 1, 4 and a sync that skipped rekordbox served 3, 2, 1, 4 throughout, so Tidal really stood 3, 4, 2, 1: the next syncs leave both sides so. Three others tried ended right: one where the moves left Tidal in an order it had stood in before, and two after a second stop, where they left it in the order that stop owed. No track is lost. It needs the old list at every reading of that sync, the one after its moves among them.
+
+**Closes when:** the order such moves can have made of the one last kept for Tidal is not read as a person's, with something that ends that doubt, a time or a later reading; driven through `sync pair`. Ledger only, by METHOD's rule of 2026-12-27 on song order findings: a stopped and a skipped sync come before it.
+
+---
+
+## R-3224. Once a stopped sync pair was finished, a sync served an old list that adds two tracks Tidal held before, one of them since taken off, still leaves an order nobody made for the next sync to bring into rekordbox
+
+**Found:** at the review of R-3123, #1948, 2026-12-26.
+
+**The mechanism.** A track asked for again over an old list may stand where it stood, or, where a person took it off since, last. `pair_write._may_stand` says each order in doubt twice, with every track asked for again in its old place and with every one last, never one of each.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-3123 and after. Finished as 4, 3, 2, 1; 5 and 6 added and moved, Tidal right at 6, 5, 4, 3, 2, 1; one of the two taken off on both sides, then put back in rekordbox, its order changed; a sync that skipped rekordbox served 2, 1, 3, 4, from before both, asked for both again: in 5 of 6 such histories the next syncs leave both sides in an order nobody made. No track is lost.
+
+**Closes when:** each track asked for again is said in both places on its own, which doubles the orders kept with each such track, or the ones a person took off since are known. Ledger only: it takes a list older than two adds, with one of the two taken off by hand on both sides since.
