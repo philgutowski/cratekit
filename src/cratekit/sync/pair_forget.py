@@ -12,7 +12,8 @@ back by hand, a plan that finds the database counting fewer updates than when a
 pair was last remembered, or one of its rows stamped with a number it cannot
 have had (R-3308). The count is rekordbox's own and never goes down, as
 :mod:`cratekit.write.row_baseline` reads it. A pair that says no count, as in a
-record from before it was kept, reads as it always did where no row says more.
+record from before it was kept, reads as it always did until another pair's count,
+or what is kept of the rows, says the database is an older one.
 
 A COPY THAT HAS COUNTED PAST THE PAIR IS TOLD BY ITS ROWS. rekordbox stamps each
 row it writes with the count, and gives a number out once, so in one database a

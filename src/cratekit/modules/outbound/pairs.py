@@ -441,7 +441,7 @@ class Pair:
     rows_out: Mapping[str, Mapping[str, str]] = field(default_factory=lambda: MappingProxyType({}))
     #: U1220. The highest update count of the rekordbox database anything here was remembered
     #: at. A database counting lower is an older copy put back. None where no write said, as in
-    #: a record from before it was kept, which reads as it always did.
+    #: a record from before it was kept, which goes with any other let go of.
     counted: int | None = None
     #: U1220. When what this remembers of rekordbox was let go of, the database having been
     #: replaced, until a snapshot says it anew. What a write recorded before then says of

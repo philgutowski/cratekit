@@ -451,7 +451,7 @@ def test_stamps_past_the_databases_count_go_with_a_pair_that_says_none(added, cf
 
 
 def test_stamps_past_the_databases_count_go_though_every_pair_counts_fewer(added, cfg):
-    """The pair they were kept with was unpaired since, and one synced before the copy keeps its memory."""
+    """They were kept with a pair the record no longer holds, and one synced before the copy keeps its memory."""
     held = _copy(added, "later.db")
     _plays(added, 2)
     pair_forget.remember(cfg, ["another-playlist"])
