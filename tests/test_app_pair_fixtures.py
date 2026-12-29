@@ -18,6 +18,7 @@ import os
 from typing import Any
 
 from cratekit.core.exit_codes import ExitCode
+from cratekit.modules.outbound import pairs
 from cratekit.sync import pair_cli
 from tests._sync_builders import exited, pair_decide, rehearse_pair_run
 from tests.cli_drive import drive
@@ -37,7 +38,7 @@ PLAYLIST_FIXTURE = "rekordbox-playlist-fixture"
 #: Every fixture this file writes, which the fixture folder's census reads.
 PAIR_FIXTURES = (
     "run_show_pair_rekordbox", "run_show_pair_account", "decide_pair_next_gate", "sync_land_pairs",
-    "run_show_pair_order_rekordbox", "run_show_pair_order_account",
+    "run_show_pair_order_rekordbox", "run_show_pair_order_account", "run_show_pair_rename_rekordbox",
 )
 #: What the pair run is put as in every fixture, so a screen and the answer on it name one run.
 PAIR_RUN_FIXTURE = "run-fixture-pair"
@@ -145,6 +146,18 @@ def test_an_account_gate_over_an_order_alone_fixture_is_what_run_show_emits(worl
     (row,) = gate["shown"]["pairs to sync"]
     assert (row["rekordbox_moves"], row["account_moves"], row["account_adds"]) == (0, 1, 0), row
     _held("run_show_pair_order_account", _fixed(document, w, places, run_id))
+
+
+def test_a_pair_gate_over_a_rename_alone_fixture_is_what_run_show_emits(world, places):
+    """U1238: a twin whose account playlist was renamed, read at the rekordbox gate."""
+    w = paired(world, ("1", "2"), ("1", "2"))
+    store = pairs.PairStore(w.cfg)
+    store._replace(ACCOUNT, twin=True, name="My Sunset")
+    run_id = _first_gate(w)["run_id"]
+    document = _shown(run_id)
+    (row,) = document["data"]["summary"]["gate"]["shown"]["pairs to sync"]
+    assert (row["twin"], row["renamed_to"], row["rekordbox_moves"]) == ("My Sunset", "Sunset Warmup", 0), row
+    _held("run_show_pair_rename_rekordbox", _fixed(document, w, places, run_id))
 
 
 def test_a_pass_with_nothing_new_and_pairs_waiting_fixture_is_what_the_pass_emits(
