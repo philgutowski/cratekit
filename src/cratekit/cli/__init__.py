@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Callable, Mapping, Sequence
 
 from cratekit import __version__
-from cratekit.cli import faults, gates, output, registry, render
+from cratekit.cli import gates, output, registry, render
 from cratekit.cli.output import Envelope, PendingHumanAction
 from cratekit.cli.registry import Entry
 from cratekit.core import (
@@ -749,6 +749,8 @@ def _with_failed_run(envelope: Envelope, state: gates.RunState, entry: Entry) ->
     cause = envelope.cause
     if cause is None or envelope.outcome is not Outcome.FAILED or not entry.records_run:
         return envelope
+    from cratekit.cli import faults  # noqa: PLC0415 - loaded by a failure alone
+
     fault = {name: cause.detail.get(name) for name in (faults.FILE_KEY, faults.UNWRITTEN_KEY)}
     if entry.name not in KEEPS_FAILED_RUNS and not any(fault.values()):
         return envelope
@@ -1245,6 +1247,8 @@ def _dispatched_in_scope(
         if state is not None and resumable:
             envelope = _with_sibling_runs(envelope, state)
     except (Exception, SystemExit) as exc:  # noqa: BLE001 - the boundary converts everything
+        from cratekit.cli import faults  # noqa: PLC0415 - loaded by a failure alone
+
         run_id = state.run_id if state is not None else output.new_run_id()
         envelope = output.from_cause(
             verb=state.verb if state is not None else entry.name,

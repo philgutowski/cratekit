@@ -155,7 +155,7 @@ def held_by(run_id: str, path: Path | None = None) -> bool | None:
         return True
     path = path or lock_path()
     try:
-        if (_read_holder(path.read_text(encoding="utf-8")) or {}).get("run_id") != run_id:
+        if (_read_holder(path.read_text()) or {}).get("run_id") != run_id:
             return False
         handle, had = config.lock_now(path)
         handle.close()

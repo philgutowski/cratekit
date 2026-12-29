@@ -75,8 +75,8 @@ def show(ctx: "Context") -> Envelope:
             "open_gate": state.open_gate,
             # Under ``summary``, since ``diagnostic/1`` declares no other field.
             "gate": waiting_gate(state),
-            # Why its last invocation failed, None when it did not (U1226).
-            "failed": state.failed,
+            # Why its last invocation failed, absent when it did not (U1226).
+            **({"failed": state.failed} if state.failed else {}),
         },
     }
     if state.pending is not None:
