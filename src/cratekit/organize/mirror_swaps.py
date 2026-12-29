@@ -70,6 +70,9 @@ class Heard:
     agreed: frozenset[str]
     #: What the ledger keeps for this playlist, each track to why and since when.
     kept: Mapping[str, tuple[str, str]] = field(default_factory=dict)
+    #: What a run over named folders put on it with another folder unread (U1246), which
+    #: says nothing of whether the service still has that release.
+    narrow: frozenset[str] = frozenset()
 
     @property
     def alone(self) -> str:
@@ -124,7 +127,7 @@ def find(
     on another playlist of its tree, so a move never takes another row's swap.
     """
     left = frozenset().union(*(one.gone for one in heard))
-    still = frozenset().union(*(one.on for one in heard))
+    still = frozenset().union(*(one.on - one.narrow for one in heard))
     taken: set[tuple[str, str]] = set()
     found: dict[str, Swap] = {}
 
@@ -161,9 +164,9 @@ def renamed(swaps: Iterable[Swap]) -> dict[str, str]:
     return {one.old: one.new for one in swaps}
 
 
-def under(tracks: Iterable[str], names: Mapping[str, str]) -> frozenset[str]:
-    """Tracks with every old release read as the new one in its place."""
-    return frozenset(names.get(one, one) for one in tracks)
+def under(tracks: Iterable[str], names: Mapping[str, str], on: Iterable[str] = ()) -> frozenset[str]:
+    """Tracks with every old release read as the new one in its place, but one still ``on`` the playlist."""
+    return frozenset(one if one in on else names.get(one, one) for one in tracks)
 
 
 @dataclass(frozen=True, slots=True)
@@ -292,7 +295,8 @@ def doubt(
 
 
 def followed(
-    recorded: Mapping[str, ledger.MirrorFolder], swaps: Iterable[Swap]
+    recorded: Mapping[str, ledger.MirrorFolder], swaps: Iterable[Swap],
+    listed: Mapping[str, Iterable[str]],
 ) -> dict[str, ledger.MirrorFolder]:
     """The ledger's snapshots and placements as :func:`ledger.record_mirror_swaps` leaves them.
 
@@ -301,9 +305,9 @@ def followed(
     names = renamed(swaps)
 
     def one_playlist(entry: ledger.MirrorPlaylist) -> ledger.MirrorPlaylist:
-        return replace(
-            entry, agreed=None if entry.agreed is None else under(entry.agreed, names),
-        )
+        if entry.agreed is None:
+            return entry
+        return replace(entry, agreed=under(entry.agreed, names, listed.get(entry.remote_id, ())))
 
     return {
         name: replace(

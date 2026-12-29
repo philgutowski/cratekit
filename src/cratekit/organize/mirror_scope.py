@@ -14,7 +14,9 @@ account lists it, or it would be on neither, and so does one in no genre folder 
 run covers; an INBOX playlist holding one is not removed (:func:`_moves`). Each is
 named on its folder's step. And each track the run moved is remembered, since an edit
 of it on a genre folder left out was not read: the next run that reads them all holds
-it, neither taken nor undone.
+it, neither taken nor undone (:func:`_maybe_before`). Each track it put on is remembered
+too, since the service may have replaced that release on a playlist not read: the next
+full run counts neither its listing nor its refusal against that (:func:`mirror_swaps.find`).
 
 A LIBRARY WRITTEN AFTER THE PLAN BEGAN is told by :func:`differs`, over what the
 mirror copies, so a write that touches none of it is not said.
@@ -144,7 +146,9 @@ def refused_before(recorded: Mapping[str, Any], library: Any, links: Mapping[str
         return {one for held in folders for entry in held.playlists.values() for one in entry.refused}
 
     if not library.named:
-        return of(recorded.values())
+        # NOR ONE A RUN OVER NAMED FOLDERS ASKED FOR, until this read every playlist: a
+        # release replaced everywhere is refused, and is followed, never dropped.
+        return of(recorded.values()) - {one for held in recorded.values() for one in held.narrow}
     mine = {folder.name for folder in library.folders}
     theirs = {
         links[row.content_id][0]
@@ -287,21 +291,30 @@ def _moved_unread(
     return found
 
 
-def _maybe_before(decision: Any, moved: Mapping[str, tuple[str, frozenset[str]]], read: Iterable[Any]) -> str:
+def _maybe_before(decision: Any, moved: Mapping[str, tuple[str, frozenset[str]]], read: Sequence[Any]) -> str:
     """When a run over named folders moved a track whose edit it may not have read, or ``""``.
 
-    LATER FOR CERTAIN IS A PERSON'S EDIT AS EVER: one taken off a playlist of the folder
-    that run wrote, or one the account dates after it.
+    LATER FOR CERTAIN IS DECIDED AS EVER: an edit off a playlist of the folder that run
+    wrote, or one the account dates after it; and where rekordbox's place would stand, a
+    place given it there since, no other telling which side came last.
     """
     from cratekit.modules.outbound import mirror_edits as edits
 
     at, titles = moved.get(decision.track, ("", frozenset()))
     ran = edits.moment(at)
-    if ran is None or titles & (set(decision.was) - set(decision.account)):
+    if ran is None:
+        return ""
+
+    def since(on: set[str], dates: str) -> bool:
+        times = [edits.moment(getattr(one, dates).get(decision.track, "")) for one in read if one.place.title in on]
+        return any(one is not None and one > ran for one in times)
+
+    if decision.outcome == edits.REKORDBOX:
+        return "" if since(set(decision.rekordbox) - set(decision.was), "rekordbox_added") else at
+    if titles & (set(decision.was) - set(decision.account)):
         return ""
     new = set(decision.account) - set(decision.was)
-    times = [edits.moment(one.account_added.get(decision.track, "")) for one in read if one.place.title in new]
-    return "" if any(one is not None and one > ran for one in times) else at
+    return "" if since(new, "account_added") else at
 
 
 def _genre_left(library: Any) -> bool:
@@ -311,14 +324,21 @@ def _genre_left(library: Any) -> bool:
     return any(folder.edits == edits.GENRE for folder in library.left)
 
 
-def settled_since(found: Any, recorded: Mapping[str, Any], read: Iterable[Any], library: Any) -> tuple[str, ...]:
-    """Each track such a run moved that no edit waits on, once every genre playlist was read whole."""
+def settled_since(
+    found: Any, recorded: Mapping[str, Any], read: Iterable[Any], library: Any
+) -> tuple[set[str], set[str]]:
+    """Each track such a run moved that no edit waits on, once every genre playlist was read, and
+    each it put on, once every playlist was. ONE LISTED SHORT WAS READ: some always are."""
     from cratekit.modules.outbound import mirror_edits as edits
 
-    if _genre_left(library) or any(one.place.tree == edits.GENRE and (one.silent or one.short) for one in read):
-        return ()
-    waiting = {one.track for one in found.decisions if one.outcome == edits.HELD}
-    return tuple(sorted({one for held in recorded.values() for one in held.partial} - waiting))
+    unread = {one.place.tree for one in read if one.silent}
+    waiting = {one.track for one in found.decisions if one.outcome == edits.HELD and one.tree == edits.GENRE}
+    moved = {one for held in recorded.values() for one in held.partial} - waiting
+    added = {one for held in recorded.values() for one in held.narrow}
+    return (
+        set() if _genre_left(library) or edits.GENRE in unread else moved,
+        set() if library.left or unread else added,
+    )
 
 
 def decided(
@@ -347,9 +367,8 @@ def decided(
     def one_of(decision: Any) -> Any:
         if partial and decision.tree == edits.GENRE:
             return held(decision, f"; {_EDIT_HELD}")
-        added = set(decision.account) - set(decision.was)
         if decision.tree == edits.GENRE and (
-            decision.outcome in edits.CARRIED or (added and decision.outcome == edits.REKORDBOX)
+            decision.outcome in edits.CARRIED or decision.outcome == edits.REKORDBOX
         ):
             if at := _maybe_before(decision, moved, read):
                 return held(decision, _MOVED_UNREAD.format(at=at))
@@ -458,14 +477,18 @@ def unread(cause: Cause) -> str:
     return f"whether rekordbox was written since this plan began could not be read: {cause.message}"
 
 
-def moved_alone(library: Any, planned: Any) -> tuple[str, ...]:
-    """The tracks a folder's plan puts on or takes off, when another genre folder is left out."""
+def moved_alone(library: Any, planned: Any) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """The tracks a folder's plan puts on or takes off when another genre folder is left out,
+    and those it puts on when any folder is."""
     from cratekit.modules.outbound import mirror_edits as edits
 
     mine = next((one for one in library.folders if one.name == planned.name), None)
-    if mine is None or mine.edits != edits.GENRE or not _genre_left(library):
-        return ()
-    return tuple(sorted({one for step in planned.playlists for one in (*step.add, *step.remove)}))
+    if mine is None or not library.left:
+        return (), ()
+    added = {one for step in planned.playlists for one in step.add}
+    if mine.edits != edits.GENRE or not _genre_left(library):
+        return (), tuple(sorted(added))
+    return tuple(sorted(added.union(*(step.remove for step in planned.playlists)))), tuple(sorted(added))
 
 
 __all__ = [

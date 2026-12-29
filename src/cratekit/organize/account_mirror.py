@@ -600,7 +600,7 @@ def _detail(planned: mirror.FolderPlan, folder: mirror.Folder) -> str:
 
 def _apply(
     cfg, step: Step, planned: mirror.FolderPlan, account: mirror.Counted, matcher: mirror.Matcher,
-    alone: tuple[str, ...] = (),
+    alone: tuple[tuple[str, ...], tuple[str, ...]] = ((), ()),
 ):
     from cratekit.modules.outbound import ledger, mirror
 
@@ -613,11 +613,14 @@ def _apply(
             # a withdrawn track's link first, which a miss is never written over (U1161).
             ledger.record_mirror_withdrawn(cfg, matcher.withdrawn)
             ledger.record_mirror_misses(cfg, matcher.missed)
+            # WHAT GOES ON OR COMES OFF WITH A FOLDER UNREAD (U1246), landed or not, and
+            # before the first write, so a run killed between still says it.
+            ledger.record_mirror_partial(cfg, planned.name, *alone)
             mirror.apply(cfg, account, planned, done, links=matcher.fresh, withdrawn=matcher.withdrawn)
         finally:
             requests, seconds = account.lap()
-            # WHAT WENT ON OR CAME OFF WITH ANOTHER GENRE FOLDER UNREAD (U1246), landed or not.
-            ledger.record_mirror_partial(cfg, planned.name, alone)
+            # AND NOW FOR A FOLDER THE WRITE MADE, dated after what it wrote.
+            ledger.record_mirror_partial(cfg, planned.name, *alone)
         step.warnings.extend(
             {"code": "organize-mirror-kept",
              "message": f"{name}: a removal was refused, so nothing was taken off: {why}"}
@@ -868,9 +871,9 @@ def _read_edits(
             place, mine.remote_id, listing,
             # NEVER AGREED, its account side is its snapshot, so nothing left it or joined it.
             _agreed(mine, listing) if mine.agreed is not None else frozenset(listing.names if listing else ()),
-            mine.kept,
+            mine.kept, frozenset(reading.recorded[name].narrow),
         )
-        for _folder_name, _source, place, mine, listing, _silent in heard if mine is not None
+        for name, _source, place, mine, listing, _silent in heard if mine is not None
     )
     rows = {row.content_id: row for row in _every_row(reading.library)}
 
@@ -906,7 +909,7 @@ def _read_edits(
             continue
         agreed = _agreed(mine, listing)
         if agreed is not None:
-            agreed = mirror_swaps.under(agreed, names)
+            agreed = mirror_swaps.under(agreed, names, listing.names if listing is not None else ())
         read.append(edits.Mirrored(
             place=place,
             account=(agreed or frozenset()) if listing is None else frozenset(listing.names),
@@ -950,17 +953,18 @@ def _read_edits(
     reading.decided = decide(doubt.kept, doubt.beside)
     reading.asked = reading.account.by_member.get("track_offered", 0) - checked
     reading.kept = tuple(sorted({track for track, _alone in doubt.kept}))
+    listed = {one.remote_id: one.on for one in said}
     if swaps:
-        reading.recorded = mirror_swaps.followed(reading.recorded, swaps)
+        reading.recorded = mirror_swaps.followed(reading.recorded, swaps, listed)
         reading.swaps += tuple(
             f"{' - '.join(filter(None, name_of(one.rows[0]))) or 'a track'}: {one.old} is now {one.new}"
             for one in swaps
         )
     if record:
         fresh = {row: matcher.fresh[row] for one in swaps for row in one.rows if row in matcher.fresh}
-        ledger.record_mirror_swaps(cfg, fresh, names, doubt.record)
+        ledger.record_mirror_swaps(cfg, fresh, names, doubt.record, listed)
         ledger.forget_mirror_partial(
-            cfg, mirror_scope.settled_since(reading.decided, reading.recorded, read, reading.library)
+            cfg, *mirror_scope.settled_since(reading.decided, reading.recorded, read, reading.library)
         )
 
 
