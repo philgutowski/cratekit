@@ -5076,8 +5076,9 @@ crate inbox rotate
     log, and any other record Cratekit rewrites under a lock. A database keeps
     nothing in its unused space or its log afterwards.
   - It names and leaves what a job was asked to do, an identity other records
-    use, a record a stored digest may cover, a log or a run record, and a file
-    it cannot read. A drive that is away is said, never counted as clean.
+    use, a record a stored digest may cover, a log, a run record, a download's
+    saved tail, a file a stopped write left behind, and a file or folder it
+    cannot read. A drive that is away is said, never counted as clean.
   - It refuses with nothing written while a job runs or another command holds a
     record it would write; wait, then run it again. A run stopped part way
     leaves every file readable, and the next one finishes.
