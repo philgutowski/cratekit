@@ -645,7 +645,7 @@ def test_it_stays_where_a_sync_that_skipped_a_side_saw_it_put_in(replaced, skipp
 
 @pytest.mark.parametrize("skipped", SIDES)
 def test_it_stays_where_it_is_put_in_after_a_sync_that_skipped_a_side(replaced, skipped):
-    """That sync kept an order the row before it stood in, moved since the snapshot."""
+    """That sync kept an order the row before it stood in, moved since the snapshot, so rekordbox leads either way."""
     replaced.puts(*"2139")
     _skipping(skipped)
     _again(replaced, "8213")
@@ -671,6 +671,32 @@ def test_put_in_so_in_a_pair_whose_tidal_order_is_never_written_rekordbox_keeps_
     unordered.syncs("812", "123")
     unordered.lists("213")
     unordered.syncs("218", "213")
+
+
+@pytest.mark.parametrize("unread, order, tidal", (("2", "1823", "1324"), ("3", "8123", "3124")), ids=("in-place", "moved"))
+def test_tidals_order_there_is_taken_though_it_was_put_in_beside_a_track_that_does_not_read(four, unread, order, tidal):
+    """A place given to that track on Tidal shows only once it reads, so no snapshot says before that it was taken."""
+    four.world.sql("UPDATE djmdPlaylist SET ParentID = 'root' WHERE ID = ?", four.rekordbox)
+    _replaced(four, "1923", stays=True)
+    exited(sync())
+    _reads(four, unread)
+    _again(four, order)
+    if order == "8123":
+        exited(sync())
+    _on_tidal(four, tidal)
+    exited(sync())
+    _reads(four)
+    for _ in range(2):
+        exited(sync())
+        _held(four, tidal.replace("4", "8"), tidal)
+
+
+def test_put_in_there_beside_a_track_that_does_not_read_it_goes_back_as_it_did(unordered):
+    unordered.unreads("1")
+    unordered.puts_in("8", "182")
+    exited(sync())
+    unordered.unreads()
+    unordered.syncs("128", "123")
 
 
 def test_a_move_on_tidal_at_the_gate_stops_the_write_of_a_plan_the_next_ones_place_led(replaced):

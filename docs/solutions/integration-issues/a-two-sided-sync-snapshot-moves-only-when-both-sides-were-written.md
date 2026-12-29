@@ -458,6 +458,11 @@ gone row is read by what was said of it and never by the link. An entry is good 
 taken with: a sync that skips a side records links and moves no snapshot, so one whose link it changes is let
 go there, or a row the collection lost would be read by a rule for one that stayed.
 
+Reading an order as unchanged is not free either. Where the account's order is never written, a sync with
+nothing to write still moves the snapshot when a row was replaced, and beside a track that does not read that
+snapshot takes in a place given to the track on Tidal that rekordbox never had. The review found it lost for
+good, so there the gone row is still read as none.
+
 ## Where two sides stand says nothing of whose place it is (R-3053, 2026-12-24)
 
 After a skipped sync the sides stand apart by design, so that same disagreement is no longer a place

@@ -542,7 +542,11 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     matched_in = _put_in_for(content_of, links, certain=certain)
     if not first_sync and based_on is None:
         # NEVER WHILE A STOP IS ON RECORD, one that leaves no order to finish among them (R-3081).
-        put_in = {**_put_in_before(held.put_in, content_of, links, certain=certain), **matched_in}
+        put_in = dict(matched_in)
+        if order_kept or not unread_keys:
+            # NOR BESIDE A TRACK THAT DOES NOT READ where the account's order is never written: the new
+            # row moves the snapshot, which would take in a place given to that track there and not here.
+            put_in = {**_put_in_before(held.put_in, content_of, links, certain=certain), **matched_in}
 
     def order_keys(content_ids: Sequence[str]) -> tuple[str, ...]:
         return _order_keys(content_ids, put_in, as_key=as_key)

@@ -196,3 +196,25 @@ old = '''            put_in=dict(put_in),
 '''
 new = '''            put_in=dict(matched_in),
 '''
+
+[[rows]]
+id = "R20_unread_beside"
+description = "plan_pair: read so beside a track that does not read where the account's order is never written"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_moved.py", "tests/test_sync_pair_unread_replaced.py"]
+old = '''        if order_kept or not unread_keys:
+'''
+new = '''        if True:
+'''
+
+[[rows]]
+id = "R21_unread_anywhere"
+description = "plan_pair: never read so beside a track that does not read, in a pair whose order is written too"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_moved.py", "tests/test_sync_pair_unread_replaced.py"]
+old = '''        if order_kept or not unread_keys:
+'''
+new = '''        if not unread_keys:
+'''

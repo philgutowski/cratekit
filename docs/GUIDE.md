@@ -3623,7 +3623,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   as before, and the next move of the row is kept. Under those limits too, a row put in for one
   that was itself put in, the first still in your collection, stays where you put it in rekordbox,
   and so does the first where you put it back (R-3196), where the last sync that recorded both
-  sides had the one it replaces. Where Tidal's order
+  sides had the one it replaces, but not in a pair whose Tidal order is never written while any
+  track of it cannot be read. Where Tidal's order
   leads and such a track keeps rekordbox's place, it goes in Tidal's order where every other track
   stands on the side of it rekordbox has it on, whether or not another such track
   follows Tidal. A track you added on Tidal ahead of it stays ahead of it, unless
