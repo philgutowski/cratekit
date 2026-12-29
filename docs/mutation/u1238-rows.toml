@@ -25,8 +25,8 @@ description = "decide: a pair recorded with no name is taken to carry the last o
 file = "src/cratekit/sync/pair_rename.py"
 surface = "user"
 tests = ["tests/test_sync_pair_rename.py::test_a_pair_recorded_with_no_name_is_never_renamed"]
-old = '''        last = twin_name(pair.name)'''
-new = '''        last = twin_name(pair.name) or now'''
+old = '''        last = twin_name(pair.naming if landed else pair.name)'''
+new = '''        last = twin_name(pair.naming if landed else pair.name) or now'''
 
 [[rows]]
 id = "R4_hand_pair_renamed"
