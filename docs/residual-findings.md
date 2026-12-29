@@ -1181,3 +1181,50 @@ where they are the ones it left. It said so before R-3140 as well.
 
 **Closes when:** the sentence compares the list with what the last sync left before saying it differs. Ledger only: the pair,
 the hours and the step are right.
+
+---
+
+## R-3253. Where the sync sending the rest of a stopped sync pair's order stops or is left pending with every move landed, the stopped order still leads over one made in rekordbox since for a track Tidal gave no title
+
+**Found:** at the build of R-3137, #1962, 2026-12-27.
+
+**The mechanism.** A sync keeps what a person moved before it asks Tidal for anything, since it may stop with
+nothing landed and the move still there. Where it stops with every move landed, or is left pending as Tidal
+still serves an older list at the read back, the next sync finds the order
+finished and sends nothing, so R-3137's rule, which asks what the sync itself sent, is not asked, and the
+person's move is still said to be owed though the sync before undid it.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-3137. A pair synced as 1, 2, 3, 4;
+rekordbox put to 3, 1, 4, 2 and the sync stopped at its second move; track 2 served with no title and Tidal put
+to 2, 1, 4, 3; a sync that skipped rekordbox sent the rest and stopped at its last move, which landed; two more
+that skipped it; then 2 reads and rekordbox is put to 4, 1, 3, 2: both sides end 3, 1, 4, 2, the stopped order,
+and the pair is said synced. The same with no second stop, where the sync that sent the rest was served 2, 1, 4, 3
+still as it read back (at the review). No track is lost.
+
+**Closes when:** a sync that finds such an order landed keeps no move that order undid, driven through `sync
+pair`. Ledger only, by the board bar: it needs a stopped sync and a track with no title, and no track is lost.
+
+---
+
+## R-3254. A move on Tidal of a track with no title or artist, made between two sync pairs that stopped, is lost where the sync that finishes the order skips rekordbox
+
+**Found:** at the last review of R-3137, #1962, 2026-12-29.
+
+**The mechanism.** The first stop sent no move. The person then moved the track on Tidal and made an order in
+rekordbox, and the second stop's order was made around that move. The sync that finishes it puts the track where the
+stopped order has it, so `pair_write._unseen` keeps no move of it (`PairPlan.unread_finished`), and once it
+reads rekordbox's order leads. Before R-3137 the move was kept and Tidal's order, the stopped one, led: `main` kept
+the track where the person put it, and R-3137 does not.
+
+**Measured cost.** Driven on fakes through `sync pair`: a pair synced as 1, 2, 3, 4; rekordbox put to 1, 4, 3, 2 and
+the sync stopped before its first move; 4 served with no title, Tidal put to 1, 4, 2, 3, rekordbox to 1, 3, 4, 2; the
+sync stopped at its second move with rekordbox skipped, then two that skipped it; 4 reads. Both sides end 1, 3, 4, 2,
+before R-3137 1, 4, 3, 2, and with every track read 1, 4, 2, 3, so neither was right. Of 650 histories driven at the
+review 8 end so, 6 of them distinct; 45 end right that did not, and none that ended right does not. None of 110 aimed at a
+move from before one stop does. No track is lost.
+
+**Tried.** Keeping a move the stopped order was made around, by where each stop began, brings that end back. It undid the
+order made last in rekordbox in others, since a stop does not say whether a sync had taken the move already, and it is
+not the right end either.
+
+**Closes when:** the script above ends 1, 4, 2, 3 through `sync pair`, `test_nor_does_one_made_between_two_stops_that_the_second_ones_order_was_made_around` holding. Ledger only, by the board bar: it needs two stopped syncs, a skipped side and a track with no title, and no track is lost.
