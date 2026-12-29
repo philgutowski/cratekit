@@ -569,6 +569,7 @@ LITERAL_HOLDERS = {
 
 # 2026-12-01, U1004: cli/doctor.py left the set when crate status moved out of it.
 LITERAL_HOLDERS_WITH_INTEGER = frozenset({
+    'cli/converge.py',  # 2026-12-29, U1225
     'cli/verbs/tag_measure.py',  # 2026-12-22, U1203: the fewest tracks a floor may be.
     'cli/verbs/adopt_backfill.py',  # 2026-12-12, U1117: how many entries did not read back.
     'cli/gates.py',  # 2026-11-01, U186: the sibling window's twelve hours.
