@@ -8,4 +8,6 @@ issue: no
 
 **Measured cost.** None today. With every initializer's import added the largest circle on the tree of `b427bd02` is still 83, and the one use the second reading drops, in `intake/native.py`, is an annotation. Both shapes were driven on made up modules.
 
+Beside R-2043, open, a third shape of the same measure: a module handed over other than by a top level import.
+
 **Closes when:** the circle follows the initializers an import runs, and a use says which local name it was read from. Ledger only: no person using a verb pays for it.
