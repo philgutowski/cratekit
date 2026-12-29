@@ -939,9 +939,11 @@ def _said_again(one: PairPlan, kept: Any) -> bool:
     from cratekit.sync import pair_write
 
     # R-3053. WHAT IS OWED IS NO DIFFERENCE where nothing else is one: a record from before it
-    # was kept says nothing of it, and a list served short only guesses at it anew.
+    # was kept says nothing of it, and a list served short only guesses at it anew. R-3108. NOR IS
+    # WHAT MAY LEAD where a list is short: one let go of that it leaves out stands where it was kept.
     said = kept.order_left
-    return replace(pair_write.order_left(one, kept), at=said.at, owed=said.owed) == said
+    again = replace(pair_write.order_left(one, kept), at=said.at, owed=said.owed)
+    return (replace(again, leading=said.leading) if one.withheld else again) == said
 
 
 def per_pair(planned: Plan, unsettled: frozenset[str] = frozenset()) -> list[dict[str, Any]]:
@@ -1132,9 +1134,10 @@ def facts(planned: Plan, unsettled: frozenset[str] = frozenset()) -> dict[str, A
                 )
                 + (f", except that {behind}" if (behind := _goes_behind(one)) else "")
                 + (
-                    # R-3080. Beside those, one whose own place in rekordbox the new order has not.
-                    f", and {len(one.unread_unplaced)} of them could not be placed in the account's "
-                    f"order where rekordbox has them, so each goes behind the nearest track before "
+                    # R-3080. One that keeps rekordbox's place, which the new order has not.
+                    f", and {len(one.unread_unplaced)} of them could not be placed in "
+                    + ("the finished" if one.finishing_order else "the account's")
+                    + f" order where rekordbox has them, so each goes behind the nearest track before "
                     f"it in rekordbox that stays: {_unplaced(one)}"
                     if one.unread_unplaced
                     else ""
@@ -1150,6 +1153,23 @@ def facts(planned: Plan, unsettled: frozenset[str] = frozenset()) -> dict[str, A
                     else ""
                 )
                 if one.unread
+                else ""
+            )
+            + (
+                # R-3099. It follows the account's but for these, whose place there nobody gave them.
+                f"; the account withdrew {len(back)} track(s) and lists each again, so the row of each "
+                f"keeps its place in rekordbox and the account's order is written to match"
+                if one.account_order and (
+                    back := set(one.rows_held).intersection(one.account_now).difference(one.places_kept)
+                )
+                else ""
+            )
+            + (
+                # R-3114. Nor these, which a person placed there while the account gave no title.
+                f"; {len(one.places_sent)} track(s) the account listed with no title or no artist read "
+                f"now, so the row of each keeps its place in rekordbox and the account's "
+                f"order is written to match"
+                if one.account_order and one.places_sent
                 else ""
             )
             + (

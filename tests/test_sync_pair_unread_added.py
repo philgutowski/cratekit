@@ -29,7 +29,7 @@ from tests.test_sync_pair_order_since import four as four  # noqa: PLC0414
 from tests.test_sync_pair_two_stops import Twice
 from tests.test_sync_pair_two_stops import pair as pair  # noqa: PLC0414
 from tests.test_sync_pair_unread_first import Hand
-from tests.test_sync_pair_unread_place import _ends, _gate, _reads, _said, _stands
+from tests.test_sync_pair_unread_place import _ends, _gate, _moved_behind, _reads, _said, _stands
 
 
 def _tidal(pair: Twice) -> str:
@@ -342,6 +342,23 @@ def test_nor_one_a_sync_put_there_after_another_skipped_rekordbox(four):
     four.puts(*"64321")
     exited(sync())
     _stands(four, "64321", "64321")
+
+
+@pytest.mark.parametrize("on_tidal", (True, False), ids=("on-tidal", "in-rekordbox"))
+@pytest.mark.parametrize("moved", ("64132", "41362", "41326"))
+def test_nor_one_a_skipped_sync_moved_up_its_list_once_a_whole_one_put_it_there(four, moved, on_tidal):
+    """R-3130's rule puts 6 before 1 on both sides, and a move of 6 after that moves it alone."""
+    _moved_behind(four)
+    _ends(four, "46132", "46132", "46132")
+    _reads(four, "1")
+    if on_tidal:
+        _on_tidal(four, moved)
+    else:
+        four.puts(*moved)
+    exited(sync())
+    _stands(four, moved, moved)
+    _on_tidal(four, then := "2" + moved.replace("2", ""))
+    _ends(four, then, then, then)
 
 
 def test_the_word_kept_of_it_ends_with_what_it_says(four):

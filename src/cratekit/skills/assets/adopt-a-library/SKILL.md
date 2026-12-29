@@ -70,8 +70,15 @@ by starting a fresh one beside it.
 
 ```bash
 crate adopt scan --job JOB-ID
-crate adopt apply --job JOB-ID
+crate --run RUN-ID adopt apply --job JOB-ID
 ```
+
+The apply carries the run its gate was answered in, or it stops at the gate
+again. An approval only queues: nothing is filed until that second command has
+run. The answer that queues says so with an `approved-not-run` warning that
+gives the command whole, and `crate status --owed` lists the job until it is
+run. When the plan has moved by then, the job closes as `decision-stale` with
+nothing written, and `crate adopt apply` is asked again.
 
 There is no argument naming a tree. A taxonomy declares exactly one routing tree
 by stable identifier, so a flag could only hold that identifier or a mistake.
@@ -193,7 +200,11 @@ membership.
 crate adopt move
 crate run decide RUN-ID adopt.move.approve approve --actor operator
 crate --run RUN-ID adopt move
+crate --run RUN-ID adopt move --job JOB-ID
 ```
+
+The third command only queues the moves, and the fourth, which its
+`approved-not-run` warning gives whole, makes them.
 
 It reads the backup acknowledgment before it asks, so acknowledge a backup
 first. The gate lists every move with what it adds, what it removes and the
