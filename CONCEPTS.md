@@ -585,12 +585,13 @@ intake trees only. It migrates the tree itself: a playlist loose in Archive
 is filed into its year, a folder named `Old` is renamed Archive when there is
 none, and beside one its playlists are filed and the emptied Old is listed,
 never removed. It also leaves INBOX, Archive and each year **newest first**
-(U1119): in INBOX, Analyze first, every other playlist newest first by when
-it was created (a tie to the higher ID), Archive last, a folder of the
+(U1119): in INBOX, every playlist newest first by when it was created (a tie
+to the higher ID), then Archive, then Analyze last (U1248), a folder of the
 person's own keeping its place; Archive newest year first; each year newest
 first with no pins. Every write is rehearsed on a copy
 first. A sync pass with `--pairs` that ends with no landing waiting leaves it
-at its gate, and a landing puts INBOX in the same order in its own commit.
+at its gate, and a landing and `inbox split` each put INBOX in the same order
+in their own commit.
 A landing whose every row went to its own home (a placed heart, a filed label
 year) or an account playlist makes no batch (U1121), so it has nothing to rotate.
 

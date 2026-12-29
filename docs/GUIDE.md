@@ -2336,7 +2336,10 @@ batch's playlist, and a batch left holding nothing is removed, memberships
 and that one playlist only, never a track or a file. An INBOX playlist of a
 planned name that no landing recorded, one you made by hand, is adopted, not
 doubled: its tracks are brought to the account's set and order, and it is
-recorded as the job's; two such playlists of one name refuse. Every split
+recorded as the job's; two such playlists of one name refuse. In the same
+commit INBOX is left in the order a landing leaves it, the playlists made on
+top, `Archive` and then `Analyze` last (U1248), and the gate's `order` line
+counts the playlists already there that move. Every split
 takes tracks out of a playlist, so it is always rehearsed: run it with
 `--rehearse` first, then without to answer `inbox.split.approve`; an apply
 with no equal rehearsal is refused `rehearsal-required`.
@@ -2533,8 +2536,10 @@ analyze adopt` after the visit. Neither is a warning.
   playlist's gaps, read from the database with the plan, each INBOX playlist
   an account playlist already has that the landing adds to, reorders, renames
   or brings back from Archive, U1217, and each playlist already in INBOX that the landing's new playlists push down, since a
-  landing leaves INBOX newest first, `Analyze` first and `Archive` last, U1119;
-  so a landing into an INBOX holding other playlists is rehearsed), and
+  landing leaves INBOX newest first, then `Archive`, then `Analyze` last, U1119
+  and U1248; so a landing into an INBOX holding any playlist, `Analyze` alone
+  among them, is rehearsed, and its gate's `inbox order` line says how many
+  move and the order after), and
   `rehearsal requirement`, why a
   rehearsal is required or `adds only, not rehearsed`. One is required when
   the plan holds a change, holds more items than `gates.rehearsal_threshold`
@@ -5435,11 +5440,11 @@ crate inbox rotate
   filed into Archive's years and the emptied Old is listed for you to remove
   in rekordbox, never removed by the rotation. A playlist with no creation
   date stays where it is, listed. Archive and its years are never mirrored to
-  the account. In the same commit it leaves INBOX reading `Analyze` first,
-  then every other playlist newest first by when it was created, or, for an
-  account playlist a later landing added tracks to, by that landing (U1217; a
-  tie to the higher ID), then `Archive` last, Archive reading its years newest year
-  first, and each year newest first, so a batch lands at the top of its year
+  the account. In the same commit it leaves INBOX reading newest playlist
+  first by when it was created, or, for an account playlist a later landing
+  added tracks to, by that landing (U1217; a tie to the higher ID), then
+  `Archive`, then `Analyze`, a work list and not music to play, last (U1248),
+  Archive reading its years newest year first, and each year newest first, so a batch lands at the top of its year
   (U1119); a folder of your own under INBOX keeps its place and is listed so.
   A run with nothing to move or file but a folder out of order plans the
   reorder alone; the screen's `order` line counts the rows repositioned in

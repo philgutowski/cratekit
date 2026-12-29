@@ -36,7 +36,7 @@ from cratekit.cli.output import Envelope, approving_actor, load_config
 from cratekit.core import active_taxonomy, analysis_store, config, rb_writer, session, tree_registry
 from cratekit.core.cause import Outcome, refuse
 from cratekit.core.exit_codes import Remedy
-from cratekit.intake import inbox_order, rehearsal_rule, rehearsal_verbs, rotate
+from cratekit.intake import inbox_order, native, rehearsal_rule, rehearsal_verbs, rotate
 
 #: The explicit gate the rotation is asked behind.
 APPROVE_GATE = "inbox.rotate.approve"
@@ -201,8 +201,8 @@ def _order_said(plan: rotate.RotationPlan) -> str:
         for order in plan.orders
     )
     return (
-        f"{counts}, so {plan.root_name} reads Analyze first, then newest first, then "
-        f"{plan.archive_display} last, {plan.archive_display} reads newest year first, "
+        f"{counts}, so {plan.root_name} reads newest first, then {plan.archive_display}, "
+        f"then {native.ANALYZE} last, {plan.archive_display} reads newest year first, "
         f"and each year reads newest first"
     )
 
