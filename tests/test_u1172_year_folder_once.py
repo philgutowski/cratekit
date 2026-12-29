@@ -15,13 +15,13 @@ TZ. Nothing here is real (D1).
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime, timedelta
 
 import pytest
 
 from cratekit.cli import gates, sync_land, sync_owned_step
 from cratekit.core.exit_codes import ExitCode
-from cratekit.intake import batch_name, missing_cli, rehearsal_rule
+from cratekit.intake import batch_name, missing_cli, rehearsal, rehearsal_rule
 from cratekit.modules.outbound import pairs
 from cratekit.sync import twins, twins_cli
 from tests import test_intake_land_native as land
@@ -129,6 +129,14 @@ class Pass:
             assert str(parent) == folder, key
 
 
+class _ASecondOn(datetime):
+    """The clock a rehearsal is stamped from, one second on (R-3028)."""
+
+    @classmethod
+    def now(cls, tz=None):
+        return datetime.now(tz) + timedelta(seconds=1)
+
+
 def _app(run_id: str, gate: str, option: str) -> tuple[int, dict]:
     """``run decide`` as the menu bar app's Approve gives it, continued."""
     digest = gates.load(run_id).offers[gate]
@@ -219,6 +227,8 @@ def test_a_rehearsed_landing_after_the_twin_is_refused_to_the_app_until_rehearse
     code, refused = both.answer_landing(run_id)
     assert code != int(ExitCode.OK) and refused["cause"]["reason"] == "rehearsal-verdict-refused"
     assert both.held(2027) == [OWNED_NAME], "the app applied a write its rehearsal never saw"
+    # A kept rehearsal's time is to the second, and two in one second tie (R-3028).
+    monkeypatch.setattr(rehearsal, "datetime", _ASecondOn)
     both.landing_asked()
     exited(both.answer_landing(run_id))
     assert both.held(2027) == BOTH
