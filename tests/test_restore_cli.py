@@ -1996,7 +1996,7 @@ def test_the_pairs_the_mirror_put_over_another_librarys_are_let_go_of(cfg, targe
 
 
 def test_a_new_drive_with_no_identity_to_name_is_said(cfg, target, mirrored):
-    seams = {**_onto(cfg), "mount_enumerator": lambda: (), "identity_provider": lambda _path: None}
+    seams = _gone(cfg, identity_provider=lambda path: None if Path(path) == target else NEW_DRIVE)
     report = _recover(cfg, target, _Remote(cfg, carries=mirrored), **seams)
     assert pairs.PairStore(_at(cfg, target, cfg.library.volume_id)).get("account-1").rekordbox is None
     codes = [one["code"] for one in report.pairs.warnings()]
