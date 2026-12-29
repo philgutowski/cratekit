@@ -24,11 +24,12 @@ def _stamp(hours_ago: float) -> str:
 
 
 def _mine(first_line: str, hours_ago: float, body: str = "") -> dict:
-    return {"body": f"{first_line}\n\n{body}{FOOTER}", "created_at": _stamp(hours_ago)}
+    return {"body": f"{first_line}\n\n{body}{FOOTER}", "created_at": _stamp(hours_ago),
+            "author_association": "OWNER"}
 
 
 def _theirs(text: str, hours_ago: float) -> dict:
-    return {"body": text, "created_at": _stamp(hours_ago)}
+    return {"body": text, "created_at": _stamp(hours_ago), "author_association": "OWNER"}
 
 
 def _fake_gh(board, issues: list[dict], comments: dict[int, list[dict]]):
