@@ -482,6 +482,7 @@ LITERAL_HOLDERS = {
         'internal-error',
         'module-extras-missing',
     ],
+    'cli/converge.py': ['converge-tree-unknown'],  # 2026-12-29, U1225
     'cli/cutover.py': [
         'cutover-already-recorded',
         'cutover-root-unresolved',
