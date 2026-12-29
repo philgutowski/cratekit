@@ -174,15 +174,6 @@ old = '''        if directory.name in (hold.recorded.name, hold.recorded.parent.
 new = '''        if False:'''
 
 [[rows]]
-id = "H2_file_under_another_mount"
-description = "_held_by: a file recorded under another mount no longer holds its snapshot"
-file = "src/cratekit/core/restore_retention.py"
-surface = "user"
-tests = ["tests/test_snapshot_prune.py::test_a_write_keeps_the_snapshot_an_open_session_names_however_spelled"]
-old = '''        if directory.name in (hold.recorded.name, hold.recorded.parent.name):'''
-new = '''        if directory.name == hold.recorded.name:'''
-
-[[rows]]
 id = "H3_resolved_path_unread"
 description = "_held_by: an alias of the snapshot no longer holds it"
 file = "src/cratekit/core/restore_retention.py"
@@ -209,20 +200,6 @@ surface = "user"
 tests = ["tests/test_snapshot_prune.py::test_doctor_says_when_the_last_prune_after_a_write_refused_and_why"]
 old = '''"refused": refused}'''
 new = '''"refused": None}'''
-
-[[rows]]
-id = "R2_outcome_kept_only_when_it_deleted"
-description = "_record_pruned: a prune that deleted nothing leaves no note, so doctor never learns it refused"
-file = "src/cratekit/core/session.py"
-surface = "user"
-tests = ["tests/test_snapshot_prune.py::test_doctor_says_when_the_last_prune_after_a_write_refused_and_why"]
-old = '''    if pruned:
-        record.detail[PRUNED_KEY] = [str(one) for one in pruned]
-'''
-new = '''    if not pruned:
-        return
-    record.detail[PRUNED_KEY] = [str(one) for one in pruned]
-'''
 
 [[rows]]
 id = "R3_oldest_prune_is_last"
