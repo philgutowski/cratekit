@@ -1,0 +1,180 @@
+name = "r3121"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_never_asked"
+description = "plan_pair: a finish of a stop that wrote rekordbox follows none"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py::test_one_put_back_exactly_where_that_stop_had_it_goes_back"]
+old = '''if ordered.written and not (finishing_still and stopped.leader == pair_merge.REKORDBOX):'''
+new = '''if False and not (finishing_still and stopped.leader == pair_merge.REKORDBOX):'''
+
+[[rows]]
+id = "R2_after_a_later_sync"
+description = "plan_pair: asked after a sync that finished the stop by rekordbox's order"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py::test_nor_is_that_order_undone_after_a_sync_that_skipped_a_side"]
+old = '''if ordered.written and not (finishing_still and stopped.leader == pair_merge.REKORDBOX):'''
+new = '''if ordered.written:'''
+
+[[rows]]
+id = "R3_since_the_start"
+description = "plan_pair: a stop that sent moves is judged from where they began, not from where they settled"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py::test_after_a_stop_among_its_moves_that_wrote_rekordbox_only_one_moved_since_is_followed"]
+old = '''stood_in = [stopped_write.start if unread_unsent else kept_after.order if moved_unread else ()]'''
+new = '''stood_in = [stopped_write.start]'''
+
+[[rows]]
+id = "R4_since_the_second_stop"
+description = "plan_pair: a second stop read beside the first is not asked where it began"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py::test_nor_where_that_stop_was_of_tidals_order"]
+old = '''            if ordered is stopped_write.owed:
+'''
+new = '''            if False:
+'''
+
+[[rows]]
+id = "R5_since_the_skip"
+description = "plan_pair: one put back since a sync that skipped a side is not followed"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py::test_one_put_back_exactly_where_that_stop_had_it_goes_back"]
+old = '''since_left = judge([order_left.account]) if finishing_still else {}'''
+new = '''since_left = {}'''
+
+[[rows]]
+id = "R6_leader"
+description = "plan_pair: rekordbox's order leads still where it led that stop"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py::test_one_put_back_exactly_where_that_stop_had_it_goes_back"]
+old = '''judged = stopped = replace(stopped, leader=pair_merge.ACCOUNT)'''
+new = '''judged = stopped'''
+
+[[rows]]
+id = "R7_by_the_stops_add"
+description = "plan_pair: the moved track is placed by the track the stop added too"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py::test_the_same_where_the_first_stop_sent_moves"]
+old = '''began_with = [one for one in listed_order if one in stopped_write.start and alias(one) not in gone]'''
+new = '''began_with = [one for one in listed_order if alias(one) not in gone]'''
+
+[[rows]]
+id = "R8_moved_past"
+description = "plan_pair: one with no such place is not placed by the tracks it was moved past"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py::test_one_put_back_exactly_where_that_stop_had_it_goes_back"]
+old = '''(began_with, [x for x in began_with if x in past])'''
+new = '''(began_with,)'''
+
+[[rows]]
+id = "R9_tidal_place"
+description = "plan_pair: Tidal's order keeps the moved track behind its neighbour, whatever rekordbox does"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py::test_one_put_back_exactly_where_that_stop_had_it_goes_back"]
+old = '''                taking = account_stands = places
+'''
+new = '''                pass
+'''
+
+[[rows]]
+id = "R10_carried_off"
+description = "plan_pair: a row that did not move is placed by the row before it, one moved among them"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_since_a_stop_that_wrote_rekordbox_goes_where_it_was_moved"]
+old = '''reads, staying, set(staying).difference(reads), placed_as'''
+new = '''reads, staying, (), placed_as'''
+
+[[rows]]
+id = "R11_not_lifted"
+description = "plan_pair: the moved are not lifted out of rekordbox's order first"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py::test_one_put_back_exactly_where_that_stop_had_it_goes_back"]
+old = '''staying = [key for key in rekordbox_keys if key not in followed]'''
+new = '''staying = list(rekordbox_keys)'''
+
+[[rows]]
+id = "R12_owed_by_the_next_stop"
+description = "plan_pair: a stop that skips rekordbox says it owes a row followed for a move"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py::test_one_put_back_after_a_second_stop_that_skipped_rekordbox_leaves_its_row"]
+old = '''or key in followed and key not in moved_since'''
+new = '''or key in followed'''
+
+[[rows]]
+id = "R13_not_surely"
+description = "_finish_moved: one another's move explains as well is followed"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_since_a_stop_that_wrote_rekordbox_goes_where_it_was_moved"]
+old = '''now, surely, reads, surely=True)'''
+new = '''now, surely, reads, in_doubt=True)'''
+
+[[rows]]
+id = "R14_beside_unread"
+description = "_finish_moved: judged by tracks that do not read too"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_since_a_stop_that_wrote_rekordbox_goes_where_it_was_moved"]
+old = '''reads={alias(one) for one in finished},'''
+new = '''reads={alias(one) for one in listed_order},'''
+
+[[rows]]
+id = "R15_first_release"
+description = "_finish_moved: placed by another release than the first then"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py::test_one_whose_first_release_left_tidal_since_a_stop_that_wrote_rekordbox_is_not_followed"]
+old = '''        surely = {key for key in surely if then[key] == here[key]}
+'''
+new = ''''''
+
+[[rows]]
+id = "R16_written_unsaid"
+description = "_with_owed: the second stop does not say it wrote rekordbox"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py::test_the_same_where_the_first_stop_sent_moves"]
+old = '''last.row_order, last.written)'''
+new = '''last.row_order)'''
+
+[[rows]]
+id = "R17_gate_leader"
+description = "facts: the gate says the finish is of Tidal's order"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py::test_and_that_the_order_finished_is_rekordboxs_where_it_led_the_stop"]
+old = '''lead = "the account's" if (one.finish_led or one.merged.leader)'''
+new = '''lead = "the account's" if (one.merged.leader)'''
+
+[[rows]]
+id = "R18_put_back_exactly"
+description = "plan_pair: one put back where the stop had it is placed only by an order moved since"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py::test_one_put_back_exactly_where_that_stop_had_it_goes_back"]
+old = '''began_with = [one for one in listed_order if one in stopped_write.start and alias(one) not in gone]'''
+new = '''began_with = [one for one in listed_order if one in stood_in[0] and alias(one) not in gone]'''
+
+[[rows]]
+id = "R19_taken_off"
+description = "plan_pair: a track taken off in rekordbox places the moved one"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py::test_a_track_taken_off_in_rekordbox_has_no_say_in_where_the_moved_one_goes"]
+old = '''gone = set(base.rekordbox).difference(rekordbox_keys)
+                began_with = [one'''
+new = '''gone = set()
+                began_with = [one'''
