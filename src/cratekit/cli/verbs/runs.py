@@ -54,6 +54,18 @@ def show(ctx: "Context") -> Envelope:
             }
         )
 
+    if state.failed:
+        checks.append(
+            {
+                "key": "run.failed",
+                "title": "failed",
+                "status": "info",
+                "detail": f"{state.failed.get('reason')}: {state.failed.get('message')}"
+                f" (at {state.failed.get('at')})",
+                "remedy": None,
+            }
+        )
+
     data = {
         "checks": checks,
         "summary": {
@@ -63,6 +75,8 @@ def show(ctx: "Context") -> Envelope:
             "open_gate": state.open_gate,
             # Under ``summary``, since ``diagnostic/1`` declares no other field.
             "gate": waiting_gate(state),
+            # Why its last invocation failed, None when it did not (U1226).
+            "failed": state.failed,
         },
     }
     if state.pending is not None:

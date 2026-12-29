@@ -138,4 +138,32 @@ def held(verb: str, *, run_id: str | None = None, what: str | None = None) -> It
         handle.close()  # closing the descriptor releases the lock; the file stays
 
 
-__all__ = ["HELD", "STATE_KEY", "held", "lock_path"]
+def holder_here() -> str | None:
+    """The run this process holds the lock under, the outermost hold's, or None."""
+    return str(_HOLDER["run_id"]) if _HOLDER and _HOLDER.get("run_id") else None
+
+
+def held_by(run_id: str, path: Path | None = None) -> bool | None:
+    """Whether ``run_id`` holds the lock now; None when that cannot be read (U1226).
+
+    The kernel's answer, never the holder written inside, which outlives a
+    process that died. The words are read first, so a lock another run took
+    since is never touched, and the look takes the lock, for no longer than the
+    call, only over a run that wrote its name there and has died.
+    """
+    if holder_here() == run_id:
+        return True
+    path = path or lock_path()
+    try:
+        if (_read_holder(path.read_text(encoding="utf-8")) or {}).get("run_id") != run_id:
+            return False
+        handle, had = config.lock_now(path)
+        handle.close()
+    except FileNotFoundError:
+        return False
+    except (OSError, ValueError):
+        return None
+    return not had
+
+
+__all__ = ["HELD", "STATE_KEY", "held", "held_by", "holder_here", "lock_path"]
