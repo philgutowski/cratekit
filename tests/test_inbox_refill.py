@@ -307,7 +307,8 @@ def test_a_same_pass_twin_recorded_since_u128_is_not_taken_for_the_mirror(
     playlist_id = _emptied(cfg)
     acted, refused = _acted()
     assert _live_members(cfg, playlist_id) == ["Held1", "New1", "Late"]
-    assert _live_members(cfg, twin_id) == ["Late"]
+    # Its one row was the mirror's too, so it is empty as well, and stays so.
+    assert _live_members(cfg, twin_id) == []
     assert refused["cause"]["detail"]["shown"]["playlists"] == [
         f"{INBOX_NAME} (row {playlist_id}, {refill.BY_RECORD}): 3 track(s) the library owns, "
         f"3 to add, 0 left out"

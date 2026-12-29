@@ -629,3 +629,16 @@ def test_two_jobs_of_one_account_playlist_are_one_claim_of_the_newest_list():
     (one,) = account_playlists.one_each([older, newer])
     assert one.source.job_id == "j2"
     assert [(m.position, m.file.name) for m in one.members] == [(1, "Three"), (2, "One"), (3, "Two")]
+
+
+def test_a_track_the_playlist_holds_twice_keeps_both_with_the_dropped_after_the_listed(inbox):
+    made = _first(inbox, "One", "Two", "Three")
+    one = inbox.content("One")
+    with acct._opened(inbox.cfg) as db:
+        # A second membership, between Two and Three, as a person's drag leaves one.
+        db.add_to_playlist(db.get_playlist(ID=made), one, track_no=3)
+        db.session.commit()
+    assert land._members(inbox.cfg, made).count(one) == 2
+    inbox.lands({A: ("Sunset Warmup", ("Four", "Two", "One"))}, "Four")
+    assert land._members(inbox.cfg, made) == [
+        inbox.content("Four"), inbox.content("Two"), one, one, inbox.content("Three")]
