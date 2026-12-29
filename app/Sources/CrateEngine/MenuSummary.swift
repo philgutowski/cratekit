@@ -799,7 +799,11 @@ public enum DetailSections {
             // A failed call leads with why status could not be read and its step (U1081).
             let lines = StatusMenu.lines(for: state, phones: phones, timeZone: timeZone)
             let problems = Problems.of(state)
-            return [DetailBlock(.needsYou, problems.isEmpty ? lines : Problems.lines(problems) + Array(lines.dropFirst()))]
+            return [
+                DetailBlock(.needsYou, problems.isEmpty ? lines : Problems.lines(problems) + Array(lines.dropFirst())),
+                // The phones come from their own verbs, so their actions stay reachable (U1245).
+                DetailBlock(.phones, []),
+            ]
         }
         let glance = reading.glance
         var recent: [GateItem] = []
