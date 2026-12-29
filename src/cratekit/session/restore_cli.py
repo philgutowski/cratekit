@@ -39,7 +39,7 @@ from typing import TYPE_CHECKING, Any
 from cratekit.cli import exit_codes as reservations
 from cratekit.cli.output import Envelope, digest_of, from_cause, load_config
 from cratekit.core import analysis_store, config, rb_writer, restore, session
-from cratekit.core.cause import Cause, CratekitError, Outcome, Remediation
+from cratekit.core.cause import Cause, CratekitError, Outcome, Remediation, rebuilt
 from cratekit.core.exit_codes import Remedy
 
 if TYPE_CHECKING:
@@ -617,11 +617,12 @@ def _pairs_let_go_on_a_failure(cfg: config.Config) -> Iterator[None]:
             error.add_note(said)
             raise
         told = error.declared_cause
-        raise CratekitError(
+        raise rebuilt(
+            error,
             replace(
                 told,
                 message=f"{told.message.rstrip('. ')}. The database had changed before that: {said}.",
-            )
+            ),
         ) from error.__cause__
 
 

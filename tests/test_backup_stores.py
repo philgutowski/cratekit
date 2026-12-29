@@ -233,6 +233,7 @@ def test_the_review_queue_is_backed_up_the_same_way(cfg, music, tmp_path):
 
 
 def test_a_store_made_while_a_full_check_runs_is_sent_and_not_archived(cfg, music, tmp_path):
+    review.open_store(cfg).close()
     opened: list = []
 
     def paired():
@@ -243,6 +244,31 @@ def test_a_store_made_while_a_full_check_runs_is_sent_and_not_archived(cfg, musi
         cfg, at=MOMENT + HOUR, check=True, runner=Meddling(backup.MIRROR, paired)
     )
     opened[0].close()
+    assert _portion(outcome, FILES).ran
+    assert _ids(_backed_up(cfg, tmp_path)) == ["first"]
+
+
+@pytest.mark.parametrize("full", [True, False])
+def test_a_first_store_made_while_a_backup_runs_is_no_success_and_the_next_sends_it(
+    cfg, music, tmp_path, full
+):
+    _backup(cfg, at=MOMENT + HOUR)
+    _write(music / "added.flac", b"added")
+
+    def paired():
+        with _service(cfg) as held:
+            _answer(held, "first")
+
+    plan, outcome = _backup(
+        cfg, at=MOMENT + 2 * HOUR, check=full,
+        runner=Meddling(backup.MIRROR if full else backup.QUICK_SEND, paired),
+    )
+    assert backup.STORE_SEND not in [c.label for p in plan.portions for c in p.commands]
+    files = _portion(outcome, FILES)
+    assert not files.ran and "answers.db was made while this backup ran" in files.detail
+    assert _ages(cfg, MOMENT + 2 * HOUR).get("files") != timedelta(0)
+
+    _, outcome = _backup(cfg, at=MOMENT + 3 * HOUR)
     assert _portion(outcome, FILES).ran
     assert _ids(_backed_up(cfg, tmp_path)) == ["first"]
 

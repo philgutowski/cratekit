@@ -146,7 +146,7 @@ description = "a store made while a full check runs is not sent"
 file = "src/cratekit/modules/tools/backup.py"
 surface = "user"
 tests = ["tests/test_backup_stores.py::test_a_store_made_while_a_full_check_runs_is_sent_and_not_archived"]
-old = '''send=there if move_nothing else every,'''
+old = '''send=every if there and not move_nothing else there,'''
 new = '''send=there,'''
 
 [[rows]]
@@ -189,13 +189,13 @@ old = '''    return {**{store: planned[store] for store in names(cfg) if store i
 new = '''    return {**sent, **{store: planned[store] for store in names(cfg) if store in planned}}'''
 
 [[rows]]
-id = "M21_sent_uncounted"
-description = "a full check's sent count leaves the store out"
+id = "M21_made_in_the_run_passes"
+description = "a store first made while a backup runs is passed over"
 file = "src/cratekit/modules/tools/backup.py"
 surface = "user"
-tests = ["tests/test_backup_stores.py::test_a_full_check_counts_the_store_it_sent"]
-old = '''return None if one is None or two is None else one + two  # type: ignore[operator]'''
-new = '''return None if one is None or two is None else one  # type: ignore[operator]'''
+tests = ["tests/test_backup_stores.py::test_a_first_store_made_while_a_backup_runs_is_no_success_and_the_next_sends_it"]
+old = '''            made = staging.unsent()'''
+new = '''            made = ""'''
 
 [[rows]]
 id = "M22_vanished_store_passes"
