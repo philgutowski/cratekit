@@ -25,7 +25,7 @@ from cratekit.core import (
     session,
     snapshot,
 )
-from cratekit.core.cause import refuse
+from cratekit.core.cause import CratekitError, refuse
 from cratekit.core.exit_codes import Remedy
 
 #: The restore's own logger, so a prune reads in the log beside the restore it serves.
@@ -107,6 +107,8 @@ class OpenHolds:
     unread: tuple[Path, ...] = ()
     #: The last automatic prune any readable record names, or None when none does.
     last_prune: RecordedPrune | None = None
+    #: The last two parts of every snapshot path a readable record names, ended or open.
+    recorded_names: frozenset[str] = frozenset()
 
     @property
     def holding_none(self) -> tuple[SessionHold, ...]:
@@ -131,7 +133,15 @@ def open_session_holds(cfg: config.Config) -> OpenHolds:
         for record in parsed
         if not record.terminal
     )
-    return OpenHolds(holds=holds, unread=tuple(unread), last_prune=_last_prune(parsed))
+    recorded = [Path(record.snapshot_path) for record in parsed if record.snapshot_path]
+    return OpenHolds(
+        holds=holds,
+        unread=tuple(unread),
+        last_prune=_last_prune(parsed),
+        recorded_names=frozenset(
+            name for path in recorded for name in (path.name, path.parent.name)
+        ),
+    )
 
 
 def _last_prune(parsed: Sequence[session.SessionRecord]) -> RecordedPrune | None:
@@ -169,17 +179,43 @@ def _held_by(directory: Path, holds: Sequence[SessionHold]) -> tuple[str, ...]:
     return tuple(held)
 
 
-def _ways_back(decided: RetentionPlan, holds: Sequence[SessionHold]) -> set[Path]:
-    """For each open session that holds no capture here, the newest one made before it began.
+def _made(entry: StoredCapture) -> float:
+    """When a capture was made: its own name's stamp, unless its directory's time is earlier.
 
-    What ``restore run --discarding`` would need to put the database back before that
-    session (R-2630). The gated prune offers it to a person; one nobody answers keeps it.
-    A start that cannot be read refuses, since then no capture is known to precede it.
+    Anything written into the directory since moves its time on, and never the stamp.
+    """
+    try:
+        stamp = datetime.strptime(entry.root.name[:18], "%Y-%m-%dT%H%M%SZ")
+    except ValueError:
+        return entry.modified
+    return min(entry.modified, stamp.replace(tzinfo=timezone.utc).timestamp())
+
+
+def _restorable(entry: StoredCapture) -> bool:
+    """Whether this capture verified and its files are there, as a restore asks of it. What
+    a failed or a killed write leaves is neither."""
+    try:
+        capture = snapshot.read_manifest(entry.root)
+        snapshot.assert_verified(capture)
+        snapshot.assert_sources_present(capture)
+    except (CratekitError, OSError, KeyError, TypeError, ValueError):
+        return False
+    return True
+
+
+def ways_back(decided: RetentionPlan, read: OpenHolds) -> dict[Path, tuple[str, ...]]:
+    """What puts the database back to before each open session holding no good capture here.
+
+    The newest capture made before it began that a session names and that is good, and every
+    newer one passed over on the way to it, since a capture not known to be good is kept
+    and never counted (R-2630). Each maps to the sessions it is kept for. The prune after
+    a write keeps them, and the gated prune offers them to a person. A start that cannot
+    be read refuses, since then no capture is known to precede it.
     """
     stored = (*decided.keeping, *decided.deleting)
-    kept: set[Path] = set()
-    for hold in holds:
-        if any(hold.session_id in entry.held_by for entry in stored):
+    kept: dict[Path, tuple[str, ...]] = {}
+    for hold in read.holds:
+        if any(hold.session_id in entry.held_by and _restorable(entry) for entry in stored):
             continue
         try:
             began = datetime.fromisoformat(hold.started)
@@ -194,9 +230,11 @@ def _ways_back(decided: RetentionPlan, holds: Sequence[SessionHold]) -> set[Path
             ) from exc
         if began.tzinfo is None:
             began = began.replace(tzinfo=timezone.utc)
-        before = [entry for entry in stored if entry.modified <= began.timestamp()]
-        if before:
-            kept.add(max(before, key=lambda entry: entry.modified).root)
+        before = [entry for entry in stored if _made(entry) <= began.timestamp()]
+        for entry in sorted(before, key=_made, reverse=True):
+            kept[entry.root] = (*kept.get(entry.root, ()), hold.session_id)
+            if entry.root.name in read.recorded_names and _restorable(entry):
+                break
     return kept
 
 
@@ -406,7 +444,7 @@ def prune(
     The caller holds the session lock, so no session opens while it deletes.
 
     ``unattended`` is the prune after a write (U1236), which nobody answers: it reads the
-    holds the same way, keeps besides each one's way back (:func:`_ways_back`), and refuses
+    holds the same way, keeps besides each one's way back (:func:`ways_back`), and refuses
     when the protected captures could not be read rather than reporting a clean prune.
     """
     if owning is not None and not owning.terminal:
@@ -418,7 +456,7 @@ def prune(
             remedy=Remedy.REPORT_DEFECT,
             detail={"session_id": owning.session_id, "state": str(owning.state)},
         )
-    holds: tuple[SessionHold, ...] = ()
+    read = OpenHolds()
     if owning is None and (hold_open_sessions or unattended):
         read = open_session_holds(cfg)
         if read.unread:
@@ -429,7 +467,6 @@ def prune(
                 remedy=Remedy.REPORT_DEFECT,
                 detail={"unread": [str(path) for path in read.unread[:20]]},
             )
-        holds = read.holds
     elif owning is None:
         open_runs = [entry for entry in session.records(cfg) if not entry.terminal]
         if open_runs:
@@ -458,7 +495,7 @@ def prune(
         root=root,
         protected_provider=protected_provider,
         now=now,
-        holds=holds,
+        holds=read.holds,
     )
     if unattended and decided.protection_unread:
         raise refuse(
@@ -466,7 +503,7 @@ def prune(
             "which snapshots an open session references could not be read, so nothing is pruned",
             remedy=Remedy.REPORT_DEFECT,
         )
-    spared = _ways_back(decided, holds) if unattended else set()
+    spared = ways_back(decided, read) if unattended else {}
     floor = made_since.timestamp() if made_since is not None else None
     allowed = frozenset(only) if only is not None else None
     removed: list[Path] = []

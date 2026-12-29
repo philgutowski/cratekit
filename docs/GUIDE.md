@@ -6214,8 +6214,10 @@ under thirty days old, and deletes the rest; a snapshot a session still open
 names is always kept. A write that ends cleanly prunes the store after it,
 but only among snapshots made from 2026-12-11 on, and never after a write
 that failed, was refused or was abandoned. A session still open keeps the
-snapshot its record names, or, where it names none still in the store, the
-newest one made before it began, and the rest are pruned (U1236). A prune
+snapshot its record names. Where it names none still in the store, the newest
+one from before it began that a restore could be run from is kept, with any
+newer one passed over on the way to it (left by a write that failed, say).
+The rest are pruned (U1236). A prune
 that cannot run (a session record it cannot read, a restore not seen to
 finish, a store it cannot read) keeps every snapshot, never fails the write,
 and says why in that write's session record. Snapshots made before then are deleted only by `crate restore prune`,
@@ -6231,10 +6233,11 @@ when a restore has not been seen to finish (`restore-reconciliation-outstanding`
 Doctor's `restore.snapshots` line counts the store and its size, names
 `crate restore prune` while it holds snapshots the rule would delete; while
 any are past the rule it names the open sessions holding some of them, or
-says the open sessions hold none of them. When the last prune after a write
-refused, it says when and why, until a later write's prune runs. A
-pruned snapshot leaves the backup mirror at the next backup, which moves it
-into that day's dated archive, aged out with the rest of the archive.
+names those the prune after a write keeps as the way back to before an open
+session, which the gated prune would delete, or says the open sessions hold
+none of them. When the last prune after a write
+refused, it says when and why, until a later write's prune runs. The
+files backup leaves the store out, so a prune changes nothing on the remote.
 
 ### When rekordbox updates itself
 

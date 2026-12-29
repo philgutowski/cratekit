@@ -52,7 +52,8 @@ def _check_snapshot_store(inputs: _Inputs) -> Finding:
     pruned and ``crate restore prune`` is the act; INFO too where it could not read
     which snapshots an open run holds, since then every one is kept and an empty plan
     says nothing. While snapshots are past the rule, the open sessions holding some of
-    them are named, or the open sessions are said to hold none of them (U1109). INFO as
+    them are named, or those the way back before an open session, or the open sessions are
+    said to hold none of them (U1109, U1236). INFO as
     well while the last prune after a write refused, saying when and why (U1236). Never a
     failure: a kept snapshot costs only disk.
     """
@@ -128,10 +129,28 @@ def _held_clause(
         return (
             f"; {len(decided.held_back)} more past the rule ({_gigabytes(size)}) are kept "
             f"as the undo of open session(s) {', '.join(sessions)}, until they end"
-        )
-    return (
+        ) + _way_back_clause(decided, read)
+    return _way_back_clause(decided, read) or (
         f"; the {len(read.holds)} open session(s) ({', '.join(h.session_id for h in read.holds)}) "
         f"hold none of the snapshots past the rule"
+    )
+
+
+def _way_back_clause(
+    decided: restore_retention.RetentionPlan, read: restore_retention.OpenHolds
+) -> str:
+    """Which of the backlog the prune after a write keeps as the way back (U1236), or nothing."""
+    try:
+        kept = restore_retention.ways_back(decided, read)
+    except CratekitError as exc:
+        return f"; {exc}"
+    offered = [kept[entry.root] for entry in decided.deleting if entry.root in kept]
+    if not offered:
+        return ""
+    sessions = sorted({name for names in offered for name in names})
+    return (
+        f"; {len(offered)} of them the prune after a write keeps, to put the database back "
+        f"to before open session(s) {', '.join(sessions)}, and that gate deletes them too"
     )
 
 

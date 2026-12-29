@@ -151,6 +151,8 @@ def _write(
     with session.assert_gates(cfg, workflow="library-sweep", keep=session.Keep.RECORD,
                               **gate_seams(cfg)) as gates:
         captured = take_capture(cfg, stamp=stamp)
+        # As made now on the test's clock, never the real one.
+        _aged(captured.root, days=0)
         session.attach_capture(gates.record, captured.root, cfg)
         if raising is not None:
             raise raising
@@ -641,7 +643,7 @@ def test_doctor_names_a_held_backlog_with_nothing_else_to_prune(installed):
 
 def test_doctor_says_open_sessions_holding_none_of_the_backlog(installed):
     _store(installed, [1, 2, 3, 4, 5, 300])
-    waiting = _awaiting_placement(installed)
+    waiting = _open_since(installed, None, days=320)
 
     found = _doctor_line(installed)
 
@@ -751,6 +753,15 @@ def _open_since(cfg, capture: Path | None, *, days: float, **detail) -> session.
     return record
 
 
+def _written_store(cfg, ages) -> list[Path]:
+    """A store as writes leave it: each capture named by the ended session that took it."""
+    made = _store(cfg, ages)
+    for capture, age in zip(made, ages, strict=True):
+        ended = _open_since(cfg, capture, days=age)
+        session.close_session(ended, cfg, state=session.SessionState.ABANDONED)
+    return made
+
+
 def _here(made: list[Path]) -> list[int]:
     return [index for index, path in enumerate(made) if path.is_dir()]
 
@@ -810,7 +821,7 @@ def test_a_write_keeps_the_snapshot_an_open_session_names_however_spelled(cfg, f
 @pytest.mark.parametrize("state", [session.SessionState.OPEN, session.SessionState.AWAITING_IMPORT])
 def test_a_session_naming_no_snapshot_keeps_the_newest_one_made_before_it_began(cfg, state):
     """What a restore would put the database back to before it (R-2630)."""
-    made = _store(cfg, [1, 2, 3, 4, 5, 40, 50, 60])
+    made = _written_store(cfg, [1, 2, 3, 4, 5, 40, 50, 60])
     record = _open_since(cfg, None, days=45)
     record.state = state
     session.write_record(record, cfg)
@@ -824,7 +835,7 @@ def test_a_session_naming_no_snapshot_keeps_the_newest_one_made_before_it_began(
 
 
 def test_a_session_whose_own_snapshot_is_gone_keeps_the_one_before_it(cfg):
-    made = _store(cfg, [1, 2, 3, 4, 5, 40, 50, 60])
+    made = _written_store(cfg, [1, 2, 3, 4, 5, 40, 50, 60])
     _open_since(cfg, made[0].parent / "deleted-by-hand", days=45)
 
     _after_write(cfg)
@@ -833,7 +844,7 @@ def test_a_session_whose_own_snapshot_is_gone_keeps_the_one_before_it(cfg):
 
 
 def test_a_start_with_no_offset_is_read_as_utc(cfg):
-    made = _store(cfg, [1, 2, 3, 4, 5, 40, 50, 60])
+    made = _written_store(cfg, [1, 2, 3, 4, 5, 40, 50, 60])
     record = _open_since(cfg, None, days=45)
     record.started = record.started.removesuffix("+00:00")
     session.write_record(record, cfg)
@@ -843,7 +854,7 @@ def test_a_start_with_no_offset_is_read_as_utc(cfg):
 
 
 def test_two_open_sessions_each_keep_their_own(cfg):
-    made = _store(cfg, [1, 2, 3, 4, 5, 40, 50, 60, 70])
+    made = _written_store(cfg, [1, 2, 3, 4, 5, 40, 50, 60, 70])
     _open_since(cfg, made[7], days=65)
     _open_since(cfg, None, days=45)
 
@@ -980,9 +991,115 @@ def test_doctor_reads_past_a_prune_note_it_does_not_know(cfg, noted):
 
 
 def test_a_way_back_the_rule_already_keeps_spares_no_other(cfg):
-    made = _store(cfg, [1, 2, 3, 4, 5, 40, 50])
+    made = _written_store(cfg, [1, 2, 3, 4, 5, 40, 50])
     _open_since(cfg, None, days=2.5)
 
     _after_write(cfg)
 
     assert _here(made) == [0, 1, 2, 3, 4]
+
+
+def _unverified(cfg, capture: Path) -> None:
+    said = json.loads((capture / "capture.json").read_text())
+    (capture / "capture.json").write_text(json.dumps({**said, "integrity_verified": False}))
+
+
+def _killed_before_its_manifest(cfg, capture: Path) -> None:
+    (capture / "capture.json").unlink()
+
+
+def _missing_a_file(cfg, capture: Path) -> None:
+    manifest = capture / "capture.json"
+    said = json.loads(manifest.read_text())
+    said["sources"].append({"source": "/made-up", "captured": str(capture / "gone"), "directory": False})
+    manifest.write_text(json.dumps(said))
+
+
+def _of_a_later_shape(cfg, capture: Path) -> None:
+    (capture / "capture.json").write_text(json.dumps({"schema_version": 1}))
+
+
+def _named_by_no_session(cfg, capture: Path) -> None:
+    for record in session.records(cfg):
+        if record.snapshot_path == str(capture):
+            session.log_path(record.session_id, cfg).unlink()
+
+
+@pytest.mark.parametrize("spoil", [
+    _unverified, _killed_before_its_manifest, _missing_a_file, _of_a_later_shape, _named_by_no_session,
+])
+def test_a_snapshot_no_restore_could_use_is_kept_and_never_stands_in_for_a_good_one(cfg, spoil):
+    """Review round one: a failed write's leftover was kept and the good one before it deleted."""
+    made = _written_store(cfg, [1, 2, 3, 4, 5, 40, 46, 50, 60])
+    spoil(cfg, made[6])
+    aged = _aged(made[6], days=46)
+    _open_since(cfg, None, days=45)
+
+    pruned = _after_write(cfg)
+
+    assert pruned.refused is None
+    assert _here(made) == [0, 1, 2, 3, 4, 6, 7], aged.name
+
+
+def test_a_session_whose_own_snapshot_is_no_good_keeps_the_one_before_it_too(cfg):
+    made = _written_store(cfg, [1, 2, 3, 4, 5, 40, 50, 60])
+    _unverified(cfg, made[5])
+    _aged(made[5], days=40)
+    _open_since(cfg, made[5], days=45)
+
+    _after_write(cfg)
+
+    assert _here(made) == [0, 1, 2, 3, 4, 5, 6]
+
+
+def test_a_snapshot_written_into_since_is_still_read_as_made_when_its_name_says(cfg):
+    """Anything put in the folder moves the folder's time on, past the session it precedes."""
+    made = _written_store(cfg, [1, 2, 3, 4, 5, 60])
+    when = NOW - timedelta(days=50)
+    stamped = take_capture(cfg, stamp=f"{when:%Y-%m-%dT%H%M%SZ}-made-up").root
+    _open_since(cfg, stamped, days=50)
+    ended = next(r for r in session.records(cfg) if r.snapshot_path == str(stamped))
+    session.close_session(ended, cfg, state=session.SessionState.ABANDONED)
+    _aged(stamped, days=40)
+    _open_since(cfg, None, days=45)
+
+    _after_write(cfg)
+
+    assert stamped.is_dir()
+    assert _here(made) == [0, 1, 2, 3, 4]
+
+
+def test_doctor_names_the_way_back_the_gated_prune_would_delete(cfg):
+    made = _written_store(cfg, [1, 2, 3, 4, 5, 40, 50, 60])
+    waiting = _open_since(cfg, None, days=45)
+    _after_write(cfg)
+    assert _here(made) == [0, 1, 2, 3, 4, 6]
+
+    said = _doctor_line(cfg).detail
+
+    assert "hold none" not in said, said
+    assert "1 of them the prune after a write keeps" in said and waiting.session_id in said, said
+    assert "deletes them too" in said
+
+
+def test_doctor_says_a_start_it_cannot_read(cfg):
+    _written_store(cfg, [1, 2, 3, 4, 5, 40])
+    waiting = _open_since(cfg, None, days=45)
+    waiting.started = "some time ago"
+    session.write_record(waiting, cfg)
+
+    found = _doctor_line(cfg)
+
+    assert found.status is Status.INFO
+    assert "does not say when it began" in found.detail and "hold none" not in found.detail
+
+
+def test_a_recorded_path_that_loops_never_breaks_doctor_and_prunes_nothing(cfg):
+    made = _store(cfg, [1, 2, 3, 4, 5, 40])
+    loop = made[0].parent.parent / "a-loop"
+    loop.symlink_to(loop)
+    _open_since(cfg, loop / "x", days=45)
+
+    assert _doctor_line(cfg).status is Status.INFO
+    _after_write(cfg)
+    assert made[5].is_dir()
