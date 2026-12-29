@@ -1543,12 +1543,14 @@ const scenarios = {
     // The Mac's rules refuse: the reason stays in the card, and the landing is read again.
     fake.landReplies.push([409, "landing-waits", "rekordbox_open"]);
     await page.click("#land-button");
-    await page.waitForFunction(() => /^Landing not approved: refused: landing-waits$/.test(document.querySelector("#landing-note").textContent));
+    // The reason shows first, and the landing again once it is read again (U1228).
+    await page.waitForFunction(() => /^Landing not approved: refused: landing-waits$/.test(document.querySelector("#landing-note").textContent)
+      && !document.querySelector("#landing").hidden);
     assert.deepEqual(fake.lands, [{ run_id: "land-run", digest: "L1" }]);
     assert.equal(await page.$eval("#landing", (el) => el.hidden), false, "still waiting, it is offered again");
     // Approved: landed, and nothing more is offered.
-    await page.click("#land-button");
     fake.landingReply = { enabled: true, waiting: false, run_id: null, digest: null, counts: null, playlists: [], note: "" };
+    await page.click("#land-button");
     await page.waitForFunction(() => document.querySelector("#landing-note").textContent === "Landing approved: landed on the Mac");
     assert.equal(await page.$eval("#landing", (el) => el.hidden), true);
     assert.equal(fake.lands.length, 2);
