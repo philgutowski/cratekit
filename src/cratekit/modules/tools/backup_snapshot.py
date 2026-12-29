@@ -307,8 +307,13 @@ def _snapshot_names(cfg: config.Config, *, runner: Runner) -> tuple[str, ...] | 
 
 
 #: How many of the newest snapshots the default walk reads a marker from: a
-#: judgement, enough to step over a week of another library's nightly backups.
+#: judgement, enough to step over a week of another library's nightly backups. An
+#: unmarked one is stepped over and not counted (U1243): a backup that keeps failing
+#: part way leaves one a try, and would bury the last good snapshot under them.
 NEWEST_WALK = 8
+
+#: How many folders that walk looks at in all, marked or not, one listing each.
+WALK_BOUND = 48
 
 
 @dataclass(frozen=True, slots=True)
@@ -362,7 +367,8 @@ def resolve_snapshot(
     before the remote is asked. ``snapshot_volume`` replaces the expected
     identity for this call. An unmarked snapshot is pulled only when named
     (``accept_unrecorded``). With no stamp, the first of the newest
-    ``NEWEST_WALK`` marked for the expected identity is the answer.
+    ``NEWEST_WALK`` that carry a marker, marked for the expected identity, is the
+    answer, looked for among the newest ``WALK_BOUND`` folders.
     """
     _require_destinations(cfg)
     root = cfg.backup.db_dest_root
@@ -408,21 +414,25 @@ def resolve_snapshot(
             Refusal.NO_SNAPSHOT_AVAILABLE,
             f"no dated database snapshot was found under {root}",
         )
-    newest = names[::-1][:NEWEST_WALK]
+    newest = names[-1]
     seen: dict[str, tuple[str, ...]] = {}
-    for name in newest:
+    marked = 0
+    for name in names[::-1][:WALK_BOUND]:
         seen[name] = snapshot_identities(cfg, name, runner=runner)
         if seen[name] == (expected,):
             return ResolvedSnapshot(stamp=name, recorded_volume=expected, named=False)
+        marked += bool(seen[name])
+        if marked == NEWEST_WALK:
+            break
     raise _not_this_librarys(
-        cfg, newest[0], seen[newest[0]], whose=whose, stated=snapshot_volume is not None,
-        walked=len(newest),
+        cfg, newest, seen[newest], whose=whose, stated=snapshot_volume is not None,
+        walked=len(seen), unmarked=len(seen) - marked,
     )
 
 
 def _not_this_librarys(
     cfg: config.Config, stamp: str, recorded: tuple[str, ...], *, whose: str, stated: bool,
-    walked: int = 0,
+    walked: int = 0, unmarked: int = 0,
 ) -> BackupRefused:
     """The refusal for a snapshot not shown to be this library's: no marker (it
     predates markers or its backup was cut off, so both are said), two markers
@@ -430,7 +440,7 @@ def _not_this_librarys(
     root = cfg.backup.db_dest_root
     looked = (
         f"none of the {walked} newest snapshots under {root} says it was taken "
-        f"from this library. The newest, {stamp},"
+        f"from this library, and {unmarked} of them carry no marker. The newest, {stamp},"
         if walked
         else f"the snapshot {stamp} under {root}"
     )

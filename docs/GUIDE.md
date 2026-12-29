@@ -518,11 +518,13 @@ old offers it in the approval window; each scrolls the window to Library.
 fresh without waiting on an upload. When it sees rekordbox and its agent quit,
 through the same reading that starts the waiting swipe apply, it runs `crate
 backup run --only database`, and `--only files` after it when the files'
-last backup is two days old or more; it is armed at launch and again each time
-rekordbox is seen open, so one quit starts one backup. Once a day, from the
+last backup is two days old or more, so one quit starts one backup. Opening
+the app with rekordbox closed starts a database backup only when the database
+changed after its last good backup, or when either time cannot be read (U1243);
+`crate status` says when it changed as `changed_at`. Once a day, from the
 time **Back up the files at** in the Sync and night pass section keeps
 (05:47 unless changed, after the night pass's 03:17), it runs `crate backup
-run --only files`, and again the next day if that one did not run. Each
+run --only files`. Each
 starts only while no job, sync, swipe review, swipe apply or open rekordbox
 holds the library (the apply goes first when one quit owes both); once
 started, every portion owed runs in turn, so the files still back up when
@@ -532,7 +534,23 @@ the database is owed: Waiting for ...` while one waits. If rekordbox opens
 during a database backup, the verb stops the copy and refuses
 `rekordbox-running`: no age is published, a snapshot stopped before its marker
 is left unmarked, so a restore never pulls it unless named, and the next quit
-backs up again. Library's backup lines carry how long each portion's last run took and
+backs up again.
+
+**A backup that did not finish is tried again by itself** (U1243), Back up now
+included: after 5 minutes, then 15, then every 60, and at once when it failed
+because the library drive was away and the drive is back. It stays owed until a
+backup of that portion succeeds, from the app or the terminal, and a retry waits
+for rekordbox and any other run as every backup does. A refusal a retry cannot
+settle (no library proven on the drive, another library's drive or destination,
+a destination not set, rclone missing, a damaged backup record, a destination
+with no room left for the database) and a job you cancelled are said and left
+until something changes: the drive comes back, rekordbox quits (the database),
+the next day's files time comes, or you use Back up now. Library says which
+portion is owed, why the last one failed and when the next try is, such as `Next
+try after 12:06`. A launch works out afresh what is owed, from the database's
+last change and the files time.
+
+Library's backup lines carry how long each portion's last run took and
 what it sent.
 
 The window's Sync and night pass section shows the schedule as `crate schedule
@@ -6454,9 +6472,11 @@ answers. `crate setup` reads the same markers when the module is on and refuses
 another library's destination before saving, and doctor's
 `backup.destinations` says whose each one is. `db_dest_root` **may** be shared:
 each dated snapshot carries its own marker, the analysis share is kept per
-identity, and a restore with no stamp takes the newest of the eight newest
-snapshots marked for this library, so a library whose snapshots are more than
-eight behind another's on the same root is restored by naming its stamp.
+identity, and a restore with no stamp takes the newest snapshot marked for this
+library among the eight newest that carry a marker, so a library whose snapshots
+are more than eight behind another's on the same root is restored by naming its
+stamp. A copy whose database never finished carries no marker and is stepped
+over without counting, among the 48 newest folders at most (U1243).
 
 A quick run that completes resets the files age, since the remote then holds
 everything. A skip resets it too, because the comparison proved nothing
