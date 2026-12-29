@@ -3100,7 +3100,7 @@ this version names a track that has since left the playlist by its number.
 ```bash
 crate sync twins
 crate sync twins --job JOB_ID    # a playlist taken owned whole, or by hand once what it lacked landed
-crate sync twins --moves         # only the twins whose Tidal folder names another home
+crate sync twins --moves         # only the twins whose Tidal folder or name gives them another home
 crate sync pair
 crate sync release ACCOUNT_ID    # or --all
 crate sync pair ACCOUNT_ID --rekordbox PLAYLIST_ID
@@ -3207,8 +3207,11 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   moved by hand alike. Every refusal of a mapped top folder above holds here,
   and a twin named as a folder `outbound.twin_homes` keeps in the same top
   folder is refused too, each said, the twin staying in, or going to, its year
-  folder. A matching playlist in a year folder that no pair holds is not moved
-  and is named under `not moved`; one a pair made by hand holds is never moved either.
+  folder. A playlist of the same name that no pair holds, in that folder or in
+  any year folder, may be its twin already, so no second is made: it is left and said, and
+  you pair that one by hand or rename it. A matching playlist in a year folder that no pair
+  holds, or only a pair made by hand, is not moved and is named under
+  `not moved`; move it in rekordbox yourself and its pair keeps it.
   When Tidal's playlists cannot be listed, a landing puts the twin in its year
   folder and says so, and a later move takes it home. `sync pair` keeps such a
   twin one list both ways, lists what no pair holds under the top folder under

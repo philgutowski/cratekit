@@ -63,7 +63,7 @@ Layer: modules.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence, Set
+from collections.abc import Mapping, Sequence, Set
 from dataclasses import replace
 from typing import Any
 
@@ -304,15 +304,17 @@ def planned(cfg: config.Config, job_ids: Sequence[str] = ()) -> twins.Backfill:
             if named
             else None
         )
-        if remote is not None and cfg.outbound.twin_name_homes:
+        words = cfg.outbound.twin_name_homes
+        if remote is not None and words:
             # U1219. A TWIN WHOSE NAME GIVES IT A HOME IS MADE THERE, never in its
-            # year folder to be moved by the next run; no other playlist is asked for.
-            homed = _places(
-                cfg, db, remote, own,
+            # year folder to be moved by the next run; no other new one is asked for.
+            homed = twins.account_places(
+                cfg, db, remote,
                 [
-                    key for key, name in own.items()
-                    if key not in paired and twins.word_of(cfg.outbound.twin_name_homes, name)
+                    *(key for key, one in held.items() if one.twin),
+                    *(k for k, name in own.items() if k not in paired and twins.word_of(words, name)),
                 ],
+                own,
             )
         plan = twins.plan_backfill(
             cfg, db, remote=remote, found=found, own=own, excluded=excluded, paired=paired,
@@ -322,33 +324,24 @@ def planned(cfg: config.Config, job_ids: Sequence[str] = ()) -> twins.Backfill:
         refuse_unplaced(plan, jobs_read)
         if remote is None:
             return plan
-        moves, absent = _moves(cfg, db, remote, held, own, plan.made)
+        moves, absent = _moves(cfg, db, remote, held, own, plan.made, homed)
         return replace(plan, moves=moves, absent=absent)
     finally:
         rb_writer.close_db(db)
 
 
-def _places(
-    cfg: config.Config, db: Any, remote: Any, names: Mapping[str, str], wanted: Iterable[str]
-) -> twins.Places:
-    from cratekit.sync import removed
-
-    return twins.places(
-        remote, removed.root_keys(db), wanted, cfg.outbound.twin_homes,
-        words=cfg.outbound.twin_name_homes, names=names,
-    )
-
-
 def _moves(
     cfg: config.Config, db: Any, remote: Any, held: Mapping[str, Any],
-    names: Mapping[str, str], made: Sequence[twins.Twin] = (),
+    names: Mapping[str, str], made: Sequence[twins.Twin] = (), where: twins.Places | None = None,
 ) -> tuple[tuple[twins.Move, ...], tuple[str, ...]]:
     """Every twin a pair marks that its account folder now homes elsewhere (U1133), and
-    each mapped folder the account does not hold (U1204)."""
+    each mapped folder the account does not hold (U1204). ``where`` is the account's
+    folders when the caller read them already."""
     twinned = [key for key, one in held.items() if one.twin]
     if not twinned and not cfg.outbound.twin_homes and not cfg.outbound.twin_name_homes:
         return (), ()
-    where = _places(cfg, db, remote, names, twinned)
+    if where is None:
+        where = twins.account_places(cfg, db, remote, twinned, names)
     return twins.plan_moves(db, held, where, _shut(cfg), made), where.absent
 
 

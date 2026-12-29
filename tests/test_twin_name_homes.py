@@ -16,8 +16,8 @@ from cratekit.core import config
 from cratekit.core.exit_codes import ExitCode
 from cratekit.modules.outbound import account as account_module
 from cratekit.modules.outbound import pairs
-from cratekit.sync import pair_cli, twins, twins_cli
-from tests._sync_builders import exited, failed
+from cratekit.sync import pair_cli, pair_model, twins, twins_cli
+from tests._sync_builders import exited, failed, pair_decide
 from tests.cli_drive import drive
 from tests.test_sync_twins import VERB, World, _codes, backfill, remote, sync_pair
 from tests.test_sync_twins import _less_work as _less_work  # noqa: PLC0414
@@ -205,9 +205,10 @@ def test_a_match_no_pair_holds_is_left_and_listed_with_why(world, worded):
     envelope = exited(drive(MOVES))
     assert _codes(envelope) == {twins_cli.NOTHING, twins_cli.UNMOVED}
     said = _said(envelope, twins_cli.UNMOVED)
-    assert said.startswith("1 twin(s) stay in their year folder")
+    assert said.startswith("2 twin(s) stay in their year folder")
     assert f"{LAST} / guest loose: no pair holds it" in said
-    (item,) = envelope["data"]["items"]
+    assert f"{LAST} / guest by hand: its pair was made by hand" in said and "Mix loose" not in said
+    (item,) = [one for one in envelope["data"]["items"] if one["id"] == loose]
     assert (item["action"], item["id"], item["to"], item["tracks"]) == (twins.LEFT, loose, TOP, 2)
     assert _parent(world, loose) == year and _parent(world, by_hand) == year
 
@@ -230,6 +231,17 @@ def test_a_playlist_two_folders_list_is_undecided_only_when_one_of_them_is_mappe
     assert "the account lists it in 2 folders" in _said(done, twins_cli.UNMOVED)
     assert _parent(world, twin) == world.folder()[0]
     assert _parent(world, free) == _tree(world)[TOP]
+
+
+def test_a_twin_in_one_of_two_top_folders_of_the_name_stays_and_says_so(world, both):
+    first = world.make(TOP, folder=True)
+    # KNOWN BY ITS ACCOUNT NAME ALONE, since the twin keeps the name it was made with.
+    twin = _twin(world, both, "acc-1", "Mix 1", ["1"], F_INBOX, parent=first)
+    world.catalogue.account[-1] = replace(world.catalogue.account[-1], name="guest_1")
+    world.make(TOP, folder=True)
+    said = _said(exited(drive(MOVES)), twins_cli.UNMOVED)
+    assert said.startswith("1 twin(s) stay where they are") and "holds 2 nodes" in said
+    assert _parent(world, twin) == first
 
 
 # The twins made
@@ -275,6 +287,49 @@ def test_a_twin_a_job_names_is_made_in_the_folder(world, cfg, monkeypatch):
     assert done["data"]["totals"]["made"] == 1 and done["data"]["totals"]["folders_made"] == 0
     assert _tree(world, top) == {"Owned acc-own": pairs.PairStore(moved).get("acc-own").rekordbox_id}
     assert world.folder() == []
+
+
+@pytest.mark.parametrize("where", [YEAR, LAST, TOP])
+def test_a_playlist_of_the_name_no_pair_holds_is_never_made_a_second_time(world, worded, where):
+    """It may be the twin an interrupted run made, wherever the word or the year put it."""
+    world.make("guest_9", parent=world.make(where, folder=True))
+    world.playlist("acc-new", "DOWNLOADED guest_9", ["t3"])
+    envelope = exited(drive(VERB))
+    assert f"'{where}' already holds a playlist named 'guest_9' that no pair holds" in _said(
+        envelope, twins_cli.LEFT)
+    assert world.sql("SELECT COUNT(*) FROM djmdPlaylist WHERE Name = 'guest_9'") == [(1,)]
+    assert "acc-new" not in pairs.PairStore(worded).all()
+
+
+def test_a_twin_unpaired_and_its_playlist_made_again_is_not_doubled_by_a_job(
+    world, cfg, monkeypatch
+):
+    moved = _set(cfg, monkeypatch, {"owned": TOP})
+    world.make("Owned acc-own", parent=world.make(YEAR, folder=True))
+    job = _owned_job(world, moved, monkeypatch, "acc-own", "")
+    envelope = exited(drive([*VERB, "--job", job.job_id]))
+    assert "that no pair holds, which may be its twin" in _said(envelope, twins_cli.LEFT)
+    assert TOP not in _tree(world)
+
+
+def test_a_name_another_pair_holds_in_the_year_folder_takes_nothing_from_the_home(world, worded):
+    _twin(world, worded, "acc-old", "Solo", ["1"], "")
+    world.write("UPDATE djmdPlaylist SET Name = 'guest_9' WHERE Name = 'Solo'")
+    world.playlist("acc-new", "DOWNLOADED guest_9", ["t3"])
+    exited(backfill())
+    assert set(_tree(world, _tree(world)[TOP])) == {"guest_9"}
+
+
+def test_a_plain_playlist_beside_a_matching_one_is_placed_as_with_no_word_mapped(world, worded):
+    toolbox = world.make("TOOLBOX", folder=True)
+    world.account.folder_names["f-tool"] = "TOOLBOX"
+    world.playlist("acc-mix", "DOWNLOADED Mix 9", ["t2"])
+    real = world.account.folder_playlists
+    world.account.folder_playlists = lambda folder: {
+        **real(folder), **({"acc-mix": "Mix 9"} if folder == "f-tool" else {})}
+    exited(backfill())
+    assert _parent(world, pairs.PairStore(worded).get("acc-mix").rekordbox_id) == world.folder()[0]
+    assert _tree(world, toolbox) == {}
 
 
 # Each refusal, the twin left where it is and the reason said
@@ -443,6 +498,29 @@ def test_no_matching_account_playlist_is_made_as_a_pair_beside_its_twin(world, c
         assert set(_tree(world, _tree(world)[name])) == {"Old"}
 
 
+@pytest.mark.parametrize("way", ["discovered", "brought"])
+def test_a_word_mapped_after_the_sync_was_approved_refuses_it_as_stale(world, cfg, monkeypatch, way):
+    """The write reads both ways again by the setting as it is now."""
+    world.rekordbox_add(world.make("Old", parent=world.make("TOOLBOX", folder=True)), "1")
+    exited(sync_pair())
+    if way == "discovered":
+        world.rekordbox_add(world.make("By Hand", parent=world.make(TOP, folder=True)), "2")
+    else:
+        folder = next(one for one, text in world.account.folders().items() if text == "TOOLBOX")
+        world.playlist("new-1", "guest_7", [remote("2")], folder=folder)
+    asked = exited(drive(["sync", "pair"]), ExitCode.DECISION_REQUIRED)
+    while True:
+        gate = asked["cause"]["detail"]["gate"]
+        exited(pair_decide([asked["run_id"], gate, "apply", "--actor", "a-person"]))
+        if gate == pair_model.ACCOUNT_GATE:  # the last before the write
+            break
+        asked = exited(drive(["--run", asked["run_id"], "sync", "pair"]), ExitCode.DECISION_REQUIRED)
+    _set(cfg, monkeypatch)
+    before = dict(world.account.titles)
+    assert failed(drive(["--run", asked["run_id"], "sync", "pair"]))["cause"]["reason"] == "decision-stale"
+    assert world.account.titles == before and "guest_7" not in _tree(world, _tree(world)["TOOLBOX"])
+
+
 # The setting
 
 
@@ -485,3 +563,4 @@ def test_the_setting_is_a_table_of_words_and_says_why_when_it_is_not(library):
         assert [
             one for one in problems if config.TWIN_NAME_HOMES_KEY in one and why in one
         ], (value, problems)
+

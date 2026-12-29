@@ -126,3 +126,14 @@ def test_a_top_folder_made_after_the_gate_refuses_and_writes_nothing(
     code, acted = drive(["--run", run_id, *_land()])
     assert code != int(ExitCode.OK) and acted["cause"]["reason"] == "decision-stale", acted
     assert staged.exists() and _held(cfg, top) == {} and pairs.PairStore(cfg).all() == {}
+
+
+def test_a_playlist_of_the_name_no_pair_holds_is_never_landed_a_second_time(
+        native_library, silence, monkeypatch):
+    cfg, _root_id = native_library
+    _make(cfg, "guest_12/7/26", parent=_make(cfg, FOLDER, folder=True))
+    _worded(cfg, monkeypatch)
+    acted, refused = _land_both(cfg, silence)
+    assert f"'{FOLDER}' already holds a playlist named 'guest_12/7/26' that no pair holds" in _shown(refused)
+    assert land_cli.TWINS_LEFT in _codes(acted) and _folders(cfg, "GUEST") == []
+    assert _twins(cfg) == {"guest_12/7/26": [], "Deep Cuts": ["Three"]}

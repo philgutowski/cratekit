@@ -670,7 +670,8 @@ def _pair_fields(summary: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _move_fields(summary: Mapping[str, Any]) -> dict[str, Any]:
-    """The pass's twins to move as the record keeps them (U1204); no field while no folder is mapped."""
+    """The pass's twins to move as the record keeps them (U1204); no field while neither
+    a folder nor a word (U1219) is mapped."""
     moves = summary.get(sync_owned_step.MOVES_KEY)
     if not isinstance(moves, Mapping):
         return {}
