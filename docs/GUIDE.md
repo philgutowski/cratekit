@@ -541,11 +541,12 @@ because the library drive was away and the drive is back. It stays owed until a
 backup of that portion succeeds, from the app or the terminal, and a retry waits
 for rekordbox and any other run as every backup does. A refusal a retry cannot
 settle (no library proven on the drive, another library's drive or destination,
-a destination not set, rclone missing) is said and left until something changes:
+a destination not set, rclone missing, a damaged backup record) and a job you
+cancelled are said and left until something changes:
 the drive comes back, rekordbox quits (the database), the next day's files time
 comes, or you use Back up now. Library says which portion is owed, why the last
-one failed and when the next try is, such as `Next try after 12:06`. Closing the
-app forgets the wait, not the backup: the next launch reads what is owed again.
+one failed and when the next try is, such as `Next try after 12:06`. A launch
+works out afresh what is owed, from the database's last change and the files time.
 
 Library's backup lines carry how long each portion's last run took and
 what it sent.

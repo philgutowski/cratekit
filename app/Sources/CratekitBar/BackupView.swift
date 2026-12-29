@@ -39,6 +39,7 @@ final class BackupModel: ObservableObject {
     func start(_ availability: BackupAvailability, status: StatusModel) {
         guard let run = controller.begin(availability) else { return }
         watch.started(BackupPortionName.allCases, at: Date())
+        owed = watch.lines(after: .none)
         follow(run, status: status)
     }
 

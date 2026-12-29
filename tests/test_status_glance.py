@@ -266,6 +266,13 @@ def test_an_older_database_put_back_reads_as_changed_when_it_was_put_back(cfg, m
     assert _changed_at(cfg) == (NOW - timedelta(hours=1)).isoformat()
 
 
+def test_a_change_is_the_later_of_the_two_times_on_one_file(cfg, monkeypatch):
+    """A file system that keeps no change time of its own still says when it was written."""
+    database = _database(cfg, changed=NOW, monkeypatch=monkeypatch)
+    _times(monkeypatch, {database: (NOW - timedelta(hours=1), NOW - 30 * DAY)})
+    assert _changed_at(cfg) == (NOW - timedelta(hours=1)).isoformat()
+
+
 @pytest.mark.parametrize("which", ["absent", "unreadable", "log unreadable"])
 def test_a_change_time_that_cannot_be_read_is_null_never_a_time(cfg, monkeypatch, which):
     if which != "absent":

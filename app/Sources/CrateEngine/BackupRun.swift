@@ -46,12 +46,16 @@ public enum BackupCall {
     /// the engine's reasons.
     public static let driveAway: Set<String> = ["library-root-absent", "database-absent"]
 
-    /// The refusals trying again cannot settle, said and then left until
-    /// something changes (U1243). A reason in neither set is tried again.
+    /// The refusals trying again cannot settle, and a job a person cancelled,
+    /// said and then left until something changes (U1243). A reason in neither
+    /// set is tried again.
     public static let settled: Set<String> = [
         "library-root-unproven", "library-root-foreign", "backup-destination-foreign",
         "destination-not-configured", "remote-not-configured", "rclone-missing",
+        "backup-facts-unreadable", cancelled,
     ]
+    /// The reason a job a person cancelled ends with, which the engine would run again.
+    public static let cancelled = "cancelled"
 
     /// The warning a job already open carries when the verb reports it rather
     /// than filing a second, `backup.cli.ALREADY_QUEUED`; a Python test holds
@@ -251,8 +255,10 @@ public enum BackupEnding: Equatable, Sendable {
         while let next = chain.last?.inner { chain.append(next) }
         let listed = (cause.detail["permanent_reasons"]?.arrayValue ?? []).compactMap { $0.stringValue }
         let reasons = chain.map { $0.reason } + listed
-        // One the engine calls retryable is, whatever permanent one it wraps.
-        let retry: BackupRetry = cause.retryable ? .later : Self.retry(listed.isEmpty ? reasons : listed, each: !listed.isEmpty)
+        // One the engine calls retryable is, whatever permanent one it wraps,
+        // but for a job a person cancelled.
+        let again = cause.retryable && !reasons.contains(BackupCall.cancelled)
+        let retry: BackupRetry = again ? .later : Self.retry(listed.isEmpty ? reasons : listed, each: !listed.isEmpty)
         guard let reason = BackupCall.precedence.first(where: { reasons.contains($0) }) else {
             return .refused(words: nil, message: cause.message, retry: retry)
         }

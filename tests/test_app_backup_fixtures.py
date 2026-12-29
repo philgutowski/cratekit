@@ -27,7 +27,7 @@ from cratekit import cli
 from cratekit.backup import cli as backup_cli
 from cratekit.cli import jobs as cli_jobs
 from cratekit.cli import output
-from cratekit.core import jobs
+from cratekit.core import cause, jobs
 from cratekit.modules.tools import backup
 from tests.test_app_fixtures import (
     FIXTURES,
@@ -247,7 +247,10 @@ def test_the_refusals_the_app_tries_again_or_leaves_are_reasons_the_verb_gives()
         for name in ("driveAway", "settled")
     }
     assert named["driveAway"] and named["settled"], named
-    assert named["driveAway"] | named["settled"] <= {str(refusal) for refusal in backup.REFUSALS}, named
+    assert 'cancelled = "cancelled"' in source
+    others = {"backup-facts-unreadable", "cancelled"}
+    assert others <= set(cause.REASONS)
+    assert named["driveAway"] | named["settled"] <= {str(refusal) for refusal in backup.REFUSALS} | others, named
     assert not named["driveAway"] & named["settled"], named
 
 

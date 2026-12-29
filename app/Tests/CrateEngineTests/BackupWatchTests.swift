@@ -210,6 +210,16 @@ final class BackupWatchTests: XCTestCase {
         XCTAssertEqual(read(&changed, try glance(changedAgo: 60)), .start([.database]))
     }
 
+    func testALaunchDuringABackupStartsNoSecondOnce() throws {
+        // Begun two minutes before the app opened, it is dated by its start.
+        let job = "[{\"job_id\": \"job-1\", \"verb\": \"backup.run\", \"state\": \"running\"}]"
+        var watch = BackupWatch()
+        let during = try glance(jobs: job, changedAgo: 600)
+        XCTAssertEqual(read(&watch, during), .waiting([.database], BackupAvailability.backingUp))
+        XCTAssertEqual(read(&watch, try glance(databaseAge: 120, changedAgo: 600)), .none)
+        XCTAssertTrue(watch.owed.isEmpty)
+    }
+
     // MARK: a run that failed (U1243)
 
     func testAFailedRunIsOwedAndWaitsLongerEachTime() throws {
@@ -299,6 +309,40 @@ final class BackupWatchTests: XCTestCase {
             _ = read(&watch, try glance(rekordbox: open), at: soon)
             XCTAssertEqual(read(&watch, try glance(), at: soon), .start([.database]))
         }
+    }
+
+    func testAQuitStartsTheWaitsAgainFromTheFirst() throws {
+        var watch = try quit(ending: dropped)
+        let second = noon.addingTimeInterval(6 * minute)
+        XCTAssertEqual(read(&watch, try glance(), at: second), .start([.database]))
+        watch.ended([.database: dropped], now: second)
+        _ = read(&watch, try glance(rekordbox: open), at: second)
+        XCTAssertEqual(read(&watch, try glance(), at: second), .start([.database]))
+        watch.ended([.database: dropped], now: second)
+        XCTAssertEqual(read(&watch, try glance(), at: second.addingTimeInterval(5 * minute)), .start([.database]))
+    }
+
+    func testAQuitWithTheDriveAwayKeepsTheDaysFilesOwed() throws {
+        // The files of 05:47 owed, then a quit that cannot read their age: a
+        // backup from yesterday settles the quit's ask and not the day's.
+        var watch = BackupWatch()
+        let busy = BackupHolds(syncRunning: true)
+        _ = read(&watch, try glance(rekordbox: open, filesAge: 86_400), holds: busy)
+        _ = read(&watch, try glance(backup: away), holds: busy)
+        XCTAssertEqual(read(&watch, try glance(filesAge: 86_400)), .start([.database, .files]))
+    }
+
+    func testAClockSetBackNeitherRepeatsASuccessNorPutsOffARetry() throws {
+        let back = noon.addingTimeInterval(-3600)
+        let reading = try glance(filesAge: 60, databaseAge: 3600, at: back)
+        var watch = BackupWatch()
+        _ = read(&watch, try glance(rekordbox: open))
+        _ = read(&watch, try glance(), holds: BackupHolds(syncRunning: true))
+        XCTAssertEqual(read(&watch, reading, at: back), .start([.database]))
+        watch.ended([.database: .backedUp([])], now: back)
+        XCTAssertEqual(read(&watch, reading, at: back), .none, "a success was asked for again")
+        var failed = try quit(ending: dropped)
+        XCTAssertEqual(read(&failed, reading, at: back), .start([.database]))
     }
 
     func testARunStoppedByRekordboxOpeningIsOwedAtTheNextQuit() throws {

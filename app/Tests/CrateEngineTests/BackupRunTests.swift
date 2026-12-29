@@ -325,6 +325,7 @@ final class BackupRunTests: XCTestCase {
             XCTAssertEqual(refused(reason).retry, .later, reason)
         }
         XCTAssertEqual(refused("library-root-unproven", retryable: true).retry, .later)
+        XCTAssertEqual(refused("cancelled", retryable: true).retry, .settled, "a job a person cancelled ran again")
         XCTAssertEqual(BackupEnding.failed("no envelope").retry, .later)
     }
 

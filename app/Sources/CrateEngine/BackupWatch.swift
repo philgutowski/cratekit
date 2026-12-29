@@ -68,10 +68,12 @@ public enum BackupNextTry: Equatable, Sendable {
 
 /// A portion owed, and what its last try came to (U1243).
 public struct BackupOwed: Equatable, Sendable {
-    /// A backup completed after this settles it.
+    /// A backup begun after this settles it; the glance dates one by its start.
     public internal(set) var since: Date
-    /// Owed only because launch could not read whether it was.
-    public internal(set) var doubted = false
+    /// Owed by a launch, which a backup later than the last change settles.
+    public internal(set) var atLaunch = false
+    /// Asked for again while a run of it was under way, which that run does not settle.
+    public internal(set) var again = false
     /// The tries that failed since it was last asked for, which set the wait.
     public internal(set) var failures = 0
     /// How the last try ended, nil when none has failed.
@@ -81,7 +83,8 @@ public struct BackupOwed: Equatable, Sendable {
     func isDue(_ now: Date) -> Bool {
         switch next {
         case .now: return true
-        case .at(let when): return now >= when
+        // Further off than any wait is a clock set back since.
+        case .at(let when): return now >= when || when.timeIntervalSince(now) > (BackupWatch.waits.last ?? 0)
         case .held: return false
         }
     }
@@ -106,10 +109,11 @@ public struct BackupWatch: Equatable, Sendable {
     /// The waits before the first retry, the second, and every later one.
     public static let waits: [TimeInterval] = [5 * 60, 15 * 60, 60 * 60]
 
-    /// The app's own backup running now.
+    /// The app's own backup running now, and whether the drive came back during it.
     private struct Run: Equatable, Sendable {
         let portions: [BackupPortionName]
         let started: Date
+        var driveBack = false
     }
 
     /// Whether rekordbox closing owes a database backup.
@@ -125,9 +129,8 @@ public struct BackupWatch: Equatable, Sendable {
     private var slotDone: Date?
     private var run: Run?
     /// Whether the last reading could not read the backup record, which lives
-    /// on the library drive, and when it last could again.
+    /// on the library drive.
     private var driveAway = false
-    private var driveBackAt: Date?
 
     public init() {}
 
@@ -139,7 +142,7 @@ public struct BackupWatch: Equatable, Sendable {
         _ glance: Glance, holds: BackupHolds, applyDue: Bool, now: Date, filesAt: String,
         calendar: Calendar = .current
     ) -> BackupWatchStep {
-        readDrive(glance, now: now)
+        readDrive(glance)
         readRekordbox(glance, now: now)
         readSlot(glance, slot: BackupSchedule.lastSlot(filesAt, now: now, calendar: calendar), now: now)
         settle(glance)
@@ -174,7 +177,8 @@ public struct BackupWatch: Equatable, Sendable {
         for portion in ran.portions {
             guard let ending = endings[portion] else { continue }
             var one = owed[portion] ?? BackupOwed(since: ran.started)
-            let askedAgain = one.since > ran.started
+            let askedAgain = one.again
+            one.again = false
             if case .backedUp = ending {
                 one.failure = nil
                 owed[portion] = askedAgain ? one : nil
@@ -183,20 +187,19 @@ public struct BackupWatch: Equatable, Sendable {
             one.failure = ending
             if !askedAgain {
                 one.failures += 1
-                one.next = next(after: ending, failures: one.failures, started: ran.started, now: now)
+                one.next = next(after: ending, failures: one.failures, driveBack: ran.driveBack, now: now)
             }
             owed[portion] = one
         }
     }
 
-    private func next(after ending: BackupEnding, failures: Int, started: Date, now: Date) -> BackupNextTry {
+    /// `driveBack` is a drive that came back while the run was failing for want of it.
+    private func next(after ending: BackupEnding, failures: Int, driveBack: Bool, now: Date) -> BackupNextTry {
         let later = BackupNextTry.at(now.addingTimeInterval(Self.waits[min(failures, Self.waits.count) - 1]))
-        // The drive came back while the run was failing for want of it.
-        let back = driveBackAt.map { $0 > started } ?? false
         switch ending.retry {
         case .later: return later
-        case .driveBack: return back ? .now : later
-        case .settled: return back ? .now : .held
+        case .driveBack: return driveBack ? .now : later
+        case .settled: return driveBack ? .now : .held
         }
     }
 
@@ -204,14 +207,14 @@ public struct BackupWatch: Equatable, Sendable {
 
     /// A drive back ends the wait of every portion that failed for want of it,
     /// or that was refused for something only a change can settle.
-    private mutating func readDrive(_ glance: Glance, now: Date) {
+    private mutating func readDrive(_ glance: Glance) {
         guard case .value = glance.backup else {
             driveAway = true
             return
         }
         guard driveAway else { return }
         driveAway = false
-        driveBackAt = now
+        run?.driveBack = true
         for (portion, one) in owed where one.failure.map({ $0.retry != .later }) ?? false {
             owed[portion]?.next = .now
         }
@@ -226,13 +229,9 @@ public struct BackupWatch: Equatable, Sendable {
         case .value(.closed):
             if armed {
                 armed = false
-                oweDatabase(glance, now: now, doubted: false)
-            } else if !launched {
-                switch Self.standing(glance) {
-                case .backedUp: break
-                case .changed: oweDatabase(glance, now: now, doubted: false)
-                case .unread: oweDatabase(glance, now: now, doubted: true)
-                }
+                oweDatabase(glance, now: now, atLaunch: false)
+            } else if !launched && !Self.isBackedUp(glance) {
+                oweDatabase(glance, now: now, atLaunch: true)
             }
             launched = true
         default:
@@ -241,8 +240,8 @@ public struct BackupWatch: Equatable, Sendable {
     }
 
     /// The database, and the files beside it when theirs are two days old.
-    private mutating func oweDatabase(_ glance: Glance, now: Date, doubted: Bool) {
-        owe(.database, since: now, doubted: doubted)
+    private mutating func oweDatabase(_ glance: Glance, now: Date, atLaunch: Bool) {
+        owe(.database, since: now, atLaunch: atLaunch)
         let fresh = TimeInterval(Self.filesFreshSeconds)
         if !Self.filesDone(glance, since: fresh) { owe(.files, since: now.addingTimeInterval(-fresh)) }
     }
@@ -267,15 +266,16 @@ public struct BackupWatch: Equatable, Sendable {
     }
 
     /// Ask for `portion` now, ending any wait it was in.
-    private mutating func owe(_ portion: BackupPortionName, since: Date, doubted: Bool = false) {
+    private mutating func owe(_ portion: BackupPortionName, since: Date, atLaunch: Bool = false) {
         let held = owed[portion]
         owed[portion] = BackupOwed(
             since: held.map { max($0.since, since) } ?? since,
-            doubted: doubted && (held?.doubted ?? true), failure: held?.failure)
+            atLaunch: atLaunch, again: run?.portions.contains(portion) ?? false, failure: held?.failure)
     }
 
-    /// Clear what a completed backup the glance shows has settled, and a doubt
-    /// from launch once both times are read and the backup is the later. A
+    /// Clear what a completed backup the glance shows has settled, and what
+    /// launch asked for once both times are read and the backup is the later,
+    /// so a doubt ends, as does a backup under way when the app opened. A
     /// portion running now waits for its own ending.
     private mutating func settle(_ glance: Glance) {
         guard case .value(let ages) = glance.backup else { return }
@@ -283,7 +283,7 @@ public struct BackupWatch: Equatable, Sendable {
             let made = Self.completed(portion == .files ? ages.files : ages.database)
             if let made, made > one.since { owed[portion] = nil }
         }
-        if owed[.database]?.doubted == true, !isRunning(.database), Self.standing(glance) == .backedUp {
+        if owed[.database]?.atLaunch == true, !isRunning(.database), Self.isBackedUp(glance) {
             owed[.database] = nil
         }
     }
@@ -291,31 +291,22 @@ public struct BackupWatch: Equatable, Sendable {
     /// Whether the run under way is this portion's and it was not asked again since.
     private func isRunning(_ portion: BackupPortionName) -> Bool {
         guard let run, run.portions.contains(portion) else { return false }
-        return (owed[portion]?.since ?? run.started) <= run.started
+        return owed[portion]?.again != true
     }
 
     // MARK: what the glance says
 
-    /// How the database stands against its last good backup.
-    enum Standing: Equatable {
-        case backedUp
-        case changed
-        case unread
+    /// Whether the database is what its last good backup copied: only when both
+    /// times were read and it last changed in an earlier second than that
+    /// backup's. Never on a doubt.
+    static func isBackedUp(_ glance: Glance) -> Bool {
+        guard case .value(let ages) = glance.backup, let made = completed(ages.database),
+              let changed = instant(ages.database.changedAt) else { return false }
+        return changed < made
     }
 
-    /// `backedUp` only when both times were read and the backup completed in a
-    /// later second than the database's last change; never on a doubt.
-    static func standing(_ glance: Glance) -> Standing {
-        guard case .value(let ages) = glance.backup else { return .unread }
-        if ages.database.state == .neverRecorded { return .changed }
-        guard let made = completed(ages.database), let changed = instant(ages.database.changedAt) else {
-            return .unread
-        }
-        return changed < made ? .backedUp : .changed
-    }
-
-    /// When a portion's last backup completed, nil unless its age is one that
-    /// can be believed.
+    /// The time the last backup that completed is dated by, when it began, nil
+    /// unless its age is one that can be believed.
     static func completed(_ portion: BackupPortion) -> Date? {
         guard portion.state == .known, let age = portion.ageSeconds, age >= 0 else { return nil }
         return instant(portion.completedAt)
