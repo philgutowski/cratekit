@@ -161,8 +161,8 @@ class Asked:
 class Owed:
     """The order a later stop owed while it finished an earlier one that stands (R-3020).
 
-    ``start``, ``target``, ``leader`` and ``rekordbox`` are the later write's, as a
-    :class:`StoppedWrite` holds them.
+    ``start``, ``target``, ``leader``, ``rekordbox`` and ``written`` are the later write's, as
+    a :class:`StoppedWrite` holds them.
     """
 
     run_id: str
@@ -171,6 +171,7 @@ class Owed:
     leader: str
     rekordbox: tuple[tuple[str, str], ...]
     row_order: tuple[str, ...] | None = None
+    written: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -865,7 +866,7 @@ def _with_owed(write: StoppedWrite, finishing: Iterable[StoppedWrite]) -> Stoppe
     if not later:
         return write
     last = max(later, key=lambda one: one.at)
-    owed = Owed(last.run_id, last.start, last.target, last.leader, last.rekordbox, last.row_order)
+    owed = Owed(last.run_id, last.start, last.target, last.leader, last.rekordbox, last.row_order, last.written)
     return replace(write, owed=owed)
 
 
@@ -1148,25 +1149,23 @@ def reordered(kept: Sequence[str], now: Sequence[str]) -> bool:
     ]
 
 
-def told_since(kept: Any, readings: Iterable[Sequence[str]]) -> bool:
-    """Whether one of ``readings`` shows the account in none of the orders ``kept`` leaves in doubt, its adds landed (R-3086).
+def in_doubt(kept: Any, readings: Iterable[Sequence[str]]) -> tuple[tuple[str, ...], ...]:
+    """The orders ``kept`` leaves in doubt that no list in ``readings`` tells the account is not in, its adds landed (R-3086).
 
     ``kept`` is a ``pairs.OrderLeft``. ONLY A LIST HOLDING ONE OF ``kept.added`` is from after
-    those adds, so none before them tells which order they landed on. ONE IN ANY OTHER ORDER
-    TELLS, a person having moved the account since, and never one short of a track that would
-    tell two of them apart, since it shows both.
+    those adds, so none before them tells which order they landed on. ONE NOT SHOWING AN ORDER
+    ENDS THE DOUBT OVER IT, whether it shows another of them (R-3124) or a person moved the
+    account since, and never one short of a track that would tell two apart, since it shows both.
     """
     added = set(kept.added)
-    return any(
-        not added.isdisjoint(reading) and not any(shows(order, reading) for order in kept.may_stand)
-        for reading in readings
-    )
+    since = [reading for reading in readings if not added.isdisjoint(reading)]
+    return tuple(order for order in kept.may_stand if all(shows(order, reading) for reading in since))
 
 
 __all__ = [
     "Asked", "LeftOnBoth", "Owed", "StoppedWrite", "account_left", "adds_moved", "account_of", "asked_lately", "asked_row", "asked_rows",
-    "began_before", "carried", "doubted_since", "finished", "front_moves", "known_off", "last_sent", "left_on_both", "left_out", "may_be_from_before",
+    "began_before", "carried", "doubted_since", "finished", "front_moves", "in_doubt", "known_off", "last_sent", "left_on_both", "left_out", "may_be_from_before",
     "may_have_placed",
     "moving_step", "row_of", "shows", "ordering_step", "passed", "passed_by", "positions", "reached", "reordered", "stood_before",
-    "stopped_writes", "told_since", "went_since", "with_dates"
+    "stopped_writes", "went_since", "with_dates"
 ]
