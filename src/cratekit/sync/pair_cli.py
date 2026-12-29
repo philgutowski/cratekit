@@ -57,6 +57,10 @@ way through its account order is finished rather than its moves read as the
 person's reorder, an account off those moves' path leading only once settled
 readings show it moved (U234), and a first sync reads such a stop too (R-1376).
 
+Both gates and the closing message count the tracks that change place on each
+side, and the order each side had is kept 30 days, before the first write
+(U1224, ``sync/pair_orders.py``).
+
 ON THE REHEARSAL RULE (U1095): the rekordbox half's plan is classified into
 adds and changes (:func:`classify`), a membership added and a playlist a
 reverse pair makes adds, a removal and each held membership the write moves
@@ -85,7 +89,7 @@ from cratekit.core import config, jobs, session
 from cratekit.core.cause import CratekitError, Outcome
 from cratekit.intake import rehearsal_rule, rehearsal_verbs
 from cratekit.sync import cli as sync_cli
-from cratekit.sync import pair_calls, pair_screen
+from cratekit.sync import pair_calls, pair_orders, pair_screen
 from cratekit.sync.pair_check import (
     GATES,
     HELD_KIND,
@@ -103,6 +107,7 @@ from cratekit.sync.pair_check import (
     refused_stale,
 )
 from cratekit.sync.pair_model import (
+    _ORIGIN,
     ACCOUNT_GATE,
     AMBIGUOUS,
     APPLY,
@@ -746,6 +751,8 @@ def sync_pair(ctx) -> Envelope:
                 ctx, cfg, planned, payload(planned), [*notes, *unread, *_warnings(planned)],
                 requirement(planned, cfg), landed,
             )
+        # U1224. AN EARLIER ORDER IS KEPT ITS DAYS AND NO LONGER.
+        pair_orders.prune()
         # U210. THE WRITE'S STEPS, read back when an earlier command held this
         # plan, begun fresh when this command planned it, none when not held.
         steps: held_plan.Steps | None = None
@@ -883,6 +890,7 @@ def sync_pair(ctx) -> Envelope:
                 "account_removed": 0, "queued_jobs": [], "marked": 0, "unpaired": 0,
                 "created_playlists": [], "created_in_rekordbox": [], "finished_before": 0,
                 "read_backs": [], "pending": [one.target.account_id for one in waits],
+                "rekordbox_moved": 0, "account_moved": 0, "orders_kept": 0,
             }
             return ctx.envelope(
                 data=_with_calls({**data, "totals": {**data["totals"], **nothing}}, calls),
@@ -914,6 +922,10 @@ def sync_pair(ctx) -> Envelope:
         # gate holds no answer, since only then can no command of the run have
         # written; words alone, the write and the digest as they were.
         unwritten = on_rekordbox and ACCOUNT_GATE not in ctx.run.decisions
+        if not on_rekordbox:
+            # U1224. A SIDE SKIPPED AT ITS GATE MOVES NOTHING, so the next says none moves there.
+            shown[pair_screen.PAIRS_FACT] = pair_screen.per_pair(planned, moving, rekordbox=False)
+            shown[pair_screen.MOVED_FACT] = pair_screen.moved(planned, rekordbox=False)
         on_account = (
             ctx.gate.require(
                 gates[ACCOUNT_GATE], plan=data,
@@ -987,6 +999,11 @@ def sync_pair(ctx) -> Envelope:
                     raise _with_spent(exc, calls) from None
                 finally:
                     calls["check"] = _spent() - before
+            # U1224. BEFORE THE FIRST MOVE, or the order a person had goes with the held plan.
+            orders_kept = pair_orders.keep(
+                run_id, planned.pairs, rekordbox=on_rekordbox, account=on_account,
+                reason=STEPS_UNWRITTEN, origin=_ORIGIN,
+            )
             if steps is not None:
                 try:
                     steps.begin()
@@ -1134,12 +1151,32 @@ def sync_pair(ctx) -> Envelope:
                 ),
             }
         )
+    # U1224. WHAT THE WHOLE RUN MOVED, an earlier command's pairs among it: rekordbox's half of
+    # every pair is written by now, and an account order only where its moves were sent and are
+    # known to show. A SIDE SKIPPED MOVED NOTHING.
+    earlier = {one.target.key for one in finished}
+    rest = [one.target.key for one in planned.pairs if one.target.key not in earlier]
+    unshown = {key for key, d in zip(rest, done, strict=True) if d.pending}
+    ordered = [
+        one
+        for one in planned.pairs
+        if one.target.key not in unshown and _steps_of(steps, one).has(STEP_MOVING)
+    ]
+    moved = {
+        "in rekordbox": sum(map(pair_orders.rekordbox_moves, planned.pairs)) if on_rekordbox else 0,
+        "on the account": sum(
+            pair_orders.account_moves(one, rekordbox=on_rekordbox) for one in ordered
+        ),
+    }
     totals = {
         **data["totals"],
         "rekordbox_added": sum(d.rekordbox.added for d in done if d.rekordbox),
         "rekordbox_removed": sum(d.rekordbox.removed for d in done if d.rekordbox),
         "account_added": sum(d.account_added for d in done),
         "account_removed": sum(d.account_removed for d in done),
+        "rekordbox_moved": moved["in rekordbox"],
+        "account_moved": moved["on the account"],
+        "orders_kept": orders_kept,
         "queued_jobs": [d.queued for d in done if d.queued],
         "marked": sum(1 for d in done if d.marked),
         "unpaired": len(forgotten) + len(released),
@@ -1176,10 +1213,21 @@ def sync_pair(ctx) -> Envelope:
         f"{totals['rekordbox_added']} added and {totals['rekordbox_removed']} taken off "
         f"in rekordbox, {totals['account_added']} added and "
         f"{totals['account_removed']} taken off on the account, "
-        f"{len(totals['queued_jobs'])} acquisition job(s) queued; no track left the "
+        + "".join(
+            f"{count} moved to another place {where}, "
+            for where, count in moved.items()
+            if count
+        )
+        + f"{len(totals['queued_jobs'])} acquisition job(s) queued; no track left the "
         f"collection or the account"
         + (f"; {' and '.join(skipped)} skipped, its snapshot unchanged" if skipped else "")
     )
+    if orders_kept:
+        message += (
+            f"; the order {orders_kept} pair(s) had before is kept for "
+            f"{pair_orders.KEEP.days} days in {pair_orders.folder()}, in each file whose "
+            f"name starts with {run_id}"
+        )
     message += "; " + _calls_said(calls, held=held)
     wrote = (
         any(d.wrote for d in done) or bool(forgotten) or bool(released) or bool(finished)
