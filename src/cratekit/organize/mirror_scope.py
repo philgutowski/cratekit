@@ -57,7 +57,7 @@ _EDIT_HELD = (
 )
 
 _MOVED_UNREAD = (
-    ", but a run over named folders put rekordbox's change on the account at {at} without reading "
+    ", but a run over named folders left it where rekordbox has it at {at} without reading "
     "this, so which came later is not known and neither is taken; move it in rekordbox to where "
     "you want it or, if it is there already, undo it on the account"
 )
@@ -324,20 +324,20 @@ def _genre_left(library: Any) -> bool:
     return any(folder.edits == edits.GENRE for folder in library.left)
 
 
-def settled_since(
-    found: Any, recorded: Mapping[str, Any], read: Iterable[Any], library: Any, replaced: frozenset[str]
-) -> set[str]:
+def settled_since(found: Any, recorded: Mapping[str, Any], read: Iterable[Any], library: Any) -> set[str]:
     """Each track such a run moved that no edit waits on, once every genre playlist was read.
 
-    ONE LISTED SHORT WAS READ: some always are. ``replaced`` are the releases a snapshot
-    keeps (:func:`holds`), whose edit after this run is no more certain than before it.
+    ONE LISTED SHORT WAS READ: some always are. Nor is one settled while a snapshot and
+    rekordbox differ on it, as after a gate nobody answered or where the snapshot keeps a
+    release that may be replaced (:func:`holds`).
     """
     from cratekit.modules.outbound import mirror_edits as edits
 
     if _genre_left(library) or any(one.place.tree == edits.GENRE and one.silent for one in read):
         return set()
     waiting = {one.track for one in found.decisions if one.outcome == edits.HELD and one.tree == edits.GENRE}
-    return {one for held in recorded.values() for one in held.partial} - waiting - replaced
+    waiting |= {track for one in read if one.place.tree == edits.GENRE for track in one.base ^ one.rekordbox}
+    return {one for held in recorded.values() for one in held.partial} - waiting
 
 
 def decided(
@@ -482,9 +482,13 @@ def unread(cause: Cause) -> str:
     return f"whether rekordbox was written since this plan began could not be read: {cause.message}"
 
 
-def moved_alone(library: Any, planned: Any, replaced: frozenset[str]) -> tuple[str, ...]:
-    """The tracks a folder's plan puts on or takes off, when another genre folder is left out.
+def moved_alone(
+    library: Any, planned: Any, replaced: frozenset[str], *, unwritten: bool = False
+) -> tuple[str, ...]:
+    """The tracks a folder's plan moves in its snapshot, when another genre folder is left out.
 
+    Put on, taken off, or found changed on both sides, which writes nothing. ``unwritten``
+    asks of the playlists with nothing to write alone, whose snapshot follows at the plan.
     With every genre folder read, only one of ``replaced``, the releases a snapshot keeps
     (:func:`holds`): against its old place an edit made after this run reads as undated.
     """
@@ -493,7 +497,13 @@ def moved_alone(library: Any, planned: Any, replaced: frozenset[str]) -> tuple[s
     mine = next((one for one in library.folders if one.name == planned.name), None)
     if mine is None or mine.edits != edits.GENRE:
         return ()
-    moved = {one for step in planned.playlists for one in (*step.add, *step.remove)}
+    moved = {
+        track for one in planned.playlists if not (unwritten and one.writes)
+        for track in (
+            *one.add, *one.remove,
+            *((one.agreed ^ one.held) - one.hold.tracks - one.unlisted() if one.agreed is not None else ()),
+        )
+    }
     return tuple(sorted(moved if _genre_left(library) else moved & replaced))
 
 

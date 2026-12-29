@@ -973,10 +973,7 @@ def _read_edits(
         fresh = {row: matcher.fresh[row] for one in swaps for row in one.rows if row in matcher.fresh}
         ledger.record_mirror_swaps(cfg, fresh, names, doubt.record)
         ledger.forget_mirror_partial(
-            cfg,
-            mirror_scope.settled_since(
-                reading.decided, reading.recorded, read, reading.library, reading.replaced
-            ),
+            cfg, mirror_scope.settled_since(reading.decided, reading.recorded, read, reading.library)
         )
 
 
@@ -1093,7 +1090,7 @@ def add_steps(
     frozen, library, recorded = reading.frozen, reading.library, reading.recorded
     account, matcher = reading.account, reading.matcher
     area.folders = library.named
-    settled: list[tuple[str, dict[str, tuple[str, frozenset[str]]]]] = []
+    settled: list[tuple[str, dict[str, tuple[str, frozenset[str]]], tuple[str, ...]]] = []
     from cratekit.modules.outbound import mirror_tie
 
     tied = reading.tied if reading.tied is not None else mirror_tie.Tied()
@@ -1118,7 +1115,10 @@ def add_steps(
         planned, moved = mirror_scope.planned(
             reading.scope, planned, recorded.get(folder.name), reading.listings
         )
-        settled.append((folder.name, mirror.settled(planned)))
+        settled.append((
+            folder.name, mirror.settled(planned),
+            mirror_scope.moved_alone(library, planned, reading.replaced, unwritten=True),
+        ))
         step = Step(
             key=key, title=title, state=PLANNED if planned.writes else NOTHING,
             detail="; ".join((_detail(planned, folder), *moved)), digest=digest_of(planned.identity()),
@@ -1164,7 +1164,8 @@ def add_steps(
         # THE SNAPSHOT OF EACH PLAYLIST WITH NOTHING TO WRITE (U201), which no
         # apply records. A ledger that cannot take it leaves it as it was.
         try:
-            for name, agreed in settled:
+            for name, agreed, alone in settled:
+                ledger.record_mirror_partial(cfg, name, alone)
                 ledger.record_mirror_agreed(cfg, name, agreed)
         except CratekitError as exc:
             area.facts[EDITS_FACT + " snapshot"] = (

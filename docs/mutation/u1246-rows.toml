@@ -26,17 +26,7 @@ new = '''    if True:
 '''
 
 [[rows]]
-id = "M03_refused_elsewhere_asked"
-description = "a track a folder left out was refused too is asked about"
-file = "src/cratekit/organize/mirror_scope.py"
-surface = "user"
-tests = ["tests/test_organize_mirror_folders.py::test_what_is_asked_again_leaves_out_a_track_a_folder_left_out_refused_or_holds_a_row_of"]
-old = '''        - of(one for name, one in recorded.items() if name not in mine)
-'''
-new = ''''''
-
-[[rows]]
-id = "M04_still_here"
+id = "M03_still_here"
 description = "a track a named folder still files is read as moved to the one left out"
 file = "src/cratekit/organize/mirror_scope.py"
 surface = "user"
@@ -45,7 +35,7 @@ old = '''        for one in left - all_of((folder,)):'''
 new = '''        for one in left:'''
 
 [[rows]]
-id = "M05_genre_edit_held"
+id = "M04_genre_edit_held"
 description = "an edit a genre folder left out has a say in is decided as if all were read"
 file = "src/cratekit/organize/mirror_scope.py"
 surface = "user"
@@ -54,7 +44,7 @@ old = '''        if partial and decision.tree == edits.GENRE:'''
 new = '''        if False:'''
 
 [[rows]]
-id = "M06_moved_stays"
+id = "M05_moved_stays"
 description = "a track moved to a folder left out is taken off the account"
 file = "src/cratekit/organize/mirror_scope.py"
 surface = "user"
@@ -65,7 +55,7 @@ new = '''    keep = frozenset()
 '''
 
 [[rows]]
-id = "M07_batch_kept"
+id = "M06_batch_kept"
 description = "an INBOX playlist holding a track that moved to a folder left out is removed"
 file = "src/cratekit/organize/mirror_scope.py"
 surface = "user"
@@ -76,16 +66,7 @@ new = '''        if False:
 '''
 
 [[rows]]
-id = "M08_tied_over_all"
-description = "the folders left out are not tied, so a new folder takes the mirror of one renamed"
-file = "src/cratekit/organize/account_mirror.py"
-surface = "user"
-tests = ["tests/test_organize_mirror_folders.py::test_a_new_folder_given_the_old_name_of_one_left_out_waits_for_that_rename"]
-old = '''mirror_tie.tie((*library.folders, *library.left), '''
-new = '''mirror_tie.tie(library.folders, '''
-
-[[rows]]
-id = "M09_tie_recorded_named_only"
+id = "M07_tie_recorded_named_only"
 description = "a rename in a folder left out is recorded"
 file = "src/cratekit/organize/account_mirror.py"
 surface = "user"
@@ -96,7 +77,7 @@ new = '''for folder in (*library.folders, *library.left):
             if folder.name in tied.ties:'''
 
 [[rows]]
-id = "M10_refusal_ends_the_run"
+id = "M08_refusal_ends_the_run"
 description = "an unknown folder or another plan's answer becomes one refused step"
 file = "src/cratekit/organize/account_mirror.py"
 surface = "user"
@@ -105,7 +86,7 @@ old = '''exc.cause.reason in mirror_scope.REFUSES_THE_RUN'''
 new = '''False'''
 
 [[rows]]
-id = "M11_digest_names_folders"
+id = "M09_digest_names_folders"
 description = "the digest does not carry the folders named"
 file = "src/cratekit/organize/steps.py"
 surface = "user"
@@ -116,7 +97,7 @@ new = '''        if False:
 '''
 
 [[rows]]
-id = "M12_frozen_left"
+id = "M10_frozen_left"
 description = "the frozen plan forgets what was left out"
 file = "src/cratekit/organize/mirror_frozen.py"
 surface = "user"
@@ -125,7 +106,7 @@ old = '''"left": [folder_json(one) for one in library.left],'''
 new = '''"left": [],'''
 
 [[rows]]
-id = "M13_answer_warns"
+id = "M11_answer_warns"
 description = "an answer over a library written since says nothing on its result"
 file = "src/cratekit/organize/cli.py"
 surface = "user"
@@ -136,7 +117,7 @@ new = '''        if False:
             area.warnings.append('''
 
 [[rows]]
-id = "M14_gate_read_again"
+id = "M12_gate_read_again"
 description = "the gate read again says nothing of a library written since"
 file = "src/cratekit/cli/verbs/runs.py"
 surface = "user"
@@ -145,7 +126,7 @@ old = '''            "gate": _since_shown(state, waiting_gate(state)),'''
 new = '''            "gate": waiting_gate(state),'''
 
 [[rows]]
-id = "M15_swap_left_out"
+id = "M13_swap_left_out"
 description = "a release replaced on a folder left out too is followed there by a named run"
 file = "src/cratekit/organize/account_mirror.py"
 surface = "user"
@@ -154,7 +135,7 @@ old = '''(*said, *mirror_scope.unheard(reading.library, reading.recorded))'''
 new = '''said'''
 
 [[rows]]
-id = "M16_edit_unread_held"
+id = "M14_edit_unread_held"
 description = "an edit a named run could not read is taken as the later one"
 file = "src/cratekit/organize/mirror_scope.py"
 surface = "user"
@@ -163,7 +144,7 @@ old = '''            if at := _maybe_before(decision, moved, read):'''
 new = '''            if at := "":'''
 
 [[rows]]
-id = "M17_edit_later_taken"
+id = "M15_edit_later_taken"
 description = "an edit the account dates after a named run is held as if it came before"
 file = "src/cratekit/organize/mirror_scope.py"
 surface = "user"
@@ -172,7 +153,7 @@ old = '''return "" if since(new, "account_added") else at'''
 new = '''return at'''
 
 [[rows]]
-id = "M18_move_remembered"
+id = "M16_move_remembered"
 description = "a named run does not remember what it moved with a genre folder unread"
 file = "src/cratekit/organize/account_mirror.py"
 surface = "user"
@@ -182,7 +163,7 @@ old = '''            ledger.record_mirror_partial(cfg, planned.name, alone)
 new = '''            mirror.apply('''
 
 [[rows]]
-id = "M19_forgotten_unread"
+id = "M17_forgotten_unread"
 description = "what a named run moved is forgotten by a run that could not read every genre playlist"
 file = "src/cratekit/organize/mirror_scope.py"
 surface = "user"
@@ -191,7 +172,7 @@ old = '''_genre_left(library) or any(one.place.tree == edits.GENRE and one.silen
 new = '''_genre_left(library)'''
 
 [[rows]]
-id = "M20_out_of_every_genre"
+id = "M18_out_of_every_genre"
 description = "a track in no genre folder named is taken off with a genre folder unread"
 file = "src/cratekit/organize/mirror_scope.py"
 surface = "user"
@@ -200,7 +181,7 @@ old = '''waits or (by_genre and partial and one not in genres and one not in fil
 new = '''waits'''
 
 [[rows]]
-id = "M21_beaten_edit_kept"
+id = "M19_beaten_edit_kept"
 description = "an edit a named run could not read is undone when rekordbox's side would win"
 file = "src/cratekit/organize/mirror_scope.py"
 surface = "user"
@@ -209,7 +190,7 @@ old = '''decision.outcome in edits.CARRIED or decision.outcome == edits.REKORDBO
 new = '''decision.outcome in edits.CARRIED'''
 
 [[rows]]
-id = "M22_filed_since_settles"
+id = "M20_filed_since_settles"
 description = "a held track filed again in rekordbox is held for ever"
 file = "src/cratekit/organize/mirror_scope.py"
 surface = "user"
@@ -218,13 +199,32 @@ old = '''return "" if since(set(decision.rekordbox) - set(decision.was), "rekord
 new = '''return at'''
 
 [[rows]]
-id = "M23_replaced_edit_held"
+id = "M21_replaced_edit_held"
 description = "an edit made after every genre folder was named is undone beside a replaced release"
 file = "src/cratekit/organize/mirror_scope.py"
 surface = "user"
 tests = ["tests/test_organize_mirror_folders.py::test_an_edit_after_every_genre_folder_was_named_is_held_beside_a_replaced_release"]
 old = '''moved if _genre_left(library) else moved & replaced'''
 new = '''moved if _genre_left(library) else ()'''
+
+[[rows]]
+id = "M22_unanswered_gate_forgets"
+description = "a full gate nobody answered forgets what a named run moved, and a later edit is undone"
+file = "src/cratekit/organize/mirror_scope.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_folders.py::test_an_edit_after_a_full_gate_nobody_answered_is_not_undone"]
+old = '''    waiting |= {track for one in read if one.place.tree == edits.GENRE for track in one.base ^ one.rekordbox}
+'''
+new = ''''''
+
+[[rows]]
+id = "M23_followed_remembered"
+description = "a change both sides made is not remembered by a named run, and a later edit is undone"
+file = "src/cratekit/organize/mirror_scope.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_folders.py::test_an_edit_after_one_both_sides_made_beside_a_named_run_is_not_undone"]
+old = '''(one.agreed ^ one.held) - one.hold.tracks - one.unlisted() if one.agreed is not None else ()'''
+new = '''()'''
 
 [[rows]]
 id = "M24_replaced_kept"

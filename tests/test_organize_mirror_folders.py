@@ -637,6 +637,42 @@ def test_an_edit_after_every_genre_folder_was_named_is_held_beside_a_replaced_re
     assert world.places("1") == {("Tech House", "High")}
 
 
+@pytest.mark.parametrize("to", ["Tech House Med", "Deep House Med"])
+def test_an_edit_after_a_full_gate_nobody_answered_is_not_undone(library_world, to):
+    """That run read every genre playlist and wrote none, so the old place still lists the track."""
+    world = library_world
+    _refile(world, ("Deep House", "Low"), ("Tech House", "High"))
+    _apply(_plan(world, "Tech House"))
+    _plan(world, run_id="gate")
+    world.take_off("Tech House High", "r1")
+    world.put_in(to, "r1", at="2099-01-01T10:00:00+00:00")
+    assert _full(world)["r1"].outcome != edits.REKORDBOX
+    assert "r1" in world.held(to) and "r1" not in world.held("Tech House High")
+
+
+@pytest.mark.parametrize("beside", [False, True])
+@pytest.mark.parametrize("to", ["Tech House Med", "Deep House Med"])
+def test_an_edit_after_one_both_sides_made_beside_a_named_run_is_not_undone(library_world, to, beside):
+    """The run found the track where rekordbox has it and wrote nothing for it, its snapshot following.
+
+    ``beside`` is another track the run puts on the same playlist.
+    """
+    world = library_world
+    _refile(world, ("Deep House", "Low"), ("Tech House", "High"))
+    world.put_in("Tech House High", "r1", at="2026-12-01T10:00:00+00:00")
+    if beside:
+        world.sql(
+            "INSERT INTO djmdSongPlaylist (ID, PlaylistID, ContentID, TrackNo, rb_local_deleted, created_at, "
+            "updated_at) VALUES ('beside', ?, '2', 2, 0, ?, ?)", world.playlists[("Tech House", "High")],
+            "2026-11-05 10:00:00.000 +00:00", "2026-11-05 10:00:00.000 +00:00",
+        )
+    _apply(_plan(world, "Tech House"))
+    world.take_off("Tech House High", "r1")
+    world.put_in(to, "r1", at="2099-01-01T10:00:00+00:00")
+    assert _full(world)["r1"].outcome != edits.REKORDBOX
+    assert "r1" in world.held(to) and "r1" not in world.held("Tech House High")
+
+
 def test_a_move_beside_a_replaced_release_is_carried_when_no_folder_was_named(library_world):
     """A run over every folder keeps no old name, so a person's later move is theirs."""
     world = library_world
