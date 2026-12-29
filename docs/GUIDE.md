@@ -1589,9 +1589,28 @@ unattended run needs, each a refusal before any provider call:
   why; either way the firing's own outcome is unchanged. The line ends with
   how many clips were cut and how many remain, and any that would not cut or
   had no file found (`clips` in the record).
+- Its record is written as the pass begins and again as it ends (U1226), so
+  one killed on the way, by a restart or a flat battery, reads `started` and
+  never ended, with the pass it was on; while the pass runs it reads running
+  now.
+- A fault, an error nothing expected, ends the pass as any stop does: the
+  record names the pass, the step and the cause, and the command that
+  continues it. Where in the code it was raised is kept in one private file,
+  `faults/RUN.txt` in the installation's state, which only your account reads
+  and which nothing sends anywhere: logins, session identifiers, signed
+  addresses and anything shaped like a key are cut from it, and the newest 30
+  are kept. The cause and `--last` name the file, and the line the app shows
+  does not. The next night refuses beside what the pass left staged and keeps
+  the record, as it does a pass waiting at its gate, until that pass has landed,
+  which reads `settled` as a wait's does.
+- `crate doctor`'s `sync.night` row opens `warn:` when the schedule is on and
+  the last night never ended, or none has run for more than a day past its
+  hour, counted from the day it was turned on when that is later. With the
+  schedule off it warns of nothing.
 - Whatever the ending it leaves one line: `crate doctor` shows it as
   `sync.night`, and `crate sync night --last` prints the line and, a row
-  each, the outcome, the gate's run, its rehearsal verdict, the pass run, the pass name, the
+  each, the outcome, the step and the cause of a stop or a refusal, the file its
+  traceback is in, the gate's run, its rehearsal verdict, the pass run, the pass name, the
   staging folder, what to do next, any track the download refused and how
   many tracks the pass left behind (`leftovers`), the night's refusal that
   scheduled a retry and each retry with its outcome, and a retry still
@@ -6460,6 +6479,11 @@ ceiling stop it met is named once (U1131).
   with the command that shows it whole. A gate that opened before screens were
   kept says it has none to show and names that command, `crate --run RUN_ID
   VERB ...`.
+- A run that ended on an error nothing expected is kept with why (U1226), and
+  so is every `sync land` and `sync night` that failed: `crate run show
+  RUN_ID` says when, the reason and the words, and `data.summary.failed` names
+  the file its traceback is in. It keeps no answer and no gate, so there is
+  nothing on it to continue.
 - A gate that shows a plan is answered only once its run has shown it. On a
   verb with two gates (organize, sync pair, intake land, export set, label
   playlists, playlist redate with `--account`), answering the second early is

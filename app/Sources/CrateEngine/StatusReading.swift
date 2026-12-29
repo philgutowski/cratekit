@@ -435,6 +435,7 @@ public enum StatusMenu {
         case "settled": return "its landing has finished"
         case "stopped": return "stopped" + cause
         case "refused": return "was refused" + cause
+        case "started": return "started and has not said how it ended"
         default: return "ended in a way this app does not know"
         }
     }

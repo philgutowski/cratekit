@@ -24,9 +24,9 @@ import requests
 import tidalapi
 from tidalapi.playlist import UserPlaylist
 
-from cratekit import cli
 from cratekit.acquire import listing, provider_session, vendored
 from cratekit.acquire.adapter import AdapterSettings, TrackOutcome, classify_unavailable
+from cratekit.cli import faults
 from cratekit.core import config, jobs, jobs_drive, provider_gate
 from cratekit.core.cause import CratekitError, ProviderNoAnswer, Scope, refuse
 from cratekit.core.exit_codes import ExitCode
@@ -461,7 +461,7 @@ def test_a_silence_nothing_translated_has_its_own_reason_at_a_verb_and_at_an_ite
     wrapped = RuntimeError("the read failed")
     wrapped.__cause__ = met
     item = jobs_drive._internal_item_cause(SimpleNamespace(item_id="one"), wrapped)
-    verb = cli._unhandled_cause(met)
+    verb = faults.cause_of(met, "run", kept=False)
     for cause in (item, verb):
         assert (cause.reason, cause.code) == ("provider-no-answer", ExitCode.UPSTREAM_UNAVAILABLE)
         assert cause.message == str(met) and cause.retryable is not unknown
@@ -469,7 +469,7 @@ def test_a_silence_nothing_translated_has_its_own_reason_at_a_verb_and_at_an_ite
     assert (item.scope, verb.scope) == (Scope.ITEM, Scope.RUN)
     handled = refuse("internal-error", "a defect met while handling it")
     handled.__context__ = met
-    assert cli._unhandled_cause(handled).reason == "internal-error"
+    assert faults.cause_of(handled, "run", kept=False).reason == "internal-error"
 
 
 # ── The settings ─────────────────────────────────────────────────────────
