@@ -1,14 +1,14 @@
 {
   "name": "r3124",
   "pass_kind": "full",
-  "branch": "cloud/1949-r3124-half-done-order-after-a-second-stop",
-  "head": "7cb4cbbaf",
-  "when": "2026-12-27 00:02 UTC",
+  "branch": "local/1949-trial",
+  "head": "6369baa31",
+  "when": "2026-12-29 01:40 UTC",
   "valid": true,
   "invalid_reason": "",
-  "baseline_collected": 33176,
+  "baseline_collected": 34401,
   "baseline_exit": 1,
-  "pytest_runs": 37,
+  "pytest_runs": 38,
   "state_guarded": "~/.config/cratekit (0 entries); ~/.local/state/cratekit (0 entries); the names directly under / (25)",
   "reused_rows": 0,
   "known_failures": 28,
@@ -16,8 +16,8 @@
   "temp_place": "disk",
   "temp_on_disk": 0,
   "baseline_source": "read",
-  "baseline_note": "read from the battery's verdict, `.cloud-battery/verdict.json`, written by `cloud_battery.py compare` at 2026-12-27 00:02 UTC for commit `7cb4cbbafafe`: the same commit on a clean tree, the same machine, checkout and interpreter, and the same known failures file",
-  "subset_baselines": 11,
+  "baseline_note": "read from the battery's verdict, `.cloud-battery/verdict.json`, written by `cloud_battery.py compare` at 2026-12-29 01:40 UTC for commit `6369baa3162d`: the same commit on a clean tree, the same machine, checkout and interpreter, and the same known failures file",
+  "subset_baselines": 12,
   "control": {
     "id": "NULL_CONTROL",
     "description": "Automatic control: append a comment line to src/cratekit/sync/pair_plan.py. Semantically empty, so it must kill zero. Any death here means the measuring apparatus is broken, not the code.",
@@ -30,8 +30,8 @@
     "subset_reason": "full suite",
     "status": "zero",
     "deaths": 0,
-    "collected": 33176,
-    "baseline_collected": 33176,
+    "collected": 34401,
+    "baseline_collected": 34401,
     "collect_drift": false,
     "collect_errors": [],
     "killed": [],
@@ -51,7 +51,7 @@
       "kind": "mutation",
       "surface": "user",
       "pairs_with": null,
-      "fingerprint": "63d765356da45f5f",
+      "fingerprint": "e340525c3f70679a",
       "subset": [
         "tests/test_sync_pair_order_after_stop.py::test_a_half_done_order_a_sync_that_skipped_tidal_kept_never_goes_into_rekordbox_so"
       ],
@@ -71,7 +71,7 @@
       "note": "",
       "runs": 1,
       "head_verified": true,
-      "old": "        stop_left=_stop_left(held, stopped_write),\n",
+      "old": "        stop_left=_stop_left(held, stopped_write, tuple(listed_order or account_now)),\n",
       "new": ""
     },
     {
@@ -169,7 +169,7 @@
       "kind": "mutation",
       "surface": "user",
       "pairs_with": null,
-      "fingerprint": "4565986b16f47c98",
+      "fingerprint": "dcfe7aa4a4a797d8",
       "subset": [
         "tests/test_sync_pair_order_after_stop.py::test_a_half_done_order_a_sync_that_skipped_tidal_kept_never_goes_into_rekordbox_so"
       ],
@@ -189,8 +189,8 @@
       "note": "",
       "runs": 1,
       "head_verified": true,
-      "old": "    return kept.stop_left if kept is not None and kept.finishing == write.run_id else write.ways\n",
-      "new": "    return kept.stop_left if kept is not None and kept.finishing == write.run_id else ()\n"
+      "old": "    left = kept.stop_left if kept is not None and kept.finishing == write.run_id else write.ways\n",
+      "new": "    left = kept.stop_left if kept is not None and kept.finishing == write.run_id else ()\n"
     },
     {
       "id": "P6_the_ways_again",
@@ -199,7 +199,7 @@
       "kind": "mutation",
       "surface": "user",
       "pairs_with": null,
-      "fingerprint": "631b51c363a376d3",
+      "fingerprint": "a518a4c915ed059e",
       "subset": [
         "tests/test_sync_pair_order_after_stop.py::test_a_store_from_before_where_a_stop_left_tidal_was_kept_is_judged_as_it_was"
       ],
@@ -218,8 +218,8 @@
       "note": "",
       "runs": 1,
       "head_verified": true,
-      "old": "    return kept.stop_left if kept is not None and kept.finishing == write.run_id else write.ways\n",
-      "new": "    return write.ways\n"
+      "old": "    left = kept.stop_left if kept is not None and kept.finishing == write.run_id else write.ways\n",
+      "new": "    left = write.ways\n"
     },
     {
       "id": "P7_kept_for_another_stop",
@@ -228,7 +228,7 @@
       "kind": "mutation",
       "surface": "user",
       "pairs_with": null,
-      "fingerprint": "ff1f98263eb11041",
+      "fingerprint": "cbd7dd2a84ecc1c9",
       "subset": [
         "tests/test_sync_pair_order_after_stop.py::test_a_half_done_order_a_sync_that_skipped_tidal_kept_never_goes_into_rekordbox_so"
       ],
@@ -248,8 +248,8 @@
       "note": "",
       "runs": 1,
       "head_verified": true,
-      "old": "    return kept.stop_left if kept is not None and kept.finishing == write.run_id else write.ways\n",
-      "new": "    return kept.stop_left if kept is not None else write.ways\n"
+      "old": "    left = kept.stop_left if kept is not None and kept.finishing == write.run_id else write.ways\n",
+      "new": "    left = kept.stop_left if kept is not None else write.ways\n"
     },
     {
       "id": "P8_doubt_never_ends",
@@ -316,6 +316,94 @@
       "new": "        doubted = pair_stopped.in_doubt(kept, held.readings)\n"
     },
     {
+      "id": "P10_an_end_proves_nothing",
+      "description": "_stop_left: a list that shows the end of the moves ends nothing",
+      "file": "src/cratekit/sync/pair_plan.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "11fff0d0af6b42e9",
+      "subset": [
+        "tests/test_sync_pair_order_after_stop.py::test_a_list_that_shows_the_stops_moves_landed_ends_every_other_order_they_can_have_left"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 2,
+      "baseline_collected": 2,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_pair_order_after_stop.py::test_a_list_that_shows_the_stops_moves_landed_ends_every_other_order_they_can_have_left[1]",
+        "tests/test_sync_pair_order_after_stop.py::test_a_list_that_shows_the_stops_moves_landed_ends_every_other_order_they_can_have_left[2]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    return (write.end,) if left and ended and not pair_stopped.may_be_from_before(write, listed) else left\n",
+      "new": "    return left\n"
+    },
+    {
+      "id": "P11_an_old_end_proves_it",
+      "description": "_stop_left: one that may be from before them proves it too",
+      "file": "src/cratekit/sync/pair_plan.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "ed3d50689c8961dc",
+      "subset": [
+        "tests/test_sync_pair_order_after_stop.py::test_an_old_list_in_the_order_those_moves_were_going_to_ends_none_of_them_where_tidal_stood_in_it_before"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_pair_order_after_stop.py::test_an_old_list_in_the_order_those_moves_were_going_to_ends_none_of_them_where_tidal_stood_in_it_before"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    return (write.end,) if left and ended and not pair_stopped.may_be_from_before(write, listed) else left\n",
+      "new": "    return (write.end,) if left and ended else left\n"
+    },
+    {
+      "id": "P12_an_end_said_again",
+      "description": "_stop_left: their end is said though nothing was left to say",
+      "file": "src/cratekit/sync/pair_plan.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "6fa831fa9e30a454",
+      "subset": [
+        "tests/test_sync_pair_order_after_stop.py::test_where_a_second_stop_can_have_left_tidal_is_over_once_moves_or_a_persons_order_say"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 2,
+      "baseline_collected": 2,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_pair_order_after_stop.py::test_where_a_second_stop_can_have_left_tidal_is_over_once_moves_or_a_persons_order_say[False]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    return (write.end,) if left and ended and not pair_stopped.may_be_from_before(write, listed) else left\n",
+      "new": "    return (write.end,) if ended and not pair_stopped.may_be_from_before(write, listed) else left\n"
+    },
+    {
       "id": "W1_not_kept",
       "description": "order_left: what the plan says of it is not kept",
       "file": "src/cratekit/sync/pair_write.py",
@@ -374,69 +462,6 @@
       "head_verified": true,
       "old": "            for order in one.stop_ways or (tuple(was), *stop_left, *orders)\n",
       "new": "            for order in one.stop_ways or (tuple(was), *orders)\n"
-    },
-    {
-      "id": "W3_the_add_forgets_was",
-      "description": "_may_stand: nor on the order last kept",
-      "file": "src/cratekit/sync/pair_write.py",
-      "kind": "mutation",
-      "surface": "user",
-      "pairs_with": null,
-      "fingerprint": "4fe258bbd02887aa",
-      "subset": [
-        "tests/test_sync_pair_order_after_stop.py::test_a_list_in_the_order_the_stopped_moves_ended_in_tells_too"
-      ],
-      "subset_reason": "explicit subset from the row",
-      "status": "killed",
-      "deaths": 3,
-      "collected": 3,
-      "baseline_collected": 3,
-      "collect_drift": false,
-      "collect_errors": [],
-      "killed": [
-        "tests/test_sync_pair_order_after_stop.py::test_a_list_in_the_order_the_stopped_moves_ended_in_tells_too[added]",
-        "tests/test_sync_pair_order_after_stop.py::test_a_list_in_the_order_the_stopped_moves_ended_in_tells_too[skipped]",
-        "tests/test_sync_pair_order_after_stop.py::test_a_list_in_the_order_the_stopped_moves_ended_in_tells_too[whole]"
-      ],
-      "promoted": false,
-      "subset_deaths": null,
-      "note": "",
-      "runs": 1,
-      "head_verified": true,
-      "old": "            for order in one.stop_ways or (tuple(was), *stop_left, *orders)\n",
-      "new": "            for order in one.stop_ways or (*stop_left, *orders)\n"
-    },
-    {
-      "id": "W4_the_list_orders_alone",
-      "description": "_may_stand: nor on what an earlier add left in doubt",
-      "file": "src/cratekit/sync/pair_write.py",
-      "kind": "mutation",
-      "surface": "user",
-      "pairs_with": null,
-      "fingerprint": "07965713687c43d4",
-      "subset": [
-        "tests/test_sync_pair_order_after_stop.py::test_a_second_track_added_over_an_old_list_is_under_tidals_own_order_too"
-      ],
-      "subset_reason": "explicit subset from the row",
-      "status": "killed",
-      "deaths": 4,
-      "collected": 4,
-      "baseline_collected": 4,
-      "collect_drift": false,
-      "collect_errors": [],
-      "killed": [
-        "tests/test_sync_pair_order_after_stop.py::test_a_second_track_added_over_an_old_list_is_under_tidals_own_order_too[False-False]",
-        "tests/test_sync_pair_order_after_stop.py::test_a_second_track_added_over_an_old_list_is_under_tidals_own_order_too[False-True]",
-        "tests/test_sync_pair_order_after_stop.py::test_a_second_track_added_over_an_old_list_is_under_tidals_own_order_too[True-False]",
-        "tests/test_sync_pair_order_after_stop.py::test_a_second_track_added_over_an_old_list_is_under_tidals_own_order_too[True-True]"
-      ],
-      "promoted": false,
-      "subset_deaths": null,
-      "note": "",
-      "runs": 1,
-      "head_verified": true,
-      "old": "            for order in one.stop_ways or (tuple(was), *stop_left, *orders)\n",
-      "new": "            for order in one.stop_ways or (tuple(was), *stop_left)\n"
     },
     {
       "id": "W5_said_after_the_add",
@@ -557,34 +582,34 @@
       "new": "    added = kept.added if kept is not None else ()\n"
     },
     {
-      "id": "W9_this_list_unread",
-      "description": "_may_stand: the list this plan read ends no doubt",
+      "id": "W10_never_proven",
+      "description": "_may_stand: a list too late to be from before the moves ends nothing",
       "file": "src/cratekit/sync/pair_write.py",
       "kind": "mutation",
       "surface": "user",
       "pairs_with": null,
-      "fingerprint": "af10a3ab0f6d94ed",
+      "fingerprint": "22616ad3128e26c4",
       "subset": [
-        "tests/test_sync_pair_order_after_stop.py::test_a_list_in_the_order_the_stopped_moves_ended_in_tells_too"
+        "tests/test_sync_pair_order_after_stop.py::test_a_list_too_late_to_be_from_before_the_stops_moves_ends_where_they_can_have_left_tidal"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 2,
-      "collected": 3,
-      "baseline_collected": 3,
+      "collected": 4,
+      "baseline_collected": 4,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
-        "tests/test_sync_pair_order_after_stop.py::test_a_list_in_the_order_the_stopped_moves_ended_in_tells_too[added]",
-        "tests/test_sync_pair_order_after_stop.py::test_a_list_in_the_order_the_stopped_moves_ended_in_tells_too[skipped]"
+        "tests/test_sync_pair_order_after_stop.py::test_a_list_too_late_to_be_from_before_the_stops_moves_ends_where_they_can_have_left_tidal[7-left0-2]",
+        "tests/test_sync_pair_order_after_stop.py::test_a_list_too_late_to_be_from_before_the_stops_moves_ends_where_they_can_have_left_tidal[7-left0-3]"
       ],
       "promoted": false,
       "subset_deaths": null,
       "note": "",
       "runs": 1,
       "head_verified": true,
-      "old": "(one.account_listed, *held.readings, *held.read_past))\n",
-      "new": "(*held.readings, *held.read_past))\n"
+      "old": "    stop_left = () if proven else one.stop_left\n",
+      "new": "    stop_left = one.stop_left\n"
     },
     {
       "id": "T1_any_reading",
@@ -768,35 +793,6 @@
       "head_verified": true,
       "old": "                for said in (\"may_stand\", \"stop_left\")\n",
       "new": "                for said in (\"may_stand\",)\n"
-    },
-    {
-      "id": "O4_the_older_one_unchecked",
-      "description": "_pair: the orders in doubt read whatever they are",
-      "file": "src/cratekit/modules/outbound/pairs.py",
-      "kind": "mutation",
-      "surface": "user",
-      "pairs_with": null,
-      "fingerprint": "7a925e120bf19500",
-      "subset": [
-        "tests/test_sync_pair_order_after_stop.py::test_an_order_tidal_may_stand_in_that_is_no_list_of_tracks_is_refused"
-      ],
-      "subset_reason": "explicit subset from the row",
-      "status": "killed",
-      "deaths": 1,
-      "collected": 1,
-      "baseline_collected": 1,
-      "collect_drift": false,
-      "collect_errors": [],
-      "killed": [
-        "tests/test_sync_pair_order_after_stop.py::test_an_order_tidal_may_stand_in_that_is_no_list_of_tracks_is_refused"
-      ],
-      "promoted": false,
-      "subset_deaths": null,
-      "note": "",
-      "runs": 1,
-      "head_verified": true,
-      "old": "                for said in (\"may_stand\", \"stop_left\")\n",
-      "new": "                for said in (\"stop_left\",)\n"
     }
   ],
   "dropped": []
