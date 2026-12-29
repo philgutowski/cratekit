@@ -59,7 +59,7 @@ const KIND_LABEL = {
 // An energy answer in words, as the history shows it.
 const ENERGY_WORDS = { low: "Low", medium: "Medium", high: "High", peak: "Peak" };
 // Peak (U1126) after High: the band only a person's mark files a track into, so the
-// Mac never deals it as the model's band and shows it chosen only by hand.
+// Mac never deals it as the band a track is filed in and shows it chosen only by hand.
 const ENERGY = ["low", "medium", "high", "peak"];
 
 let source = readSource();
@@ -214,37 +214,38 @@ function glowFrom(track) {
   img.src = track.coverUrl;
 }
 
+/** One Vocals or Energy button (U1247): the answer a person set reads "by hand", or
+ * "you" for one given on this phone. The answer the track is filed under is
+ * outlined in dashes unless it is the one chosen, and reads "now" only while nobody
+ * has set one by hand. */
+function renderAnswer(button, filed, hand, local, note = "") {
+  const value = button.dataset.value;
+  const now = filed === value && !hand;
+  button.classList.toggle("chosen", hand === value);
+  button.classList.toggle("model", filed === value);
+  $(".tag", button).textContent = hand === value ? (local ? "you" : "by hand") : now ? "now" : note;
+  if (now) button.setAttribute("aria-label", `${$("span", button).textContent}, current, not checked by you`);
+  else button.removeAttribute("aria-label");
+}
+
 function renderJudge(track) {
   const yes = $("#vocals-yes");
   const no = $("#vocals-no");
   for (const button of [yes, no]) {
-    const value = button.dataset.value;
-    const hand = track ? (track.handLocal || track.hand_vocals) : null;
-    button.classList.toggle("chosen", hand === value);
-    button.classList.toggle("model", Boolean(track) && track.vocals === value);
-    const tags = [];
-    if (track && track.vocals === value) tags.push("model");
-    if (hand === value) tags.push(track.handLocal ? "you" : "by hand");
-    $(".tag", button).textContent = tags.join(" · ");
+    renderAnswer(button, track ? track.vocals : null, track ? (track.handLocal || track.hand_vocals) : null,
+      Boolean(track && track.handLocal));
     button.disabled = !track;
   }
-  // Energy (U1023): the model's band marked, the hand answer chosen. A track whose
-  // bucket the Mac says does not split by energy takes none; one dealt with no
-  // word on the split (a pack from before U1023, a taxonomy the Mac could not
-  // read) takes one, with no model mark, since the Mac records it either way.
+  // Energy (U1023): the band the track is filed in marked, the hand answer chosen. A
+  // track whose bucket the Mac says does not split by energy takes none; one dealt
+  // with no word on the split (a pack from before U1023, a taxonomy the Mac could not
+  // read) takes one, with no band marked, since the Mac records it either way.
   const split = Boolean(track) && track.energy_split !== false;
   for (const value of ENERGY) {
     const button = $(`#energy-${value}`);
     if (!button) continue;
-    const hand = track ? (track.energyLocal || track.hand_energy) : null;
-    const model = split && track.energy_band === value;
-    button.classList.toggle("chosen", split && hand === value);
-    button.classList.toggle("model", model);
-    const tags = [];
-    if (model) tags.push("model");
-    if (split && hand === value) tags.push(track.energyLocal ? "you" : "by hand");
-    if (track && !split && value === "medium") tags.push("no split");
-    $(".tag", button).textContent = tags.join(" · ");
+    renderAnswer(button, split ? track.energy_band : null, split ? (track.energyLocal || track.hand_energy) : null,
+      Boolean(track && track.energyLocal), track && !split && value === "medium" ? "no split" : "");
     button.disabled = !split;
   }
   const group = $(".energy");
