@@ -3614,7 +3614,11 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   or a sync that skipped a side found such a track moved on Tidal, only a row
   still last there goes before it, whatever was moved. A row you put
   beside that one, added by a sync that stopped before its first move on Tidal,
-  goes before it the same way (R-3132). A place rekordbox
+  goes before it the same way (R-3132). A sync that skips no side
+  puts such a row before it on Tidal as it adds it, whichever side's order
+  leads, so moving the row on Tidal later moves that row alone (R-3131), except
+  on a pair whose Tidal order is never written, and for a row added by a sync
+  that finishes a stopped order, which goes last there. A place rekordbox
   still had for it at the last sync of both sides stands too where the track
   reads at a sync after one that skipped a side, and Tidal takes it, as long as
   you have moved nothing on Tidal since that sync of both that a sync has read,
@@ -3675,8 +3679,10 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   asked for six hours after the pair's last sync. Otherwise an older order Tidal serves in
   every read cannot be told from a move, so it stops the write too (R-3111). An order written on
   Tidal keeps it behind the track it follows there, except that a sync finishing a stopped order puts it
-  where that order was taking it, not where the stopped move left it, and that it goes behind
-  a row an earlier sync added after it, as above. Moving
+  where that order was taking it, not where the stopped move left it, that it goes behind
+  a row this sync or an earlier one added after it, as above, and that where the row just before it is
+  one a sync added and you have since moved it in rekordbox, it stays behind the one ahead of
+  them both (R-3131). A row that always stood there takes it along. Moving
   only such tracks on Tidal after a stop is not read as reordering the
   playlist: the sync still finishes the stopped order, so rekordbox keeps
   your order, and each track you moved stays where you put it on Tidal, its row

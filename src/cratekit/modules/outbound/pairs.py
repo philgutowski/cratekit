@@ -386,6 +386,10 @@ class Pair:
     #: rekordbox than the account lists them, so the place stays known where the row is
     #: replaced by another of the recording. Replaced by each snapshot.
     owed: tuple[str, ...] = ()
+    #: R-3131. The account tracks an order of ours put just before one it could not read, which
+    #: an add alone leaves behind it: a move of the row in rekordbox leaves that one where it
+    #: is. Replaced by each snapshot.
+    put_before: tuple[str, ...] = ()
     #: R-3113. Whether the snapshot's two orders are as they were made: alike, or rekordbox's
     #: apart by an order made there, every track read, and rekordbox not written since. False
     #: too where no sync said, as in a record from before.
@@ -455,6 +459,8 @@ class Pair:
             record["asked"] = {track: dict(said) for track, said in sorted(self.asked.items())}
         if self.owed:
             record["owed"] = list(self.owed)
+        if self.put_before:
+            record["put_before"] = list(self.put_before)
         if self.order_told:
             record["order_told"] = True
         return record
@@ -697,6 +703,9 @@ class PairStore:
         owed = value.get("owed") or []
         if not _ids(owed):
             raise refused("says which tracks are owed a place as something that is not ids")
+        put_before = value.get("put_before") or []
+        if not _ids(put_before):
+            raise refused("says which tracks an order put before another as something that is not ids")
         if not isinstance(value.get("order_told", False), bool):
             raise refused("says whether its orders are as they were made as something that is not yes or no")
         return Pair(
@@ -729,6 +738,7 @@ class PairStore:
             ),
             asked=MappingProxyType({track: dict(said) for track, said in asked.items()}),
             owed=tuple(owed),
+            put_before=tuple(put_before),
             order_told=value.get("order_told", False),
         )
 
@@ -842,6 +852,7 @@ class PairStore:
         name: str | None = None, account_added: Mapping[str, str] | None = None,
         kept_off: Sequence[str] = (), returned: Sequence[str] = (),
         asked: Mapping[str, Mapping[str, str]] | None = None, owed: Sequence[str] = (),
+        put_before: Sequence[str] = (),
         ways_before: Sequence[tuple[str, Way]] = (), order_told: bool = False,
     ) -> Pair:
         """Record what a side holds now that it was written. A side passed None is kept.
@@ -854,8 +865,9 @@ class PairStore:
         an account side, as the dates do. ``asked`` (R-3040, R-3057) replaces
         what is kept of the adds of writes before this one, and only with a side,
         as ``owed`` (R-3070) replaces the tracks held owed their place, ``ways_before``
-        (R-3085) the ways the account's order went before it and ``order_told`` (R-3113)
-        what is held of the two orders.
+        (R-3085) the ways the account's order went before it, ``order_told`` (R-3113)
+        what is held of the two orders and ``put_before`` (R-3131) the tracks an order
+        put before one not read.
         """
         with self._locked():
             pairs = self._load()
@@ -897,6 +909,7 @@ class PairStore:
                 ways_before=tuple(ways_before)[-WAYS_KEPT:] if moved else held.ways_before,
                 asked=MappingProxyType(dict(asked or {})) if moved else held.asked,
                 owed=tuple(owed) if moved else held.owed,
+                put_before=tuple(put_before) if moved else held.put_before,
                 order_told=bool(order_told) if moved else held.order_told,
             )
             pairs[str(account_id)] = pair

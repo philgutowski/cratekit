@@ -586,6 +586,17 @@ the skipped sync would have written its order, so one put there since is a perso
 kept order's rekordbox is not always a person's: a sync served a list without the row puts it where it
 can, and read as the place a person gave it that guess moved the row past a track they had put there.
 
+Nor does it take a skipped side (R-3131): any sync that adds such a row last records the sides apart
+the same way, so it sends that order with the add, whichever side leads. One that skips rekordbox does
+not, since the place it keeps as owed is what the next one reads. The kept order of a stop says nothing
+of a row that stop was adding itself, so there its place is read from the stopped write's own order.
+
+An order written there then ties the two together: the unread track keeps its place behind the row
+(R-1264), so a person who moves the row in rekordbox, with a stop or with none, takes the track along on
+the account, where a row merely added last had not. Whether the row was put there by us or always stood
+there is not in either order, and changing the rule for both changed fourteen ends other tests hold. So
+the pair keeps which rows an order of ours put before such a track (`pairs.Pair.put_before`).
+
 "Last" was the wrong word for where the add left the row (R-3130): the same sync may move it up the
 list, and the unread track, kept behind the one it follows, then stands before it mid list. The kept
 order is read after those moves, so the row is one nobody moved where it stands as that order has it,

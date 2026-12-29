@@ -1009,7 +1009,12 @@ def _rows_go(one: PairPlan) -> str:
 
 
 def _goes_behind(one: PairPlan) -> str:
-    """What the account's order does to a track not read whose place it changes, or nothing (R-3081)."""
+    """What the account's order does to a track not read whose place it changes, or nothing (R-3081, R-3131)."""
+    if one.adds_before:
+        return (
+            "the account's order puts a row a sync adds there before the one it stands just "
+            "before in rekordbox, unless rekordbox is skipped, where it goes behind that one"
+        )
     if not (one.unread_behind and one.account_order):
         return ""
     return (
