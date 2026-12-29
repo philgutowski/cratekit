@@ -21,9 +21,10 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any, Iterable, Mapping, Sequence
 
-from cratekit.core import active_taxonomy, rb_writer, taxonomy
+from cratekit.core import active_taxonomy, rb_writer
 from cratekit.core.cause import CratekitError, Remedy, refuse
 from cratekit.favorites import colour, placeholders, spine
+from cratekit.modules.outbound.favorite_names import source_name
 from cratekit.write import genre_favorites
 
 #: The key every favourites commit is recorded under on the session.
@@ -36,20 +37,6 @@ PLACED_KEY = "favorites_placed"
 SOURCE_MISSING = genre_favorites.SOURCE_MISSING
 
 _ORIGIN = ("favorites", "placement")
-
-
-def source_name(declared: taxonomy.Taxonomy) -> str:
-    """The playlist every favourite is in: the class's, else the outbound default.
-
-    ONE CHOOSER FOR THE LANDING AND THE BACKFILL, so the two cannot place a
-    heart into two playlists.
-    """
-    from cratekit.modules.outbound import source as outbound_source
-
-    sub = genre_favorites.favorites_class(declared)
-    if sub is not None and sub.signal_playlist:
-        return sub.signal_playlist
-    return outbound_source.DEFAULT_FAVORITES_PLAYLIST
 
 
 @dataclass(frozen=True, slots=True)
