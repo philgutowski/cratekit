@@ -19,8 +19,8 @@ revoked token gets one answer, 401, the same bytes for each.
 **Applying on its own** (U994). With ``swipe.auto_apply`` on, each batch
 recorded asks :class:`cratekit.swipe.auto_apply.Runner` for a run, which starts
 once the answers have stopped coming for a minute (U1229) and runs
-``crate swipe apply --unattended`` and answers its gate as ``app``, one run at a
-time. The history says beside each waiting answer why
+``crate swipe apply --unattended`` and answers its gate as ``app``,
+within ``swipe.auto_apply_max_removals`` (U1235), one run at a time. The history says beside each waiting answer why
 it waits, and beside each applied one who applied it, on which run and when. Wrong pairing
 codes are counted twice: in the store, where five spend a code, and here, where
 ten in ten minutes answer 429 to every exchange until the window passes.
@@ -475,7 +475,7 @@ class App:
         limit = _whole(query, "limit", HISTORY_DEFAULT, HISTORY_MAX)
         with store.open_store(self.cfg) as held:
             rows = store.phone_history(held, phone, limit)
-            last = store.last_run(held)
+            last = None if status.lifted(held.conn) else store.last_run(held)
             by = store.applied_by(held)
         shown = [{
             "id": r.answer.answer_id, "content_id": r.answer.content_id,
@@ -494,6 +494,8 @@ class App:
             "reason": found["reason"], "last_apply": found["last_apply"],
             # U1080: every blocker holding answers now, read live, beside the last run's reason.
             "blockers": found["blockers"],
+            # U1235: what the last run would have removed, over the limit with nobody at the gate.
+            "over_limit": found["over_limit"],
             "waiting": found["waiting"].get(phone, 0),
             # A run the last batch started may still be under way, or a phone's
             # Approve: the phone says so and reads again, never showing the run
@@ -532,7 +534,8 @@ class App:
         if self.wiring is None:
             return _error(503, SERVICE_FAILED, "this service cannot apply, so nothing was approved")
         done = approve.approve(self.cfg, phone, sent.get("digest"), wiring=self.wiring,
-                               lock=self._one_apply, applied=self._applied)
+                               lock=self._one_apply, applied=self._applied,
+                               by_hand=sent.get("by_hand") is True)
         if done.outcome == approve.REVOKED:
             return _REFUSED
         if done.outcome in approve.HTTP:

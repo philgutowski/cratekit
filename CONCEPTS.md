@@ -503,7 +503,9 @@ tree playlists, folders or smart playlists. A pair `sync pair` made itself is
 released when one side is gone, or its rekordbox playlist is moved where no
 pair is kept: the side left stays as it was, its partner is
 never made again, and an account playlist left so is never new to a sync pass
-(U1211).
+(U1211). One whose rekordbox playlist an older database put back never held is
+unpaired instead, and a later sync makes it in rekordbox again (U1220). A twin
+or a pair made by hand is left out and stays paired.
 
 *Avoid:* an export or an intake, which go one way.
 
@@ -528,7 +530,10 @@ it and does not queue it until `crate sync release ACCOUNT_ID` (or `--all`).
 Each side of a playlist pair as its last whole sync left it (account tracks
 with dates, rekordbox memberships, links). It moves only when both gates
 applied, every write landed and the account listed whole. No snapshot means a
-first sync, which only adds.
+first sync, which only adds. Its rekordbox half is let go of when an older
+database is put back (U1220), by `restore run` or by the sync that reads the
+database's update count below the one the pair keeps, so nothing is then read as
+taken out of rekordbox; its account half stays.
 
 *Avoid:* a database backup snapshot.
 
@@ -806,6 +811,15 @@ onto the fork), **starts empty** (its records name the first person's account,
 or would act on it) or is **left behind** (this machine, this drive's history,
 this library's backups). Installation entries are always left behind.
 
+### Database answer
+What a state entry a restore leaves in place says of the database it replaces,
+declared on `StateFile.describes_database` with the reason on `describes_why`
+(U1220): **nothing**, **past** (what was done at a time it names), **checked**
+(held against the database before anything acts on it), **cleared** (let go of by
+the restore, as the playlist pairs' rekordbox half is) or **kept** (still read as
+it was, the reason saying what that costs). A coupled entry has none, since it
+goes back with the database; a test refuses any other without one.
+
 ### Volume record
 The `volume_record` state entry: which volume this library's state belongs to.
 State on a volume of another identity is a **copy made without the fork**,
@@ -848,7 +862,9 @@ remote listing. A **skip** found no difference. The database's counterpart is
 a **snapshot** or **unchanged**, by a fingerprint of the database set's content
 and the settings and share folders' sizes and times. A record is removed
 before a transfer and written only after it completes, from two walks that
-agree; an entry they disagree on is a **doubt** that matches nothing.
+agree; an entry they disagree on is a **doubt** that matches nothing. A store
+Cratekit keeps in the state folder is in neither walk: its entry is the size and
+hash of the copy last sent, with no time (U1231).
 
 ### Census
 How many files outside the library's own state folder the last completed
@@ -1585,9 +1601,13 @@ The rekordbox copy of a downloaded custom playlist (`sync/twins.py`,
 its **home**, the rekordbox top level folder named as the account folder that
 lists the playlist (U1133, `twins.home_of`), or, for an account folder
 `outbound.twin_homes` maps, the folder of its name inside the rekordbox top
-folder it is mapped to, `GUEST / Guest Inbox` (a **mapped home**, U1204);
-`sync twins` also moves one already landed there, and from one mapped home to
-another when its account playlist changed folder. Never rotated. A playlist taken with every track already owned lands nothing, so its
+folder it is mapped to, `GUEST / Guest Inbox` (a **mapped home**, U1204), or,
+for a playlist whose account name starts with a word `outbound.twin_name_homes`
+maps, directly in the top folder that word names, `GUEST / guest_12` (a **name
+home**, U1219), a mapped folder winning over the word and the word over the
+account folder's own name;
+`sync twins` also moves one already landed there, and from a mapped or a name
+home to another mapped home when its account playlist changed folder. Never rotated. A playlist taken with every track already owned lands nothing, so its
 twin is made by its job, `crate sync twins --job` (U1116), which a night pass
 and the menu bar app's Sync plan at its gate for the app to answer (R-2667),
 unless a landing of the same pass claims it and makes its twin (U1139). A
@@ -1701,7 +1721,9 @@ serve --apply-waiting` when rekordbox quits with answers waiting on it alone
 (U1012), under the same rule. It mints the backup acknowledgment as
 `app` by the ages rule, answers `swipe.apply.confirm` as `app` bound to the
 digest its run offered, and waits, writing nothing, on any refusal before
-the write; the reason is said on the phone's History. Each applied answer
+the write, or when its plan would remove more tracks than
+`swipe.auto_apply_max_removals` (U1235, 50), the run then left at its gate for
+a person; the reason is said on the phone's History. Each applied answer
 keeps its run, actor and time (`applied_by`).
 
 ### Phone cap

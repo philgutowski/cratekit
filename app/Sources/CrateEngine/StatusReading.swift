@@ -468,7 +468,7 @@ public enum StatusMenu {
         case .none: why = total > 0 ? MenuLine(.item, "They apply at the phone's next sync") : nil
         case .rekordboxOpen: why = MenuLine(.item, "They wait until rekordbox is closed")
         case .backupStale: why = MenuLine(.item, "They wait for a fresh backup")
-        case .needsPerson: why = MenuLine(.item, "They wait for your review")
+        case .needsPerson: why = MenuLine(.item, "They wait for your review" + (facts.overLimit.map(overLimit) ?? ""))
         case .unrecognised: why = MenuLine(.problem, "They wait for a reason this app does not know")
         }
         // A reason with nothing waiting is the last run's record, kept under Details.
@@ -477,6 +477,12 @@ public enum StatusMenu {
         if total > 0, let blockers = facts.blockers { made.append(blockersLine(blockers)) }
         if let last = facts.lastApply { made += lastApplyLines(last, phones: phones, at: at) }
         return made
+    }
+
+    /// Why a run nobody asked for left them to a person (U1235).
+    static func overLimit(_ over: SwipeOverLimit) -> String {
+        guard let remove = over.remove else { return ": how many tracks they would remove could not be read" }
+        return ": they would remove \(MenuSummary.count(remove, "track")), over the limit of \(over.limit) without you"
     }
 
     /// A phone as a person knows it: its label, or its id said as such while

@@ -344,7 +344,9 @@ would retire it), the last night pass as `crate sync night --last` reads
 it, and `swipe`: each phone's answers waiting, the last apply (when, by whom,
 and how many dislikes, favourites and genres it applied) and why answers
 wait, one of `none`, `rekordbox_open`, `backup_stale` or `needs_person`, as
-the last unattended run recorded it, and `blockers`, what holds them right now
+the last unattended run recorded it, `over_limit`, null or `{remove, limit}` while
+answers wait because that run would have removed more tracks than
+`swipe.auto_apply_max_removals` (U1235), which `crate status` also says in a line of its own, and `blockers`, what holds them right now
 (U1080): while answers wait, each of the apply gate's rekordbox, backup age
 and volume checks that would refuse now, read live at each status by the
 gate's own checks, each `{code, known}` in this order, `rekordbox_open`
@@ -755,7 +757,7 @@ and clears nothing.
 
 Answers that wait on a person, the glance's `needs_person` (a genre, vocals or
 energy answer, the setting off, or the last unattended run waiting on anything
-but rekordbox or a backup), are reviewed from the app (U1078). The
+but rekordbox or a backup, a plan over the removal limit among them, U1235), are reviewed from the app (U1078). The
 action `Review N swipes...` is in the menu, under Needs you and in the
 window's Phones and swipes section, and it is offered only while the glance
 reads rekordbox closed and both backups under five days, since `needs_person`
@@ -773,7 +775,9 @@ runs the action reads `Preparing the review...`, the window says the review is
 rehearsed on a copy and nothing is changed yet, and it starts nothing more,
 and it, Sync, the app's own apply and Back up now hold each other. A review already
 waiting at its gate for under twelve hours, the backup acknowledgment's
-validity, is opened again rather than run twice. A
+validity, is opened again rather than run twice; one left there over the
+removal limit (U1235) holds dislikes and favourites alone, so genres, vocals
+and energy wait for the Review after it. A
 refusal (rekordbox opened meanwhile, a backup five days old, the volume away,
 a rehearsal that fails or differs, nothing waiting) is said in an alert and
 in the Phones and swipes section, and no gate window opens.
@@ -970,9 +974,10 @@ none, so a landing answered later never moves INBOX under its plan. Answer it
 in the approval window, or as the `crate-sync` skill says; it is never
 answered on rekordbox quit.
 
-While `outbound.twin_homes` maps a folder, the same pass first leaves `crate
-sync twins --moves` waiting at `sync.twins.approve` under a run of its own,
-rehearsed, when a twin's Tidal folder names another home (U1204), and
+While `outbound.twin_homes` or `outbound.twin_name_homes` maps something, the
+same pass first leaves `crate sync twins --moves` waiting at
+`sync.twins.approve` under a run of its own, rehearsed, when a twin's Tidal
+folder or name gives it another home (U1204, U1219), and
 `data.summary.twin_moves` and the `sync.land.twin_moves` row say what came of
 it as the rotation's do. The state reads `held`, nothing planned, while the
 twin of an owned whole playlist waits at the same gate; the next pass plans it.
@@ -1559,8 +1564,9 @@ unattended run needs, each a refusal before any provider call:
   already owned, after the pairs, as `sync land --pairs` does (R-2667), and
   stops at their gates answering neither; the pass's
   `data.summary.owned_gates` names each run that waits.
-- While `outbound.twin_homes` maps a folder it leaves the twins' moves waiting
-  as `sync land --pairs` does (U1204), answering nothing: the line and the
+- While `outbound.twin_homes` or `outbound.twin_name_homes` maps something it
+  leaves the twins' moves waiting
+  as `sync land --pairs` does (U1204, U1219), answering nothing: the line and the
   record (`twin_moves_state`, `twin_moves_run`, `twin_moves_gate`) name the run.
 - After the pass, its record written first, it cuts the phone's clips for
   live rows that have none, at most `swipe.night_clips` (500) a firing, by
@@ -3118,7 +3124,7 @@ this version names a track that has since left the playlist by its number.
 ```bash
 crate sync twins
 crate sync twins --job JOB_ID    # a playlist taken owned whole, or by hand once what it lacked landed
-crate sync twins --moves         # only the twins whose Tidal folder names another home
+crate sync twins --moves         # only the twins whose Tidal folder or name gives them another home
 crate sync pair
 crate sync release ACCOUNT_ID    # or --all
 crate sync pair ACCOUNT_ID --rekordbox PLAYLIST_ID
@@ -3201,15 +3207,50 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   make a new Tidal playlist of a mapped folder as an ordinary pair: it comes
   as a twin, once downloaded or once its tracks are owned. Empty, the
   default, the setting changes nothing.
+- **A playlist's name may give its twin a folder (U1219).**
+  `outbound.twin_name_homes` maps the first word of a Tidal playlist's name to
+  a rekordbox top level folder:
+
+  ```toml
+  [outbound.twin_name_homes]
+  "guest" = "GUEST"
+  ```
+
+  The twin of every playlist whose name starts with the word then sits directly
+  in that folder, `GUEST / guest_12`, whichever Tidal folder holds the playlist.
+  Case is ignored and the next character is not a letter, so `Guest_10_27_26`,
+  `guest warm up` and `guest_12/7/26` match and `Guesthouse nights` does not;
+  the name read is the one Tidal lists now, and of two words that both match
+  the longer wins. A Tidal folder `outbound.twin_homes` names wins over the
+  word, and the word wins over the same name rule and the year folder. A
+  landing, `sync twins` and `sync twins --job` write a new twin straight there,
+  the folder made once when absent, and `sync twins` moves a twin there out of
+  any `Custom Playlists <year>`, and on from there into a mapped folder when
+  its playlist goes into one, keeping its row, its pair, its tracks and their
+  order. A twin anywhere else stays, one already in a mapped folder and one you
+  moved by hand alike. Every refusal of a mapped top folder above holds here,
+  and a twin named as a folder `outbound.twin_homes` keeps in the same top
+  folder is refused too, each said, the twin staying in, or going to, its year
+  folder. A playlist of the same name that no pair holds, in that folder or in
+  any year folder, may be its twin already, so no second is made: it is left and said, and
+  you pair that one by hand or rename it. A matching playlist in a year folder that no pair
+  holds, or only a pair made by hand, is not moved and is named under
+  `not moved`; move it in rekordbox yourself and its pair keeps it.
+  When Tidal's playlists cannot be listed, a landing puts the twin in its year
+  folder and says so, and a later move takes it home. `sync pair` keeps such a
+  twin one list both ways, lists what no pair holds under the top folder under
+  `not paired`, and makes no ordinary pair of a Tidal playlist the word matches: it comes as a
+  twin. Nothing on Tidal is moved or renamed. Empty, the default, it changes
+  nothing.
 - **A sync plans those moves itself (U1204).** `sync twins --moves` plans
   only the moves, makes no twin and opens no gate when none is owed. The
-  `crate-sync` skill runs it after the pairs while the setting names a folder. So do a night
+  `crate-sync` skill runs it after the pairs while either setting maps something. So do a night
   pass and the app's Sync, once no landing and no owned playlist's twin waits
   at its gate, since either may make the same folders: they leave it
   waiting at `sync.twins.approve`, rehearsed, and answer nothing; the
   pass's `twin_moves` row and the night's line say so.
 - `sync twins` is on the rehearsal rule (U1093): every item it makes is an
-  add (a year folder or a mapped home, a twin, each of its tracks), so a plan of those reads
+  add (a year folder, a mapped home or a word's folder, a twin, each of its tracks), so a plan of those reads
   `skipped` and applies with no copy, unless the plan holds more items
   than `gates.rehearsal_threshold` or the backfill is unproven or its write
   code changed since its last equal rehearsal; a move is a change (U1133), so
@@ -3233,7 +3274,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   the pair at the next `sync pair` once any crate landing since brings it
   in, found by its file's ISRC, so a job driven by hand with `intake land
   --manifest` and no `--pass` is enough; leave the job open until then. When one side added and the other removed between syncs, the later change
-  wins; with either time unknown the track stays and is named. A track both sides held at the last whole
+  wins; with either time unknown the track stays and is named. After an older database is put back
+  nothing is taken off either side for a track it lacks (U1220, under Restore). A track both sides held at the last whole
   sync, taken off both and put back in rekordbox, is put on Tidal by the next one, and where that sync skipped rekordbox
   or stopped, its add is no change of yours: taken off in rekordbox since, the track stays off both
   sides (R-3046). Take it off both instead and put it back on Tidal yourself, and it is kept where Tidal dates that more than
@@ -3323,8 +3365,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
 - Never found by a bare `sync pair`: Cratekit's own trees, Favorites, twins
   (a twin is paired with its account playlist when it is made), smart
   playlists, another app's folder, folders `outbound.pair_skip_folders`
-  names (`["ARCHIVE"]` by default), a top folder `outbound.twin_homes` maps to
-  (U1204), and a playlist under `WIP` that
+  names (`["ARCHIVE"]` by default), a top folder `outbound.twin_homes` (U1204) or
+  `outbound.twin_name_homes` (U1219) maps to, and a playlist under `WIP` that
   `crate organize`'s account mirror already copies, so the account never
   holds it twice. A WIP playlist a pair already keeps stays paired, and the
   mirror leaves it out.
@@ -3718,7 +3760,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   its track off Tidal too, and with the track taken off Tidal the row leaves the rekordbox playlist, as
   for a row never replaced: the one you replaced does not come back (R-3195). Nothing comes off
   the other side where which row was the track's is not certain, and mostly what you took off comes
-  back there: the row was put in before the pair's first sync by this version, another row of
+  back there: the row was put in before the pair's first sync by this version, or before the rekordbox
+  database was replaced by an older one, another row of
   the recording was in the playlist beside it at the last sync of both sides or a later one, whatever
   its file says now, the track has several releases, the row you replaced is in the playlist again, another
   row there now or at the last sync of both sides carries its ISRC, or had no track of its own at
@@ -4461,9 +4504,21 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   refuses; the phone's History names the reason beside each waiting
   dislike and favourite, and the next batch tries again. Should one of those
   other than the Trash happen in the seconds after rows have left, the run is kept as partly
-  applied, History says so, and the next run finishes the rest; a Trash that
+  applied, History says so, and the next run finishes the rest, or waits for a
+  person where that rest is over the limit below; a Trash that
   refuses at the move itself leaves that file in place, named in the run's
-  report, as at a terminal. It never starts or quits rekordbox. Each
+  report, as at a terminal. It never starts or quits rekordbox. **At most
+  `swipe.auto_apply_max_removals` tracks (50) leave with nobody at the gate**
+  (U1235): a plan that would remove more, or whose removals cannot be counted,
+  writes nothing, its favourites included, and its run stays at the gate until
+  a person approves it, by a tap on Approve on a phone or by Review swipes in
+  the menu bar app, neither of which has a limit. 50 removals go through and
+  51 wait; 0 makes every removal wait; a favourite, a kept dislike and a genre
+  are no removals. The phone, the Cratekit window and `crate status` say how
+  many it would remove and the limit. The next batch plans that same run again,
+  so one run waits however many batches arrive, and it applies on its own once
+  an undo or a raised limit brings the plan within the limit; a large removal
+  is never split into smaller runs. Each
   applied answer records its run, who answered (`app`) and when: History
   says so, and `crate swipe verdicts --state applied` gives it as
   `applied_by`, beside `waits` on each waiting answer. `swipe serve
@@ -4531,7 +4586,11 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   Mac's lock and digest refuse a plan already applied), and never from the read an Approve itself
   asked for, so it never loops; it shows the last Approve's outcome or refusal,
   in the Mac's words, under the switch. Off, the counts and Approve wait for a
-  tap. Approve
+  tap. A plan that removes more tracks than `swipe.auto_apply_max_removals` (50)
+  is never applied by the switch (U1235): the Mac refuses the automatic Approve
+  with nothing written, the line reads `3 answers waiting for your OK: 73 to
+  delete, over the Mac's limit of 50`, and the card offers one Approve to tap,
+  the switch still on; the tap has no limit. Approve
   sends the digest those counts were read from, and the Mac applies that plan
   as the phone, by the same rules as ever and with no override: it mints the
   backup acknowledgment by the ages rule with the phone's id as the actor,
@@ -4543,7 +4602,8 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   backup, the volume away, a failed rehearsal or a Trash the service cannot
   write refuse and write nothing (one
   that stops the run after rows have left is kept as partly applied, as for a
-  sync, and the next apply finishes the rest), and
+  sync, and the next apply finishes the rest, or waits for a tap where it is over
+  the removal limit), and
   the status line in Stats, with the dot on the Stats button, says what the answers wait on (`3 answers waiting until
   rekordbox is closed`, `Waiting until rekordbox is closed on the Mac` with
   none of its own, or for the volume away or a failed rehearsal `3 answers
@@ -6073,6 +6133,24 @@ the per write rollback points older than it; what the mirror already holds of
 them stays on the remote until removed there by hand, and doctor's `write
 snapshots` line says the files backup leaves them out.
 
+**What the phone answered and the review queue** are kept in two small SQLite
+databases in the state folder, and a phone can be answering while a backup
+runs. So the files backup never sends those live files (U1231): after the rest
+of the library is sent, it takes one whole copy of each, holding everything
+committed to it by then, checks that the copy opens, and sends that in its
+place. The helper files SQLite keeps beside each (`-wal` and `-shm`) come and
+go while the phone is in use and are left out by the database's own name, and
+what an older Cratekit sent of them is moved to the dated archive. A database
+that cannot be copied whole fails the files backup, naming it, after the music
+is sent and with no age recorded, since the backup would lack what is in it, and
+so does one that was there when the backup was planned and is gone when it is
+sent. A full check sends both again and archives the copies they replace; a quick
+run sends one only when what it holds changed.
+A restore that copies the mirror first folds such a helper file already at the
+target into its database, or renames it with `.set-aside` after its name when it cannot,
+so nothing old is replayed over what was restored. The first files backup after
+upgrading to this is a full check.
+
 `backup.exclude` names folders the files backup never sends (U1124), each
 relative to the library root, such as `exclude = ["Sets", "Music/Scratch"]`
 under `[backup]`: a folder of long recordings that would add an hour to the
@@ -6267,6 +6345,31 @@ planned and read back. It asks
 `restore.run.confirm`, and reaching past a later session that committed work
 needs `--discard SESSION_ID` for each.
 
+**A restore lets go of what each playlist pair remembers of rekordbox**
+(U1220). `sync pair` tells a removal from what each side held at the last sync,
+and read against an older database that would take every track added since off
+Tidal. So once the live database was replaced, by a session's snapshot or by
+`--from-backup`, the rekordbox side of every pair is cleared and nothing the
+pair holds of the account is; the answer's `playlist_pairs` total counts the
+pairs and a `restore-pairs-forgotten` warning says so. The next `sync pair`
+takes no track off either side for one a rekordbox playlist lacks, puts it back
+there from the collection, and remembers the pair anew. A track whose landing
+the restore undid is in no collection, so it stays on Tidal: it waits until it
+is landed again where a sync had queued it, and is queued for download where
+none had. A track taken off Tidal or a rekordbox playlist since the last
+sync that database holds may come back, so take it off again after that sync. A
+refused or dry run, one with `--target`, and one that failed with the database
+as it was clear nothing. One that failed after the database was replaced, as
+when a file beside it would not copy, or after its log was cleared, clears them
+all the same and its refusal says so. A pairs record that cannot be read or written is named under
+`restore-pairs-not-forgotten`, the restore standing: repair it before the next
+`sync pair`. A copy of the database put back by hand is told by its update
+count, which each pair keeps since U1220: a database that counts fewer than the
+pair says is read the same way, by the sync itself, which says so under
+`sync-pair-rekordbox-forgotten`. It cannot be told once rekordbox or a verb has
+counted past that number, nor for a pair not synced since U1220, so restore with
+`crate restore run`, and read the account gate's removals after a copy by hand.
+
 - `--from-backup` pulls the newest snapshot of this library's volume;
   `--snapshot STAMP` names one; `--snapshot-volume IDENTITY` accepts a
   snapshot taken before a drive was replaced, for that one restore;
@@ -6310,9 +6413,15 @@ the undo `restore run` spends. The store keeps the newest five and every one
 under thirty days old, and deletes the rest; a snapshot a session still open
 names is always kept. A write that ends cleanly prunes the store after it,
 but only among snapshots made from 2026-12-11 on, and never after a write
-that failed, was refused or was abandoned; a prune that cannot run (a session
-still open, a restore not seen to finish, a store it cannot read) keeps every
-snapshot and never fails the write. Snapshots made before then are deleted only by `crate restore prune`,
+that failed, was refused or was abandoned. A session still open keeps the
+snapshot its record names. Where it names none, or one that is gone or that
+no restore could be run from, the newest
+one from before it began that a restore could be run from is kept, with any
+newer one passed over on the way to it (left by a write that failed, say).
+The rest are pruned (U1236). A prune
+that cannot run (a session record it cannot read, a restore not seen to
+finish, a store it cannot read) keeps every snapshot, never fails the write,
+and says why in that write's session record. Snapshots made before then are deleted only by `crate restore prune`,
 which lists every snapshot the rule would delete with its size and asks
 `restore.prune.confirm`; `prune` deletes exactly what it listed, `abort`
 deletes nothing. A write session still open keeps only the snapshot its own
@@ -6322,13 +6431,15 @@ no snapshot and so holds none (an XML bridge import waiting for the cutover
 is one). It refuses, before it asks, when a session record cannot be read
 (`restore-prune-session-open`), since what that session holds is unknown, or
 when a restore has not been seen to finish (`restore-reconciliation-outstanding`).
-The prune after a write still prunes nothing while any session is open.
 Doctor's `restore.snapshots` line counts the store and its size, names
 `crate restore prune` while it holds snapshots the rule would delete; while
 any are past the rule it names the open sessions holding some of them, or
-says the open sessions hold none of them. A
-pruned snapshot leaves the backup mirror at the next backup, which moves it
-into that day's dated archive, aged out with the rest of the archive.
+names those the prune after a write keeps as the way back to before an open
+session, and apart from them those no restore could be run from, which the
+gated prune would delete, or says the open sessions hold
+none of them. When the last prune after a write
+refused, it says when and why, until a later write's prune runs. The
+files backup leaves the store out, so a prune changes nothing on the remote.
 
 ### When rekordbox updates itself
 
@@ -6843,6 +6954,7 @@ wins over the profile's preset), `[taxonomy]`, `[naming]`, `[acquisition]`,
 | `outbound.export_stale_days` | 7 (past this age an export's plan says it is old; never a refusal) |
 | `outbound.pair_skip_folders` | `["ARCHIVE"]` |
 | `outbound.twin_homes` | `{}` (a table of Tidal root folder to the rekordbox top level folder its twins live under, U1204; a year folder is refused) |
+| `outbound.twin_name_homes` | `{}` (a table of the first word of a Tidal playlist's name, case ignored, to the rekordbox top level folder its twin lives directly in, U1219; `outbound.twin_homes` wins; a word given twice but for case is refused) |
 | `outbound.pair_order_every_pair` | false (only GIG READY pairs keep Tidal's order) |
 | `recognition.host` | `"identify-us-west-2.acrcloud.com"` |
 | `recognition.monthly_calls` | 1000 (a refusal past it, never a warning) |
@@ -6869,11 +6981,13 @@ wins over the profile's preset), `[taxonomy]`, `[naming]`, `[acquisition]`,
 | `swipe.new_days` | 30 (how far back Sift's New downloads reaches by Date Added, read on the Mac) |
 | `swipe.night_clips` | 500 (how many phone clips one `crate sync night` cuts, about a second each; the rest wait for the next run) |
 | `swipe.auto_apply` | false (true applies a phone's dislikes and favourites with nobody at the gate once the swiping has stopped for a minute, U994, U1229, and when rekordbox quits with the menu bar app running, U1012) |
+| `swipe.auto_apply_max_removals` | 50 (the most tracks a run or a phone's automatic Approve may remove with nobody at the gate; a plan that removes more waits for a person, and 0 makes every removal wait, U1235) |
 
 Each `swipe` wait is a whole number of days from 1 to 3650. `swipe.like` is
 `keep` or `playlist`, `swipe.dislike` is `remove` or `mark`, and a phone's cap
 can only weaken the dislike (see Pairing). `swipe.night_clips` is a whole
-number from 1 to 50,000.
+number from 1 to 50,000, and `swipe.auto_apply_max_removals` a whole number, 0
+or more, read again before each run.
 
 An ISRC answer is shared by every verb, so a rehearsal and the live run pay
 for a lookup once. A copy run that redirects `CRATEKIT_STATE_DIR` should point

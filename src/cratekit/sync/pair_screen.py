@@ -10,7 +10,7 @@ from typing import Any
 from cratekit.cli.output import digest_of
 from cratekit.core import config, jobs, rb_writer, session
 from cratekit.core.cause import CratekitError
-from cratekit.sync import pair_calls, pair_merge, pair_orders, playlists
+from cratekit.sync import pair_calls, pair_forget, pair_merge, pair_orders, playlists
 from cratekit.sync.pair_model import (
     AMBIGUOUS,
     AWAITING,
@@ -68,11 +68,16 @@ class Unpaired:
     made: bool = False
     #: Why a rekordbox side still there is let go: moved under a skipped folder (U198).
     why: str = ""
+    #: U1220. Its rekordbox playlist went with a database replaced since, by nobody's hand, so
+    #: the account's is not kept from being made there again.
+    again: bool = False
 
     def identity(self) -> dict[str, str]:
         block = {"account_id": self.account_id, "rekordbox_id": self.rekordbox_id}
         if self.made:
             block["gone"] = self.gone
+        if self.again:
+            block["again"] = "yes"
         return block
 
 
@@ -162,6 +167,9 @@ def plan(
     )
     reader: _Reader | None = None
     try:
+        # U1220. A COPY PUT BACK BY HAND leaves a memory of the database it replaced.
+        document = pair_forget.current(store_of_pairs, document, db)
+        held = document.pairs
         tops, catalog = scoped_tops(cfg, db)
         reader = _Reader(
             cfg=cfg,
@@ -248,6 +256,7 @@ def plan(
                             rekordbox_name=there.name if there is not None else "",
                             gone=REKORDBOX_SIDE,
                             made=True,
+                            again=there is None and bool(pair.forgotten),
                         )
                     )
                     continue
@@ -332,6 +341,7 @@ def plan(
         if "held_reads" in reader.__dict__:
             reader.held_reads.flush()
             reads_said = reader.held_reads.said(len(wanted))
+        reads_said += pair_forget.said(held.get(target.account_id) for target in wanted)
         found = Plan(
             tuple(planned),
             left_out,
@@ -422,6 +432,7 @@ def _discovered(cfg: config.Config, reader: _Reader, db: Any, document) -> tuple
         catalog=reader.catalog,
         sift=reader.sift,
         twin_tops=cfg.outbound.twin_homes.values(),
+        word_tops=cfg.outbound.twin_name_homes.values(),
     )
     listed = list(discovery.listed)
     if not discovery.found:
@@ -608,6 +619,7 @@ def _discovered_back(cfg: config.Config, reader: _Reader, db: Any, document) -> 
                 favorites=favorites,
                 skip=cfg.outbound.pair_skip_folders,
                 twin_homes=cfg.outbound.twin_homes,
+                twin_name_homes=cfg.outbound.twin_name_homes,
             )
             if isinstance(home, str):
                 left(account_id, title, folder, pair_discover.TAKEN, home)
