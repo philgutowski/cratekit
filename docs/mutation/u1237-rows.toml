@@ -1,0 +1,312 @@
+name = "u1237"
+pass_kind = "full"
+
+[[rows]]
+id = "A1_gate_never_asks"
+description = "assert_gates: the write session never asks for the lock"
+file = "src/cratekit/core/session.py"
+surface = "user"
+tests = ["tests/test_backup_beside_write.py::test_a_write_during_a_database_portion_is_refused_by_name_and_writes_nothing", "tests/test_backup_beside_write.py::test_a_backup_asked_for_during_a_write_waits_then_says_so_with_nothing_sent"]
+old = '''
+        held_by_write(resolved, recovery=intent is Intent.RECOVERY),
+'''
+new = ''
+
+[[rows]]
+id = "A2_recovery_refused"
+description = "assert_gates: a recovery is asked as a write is"
+file = "src/cratekit/core/session.py"
+surface = "user"
+tests = ["tests/test_backup_beside_write.py::test_a_recovery_goes_on_beside_a_backup_which_then_is_no_good_backup", "tests/test_backup_beside_write.py::test_a_lock_that_cannot_be_opened_refuses_a_write_and_never_a_recovery"]
+old = '''recovery=intent is Intent.RECOVERY)'''
+new = '''
+recovery=False)'''
+
+[[rows]]
+id = "A3_goes_on_beside_one"
+description = "held_by_write: a held lock is no refusal"
+file = "src/cratekit/core/backup_lock.py"
+surface = "user"
+tests = ["tests/test_backup_beside_write.py::test_a_write_during_a_database_portion_is_refused_by_name_and_writes_nothing"]
+old = '''
+        if not had and not recovery:
+'''
+new = '''
+        if False:
+'''
+
+[[rows]]
+id = "A4_recovery_flag_dropped"
+description = "held_by_write: a recovery beside a backup is refused"
+file = "src/cratekit/core/backup_lock.py"
+surface = "user"
+tests = ["tests/test_backup_beside_write.py::test_a_recovery_goes_on_beside_a_backup_which_then_is_no_good_backup"]
+old = '''
+        if not had and not recovery:
+'''
+new = '''
+        if not had:
+'''
+
+[[rows]]
+id = "A5_unopened_lock_lets_a_write_by"
+description = "held_by_write: a lock that cannot be opened lets a write go on"
+file = "src/cratekit/core/backup_lock.py"
+surface = "user"
+tests = ["tests/test_backup_beside_write.py::test_a_lock_that_cannot_be_opened_refuses_a_write_and_never_a_recovery"]
+old = '''
+            if not recovery:
+                raise
+'''
+new = ''
+
+[[rows]]
+id = "A6_let_go_at_once"
+description = "held_by_write: the lock is let go before the write runs"
+file = "src/cratekit/core/backup_lock.py"
+surface = "user"
+tests = ["tests/test_backup_beside_write.py::test_a_backup_asked_for_during_a_write_waits_then_says_so_with_nothing_sent", "tests/test_backup_beside_write.py::test_writes_and_backups_that_meet_are_never_in_together_and_never_wait_for_ever"]
+old = '''
+        yield
+    finally:
+'''
+new = '''
+        if handle is not None:
+            handle.close()
+        yield
+    finally:
+'''
+
+[[rows]]
+id = "A7_writes_exclude_writes"
+description = "held_by_write: a write holds it alone, so one inside another is refused"
+file = "src/cratekit/core/backup_lock.py"
+surface = "user"
+tests = ["tests/test_swipe_landing.py::test_a_landing_approved_during_a_backup_records_no_answer_and_lands_after"]
+old = '''cfg), shared=True)'''
+new = '''
+cfg), shared=False)'''
+
+[[rows]]
+id = "B1_backup_never_waits_or_refuses"
+description = "backup held: a write under way does not stop it"
+file = "src/cratekit/modules/tools/backup_alone.py"
+surface = "user"
+tests = ["tests/test_backup_beside_write.py::test_a_backup_asked_for_during_a_write_waits_then_says_so_with_nothing_sent", "tests/test_backup_beside_write.py::test_writes_and_backups_that_meet_are_never_in_together_and_never_wait_for_ever"]
+old = '''
+        if not had:
+'''
+new = '''
+        if False:
+'''
+
+[[rows]]
+id = "B2_wait_unbounded"
+description = "backup held: the wait is an hour"
+file = "src/cratekit/modules/tools/backup_alone.py"
+surface = "user"
+tests = ["tests/test_backup_beside_write.py::test_the_wait_is_bounded_and_short"]
+old = '''
+WAIT_SECONDS = 120.0
+'''
+new = '''
+WAIT_SECONDS = 3600.0
+'''
+
+[[rows]]
+id = "B3_absent_library"
+description = "backup held: a lock file is made where a drive would mount"
+file = "src/cratekit/modules/tools/backup_alone.py"
+surface = "user"
+tests = ["tests/test_backup_beside_write.py::test_a_library_that_is_not_there_gains_no_folder_and_is_refused_as_before"]
+old = '''
+    if not cfg.library.root.is_dir():
+'''
+new = '''
+    if False:
+'''
+
+[[rows]]
+id = "B4_job_unnamed"
+description = "backup held: the job is not written in the lock"
+file = "src/cratekit/modules/tools/backup_alone.py"
+surface = "user"
+tests = ["tests/test_backup_beside_write.py::test_a_write_during_a_database_portion_is_refused_by_name_and_writes_nothing", "tests/test_backup_beside_write.py::test_the_queued_job_names_itself_to_the_write_it_refuses"]
+old = '''
+        path.write_text(json.dumps(said), encoding="utf-8")
+'''
+new = ''
+
+[[rows]]
+id = "B5_name_left_behind"
+description = "backup held: the last job's name stays after it ends"
+file = "src/cratekit/modules/tools/backup_alone.py"
+surface = "user"
+tests = ["tests/test_backup_beside_write.py::test_the_lock_a_backup_names_itself_in_is_no_change_to_the_next_files_backup"]
+old = '''
+                path.write_text("", encoding="utf-8")
+'''
+new = '''
+                pass
+'''
+
+[[rows]]
+id = "B6_files_hold_writes_off"
+description = "perform_backup: a files portion refuses writes"
+file = "src/cratekit/backup/cli.py"
+surface = "user"
+tests = ["tests/test_backup_beside_write.py::test_a_write_during_a_files_portion_goes_on"]
+old = '''
+    alone = not payload.get(DRY_RUN) and portion is not backup_facts.Portion.FILES
+'''
+new = '''
+    alone = not payload.get(DRY_RUN)
+'''
+
+[[rows]]
+id = "B7_dry_run_holds_writes_off"
+description = "perform_backup: a dry run refuses writes"
+file = "src/cratekit/backup/cli.py"
+surface = "user"
+tests = ["tests/test_backup_beside_write.py::test_a_rehearsed_backup_holds_no_write_off"]
+old = '''    alone = not payload.get(DRY_RUN) and portion'''
+new = '''
+    alone = portion'''
+
+[[rows]]
+id = "C1_no_last_look"
+description = "run_backup: a change after the marker's check is a good backup"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_backup_beside_write.py::test_a_database_changed_as_it_is_copied_publishes_no_age_and_the_last_stands"]
+old = '''
+            stopped = moved = backup_watch.changed(entry)
+'''
+new = '''
+            pass
+'''
+
+[[rows]]
+id = "C2_marker_written"
+description = "run_backup: a changed database is marked as this library's"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_backup_on_quit.py::test_a_database_changed_during_the_copy_is_stopped_before_its_marker"]
+old = '''
+                if not stopped and command.label == SNAPSHOT_IDENTITY:
+'''
+new = '''
+                if False:
+'''
+
+[[rows]]
+id = "C3_said_as_rekordbox"
+description = "run_backup: a changed database is said to be rekordbox open"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_backup_beside_write.py::test_a_database_changed_as_it_is_copied_publishes_no_age_and_the_last_stands", "tests/test_backup_on_quit.py::test_a_database_changed_during_the_copy_is_stopped_before_its_marker"]
+old = '''refusal=Refusal.DATABASE_CHANGED if moved else Refusal.REKORDBOX_RUNNING,'''
+new = '''
+refusal=Refusal.REKORDBOX_RUNNING,'''
+
+[[rows]]
+id = "C4_unread_is_unchanged"
+description = "changed: a database unread as planned is called unchanged"
+file = "src/cratekit/modules/tools/backup_watch.py"
+surface = "user"
+tests = ["tests/test_backup_beside_write.py::test_a_database_that_could_not_be_read_as_planned_is_not_called_unchanged"]
+old = '''
+            return "the database could not be read to tell whether it changed while it was copied"
+'''
+new = '''
+            return ""
+'''
+
+[[rows]]
+id = "C5_lock_is_a_change"
+description = "_self_written: the lock makes the next files backup a change"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_backup_beside_write.py::test_the_lock_a_backup_names_itself_in_is_no_change_to_the_next_files_backup"]
+old = '''for key in ("backup_facts", backup_alone.STATE_KEY))'''
+new = '''
+for key in ("backup_facts",))'''
+
+[[rows]]
+id = "D1_dispatch_never_asks"
+description = "dispatch: an answer is recorded, then refused for a backup"
+file = "src/cratekit/cli/swipe_serve.py"
+surface = "user"
+tests = ["tests/test_swipe_landing.py::test_a_landing_approved_during_a_backup_records_no_answer_and_lands_after", "tests/test_swipe_beside_backup.py::test_an_answer_of_no_is_recorded_during_a_backup"]
+old = '''
+        if applies or not answers:
+'''
+new = '''
+        if False:
+'''
+
+[[rows]]
+id = "D2_dispatch_lets_go"
+description = "dispatch: a backup may start between an answer and its write"
+file = "src/cratekit/cli/swipe_serve.py"
+surface = "user"
+tests = ["tests/test_swipe_landing.py::test_no_backup_starts_between_a_landings_answer_and_its_write"]
+old = '''
+        if not applies:
+            held.close()
+'''
+new = '''
+        held.close()
+'''
+
+[[rows]]
+id = "D3_not_asked_again"
+description = "_again: a run a backup held off is never tried again"
+file = "src/cratekit/swipe/auto_apply.py"
+surface = "user"
+tests = ["tests/test_swipe_beside_backup.py::test_a_run_a_backup_held_off_is_asked_for_again_a_minute_later_until_it_applies"]
+old = '''
+        if reason != BACKING_UP or self._held_off >= BACKUP_TRIES:
+'''
+new = '''
+        if True:
+'''
+
+[[rows]]
+id = "D4_asked_for_ever"
+description = "_again: the tries have no bound"
+file = "src/cratekit/swipe/auto_apply.py"
+surface = "user"
+tests = ["tests/test_swipe_beside_backup.py::test_the_runs_asked_for_again_are_bounded_and_the_next_batch_starts_the_count_anew"]
+old = '''
+        if reason != BACKING_UP or self._held_off >= BACKUP_TRIES:
+'''
+new = '''
+        if reason != BACKING_UP:
+'''
+
+[[rows]]
+id = "D5_every_wait_tried_again"
+description = "_again: any wait is tried again"
+file = "src/cratekit/swipe/auto_apply.py"
+surface = "user"
+tests = ["tests/test_swipe_beside_backup.py::test_no_other_wait_is_asked_for_again"]
+old = '''
+        if reason != BACKING_UP or self._held_off >= BACKUP_TRIES:
+'''
+new = '''
+        if not reason or self._held_off >= BACKUP_TRIES:
+'''
+
+[[rows]]
+id = "D6_asked_while_stopping"
+description = "_again: a service told to stop starts another run"
+file = "src/cratekit/swipe/auto_apply.py"
+surface = "user"
+tests = ["tests/test_swipe_beside_backup.py::test_a_service_told_to_stop_asks_for_no_more"]
+old = '''
+        if not self._pending and not self._ending:
+'''
+new = '''
+        if not self._pending:
+'''
