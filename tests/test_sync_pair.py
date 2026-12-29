@@ -596,6 +596,35 @@ def _landed_for(w, cfg, account_id: str, content_ids, *, session_id: str, name: 
     return mirror_id
 
 
+def _landed_outside(cfg, account_id: str, content_ids, *, session_id: str, key: str) -> None:
+    """Record a landing that made no INBOX playlist for ``account_id``, naming the rows (U1239)."""
+    from cratekit.cli import output
+    from cratekit.intake import ingest
+
+    session.write_record(
+        session.SessionRecord(
+            session_id=session_id, workflow=ingest.INTAKE_WORKFLOW, started=output.timestamp(),
+            state=session.SessionState.CLOSED,
+            detail={key: [{"account": account_id, "name": NAME, "added": list(content_ids)}]},
+        ),
+        cfg,
+    )
+
+
+@pytest.mark.parametrize("key", ["inbox_working", "inbox_deleted"])
+@pytest.mark.parametrize("account_id", [ACCOUNT, "acc-other"])
+def test_a_track_landed_with_no_inbox_playlist_is_added_and_never_queued(
+        world, cfg, tmp_path, key, account_id):
+    w = paired(world)
+    _untagged_row(cfg, "8", tmp_path, file_isrc=isrc("8"))
+    _landed_outside(cfg, account_id, ("8",), session_id="s-outside", key=key)
+    w.account.playlists[ACCOUNT].append("t8")
+    envelope = exited(sync([*VERB, ACCOUNT]))
+    assert w.held() == ["1", "8"]
+    assert envelope["data"]["totals"]["queued_jobs"] == []
+    assert _pair(cfg).links.get("t8") == "8"
+
+
 def _landed_elsewhere(w, cfg, tmp_path) -> None:
     """Row eight, its ISRC in its file alone, landed through another account playlist."""
     _untagged_row(cfg, "8", tmp_path, file_isrc=isrc("8"))

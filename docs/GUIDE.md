@@ -2298,6 +2298,26 @@ not the landing's to remove, so take it off the playlist in rekordbox.
 intake tree on the xml bridge joins nothing: a second landing there still gets
 ` 2`.
 
+**A playlist that lives in a working folder stays out of INBOX** (U1239). A
+working folder is a top level rekordbox folder of your own, `TOOLBOX`, `GIG
+READY` or `WIP` say, and any folder in it. When the playlist an account
+playlist is paired with sits in one, or its permanent copy lands in one with
+this landing, the landing makes no INBOX playlist for it and joins none it has
+from before, which stays as it is and ages out. Its new tracks go into no batch
+playlist. They still join the collection, INBOX / Analyze and their genre, and
+reach the playlist itself: in the same landing when it makes the copy, else at
+the next `crate sync pair`. The gate names each under `kept out of INBOX` with
+where it lives and what it gained, and the sync's report says the same. It is
+read from the pair, never from the title. `Custom Playlists <year>`, a folder
+`outbound.twin_homes` or `outbound.twin_name_homes` names and a Cratekit tree
+are no working folders, and a playlist at rekordbox's root is in none: those
+keep their INBOX playlist. Where the paired playlist or its folder is gone from
+rekordbox, or the pairs cannot be read, the INBOX playlist is made as before
+and the landing says why (`intake-working-folder-not-found`). With the pairs
+unread it makes no permanent copy either, since the playlist may have one;
+`crate sync twins` makes it once they can be read. The xml bridge knows no
+pairs, so a landing there still makes one.
+
 **Land account playlists taken by hand as a pass lands them** (U1171). For a
 new account playlist not taken yet, `crate intake playlist REF --as-pass`
 (Bring music in) needs none of what follows. A
@@ -3213,7 +3233,8 @@ crate sync pair ACCOUNT_ID --rekordbox PLAYLIST_ID
 crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half on a copy
 ```
 
-- A custom account playlist lands as an INBOX playlist, which rotates into INBOX / Archive.
+- A custom account playlist lands as an INBOX playlist, which rotates into INBOX / Archive,
+  unless it lives in a working folder (U1239, above).
   Its **twin** is the permanent copy in `Custom Playlists <year>`. A landing
   writes the twin itself; `sync twins` makes one for every downloaded (taken)
   playlist already in a year folder on the account. `sync twins --job`
