@@ -1,0 +1,110 @@
+name = "r3307"
+pass_kind = "light"
+
+[[rows]]
+id = "K1_never_let_go"
+description = "a finished recovery lets go of no pair"
+file = "src/cratekit/session/restore_cli.py"
+surface = "user"
+tests = ["tests/test_restore_cli.py::test_a_recovery_lets_go_of_the_rekordbox_side_of_the_pairs_it_laid_down", "tests/test_sync_pair_after_restore.py::test_a_recovery_clears_the_rekordbox_side_and_the_next_sync_takes_nothing_off"]
+old = '''        forgotten = None if dry_run or elsewhere is not None else forget(landed)'''
+new = '''        forgotten = None'''
+
+[[rows]]
+id = "K2_lost_path"
+description = "the pairs under the lost library's own path are read, not the new drive's"
+file = "src/cratekit/session/restore_cli.py"
+surface = "user"
+tests = ["tests/test_restore_cli.py::test_a_recovery_lets_go_of_the_rekordbox_side_of_the_pairs_it_laid_down", "tests/test_sync_pair_after_restore.py::test_a_recovery_clears_the_rekordbox_side_and_the_next_sync_takes_nothing_off"]
+old = '''cfg, library=replace(cfg.library, root=decided.target, db_path=decided.database_target)'''
+new = '''cfg, library=replace(cfg.library, db_path=decided.database_target)'''
+
+[[rows]]
+id = "K3_failure_unwatched"
+description = "a failure with the database down is not told, the lost database being watched"
+file = "src/cratekit/session/restore_cli.py"
+surface = "user"
+tests = ["tests/test_restore_cli.py::test_a_recovery_that_failed_with_the_database_down_lets_go_of_the_pairs_and_says_so"]
+old = '''        with _pairs_let_go_on_a_failure(landed, forget):'''
+new = '''        with _pairs_let_go_on_a_failure(cfg, forget):'''
+
+[[rows]]
+id = "K4_dry_run_writes"
+description = "a dry run lets go of the pairs on the drive"
+file = "src/cratekit/session/restore_cli.py"
+surface = "user"
+tests = ["tests/test_restore_cli.py::test_a_recovery_that_put_no_database_down_leaves_the_pairs_as_the_mirror_held_them"]
+old = '''None if dry_run or elsewhere is not None else forget(landed)'''
+new = '''None if elsewhere is not None else forget(landed)'''
+
+[[rows]]
+id = "K5_elsewhere_let_go"
+description = "the pairs go though no database was laid down"
+file = "src/cratekit/session/restore_cli.py"
+surface = "user"
+tests = ["tests/test_restore_cli.py::test_a_recovery_that_put_no_database_down_leaves_the_pairs_as_the_mirror_held_them"]
+old = '''None if dry_run or elsewhere is not None else forget(landed)'''
+new = '''None if dry_run else forget(landed)'''
+
+[[rows]]
+id = "K6_another_librarys"
+description = "another library's record on the drive is let go of"
+file = "src/cratekit/session/restore_cli.py"
+surface = "user"
+tests = ["tests/test_restore_cli.py::test_the_pairs_of_another_library_on_the_drive_are_left_and_said"]
+old = '''        if session.normalize_identity(whose) not in {'''
+new = '''        if not whose and session.normalize_identity(whose) not in {'''
+
+[[rows]]
+id = "K7_stated_ignored"
+description = "the volume the person named is not read as the recovered library's"
+file = "src/cratekit/session/restore_cli.py"
+surface = "user"
+tests = ["tests/test_restore_cli.py::test_a_rerun_after_a_cut_mirror_lets_go_of_the_pairs_the_first_run_laid_down"]
+old = '''ours=(cfg.library.volume_id, snapshot_volume),'''
+new = '''ours=(cfg.library.volume_id,),'''
+
+[[rows]]
+id = "K8_still_the_lost_drives"
+description = "the record goes on naming the lost drive, so every sync refuses it"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_restore_cli.py::test_a_recovery_lets_go_of_the_rekordbox_side_of_the_pairs_it_laid_down", "tests/test_sync_pair_after_restore.py::test_a_recovery_clears_the_rekordbox_side_and_the_next_sync_takes_nothing_off"]
+old = '''                self._write(pairs, drive=drive)'''
+new = '''                self._write(pairs)'''
+
+[[rows]]
+id = "K9_unread_kept"
+description = "a record that cannot be read stays where it is"
+file = "src/cratekit/session/restore_cli.py"
+surface = "user"
+tests = ["tests/test_restore_cli.py::test_a_pairs_record_that_cannot_be_read_is_moved_aside_whole_and_named", "tests/test_sync_pair_after_restore.py::test_a_sync_after_a_recovery_that_could_not_read_the_pairs_takes_nothing_off"]
+old = '''            return PairsForgotten(trouble=why, set_aside=store.set_aside().name)'''
+new = '''            return PairsForgotten(trouble=why)'''
+
+[[rows]]
+id = "K10_unread_deleted"
+description = "a record that cannot be read is deleted, not moved aside"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_restore_cli.py::test_a_pairs_record_that_cannot_be_read_is_moved_aside_whole_and_named"]
+old = '''            self.path.replace(aside)'''
+new = '''            self.path.unlink()'''
+
+[[rows]]
+id = "K11_failure_plain"
+description = "a failure with the database down over a record that cannot be read leaves it"
+file = "src/cratekit/session/restore_cli.py"
+surface = "user"
+tests = ["tests/test_restore_cli.py::test_a_failed_recovery_over_a_record_it_cannot_read_moves_it_aside_and_says_so"]
+old = '''        with _pairs_let_go_on_a_failure(landed, forget):'''
+new = '''        with _pairs_let_go_on_a_failure(landed):'''
+
+[[rows]]
+id = "K12_unsaid"
+description = "the verb gives no warning of what was let go of"
+file = "src/cratekit/session/restore_cli.py"
+surface = "user"
+tests = ["tests/test_restore_cli.py::test_the_verb_says_what_was_let_go_of_on_the_new_drive"]
+old = '''    return ctx.envelope(data=_recovered(report), warnings=warnings)'''
+new = '''    return ctx.envelope(data=_recovered(report))'''

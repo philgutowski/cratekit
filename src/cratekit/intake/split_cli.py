@@ -29,7 +29,9 @@ from cratekit.core import active_taxonomy, config, session, tree_registry
 from cratekit.core.cause import Outcome
 from cratekit.intake import (
     account_playlists,
+    inbox_order,
     land_cli,
+    native,
     refill_cli,
     rehearsal,
     rehearsal_rule,
@@ -156,9 +158,15 @@ def facts(plan: split.SplitPlan) -> dict[str, Any]:
             if plan.empties
             else f"{len(plan.moved())} row(s) leave it, {len(plan.stays())} stay"
         ),
+        # ONLY OF A PLAN THAT MOVES ONE: a plan of nothing leaves INBOX however it reads.
+        **({
+            "order": inbox_order.order_said(
+                plan.root_name, plan.inbox_moves, last=plan.old_display, bottom=native.ANALYZE
+            )
+        } if plan.inbox_moves else {}),
         "writes": (
-            "memberships under the intake folder and, when the batch holds nothing after, "
-            "its playlist: no track, no file, no row of the collection"
+            "memberships and places under the intake folder and, when the batch holds nothing "
+            "after, its playlist: no track, no file, no row of the collection"
         ),
     }
 
@@ -213,7 +221,7 @@ def written(
 
 
 def classify(plan: split.SplitPlan) -> rehearsal_rule.Classified:
-    """A row out of the batch, a row out of an adopted playlist and an emptied batch are changes."""
+    """A row out of the batch or an adopted playlist, an emptied batch and an INBOX move are changes."""
     changed = [
         f"take {plan.titles.get(one) or one} ({one}) out of {plan.batch_playlist}"
         for one in plan.moved()
@@ -225,6 +233,7 @@ def classify(plan: split.SplitPlan) -> rehearsal_rule.Classified:
     )
     if plan.empties:
         changed.append(f"remove the emptied {plan.batch_playlist} ({plan.batch_playlist_id})")
+    changed.extend(inbox_order.moves_said(plan.inbox_moves))
     adds = sum(len(one.adds()) for one in plan.targets)
     return rehearsal_rule.Classified(adds=adds, changes=len(changed), changed=tuple(changed))
 

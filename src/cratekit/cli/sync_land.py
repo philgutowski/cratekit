@@ -215,7 +215,8 @@ def build(parser: argparse.ArgumentParser, entry: registry.Entry) -> None:
         metavar="PLAYLIST",
         help=(
             "take only this new account playlist, by its URL, its id or its exact name, "
-            "repeated for several: it lands with its INBOX playlist, twin and mark as a "
+            "repeated for several: it lands with its INBOX playlist, unless it lives in a "
+            "working folder, its twin and mark as a "
             "full pass lands it, every other new playlist is left for the next pass and "
             "named, and one the account does not list or the pass would not take "
             "refuses by name before anything is queued"

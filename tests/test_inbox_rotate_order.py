@@ -79,17 +79,17 @@ def test_a_rotation_with_nothing_to_move_plans_the_reorder_alone_and_writes_it(s
     cfg, root_id, old_id, _ids = scrambled
     plan = _plan(cfg)
     assert (plan.moves, plan.filed) == ((), ())
-    assert plan.writes and plan.repositioned == 5
+    assert plan.writes and plan.repositioned == 4
     content, members = _content(cfg), _memberships(cfg)
     acted, refused = _rotated(VERB)
     said = refused["cause"]["detail"]["shown"]["order"]
-    assert "5 row(s) repositioned in INBOX, 0 row(s) repositioned in INBOX / Archive" in said
+    assert "4 row(s) repositioned in INBOX, 0 row(s) repositioned in INBOX / Archive" in said
     totals = acted["data"]["totals"]
-    assert totals["repositioned in intake"] == 5 and totals["repositioned in archive"] == 0
-    assert acted["data"]["totals"]["repositioned"] == 5
+    assert totals["repositioned in intake"] == 4 and totals["repositioned in archive"] == 0
+    assert acted["data"]["totals"]["repositioned"] == 4
     assert _live(cfg, root_id) == [
-        ("Analyze", 1), ("2026-10-01 Two", 2), ("2026-09-28 Five", 3), ("2026-09-24 Nine", 4),
-        (OLD, 5),
+        ("2026-10-01 Two", 1), ("2026-09-28 Five", 2), ("2026-09-24 Nine", 3), (OLD, 4),
+        ("Analyze", 5),
     ]
     # NOTHING BUT POSITIONS: no track and no membership moved.
     assert (_content(cfg), _memberships(cfg)) == (content, members)
@@ -123,14 +123,42 @@ def test_two_batches_moved_into_a_year_land_newest_first_above_the_three_already
     assert _live(cfg, root_id) == [("2026-09-28 Five", 1), (OLD, 2)]
 
 
-def test_archive_made_by_the_run_goes_last_in_inbox(native_library):
+@pytest.mark.parametrize("tracks", [(), ("t1", "t2")])
+def test_analyze_on_top_moves_down_once_its_row_and_tracks_as_they_were(native_library, tracks):
+    """U1248: INBOX as every rotation left it before, and a person's own namesakes left alone."""
+    cfg, root_id = native_library
+    analyze = _node(cfg, "Analyze", under=root_id, tracks=tracks)
+    _batch(cfg, "2026-10-01 Two", root_id, 2)
+    own = _node(cfg, "Lisa picks", under=root_id, folder=True)
+    theirs = _node(cfg, "Analyze", under=own, tracks=("t3",))
+    _node(cfg, "Later", under=own)
+    _batch(cfg, "2026-09-28 Five", root_id, 5)
+    _node(cfg, OLD, under=root_id, folder=True)
+    content, members, inside = _content(cfg), _memberships(cfg), _live(cfg, own)
+    plan = _plan(cfg)
+    assert plan.moves == () and analyze in plan.orders[0].repositioned
+    acted, refused = _rotated(VERB)
+    said = refused["cause"]["detail"]["shown"]["order"]
+    assert f"INBOX reads newest first, then {OLD}, then Analyze last" in said, said
+    assert acted["data"]["totals"]["repositioned in intake"] == 5
+    assert _live(cfg, root_id) == [
+        ("2026-10-01 Two", 1), ("Lisa picks", 2), ("2026-09-28 Five", 3), (OLD, 4), ("Analyze", 5),
+    ]
+    ((found,),) = _query(cfg, "SELECT ID FROM djmdPlaylist WHERE Name = 'Analyze' AND ParentID = ?", root_id)
+    assert str(found) == analyze
+    assert (_content(cfg), _memberships(cfg)) == (content, members)
+    assert _live(cfg, own) == inside and inside[0] == ("Analyze", 1) and theirs != analyze
+    assert not _plan(cfg).writes
+
+
+def test_archive_made_by_the_run_goes_under_the_batches_and_above_analyze(native_library):
     cfg, root_id = native_library
     _batch(cfg, "2026-08-19 Stale", root_id, 45)
     _node(cfg, "Analyze", under=root_id)
     _batch(cfg, "2026-09-28 Five", root_id, 5)
     acted, _ = _rotated(VERB)
     assert acted["data"]["totals"]["archive created"] is True
-    assert _names(cfg, root_id) == ["Analyze", "2026-09-28 Five", OLD]
+    assert _names(cfg, root_id) == ["2026-09-28 Five", OLD, "Analyze"]
 
 
 def test_a_gap_a_shared_seq_and_a_removed_row_come_out_one_to_n_the_removed_row_left_alone(
@@ -183,7 +211,7 @@ def test_the_rehearsal_digest_is_the_live_digest_and_an_unrehearsed_apply_is_ref
     assert code == int(ExitCode.OK), rehearsed
     facts = rehearsed["data"]["totals"]["rehearsal"]
     assert facts["plan_digest"] == rehearsed["data"]["digest"] == _plan(cfg).digest
-    assert facts["repositioned"] == 5 and _nodes(cfg) == nodes
+    assert facts["repositioned"] == 4 and _nodes(cfg) == nodes
     code, asked = drive(VERB)
     assert asked["cause"]["detail"]["shown"]["rehearsal_verdict"]["verdict"] == "equal"
 
@@ -327,8 +355,8 @@ def test_organizes_rotate_step_counts_and_says_the_rows_it_repositions(scrambled
         for one in area["steps"]
         if one["step"] == organize_rekordbox.ROTATE
     ]
-    assert step["counts"]["repositioned"] == 5
-    assert "reposition 5 row(s)" in step["detail"]
+    assert step["counts"]["repositioned"] == 4
+    assert "reposition 4 row(s)" in step["detail"]
 
 
 def test_the_digest_binds_the_order_so_an_approval_never_covers_another(scrambled):

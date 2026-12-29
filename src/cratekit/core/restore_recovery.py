@@ -267,6 +267,7 @@ def bare_metal_session(
             lock=lock,
             issued_by=_restore().Guard.BARE_METAL,
             authorises=where,
+            volume=(identity_provider or preflight.default_identity_provider())(where),
         ) as held:
             yield held
             if records_target_volume:

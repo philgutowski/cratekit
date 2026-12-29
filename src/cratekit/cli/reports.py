@@ -367,9 +367,9 @@ def report_intake_aging(ctx) -> Envelope:
     """Every intake grouping in exactly one band, oldest first.
 
     The thresholds come only from configuration, through
-    ``aging.thresholds_from``, so there is no second answer here. A batch the
-    rotation keeps for good in INBOX's Archive, or in an ``Old`` the next
-    rotation renames or files into Archive, is ``kept`` and never failed,
+    ``aging.thresholds_from``, so there is no second answer here. A batch in
+    INBOX's Archive, which the rotation removes by its own rule (U1232), or in
+    an ``Old`` the next rotation renames or files into Archive, is ``kept`` and never failed,
     so only a batch outside Archive in INBOX can expire.
     """
     from cratekit.intake import inbox_order
@@ -407,7 +407,7 @@ def report_intake_aging(ctx) -> Envelope:
                     if grouping.month_only
                     else f"{grouping.age_days} days old"
                 )
-                + (", kept for good" if band == "kept" else "")
+                + (", in the archive" if band == "kept" else "")
             ),
             remedy=Remedy.COMPLETE_PENDING_ACTION if status is Status.FAIL else None,
         )

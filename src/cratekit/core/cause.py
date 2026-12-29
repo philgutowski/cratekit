@@ -1299,6 +1299,9 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         # ── U147's refusal ──
         # A mirrored folder's name is doubled on the account or in the tree.
         "account-mirror-ambiguous": ExitCode.PRECONDITION,
+        # U1246: ``organize --folder`` names no mirrored folder, or stands beside another step.
+        "organize-folder-unknown": ExitCode.PRECONDITION,
+        "organize-folder-usage": ExitCode.PRECONDITION,
         # ── U167's refusals ──
         # ``analyze check`` found rekordbox's result wrong; analyse again. Its own
         # slug so a skill tells it from waiting, which exits 12.

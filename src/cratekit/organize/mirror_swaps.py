@@ -156,6 +156,21 @@ def find(
     return tuple(found[old] for old in sorted(found))
 
 
+def waiting(
+    heard: Iterable[Heard], owner: Mapping[str, Iterable[str]], code_of: Callable[[str], str],
+    swaps: Iterable[Swap],
+) -> dict[str, frozenset[str]]:
+    """By playlist, each release gone from it with an added one of its recording there, no swap yet (U1246)."""
+    followed = {one.old for one in swaps}
+    return {
+        one.place.title: frozenset(
+            old for old in one.gone - followed
+            if any((code := code_of(row)) and one.carrying(code, new=True) for row in owner.get(old, ()))
+        )
+        for one in heard
+    }
+
+
 def renamed(swaps: Iterable[Swap]) -> dict[str, str]:
     """Each old release to the one in its place."""
     return {one.old: one.new for one in swaps}
@@ -315,4 +330,4 @@ def followed(
     }
 
 
-__all__ = ["REPLACED", "Doubt", "Heard", "Swap", "doubt", "find", "followed", "renamed", "under"]
+__all__ = ["REPLACED", "Doubt", "Heard", "Swap", "doubt", "find", "followed", "renamed", "under", "waiting"]

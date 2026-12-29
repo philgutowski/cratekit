@@ -311,7 +311,9 @@ Phillip once, in the closing questions, whether it should.
 
 **STATE.md** lets any session, this one after its context is summarized
 included, pick up the sitting cold. Keep it short and current: the sitting
-number and the `main` commit; which `crate` each card runs on; one line per
+number, the time it started, in ISO form with its offset and no space
+(`2026-12-29T09:00-08:00`), and the `main` commit; which `crate` each card
+runs on; one line per
 card with its status (todo, in progress with which order, done with the
 record commit, left open and why); every order running; every decision
 taken under the standing instruction with its reason; and the next step,
@@ -600,10 +602,29 @@ purchase or a seller he has not registered.
    `main`, list the rest for Phillip, and never touch a `grok/` branch.
 4. rekordbox and rekordboxAgent both gone, no Cratekit job running, desktop
    control released, the volume copies folder deleted with every copy in
-   it, and the throwaway audio deleted. Every test playlist the sitting or a
-   worker made is gone from rekordbox and the account with its copies, or named
-   on an open card, as CLAUDE.md's rule on test playlists says.
-4a. **The keychain handed to the night.** After the sitting's last account
+   it, and the throwaway audio deleted.
+4a. **Every playlist made since the sitting began is listed, and every test
+   one is gone.** Before the sitting's last record branch is cut, with
+   rekordbox gone, from the start time STATE.md holds:
+
+       .venv/bin/python scripts/sitting_playlists.py --since <START> --account --json > .local/attended/<DATE>-s<N>/scratch/playlists-close.json
+       .venv/bin/python scripts/sitting_playlists.py --show .local/attended/<DATE>-s<N>/scratch/playlists-close.json
+
+   It only reads. The first group is the playlists no record says a run made: a
+   test's, a person's own, or one a run made and did not name, which the run
+   shown as going then hints at. It never says which: the session knows what it
+   and its workers made. Every test playlist in either group, a
+   landing's copy of one included, is deleted with the copies shown beside it,
+   on both sides, or named on an open card, as
+   CLAUDE.md's rule on test playlists says; one the session did not make is
+   left alone and named in the report. After a deletion run both again into a
+   new file, the first adding `--earlier` with each file before it, so a copy
+   that was moved or removed is still shown. Exit 1 means something under NOT
+   READ was not read: put it right and run it again, and never call the list
+   whole until it is. The sitting's section carries what `--show FILE --record`
+   prints, which holds identifiers and no playlist name, since the repository
+   is public; the closing report carries the full print.
+4b. **The keychain handed to the night.** After the sitting's last account
    call, run `keychain_touch.py` with the night's interpreter while Phillip
    is still at the Mac, so a prompt the night would meet at its hour is
    answered now. The library drive stays attached and the Mac awake for a
@@ -613,9 +634,9 @@ purchase or a seller he has not registered.
 6. Bring STATE.md to its end state, its next step reading
    `none, the sitting is over`, then give Phillip one report he can
    paste into the Cratekit project chat: the sitting number and commit; the
-   battery result; one line per card (closed with its record commit, a new
-   card filed, or left open and what it waits on); every decision taken under
-   his standing instruction, one line each; the stale branches; and the
+   battery result; the playlists step 4a listed; one line per card (closed with its
+   record commit, a new card filed, or left open and what it waits on); every
+   decision taken under his standing instruction, one line each; the stale branches; and the
    short list only he can do (hardware, a removal of his choosing, anything
    the permission system refused), each with the one step it needs. Post a
    final macOS notification that the sitting is done.

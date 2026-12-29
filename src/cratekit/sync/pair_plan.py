@@ -456,10 +456,23 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             return stood_for.get(content_id) or as_key(content_id)
 
         base_rekordbox = tuple(held_as(member.content_id) for member in base_members)
+        # R-3281. A ROW A SYNC PUT IN FOR ANOTHER IT HAD TAKEN OUT is that track's, and no addition,
+        # but for one a person has put in since.
+        track_rows: dict[str, set[str]] = {}
+        for key, content_id in (*((as_key(row), row) for row in current_rows), *content_of.items()):
+            track_rows.setdefault(key, set()).update(current_rows.get(content_id, ()))
+        base_rekordbox += tuple(
+            key
+            for key, own in ((held_as(row), said.get(_pairs.ROW_BACK)) for row, said in held.rows_out.items())
+            if own and key in base_account and key not in base_rekordbox and track_rows.get(key, set()) <= {own}
+        )
         readded = {
             held_as(content_id)
             for content_id, row_ids in current_rows.items()
-            if content_id in base_rows and not (row_ids & base_rows[content_id])
+            if content_id in base_rows
+            and not (row_ids & base_rows[content_id])
+            # R-3281. Nor one a sync took out and put in again itself.
+            and row_ids != {held.rows_out.get(content_id, {}).get(_pairs.ROW_BACK)}
         }
         # A folded base dates from when the stopped write that began it did.
         synced = (
@@ -523,6 +536,27 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                 rekordbox_removed[held_as(content_id)] = max(
                     one.updated for one in read if one is not None and one.updated is not None
                 )
+        # R-3281. A ROW A SYNC TOOK OUT ITSELF is no person's removal, so one the account dates later
+        # than the list that sync read was put back there since, whether or not the snapshot dated it.
+        for content_id, said in held.rows_out.items():
+            key, at = held_as(content_id), placeholders.parse_hearted(said[_pairs.ROW_AT])
+            now = account_added.get(key)
+            if at is None or now is None or now <= at:
+                continue
+            put_in_again = said.get(_pairs.ROW_BACK)
+            if put_in_again != said.get(_pairs.ROW_GONE) and put_in_again in base_rows.get(content_id, ()):
+                # A sync that stopped had it back on both sides, which is the base this is read against,
+                # and none took it out since.
+                continue
+            if put_in_again not in (None, said.get(_pairs.ROW_GONE)) and getattr(stamped.get(put_in_again), "updated", None) is None:
+                # A person took out what a sync had put in again, and nothing says when.
+                continue
+            account_readded.add(key)
+            # BUT A PERSON MAY HAVE TAKEN IT OUT SINCE, there again by a sync or by hand.
+            rekordbox_removed[key] = max([at, *_taken_out_since(
+                reader, key, content_id, stamped, codes=codes, alias=alias, as_key=as_key,
+                own={one.get(_pairs.ROW_GONE) for one in held.rows_out.values()},
+            )])
         in_order = None
         if left is not None and len(stopped_write.bases) > 1:
             # R-3025. WHO CHANGED THE ORDER IS JUDGED AS IT IS WITHOUT THE OTHER STOPS, or
@@ -1223,6 +1257,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     awaiting: list[Named] = []
     on_hold: list[Named] = []
     landing_unread: list[Named] = []
+    landing_undone: list[Named] = []
     ambiguous: list[Named] = []
     lacking = [
         remote_of(key) for key in merged.add_rekordbox if remote_of(key) not in known
@@ -1270,7 +1305,10 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             if content_id not in live_here:
                 adds.append(content_id)
             continue
-        if remote_id in queued_before:
+        if land_again := _undone(reader, tracks.get(remote_id)):
+            # R-3304. ITS FILE IS IN THE LIBRARY, so it is never downloaded beside it.
+            landing_undone.append(_with_reason(names[key], land_again.command))
+        elif remote_id in queued_before:
             awaiting.append(names[key])
         elif held_for_choice(held, remote_id, dates):
             # U221. A twin's missing track waits for the author's choice until
@@ -1440,6 +1478,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         awaiting=tuple(awaiting),
         on_hold=tuple(on_hold),
         landing_unread=tuple(landing_unread),
+        landing_undone=tuple(landing_undone),
         ambiguous=tuple(ambiguous),
         tied=tuple(tied),
         siblings=siblings,
@@ -1465,6 +1504,10 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         account_dates=dict(dates),
         account_before=account_before,
         account_listed=tuple(listed_order or account_now),
+        read_at=listed_at,
+        rows_out_as_another={} if base is None else {
+            one: row for one in held.rows_out if (row := content_of.get(held_as(one), one)) != one
+        },
         listed_at=listed_at if stopped_write is not None else "",
         stops_sent_at=pair_stopped.last_sent(stopped_write.stops) if stopped_write is not None else "",
         order_judged=judging,
@@ -1727,6 +1770,33 @@ def _service_edits(
             withdrawn.append(replace(names[key], remote_id=one, reason=reason))
     return relinks, tuple(relinked), tuple(withdrawn), tuple(person_took)
 
+
+
+def _taken_out_since(
+    reader: _Reader,
+    key: str,
+    content_id: str,
+    stamped: Mapping[str, Any],
+    *,
+    codes: Mapping[str, str],
+    alias: Callable[[str], str],
+    as_key: Callable[[str], str],
+    own: Collection[str | None],
+) -> list[datetime]:
+    """When a person took each membership of ``key``'s track out of rekordbox (R-3281).
+
+    Of ``content_id``, the row it held, or of another of the track's recording that is no other track's.
+    ``own`` is the memberships a sync took out itself.
+    """
+    since = [
+        one for one in stamped.values()
+        if one.removed and one.updated is not None and one.row_id not in own
+    ]
+    others = {one.content_id for one in since if as_key(one.content_id) in (key, row_key(one.content_id))}
+    said = {code for remote_id, code in codes.items() if code and alias(remote_id) == key}
+    rows = playlist_pair.content(reader.db, others) if others - {content_id} else {}
+    its = {content_id, *(one for one, row in rows.items() if _code(reader.cfg, row) in said)}
+    return [one.updated for one in since if one.content_id in its]
 
 
 def _own_adds_taken_off(
@@ -4197,7 +4267,23 @@ def _owned(
         landed = reader.landed_since(reader.queued_at[remote_id])
         if landed.get(codes[remote_id]):
             found[remote_id] = landed[codes[remote_id]]
+    # R-3304. A TRACK WHOSE LANDED FILE LOST ITS ROW is the standing landed row of
+    # its code, or the row that holds the file again, so no second row is asked for.
+    # No job need have queued it.
+    for remote_id in lacking:
+        again = _undone(reader, tracks.get(remote_id)) if remote_id not in found else None
+        if again is not None:
+            held = reader.landed_since(None).get(codes[remote_id]) or ((again.row,) if again.row else ())
+            if held:
+                found[remote_id] = held
     return found
+
+
+
+def _undone(reader: _Reader, track: Mapping[str, Any] | None) -> Any:
+    """The landed file carrying the track's ISRC whose own row is gone, or None (R-3304)."""
+    code = match.isrc_token((track or {}).get("isrc"))
+    return reader.landings_undone.get(code) if code else None
 
 
 

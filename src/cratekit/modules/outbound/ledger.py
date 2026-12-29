@@ -232,6 +232,7 @@ def _mirror_document(value: Mapping[str, Any]) -> dict[str, Any]:
             if (placed := _placements(value.get("placed")))
             else {}
         ),
+        **({"partial": moved} if (moved := _moved_alone(value)) else {}),
     }
 
 
@@ -307,6 +308,11 @@ def _placements(value: Any) -> dict[str, dict[str, str]]:
 def _asked(record: Mapping[str, Any]) -> dict[str, str]:
     """A mirrored playlist's unconfirmed adds, track to when each was asked for (R-2986)."""
     return _placements({"asked": record.get("unconfirmed")}).get("asked", {})
+
+
+def _moved_alone(record: Mapping[str, Any]) -> dict[str, str]:
+    """Each track a run over named folders moved in one, to when (U1246)."""
+    return _placements({"at": record.get("partial")}).get("at", {})
 
 
 def _still_kept(record: Mapping[str, Any]) -> dict[str, dict[str, str]]:
@@ -619,6 +625,9 @@ class MirrorFolder:
     #: account edit placed in rekordbox that the account does not hold yet, to
     #: that membership's time, which the edit rule reads as no person's change.
     placed: Mapping[str, Mapping[str, str]] = field(default_factory=dict)
+    #: Each track a run put on or took off here while another genre folder was left out
+    #: of it, to when (U1246): an edit there from before then was not read.
+    partial: Mapping[str, str] = field(default_factory=dict)
     #: The rekordbox folder it mirrors, by node id, or ``""`` (U1160).
     node_id: str = ""
     #: The name the account folder still carries when it is not the record's own (U1160).
@@ -650,6 +659,7 @@ def mirror_folders(cfg: config.Config) -> dict[str, MirrorFolder]:
                 for title, entry in (record.get("playlists") or {}).items()
             },
             placed=_placements(record.get("placed")),
+            partial=_moved_alone(record),
             node_id=str(record.get("node_id") or ""),
             account_name=str(record.get("account_name") or ""),
         )
@@ -780,7 +790,9 @@ from cratekit.modules.outbound.ledger_reserve import (  # noqa: E402, F401
 from cratekit.modules.outbound.ledger_settle import (  # noqa: E402, F401
     follow_swaps,
     forget_label_dated,
+    forget_mirror_partial,
     forget_mirror_playlist,
+    forget_mirror_refused,
     forget_set_tracks,
     record_heart,
     record_label_pruned,
@@ -788,6 +800,7 @@ from cratekit.modules.outbound.ledger_settle import (  # noqa: E402, F401
     record_mirror_agreed,
     record_mirror_links,
     record_mirror_misses,
+    record_mirror_partial,
     record_mirror_refused,
     record_mirror_removing,
     record_mirror_swaps,
