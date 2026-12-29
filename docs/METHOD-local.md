@@ -279,7 +279,8 @@ installed, and writes the line above into its job log, its run summary and its
 its line names the failing ids new since the run before and those gone since
 it, read from the ids each run keeps in an Actions cache entry, or says that
 no earlier run's ids were found, which is no comparison and never nothing
-new. It settles the rest of what a clean macOS settles. It cannot settle what
+new. It runs in two parts at once (U1222), and the line is its last job's, over
+both: a part cut off or missing reads `suite missing` and red. It settles the rest of what a clean macOS settles. It cannot settle what
 reads this Mac (the timing calibration's magnitude, which a runner refuses to
 size a threshold from while its test proves the file's shape there, the
 library volume, the live account, rekordbox, the keychain). Since U1175 a

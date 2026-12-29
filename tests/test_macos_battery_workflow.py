@@ -1,4 +1,4 @@
-"""The nightly macOS battery workflow and its one line verdict (U1005)."""
+"""The nightly macOS battery workflow, its two parts (U1222) and its one line verdict (U1005)."""
 
 from __future__ import annotations
 
@@ -24,14 +24,15 @@ def _triggers(workflow: dict) -> dict:
     return workflow.get("on", workflow.get(True))
 
 
-def _steps(workflow: dict) -> list[dict]:
-    (job,) = workflow["jobs"].values()
-    return job["steps"]
+def _steps(workflow: dict, job: str = "part") -> list[dict]:
+    """A job's steps: a `part` runs the battery's commands, `battery` says the verdict."""
+    return workflow["jobs"][job]["steps"]
 
 
 def test_it_runs_on_macos(workflow):
-    (job,) = workflow["jobs"].values()
-    assert job["runs-on"].startswith("macos")
+    assert set(workflow["jobs"]) == {"split", "part", "battery"}
+    # Every job, since a cache entry is keyed on its path and a runner's differs by system.
+    assert {job["runs-on"] for job in workflow["jobs"].values()} == {"macos-15"}
 
 
 def test_it_runs_nightly_and_on_demand_and_never_on_a_pull_request(workflow):
@@ -85,7 +86,7 @@ def test_it_installs_the_dev_and_analysis_extras_and_caches_the_venv_by_dependen
 
 
 def test_it_uploads_the_report_and_summary_named_for_the_commit(workflow):
-    steps = _steps(workflow)
+    steps = _steps(workflow, "battery")
     upload = next(s for s in steps if s.get("uses", "").startswith("actions/upload-artifact@"))
     assert upload["if"] == "always()"
     assert "${{ github.sha }}" in upload["with"]["name"]
@@ -93,19 +94,22 @@ def test_it_uploads_the_report_and_summary_named_for_the_commit(workflow):
     runs = "\n".join(step.get("run", "") for step in steps)
     # Outside the checkout: the scan reads untracked files, and a junit report
     # carries the runner's hostname.
-    assert '--junitxml="$RUNNER_TEMP/macos-battery/junit.xml"' in runs
+    assert '--junit "$RUNNER_TEMP/macos-battery/junit.xml"' in runs
+    parts = "\n".join(step.get("run", "") for step in _steps(workflow))
+    assert '--junitxml="$RUNNER_TEMP/macos-battery-parts/part-$PART/junit.xml"' in parts
     summary = next(s for s in steps if s.get("name") == "Summary")
     assert summary["if"] == "always()"
     assert "set -o pipefail" in summary["run"]
+    assert '--notes "$OUT/parts.txt"' in summary["run"]
     assert '| tee "$OUT/summary.txt"' in summary["run"], "the line reaches the job log"
     assert '>> "$GITHUB_STEP_SUMMARY"' in summary["run"]
     assert '--sha "$SHA" --ruff "$RUFF" --suite "$SUITE" --scan "$SCAN"' in summary["run"]
     assert '--previous "$IDS/failing-ids.txt" --ids-out "$IDS/failing-ids.txt"' in summary["run"]
     assert summary["env"] == {
         "SHA": "${{ github.sha }}",
-        "RUFF": "${{ steps.ruff.outcome }}",
-        "SUITE": "${{ steps.suite.outcome }}",
-        "SCAN": "${{ steps.scan.outcome }}",
+        "RUFF": "${{ steps.gather.outputs.ruff }}",
+        "SUITE": "${{ steps.gather.outputs.suite }}",
+        "SCAN": "${{ steps.gather.outputs.scan }}",
         "IDS": "${{ runner.temp }}/macos-battery-ids",
     }
 
@@ -114,7 +118,7 @@ def test_each_run_keeps_its_ids_where_the_next_reads_them_with_no_new_permission
     """U1175: one cache entry per run, restored by prefix before the summary and
     saved after it, on the one path a cache entry's version is keyed on."""
     assert workflow["permissions"] == {"contents": "read"}
-    steps = _steps(workflow)
+    steps = _steps(workflow, "battery")
     summary = next(i for i, s in enumerate(steps) if s.get("name") == "Summary")
     restore = next(s for s in steps if s.get("id") == "previous-ids")
     save = next(s for s in steps if s.get("id") == "save-ids")
@@ -137,11 +141,14 @@ def test_each_check_runs_whatever_the_one_before_it_said(workflow):
     assert all(step["continue-on-error"] is True for step in checks.values())
 
 
-def test_a_red_check_fails_the_run(workflow):
-    verdict = _steps(workflow)[-1]
+@pytest.mark.parametrize(
+    ("job", "said"), [("part", "steps.{}.outcome"), ("battery", "steps.gather.outputs.{}")]
+)
+def test_a_red_check_fails_the_run(workflow, job, said):
+    verdict = _steps(workflow, job)[-1]
     assert verdict["if"] == "always()"
     expected = [
-        f'test "${{{{ steps.{check}.outcome }}}}" = success' for check in ("ruff", "suite", "scan")
+        f'test "${{{{ {said.format(check)} }}}}" = success' for check in ("ruff", "suite", "scan")
     ]
     assert verdict["run"].strip().splitlines() == expected
 
@@ -359,3 +366,38 @@ def test_the_script_takes_the_record_paths(summary_module, tmp_path, capsys):
     assert summary_module.main(argv) == 0
     assert f"  gone since {EARLIER}: 1" in capsys.readouterr().out
     assert out.read_text() == f"{HEADER}{SHA}\n"
+
+
+# The two parts (U1222).
+
+
+def test_a_run_with_a_part_missing_names_what_it_read_and_compares_nothing(
+    summary_module, tmp_path
+):
+    """Its ids are some of the failing ones, so a gone id could be one that never ran."""
+    record = _earlier(tmp_path, "tests.test_z::test_other_part")
+    line = summary_module.summary(
+        _report(tmp_path, PASS + FAIL), SHA, "missing", "missing", "missing",
+        previous=record, ids_out=record,
+    )
+    assert line.splitlines() == [
+        f"macOS battery red at {SHA}: 1 passed, 1 failed, 0 skipped, "
+        "ruff missing, suite missing, scan missing",
+        "  tests.test_b::test_bad",
+        "  a part of this run left no report, so nothing is compared",
+    ]
+    assert record.read_text() == f"# macOS battery report unread at {SHA}\n"
+
+
+def test_the_notes_on_the_parts_come_last_and_leave_the_verdict_first(
+    summary_module, tmp_path, capsys
+):
+    notes = tmp_path / "parts.txt"
+    notes.write_text("  part 1 of 2 took 30 of its 90 minutes\n")
+    argv = [str(_report(tmp_path, PASS)), "--sha", SHA, "--ruff", "success"]
+    argv += ["--suite", "success", "--scan", "success", "--notes"]
+    assert summary_module.main([*argv, str(notes)]) == 0
+    said = capsys.readouterr().out.splitlines()
+    assert said[0].startswith("macOS battery green")
+    assert said[-1] == "  part 1 of 2 took 30 of its 90 minutes"
+    assert summary_module.main([*argv, str(tmp_path / "absent.txt")]) == 0

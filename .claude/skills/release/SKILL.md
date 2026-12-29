@@ -90,8 +90,8 @@ This is a dry run, the default:
 
 Its first job refuses a run on another branch, or a `sha` that is not the
 commit the run started on, and writes the plan into the run summary. The
-nightly battery then runs on that commit, up to 90 minutes, and a red one ends
-the run. With `inputs[cut]=true`, and only over a green battery, the last job
+nightly battery then runs on that commit, in two parts at once of up to 90
+minutes (U1222), and a red one ends the run. With `inputs[cut]=true`, and only over a green battery, the last job
 runs `cut --expect SHA --battery-line FILE` on a fresh checkout of `main`: it
 refuses if `main` moved since the bump was judged, and reads the standing
 battery line this same run measured. A cut needs no dry run before it, since
