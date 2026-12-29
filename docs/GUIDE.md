@@ -3288,7 +3288,7 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   the same step. A night pass and the menu bar app's Sync plan it too
   (`crate sync land --pairs`) and stop at its gates answering neither; the
   app's approval window shows each twin and Tidal playlist with the tracks it
-  adds, takes off and queues, and on the rekordbox side the rows it keeps,
+  adds, takes off, moves to another place (counted, U1224) and queues, and on the rekordbox side the rows it keeps,
   counted under `kept, relinked to a new release` and `kept, withdrawn by the
   service` and listed under their playlist (U1186), and finishes it on your
   Approve, once the pass has rehearsed its rekordbox half where the rule
@@ -3372,6 +3372,28 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   `rehearsal requirement` and `rehearsal_verdict`, and each rekordbox write
   of a plan that only adds is marked so, so a commit that would change a row
   already there is refused `adds-only-violated` and rolled back.
+- A sync that changes an order says how many tracks change place on each side
+  (U1224), as the fewest that have to move, so one track taken to the front of
+  forty counts as one. A track added or taken off is not one of them. Both gates
+  show it under `tracks that change place`, on each playlist's row of `pairs to
+  sync` (`rekordbox_moves`, `account_moves`) and as `moved` on its `order` item,
+  and the closing message says it of each side it wrote, never of a side you
+  skipped, nor of a Tidal order Tidal does not show yet. A paired phone is never
+  shown these gates, so it says none of it.
+- The order each side had before is kept for 30 days (U1224), before anything is
+  written, for every pair whose tracks the sync moves, or whose order it sends to
+  Tidal where Tidal already holds two or more of its tracks, since even placing
+  an added track takes others to the front one by one. It is one file per pair in
+  `pair_orders` in the installation's state directory, readable by your account
+  alone, named by the run that moved them and holding both sides' tracks in
+  order by id, artist and title. The closing message names the folder and the
+  run. A kept order is never written over: a stopped sync you continue leaves the
+  file from before it first ran, and puts the orders it finds in a second one
+  when it has to plan again and they differ, `kept` saying when. One that
+  finishes a stopped sync names that run under `finishes`, whose own file holds
+  the order before the stop. The first `crate sync pair` after the 30
+  days removes a file. If the order cannot be kept, the sync stops with nothing
+  written. No verb puts an earlier order back yet.
 - It plans once; the rekordbox gate `sync.pair.rekordbox` then the account
   gate `sync.pair.account` (each `apply` or `skip`) reuse the plan. A playlist
   changed before the write refuses as stale, naming each list that moved and

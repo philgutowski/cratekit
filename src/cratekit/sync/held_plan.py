@@ -211,10 +211,15 @@ def release(run_id: str) -> None:
             pass
 
 
-def prune(*, keep: str = "", now: float | None = None) -> int:
-    """Remove held plans older than :data:`KEEP`, except ``keep``'s. Returns how many."""
-    directory = config.state_path(STATE_KEY)
-    cutoff = (time.time() if now is None else now) - KEEP.total_seconds()
+def prune(
+    *, keep: str = "", now: float | None = None, key: str = STATE_KEY, keep_for: timedelta = KEEP
+) -> int:
+    """Remove held plans older than :data:`KEEP`, except ``keep``'s. Returns how many.
+
+    ``key`` and ``keep_for`` name another state directory of one file a run, and its age (U1224).
+    """
+    directory = config.state_path(key)
+    cutoff = (time.time() if now is None else now) - keep_for.total_seconds()
     removed = 0
     try:
         found = sorted(directory.glob("*.json"))
