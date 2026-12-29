@@ -2738,20 +2738,19 @@ def _added_unsent(
     asked = _asked_before(write, unread, alias=alias)
     last = (write.stops or (write,))[-1]
     started = pair_merge.appended(last.start, (), last.target)
-    return _still_last(stood, map(alias, started), map(alias, listed), asked.keys())
+    return _still_last(stood, map(alias, started), map(alias, listed), asked)
 
 
 def _asked_before(
     write: pair_stopped.StoppedWrite, unread: Collection[str], *, alias: Callable[[str], str]
-) -> dict[str, set[str]]:
-    """The keys an order of ``write`` or a stop beside it took past an unread track, each with those (R-3131)."""
-    asked: dict[str, set[str]] = {}
+) -> frozenset[str]:
+    """The keys an order of ``write`` or a stop beside it took past an unread track to just before it (R-3131)."""
+    asked: set[str] = set()
     for one in write.stops or (write,):
         started = pair_merge.appended(one.start, (), one.target)
-        for track in one.target:
-            if track not in unread and (past := pair_merge.passed_by(track, one.target, started).intersection(unread)):
-                asked.setdefault(alias(track), set()).update(map(alias, past))
-    return asked
+        taken = {alias(track) for track in one.target if pair_merge.passed_by(track, one.target, started).intersection(unread)}
+        asked.update(map(alias, _just_before(one.target, taken, unread, alias=alias)))
+    return frozenset(asked)
 
 
 def _parted(
