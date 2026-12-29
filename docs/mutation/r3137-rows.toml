@@ -157,10 +157,12 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py"]
 old = '''
-        tuple(one for one in taking if one in unread) if account_order is not None and not ended else ()
+        tuple(one for one in taking if one in unread and alias(one) not in moved_since)
+        if account_order is not None and not ended
 '''
 new = '''
-        tuple(one for one in taking if one in unread) if not ended else ()
+        tuple(one for one in taking if one in unread and alias(one) not in moved_since)
+        if not ended
 '''
 
 [[rows]]
@@ -170,10 +172,12 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py"]
 old = '''
-        tuple(one for one in taking if one in unread) if account_order is not None and not ended else ()
+        tuple(one for one in taking if one in unread and alias(one) not in moved_since)
+        if account_order is not None and not ended
 '''
 new = '''
-        tuple(one for one in taking if one in unread) if account_order is not None else ()
+        tuple(one for one in taking if one in unread and alias(one) not in moved_since)
+        if account_order is not None
 '''
 
 [[rows]]
@@ -183,10 +187,12 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py"]
 old = '''
-        tuple(one for one in taking if one in unread) if account_order is not None and not ended else ()
+        tuple(one for one in taking if one in unread and alias(one) not in moved_since)
+        if account_order is not None and not ended
 '''
 new = '''
-        tuple(unread) if account_order is not None and not ended else ()
+        tuple(one for one in unread if alias(one) not in moved_since)
+        if account_order is not None and not ended
 '''
 
 [[rows]]
@@ -341,6 +347,21 @@ old = '''
 '''
 new = '''
         finishing_owed=stopped is not None,
+'''
+
+[[rows]]
+id = "N24_followed"
+description = "plan: a track the finish follows where the person put it (R-3121) is named too, so a side skipped then loses the move"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''
+        tuple(one for one in taking if one in unread and alias(one) not in moved_since)
+        if account_order is not None and not ended
+'''
+new = '''
+        tuple(one for one in taking if one in unread)
+        if account_order is not None and not ended
 '''
 
 [[dropped]]
