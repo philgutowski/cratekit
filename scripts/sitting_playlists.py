@@ -19,7 +19,7 @@ going and names none is shown as that and no more. On the account the product's
 own ledger is read as well.
 
 COPIES are by name, or by the landing record that ties an account playlist to its
-INBOX one, among this listing and each earlier one given with ``--earlier``.
+INBOX one and its permanent one, among this listing and each earlier one given with ``--earlier``.
 
 WHAT COULD NOT BE READ IS SAID, the rest is still listed, and the exit is 1.
 ``--record`` prints identifiers, counts, times and runs with no playlist or folder
@@ -41,7 +41,7 @@ sys.path.insert(0, str(REPO / "src"))
 
 from cratekit.core import config, provider_gate, rb_writer, session  # noqa: E402
 from cratekit.core.cause import CratekitError  # noqa: E402
-from cratekit.sync import pair_read  # noqa: E402
+from cratekit.sync import pair_read, twins  # noqa: E402
 from cratekit.write import collection_export  # noqa: E402
 
 #: The two places a playlist is listed from.
@@ -99,6 +99,7 @@ class Records:
     """The session log, read once: what each record names, and when its run was going."""
 
     def __init__(self, cfg: config.Config) -> None:
+        self.cfg = cfg
         records, unread = session.scan_log(cfg)
         self.unread = session.unread_clause(unread, cfg) if unread else ""
         self.unread_names = sorted(path.name for path in unread)
@@ -110,9 +111,21 @@ class Records:
 
     @staticmethod
     def _said(record: session.SessionRecord) -> str:
-        of_pass = record.detail.get("pass")
-        said = f"{record.workflow} {record.session_id}"
-        return f"{said} of pass {of_pass}" if isinstance(of_pass, str) and of_pass else said
+        """The verb and its session, never its pass, whose name a person may have typed."""
+        return f"{record.workflow} {record.session_id}"
+
+    def tied(self) -> dict[str, frozenset[str]]:
+        """Each playlist a landing took an account playlist into, or made its twin, to that account one.
+
+        The INBOX ones are read by the sync's own reader, the twins beside them.
+        """
+        found = {account: set(ids) for account, ids in
+                 pair_read.landed_inbox_playlists(self.cfg)[0].items()}
+        for record, *_when in self.runs:
+            for entry in record.detail.get(twins.RECORD_KEY) or ():
+                if isinstance(entry, Mapping) and entry.get("id") and entry.get("account"):
+                    found.setdefault(str(entry["account"]), set()).add(str(entry["id"]))
+        return {account: frozenset(ids | {account}) for account, ids in found.items()}
 
     def about(self, playlist_id: str, made: datetime | None) -> dict[str, list[str]]:
         """The runs that made a playlist, that only name it, and that were going and do not."""
@@ -161,7 +174,10 @@ def rekordbox_rows(cfg: config.Config, since: datetime, records: Records) -> lis
         nodes = {str(row.ID): row for row in db.get_playlist() if not rb_writer.node_removed(row)}
         for identifier, row in nodes.items():
             made = _made_at(row.created_at)
-            if rb_writer.is_folder(row) or (made is not None and made < since):
+            # THE LATER OF THE TWO, where the clocks going back repeat an hour the
+            # binding's local time does not tell apart, so none is left out.
+            latest = made and row.created_at.replace(fold=1).astimezone()
+            if rb_writer.is_folder(row) or (latest is not None and latest < since):
                 continue
             plain = rb_writer.is_plain_playlist(row)
             tracks = sum(
@@ -227,7 +243,7 @@ def _why(what: str, exc: Exception) -> str:
 
 
 def _copies(rows: Sequence[dict[str, Any]], earlier: Sequence[Mapping[str, Any]],
-            linked: Mapping[str, frozenset[str]]) -> None:
+            linked: Iterable[frozenset[str]]) -> None:
     """Put beside each row every other showing of it: same name or tied by a landing, elsewhere."""
     now = {(row["where"], row["id"]) for row in rows}
     shown = [(row, "") for row in rows]
@@ -239,8 +255,7 @@ def _copies(rows: Sequence[dict[str, Any]], earlier: Sequence[Mapping[str, Any]]
             if place == (row["where"], row["id"], row["folder"]) or place in beside:
                 continue
             same = (other["where"], other["id"]) == (row["where"], row["id"])
-            tied = (other["id"] in linked.get(row["id"], ())
-                    or row["id"] in linked.get(other["id"], ()))
+            tied = any(row["id"] in held and other["id"] in held for held in linked)
             if not (same or tied or other["name"].casefold() == row["name"].casefold()):
                 continue
             beside[place] = {
@@ -261,7 +276,7 @@ def listing(cfg: config.Config, since: datetime, *, account: bool,
     rows: list[dict[str, Any]] = []
     try:
         rows += rekordbox_rows(cfg, since, records)
-    except (CratekitError, OSError) as exc:
+    except (CratekitError, OSError, ValueError) as exc:
         unread.append(_why("rekordbox's playlists", exc))
     if account:
         try:
@@ -271,8 +286,7 @@ def listing(cfg: config.Config, since: datetime, *, account: bool,
             unread.append(_why("the account's playlists", exc))
     rows.sort(key=lambda row: (row["made"] is None, bool(row["made_by"]), row["made"] or "",
                                row["where"], row["id"]))
-    linked, _unread = pair_read.landed_inbox_playlists(cfg)
-    _copies(rows, earlier, linked)
+    _copies(rows, earlier, tuple(records.tied().values()))
     return {
         "format": FORMAT, "since": since.isoformat(timespec="seconds"),
         "read": datetime.now().astimezone().isoformat(timespec="seconds"),
@@ -305,7 +319,8 @@ def _line(row: Mapping[str, Any], *, public: bool, partial: bool) -> list[str]:
     lines = [f"- {row['where']}: {what}{name}{tracks}, made {row['made'] or 'at no recorded time'}, "
              f"id {row['id']}, {by}"]
     if row["named_by"]:
-        lines.append(f"    named by {' and '.join(row['named_by'])}, which did not make it")
+        lines.append(f"    named by {' and '.join(row['named_by'])}"
+                     + (", which was not going when it was made" if row["made"] else ""))
     if row["going"] and not row["made_by"]:
         lines.append(f"    going when it was made, and names no such playlist: {' and '.join(row['going'])}")
     for copy in row["copies"]:

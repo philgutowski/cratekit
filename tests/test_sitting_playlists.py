@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -156,6 +157,13 @@ def test_a_run_going_that_names_no_playlist_is_shown_and_is_not_a_maker(machine,
     assert "names no such playlist: playlist-pair run-1" in script.text(found)
 
 
+def test_a_run_that_ended_before_is_not_said_to_be_going(machine, script, capsys):
+    _node(machine, "77001", "Hand Made")
+    _record(machine, "playlist-pair", {}, began=BEFORE, ended=BEFORE)
+    row = _by_id(_asked(script, capsys))["77001"]
+    assert row["made_by"] == row["named_by"] == row["going"] == []
+
+
 def test_an_unreadable_record_is_said_and_every_no_record_is_qualified(machine, script, capsys):
     _node(machine, "77001", "Hand Made")
     log = session.log_dir(machine)
@@ -283,7 +291,11 @@ def test_a_landing_that_took_an_account_playlist_is_not_its_maker_and_ties_the_c
     (permanent,) = [one for one, row in rows.items()
                     if row["name"] == "Sunset Warmup" and row["where"] == script.REKORDBOX]
     assert {c["id"] for c in rows[WARM_ID]["copies"]} == {warm, permanent}
-    assert [c["id"] for c in rows[warm]["copies"]] == [WARM_ID]
+    assert {c["id"] for c in rows[warm]["copies"]} == {WARM_ID, permanent}
+    # WITH THE ACCOUNT NOT READ the two landed copies are still beside each other.
+    assert script.main(["--since", made.isoformat(), "--json"]) == 0
+    rows = _by_id(json.loads(capsys.readouterr().out))
+    assert [c["id"] for c in rows[warm]["copies"]] == [permanent]
 
 
 @pytest.mark.parametrize("part", ["listing", "folders"])
@@ -304,6 +316,34 @@ def test_an_account_not_reached_is_said_and_rekordbox_is_still_listed(
     (unread,) = found["unread"]
     assert unread.startswith("the account's") and "(unavailable-transient)" in unread
     assert "/made/up" not in unread
+
+
+def test_a_ledger_not_read_is_said_and_the_account_is_still_listed(
+        machine, account, script, capsys, monkeypatch):
+    account("acc-1", "Tidal Test")
+
+    def torn(_cfg, _asked):
+        raise refuse("unavailable-transient", "made up", origin=("test",))
+
+    monkeypatch.setattr(ledger, "product_made_among", torn)
+    found = _asked(script, capsys, "--account", code=1)
+    assert "acc-1" in _by_id(found) and found["unread"][0].startswith("the ledger of what")
+
+
+@pytest.fixture
+def pacific(monkeypatch):
+    """This process west of UTC, where the clocks go back at 09:00 UTC on 2026-11-01."""
+    monkeypatch.setenv("TZ", "America/Los_Angeles")
+    time.tzset()
+    yield
+    monkeypatch.undo()
+    time.tzset()
+
+
+def test_the_hour_the_clocks_repeat_leaves_no_playlist_out(machine, script, capsys, pacific):
+    _node(machine, "77001", "Second Half Past One", made=datetime(2026, 11, 1, 9, 30, tzinfo=timezone.utc))
+    assert script.main(["--since", "2026-11-01T09:15Z", "--json"]) == 0
+    assert "77001" in _by_id(json.loads(capsys.readouterr().out))
 
 
 def test_rekordbox_not_read_is_said_and_never_an_empty_list(

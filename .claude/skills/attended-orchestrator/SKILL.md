@@ -309,7 +309,8 @@ Phillip once, in the closing questions, whether it should.
 
 **STATE.md** lets any session, this one after its context is summarized
 included, pick up the sitting cold. Keep it short and current: the sitting
-number, the time it started and the `main` commit; which `crate` each card
+number, the time it started, in ISO form with its offset and no space
+(`2026-12-29T09:00-08:00`), and the `main` commit; which `crate` each card
 runs on; one line per
 card with its status (todo, in progress with which order, done with the
 record commit, left open and why); every order running; every decision
@@ -610,8 +611,9 @@ purchase or a seller he has not registered.
    It only reads. The first group is the playlists no record says a run made: a
    test's, a person's own, or one a run made and did not name, which the run
    shown as going then hints at. It never says which: the session knows what it
-   and its workers made. Every test playlist among them is deleted with
-   the copies shown beside it, on both sides, or named on an open card, as
+   and its workers made. Every test playlist in either group, a
+   landing's copy of one included, is deleted with the copies shown beside it,
+   on both sides, or named on an open card, as
    CLAUDE.md's rule on test playlists says; one the session did not make is
    left alone and named in the report. After a deletion run both again into a
    new file, the first adding `--earlier` with each file before it, so a copy

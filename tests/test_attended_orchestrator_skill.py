@@ -536,7 +536,8 @@ def test_the_sitting_lists_the_playlists_it_made_as_it_closes(text, flat):
     assert "Before the sitting's last record branch is cut" in step
     assert "carries what `--show FILE --record` prints" in step
     assert "one the session did not make is left alone" in step
-    assert "the sitting number, the time it started" in flat
+    assert "the sitting number, the time it started, in ISO form with its offset" in flat
+    assert "Every test playlist in either group, a landing's copy of one included" in step
     script = (REPO_ROOT / "scripts" / "sitting_playlists.py").read_text()
     for flag in set(re.findall(r"--[a-z]+", step)):
         assert f'"{flag}"' in script, flag

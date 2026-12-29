@@ -247,11 +247,11 @@ def _credited_ids(release: Any) -> tuple[str, ...]:
 
 
 def _stamp(value: Any) -> str | None:
-    """The client's last updated stamp of a listed playlist as text, ``None`` when it gave none (R-1716).
+    """A listed playlist's last updated or created stamp as text, ``None`` when it gave none (R-1716).
 
-    The client parses the listing's ``lastUpdated`` into a ``datetime``; read
-    only as a mark that moves when the playlist is written, so never compared
-    by order, and anything else reads as no stamp.
+    The client parses each into a ``datetime``, and anything else reads as no
+    stamp. The last updated one is only a mark that moves when the playlist is
+    written, never compared by order; the created one is a moment (U1241).
     """
     if isinstance(value, datetime):
         return value.isoformat()
