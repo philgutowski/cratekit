@@ -1,0 +1,98 @@
+{
+ "NULL_CONTROL": {
+  "result": "survived",
+  "failed": [],
+  "tests_run": 348
+ },
+ "M1_notch_never_read": {
+  "result": "killed",
+  "failed": [
+   "IconPlaceTests.testAFrameThatCannotBeReadIsNeverHidden",
+   "IconPlaceTests.testAMenuBarThatHidesItselfIsItsOwnDisplaysWhereTwoAreStacked",
+   "IconPlaceTests.testAMenuBarThatHidesItselfIsReadByItsColumn",
+   "IconPlaceTests.testASecondDisplayIsReadAgainstItsOwnFrame",
+   "IconPlaceTests.testAnIconUnderTheNotchIsHidden",
+   "IconPlaceTests.testMostOfTheIconDecidesAtTheNotchsEdge"
+  ],
+  "tests_run": 17
+ },
+ "M2_off_the_display_shown": {
+  "result": "killed",
+  "failed": [
+   "IconPlaceTests.testAnIconOffTheDisplayIsHidden"
+  ],
+  "tests_run": 17
+ },
+ "M3_unread_frame_kept": {
+  "result": "killed",
+  "failed": [
+   "IconPlaceTests.testAFrameThatCannotBeReadIsNeverHidden"
+  ],
+  "tests_run": 17
+ },
+ "M4_no_frame_reads_hidden": {
+  "result": "killed",
+  "failed": [
+   "IconPlaceTests.testAFrameThatCannotBeReadIsNeverHidden"
+  ],
+  "tests_run": 17
+ },
+ "M5_every_icon_must_show": {
+  "result": "killed",
+  "failed": [
+   "IconPlaceTests.testOneIconSeenOnAnyMenuBarIsEnough"
+  ],
+  "tests_run": 17
+ },
+ "M6_notch_from_zero": {
+  "result": "killed",
+  "failed": [
+   "IconPlaceTests.testASecondDisplayIsReadAgainstItsOwnFrame"
+  ],
+  "tests_run": 17
+ },
+ "M7_stacked_display_wins": {
+  "result": "killed",
+  "failed": [
+   "IconPlaceTests.testAMenuBarThatHidesItselfIsItsOwnDisplaysWhereTwoAreStacked",
+   "IconPlaceTests.testAMenuBarThatHidesItselfIsReadByItsColumn"
+  ],
+  "tests_run": 17
+ },
+ "M8_hidden_never_reset": {
+  "result": "killed",
+  "failed": [
+   "IconPlaceTests.testTheWatchShowsOnlyAnIconHiddenThreeTimesInARow"
+  ],
+  "tests_run": 17
+ },
+ "M9_unknown_counts_as_hidden": {
+  "result": "killed",
+  "failed": [
+   "IconPlaceTests.testTheWatchShowsOnlyAnIconHiddenThreeTimesInARow",
+   "IconPlaceTests.testTheWatchStopsSilentlyOnAnIconSeenOrUnread"
+  ],
+  "tests_run": 17
+ },
+ "M10_one_look_is_enough": {
+  "result": "killed",
+  "failed": [
+   "IconPlaceTests.testTheWatchShowsOnlyAnIconHiddenThreeTimesInARow"
+  ],
+  "tests_run": 17
+ },
+ "M11_right_area_by_its_origin": {
+  "result": "killed",
+  "failed": [
+   "IconPlaceTests.testASecondDisplayIsReadAgainstItsOwnFrame"
+  ],
+  "tests_run": 17
+ },
+ "M12_overlapping_areas_trap": {
+  "result": "killed",
+  "failed": [
+   "IconPlaceTests.testAreasThatMeetOrStandAloneAreNoNotch"
+  ],
+  "tests_run": 17
+ }
+}
