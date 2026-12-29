@@ -3,6 +3,8 @@
 Read and explained by ``tests/_pinned_reserved_populations.py``."""
 
 KEBAB_LITERALS = {
+    # 2026-12-29, U1232: a holding playlist that no longer holds the tracks at the write.
+    'intake/archive_removal.py': ['decision-stale'],
     # 2026-12-29, U1217: the INBOX playlist a landing joins, moved or not as planned, and
     # the verbs whose sessions explain a playlist gone.
     'intake/inbox_join.py': [
