@@ -115,6 +115,26 @@ def test_in_a_pair_whose_tidal_order_is_never_written_rekordbox_keeps_it(unorder
     unordered.syncs("218", "213")
 
 
+def test_and_there_after_a_sync_that_skipped_rekordbox(unordered):
+    """That sync kept no order, and leaves what the last whole one said of the row that is gone."""
+    unordered.puts_in("8", "812")
+    _leaves(unordered.world, "9")
+    _skipping("rekordbox")
+    unordered.syncs("812", "123")
+
+
+@GONE
+def test_it_stays_where_the_sync_before_finished_one_that_stopped(replaced, gone):
+    """That sync says which row was surely the track's as any other does."""
+    replaced.puts(*"9213")
+    replaced.stopped_by(lands=True, move=1)
+    for _ in range(2):
+        replaced.right()
+        exited(sync())
+    _put_in(replaced, "2183", gone)
+    _ends(replaced, "2183")
+
+
 @GONE
 def test_a_move_on_tidal_at_the_gate_stops_the_write_of_a_plan_its_place_led(replaced, gone):
     """The check before the write reads the row that is gone as the plan did."""
