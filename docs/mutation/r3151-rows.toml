@@ -90,8 +90,8 @@ description = "_with_rows_left: a row taken off before the held one stops it pas
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_returned.py"]
-old = '''difference(set(then) - off)'''
-new = '''difference(then)'''
+old = '''held = set(held_then).difference(set(stood[: stood.index(key)] if key in stood else ()).difference(rows))'''
+new = '''held = set(held_then)'''
 
 [[rows]]
 id = "R10_release"
@@ -108,10 +108,12 @@ description = "plan_pair: rows are named where rekordbox's order led"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_returned.py"]
-old = '''            if merged.leader == pair_merge.ACCOUNT and based_on is None
-            else ()'''
-new = '''            if based_on is None
-            else ()'''
+old = '''            if merged.leader == pair_merge.ACCOUNT
+            else ()
+        ),
+        # By the release'''
+new = '''        ),
+        # By the release'''
 
 [[rows]]
 id = "R12_beside_a_stop"
@@ -119,10 +121,12 @@ description = "plan_pair: rows are named while a stop is on record"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_returned.py"]
-old = '''            if merged.leader == pair_merge.ACCOUNT and based_on is None
-            else ()'''
-new = '''            if merged.leader == pair_merge.ACCOUNT
-            else ()'''
+old = '''known=known_then, alias=alias)
+        if based_on is None
+        else {}
+'''
+new = '''known=known_then, alias=alias)
+'''
 
 [[rows]]
 id = "R13_place_of_one_off"
@@ -194,8 +198,8 @@ description = "_with_rows_left: a row taken off behind the held one lets it pass
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_returned.py"]
-old = '''then[: then.index(key)] if key in then else ()'''
-new = '''then'''
+old = '''set(stood[: stood.index(key)] if key in stood else ())'''
+new = '''set(stood)'''
 
 [[rows]]
 id = "R20_kept_by_a_whole_sync"
@@ -216,3 +220,12 @@ surface = "user"
 tests = ["tests/test_sync_pair_unread_returned.py"]
 old = ''' or set(now).intersection(then).difference(stood):'''
 new = ''':'''
+
+[[rows]]
+id = "R22_missed_as_given"
+description = "One missed over a skipped side is told at the gate as placed there by a person"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = ''' | _missed_since(held, order_left, alias=alias)'''
+new = ''''''
