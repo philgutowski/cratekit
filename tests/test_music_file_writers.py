@@ -81,8 +81,8 @@ RENAMES_LEFT = {
 RENAMES_NO_MUSIC = {
     "acquire/isrc_cache.py", "analysis/artifacts.py", "core/config.py", "core/jobs.py",
     "intake/beside.py", "intake/fetch.py", "intake/imported_cli.py", "intake/rehearsal.py",
-    "intake/rehearsal_rule.py", "label/cli.py", "master/cli.py", "modules/outbound/tidal_account.py",
-    "modules/tools/backup_stores.py", "swipe/clips.py",
+    "intake/rehearsal_rule.py", "label/cli.py", "master/cli.py", "modules/outbound/pairs.py",
+    "modules/outbound/tidal_account.py", "modules/tools/backup_stores.py", "swipe/clips.py",
 }
 
 
