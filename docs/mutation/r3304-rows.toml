@@ -41,21 +41,6 @@ new = '''
 '''
 
 [[rows]]
-id = "U4_uuids"
-description = "undone: a landing another of whose rows stands reads as rolled back"
-file = "src/cratekit/intake/undone.py"
-surface = "user"
-tests = ["tests/test_sync_pair_landing_undone.py::test_a_row_removed_by_hand_from_a_landing_that_stands_is_none"]
-old = '''
-        uuids=held,
-        playlist_held=lambda one: one in playlists(),
-'''
-new = '''
-        uuids={},
-        playlist_held=lambda one: one in playlists(),
-'''
-
-[[rows]]
 id = "P1_named"
 description = "plan_pair: a lacking track with its landed file there is queued, or waits as queued"
 file = "src/cratekit/sync/pair_plan.py"
@@ -73,12 +58,12 @@ id = "P2_landed_again"
 description = "_owned: a row that holds the file again is not the track's"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_landing_undone.py::test_a_track_no_sync_queued_is_not_downloaded_beside_its_file_before_or_after_the_command"]
+tests = ["tests/test_sync_pair_landing_undone.py::test_of_two_files_with_one_code_the_one_a_row_holds_again_is_the_track"]
 old = '''
-        if again is not None and again.row:
+            held = reader.landed_since(None).get(codes[remote_id]) or ((again.row,) if again.row else ())
 '''
 new = '''
-        if False:
+            held = reader.landed_since(None).get(codes[remote_id])
 '''
 
 [[rows]]
@@ -86,25 +71,12 @@ id = "P3_two_files"
 description = "landings_undone: the later file with the code wins over one a row holds again"
 file = "src/cratekit/sync/pair_read.py"
 surface = "user"
-tests = ["tests/test_sync_pair_landing_undone.py::test_of_two_files_with_one_code_the_one_landed_again_is_the_track"]
+tests = ["tests/test_sync_pair_landing_undone.py::test_of_two_files_with_one_code_the_one_a_row_holds_again_is_the_track"]
 old = '''
             if code and (one.row or not (code in found and found[code].row)):
 '''
 new = '''
             if code:
-'''
-
-[[rows]]
-id = "P4_once"
-description = "warnings: a track two pairs list is said twice"
-file = "src/cratekit/sync/pair_screen.py"
-surface = "user"
-tests = ["tests/test_sync_pair_landing_undone.py::test_a_track_two_pairs_list_is_said_once"]
-old = '''
-    undone = list({row.remote_id: row for one in planned.pairs for row in one.landing_undone}.values())
-'''
-new = '''
-    undone = [row for one in planned.pairs for row in one.landing_undone]
 '''
 
 [[rows]]
@@ -140,19 +112,6 @@ new = '''
 '''
 
 [[rows]]
-id = "R3_moved"
-description = "_landings_undone: a file not where its landing put it is named with a command that finds none"
-file = "src/cratekit/session/restore_cli.py"
-surface = "user"
-tests = ["tests/test_sync_pair_landing_undone.py::test_a_file_moved_since_is_counted_and_the_same_command_lands_it_where_it_is"]
-old = '''
-        files=tuple(one for one in lost if one.there),
-'''
-new = '''
-        files=tuple(lost),
-'''
-
-[[rows]]
 id = "R4_unread"
 description = "_landings_undone: session records that do not read are not said"
 file = "src/cratekit/session/restore_cli.py"
@@ -163,4 +122,43 @@ old = '''
 '''
 new = '''
         said = ""
+'''
+
+[[rows]]
+id = "U5_taken_out_since"
+description = "undone: a file landed again whose later row was taken out reads as undone"
+file = "src/cratekit/intake/undone.py"
+surface = "user"
+tests = ["tests/test_sync_pair_landing_undone.py::test_a_file_landed_again_whose_later_row_was_taken_out_is_none"]
+old = '''
+            again.add(path)
+'''
+new = '''
+            pass
+'''
+
+[[rows]]
+id = "P5_another_row"
+description = "_owned: another landed row of the track's code is not asked for"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_landing_undone.py::test_a_track_another_landed_row_holds_is_that_row_and_names_no_second"]
+old = '''
+            held = reader.landed_since(None).get(codes[remote_id]) or ((again.row,) if again.row else ())
+'''
+new = '''
+            held = (again.row,) if again.row else ()
+'''
+
+[[rows]]
+id = "R5_moved_alone"
+description = "warnings: a restore whose undone files were all moved says nothing of them"
+file = "src/cratekit/session/restore_cli.py"
+surface = "user"
+tests = ["tests/test_sync_pair_landing_undone.py::test_a_file_moved_since_is_counted_and_the_same_command_lands_it_where_it_is"]
+old = '''
+        if self.moved:
+'''
+new = '''
+        if self.files and self.moved:
 '''
