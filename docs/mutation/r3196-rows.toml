@@ -14,93 +14,129 @@ new = '''
 '''
 
 [[rows]]
-id = "R2_there_now"
-description = "_put_in_before: a row still in the playlist is read as the track it was matched to"
+id = "R2_linked_named"
+description = "_put_in_before: read so though the record names the linked row too"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_replaced_moved.py", "tests/test_sync_pair_unread_replaced.py"]
 old = '''
-    taken = {*content_of.values(), *links.values()}
-    named'''
+        if track not in links or links[track] in rows or'''
 new = '''
-    taken = set(links.values())
-    named'''
+        if track not in links or'''
 
 [[rows]]
-id = "R3_another_release"
-description = "_put_in_before: a row a release was linked to since is read as the first's track"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = ["tests/test_sync_pair_replaced_moved.py", "tests/test_sync_pair_unread_replaced.py"]
-old = '''
-    taken = {*content_of.values(), *links.values()}
-    named'''
-new = '''
-    taken = set(content_of.values())
-    named'''
-
-[[rows]]
-id = "R4_link_live"
+id = "R3_link_live"
 description = "_put_in_before: read so though the first row has left the collection"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_replaced_moved.py", "tests/test_sync_pair_unread_replaced.py"]
 old = '''
-        if track not in links or remote_key(track) not in content_of:
-            continue
-        if links[track]'''
+        if track not in links or links[track] in rows or'''
 new = '''
-        if remote_key(track) not in content_of:
-            continue
-        links = {track: "", **links}
-        if links[track]'''
+        if links.get(track) in rows or'''
 
 [[rows]]
-id = "R5_certain"
+id = "R4_of_the_snapshot"
+description = "_put_in_before: a row a skipped sync alone saw counts among those named"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_moved.py", "tests/test_sync_pair_unread_replaced.py"]
+old = '''
+        stood = [row for row in rows if row in members]'''
+new = '''
+        stood = list(rows)'''
+
+[[rows]]
+id = "R5_named_alone"
+description = "_put_in_before: read so though the record names two rows of the snapshot for the track"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_moved.py", "tests/test_sync_pair_unread_replaced.py"]
+old = '''
+        if len(stood) == 1 and named'''
+new = '''
+        if stood and named'''
+
+[[rows]]
+id = "R6_named_once"
+description = "_put_in_before: read so though the record names it for another track too"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_moved.py", "tests/test_sync_pair_unread_replaced.py"]
+old = '''
+ and named[stood[0]] == 1 and'''
+new = '''
+ and'''
+
+[[rows]]
+id = "R7_another_release"
+description = "_put_in_before: a row a release was linked to since is read as the first's track"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_moved.py", "tests/test_sync_pair_unread_replaced.py"]
+old = '''
+ and stood[0] not in links.values():'''
+new = '''
+:'''
+
+[[rows]]
+id = "R8_same_row"
+description = "_put_in_before: read so though the collection row is another under its id"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_moved.py", "tests/test_sync_pair_unread_replaced.py"]
+old = '''
+ and matched[track][row] == marks.get(row)'''
+new = '''
+'''
+
+[[rows]]
+id = "R9_isrc"
+description = "_put_in_before: read so though the gone row does not carry the track's ISRC"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_moved.py", "tests/test_sync_pair_unread_replaced.py"]
+old = '''
+
+        and codes.get(track, "") == _code(reader.cfg, gone[row])'''
+new = '''
+'''
+
+[[rows]]
+id = "R10_certain"
 description = "_put_in_before: a match now that is not certain is read so too"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_replaced_moved.py", "tests/test_sync_pair_unread_replaced.py"]
 old = '''
-(links[track], now[track])) for track in certain(now)}'''
+now[track]) for track in certain(now)}'''
 new = '''
-(links[track], now[track])) for track in now}'''
+now[track]) for track in now}'''
 
 [[rows]]
-id = "R6_linked_beside"
-description = "_put_in_before: read as the track though the linked row stood beside it"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = ["tests/test_sync_pair_replaced_moved.py", "tests/test_sync_pair_unread_replaced.py"]
-old = '''
-(remote_key(track), (links[track], now[track]))'''
-new = '''
-(remote_key(track), (now[track],))'''
-
-[[rows]]
-id = "R7_next_beside"
+id = "R11_next_beside"
 description = "_put_in_before: read as the track though the one there now stood beside it"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_replaced_moved.py", "tests/test_sync_pair_unread_replaced.py"]
 old = '''
-(remote_key(track), (links[track], now[track]))'''
+    return {was[track]: (remote_key(track), now[track])'''
 new = '''
-(remote_key(track), (links[track],))'''
+    return {was[track]: (remote_key(track), "")'''
 
 [[rows]]
-id = "R8_beside_any"
+id = "R12_beside_any"
 description = "_order_keys: read as the track whatever stood beside it"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_replaced_moved.py", "tests/test_sync_pair_unread_replaced.py"]
 old = '''
- if one in put_in and not set(put_in[one][1]).intersection(content_ids) else as_key(one)'''
+ if one in put_in and put_in[one][1] not in content_ids else as_key(one)'''
 new = '''
  if one in put_in else as_key(one)'''
 
 [[rows]]
-id = "R9_beside_a_stop"
+id = "R13_beside_a_stop"
 description = "plan_pair: rows put in are read so beside a stopped write too, an expected zero as R-3113's"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
@@ -113,87 +149,7 @@ new = '''
         # NEVER WHILE'''
 
 [[rows]]
-id = "R10_named_alone"
-description = "_put_in_before: read so though the record names two rows of the snapshot for the track"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = ["tests/test_sync_pair_replaced_moved.py", "tests/test_sync_pair_unread_replaced.py"]
-old = '''
-        if len(stood) == 1 and named'''
-new = '''
-        if stood and named'''
-
-[[rows]]
-id = "R11_of_the_snapshot"
-description = "_put_in_before: a row a skipped sync alone saw counts among those named"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = ["tests/test_sync_pair_replaced_moved.py", "tests/test_sync_pair_unread_replaced.py"]
-old = '''
-        stood = [row for row in rows if row in members]'''
-new = '''
-        stood = list(rows)'''
-
-[[rows]]
-id = "R12_named_once"
-description = "_put_in_before: read so though the record names it for another track too"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = ["tests/test_sync_pair_replaced_moved.py", "tests/test_sync_pair_unread_replaced.py"]
-old = '''
- and named[stood[0]] == 1 and'''
-new = '''
- and'''
-
-[[rows]]
-id = "R13_isrc"
-description = "_put_in_before: read so though the gone row does not carry the track's ISRC"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = ["tests/test_sync_pair_replaced_moved.py", "tests/test_sync_pair_unread_replaced.py"]
-old = '''
-
-        and codes.get(track, "") == _code(reader.cfg, gone[row])'''
-new = '''
-'''
-
-[[rows]]
-id = "R14_same_row"
-description = "_put_in_before: read so though the collection row is another under its id"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = ["tests/test_sync_pair_replaced_moved.py", "tests/test_sync_pair_unread_replaced.py"]
-old = '''
- and matched[track][row] == marks.get(row)'''
-new = '''
-'''
-
-[[rows]]
-id = "R15_link_renewed"
-description = "_put_in_before: read so though the link may be a sync's that skipped a side"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = ["tests/test_sync_pair_replaced_moved.py", "tests/test_sync_pair_unread_replaced.py"]
-old = '''
-        if links[track] in rows and links[track] not in members:
-            continue
-'''
-new = '''
-'''
-
-[[rows]]
-id = "R16_link_named"
-description = "_put_in_before: never read so where the record names the linked row, the snapshot's own too"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = ["tests/test_sync_pair_replaced_moved.py", "tests/test_sync_pair_unread_replaced.py"]
-old = '''
-        if links[track] in rows and links[track] not in members:'''
-new = '''
-        if links[track] not in members:'''
-
-[[rows]]
-id = "R17_at_the_gate"
+id = "R14_at_the_gate"
 description = "unread_move: the check before the write is not told of a row that is gone"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
@@ -204,7 +160,7 @@ new = '''
             put_in=_put_in_for(content_of, links, certain=certain),'''
 
 [[rows]]
-id = "R18_unread_beside"
+id = "R15_unread_beside"
 description = "plan_pair: read so beside a track that does not read where the account's order is never written"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
@@ -215,7 +171,7 @@ new = '''
         if True:'''
 
 [[rows]]
-id = "R19_unread_anywhere"
+id = "R16_unread_anywhere"
 description = "plan_pair: never read so beside a track that does not read, in a pair whose order is written too"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"

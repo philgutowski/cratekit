@@ -783,9 +783,11 @@ def test_nor_is_one_the_catalogue_alone_named(four):
     _held(four, "1238", "1234")
 
 
-def test_the_next_one_only_the_catalogue_names_is_as_it_was(replaced):
-    replaced.world.codes["t4"] = ""
+@pytest.mark.parametrize("track, row", (("", isrc("4")), (isrc("4"), "NLA009999999")), ids=("none-on-tidal", "another"))
+def test_the_next_one_only_the_catalogue_names_is_as_it_was(replaced, track, row):
+    replaced.world.codes["t4"] = track
     _again(replaced, "8123")
+    _same_isrc(replaced.world, row, "8")
     exited(sync())
     _held(replaced, "1238", "1234")
 

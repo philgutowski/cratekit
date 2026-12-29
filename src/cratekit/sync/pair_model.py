@@ -596,9 +596,8 @@ class UnreadMove:
     aliased: dict[str, str]
     canon: dict[str, str]
     #: R-3113. Each row put in for another its track's link still names, with the key it is read as
-    #: and the rows that are the track where one stands beside it: that other, and the one there now
-    #: where this one is gone (R-3196).
-    put_in: dict[str, tuple[str, tuple[str, ...]]] = field(default_factory=dict)
+    #: and that other row, or the one there now where this one is gone (R-3196).
+    put_in: dict[str, tuple[str, str]] = field(default_factory=dict)
 
 
 @dataclass
