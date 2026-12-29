@@ -267,26 +267,10 @@ def bare_metal_session(
             lock=lock,
             issued_by=_restore().Guard.BARE_METAL,
             authorises=where,
-            found_volume=_volume_found_on(cfg, where),
         ) as held:
             yield held
             if records_target_volume:
                 record_replacement_volume(cfg, where, identity_provider=identity_provider)
-
-
-def _volume_found_on(cfg: config.Config, target: Path) -> str | None:
-    """The volume the state already on ``target`` names as its own, None where it names none.
-
-    Read before the mirror arrives, whose own record then replaces it (R-3307).
-    """
-    from cratekit.core import library_identity
-
-    try:
-        return library_identity.recorded_volume(
-            replace(cfg, library=replace(cfg.library, root=Path(target)))
-        )
-    except CratekitError:
-        return None
 
 
 def record_replacement_volume(

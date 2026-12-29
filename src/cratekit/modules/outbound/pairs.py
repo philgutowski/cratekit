@@ -867,16 +867,27 @@ class PairStore:
             after_at="" if after is None else after["at"],
         )
 
-    def _write(self, pairs: Mapping[str, Pair], document: Document | None = None) -> None:
+    def recorded_library(self) -> str:
+        """The volume the record says it is of, whichever library this store was opened for."""
+        _found, raw = config.read_json(self.path, self._unusable)
+        named = raw.get("library_id") if isinstance(raw, Mapping) else None
+        if not isinstance(named, str) or not named.strip():
+            raise self._unusable("it names no library")
+        return named
+
+    def _write(
+        self, pairs: Mapping[str, Pair], document: Document | None = None, *, drive: str | None = None
+    ) -> None:
         """Write the pairs, and the rest of the document as it was read or as given.
 
         The rest is READ AGAIN HERE when none is given, under the caller's lock,
-        so a write of the pairs alone never drops what another sync recorded.
+        so a write of the pairs alone never drops what another sync recorded. ``drive`` is the
+        volume the record is of from now on, this library's own where none is given.
         """
         rest = document if document is not None else self._document()
         payload: dict[str, Any] = {
             "version": PAIRS_VERSION,
-            "library_id": self.cfg.library.volume_id,
+            "library_id": drive or self.cfg.library.volume_id,
             "pairs": {key: pair.to_json() for key, pair in sorted(pairs.items())},
         }
         if rest.folders:
@@ -1101,13 +1112,15 @@ class PairStore:
             return held
         return self._replace(account_id, counted=int(usn))
 
-    def forget_rekordbox(self, *, above: int | None = None) -> tuple[str, ...]:
+    def forget_rekordbox(self, *, above: int | None = None, drive: str | None = None) -> tuple[str, ...]:
         """Let go of what every pair remembers of rekordbox, its database having been replaced (U1220).
 
         ``above`` keeps to the pairs remembered from a database that had counted more updates
         than that one, which an older copy put back by hand is told by. WHEN IS KEPT ON EACH, one
         that remembered nothing too, since a write that stopped before then says what the old
-        database held. Answers the account ids of those that did remember something.
+        database held. ``drive`` is the volume a recovery put the record on, which it is of from
+        this same write on, or every sync there would refuse it as another library's (R-3307).
+        Answers the account ids of those that did remember something.
         """
         with self._locked():
             pairs = self._load()
@@ -1117,15 +1130,14 @@ class PairStore:
             at = timestamp()
             for one in going:
                 pairs[one.account_id] = one.without_rekordbox(at)
-            if going:
-                self._write(pairs)
+            if going or drive:
+                self._write(pairs, drive=drive)
             return tuple(sorted(one.account_id for one in going if one.remembers_rekordbox))
 
     def set_aside(self) -> Path:
         """Move the record aside with all it holds, for a recovery that cannot read it (R-3307).
 
-        THE NEXT SYNC THEN KNOWS NO PAIR, so it takes nothing off either side; the record put
-        back by hand pairs them again.
+        THE NEXT SYNC THEN KNOWS NO PAIR, so it takes nothing off either side.
         """
         with self._locked():
             aside = self.path.with_name(f"{self.path.name}.unreadable-{timestamp().replace(':', '')}")

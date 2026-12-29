@@ -263,8 +263,7 @@ class Held:
     session that does not authorise the path they write, because a bare-metal
     lock once let a restore rewrite the library on a refused volume.
     ``authorises`` is the validated target or the library root, and is also
-    where the paths come from (:func:`_rooted`). ``found_volume`` is the volume a
-    bare-metal target's own state named before anything was written there, or None.
+    where the paths come from (:func:`_rooted`).
     """
 
     workflow: str
@@ -275,7 +274,6 @@ class Held:
     gates: session.Gates | None = None
     record: session.SessionRecord | None = None
     token: object | None = None
-    found_volume: str | None = None
 
     def guard(self) -> AbstractContextManager[Held]:
         return nullcontext(self)
@@ -360,7 +358,6 @@ def _issued(
     authorises: Path,
     gates: session.Gates | None = None,
     record: session.SessionRecord | None = None,
-    found_volume: str | None = None,
 ) -> Iterator[Held]:
     """Mint one :class:`Held`, register its token, and withdraw it on the way out.
 
@@ -377,7 +374,6 @@ def _issued(
         gates=gates,
         record=record,
         token=token,
-        found_volume=found_volume,
     )
     _ISSUED[id(token)] = (issued_by, str(authorises), str(lock.absolute()))
     try:

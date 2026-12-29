@@ -1867,46 +1867,63 @@ def test_a_database_that_was_never_on_the_lost_volume_is_not_recovered_onto_the_
 
 # The playlist pairs a recovery lays down (R-3307)
 
+#: What the replacement drive reports itself as, which setup then records.
+NEW_DRIVE = "0000-0000-the-new-drive"
+
 
 @pytest.fixture
 def mirrored(cfg) -> dict[str, bytes]:
     """The mirror's pairs record, one pair remembering both sides, by its path on the volume."""
-    path = _remembered(cfg).path
-    return {str(path.relative_to(cfg.library.root)): path.read_bytes()}
+    return _mirrored(cfg)
+
+
+def _mirrored(cfg_value) -> dict[str, bytes]:
+    path = _remembered(cfg_value).path
+    return {str(path.relative_to(cfg_value.library.root)): path.read_bytes()}
+
+
+def _at(cfg_value, target, volume: str):
+    """The configuration of the library on ``target``, of ``volume``."""
+    return replace(cfg_value, library=replace(cfg_value.library, root=target, volume_id=volume))
 
 
 def _record_on(cfg_value, target) -> Path:
     """Where the pairs record sits on ``target``."""
-    return target / config.state_path("playlist_pairs", cfg_value).relative_to(cfg_value.library.root)
+    return config.state_path("playlist_pairs", _at(cfg_value, target, ""))
 
 
 def _pair_on(cfg_value, target) -> pairs.Pair:
-    rooted = replace(cfg_value, library=replace(cfg_value.library, root=target))
-    return pairs.PairStore(rooted).get("account-1")
+    """The pair as a sync reads it once setup recorded the new drive."""
+    return pairs.PairStore(_at(cfg_value, target, NEW_DRIVE)).get("account-1")
 
 
-def _another_librarys(cfg_value, target, identity: str) -> bytes:
-    """A pairs record on ``target`` before the recovery, its state naming ``identity``."""
-    rooted = replace(cfg_value, library=replace(cfg_value.library, root=target))
-    library_identity.record_volume(rooted, identity)
-    return _remembered(rooted).path.read_bytes()
+def _onto(cfg_value, **more) -> dict:
+    """``_gone``'s seams, the replacement drive reporting its own identity."""
+    return _gone(cfg_value, identity_provider=lambda _path: NEW_DRIVE, **more)
 
 
-def test_a_recovery_lets_go_of_the_rekordbox_side_of_the_pairs_it_laid_down(cfg, target, mirrored, seams):
-    report = _recover(cfg, target, _Remote(cfg, carries=mirrored), **seams)
-    assert report.pairs == restore_cli.PairsForgotten(1)
+#: What a recovery says of one pair let go of.
+LET_GO = restore_cli.PairsForgotten(1, volume=NEW_DRIVE)
+
+
+def test_a_recovery_lets_go_of_the_rekordbox_side_of_the_pairs_it_laid_down(cfg, target, mirrored):
+    report = _recover(cfg, target, _Remote(cfg, carries=mirrored), **_onto(cfg))
+    assert report.pairs == LET_GO
     held = _pair_on(cfg, target)
     assert held.rekordbox is None and held.forgotten and held.account == ("t1",)
     assert held.name == "Opener" and held.rekordbox_id == "9"
+    (warned,) = report.pairs.warnings()
+    assert warned["code"] == restore_cli.PAIRS_FORGOTTEN and f"--volume-id {NEW_DRIVE}" in warned["message"]
 
 
-@pytest.mark.parametrize("how", ("a dry run", "a cut mirror", "a failed database", "rekordbox opened", "a database elsewhere"))
+@pytest.mark.parametrize(
+    "how", ("a dry run", "a cut mirror", "a failed database", "rekordbox opened", "a database elsewhere")
+)
 def test_a_recovery_that_put_no_database_down_leaves_the_pairs_as_the_mirror_held_them(
     cfg, target, tmp_path, how
 ):
     where = _outside(cfg, tmp_path / "home" / "rekordbox", b"alive") if how == "a database elsewhere" else cfg
-    path = _remembered(where).path
-    held = {str(path.relative_to(where.library.root)): path.read_bytes()}
+    held = _mirrored(where)
     failing = {
         "a cut mirror": {"cut": {backup.RESTORE_MIRROR}}, "a failed database": {"failing": {backup.RESTORE_DATABASE}}
     }
@@ -1915,27 +1932,27 @@ def test_a_recovery_that_put_no_database_down_leaves_the_pairs_as_the_mirror_hel
         # Over what a run cut off before it left there.
         _record_on(where, target).parent.mkdir(parents=True)
         _record_on(where, target).write_bytes(next(iter(held.values())))
-        assert _recover(where, target, remote, dry_run=True, **_gone(where)).pairs is None
+        assert _recover(where, target, remote, dry_run=True, **_onto(where)).pairs is None
     elif how == "a database elsewhere":
-        assert _recover(where, target, remote, **_gone(where)).pairs is None
+        assert _recover(where, target, remote, **_onto(where)).pairs is None
     else:
         answers = iter([(), ("rekordbox",)] if how == "rekordbox opened" else [(), ()])
-        seams = _gone(where, process_lister=lambda: next(answers))
+        seams = _onto(where, process_lister=lambda: next(answers))
         assert "playlist pair" not in _refusal(_recover, where, target, remote, **seams).message
     assert _record_on(where, target).read_bytes() == next(iter(held.values()))
 
 
-def test_a_refused_recovery_leaves_the_pairs_on_the_drive_as_they_were(cfg, target, seams):
+def test_a_refused_recovery_leaves_the_pairs_on_the_drive_as_they_were(cfg, target):
     (target / "db").mkdir()
     (target / "db" / "master.db").write_bytes(b"a library in use")
-    before = _another_librarys(cfg, target, "another-volume")
-    assert "already holds" in _refusal(_recover, cfg, target, _Remote(cfg), **seams).message
+    before = _remembered(_at(cfg, target, cfg.library.volume_id)).path.read_bytes()
+    assert "already holds" in _refusal(_recover, cfg, target, _Remote(cfg), **_onto(cfg)).message
     assert _record_on(cfg, target).read_bytes() == before
 
 
-def test_a_recovery_that_failed_with_the_database_down_lets_go_of_the_pairs_and_says_so(cfg, target, mirrored, seams):
+def test_a_recovery_that_failed_with_the_database_down_lets_go_of_the_pairs_and_says_so(cfg, target, mirrored):
     remote = _Remote(cfg, carries=mirrored, failing_files={"master.db-wal"})
-    cause = _refusal(_recover, cfg, target, remote, **seams)
+    cause = _refusal(_recover, cfg, target, remote, **_onto(cfg))
     assert (target / "db" / "master.db").exists(), "the fixture landed nothing"
     assert "1 playlist pair(s) let go" in cause.message
     assert cause.detail["half"] == restore_cli.DATABASE_HALF
@@ -1943,66 +1960,79 @@ def test_a_recovery_that_failed_with_the_database_down_lets_go_of_the_pairs_and_
     assert _pair_on(cfg, target).rekordbox is None
 
 
-@pytest.mark.parametrize("beside", ("nothing", "ours", "the volume named", "unreadable"))
-def test_a_rerun_after_a_cut_mirror_lets_go_of_the_pairs_the_first_run_laid_down(cfg, target, mirrored, seams, beside):
-    """The mirror leaves the record alone the second time, being the same."""
-    taken = replace(cfg, library=replace(cfg.library, volume_id="0000-an-older-drive"))
-    of, stated = (taken, {"snapshot_volume": "0000-an-older-drive"}) if beside == "the volume named" else (cfg, {})
-    _refusal(_recover, cfg, target, _Remote(of, carries=mirrored, cut={backup.RESTORE_MIRROR}), **stated, **seams)
-    record = library_identity.volume_record_path(replace(cfg, library=replace(cfg.library, root=target)))
-    if beside == "unreadable":
-        record.parent.mkdir(parents=True, exist_ok=True)
-        record.write_text("{")
-    elif beside != "nothing":
-        rooted = replace(of, library=replace(of.library, root=target))
-        library_identity.record_volume(rooted, of.library.volume_id.upper())
-    report = _recover(cfg, target, _Remote(of, carries=mirrored), **stated, **seams)
-    assert report.pairs == restore_cli.PairsForgotten(1)
+def test_a_failed_recovery_over_a_record_it_cannot_read_moves_it_aside_and_says_so(cfg, target, mirrored):
+    unread = dict.fromkeys(mirrored, b"{")
+    remote = _Remote(cfg, carries=unread, failing_files={"master.db-wal"})
+    cause = _refusal(_recover, cfg, target, remote, **_onto(cfg))
+    assert "the record moved aside" in cause.message
+    assert not _record_on(cfg, target).exists()
+
+
+@pytest.mark.parametrize("of", ("the lost drive", "the volume named"))
+def test_a_rerun_after_a_cut_mirror_lets_go_of_the_pairs_the_first_run_laid_down(cfg, target, of):
+    """The mirror leaves the record alone the second time, and the drive's state still names another library."""
+    taken = _at(cfg, cfg.library.root, "0000-AN-OLDER-DRIVE" if of == "the volume named" else cfg.library.volume_id)
+    stated = {"snapshot_volume": "0000-an-older-drive"} if of == "the volume named" else {}
+    held, seams = _mirrored(taken), _onto(cfg)
+    library_identity.record_volume(_at(cfg, target, "another-volume"), "another-volume")
+    _refusal(_recover, cfg, target, _Remote(taken, carries=held, cut={backup.RESTORE_MIRROR}), **stated, **seams)
+    assert _recover(cfg, target, _Remote(taken, carries=held), **stated, **seams).pairs == LET_GO
     assert _pair_on(cfg, target).rekordbox is None
 
 
-def test_the_pairs_of_another_library_on_the_drive_are_left_and_said(cfg, target, seams):
-    before = _another_librarys(cfg, target, "another-volume")
-    report = _recover(cfg, target, _Remote(cfg), **seams)
+def test_the_pairs_of_another_library_on_the_drive_are_left_and_said(cfg, target):
+    before = _remembered(_at(cfg, target, "another-volume")).path.read_bytes()
+    report = _recover(cfg, target, _Remote(cfg), **_onto(cfg))
     assert _record_on(cfg, target).read_bytes() == before
     (warned,) = report.pairs.warnings()
-    assert warned["code"] == restore_cli.PAIRS_KEPT and "volume another-volume" in warned["message"]
+    assert warned["code"] == restore_cli.PAIRS_LEFT and "volume another-volume" in warned["message"]
+    assert restore_cli._recovered(report)["totals"]["playlist_pairs"]["left"] == warned["message"]
 
 
-def test_the_pairs_the_mirror_put_over_another_librarys_are_let_go_of(cfg, target, mirrored, seams):
-    _another_librarys(cfg, target, "another-volume")
-    report = _recover(cfg, target, _Remote(cfg, carries=mirrored), **seams)
-    assert report.pairs == restore_cli.PairsForgotten(1)
+def test_the_pairs_the_mirror_put_over_another_librarys_are_let_go_of(cfg, target, mirrored):
+    _remembered(_at(cfg, target, "another-volume"))
+    assert _recover(cfg, target, _Remote(cfg, carries=mirrored), **_onto(cfg)).pairs == LET_GO
     assert _pair_on(cfg, target).rekordbox is None
 
 
-@pytest.mark.parametrize("held", (b"{", b"[]", b'{"pairs": {"account-1": 3}}'), ids=("cut", "a list", "a pair"))
-def test_a_pairs_record_that_cannot_be_read_is_moved_aside_whole_and_named(cfg, target, mirrored, seams, held):
-    unread = dict.fromkeys(mirrored, held)
-    report = _recover(cfg, target, _Remote(cfg, carries=unread), **seams)
+def test_a_new_drive_with_no_identity_to_name_is_said(cfg, target, mirrored):
+    seams = {**_onto(cfg), "mount_enumerator": lambda: (), "identity_provider": lambda _path: None}
+    report = _recover(cfg, target, _Remote(cfg, carries=mirrored), **seams)
+    assert pairs.PairStore(_at(cfg, target, cfg.library.volume_id)).get("account-1").rekordbox is None
+    codes = [one["code"] for one in report.pairs.warnings()]
+    assert codes == [restore_cli.PAIRS_FORGOTTEN, restore_cli.PAIRS_LEFT]
+
+
+@pytest.mark.parametrize("held", ("{", "[]", '{"pairs": {}}', "a pair"), ids=("cut", "a list", "no volume", "a pair"))
+def test_a_pairs_record_that_cannot_be_read_is_moved_aside_whole_and_named(cfg, target, mirrored, held):
+    if held == "a pair":
+        said = json.loads(next(iter(mirrored.values())))
+        held = json.dumps({**said, "pairs": {"account-1": 3}})
+    unread = dict.fromkeys(mirrored, held.encode())
+    report = _recover(cfg, target, _Remote(cfg, carries=unread), **_onto(cfg))
     path = _record_on(cfg, target)
     assert not path.exists()
-    assert path.with_name(report.pairs.set_aside).read_bytes() == held
+    assert path.with_name(report.pairs.set_aside).read_bytes() == held.encode()
     (warned,) = report.pairs.warnings()
     assert warned["code"] == restore_cli.PAIRS_SET_ASIDE and report.pairs.set_aside in warned["message"]
     assert restore_cli._recovered(report)["totals"]["playlist_pairs"]["set_aside"] == report.pairs.set_aside
 
 
-def test_a_pairs_record_that_can_be_neither_read_nor_moved_is_said(cfg, target, mirrored, seams, monkeypatch):
+def test_a_pairs_record_that_can_be_neither_read_nor_moved_is_said(cfg, target, mirrored, monkeypatch):
     def refused(*_args, **_kwargs):
         raise PermissionError("read only")
 
     monkeypatch.setattr(pairs.PairStore, "set_aside", refused)
-    report = _recover(cfg, target, _Remote(cfg, carries=dict.fromkeys(mirrored, b"{")), **seams)
+    report = _recover(cfg, target, _Remote(cfg, carries=dict.fromkeys(mirrored, b"{")), **_onto(cfg))
     assert (target / "db" / "master.db").exists() and _record_on(cfg, target).read_bytes() == b"{"
     (warned,) = report.pairs.warnings()
     assert warned["code"] == restore_cli.PAIRS_KEPT and "read only" in warned["message"]
 
 
-def test_a_recovery_whose_mirror_holds_no_pairs_says_nothing_and_makes_no_record(cfg, target, seams):
-    report = _recover(cfg, target, _Remote(cfg), **seams)
+def test_a_recovery_whose_mirror_holds_no_pairs_says_nothing_and_makes_no_record(cfg, target):
+    report = _recover(cfg, target, _Remote(cfg), **_onto(cfg))
     assert report.pairs is None and "playlist_pairs" not in restore_cli._recovered(report)["totals"]
-    assert not _record_on(cfg, target).parent.exists() or not list(_record_on(cfg, target).parent.glob("playlist_pairs*"))
+    assert not list(target.rglob("playlist_pairs*"))
 
 
 @pytest.fixture
@@ -2048,12 +2078,12 @@ def test_the_verb_recovers_both_halves_and_reports_them_apart(lost, monkeypatch,
 def test_the_verb_says_what_was_let_go_of_on_the_new_drive(cfg, mirrored, lost, monkeypatch, target):
     recover = partial(
         restore_cli.recover_under_bare_metal_session, runner=_Remote(cfg, carries=mirrored),
-        process_lister=lambda: (),
+        process_lister=lambda: (), identity_provider=lambda _path: NEW_DRIVE,
     )
     monkeypatch.setattr(restore_cli, "recover_under_bare_metal_session", recover)
     code, envelope = _drive(["restore", "bare-metal", "--target", str(target), "--accept-replacement"])
     assert code == int(ExitCode.OK), envelope
-    assert envelope["data"]["totals"]["playlist_pairs"] == {"forgotten": 1}
+    assert envelope["data"]["totals"]["playlist_pairs"] == {"forgotten": 1, "volume": NEW_DRIVE}
     assert [one["code"] for one in envelope["warnings"]] == [restore_cli.PAIRS_FORGOTTEN]
 
 
