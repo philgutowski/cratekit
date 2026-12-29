@@ -14,7 +14,7 @@ from types import SimpleNamespace
 import pytest
 
 from cratekit.core import config, rb_writer, session
-from cratekit.core.cause import CratekitError
+from cratekit.core.cause import CratekitError, refuse
 from cratekit.core.exit_codes import ExitCode
 from cratekit.intake import (
     account_playlists,
@@ -293,6 +293,7 @@ def test_a_new_name_another_playlist_holds_is_counted_past_it(inbox):
         # A person's.
         ("Mine", "Deep Cuts oct 26", "Slow Cuts", "Mine"),
         ("Deep Cuts nov 26", "Deep Cuts oct 26", "Slow Cuts", "Deep Cuts nov 26"),
+        ("Deep Cuts oct 26", "Deep Cuts oct 26 2", "Slow Cuts", "Deep Cuts oct 26"),
     ],
 )
 def test_the_name_a_joined_playlist_takes(was, given, account, said):
@@ -323,13 +324,166 @@ def test_an_archived_one_that_gains_nothing_stays_archived(inbox):
     assert [one["account"] for one in inbox.entries()] == [A, "pl-b", "pl-b"]
 
 
-def test_a_deleted_one_is_left_alone_and_a_new_one_holds_all_the_account_lists(inbox):
-    made = _first(inbox, "One")
+def _deletes(inbox: Inbox, playlist: str) -> str:
+    """A person deletes ``playlist`` in rekordbox, which marks its row. Answers the row."""
+    made = inbox.id_of(playlist)
     land._execute(
         inbox.cfg, f"UPDATE djmdPlaylist SET {rb_writer.SOFT_DELETE_COLUMN} = 1 WHERE ID = ?", made)
-    inbox.lands({A: ("Sunset Warmup", ("One", "Two"))}, "Two")
-    assert inbox.reads() == {WARMUP: ["One", "Two"]} and inbox.id_of(WARMUP) != made
-    assert "joined" not in inbox.entries()[-1]
+    return made
+
+
+def _session(inbox: Inbox, workflow: str, *, detail: dict | None = None, **stamps) -> None:
+    """A standing session record of another verb, begun and ended now unless given."""
+    now = datetime.now().astimezone()
+    stamps = {"started": now, "ended": now, **stamps}
+    record = session.SessionRecord(
+        session_id=f"{now:%Y-%m-%dT%H%M%S}Z-{workflow}", workflow=workflow,
+        state=session.SessionState.CLOSED, detail=detail or {},
+        **{key: one.isoformat() for key, one in stamps.items()})
+    session.write_record(record, inbox.cfg)
+
+
+def test_one_a_person_deleted_is_never_made_again_and_its_track_is_in_no_batch(inbox):
+    _first(inbox, "One")
+    _deletes(inbox, WARMUP)
+    acted, shown = inbox.lands({A: ("Sunset Warmup", ("One", "Two"))}, "Two", "Loose")
+    # The one file no account playlist lists is all the batch playlist holds.
+    assert list(inbox.reads().values()) == [["Loose"]]
+    assert shown["INBOX playlists you deleted"] == [
+        "Sunset Warmup (none is made again; 1 new track(s): Probe - Two)"]
+    assert shown["account playlists"] == []
+    (warning,) = [w for w in acted["warnings"] if w["code"] == land_native.INBOX_DELETED]
+    assert "Sunset Warmup" in warning["message"] and "Probe - Two" in warning["message"]
+    # It still joined the collection and Analyze.
+    analyze = inbox.id_of(native.ANALYZE)
+    assert inbox.content("Two") in land._members(inbox.cfg, analyze)
+    newest = max(session.records(inbox.cfg), key=lambda one: one.started)
+    assert newest.detail[inbox_join.DELETED_KEY] == [
+        {"account": A, "name": "Sunset Warmup", "added": [inbox.content("Two")]}]
+    assert native.INBOX_PLAYLISTS_KEY not in newest.detail
+    # And the landing after it reads the same.
+    inbox.lands({A: ("Late Warmup", ("One", "Two", "Three"))}, "Three")
+    assert not [name for name in inbox.reads() if "Warmup" in name]
+
+
+def test_a_deleted_ones_track_still_reaches_its_twin_and_another_playlist_that_lists_it(inbox):
+    from cratekit.sync import twins
+
+    _first(inbox, "One")
+    _deletes(inbox, WARMUP)
+    _acted, shown = inbox.lands(
+        {A: ("Sunset Warmup", ("One", "Two")), "pl-b": ("Deep Cuts", ("Two", "Three"))},
+        "Two", "Three")
+    assert inbox.reads() == {"Deep Cuts oct 26": ["Two", "Three"]}
+    assert "batch playlist holds" in shown and "nothing" in shown["batch playlist holds"]
+    # The first landing paired its twin, which ``sync pair`` keeps, so none is made twice.
+    held = land._query(
+        inbox.cfg, "SELECT p.Name FROM djmdPlaylist p JOIN djmdPlaylist f ON p.ParentID = f.ID "
+        "WHERE f.Name LIKE ? ORDER BY p.Name", f"{twins.FOLDER_PREFIX} %")
+    assert [name for (name,) in held] == ["Deep Cuts", "Sunset Warmup"]
+
+
+def _comes_back(inbox: Inbox) -> None:
+    _acted, shown = inbox.lands({A: ("Sunset Warmup", ("One", "Two"))}, "Two")
+    assert inbox.reads() == {WARMUP: ["One", "Two"]}
+    assert "INBOX playlists you deleted" not in shown
+
+
+def test_one_a_merge_removed_is_no_persons_deletion(inbox):
+    made = _first(inbox, "One")
+    _deletes(inbox, WARMUP)
+    _session(inbox, "inbox-merge-once", detail={
+        "inbox_merge": {"groups": [{"keep": "999", "pieces": ["999", made]}]}})
+    _comes_back(inbox)
+
+
+def test_one_the_old_rotation_removed_for_its_age_is_no_persons_deletion(inbox):
+    made = _first(inbox, "One")
+    began = datetime.now().astimezone()
+    with acct._opened(inbox.cfg) as db:
+        rb_writer.remove_playlist_node(db, db.get_playlist(ID=made))
+        rb_writer.commit_guarded(
+            db, removals=(rb_writer.PLAYLIST_TABLE, rb_writer.MEMBERSHIP_TABLE))
+    _session(inbox, "inbox-rotate", started=began, ended=datetime.now().astimezone())
+    _comes_back(inbox)
+
+
+def test_one_gone_since_an_older_library_was_put_back_is_no_persons_deletion(inbox):
+    made = _first(inbox, "One")
+    for table, column in (("djmdSongPlaylist", "PlaylistID"), ("djmdPlaylist", "ID")):
+        land._execute(inbox.cfg, f"DELETE FROM {table} WHERE {column} = ?", made)
+    later = datetime.now().astimezone() + timedelta(seconds=5)
+    _session(inbox, "backup-restore", started=later, ended=later)
+    _comes_back(inbox)
+
+
+def test_one_whose_landing_was_undone_is_no_persons_deletion(inbox):
+    _first(inbox, "One")
+    _deletes(inbox, WARMUP)
+    (record,) = [r for r in session.records(inbox.cfg) if r.detail.get(native.INBOX_PLAYLISTS_KEY)]
+    record.state = session.SessionState.ABANDONED
+    session.write_record(record, inbox.cfg)
+    _comes_back(inbox)
+
+
+def test_one_asked_for_by_name_is_made_again_once(inbox):
+    from cratekit.cli import gates
+
+    _first(inbox, "One")
+    _deletes(inbox, WARMUP)
+    gates.save(gates.RunState(
+        run_id=RUNS[1], verb="sync all", created="now", argv=("sync", "all", "--only", A)))
+    _comes_back(inbox)
+    # Deleted again, that same pass landing a late file is no second asking.
+    _deletes(inbox, WARMUP)
+    acct._staged(inbox.cfg, inbox.silence, "Three")
+    known = inbox_join.read(inbox.cfg).by_account[A]
+    (job,) = [j for j in _jobs(inbox.cfg) if missing_cli.in_pass(j, missing_cli.synced_name(RUNS[1]))]
+    assert not inbox_join.asked_by_name(job.job_id, missing_cli.synced_name(RUNS[1]), known)
+
+
+def test_what_proves_a_persons_deletion():
+    def one(key: str, at: str = "2026-10-03T10:00:00Z") -> inbox_join.Recorded:
+        return inbox_join.Recorded(key, "Name", at, (), at)
+
+    class Library:
+        def __init__(self, **rows) -> None:
+            self.rows = rows
+
+        def get_playlist(self, *, ID):  # noqa: N803 - the binding's own name
+            found = self.rows.get(f"p{ID}")
+            return None if found is None else SimpleNamespace(
+                ID=ID, rb_local_deleted=found, updated_at=datetime(2026, 10, 9, 12), Attribute=0)
+
+    none = inbox_join.Removals()
+    both = [one("7"), one("8")]
+    assert inbox_join.deleted(Library(), both, none)
+    assert inbox_join.deleted(Library(p7=1, p8=1), both, none)
+    assert not inbox_join.deleted(Library(p7=1, p8=0), both, none)
+    assert not inbox_join.deleted(Library(), [], none)
+    # A merge's piece is Cratekit's, and the one it kept is the person's to delete.
+    merged = inbox_join.removals([_other({"inbox_merge": [{"keep": 8, "pieces": [{"id": "7"}, 8]}]})])
+    assert merged.merged == {"7"}
+    assert inbox_join.deleted(Library(p7=1, p8=1), both, merged)
+    assert not inbox_join.deleted(Library(p7=1), [one("7")], merged)
+    # The clear out was at the person's word, so it is theirs.
+    cleared = inbox_join.removals([_other({"playlist_clear_out": {"removed": ["7"]}})])
+    assert inbox_join.deleted(Library(p7=1), [one("7")], cleared)
+    # A merge that cannot be read proves nothing.
+    for shape in ({}, None, [{"keep": "", "pieces": ["7"]}], [{"keep": "8", "pieces": [{}]}]):
+        unread = inbox_join.removals([_other({"inbox_merge": shape})])
+        assert unread.unread and not inbox_join.deleted(Library(), both, unread), shape
+    # Only a library put back after its newest landing explains one not there at all.
+    after, before = datetime(2030, 1, 1), datetime(2020, 1, 1)
+    assert not inbox_join.deleted(Library(), both, inbox_join.Removals(recovered=(after,)))
+    assert inbox_join.deleted(Library(), both, inbox_join.Removals(recovered=(before,)))
+    assert inbox_join.deleted(Library(p7=1), [one("7")], inbox_join.Removals(recovered=(after,)))
+
+
+def _other(detail: dict) -> session.SessionRecord:
+    return session.SessionRecord(
+        session_id="s", workflow="once", started="2026-10-09T10:00:00Z",
+        state=session.SessionState.CLOSED, detail=detail)
 
 
 def test_one_moved_out_of_inbox_by_hand_is_left_alone_and_a_new_one_is_made(inbox):
@@ -626,6 +780,16 @@ def test_undoing_a_landing_that_joined_takes_out_only_what_it_added(inbox, monke
     assert inbox.id_of(WARMUP) == made and inbox.reads() == {WARMUP: ["One", "Two"]}
 
 
+def test_an_owned_track_that_joined_is_recorded_apart_from_the_rows_the_landing_made(inbox):
+    """Undoing the landing takes the rows it made out of the collection, never one it found."""
+    _first(inbox, "One")
+    inbox.lands({"pl-b": ("Deep Cuts", ("Late",))}, "Late")
+    inbox.lands({A: ("Sunset Warmup", ("One", "Late", "Two"))}, "Two")
+    entry = inbox.entries()[-1]
+    assert entry["added"] == [inbox.content("Late"), inbox.content("Two")]
+    assert entry["owned"] == [inbox.content("Late")]
+
+
 # Jobs named outright
 
 def test_two_jobs_of_one_account_playlist_are_one_claim_of_the_newest_list():
@@ -651,3 +815,66 @@ def test_a_track_the_playlist_holds_twice_keeps_both_with_the_dropped_after_the_
     inbox.lands({A: ("Sunset Warmup", ("Four", "Two", "One"))}, "Four")
     assert land._members(inbox.cfg, made) == [
         inbox.content("Four"), inbox.content("Two"), one, one, inbox.content("Three")]
+
+
+def test_two_jobs_of_one_account_playlist_landed_together_make_one_playlist_and_join_it(inbox):
+    from tests.test_inbox_split import _hand_jobs
+
+    older = _hand_jobs(inbox.cfg, {A: ("Sunset Warmup", ("One", "Two"))})
+    newer = _hand_jobs(inbox.cfg, {A: ("Sunset Warmup", ("Three", "One"))})
+    acct._staged(inbox.cfg, inbox.silence, "One", "Two", "Three")
+    inbox.land(["intake", "land", "--jobs", *older, *newer])
+    assert inbox.reads() == {WARMUP: ["Three", "One", "Two"]}
+    third = _hand_jobs(inbox.cfg, {A: ("Sunset Warmup", ("Four", "One"))})
+    acct._staged(inbox.cfg, inbox.silence, "Four")
+    inbox.land(["intake", "land", "--jobs", *third])
+    assert inbox.reads() == {WARMUP: ["Four", "One", "Three", "Two"]}
+    assert inbox.entries()[-1]["job"] == third[0]
+
+
+# The write itself
+
+def test_the_landing_asks_again_before_it_writes_and_a_stale_answer_writes_nothing(
+        inbox, monkeypatch):
+    made = _first(inbox, "One")
+    verb = inbox.pass_of({A: ("Sunset Warmup", ("One", "Two"))}, "Two")
+    land._rehearse(verb)
+    _refused, run_id = land._answered(verb)
+    asked = []
+
+    def stale(_db, joins) -> None:
+        asked.extend(one.playlist_id for one in joins)
+        raise refuse("decision-stale", "the playlist moved", origin=("t",))
+
+    monkeypatch.setattr(inbox_join, "recheck", stale)
+    code, acted = drive(["--run", run_id, *verb])
+    assert code != int(ExitCode.OK) and asked == [made], acted
+    assert inbox.reads() == {WARMUP: ["One"]} and len(inbox.entries()) == 1
+
+
+def test_a_rename_and_a_new_order_are_counted_as_updates_on_the_session(inbox):
+    _first(inbox, "One", "Two")
+    inbox.lands({A: ("Late Warmup", ("Two", "Three", "One"))}, "Three")
+    newest = max(session.records(inbox.cfg), key=lambda one: one.started)
+    (change,) = [one for one in newest.change.trees if one.tree == land.DECLARED.intake.id]
+    assert change.updated == 2
+
+
+def test_a_pass_landing_again_with_no_new_file_of_a_playlist_leaves_it_alone(inbox):
+    verb = inbox.pass_of({A: ("Sunset Warmup", ("One", "Two"))}, "One")
+    inbox.land(verb)
+    acct._staged(inbox.cfg, inbox.silence, "Loose")
+    _acted, shown = inbox.land(verb)
+    assert "account playlists" not in shown and len(inbox.entries()) == 1
+
+
+def test_the_verbs_that_explain_a_playlist_gone_are_the_ones_that_run():
+    from cratekit.core import restore
+    from cratekit.modules.tools import backup
+    from cratekit.write import rebuild
+
+    assert inbox_join._ROTATED == rotate.WORKFLOW
+    assert inbox_join._RECOVERIES == {
+        backup.RESTORE_WORKFLOW, restore.CAPTURE_RESTORE_WORKFLOW, restore.BARE_METAL_WORKFLOW,
+        rebuild.REBUILD_WORKFLOW,
+    }

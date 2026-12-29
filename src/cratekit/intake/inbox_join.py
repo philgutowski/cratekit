@@ -16,6 +16,10 @@ earlier job of the playlist listed and the playlist no longer holds is not
 added back (:class:`Earlier`). Where an earlier job cannot be read only the
 files the landing brings are added, and the gate says so.
 
+ONE A PERSON DELETED STAYS DELETED (:func:`deleted`): no later landing makes an
+INBOX playlist for its account playlist again, unless it is asked for by name.
+One Cratekit removed is not a person's, and there a landing makes a new one.
+
 WHEN A PLAYLIST LANDED is read here once for the landing's order and the
 rotation (:func:`raised`), so neither undoes the other.
 
@@ -27,7 +31,7 @@ from __future__ import annotations
 
 from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -45,6 +49,28 @@ if TYPE_CHECKING:
 JOINED_KEY = "joined"
 ADDED_KEY = "added"
 GIVEN_KEY = "given"
+
+#: The rows :data:`ADDED_KEY` names that the library held before the landing.
+#: They only joined the playlist, so undoing the landing takes them off it and
+#: never out of the collection.
+OWNED_KEY = "owned"
+
+#: What a landing's record says of each account playlist whose INBOX playlist a
+#: person deleted: its account, its name and the rows it landed for it.
+DELETED_KEY = "inbox_deleted"
+
+#: What a merge's record says it removed: each group's ``pieces`` but its ``keep``.
+MERGE_KEY = "inbox_merge"
+
+#: The verb that removed INBOX playlists for their age until U1120, recording no
+#: identifier, so a row it removed is known by when.
+_ROTATED = "inbox-rotate"
+
+#: The verbs that put an older library back, after which a playlist not there
+#: at all was never deleted by a person.
+_RECOVERIES = frozenset(
+    {"backup-restore", "capture-restore", "bare-metal-recovery", "tree-rebuild"}
+)
 
 #: Why a listed track is not added to a joined playlist, as a person reads it.
 TAKEN_OFF = (
@@ -84,6 +110,8 @@ class Recorded:
     started: str
     #: Each landing's pass and job, oldest first, one of the two empty.
     landings: tuple[tuple[str, str], ...] = ()
+    #: When its newest landing began.
+    latest: str = ""
 
 
 def _entries(
@@ -117,9 +145,11 @@ def recorded(records: Iterable[session.SessionRecord]) -> dict[str, tuple[Record
         held = found.setdefault(account, {})
         one = held.get(key)
         held[key] = (
-            Recorded(key, given, record.started, (landing,))
+            Recorded(key, given, record.started, (landing,), record.started)
             if one is None
-            else replace(one, given=given, landings=(*one.landings, landing))
+            else replace(
+                one, given=given, landings=(*one.landings, landing), latest=record.started
+            )
         )
     return {account: tuple(held.values()) for account, held in found.items()}
 
@@ -149,11 +179,71 @@ def local_moment(stamp: str) -> datetime | None:
 
 
 @dataclass(frozen=True, slots=True)
+class Removals:
+    """What the session records say Cratekit itself removed, for :func:`deleted`."""
+
+    #: Each playlist a merge removed, its tracks in the one it kept.
+    merged: frozenset[str] = frozenset()
+    #: When each rotation ran, begun and ended.
+    rotated: tuple[tuple[datetime, datetime], ...] = ()
+    #: When each session that put an older library back began.
+    recovered: tuple[datetime, ...] = ()
+    #: Whether a merge's record cannot be read, so nothing is proved deleted.
+    unread: bool = False
+
+
+def _groups(node: Any) -> Iterator[Mapping[str, Any]]:
+    """Each group a merge recorded, wherever in its detail it sits."""
+    if isinstance(node, Mapping):
+        if "keep" in node and "pieces" in node:
+            yield node
+            return
+        node = list(node.values())
+    if isinstance(node, (list, tuple)):
+        for one in node:
+            yield from _groups(one)
+
+
+def _identifier(one: Any) -> str:
+    if isinstance(one, Mapping):
+        one = one.get("id")
+    return str(one) if isinstance(one, (str, int)) and not isinstance(one, bool) else ""
+
+
+def removals(records: Iterable[session.SessionRecord]) -> Removals:
+    """What the standing session records say Cratekit removed or put back (U1217)."""
+    merged: set[str] = set()
+    rotated: list[tuple[datetime, datetime]] = []
+    recovered: list[datetime] = []
+    unread = False
+    for record in records:
+        if record.state not in _STANDING:
+            continue
+        began = local_moment(record.started)
+        if record.workflow in _RECOVERIES and began is not None:
+            recovered.append(began)
+        ended = local_moment(record.ended or "")
+        if record.workflow == _ROTATED and began is not None and ended is not None:
+            # A record's stamp may drop the part of a second its rows keep.
+            rotated.append((began, ended + timedelta(seconds=1)))
+        if MERGE_KEY in record.detail:
+            groups = list(_groups(record.detail[MERGE_KEY]))
+            for group in groups:
+                keep = _identifier(group["keep"])
+                pieces = [_identifier(one) for one in group["pieces"] or ()]
+                unread = unread or not keep or not pieces or "" in pieces
+                merged.update(one for one in pieces if one and one != keep)
+            unread = unread or not groups
+    return Removals(frozenset(merged), tuple(rotated), tuple(recovered), unread)
+
+
+@dataclass(frozen=True, slots=True)
 class Records:
-    """What one plan read of the landing records, both answers from one reading."""
+    """What one plan read of the session records, every answer from one reading."""
 
     by_account: Mapping[str, tuple[Recorded, ...]]
     raised: Mapping[str, datetime]
+    removals: Removals = Removals()
 
 
 def read(cfg: config.Config, *, strict: bool = True) -> Records:
@@ -165,7 +255,7 @@ def read(cfg: config.Config, *, strict: bool = True) -> Records:
     from cratekit.intake import batch_name  # noqa: PLC0415 - it imports the landing
 
     records = batch_name.records(cfg) if strict else session.scan_log(cfg)[0]
-    return Records(recorded(records), raised(records))
+    return Records(recorded(records), raised(records), removals(records))
 
 
 # ---------------------------------------------------------------------------
@@ -223,8 +313,9 @@ def find(
     """The one of ``known`` a landing joins on this library, or None when none is INBOX's.
 
     THE EARLIEST LANDED ONE DIRECTLY UNDER INBOX, else the earliest in
-    Archive. One deleted, or moved by hand anywhere else, is the person's:
-    left alone and never named. ``display`` is Archive's name.
+    Archive. One moved by hand anywhere else is the person's, left alone and
+    never named, and whether none is there since a person deleted it is
+    :func:`deleted`'s to say. ``display`` is Archive's name.
     """
     if not known:
         return None
@@ -244,6 +335,64 @@ def find(
         (one.recorded.playlist_id, one.name, one.place) for one in live if one is not chosen
     )
     return replace(chosen, others=others)
+
+
+def deleted(db: Any, known: Sequence[Recorded], removed: Removals) -> bool:
+    """Whether a person deleted the account playlist's INBOX playlist, so none is made again (U1217).
+
+    EVERY ONE THE RECORDS NAME IS GONE, and at least one by nobody but a person.
+    One live anywhere, moved out of INBOX or not, is not deleted. A merge's
+    pieces, a playlist the old rotation removed for its age, and one absent
+    since an older library was put back are Cratekit's own, and a merge that
+    cannot be read proves nothing.
+    """
+    by_person = False
+    for one in known:
+        row = db.get_playlist(ID=one.playlist_id)
+        if row is not None and not rb_writer.node_removed(row):
+            return False
+        if one.playlist_id in removed.merged:
+            continue
+        if row is None:
+            last = local_moment(one.latest)
+            if any(last is None or moment > last for moment in removed.recovered):
+                continue
+        else:
+            when = _row_moment(getattr(row, "updated_at", None))
+            if when is not None and any(start <= when <= end for start, end in removed.rotated):
+                continue
+        by_person = True
+    return by_person and not removed.unread
+
+
+def _row_moment(value: Any) -> datetime | None:
+    """A playlist row's own time, naive and local, or None when it carries none."""
+    if isinstance(value, datetime):
+        return value.astimezone().replace(tzinfo=None) if value.tzinfo is not None else value
+    return local_moment(value) if isinstance(value, str) else None
+
+
+def asked_by_name(job_id: str, pass_name: str, known: Sequence[Recorded]) -> bool:
+    """Whether this landing is the pass a person asked for this playlist by name in (U1217).
+
+    ``crate intake playlist REF --as-pass`` is ``crate sync land --only REF``
+    (U1184), read off the command line of the run that queued the job, and only
+    until that pass has landed it once. A run that cannot be read asked for nothing.
+    """
+    from cratekit.cli import gates  # noqa: PLC0415 - read only for a playlist deleted
+    from cratekit.intake import missing_cli  # noqa: PLC0415 - it imports the landing
+
+    if not pass_name or any(pass_name == name for one in known for name, _job in one.landings):
+        return False
+    with jobs.open_store() as store:
+        job = jobs.get(store, job_id)
+    if not missing_cli.in_pass(job, pass_name):
+        return False
+    try:
+        argv = gates.load(str((job.payload or {}).get(missing_cli.RUN_ID) or "")).argv or ()
+    except (CratekitError, AttributeError, KeyError, TypeError, ValueError, OSError):
+        return False
+    return any(str(arg).split("=", 1)[0] == "--only" for arg in argv)
 
 
 # ---------------------------------------------------------------------------
@@ -448,14 +597,15 @@ def new_name(found: Found, account_name: str, taken: Collection[str]) -> tuple[s
 
     A NAME A PERSON GAVE IT STAYS. Otherwise it changes only when the account
     playlist was renamed: the new name with the month it first landed, counted
-    past every name ``taken``. ``crate playlist redate``'s reading of the given
-    name is Cratekit's own.
+    past every name ``taken``. What ``crate playlist redate`` made of an old
+    given name is Cratekit's own.
     """
     from cratekit.intake import batch_name  # noqa: PLC0415 - it imports the landing
 
     was, given = found.name, found.recorded.given
     form = batch_name.account_form(given)
-    if was != given and (form is None or batch_name.account_form(was) != form):
+    redated = batch_name.old_inbox_form(given) is not None and batch_name.account_form(was) == form
+    if was != given and not redated:
         return was, given
     if form is not None and form[0] == account_name:
         return was, was
@@ -606,7 +756,8 @@ def write(db: Any, one: Joined, name: str, wanted: Sequence[str], *, root: Any) 
 
 
 __all__ = [
-    "ADDED_KEY", "EARLIER_UNREAD", "Earlier", "Found", "GIVEN_KEY", "JOINED_KEY", "Joined",
-    "Recorded", "Records", "Settled", "TAKEN_OFF", "find", "local_moment", "new_name", "plan",
-    "raised", "read", "recheck", "recorded", "row_keys", "write",
+    "ADDED_KEY", "DELETED_KEY", "EARLIER_UNREAD", "Earlier", "Found", "GIVEN_KEY", "JOINED_KEY",
+    "Joined", "MERGE_KEY", "OWNED_KEY", "Recorded", "Records", "Removals", "Settled", "TAKEN_OFF",
+    "asked_by_name", "deleted", "find", "local_moment", "new_name", "plan", "raised", "read",
+    "recheck", "recorded", "removals", "row_keys", "write",
 ]

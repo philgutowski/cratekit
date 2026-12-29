@@ -23,7 +23,7 @@ import logging
 import os
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Iterable, Mapping, Sequence
+from typing import TYPE_CHECKING, Any, Collection, Iterable, Mapping, Sequence
 
 from cratekit.adopt import placements as adopt_placements
 from cratekit.core import config, convergence, rb_writer, session, tree_registry
@@ -294,6 +294,9 @@ class PlaylistPlan:
     job_id: str = ""
     #: The live INBOX playlist it joins (U1217), None when it is created.
     joined: inbox_join.Joined | None = None
+    #: Whether a person deleted its INBOX playlist, so none is written (U1217). Its
+    #: tracks are still claimed, out of the batch, and still go to its twin.
+    deleted: bool = False
 
     def settled(self) -> inbox_join.Settled | None:
         """What the joined playlist reads once written, or None for a new one (U1217)."""
@@ -650,6 +653,8 @@ def _playlist_identity(one: PlaylistPlan) -> dict[str, Any]:
     settled = one.settled()
     if one.joined is not None and settled is not None:
         identity["joined"] = one.joined.identity(settled)
+    if one.deleted:
+        identity["deleted"] = True
     return identity
 
 
@@ -778,7 +783,9 @@ def assert_names_still_free(db: Any, plan: NativePlan) -> None:
     playlist named past every INBOX name (U1162) is found by that name at the
     write, so one another landing made since would take this batch's tracks.
     """
-    if plan.makes_batch() and plan.playlist in {one.name for one in plan.playlists}:
+    if plan.makes_batch() and plan.playlist in {
+        one.name for one in plan.playlists if not one.deleted
+    }:
         # ONE NAME PER PLAYLIST THIS PLAN MAKES (U1162): two of one name would be
         # one playlist to every reader that finds a batch by its name.
         raise refuse(
@@ -792,7 +799,10 @@ def assert_names_still_free(db: Any, plan: NativePlan) -> None:
     if not plan.playlists and not plan.playlist_named_free:
         return
     held = set(native_plan.inbox_held(db, plan.root_id))
-    named = [one.name for one in plan.playlists if one.joined is None or one.name != one.joined.was]
+    named = [
+        one.name for one in plan.playlists
+        if not one.deleted and (one.joined is None or one.name != one.joined.was)
+    ]
     if plan.playlist_named_free:
         named.append(plan.playlist)
     clash = sorted(name for name in named if name in held)
@@ -908,6 +918,7 @@ def apply_rows(
         # only the playlists it MADE, which no rollback to before it can hold.
         playlists_before = frozenset(str(row.ID) for row in db.get_playlist())
         written: list[WrittenPlaylist] = []
+        landed_for: list[tuple[PlaylistPlan, list[str]]] = []
         left: list[tuple[str, Left]] = [
             *plan.unplanned_left,
             *((one.name, row) for one in plan.playlists for row in one.left),
@@ -980,6 +991,9 @@ def apply_rows(
                 memberships = len(rb_writer.add_memberships(db, playlist, ordered))
                 playlist_id = str(playlist.ID)
             for one, ids in accounts:
+                if one.deleted:
+                    landed_for.append((one, ids))
+                    continue
                 if one.joined is not None:
                     # THE PLAYLIST IT HAS (U1217), added to and never taken from.
                     # A row left off goes to the twin below and not here.
@@ -1075,6 +1089,7 @@ def apply_rows(
             vox_written=vox_written, dyn_written=dyn_written, labels_written=labels_written,
             twins_written=twins_written,
             homed=_homed_rows(plan, by_target),
+            made=[content_id for _row, content_id in added_ids], landed_for=landed_for,
         )
         if failed is not None:
             raise failed
@@ -1150,7 +1165,8 @@ def _record_landing_commit(
     written: Sequence[WrittenPlaylist] = (), placed: placement.Placed | None = None,
     set_written: set_playlist.Written | None = None, vox_written: int = 0, dyn_written: int = 0,
     labels_written: label_filing.Written | None = None, twins_written: Sequence[Any] = (),
-    homed: Sequence[str] = (),
+    homed: Sequence[str] = (), made: Collection[str] = (),
+    landed_for: Sequence[tuple[PlaylistPlan, Sequence[str]]] = (),
 ) -> None:
     """Record the commit on the session, once anything landed.
 
@@ -1205,9 +1221,19 @@ def _record_landing_commit(
                 ingest.INBOX_ACCOUNT_KEY: one.account,
                 ingest.INBOX_PASS_KEY: plan.pass_name or "",
                 **({INBOX_JOB_KEY: one.job_id} if one.job_id else {}),
-                **_joined_entry(one),
+                **_joined_entry(one, made),
             }
             for one in written
+        ]
+    # EACH PLAYLIST A PERSON DELETED (U1217), with the rows made for it, which
+    # no INBOX playlist holds and ``analyze check --pass`` reads here.
+    if landed_for:
+        record.detail[inbox_join.DELETED_KEY] = [
+            {
+                ingest.INBOX_ACCOUNT_KEY: one.account, "name": one.account_name,
+                inbox_join.ADDED_KEY: [key for key in dict.fromkeys(ids) if key in made],
+            }
+            for one, ids in landed_for
         ]
     # EACH LABEL ROW'S PROVIDER TRACK (U150), so the account mirror fills this
     # batch's INBOX playlist from its own tracks.
@@ -1258,17 +1284,20 @@ def _record_landing_commit(
         )
 
 
-def _joined_entry(one: WrittenPlaylist) -> dict[str, Any]:
+def _joined_entry(one: WrittenPlaylist, made: Collection[str]) -> dict[str, Any]:
     """What a joined playlist's entry says beside its identifier (U1217): the rows this landing added.
 
-    ``added`` names every row to take out to undo the landing, and ``given`` the
-    last name Cratekit gave a playlist a person has renamed since.
+    ``owned`` names those of ``added`` the library held already, which joined
+    the playlist and are not the landing's to take out of the collection, and
+    ``given`` the last name Cratekit gave a playlist a person has renamed since.
     """
     if one.settled is None:
         return {}
+    owned = [key for key in one.settled.adds if key not in made]
     return {
         inbox_join.JOINED_KEY: True,
         inbox_join.ADDED_KEY: list(one.settled.adds),
+        **({inbox_join.OWNED_KEY: owned} if owned else {}),
         **({inbox_join.GIVEN_KEY: one.given} if one.given != one.name else {}),
     }
 

@@ -519,11 +519,16 @@ def _recorded_playlists(record: session.SessionRecord) -> tuple[str, ...]:
 
 
 def _joined_rows(record: session.SessionRecord) -> list[Any]:
-    """The rows one landing added to the INBOX playlists it joined (U1217)."""
-    return [
-        one
+    """The rows one landing added to the INBOX playlists it joined, or made for one a
+    person deleted (U1217)."""
+    joined = [
+        entry
         for entry in record.detail.get(native.INBOX_PLAYLISTS_KEY) or ()
         if isinstance(entry, dict) and entry.get(inbox_join.JOINED_KEY)
+    ]
+    return [
+        one
+        for entry in (*joined, *(record.detail.get(inbox_join.DELETED_KEY) or ()))
         for one in entry.get(inbox_join.ADDED_KEY) or ()
     ]
 
@@ -572,7 +577,7 @@ def _with_homed(
     db: Any, members: tuple[str, ...], records: Iterable[session.SessionRecord]
 ) -> tuple[str, ...]:
     """``members`` and every row a landing kept out of its batch for its home (U1121),
-    or added to an INBOX playlist it joined (U1217), live in the collection now, first appearance kept.
+    or added to an INBOX playlist it joined or for one deleted (U1217), live in the collection now, first appearance kept.
 
     A row rekordbox removed is out, as a member removed from a playlist is.
     """

@@ -2211,14 +2211,25 @@ the landing. The joined playlist:
   it first landed, unless you renamed it in rekordbox, whose name stays,
 - comes back to INBOX from `Archive` when it gains a track.
 
-One you deleted, or moved out of INBOX yourself, is left alone, and the landing
-makes a new INBOX playlist of everything Tidal lists. Where an account playlist
+One you moved out of INBOX yourself is left alone, and the landing makes a new
+INBOX playlist of everything Tidal lists. **One you deleted stays deleted**: no
+later landing makes an INBOX playlist for that account playlist, and its new
+tracks go into no batch playlist either. They still join the collection, INBOX
+/ Analyze, their genre and the permanent copy, and the gate and the sync's
+report name the playlist and what it gained. One Cratekit removed itself, or
+one gone because a landing was undone or an older library was put back, was not
+deleted by you, and there the landing makes a new one. `crate intake playlist
+REF --as-pass` on a playlist it can take still makes one. Where an account playlist
 already has two INBOX playlists from before this rule, the earliest landed is
 joined and the gate names the others. The gate shows each joined playlist with
 its tracks before, added and after, and any rename or return, all of them
-changes on the rehearsal rule. The landing record names the playlist and the
-tracks this landing added to it, and `crate intake unland` of those tracks
-takes out nothing else. `inbox split`, below, still makes its own playlists, and an
+changes on the rehearsal rule. The landing record names the playlist, the
+tracks this landing added to it (`added`) and which of those the library
+already held (`owned`). To undo such a landing, give `crate intake unland` the
+tracks it brought, those in `added` and not in `owned`: they leave the
+playlist and the collection, and its earlier tracks stay. An `owned` track is
+not the landing's to remove, so take it off the playlist in rekordbox.
+`inbox split`, below, still makes its own playlists, and an
 intake tree on the xml bridge joins nothing: a second landing there still gets
 ` 2`.
 
