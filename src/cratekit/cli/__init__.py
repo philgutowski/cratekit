@@ -43,10 +43,7 @@ from cratekit.core.cause import (
     Outcome,
     Remediation,
     Scope,
-    access_refusal,
-    classified,
-    no_answer,
-    no_answer_cause,
+    without_credentials,
 )
 from cratekit.core.exit_codes import ExitCode, Remedy
 
@@ -734,33 +731,42 @@ def _with_unstored(envelope: Envelope, before: int, said: _Spans = ()) -> Envelo
     return dataclasses.replace(envelope, warnings=(*envelope.warnings, entry))
 
 
-def _unhandled_cause(exc: BaseException) -> Cause:
-    """The cause for anything that reached the boundary unconverted.
+#: The verbs whose every failure keeps its run (U1226): the pass, and the pass
+#: run with nobody watching. Any other verb keeps one only for a fault, since a
+#: refusal a person reads as it is given leaves nothing to look for later.
+KEEPS_FAILED_RUNS = frozenset({"sync.land", "sync.night"})
 
-    The blanket, not the classification, which lives in ``cause.classified``;
-    this asks the same access question of the unstructured remainder. Anything
-    else is ``internal-error`` with ``report-defect``, a kernel refusal with no
-    path included, since there is nothing to grant access to. A provider call
-    that met its limit on silence is said as one (U1223).
+#: The warning a failed run whose record could not be written is named under.
+RUN_UNRECORDED = "run-unrecorded"
+
+
+def _with_failed_run(envelope: Envelope, state: gates.RunState, entry: Entry) -> Envelope:
+    """The envelope of a run that failed, its run kept with why (U1226).
+
+    A record that cannot be written is a warning beside the failure, never in
+    its place.
     """
-    silence = no_answer(exc)
-    if silence is not None:
-        return no_answer_cause(silence, origin=("cli",))
-    refusal = access_refusal(exc)
-    if refusal is not None:
-        return Cause(
-            reason=refusal.reason,
-            message=f"{type(exc).__name__}: {exc}. {render.access_note(exc)}",
-            remediation=Remediation(remedy=refusal.remedy),
-            origin=("cli",),
-            detail={"path": refusal.path, "access": str(refusal.kind)},
+    cause = envelope.cause
+    if cause is None or envelope.outcome is not Outcome.FAILED or not entry.records_run:
+        return envelope
+    from cratekit.cli import faults  # noqa: PLC0415 - loaded by a failure alone
+
+    fault = {name: cause.detail.get(name) for name in (faults.FILE_KEY, faults.UNWRITTEN_KEY)}
+    if entry.name not in KEEPS_FAILED_RUNS and not any(fault.values()):
+        return envelope
+    try:
+        gates.save_failed(
+            state,
+            {
+                "at": output.timestamp(), "reason": cause.reason, "message": cause.message,
+                faults.FILE_KEY: fault[faults.FILE_KEY],
+            },
         )
-    return Cause(
-        reason="internal-error",
-        message=f"{type(exc).__name__}: {exc}",
-        remediation=Remediation(remedy=Remedy.REPORT_DEFECT),
-        origin=("cli",),
-    )
+    except Exception as exc:  # noqa: BLE001 - the failure itself is the answer
+        said = f"this run's record could not be written ({type(exc).__name__}: {exc})"
+        entry_warning = {"code": RUN_UNRECORDED, "message": without_credentials(said)}
+        return dataclasses.replace(envelope, warnings=(*envelope.warnings, entry_warning))
+    return envelope
 
 
 def _verb_argv(argv: Sequence[str], entry: Entry) -> tuple[str, ...] | None:
@@ -1147,6 +1153,7 @@ def _dispatched_in_scope(
     """
     started = output.timestamp()
     state: gates.RunState | None = None
+    context: Context | None = None
 
     try:
         stub = getattr(args, "_stub", None)
@@ -1178,6 +1185,8 @@ def _dispatched_in_scope(
             started=started,
             progress=progress,
         )
+        # An earlier failure of this run is over once it runs again (U1226).
+        state.failed = None
         if progress is not None:
             progress.run_id = state.run_id
         envelope = args._handler(context)
@@ -1237,45 +1246,20 @@ def _dispatched_in_scope(
             )
         if state is not None and resumable:
             envelope = _with_sibling_runs(envelope, state)
-    except config.ConfigError as exc:
-        # Converted here, so a verb calling ``config.load()`` refuses with the
-        # right code and remedy. Through the classification, because a config
-        # this account cannot read is an access problem, not a file to repair.
+    except (Exception, SystemExit) as exc:  # noqa: BLE001 - the boundary converts everything
+        from cratekit.cli import faults  # noqa: PLC0415 - loaded by a failure alone
+
+        run_id = state.run_id if state is not None else output.new_run_id()
         envelope = output.from_cause(
             verb=state.verb if state is not None else entry.name,
-            run_id=state.run_id if state is not None else output.new_run_id(),
+            run_id=run_id,
             started=started,
-            cause=classified(
-                Cause(
-                    reason="config-unusable",
-                    message=str(exc),
-                    remediation=Remediation(remedy=Remedy(str(exc.remedy))),
-                    origin=("cli",),
-                    detail={"kind": type(exc).__name__},
-                ),
-                exc,
-            ),
+            cause=faults.cause_of(exc, run_id, kept=entry.records_run),
         )
-    except SystemExit as exc:
-        # A verb tried to exit the process; converted so status 2 keeps one meaning.
-        envelope = output.from_cause(
-            verb=state.verb if state is not None else entry.name,
-            run_id=state.run_id if state is not None else output.new_run_id(),
-            started=started,
-            cause=Cause(
-                reason="internal-error",
-                message=f"a verb exited the process directly with status {exc.code!r}",
-                remediation=Remediation(remedy=Remedy.REPORT_DEFECT),
-                origin=("cli",),
-            ),
-        )
-    except Exception as exc:  # noqa: BLE001 - the boundary converts everything
-        envelope = output.from_cause(
-            verb=state.verb if state is not None else entry.name,
-            run_id=state.run_id if state is not None else output.new_run_id(),
-            started=started,
-            cause=_unhandled_cause(exc),
-        )
+    if context is not None:
+        # Only a run its verb began, so one refused before it, under another
+        # verb's run or over its line, leaves the record it named alone.
+        envelope = _with_failed_run(envelope, context.run, entry)
     return envelope
 
 
