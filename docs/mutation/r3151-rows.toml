@@ -121,12 +121,8 @@ description = "plan_pair: rows are named while a stop is on record"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_returned.py"]
-old = '''known=known_then, alias=alias)
-        if based_on is None
-        else {}
-'''
-new = '''known=known_then, alias=alias)
-'''
+old = ''' if based_on is None else since)'''
+new = ''')'''
 
 [[rows]]
 id = "R13_place_of_one_off"

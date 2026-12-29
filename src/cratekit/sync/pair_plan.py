@@ -940,12 +940,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         beside = {key: one for key, one in followed.items() if key in unread_rows}
         followed = {**beside, **placed} if placed else {}
     known_then = {member.content_id for member in held.rekordbox or ()} if held is not None else set()
-    # R-3151. None beside a stop: what it sent may be what moved.
-    off_now = (
-        _off_now(withdrawn, held, order_left, listed=listed_order or account_now, known=known_then, alias=alias)
-        if based_on is None
-        else {}
-    )
+    off_now = _off_now(withdrawn, held, order_left, listed=listed_order or account_now, known=known_then, alias=alias)
     stay = (since | given) & readable_keys & set(rekordbox_keys)
     if stopped is not None and not followed:
         places = going
@@ -1341,6 +1336,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         rows_held=(
             _rows_held(
                 held.order_left if held is not None else None,
+                # R-3151. None beside a stop but those named before it: what it sent may be what moved.
                 (since.union(returned, given, off_now) if based_on is None else since).difference(merged.remove_rekordbox),
                 off=off_now,
                 listed=listed_order,
