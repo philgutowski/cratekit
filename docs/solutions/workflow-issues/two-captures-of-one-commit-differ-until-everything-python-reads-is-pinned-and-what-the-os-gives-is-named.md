@@ -63,10 +63,19 @@ Each of these looked like the last one.
    (R-3000), and item 6 sets times only between commands. The stage answers
    the nth such time as the instant and n nanoseconds. Counted, not constant:
    a file written twice must still read as changed, or its note is not made.
+10. **An inode that is sorted by.** `compare` reads past an inode where it is
+   written, never where it decides an order. A revert takes its records in the
+   order of `dev-ino:<device>:<inode>` as text, so a disk that gave out 9 and
+   10 logged the same lines the other way round from one that gave 8 and 9
+   (R-2947). The stage answers the nth inode claimed as n, padded.
 
 ## What to do
 
-Read the diff, find which of the nine it is, and if it is a tenth, pin it
+A full battery runs with `--tb=no`, so the equality test says what differed on
+the one line its summary shows and keeps the whole comparison in
+`.cloud-battery/behaviour-difference.txt`.
+
+Read the diff, find which of the ten it is, and if it is an eleventh, pin it
 where Python reads it or record it as a capture's own word, in the stage
 (`tests/behaviour/__init__.py`) and never in the scenario. A pinned name asks
 whether the pins are on each time it is called, so a reference that outlives
