@@ -625,6 +625,30 @@ def test_a_track_landed_with_no_inbox_playlist_is_added_and_never_queued(
     assert _pair(cfg).links.get("t8") == "8"
 
 
+@pytest.mark.parametrize("account_id", [ACCOUNT, "acc-other"])
+def test_a_track_whose_inbox_playlist_the_rotation_removed_is_added_and_never_queued(
+        world, cfg, tmp_path, account_id):
+    """U1232: the rotation's record keeps the rows its removed playlist held."""
+    from cratekit.cli import output
+
+    w = paired(world)
+    _untagged_row(cfg, "8", tmp_path, file_isrc=isrc("8"))
+    made = _landed_for(w, cfg, account_id, ("8",), session_id="s-made", name="Another")
+    with writing(w) as handle:
+        rb_writer.remove_playlist_node(handle, handle.get_playlist(ID=made))
+    session.write_record(
+        session.SessionRecord(
+            session_id="s-rotated", workflow="inbox-rotate", started=output.timestamp(),
+            state=session.SessionState.CLOSED,
+            detail={"inbox_merge": {"groups": [
+                {"keep": None, "expired": True, "pieces": [{"id": made, "rows": ["8"]}]}]}}),
+        cfg)
+    w.account.playlists[ACCOUNT].append("t8")
+    envelope = exited(sync([*VERB, ACCOUNT]))
+    assert w.held() == ["1", "8"]
+    assert envelope["data"]["totals"]["queued_jobs"] == []
+
+
 def _landed_elsewhere(w, cfg, tmp_path) -> None:
     """Row eight, its ISRC in its file alone, landed through another account playlist."""
     _untagged_row(cfg, "8", tmp_path, file_isrc=isrc("8"))

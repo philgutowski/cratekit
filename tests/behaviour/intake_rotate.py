@@ -1,4 +1,4 @@
-"""Intake's rotation scenarios: stale INBOX batches moved into Archive's years, none removed (U307, U1120).
+"""Intake's rotation scenarios: stale INBOX batches moved into Archive's years, then removed for their age (U307, U1120, U1232).
 
 No track moves. Its own file for its eight track ``machine``.
 """
@@ -29,7 +29,7 @@ def _two_acts(stage):
     return stage.json("--run", run_id, *VERB)
 
 
-def test_stale_batches_move_into_archives_years_and_nothing_goes(stage, four_batches):
+def test_stale_batches_move_into_archives_years_and_go_on_the_next_run_once_old(stage, four_batches):
     first = _two_acts(stage)
     assert first.code == OK, first.stdout
     totals = first.envelope["data"]["totals"]
@@ -37,7 +37,12 @@ def test_stale_batches_move_into_archives_years_and_nothing_goes(stage, four_bat
 
     second = _two_acts(stage)
     assert second.code == OK, second.stdout
-    assert second.envelope["outcome"] == "no_op"
+    totals = second.envelope["data"]["totals"]
+    assert (totals["moved"], totals["filed"], totals["removed"]) == (0, 0, 2)
+
+    third = _two_acts(stage)
+    assert third.code == OK, third.stdout
+    assert third.envelope["outcome"] == "no_op"
 
 
 def test_an_inbox_changed_after_the_answer_is_stale_and_writes_nothing(stage, native_library):
