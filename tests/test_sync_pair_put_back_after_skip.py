@@ -81,10 +81,16 @@ def _taken_out_by_a_sync(pair: Twice, times: int = 1) -> None:
     assert list(pair.pair().rows_out) == ["3"]
 
 
-def _ends(pair: Twice, *order: str) -> dict:
+def _ends(pair: Twice, *order: str, tidal: tuple[str, ...] = ()) -> dict:
+    """Two whole syncs end so, each reading Tidal as a new process would."""
+    pair.right()
     first = exited(sync())
+    pair.right()
     exited(sync())
-    _settled_as(pair, *order)
+    if tidal:
+        assert pair.held == list(order) and pair.provider.members == [f"t{one}" for one in tidal]
+    else:
+        _settled_as(pair, *order)
     return first
 
 
@@ -350,6 +356,59 @@ def test_a_row_a_sync_put_in_for_the_one_it_took_out_is_no_persons(four, last):
     else:
         _out_of_rekordbox(four, _soon(2), "4")
     _ends(four, "1", "2", "3")
+
+
+@pytest.mark.parametrize("last", ("off-then-row", "row-then-off", "row-past-a-skipped-sync", "row-gone-by-a-sync", "nine"))
+def test_a_row_a_person_put_in_past_the_one_a_sync_put_in_is_theirs(four, last):
+    """The track is off Tidal, its row or 9 put in by hand since: an addition, and never lost from both."""
+    _stood_for_by_nine(four)
+    exited(gated(account="skip"))
+    if last == "row-then-off":
+        _out_of_rekordbox(four, _soon(2), "4")
+        four.add("4")
+    elif last == "row-past-a-skipped-sync":
+        _out_of_rekordbox(four, _soon(2), "4")
+        four.right()
+        exited(gated(rekordbox="skip"))
+    if "t4" in four.provider.members:
+        four.takes_off("account", "4")
+        four.world.dates.pop("t4")
+    if last in ("row-gone-by-a-sync", "nine"):
+        exited(gated(account="skip"))
+        assert four.held == ["1", "2", "3"]
+    elif last == "off-then-row":
+        _out_of_rekordbox(four, _soon(2), "4")
+    row = "9" if last == "nine" else "4"
+    if row not in four.held:
+        four.add(row)
+    _ends(four, "1", "2", "3", row, tidal=("1", "2", "3", "4"))
+
+
+@pytest.mark.parametrize("stopped", (True, False), ids=("past-a-stopped-sync", "past-a-skipped-one"))
+def test_one_put_back_while_a_later_sync_takes_its_row_out_stays(four, stopped, monkeypatch):
+    """The sync before had put the row in, whole there though it stopped: this one's removal is no person's."""
+    _taken_out_by_a_sync(four)
+    _back_on_tidal(four, _soon(0))
+    four.right()
+    if stopped:
+        four.add("6")
+        four.stopped_by(lands=True, add=1)
+        four.right()
+    else:
+        exited(gated(account="skip"))
+    _off_tidal(four)
+    apply, live = playlist_pair.apply, pairs.PairStore(four.world.cfg).path
+
+    def meanwhile(cfg, db, *args, **kwargs):
+        if pairs.PairStore(cfg).path == live:
+            _back_on_tidal(four, _soon(0))
+        return apply(cfg, db, *args, **kwargs)
+
+    with monkeypatch.context() as writing:
+        writing.setattr(playlist_pair, "apply", meanwhile)
+        exited(gated(account="skip"))
+    assert "3" not in four.held and "t3" in four.provider.members
+    _ends(four, "1", "2", "4", *(("6",) if stopped else ()), "3")
 
 
 def _refused(pair: Twice, monkeypatch, skipped: str | None, *, row: str = "3", by: type = RuntimeError) -> None:

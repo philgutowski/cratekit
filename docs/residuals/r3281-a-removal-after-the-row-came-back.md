@@ -18,5 +18,8 @@ out once more after that, it stays off both sides. Where the snapshot held no da
 sync that put row 3 in, then `t3` taken off Tidal: the next sync puts it on Tidal again, since no sync had taken that row out and nothing says that one put
 it in. The same before R-3281, and only where the snapshot held a date.
 
+**With two rows of one recording.** 3 and 9 both in the playlist, `t3` taken off Tidal, a sync with Tidal skipped that took 3 out and left 9,
+`t3` put back, another sync, then 9 taken out by hand: the track stays on both sides. With no sync between the last two it goes.
+
 **Closes when:** the removal is read off every membership of that track the playlist has had since the snapshot. Ledger only, as R-3066 is: nothing is
 lost, and a second removal holds.

@@ -14,6 +14,9 @@ sync takes it off Tidal, and neither playlist has it. The gate shows the removal
 more sync came first the snapshot has the date and the track is kept. `docs/GUIDE.md` says a track with no date by the last whole sync is taken
 off again, of an add by a sync that stopped or skipped rekordbox (R-3046, R-3059).
 
+**The same with no date on either side.** With no date in the snapshot, a row deleted from rekordbox with nothing left to say when, `t3` taken off by
+a sync that skipped rekordbox and then put back on Tidal: the next sync takes it off Tidal again. The same before R-3281.
+
 **Closes when:** a track the last whole sync added itself is dated in its snapshot, by Tidal's own answer to the add
 (`tidal_account.answered`) or by when the sync asked, and one put back later than that stays, driven through `sync pair`. An
 issue: a track a person put back leaves both playlists.

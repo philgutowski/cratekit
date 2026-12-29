@@ -456,11 +456,15 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             return stood_for.get(content_id) or as_key(content_id)
 
         base_rekordbox = tuple(held_as(member.content_id) for member in base_members)
-        # R-3281. A ROW A SYNC PUT IN FOR ANOTHER IT HAD TAKEN OUT is that track's, and no addition.
+        # R-3281. A ROW A SYNC PUT IN FOR ANOTHER IT HAD TAKEN OUT is that track's, and no addition,
+        # but for one a person has put in since.
+        track_rows: dict[str, set[str]] = {}
+        for key, content_id in (*((as_key(row), row) for row in current_rows), *content_of.items()):
+            track_rows.setdefault(key, set()).update(current_rows.get(content_id, ()))
         base_rekordbox += tuple(
             key
-            for key in (held_as(row) for row, said in held.rows_out.items() if said.get(_pairs.ROW_BACK))
-            if key in base_account and key not in base_rekordbox
+            for key, own in ((held_as(row), said.get(_pairs.ROW_BACK)) for row, said in held.rows_out.items())
+            if own and key in base_account and key not in base_rekordbox and track_rows.get(key, set()) <= {own}
         )
         readded = {
             held_as(content_id)
@@ -540,8 +544,9 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             if at is None or now is None or now <= at:
                 continue
             put_in_again = said.get(_pairs.ROW_BACK)
-            if put_in_again in base_rows.get(content_id, ()):
-                # A sync that stopped had it back on both sides, which is the base this is read against.
+            if put_in_again != said.get(_pairs.ROW_GONE) and put_in_again in base_rows.get(content_id, ()):
+                # A sync that stopped had it back on both sides, which is the base this is read against,
+                # and none took it out since.
                 continue
             if put_in_again not in (None, said.get(_pairs.ROW_GONE)) and getattr(stamped.get(put_in_again), "updated", None) is None:
                 # A person took out what a sync had put in again, and nothing says when.

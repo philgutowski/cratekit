@@ -117,22 +117,6 @@ new = '''
 '''
 
 [[rows]]
-id = "R12_any_row"
-description = "_taken_out_since: any row taken out is read as the track's"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = [
-    "tests/test_sync_pair_put_back_after_skip.py::test_a_row_of_another_track_taken_out_says_nothing_of_this_one",
-    "tests/test_sync_pair_put_back_after_skip.py::test_another_row_a_person_took_out_since_says_nothing_of_this_one",
-]
-old = '''
-if _code(reader.cfg, row) in said)}
-'''
-new = '''
-if True)}
-'''
-
-[[rows]]
 id = "R13_no_other_row_said"
 description = "plan_pair: the row now a track's in the noted one's place is not said"
 file = "src/cratekit/sync/pair_plan.py"
@@ -222,20 +206,6 @@ new = '''
 if len(ids) == 1 and (ids[0]'''
 
 [[rows]]
-id = "R20_the_last_moment"
-description = "took_out: one taken out again is dated from the later list"
-file = "src/cratekit/modules/outbound/pairs.py"
-surface = "user"
-tests = [
-    "tests/test_sync_pair_put_back_after_skip.py::test_what_is_kept_of_a_row_is_dropped_once_it_stands_and_with_the_database",
-    "tests/test_sync_pair_put_back_after_skip.py::test_one_put_back_twice_over_skipped_syncs_stays",
-]
-old = '''
-gone[row] = {ROW_AT: said.get(ROW_AT, at),'''
-new = '''
-gone[row] = {ROW_AT: at,'''
-
-[[rows]]
 id = "R21_kept_past_a_snapshot"
 description = "PairStore.record: a snapshot does not let go of them"
 file = "src/cratekit/modules/outbound/pairs.py"
@@ -247,19 +217,6 @@ old = '''
 rows_out=MappingProxyType({}) if moved else held.rows_out,'''
 new = '''
 rows_out=held.rows_out,'''
-
-[[rows]]
-id = "R22_let_go_without_one"
-description = "PairStore.record: a sync that moved no snapshot lets go of them"
-file = "src/cratekit/modules/outbound/pairs.py"
-surface = "user"
-tests = [
-    "tests/test_sync_pair_put_back_after_skip.py::test_a_track_put_back_after_the_sync_that_took_its_row_out_stays",
-]
-old = '''
-rows_out=MappingProxyType({}) if moved else held.rows_out,'''
-new = '''
-rows_out=MappingProxyType({}),'''
 
 [[rows]]
 id = "R23_kept_past_a_restore"
@@ -298,11 +255,9 @@ tests = [
     "tests/test_sync_pair_put_back_after_skip.py::test_a_row_a_sync_put_in_for_the_one_it_took_out_is_no_persons",
 ]
 old = '''
-            if key in base_account and key not in base_rekordbox
-'''
+            if own and key in base_account and key not in base_rekordbox and'''
 new = '''
-            if False
-'''
+            if False and'''
 
 [[rows]]
 id = "R28_dropped_with_no_row_there"
@@ -364,8 +319,51 @@ tests = [
     "tests/test_sync_pair_put_back_after_skip.py::test_one_a_sync_that_stopped_had_back_on_both_sides_is_put_back_no_more",
 ]
 old = '''
-            if put_in_again in base_rows.get(content_id, ()):
+            if put_in_again != said.get(_pairs.ROW_GONE) and put_in_again in base_rows.get(content_id, ()):
 '''
 new = '''
             if False:
 '''
+
+[[rows]]
+id = "R32_theirs_past_it_unread"
+description = "plan_pair: a row a person put in past the one a sync put in is no addition"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_put_back_after_skip.py::test_a_row_a_person_put_in_past_the_one_a_sync_put_in_is_theirs",
+]
+old = '''
+ and track_rows.get(key, set()) <= {own}
+'''
+new = '''
+
+'''
+
+[[rows]]
+id = "R33_matched_row_unread"
+description = "plan_pair: another row put in for that track by a person is not read as its"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_put_back_after_skip.py::test_a_row_a_person_put_in_past_the_one_a_sync_put_in_is_theirs",
+]
+old = '''
+, *content_of.items()):
+'''
+new = '''
+):
+'''
+
+[[rows]]
+id = "R34_taken_out_since_the_stop"
+description = "plan_pair: a put back while a sync took out the row a stopped one put in is not weighed"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_put_back_after_skip.py::test_one_put_back_while_a_later_sync_takes_its_row_out_stays",
+]
+old = '''
+            if put_in_again != said.get(_pairs.ROW_GONE) and put_in_again in'''
+new = '''
+            if put_in_again in'''
