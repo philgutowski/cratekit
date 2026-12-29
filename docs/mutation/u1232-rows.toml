@@ -57,7 +57,7 @@ description = "_shut: a tree with no root recorded is not known by its name"
 file = "src/cratekit/intake/archive_removal.py"
 surface = "user"
 tests = ["tests/test_inbox_archive_removal.py::test_a_tree_of_cratekits_own_or_another_apps_is_never_the_one_that_holds_it"]
-old = '''        if node.at_top and folded in named:
+old = '''        if node.foreign or (node.at_top and folded in named):
             found.add(key)
 '''
 new = ''''''
