@@ -301,7 +301,9 @@ def removals(records: Iterable[session.SessionRecord]) -> Removals:
         if record.workflow in _RECOVERIES and began is not None:
             recovered.append(began)
         ended = local_moment(record.ended or "")
-        if record.workflow == _ROTATED and began is not None and ended is not None:
+        # ONE THAT NAMES WHAT IT REMOVED NEEDS NO TIMES, and a killed one ends at a later sweep.
+        by_time = record.workflow == _ROTATED and MERGE_KEY not in record.detail
+        if by_time and began is not None and ended is not None:
             # A record's stamp may drop the part of a second its rows keep.
             rotated.append((began, ended + timedelta(seconds=1)))
         if MERGE_KEY in record.detail:

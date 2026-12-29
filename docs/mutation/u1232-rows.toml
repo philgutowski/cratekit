@@ -238,11 +238,10 @@ old = '''if record.workflow != _ROTATED or MERGE_KEY not in record.detail:'''
 new = '''if True:'''
 
 [[rows]]
-id = "R30_named_after_commit"
-description = "apply: the removals are named only once the commit is recorded"
-file = "src/cratekit/intake/rotate.py"
+id = "R10_removed_folder"
+description = "elsewhere: a playlist in a removed folder counts"
+file = "src/cratekit/intake/archive_removal.py"
 surface = "user"
-tests = ["tests/test_inbox_archive_removal.py::test_a_commit_that_is_refused_takes_the_names_back_off_the_record"]
-old = '''                session.write_record(record, cfg)
-            rb_writer.commit_guarded('''
-new = '''            rb_writer.commit_guarded('''
+tests = ["tests/test_inbox_archive_removal.py::test_a_playlist_nobody_can_see_or_a_smart_one_never_counts"]
+old = '''if node is not None and node.live and node.folder and key not in shut:'''
+new = '''if node is not None and node.folder and key not in shut:'''
