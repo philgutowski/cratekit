@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 
 from cratekit.core import config, library_identity, preflight, restore, session, state_files
-from cratekit.core.cause import CratekitError
+from cratekit.core.cause import CratekitError, refuse
 from cratekit.core.exit_codes import ExitCode
 from cratekit.modules.outbound import pairs
 from cratekit.modules.tools import backup
@@ -299,6 +299,187 @@ def test_only_the_pairs_remembered_from_a_later_database_are_let_go_of(added, cf
     assert store.forget_rekordbox(above=counted - 1) == (added.made,)
 
 
+# a copy that counted past the pair (R-3308)
+
+
+def _rekordbox(world, statement: str, *args) -> None:
+    """One change as rekordbox makes it: its count raised, then ``statement``, whose ``:n`` is that number."""
+    _counts_one_more(world)
+    count = world.sql("SELECT int_1 FROM agentRegistry WHERE registry_id = 'localUpdateCount'")[0][0]
+    world.sql(statement.replace(":n", str(count)), *args)
+
+
+def _plays(world, times: int = 1) -> None:
+    """``times`` tracks played, each a row of a history list rekordbox stamps."""
+    for _each in range(times):
+        said = world.sql("SELECT COUNT(*) FROM djmdSongHistory")[0][0]
+        _rekordbox(
+            world,
+            "INSERT INTO djmdSongHistory (ID, HistoryID, ContentID, TrackNo, rb_local_deleted, rb_local_usn, "
+            "created_at, updated_at) VALUES (?, 'h1', '5', 1, 0, :n, '2026-12-01', '2026-12-01')",
+            f"{'copy' if getattr(world, 'back', False) else 'live'}-{said}",
+        )
+
+
+def _taken_off(world, content_id: str) -> None:
+    """A track taken off the playlist in rekordbox: its row deleted outright, the ones after it renumbered (A86, A240)."""
+    playlist, at = world.sql(
+        "SELECT PlaylistID, TrackNo FROM djmdSongPlaylist WHERE PlaylistID = ? AND ContentID = ?",
+        world.opener, content_id,
+    )[0]
+    _rekordbox(world, "DELETE FROM djmdSongPlaylist WHERE PlaylistID = ? AND ContentID = ?", playlist, content_id)
+    _rekordbox(
+        world,
+        "UPDATE djmdSongPlaylist SET TrackNo = TrackNo - 1, rb_local_usn = :n WHERE PlaylistID = ? AND TrackNo > ?",
+        playlist, at,
+    )
+
+
+def _back_and_past(world, by: int = 3) -> None:
+    """The copy put back by hand, then played on until it has counted ``by`` past what the pair says."""
+    counted = _pair(world.cfg, world.made).counted
+    _put_back(world, world.copy)
+    world.back = True
+    now = world.sql("SELECT int_1 FROM agentRegistry WHERE registry_id = 'localUpdateCount'")[0][0]
+    assert now < counted
+    _plays(world, counted + by - now)
+
+
+def test_a_copy_that_counted_past_the_pair_is_told_by_its_rows(added, cfg):
+    _back_and_past(added)
+    envelope = exited(sync())
+    _nothing_left(added, envelope)
+    assert pair_forget.FORGOTTEN in _codes(envelope)
+    envelope = exited(sync())
+    _nothing_left(added, envelope)
+    assert pair_forget.FORGOTTEN not in _codes(envelope)
+
+
+def test_a_track_taken_off_in_rekordbox_goes_off_the_account_with_every_row_since_stamped_later(added, cfg):
+    _plays(added, 2)
+    _taken_off(added, "2")
+    _plays(added, 2)
+    envelope = exited(sync())
+    assert added.account.playlists[added.made] == ["t1", "t3", "t4"]
+    assert added.held(added.opener) == ["1", "3", "4"]
+    assert pair_forget.FORGOTTEN not in _codes(envelope)
+
+
+def test_one_taken_off_with_no_count_and_no_stamps_kept_goes_off_as_it_always_did(added, cfg):
+    raw = json.loads(_store(cfg).read_text())
+    del raw["stamps"], raw["pairs"][added.made]["counted"]
+    _store(cfg).write_text(json.dumps(raw))
+    _taken_off(added, "2")
+    envelope = exited(sync())
+    assert added.account.playlists[added.made] == ["t1", "t3", "t4"]
+    assert pair_forget.FORGOTTEN not in _codes(envelope)
+    assert _pair(cfg, added.made).counted is not None and pairs.PairStore(cfg)._document().stamps is not None
+
+
+def test_a_verb_that_plans_no_pair_and_sees_the_copy_first_leaves_the_sign_told(added, cfg):
+    """``sync twins`` remembers the database it wrote, and the next sync still takes nothing off."""
+    _back_and_past(added)
+    pair_forget.remember(cfg, ["another-playlist"])
+    assert _pair(cfg, added.made).forgotten
+    _plays(added)
+    envelope = exited(sync())
+    _nothing_left(added, envelope)
+    assert pair_forget.FORGOTTEN in _codes(envelope)
+
+
+def test_rows_that_say_so_let_go_of_every_pair_one_with_no_count_too(added, cfg):
+    second = added.in_gig_ready("Closer", "5")
+    exited(sync())
+    other = added.titled("GIG READY Closer")
+    _edit(cfg, other, counted=None)
+    _back_and_past(added)
+    exited(sync(rekordbox="skip", account="skip"))
+    for account_id in (added.made, other):
+        held = _pair(cfg, account_id)
+        assert held.rekordbox is None and held.forgotten and held.account is not None
+    assert second and pairs.PairStore(cfg)._document().stamps is None
+
+
+def test_a_copy_is_told_by_a_number_the_last_deletion_before_the_sync_had_taken(added, cfg):
+    """A deletion is on no row, so what is kept reaches the count and not the last row stamped."""
+    _plays(added)
+    added.copy = _copy(added, "later.db")
+    _taken_off(added, "4")
+    pair_forget.remember(cfg, [added.made])
+    kept = pairs.PairStore(cfg)._document().stamps
+    assert kept.upto == _pair(cfg, added.made).counted == max(kept.rows) + 2
+    _back_and_past(added, by=1)
+    assert pair_forget.FORGOTTEN in _codes(exited(sync()))
+
+
+def _open() -> str:
+    return "rekordbox"
+
+
+def _unread() -> str:
+    raise refuse("rekordbox-running", "a process could not be read", origin=("tests", "pairs"))
+
+
+@pytest.mark.parametrize("asked", (_open, _unread))
+def test_a_number_given_out_whose_row_was_not_yet_stamped_is_no_sign(added, cfg, monkeypatch, asked):
+    """rekordbox open as the sync read it, or not known closed, which may count before it writes the row."""
+    _plays(added)
+    _counts_one_more(added)
+    monkeypatch.setattr(pair_forget.rb_writer, "rekordbox_processes_running", asked)
+    pair_forget.remember(cfg, [added.made])
+    count = _pair(cfg, added.made).counted
+    assert pairs.PairStore(cfg)._document().stamps.upto == count - 2
+    monkeypatch.setattr(pair_forget.rb_writer, "rekordbox_processes_running", lambda: "")
+    for number, content_id in ((count, "1"), (count - 1, "3")):
+        added.sql("UPDATE djmdContent SET rb_local_usn = ? WHERE ID = ?", number, content_id)
+    _taken_off(added, "2")
+    exited(sync())
+    assert added.account.playlists[added.made] == ["t1", "t3", "t4"]
+
+
+def _renumbers(world) -> None:
+    """Every row of the playlist given one number, as renumbering a long one does (A240)."""
+    _rekordbox(world, "UPDATE djmdSongPlaylist SET rb_local_usn = :n WHERE PlaylistID = ?", world.opener)
+
+
+@pytest.mark.parametrize("back", (True, False), ids=("the-copy-is-told", "a-removal-goes"))
+def test_a_number_on_more_rows_than_are_kept_leaves_those_before_it(added, cfg, monkeypatch, back):
+    monkeypatch.setattr(pair_forget, "ROWS_A_NUMBER", 3)
+    monkeypatch.setattr(pair_forget, "STAMPS_KEPT", 3)
+    _plays(added)
+    _renumbers(added)
+    pair_forget.remember(cfg, [added.made])
+    kept, counted = pairs.PairStore(cfg)._document().stamps, _pair(cfg, added.made).counted
+    assert kept.rows[counted] == frozenset() and len(kept.rows[counted - 1]) == 1
+    assert kept.since < counted - 1 and kept.upto == counted
+    if back:
+        _back_and_past(added)
+        envelope = exited(sync())
+        _nothing_left(added, envelope)
+        assert pair_forget.FORGOTTEN in _codes(envelope)
+        return
+    _taken_off(added, "2")
+    exited(sync())
+    assert added.account.playlists[added.made] == ["t1", "t3", "t4"]
+
+
+def test_the_rows_kept_stop_at_a_whole_number_and_say_nothing_below_it(added, cfg, monkeypatch):
+    """Tracks played beyond what is kept, and a number half of whose rows there is room for."""
+    monkeypatch.setattr(pair_forget, "STAMPS_KEPT", 6)
+    _plays(added, 9)
+    pair_forget.remember(cfg, [added.made])
+    kept, counted = pairs.PairStore(cfg)._document().stamps, _pair(cfg, added.made).counted
+    assert (kept.since, sorted(kept.rows)) == (counted - 6, list(range(counted - 5, counted + 1)))
+    _renumbers(added)
+    _plays(added, 3)
+    pair_forget.remember(cfg, [added.made])
+    kept, counted = pairs.PairStore(cfg)._document().stamps, _pair(cfg, added.made).counted
+    assert (kept.since, sorted(kept.rows)) == (counted - 3, [counted - 2, counted - 1, counted])
+    _taken_off(added, "2")
+    exited(sync())
+    assert added.account.playlists[added.made] == ["t1", "t3", "t4"]
+
+
 # what the next sync does
 
 
@@ -557,6 +738,25 @@ def test_what_is_let_go_of_is_rekordboxs_and_everything_the_account_said_stays(c
 @pytest.mark.parametrize("said", ({"counted": "7"}, {"counted": True}, {"forgotten": 3}))
 def test_a_count_or_a_time_that_is_not_one_refuses_the_record(added, cfg, said):
     _edit(cfg, added.made, **said)
+    with pytest.raises(CratekitError):
+        pairs.PairStore(cfg).all()
+
+
+@pytest.mark.parametrize(
+    "said",
+    (
+        [],
+        {"since": "7", "upto": 9, "rows": {}},
+        {"since": 7, "rows": {}},
+        {"since": 7, "upto": 9},
+        {"since": 7, "upto": 9, "rows": {"x": ["a 1"]}},
+        {"since": 7, "upto": 9, "rows": {"8": "a 1"}},
+    ),
+)
+def test_stamps_that_are_not_a_record_of_them_refuse_it(added, cfg, said):
+    raw = json.loads(_store(cfg).read_text())
+    raw["stamps"] = said
+    _store(cfg).write_text(json.dumps(raw))
     with pytest.raises(CratekitError):
         pairs.PairStore(cfg).all()
 

@@ -17,7 +17,8 @@ also holds the account's added dates (U202), a twin's hold (U221) and the
 readings an order waits on (U231, U234), and the order a sync with a side skipped,
 or one that stopped, left on each (R-3038, R-3044), with the orders it stood in
 before (R-3041), the rows each track was read as (R-3195) and those a sync took out itself
-(R-3281). Still version 2: a copy that drops a
+(R-3281). Beside them too, the rows of the rekordbox database last stamped (R-3308). Still
+version 2: a copy that drops a
 field it does not know costs a pair read by time, never a playlist made twice.
 
 Layer: modules.
@@ -607,6 +608,32 @@ class Released:
     rekordbox: frozenset[str] = frozenset()
 
 
+@dataclass(frozen=True, slots=True)
+class Stamps:
+    """The rows of the rekordbox database last stamped, each under its update count (R-3308).
+
+    EVERY row stamped above ``since`` and up to ``upto`` is in ``rows``. rekordbox gives each
+    number of its one rising count out once, so any other there was written in another history.
+    A number naming no row had too many to keep, and any row may hold it.
+    """
+
+    since: int
+    upto: int
+    rows: Mapping[int, frozenset[str]]
+
+    def held(self, usn: int, row: str) -> bool:
+        """Whether ``row`` may have been stamped ``usn`` at the reading."""
+        rows = self.rows.get(usn)
+        return rows is not None and (not rows or row in rows)
+
+    def to_json(self) -> dict[str, Any]:
+        return {
+            "since": self.since,
+            "upto": self.upto,
+            "rows": {str(usn): sorted(rows) for usn, rows in sorted(self.rows.items())},
+        }
+
+
 @dataclass
 class Document:
     """The whole pairs document as read: the pairs and what U198 records beside them."""
@@ -615,6 +642,8 @@ class Document:
     folders: dict[str, MadeFolder] = field(default_factory=dict)
     misses: dict[str, Miss] = field(default_factory=dict)
     released: Released = field(default_factory=Released)
+    #: R-3308. What the database the pairs were last remembered from had stamped, or None.
+    stamps: Stamps | None = None
 
 
 class PairStore:
@@ -666,6 +695,23 @@ class PairStore:
             folders=self._folders(raw.get("folders", {})),
             misses=self._misses(raw.get("misses", {})),
             released=self._released(raw.get("released", {})),
+            stamps=self._stamps(raw.get("stamps")),
+        )
+
+    def _stamps(self, raw: Any) -> Stamps | None:
+        if raw is None:
+            return None
+        rows = raw.get("rows") if isinstance(raw, Mapping) else None
+        if (
+            not isinstance(rows, Mapping)
+            or not all(type(raw.get(end)) is int for end in ("since", "upto"))
+            or not all(usn.isdecimal() and _ids(held) for usn, held in rows.items())
+        ):
+            raise self._unusable("the rows its database had last stamped are not a record of them")
+        return Stamps(
+            since=raw["since"],
+            upto=raw["upto"],
+            rows=MappingProxyType({int(usn): frozenset(held) for usn, held in rows.items()}),
         )
 
     def _folders(self, raw: Any) -> dict[str, MadeFolder]:
@@ -930,6 +976,8 @@ class PairStore:
                 ACCOUNT_SIDE: sorted(rest.released.account),
                 REKORDBOX_SIDE: sorted(rest.released.rekordbox),
             }
+        if rest.stamps is not None:
+            payload["stamps"] = rest.stamps.to_json()
         config.atomic_write_bytes(
             (json.dumps(payload, indent=2, sort_keys=True) + "\n").encode("utf-8"),
             self.path,
@@ -1176,18 +1224,27 @@ class PairStore:
             return held
         return self._replace(account_id, counted=int(usn))
 
+    def stamped(self, stamps: Stamps) -> None:
+        """Keep what the database the pairs are remembered from has stamped, in place of what was (R-3308)."""
+        with self._locked():
+            document = self._document()
+            if document.stamps != stamps:
+                self._write(document.pairs, replace(document, stamps=stamps))
+
     def forget_rekordbox(self, *, above: int | None = None, drive: str | None = None) -> tuple[str, ...]:
         """Let go of what every pair remembers of rekordbox, its database having been replaced (U1220).
 
         ``above`` keeps to the pairs remembered from a database that had counted more updates
         than that one, which an older copy put back by hand is told by. WHEN IS KEPT ON EACH, one
         that remembered nothing too, since a write that stopped before then says what the old
-        database held. ``drive`` is the volume a recovery put the record on, which it is of from
-        this same write on, or every sync there would refuse it as another library's (R-3307).
+        database held. Its stamps go too (R-3308). ``drive`` is the volume a recovery put the
+        record on, which it is of from this same write on, or every sync there would refuse it as
+        another library's (R-3307).
         Answers the account ids of those that did remember something.
         """
         with self._locked():
-            pairs = self._load()
+            document = self._document()
+            pairs = document.pairs
             going = [
                 one for one in pairs.values() if above is None or one.counted is not None and one.counted > above
             ]
@@ -1195,7 +1252,7 @@ class PairStore:
             for one in going:
                 pairs[one.account_id] = one.without_rekordbox(at)
             if going or drive:
-                self._write(pairs, drive=drive)
+                self._write(pairs, replace(document, stamps=None), drive=drive)
             return tuple(sorted(one.account_id for one in going if one.remembers_rekordbox))
 
     def set_aside(self) -> Path:
