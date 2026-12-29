@@ -1,0 +1,174 @@
+name = "r3137"
+pass_kind = "full"
+
+[[rows]]
+id = "N1_rule_off"
+description = "_unseen: the rule is never asked, so the finishing sync keeps the move its own order undid"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_order_after_stop.py::test_an_order_the_finishing_sync_sent_does_not_lead_over_one_made_in_rekordbox_since",
+    "tests/test_sync_pair_order_after_stop.py::test_what_a_sync_that_skipped_tidal_said_was_moved_is_let_go_of_once_the_finish_moves_it",
+]
+old = '''
+        if sent and track in one.unread_finished:
+'''
+new = '''
+        if False and track in one.unread_finished:
+'''
+
+[[rows]]
+id = "N2_before_asking"
+description = "_unseen: asked before Tidal is asked for anything too, so a finish that stops with nothing landed forgets the move"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_order_after_stop.py::test_nor_where_the_sync_sending_the_rest_stopped_and_another_finished_it",
+    "tests/test_sync_pair_order_after_stop.py::test_a_track_a_person_moved_off_the_way_those_moves_went_is_moved_until_the_finish_moves_it_itself",
+    "tests/test_sync_pair_order_after_stop.py::test_what_a_sync_that_skipped_tidal_said_was_moved_is_let_go_of_once_the_finish_moves_it",
+]
+old = '''
+        if sent and track in one.unread_finished:
+'''
+new = '''
+        if track in one.unread_finished:
+'''
+
+[[rows]]
+id = "N3_any_track"
+description = "_unseen: any track not read is asked, one the finish left where the person put it among them"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_order_after_stop.py::test_a_move_made_once_the_order_was_finished_leads_though_that_order_is_sent_again",
+    "tests/test_sync_pair_order_after_stop.py::test_a_finish_that_only_adds_a_track_moves_none_so_a_move_off_where_the_stop_left_it_leads",
+]
+old = '''
+        if sent and track in one.unread_finished:
+'''
+new = '''
+        if sent and track in unread:
+'''
+
+[[rows]]
+id = "N4_what_may_lead"
+description = "order_left: what may still lead is told without the rule (R-3108), so what the finish undid leads again"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_order_after_stop.py::test_an_order_the_finishing_sync_sent_does_not_lead_over_one_made_in_rekordbox_since",
+    "tests/test_sync_pair_order_after_stop.py::test_what_a_sync_that_skipped_tidal_said_was_moved_is_let_go_of_once_the_finish_moves_it",
+]
+old = '''
+    leading = _leading(one, held, was, taken, listed, now, unseen, skipped=skipped, sent=sent)
+'''
+new = '''
+    leading = _leading(one, held, was, taken, listed, now, unseen, skipped=skipped, sent=False)
+'''
+
+[[rows]]
+id = "N10_no_order"
+description = "plan: the tracks are named though the plan has no order to send"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_order_after_stop.py::test_a_finish_that_only_adds_a_track_moves_none_so_a_move_off_where_the_stop_left_it_leads",
+]
+old = '''
+        tuple(one for one in stop_places if one in unread and alias(one) not in moved_since)
+        if order_skipping is not None and not ended
+'''
+new = '''
+        tuple(one for one in stop_places if one in unread and alias(one) not in moved_since)
+        if not ended
+'''
+
+[[rows]]
+id = "N11_ended"
+description = "plan: named also once a sync since finished that order, so a move it kept in place is let go of"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_order_after_stop.py::test_a_move_made_once_the_order_was_finished_leads_though_that_order_is_sent_again",
+]
+old = '''
+        tuple(one for one in stop_places if one in unread and alias(one) not in moved_since)
+        if order_skipping is not None and not ended
+'''
+new = '''
+        tuple(one for one in stop_places if one in unread and alias(one) not in moved_since)
+        if order_skipping is not None
+'''
+
+[[rows]]
+id = "N12_all_unread"
+description = "plan: every track not read is named, one kept where the person put it too"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_order_after_stop.py::test_a_move_a_person_made_before_the_stop_still_leads_though_its_moves_explain_the_rest",
+    "tests/test_sync_pair_unread_place.py::test_nor_does_one_beside_it_that_the_finish_leaves_where_a_person_put_it",
+]
+old = '''
+        tuple(one for one in stop_places if one in unread and alias(one) not in moved_since)
+        if order_skipping is not None and not ended
+'''
+new = '''
+        tuple(one for one in unread if alias(one) not in moved_since)
+        if order_skipping is not None and not ended
+'''
+
+[[rows]]
+id = "N24_followed"
+description = "plan: a track the finish follows where the person put it (R-3121) is named too, so one put back since a skipped sync is not said moved"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_unread_place.py::test_one_put_back_since_a_sync_that_skipped_tidal_is_said_moved_where_the_finish_skips_rekordbox",
+]
+old = '''
+        tuple(one for one in stop_places if one in unread and alias(one) not in moved_since)
+        if order_skipping is not None and not ended
+'''
+new = '''
+        tuple(one for one in stop_places if one in unread)
+        if order_skipping is not None and not ended
+'''
+
+[[rows]]
+id = "S3_began"
+description = "sample, R-3060: a stop's own moves are never asked about"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_order_after_stop.py::test_a_track_the_finished_moves_carried_unread_does_not_undo_a_rekordbox_order_made_since",
+    "tests/test_sync_pair_order_after_stop.py::test_two_tracks_carried_unread_past_each_other_do_not_undo_an_order_made_since",
+]
+old = '''
+        places = (there, began) if began else (there,)
+'''
+new = '''
+        places = (there,)
+'''
+
+[[rows]]
+id = "N5_beside_it"
+description = "plan: one not read beside a followed one, kept in place as not surely moved, is named too"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_unread_place.py::test_nor_does_one_beside_it_that_the_finish_leaves_where_a_person_put_it",
+]
+old = '''
+        tuple(one for one in stop_places if one in unread and alias(one) not in moved_since)
+        if order_skipping is not None and not ended
+'''
+new = '''
+        tuple(one for one in taking if one in unread and alias(one) not in moved_since)
+        if order_skipping is not None and not ended
+'''
+
+[[dropped]]
+id = "S1_moved_off"
+description = "sample, R-3096: _moved_off is asked where the write has an order to send"
+reason = "looked at alone and killed nothing: the rule this card adds now lets go of the same tracks, which N1 and N2 measure"

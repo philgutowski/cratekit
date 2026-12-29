@@ -2715,6 +2715,40 @@ def test_a_side_skipped_by_the_sync_that_follows_it_loses_no_place(four, skipped
     _ends(four, "43152", "43152", "43152")
 
 
+@pytest.mark.parametrize(
+    "unread, order, since, ends",
+    (("14", "634512", "243516", "635241"), ("25", "416325", "521346", "524163"), ("25", "523146", "153246", "532146")),
+)
+def test_nor_does_one_beside_it_that_the_finish_leaves_where_a_person_put_it(four, unread, order, since, ends):
+    """Moved as well, but not surely, so not followed. The order sent has it as Tidal does, not as the stop would (R-3137)."""
+    four.puts(*"12345", add=("5",))
+    exited(sync())
+    _reads(four, *unread)
+    four.puts(*order, add=("6",))
+    four.stopped_by(lands=True, add=1)
+    four.right()
+    _on_tidal(four, since)
+    _skipping("rekordbox")
+    four.right()
+    _ends(four, ends, ends, ends)
+
+
+def test_one_put_back_since_a_sync_that_skipped_tidal_is_said_moved_where_the_finish_skips_rekordbox(four):
+    """That sync put the row where Tidal had it, so the way back is still owed there, though the order sent has it (R-3137)."""
+    _stopped(four, rekordbox="apply")
+    _on_tidal(four, "43125")
+    _skipping("account")
+    four.right()
+    _on_tidal(four, "14325")
+    _skipping("rekordbox")
+    four.right()
+    assert "".join(four.held) == "43152" and four.provider.members == ["t1", "t4", "t3", "t5", "t2"]
+    assert [(one.account, one.moved) for one in four.pair().order_left.unseen] == [(("t4", "t3", "t1", "t2", "t5"), ("t1",))]
+    _reads(four)
+    exited(sync())
+    _settled_as(four, *"14352")
+
+
 def test_one_moved_since_a_second_stop_that_wrote_rekordbox_goes_where_it_was_moved(four):
     """The first stop skipped rekordbox."""
     _stopped(four)

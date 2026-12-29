@@ -628,6 +628,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     adds_moved: tuple[str, ...] = ()
     ordered: pair_stopped.StoppedWrite | pair_stopped.Owed | None = None
     taking: tuple[str, ...] = ()
+    stop_places: tuple[str, ...] = ()
     if stopped_write is not None:
         reading = tuple(listed_order or account_now)
         # R-3020. The order a later stop owed while finishing this write, where one did.
@@ -725,6 +726,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         taking = ordered.target
         if unread_moved:
             taking = tuple(one for one in taking if one not in moved_unread) if moved_unread else ()
+        stop_places = taking
         holding = set(account_keys)
         finishing_keys = pair_merge.distinct(
             alias(one) for one in ordered.target if alias(one) in holding
@@ -1326,6 +1328,15 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         put_there |= kept_before
         ours_before = _put_just_before(account_order or after, put_there, unread, alias=alias)
 
+    # R-3137. Not once a sync since finished that order: what is placed again is then what it
+    # left, with any move of a person's it kept. NOR ONE THIS FINISH FOLLOWS (R-3121), nor one
+    # beside it that keeps its place (R-1446), which its order has where the person put it. NOR FOR
+    # AN ORDER SENT TO PLACE AN ADD ALONE (R-3131), which finishes nothing.
+    unread_finished = (
+        tuple(one for one in stop_places if one in unread and alias(one) not in moved_since)
+        if order_skipping is not None and not ended
+        else ()
+    )
     if stood_before is not None and account_order is not None:
         _agreed_before(reader, target, held, name, stood_before, account_before)
     for remote_id in acquire:
@@ -1412,6 +1423,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         stop_unread_moved=unread_moved,
         stop_unread_others=bool(moved_unread) and bool(set(unread) - moved_unread),
         stop_unread_unsent=unread_unsent,
+        unread_finished=unread_finished,
         order_unkept=order_unkept,
         unread_placed=(
             tuple(followed[key] for key in merged.order if key in followed)

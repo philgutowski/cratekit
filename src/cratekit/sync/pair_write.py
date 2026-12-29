@@ -289,6 +289,7 @@ def _unseen(
     lets_go: Callable[[str, Sequence[str], bool], bool] = lambda *_said: False,
     *,
     skipped: bool,
+    sent: bool,
 ) -> Any:
     """The ``pairs.Unseen`` of the tracks ``one`` could not read, ``was`` the order last kept for the account (R-3042).
 
@@ -307,7 +308,8 @@ def _unseen(
     ``skipped`` a side lets go of it as it did, though it kept it as it began.
 
     ``kept`` is what the last such order said of them, and ``lets_go`` whether one is left out
-    (R-3108), asked its last known order and whether it was moved from there.
+    (R-3108), asked its last known order and whether it was moved from there. ``sent`` is
+    whether the account was asked and read back, which alone says an order sent is there (R-3137).
     """
     from cratekit.modules.outbound import pairs
 
@@ -367,6 +369,10 @@ def _unseen(
             # R-3096. LISTED BACK WHERE THE STOP LEFT IT, so the list that showed it off there says nothing now.
             continue
         order = last if before is None else before.account
+        if sent and track in one.unread_finished:
+            # R-3137. THIS WRITE PUT IT WHERE THE STOPPED ORDER HAS IT, so no move of a person's is
+            # left there to lead, one from before the stop among them (R-3108).
+            continue
         there = listed if not left else order if before is None else one.stop_began
         places = (there, began) if began else (there,)
         stood = [order]
@@ -414,6 +420,7 @@ def _leading(
     unseen: Sequence[Any],
     *,
     skipped: bool,
+    sent: bool,
 ) -> Any:
     """What :func:`_unseen` says without the moves already let lead, which lead over no order made since (R-3108).
 
@@ -450,7 +457,8 @@ def _leading(
             return True
         return skipped and held.side_skipped and moved and not pair_merge.moved_among(known, now, (track,), one.account_now)
 
-    return _unseen(one, held, was, taken, listed, kept.may_lead if kept is not None else (), lets_go, skipped=skipped)
+    before_it = kept.may_lead if kept is not None else ()
+    return _unseen(one, held, was, taken, listed, before_it, lets_go, skipped=skipped, sent=sent)
 
 
 
@@ -572,8 +580,9 @@ def order_left(
     if not (one.finishing or moved or pair_merge.order_changed(rekordbox, [row for row, _ in one.rekordbox_before])):
         before, added = _before_adds(one, held, now, asked=asked, stamp=stamp)
     held_unseen = held.order_left.unseen if held.order_left is not None else ()
-    unseen = _unseen(one, held, was, taken, listed, held_unseen, skipped=skipped)
-    leading = _leading(one, held, was, taken, listed, now, unseen, skipped=skipped)
+    sent = account_after is not None
+    unseen = _unseen(one, held, was, taken, listed, held_unseen, skipped=skipped, sent=sent)
+    leading = _leading(one, held, was, taken, listed, now, unseen, skipped=skipped, sent=sent)
     return pairs.OrderLeft(
         account=now,
         rekordbox=rekordbox,
