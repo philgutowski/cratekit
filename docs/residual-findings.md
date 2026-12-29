@@ -987,3 +987,161 @@ The wait for a second reading keeps nothing either, so an order put on Tidal bet
 **Measured cost.** Driven on fakes through `sync pair`: rekordbox put to 4, 3, 2, 1 and sent, then to 2, 1, 3, 4, 5 with 5 new and added over 2, 1, 3, 4, both by syncs that skipped rekordbox; Tidal put to 3, 4, 1, 2, 5; two syncs served 4, 3, 2, 1, 5. Both sides end 1, 2, 4, 3, 5, an order nobody made, where they ended 3, 4, 1, 2, 5. It takes the pair synced within six hours of an add made over an old list, a person's order on Tidal between, and that same old list served twice, at least five minutes apart, with no right one between. The moves then land over the person's order, which is lost, and no track is.
 
 **Closes when:** a reading can be told from an old one, as by the time Tidal last changed the playlist. Ledger only.
+
+---
+
+## R-3239. Where a pair's first sync skips rekordbox, a row standing in rekordbox just before a track Tidal lists with no title or artist goes behind it on both sides at the next sync
+
+**Found:** at the review of R-3130, #1953, 2026-12-27.
+
+**The mechanism.** The first sync adds the row on Tidal and keeps the unread track behind the one it follows there, so the row lands behind it. R-3081 and R-3130 put such a row back by what the skipped sync says is owed rekordbox's place (`pairs.OrderLeft.owed`). A first sync says nothing of it, so the rule is not asked and the whole sync after takes Tidal's order into rekordbox.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same on `main`: rekordbox at 4, 6, 1, 3, 2 and a Tidal playlist at 4, 1, 3, 2 with 1 served with no title, paired by a sync with rekordbox skipped, then a whole one: both sides end 4, 1, 6, 3, 2, where they end 4, 6, 1, 3, 2 with every track read. Rekordbox at 4, 3, 2, 6, 1 and Tidal at 4, 3, 2, 1 end 4, 3, 2, 1, 6. No track is lost.
+
+Neither R-3051, whose first sync writes rekordbox, nor R-3132 or R-3133, whose skipped sync comes after a whole one and says the row is owed.
+
+**Closes when:** a first sync that skips rekordbox says which rows it added are owed rekordbox's place, or the next one reads them so, driven through `sync pair`. Ledger only, by the board bar: it needs a skipped sync and a track with no title before it, and no track, row or file is lost.
+
+---
+
+## R-3240. Where the sync that puts a row before a track Tidal lists with no title or artist stops among its moves on Tidal, a move a person makes there next is undone on both sides
+
+**Found:** at the review of the merge of R-3130, #1953, 2026-12-29.
+
+**The mechanism.** A row a sync that skipped rekordbox added goes before the unread track by an order sent to Tidal. Stopped among its moves, that order leaves Tidal as neither side had it, and a move the person makes there next is not told from the order's own, so rekordbox's order leads. R-3081 reaches it where the unread track is last on Tidal, and R-3130 where it is up the list too, since it sends an order there where none was sent.
+
+**Measured cost.** Driven on fakes through `sync pair`: a pair synced as 4, 3, 2, 1 with 3 served with no title; 5 added in rekordbox just before 3, rekordbox skipped, the next sync stopped at its first move on Tidal, which landed; 4 put just before 1 on Tidal, then three syncs. Both sides end 4, 5, 3, 2, 1. With every track read they end 5, 3, 2, 4, 1, and before R-3130 they ended 3, 5, 2, 4, 1. Of 370 histories the review wrote to reach it, 85 end right only without R-3130's rule; of 3,371 random ones aimed at the rule, 1. Where the unread track is last, synced as 4, 2, 1, 3, all 12 driven end so with the rule and without it. Measured soon after the stop only, not six hours on. No track is lost.
+
+**A stop before its first move takes the unread track along instead**, by R-3131's mechanism, that track keeping its place behind its rekordbox neighbour. A pair synced as 1, 2, 3, 4 with 1 served with no title; 5 added in rekordbox just before 1, rekordbox skipped, 6 added just before 1 and a sync that writes rekordbox too stopped before its first move; 5 then put last on Tidal. Both sides end 2, 3, 4, 6, 1, 5, where without R-3130's rule and with every track read they end 1, 2, 3, 4, 6, 5. With no skipped sync, 5 and 6 added at once, they end so without the rule too. Of 240 random histories aimed at rows added beside such a stop, 3 are of this shape. No track is lost.
+
+**Closes when:** the script above ends 5, 3, 2, 4, 1 through `sync pair`, a stopped order nobody touched still finished. Ledger only, by the board bar: it needs a skipped sync, a stopped one and a track with no title before it, and no track, row or file is lost.
+
+---
+
+## R-3241. Where Tidal is served without a track it lists with no title or artist, at a sync that skips rekordbox and adds a row a person put in rekordbox just before that track, and the person then puts the track before the row on Tidal, the row goes back before it on both sides
+
+**Found:** at the replay after the second review of R-3130, #1953, 2026-12-27.
+
+**The mechanism.** The skipped sync adds the row last and keeps the track where it guesses it stands (`pairs.OrderLeft.account`), naming it as one it could not place. The row is still last at the next sync, so R-3081's rule (`pair_plan._still_last`) reads it as one nobody moved and puts it before the track, though the listing has the track before the row by the person's own move. What the order says of a track it could not place is not asked.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same on `main`: a pair synced as 3, 1, 4, 2 with 3 served with no title; 6 added in rekordbox before 3, a sync with rekordbox skipped that Tidal serves without 3, then 3 put just before 6 on Tidal and a whole sync: both sides end 1, 4, 2, 6, 3, where they end 1, 4, 2, 3, 6 with every track read. No track is lost.
+
+Neither R-3132, a stop before its first move, nor R-3133, an unread track that reads again: here no sync stopped and the track never reads.
+
+**Closes when:** a row last on Tidal goes before such a track only where the track is not known to have been moved past it there, driven through `sync pair`. Reading the guess as its place was tried at R-3130 and held rows back that nobody had passed. Ledger only, by the board bar: it needs a skipped sync and a track with no title before it, and no track, row or file is lost.
+
+---
+
+## R-3242. Where Tidal withdrew a track and listed it again last with no title or artist, and a row a sync that skipped rekordbox added is put before another such track, the returned track's row goes behind that row on both sides once it reads
+
+**Found:** at the review of the merge of R-3130, #1953, 2026-12-29.
+
+**The mechanism.** R-3099 keeps a returned track's row in its place in rekordbox once it reads. `pair_plan._with_rows_left` then puts a row that reads behind any track the last whole sync did not hold that Tidal lists ahead of it, unless a person gave the row that place while its track did not read (R-3114). It takes the row our own skipped sync added for a person's. Before R-3130 that row stood behind the unread track, and the returned one never met it.
+
+**Measured cost.** Driven on fakes through `sync pair`: a pair synced as 3, 1, 4, 2 with 1 served with no title; 3 withdrawn, a whole sync, 3 listed again last with no title; 5 added in rekordbox just before 1, rekordbox skipped, 3 read again, then a whole sync. Both sides end 5, 3, 1, 4, 2. With every track read they end 3, 5, 1, 4, 2, and before R-3130 they ended 3, 1, 5, 4, 2, which is no nearer. The review saw it in 18 of 36 histories written for it, neither end right in any of the 18, and in 5 of 440 random ones with a track withdrawn. No track is lost.
+
+**Closes when:** the script above ends 3, 5, 1, 4, 2 through `sync pair`, a track a person added on Tidal still ahead of the row. Asking `_with_rows_left` to place a returned row as it does a given one mended all 24 of the 36 that differed, in a scratch copy with no suite run on it. Ledger only, by the board bar: it needs a skipped sync and a track with no title before it, and no track, row or file is lost.
+
+---
+
+## R-3243. Where a sync that skipped rekordbox added a row on Tidal and moved it up its list behind a track Tidal lists with no title or artist, and a list served short comes before the whole sync, or such a track was moved on Tidal before the row was added, the row goes behind it on both sides
+
+**Found:** at the second review of R-3130, #1953, 2026-12-27.
+
+**The mechanism.** The kept order then holds a guess at where a track not listed stands, or a move no sync took as where the track stands, and names it (`pairs.OrderLeft.unseen`). It cannot say whether a person moved the row, the unread track or neither, so `pair_plan.plan_pair` asks R-3130's rule only where it names none, and leaves every other row to R-3081's, which puts back only one still last on Tidal. Judging from where each track was last known to stand was tried at R-3130 and undid moves a person had made on Tidal, in four ways.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same on `main`: a pair synced as 4, 1, 3, 2 with 1 served with no title; 6 added in rekordbox between 4 and 1, rekordbox skipped, then a sync served without 2, then a whole one: both sides end 4, 1, 6, 3, 2, where they end 4, 6, 1, 3, 2 with no short list. And 5 added before 1, rekordbox skipped, 1 put just before 3 on Tidal, 6 added before 1, rekordbox skipped, then a whole sync: both end 4, 5, 1, 6, 3, 2, where they end 4, 5, 6, 1, 3, 2 with every track read. One moved on Tidal is undone so too, by R-3081's rule on both: synced as 4, 3, 2, 1, 5 and 6 added before 1, rekordbox skipped, a sync served without 2, then 1 put between 5 and 6 on Tidal: both end 4, 3, 2, 5, 6, 1, where they end as Tidal has them with no short list. No track is lost.
+
+**A stop among its moves reaches it too, since R-3116.** The sync that passes such a stop names the unread track as one that was moved, and the rule asks nothing. The shape R-3130 was amended with: a pair synced as 1, 2, 3, 4; 3 served with no title, rekordbox put to 3, 4, 1, 2, the sync stopped at its first move; Tidal put to 3, 1, 2, 4 and then to 3, 1, 4, 2, each read until it settled; a sync skipped Tidal; 5 added just before 3, and two syncs skipped rekordbox. The whole one after ends both sides 3, 5, 1, 4, 2, with R-3130's rule and without it, where they end 5, 3, 1, 4, 2 with every track read. Of 240 random histories built for it, 232 leave the same trace with the rule as without it, 162 of them ending otherwise than with every track read. Of the other 8, 4 end right with the rule, 3 of them only with it, and none only without it.
+
+Neither R-3132, a stop before its first move, nor R-3133, an unread track that reads again, whose rows are last on Tidal.
+
+**Closes when:** the kept order says of each unread track and each row owed its place whether a person moved it since the row was added, a list served short included, and the rule asks that, driven through `sync pair`. Ledger only, by the board bar: it needs a skipped sync and a track with no title before it, and no track, row or file is lost.
+
+---
+
+## R-3244. Where a sync that skipped rekordbox adds a row whose own track Tidal then lists with no title or artist, the row goes behind the other such track it was put just before in rekordbox
+
+**Found:** at the review of R-3130, #1953, 2026-12-27.
+
+**The mechanism.** The skipped sync says the row is owed rekordbox's place (`pairs.OrderLeft.owed`), and the next asks `pair_plan._put_before` for it. That function moves only rows whose track reads, so one that does not is left where the add put it on Tidal, behind the other unread track, and rekordbox takes that order.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same on `main`: a pair synced as 4, 3, 2, 1 with 1 served with no title; 6 added in rekordbox between 2 and 1, its track served with no title too, rekordbox skipped, then a whole sync: both sides end 4, 3, 2, 1, 6, where they end 4, 3, 2, 6, 1 with every track read, or with 6 alone unread. No track is lost. How often Tidal withholds the title of a track it was just asked to add is not measured.
+
+Neither R-3132, a stop before its first move, nor R-3133, an unread track that reads again: here no sync stopped and neither track reads.
+
+**The same defect as R-3219**, found by another review beside this one: one fix closes both.
+
+**Closes when:** a row owed its place goes before the unread track it was put before whether its own track reads or not, driven through `sync pair`. Ledger only, by the board bar: it needs a skipped sync and a track with no title before it, and no track, row or file is lost.
+
+---
+
+## R-3245. Where a row was put in rekordbox ahead of a track Tidal lists first with no title or artist, a later move on Tidal of another such track takes Tidal's place for both, and the row goes back behind the first
+
+**Found:** at the review of the merge of R-3131, #1954, 2026-12-29.
+
+**The mechanism.** The row passes the unread track alone, so no order is sent and Tidal goes on listing that track first. A move on Tidal of another unread track alone then has every unread row follow Tidal, the first among them, which nobody moved.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same without R-3131: a pair synced as 1, 2, 4, 3 with 1 and 2 served with no title; 3 put to the head in rekordbox, a sync, 2 put last on Tidal, a sync: both sides end 1, 3, 4, 2, where they end 3, 1, 4, 2 with every track read. Of 270 random histories with no stop and no skip, 1 ends right only without R-3131, by this shape, and 48 only with it. No track is lost.
+
+**Closes when:** a move on Tidal of one unread track moves no other whose place rekordbox gave it, driven through `sync pair`. Ledger only, by the board bar: it needs a track with no title before it, and no track, row or file is lost.
+
+---
+
+## R-3246. Where a sync pair stops as it adds a row put in rekordbox just before a track Tidal lists with no title or artist, the next sync places the row by the stopped order alone, whatever a move on Tidal of another such track says, and not at all where the row itself then has no title
+
+**Found:** at the reviews of R-3131, #1954, 2026-12-27 and 2026-12-29.
+
+**The mechanism.** `pair_plan._unsent_before` reads the row's place from the stopped order, for a row that reads and stands last on Tidal still. It does not ask whether a move on Tidal since leads for the row too, and a row that no longer reads is followed where Tidal lists it, which is last, as the add left it.
+
+**Measured cost.** Driven on fakes through `sync pair`. Another moved: a pair synced as 4, 3, 2, 1 with 1 and 2 served with no title; rekordbox put to 4, 3, 6, 2, 5, 1, a sync that stops at its first add, 1 put to the head on Tidal, a sync: both sides end 1, 4, 3, 6, 2, 5, where they end 1, 4, 3, 2, 6, 5 with every track read and without R-3131. 6 stands where rekordbox had it. 4 of 90 histories written to reach it end so. The row not read: a pair synced so with 1 served with no title; 6 added in rekordbox before 1, a sync that stops at the add, 6 served with no title at the next and read after: both end 4, 3, 2, 1, 6, with R-3131 and without it, where they end 4, 3, 2, 6, 1 with every track read. No track is lost.
+
+**Closes when:** both scripts end as with every track read, a row nobody moved anything beside still put before the track, driven through `sync pair`. Ledger only, by the board bar: it needs a stopped sync and a track with no title before it, and no track, row or file is lost.
+
+---
+
+## R-3247. Where a sync pair stopped as it added a row and the next, finishing it, adds a second row put in rekordbox just before a track Tidal lists with no title or artist, moving the second on Tidal takes the unread track along behind it
+
+**Found:** at the review of R-3131, #1954, 2026-12-27.
+
+**The mechanism.** A sync that finishes a stopped order takes the unread track where that order was taking it, and `plan_pair` puts no row it adds itself before the track while a stop is on record. The new row goes last on Tidal, behind it, and the sides are recorded apart there as R-3131 has it. Taking that guard out does not cure it.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-3131: a pair synced as 4, 3, 2, 1 with 1 served with no title; rekordbox made 3, 4, 2, 6, 1 with 6 new, and a sync whose add fails and never lands; 5 added between 6 and 1, a sync, 5 put to the head on Tidal, and a sync: both sides end 5, 1, 3, 4, 2, 6, where they end 5, 3, 4, 2, 6, 1 with every track read. Where the first add had landed they end right. No track is lost.
+
+**Closes when:** a row added by the sync that finishes a stopped order goes before the track it was put before, on Tidal too, driven through `sync pair`. Ledger only, by the board bar: it needs a stopped sync and a track with no title before it, and no track, row or file is lost.
+
+---
+
+## R-3248. Where a sync pair stopped before its first move, or two in a row stopped as each added a row, and a person then moves on Tidal the row standing in rekordbox just before a track Tidal lists with no title or artist, the unread track follows that row
+
+**Found:** at the reviews of R-3131, #1954, 2026-12-27 and 2026-12-29.
+
+**The mechanism.** What such a stop keeps has the unread track, and not the row, as the one whose place rekordbox says, so the next sync puts it behind the row just before it in rekordbox, wherever Tidal's order takes that. A stop rekordbox's order led owes rekordbox no order, and says so of every such track. A second stop begins with the row last on Tidal and before the track in rekordbox, the sides apart on the two, as a whole sync left them before R-3131. One stop alone, as it adds one row, ends right. One that adds two rows before the track does not where one is then moved past the other: which of the two was moved is a guess, so the stop's order is read for neither.
+
+**Measured cost.** Driven on fakes through `sync pair`, the runs over a second apart. Two stops: a pair synced as 4, 3, 2, 1 with 1 served with no title; 6 added in rekordbox before 1 and a sync that stops at the add, 5 added before 6 and another that stops at the add, then 6 put to the head on Tidal and a sync: both sides end 6, 1, 4, 3, 2, 5, where they end 6, 4, 3, 2, 5, 1 with every track read and the second add lost. Before R-3131 the second stop had by chance put 1 ahead of 6 in rekordbox, and the script ended right. A stop rekordbox's order led: a pair synced as 3, 6, 4, 5, 1, 2 with 1 and 2 served with no title; 6 put last in rekordbox, a sync that stops before its first move, 5 put to the head on Tidal and a sync: rekordbox ends 5, 1, 2, 3, 6, 4 and Tidal 5, 3, 6, 4, 1, 2, with R-3131 and without it, where both end as Tidal does with every track read. Two rows: a pair synced as 1, 2, 3, 4 with 1 served with no title; 5 and 6 added in rekordbox just before 1 and a sync that stops before its first move, then 5 put last on Tidal: both sides end 2, 3, 4, 6, 1, 5, with R-3131 and without it, where they end 1, 2, 3, 4, 6, 5 with every track read. Of 300 random histories with an unread track, 1 ends right only without R-3131, by the second, and 27 only with it. No track is lost.
+
+**Closes when:** all three scripts end as with every track read, driven through `sync pair`. Ledger only, by the board bar: it needs a stopped sync and a track with no title before it, and no track, row or file is lost.
+
+---
+
+## R-3249. Where a sync pair continued after a stop, or waiting at its gate, holds a plan with an order to send, a move made on Tidal since of a track it lists with no title or artist is written over, where a move of one that reads refuses the write as stale
+
+**Found:** at the reviews of R-3131, #1954, 2026-12-27 and 2026-12-29.
+
+**The mechanism.** The check before a write reads a move of an unread track alone only where rekordbox's order leads (R-3111) or the plan follows the track. A continue applies the plan the stopped run held, and an approved gate its own, and where neither holds the order in it goes ahead. R-3131 gives a run that adds a row before such a track an order to send, where before there was often none, so the move is undone at once and not at a later sync.
+
+**Measured cost.** Driven on fakes through `sync pair`. A continue: a pair synced as 4, 3, 2, 1 with 1 served with no title; 6 added in rekordbox before 1, a sync that stops at the add, 1 put to the head on Tidal, and the run continued: both sides end 4, 3, 2, 6, 1, with R-3131 and without it, where a continue with every track read refuses and the next sync ends 1, 4, 3, 2, 6. A gate: a pair synced as 4, 3, 1, 2 with 1 and 2 served with no title; rekordbox put to 4, 3, 2, 1 and a sync; 6 added before 2, the plan shown, Tidal put to 1, 4, 3, 2 and both gates approved: Tidal is written 4, 3, 1, 6, 2, and was left 1, 4, 3, 2, 6 without R-3131. Both trees end 4, 3, 6, 2, 1 once every track reads; with every track read the write is refused and they end 1, 4, 3, 6, 2. 3 of 30 histories written to reach it are written over so, and 7 beside them without R-3131 too. No track is lost.
+
+**Closes when:** a write that sends an order is refused as stale where an unread track stands elsewhere on Tidal than its plan read it, at a gate and at a continue, driven through `sync pair`. Ledger only, by the board bar: it needs a track with no title before it, and no track, row or file is lost.
+
+---
+
+## R-3250. Where a sync pair skips rekordbox, the account gate and the closing report list an order on Tidal, and count its calls, that the skip leaves unsent
+
+**Found:** at the review of R-3131, #1954, 2026-12-27.
+
+**The mechanism.** R-3131's order goes with an add only where rekordbox is written, and `apply_pair` takes the other order where it is not. The gate's items and the call estimate are read from the plan, which holds the first.
+
+**Measured cost.** Driven on fakes through `sync pair`: a pair synced as 4, 3, 2, 1 with 1 served with no title, 6 added in rekordbox before 1 and rekordbox skipped: the account gate and the final report list the order of 5 tracks and expect 8 calls, where they expected 5 before R-3131, and no move is sent. The sentence beside the item says where the row goes when rekordbox is skipped. No track is lost and nothing is misplaced.
+
+**Closes when:** the account gate, asked after rekordbox's was skipped, lists the order that will be sent and counts its calls. Ledger only: it says more than is done, never less.
