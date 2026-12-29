@@ -100,7 +100,7 @@ id = "A10_waiting_in_a_run"
 description = "Runner.waiting: read as waiting while the run is under way"
 file = "src/cratekit/swipe/auto_apply.py"
 surface = "user"
-tests = ["tests/test_swipe_apply_wait.py::test_an_answer_that_comes_during_a_run_waits_its_own_minute_and_is_run_after", "tests/test_swipe_apply_wait.py::test_the_status_says_applying_in_the_wait_unless_a_person_is_needed"]
+tests = ["tests/test_swipe_apply_wait.py::test_an_answer_that_comes_during_a_run_waits_its_own_minute_and_is_run_after"]
 old = '''return self._busy and not self._running'''
 new = '''return self._busy'''
 

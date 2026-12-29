@@ -32,6 +32,20 @@ from tests.test_swipe_plan import tree as tree  # noqa: PLC0414
 QUIET, LIMIT = auto_apply.QUIET_SECONDS, auto_apply.LIMIT_SECONDS
 
 
+@pytest.fixture(autouse=True)
+def ended(monkeypatch):
+    """Every runner a test makes is ended after it, so one that fails leaves no thread
+    waiting on a clock nobody moves."""
+    made = []
+    begun = auto_apply.Runner.__post_init__
+    monkeypatch.setattr(auto_apply.Runner, "__post_init__", lambda self: (begun(self), made.append(self))[0])
+    yield
+    for one in made:
+        with one._lock:
+            one.run, one._ending = (lambda _cfg: None), True
+            one._lock.notify_all()
+
+
 class _Waiting:
     """A runner whose clock the test moves, counting its runs."""
 
@@ -55,9 +69,7 @@ class _Waiting:
 
 @pytest.fixture
 def waiting(cfg):
-    one = _Waiting(cfg)
-    yield one
-    one.runner.join(10)
+    return _Waiting(cfg)
 
 
 def test_the_wait_is_a_minute_and_the_limit_five():
