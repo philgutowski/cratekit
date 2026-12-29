@@ -618,7 +618,7 @@ class SwipeConfig:
     like: str = "keep"
     dislike: str = "remove"
     #: U994. Whether ``crate swipe serve`` applies a phone's answers on its own,
-    #: with nobody at the gate, after each batch it records. Off as shipped: the
+    #: with nobody at the gate, once they stop coming (U1229). Off as shipped: the
     #: answers then wait for a person to run ``crate swipe apply``.
     auto_apply: bool = False
     #: U1040. How many clips ``crate sync night`` cuts in one firing, the rest
