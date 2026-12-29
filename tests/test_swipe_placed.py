@@ -7,6 +7,7 @@ Every name is synthesized (D1).
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import sqlite3
 import uuid
@@ -169,6 +170,31 @@ def test_the_peak_playlist_is_dealt_by_hand_and_a_marked_track_moved_out_is_not(
     assert _energy("2") == ("medium", None), "the mark is there and Med holds the track"
     _sql(cfg, f"DELETE FROM {rb_writer.MEMBERSHIP_TABLE} WHERE ContentID = '2'")
     assert _energy("2") == ("medium", "peak")
+
+
+def test_a_folder_of_the_genres_name_outside_the_tree_or_deleted_holds_nothing(banded):
+    cfg, ids = banded
+    outside = _beside(cfg, DEEP.display, ids["Med"], folder="root")
+    _also_in(cfg, "1", _beside(cfg, "High", ids["Med"], folder=outside))
+    assert _energy() == ("medium", None)
+    _move(cfg, "2", ids["Med"], ids["High"])
+    _sql(cfg, "UPDATE djmdPlaylist SET rb_local_deleted = 1 WHERE Name = ? AND ID != ?", DEEP.display, outside)
+    assert _energy("2") == ("medium", None)
+
+
+def test_a_phones_applied_band_is_by_hand_with_its_mark_gone(banded, tmp_path, offline):
+    cfg, _ids = banded
+    _applied(tmp_path, cfg, ("1", "energy", "low"))
+    assert tags.write_tags(_file(cfg, "1"), {}, clear=["energyhand"])
+    assert _energy() == ("low", "low")
+
+
+def test_a_name_two_bands_share_names_neither():
+    assert deal_cli.bands_of(DECLARED, DEEP.display) == (
+        DEEP.display, {"Low": "low", "Med": "medium", "High": "high", "Peak": "peak"})
+    shared = dataclasses.replace(DECLARED, energy=dataclasses.replace(DECLARED.energy, bands=tuple(
+        dataclasses.replace(band, display="Med") if band.id == "low" else band for band in DECLARED.energy.bands)))
+    assert deal_cli.bands_of(shared, DEEP.display)[1] == {"High": "high", "Peak": "peak"}
 
 
 def test_a_genre_with_no_split_is_dealt_no_band_whatever_holds_the_track(banded):

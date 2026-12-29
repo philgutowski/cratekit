@@ -85,11 +85,16 @@ tests = ["tests/test_swipe_placed.py::test_a_hand_change_outranks_the_phones_old
 old = '''return value if value == carried else None'''
 new = '''return value'''
 
-[[rows]]
+[[dropped]]
 id = "C4_backward"
 description = "_by_hand: judge rows against a record newer than the database"
+reason = "the card's cap of ten rows; killed by hand by test_a_database_put_back_from_an_older_copy_names_no_hand_change"
+
+[[rows]]
+id = "A5_any_root"
+description = "_playlists: read a genre folder outside the routing tree"
 file = "src/cratekit/swipe/placed.py"
 surface = "user"
-tests = ["tests/test_swipe_placed.py::test_a_database_put_back_from_an_older_copy_names_no_hand_change"]
-old = '''if baseline.went_backward:'''
-new = '''if False:'''
+tests = ["tests/test_swipe_placed.py::test_a_folder_of_the_genres_name_outside_the_tree_or_deleted_holds_nothing"]
+old = '''AND f.ParentID = :root AND COALESCE(sp'''
+new = '''AND :root != '' AND COALESCE(sp'''

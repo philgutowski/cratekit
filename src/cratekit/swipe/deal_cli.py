@@ -300,13 +300,17 @@ def energy_of(
 
 def bands_of(declared: taxonomy.Taxonomy, genre: str) -> tuple[str, dict[str, str]]:
     """The genre folder of a genre :func:`energy_of` says splits, and each of its band
-    playlists by name with the phone's word for it, the Peak playlist's among them (R-3329)."""
+    playlists by name with the phone's word for it, the Peak playlist's among them (R-3329).
+    A name two places share names neither, as one name two bands were given would."""
     bucket_id = routing.resolve_bucket(declared, genre).bucket_id
     places = mirror_edits.band_places(declared, bucket_id)
     words = dict(zip((band.id for band in declared.energy.bands), answers.BAND_VALUES, strict=True))
-    named = {name: words[one] for one, name in places.items() if one in words}
-    peak = mirror_edits.peak_place(declared, bucket_id)
-    return declared.bucket(bucket_id).display, {**named, **({peak: answers.PEAK} if peak else {})}
+    if declared.energy.peak is not None:
+        words[declared.energy.peak.id] = answers.PEAK
+    names = list(places.values())
+    return declared.bucket(bucket_id).display, {
+        name: words[one] for one, name in places.items() if one in words and names.count(name) == 1
+    }
 
 
 def hand_energy(

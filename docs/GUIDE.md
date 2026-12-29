@@ -4911,10 +4911,12 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   or in two, goes by its file's energy level. A band set with `crate tag energy`
   or applied from a phone reads "by hand" while the track is still in it; one you
   dragged the track to in rekordbox, or moved it to on Tidal, reads "now", since
-  neither leaves a mark. A tap records your band, marked "you", held offline and undoable like a
+  neither leaves a mark, unless its file already carries yours for that band. Until
+  the genre tree is cut over to the database every track goes by its file. A tap records your band, marked "you", held offline and undoable like a
   vocals answer, without moving the card on. Peak (U1126) never
   reads "now", since no level files a track there; a track in the Peak playlist, or in no band
-  playlist with the Peak mark on its file, shows it chosen "by hand". A genre folder with no energy
+  playlist with the Peak mark on its file, shows it chosen "by hand", the band of its energy level
+  outlined beside it. A genre folder with no energy
   split, one that files by source genre instead, or a taxonomy whose energy is
   not three bands, shows all four greyed, marked "no split". When the Mac could
   not read its taxonomy, or the track was carried from before this button

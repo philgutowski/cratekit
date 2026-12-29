@@ -8,8 +8,8 @@ unchanged. :func:`read` reads both, and :data:`Placed` answers per track.
 
 NOT READ IS NOT "NOWHERE". A tree or a tag that cannot be read, a track in no band
 playlist of its genre folder, and one in two, each name no place, and the deal says
-what the file says. A deal is never refused over any of it, since it is already
-recorded when this reads.
+what the file says. A tree, a tag or a record that refuses never refuses the deal,
+which is already recorded when this reads.
 
 The bands are asked for in one statement naming the tracks dealt alone, whatever
 the library's size.
