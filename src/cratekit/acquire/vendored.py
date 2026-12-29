@@ -341,6 +341,8 @@ class _VendoredSource:
         # which must park rather than read as a rejected session.
         self._gate.raise_if_parked()
         if not authorised:
+            # A silence the tool swallowed the same way says nothing of the session (U1223).
+            self._gate.raise_if_unanswered()
             raise AdapterAuthFailed(
                 "the stored provider session is no longer valid",
                 remedy=Remedy.REAUTHENTICATE_PROVIDER,
@@ -397,14 +399,14 @@ class _VendoredSource:
     def _answers_now(self, key: str) -> bool:
         """Whether one more lookup of ``key`` succeeds, so the session is alive (R-927).
 
-        A park, a rate limit, a refusal of this product's and a defect propagate;
-        any other failure reads as the session's.
+        A park, a rate limit, a refusal of this product's, a call with no answer
+        (U1223) and a defect propagate; any other failure reads as the session's.
         """
         try:
             self._session.track(key)
         except Exception as exc:
             self._gate.raise_if_parked()
-            if isinstance(exc, CratekitError) or is_rate_limit(exc):
+            if isinstance(exc, (CratekitError, TimeoutError)) or is_rate_limit(exc):
                 raise
             raise_if_defect(exc)
             return False
@@ -733,6 +735,9 @@ def describe_cause(cause: BaseException | str) -> str:
     if isinstance(cause, str):
         return f"the downloader logged {error_text(cause)!r}"
     said = error_text(cause)
+    if isinstance(cause, TimeoutError) and said:
+        # The gate's own words for a call Tidal never answered (U1223).
+        return said
     named = f"{type(cause).__name__}: {said}" if said else type(cause).__name__
     if is_rate_limit(cause):
         return f"the provider rate limited the lookup ({named}), retry after the limit lifts"

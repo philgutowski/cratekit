@@ -8,6 +8,7 @@ KEBAB_LITERALS = {
     # 2026-12-23, R-2941: an export's track not known to have landed.
     'modules/outbound/adds.py': ['unavailable-transient'],
     'modules/outbound/artifacts.py': ['outbound-artifacts', 'outbound-staging'],
+    'modules/outbound/export.py': ['unavailable-transient'],  # 2026-12-29, U1223
     'modules/outbound/folders.py': ['label-playlists', 'label-playlists-ambiguous', 'unavailable-transient'],
     # 2026-11-22, U309: the reservations left the ledger for their own module.
     'modules/outbound/ledger.py': ['outbound-ledger-unusable', 'utf-8'],
@@ -109,6 +110,7 @@ LITERAL_HOLDERS = {
     'modules/outbound/account.py': ['credential-missing', 'outbound-account-unbound', 'unavailable-transient'],
     # 2026-12-23, R-2941: an export's track not known to have landed.
     'modules/outbound/adds.py': ['unavailable-transient'],
+    'modules/outbound/export.py': ['unavailable-transient'],  # 2026-12-29, U1223
     'modules/outbound/folders.py': ['label-playlists-ambiguous', 'unavailable-transient'],
     # 2026-11-22, U309: the reservations left the ledger for their own module.
     'modules/outbound/ledger.py': ['outbound-ledger-unusable'],

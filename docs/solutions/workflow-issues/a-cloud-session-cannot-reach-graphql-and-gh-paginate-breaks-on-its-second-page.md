@@ -65,6 +65,7 @@ there is no `hdiutil` and, until U1176's hook fetched one, no `rclone`. The timi
 
 On a cloud container, every GitHub read is `gh api` on a
 `repos/<owner>/<repo>/...` path with an explicit page number, or a GitHub MCP
-tool. Never `--paginate`, never a GraphQL verb, never a search path. A red
+tool, except a card's brief and comments, read with `board.py show N` and
+`board.py comments N` alone (U1221). Never `--paginate`, never a GraphQL verb, never a search path. A red
 suite there is read against the base's red, never as green and never as
 yours, and the macOS battery stays the merge gate.
