@@ -242,3 +242,33 @@ def test_an_untagged_member_of_its_own_folders_with_vox_keeps_it_on_a_move_withi
     assert _untagged_in(machine, "1") == [f"Deep House / {VOX}"], "converge stopped naming it"
     _settled(machine)
     assert machine.held(f"Deep House {VOX}") == ["r1"]
+
+
+@pytest.mark.parametrize(
+    "to, kept",
+    [
+        ("Deep House High", {("Deep House", "High"), ("Deep House", VOX)}),
+        ("Tech House Med", {("Tech House", "Med")}),
+    ],
+    ids=["within-its-genre", "to-another-genre"],
+)
+def test_with_no_calibration_the_mirror_keeps_only_its_own_folders_with_vox(
+    acknowledged, tmp_path, monkeypatch, to, kept
+):
+    """R-3325. Nothing is known of vocals, so a move of the energy keeps the place held and joins
+    none. Another genre's folder is left whole, since the genre files nothing in the old one."""
+    without_fsync(monkeypatch)
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    machine = Machine(acknowledged, scratch)
+    _hold_in(machine, ("Deep House", VOX), "1")
+    machine.run()
+    was = machine.places("1")
+
+    change = _moved(machine, to)
+    left = {f"{folder} / {name}" for folder, name in was - kept}
+    assert set(change["leaves"]) == left, change
+    assert change["joins"] == [to.replace("House ", "House / ")], change
+    assert "keeps untagged" not in change, "a tag nothing read is named as absent"
+    assert machine.places("1") == kept
+    _settled(machine)
