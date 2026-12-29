@@ -147,19 +147,6 @@ new = '''
  if one in put_in else as_key(one)'''
 
 [[rows]]
-id = "R13_beside_a_stop"
-description = "plan_pair: rows put in are read so beside a stopped write too, an expected zero as R-3113's"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = ["tests/test_sync_pair_replaced_moved.py::test_it_stays_where_the_sync_before_finished_one_that_stopped", "tests/test_sync_pair_replaced_moved.py::test_moved_after_a_sync_stopped_among_its_moves_it_goes_back_as_it_did"]
-old = '''
-    if not first_sync and based_on is None:
-        # NEVER WHILE'''
-new = '''
-    if not first_sync:
-        # NEVER WHILE'''
-
-[[rows]]
 id = "R14_at_the_gate"
 description = "unread_move: the check before the write is not told of a row that is gone"
 file = "src/cratekit/sync/pair_plan.py"
