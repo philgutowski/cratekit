@@ -756,7 +756,8 @@ def test_no_answers_store_reads_a_quiet_swipe_and_creates_none(cfg):
 
     backed_up(cfg)
     found = glance_of(cfg)
-    assert found["swipe"] == {"waiting": {}, "last_apply": None, "reason": "none", "blockers": []}
+    assert found["swipe"] == {"waiting": {}, "last_apply": None, "reason": "none", "blockers": [],
+                              "over_limit": None}
     assert found["attention"] == status_glance.OK
     assert not swipe_store.store_path(cfg).parent.exists()
 

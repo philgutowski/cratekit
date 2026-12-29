@@ -760,7 +760,7 @@ def test_the_status_reads_this_phones_count_and_the_last_runs_reason(served, mon
     reply = _get(served, f"{API}/status", token)
     assert reply.status == 200
     assert reply.json() == {"version": 1, "reason": "needs_person", "last_apply": None, "waiting": 1,
-                            "applying": False, "blockers": held_by}
+                            "applying": False, "starts_in": None, "blockers": held_by, "over_limit": None}
     assert asked and asked[0] is served.cfg
     assert _get(served, f"{API}/status", other).json()["waiting"] == 2
     served.runner = auto_apply.Runner(served.cfg, lambda _cfg: None)
@@ -772,11 +772,15 @@ def test_the_status_reads_this_phones_count_and_the_last_runs_reason(served, mon
 def test_the_status_says_a_run_under_way_until_it_ends(served):
     from cratekit.swipe import auto_apply
 
-    release = threading.Event()
-    served.runner = auto_apply.Runner(served.cfg, lambda _cfg: release.wait(10))
+    entered, release = threading.Event(), threading.Event()
+    # Its wait for the answers to stop is long over (U1229), so the run is under way.
+    now = iter(range(0, 100_000, 1000))
+    served.runner = auto_apply.Runner(
+        served.cfg, lambda _cfg: (entered.set(), release.wait(10)), clock=lambda: next(now))
     phone, token = _pair(served)
     assert _get(served, f"{API}/status", token).json()["applying"] is False
     assert _post(served, f"{API}/answers", _batch(_answer(phone, "a", "dislike")), token).status == 200
+    assert entered.wait(10)
     assert _get(served, f"{API}/status", token).json()["applying"] is True
     release.set()
     served.runner.join(10)
@@ -903,7 +907,8 @@ def test_the_shares_say_this_phone_and_all_phones_and_a_revoked_phone_holds_noth
     assert _get(served, f"{API}/shares", token).json()["phones"] == {"waiting": 2, "applied": 1, "held": 1}
     # The status reply is as it was: the shares are a route of their own.
     assert set(_get(served, f"{API}/status", token).json()) == {
-        "version", "reason", "last_apply", "waiting", "applying", "blockers"}
+        "version", "reason", "last_apply", "waiting", "applying", "starts_in",
+        "blockers", "over_limit"}
 
 
 def test_phones_lists_the_tracks_each_phone_holds(library):  # noqa: F811

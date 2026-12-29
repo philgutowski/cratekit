@@ -70,13 +70,14 @@ numbered one.
 | Command | What it does |
 |---|---|
 | `board.py next` | the ready queue, ranked by how much of the build each unit releases |
-| `board.py show 11` | one issue's brief |
+| `board.py show 11` | one issue's brief, for a card the owner opened (U1221) |
+| `board.py comments 11` | the owner's comments on one card, oldest first, and how many others were set aside; the one way a session reads them (U1221) |
 | `board.py start 11` | branch, mark In Progress, print the closing trailer |
 | `board.py sync` | make the board match the repository, idempotent |
 | `board.py audit` | report drift and contradictions, exit 1 or 2 |
 | `board.py closing` | refuse a `Closes` trailer while a register still owes that unit |
 | `board.py residuals` | list the residual files waiting for a number; `--land` numbers them on `main`, `--search` finds ledger headings in every ledger file, `--archive` moves the working file's oldest entries to `docs/ledger/` while it is over the limit, `--check` refuses a duplicated heading or a bad archive (`--against REV` adds a removed heading, `--unchanged` a changed entry) |
-| `board.py cloud` | the cloud lane's queue, read from the cards' comments over REST |
+| `board.py cloud` | the cloud lane's queue, read from the owner's comments on the cards over REST; it names a card with other comments set aside, and lists a card the owner did not open with why |
 | `board.py local` | the attended cards only Phillip's Mac can do, the ready ones grouped by their `**Needs:**` line (U1185) |
 
 `next` ranks by **transitive** reach rather than direct dependents. A unit whose

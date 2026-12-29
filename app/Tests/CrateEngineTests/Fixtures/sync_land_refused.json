@@ -2,7 +2,37 @@
   "cause": {
     "code": 21,
     "detail": {
-      "processes": "rekordbox"
+      "processes": "rekordbox",
+      "sync_land": {
+        "checks": [
+          {
+            "detail": "rekordbox is running, so crate sync land is refused; quit the application and let the background agent settle before retrying",
+            "key": "sync.land.preflight",
+            "remedy": "quit-rekordbox",
+            "status": "fail",
+            "title": "preflight"
+          }
+        ],
+        "summary": {
+          "commands": [],
+          "download_refused": [],
+          "leftovers": 0,
+          "leftovers_log": "/fixture/library/.cratekit/local/sync_leftovers.json",
+          "pass_run": null,
+          "replaced": [],
+          "steps": [],
+          "stopped_at": "preflight",
+          "timings": [
+            {
+              "ended": "2026-01-01T00:00:00+00:00",
+              "run": "run-fixture",
+              "seconds": 0.0,
+              "started": "2026-01-01T00:00:00+00:00",
+              "step": "preflight"
+            }
+          ]
+        }
+      }
     },
     "inner": null,
     "message": "rekordbox is running, so crate sync land is refused; quit the application and let the background agent settle before retrying",
