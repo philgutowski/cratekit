@@ -650,7 +650,7 @@ class Reading:
     failed: set[str] = field(default_factory=set)
     #: The edit rule's answer.
     decided: Any = None
-    #: By playlist, each release that may have been replaced while a folder is left out (U1246).
+    #: By playlist, each release that may have been replaced there, no swap certain (U1246).
     waiting: Mapping[str, frozenset[str]] = field(default_factory=dict)
     #: Each release the service replaced, one line each, and the tracks whose
     #: removal is kept since a person may not have made it (U1242).
@@ -885,8 +885,7 @@ def _read_edits(
 
     # ONE A FOLDER LEFT OUT HOLDS IS NOT FOLLOWED (U1246): its playlists are not read here.
     swaps = mirror_swaps.find((*said, *mirror_scope.unheard(reading.library, reading.recorded)), owner, code_of)
-    if reading.library.left:
-        reading.waiting = mirror_swaps.waiting(said, owner, code_of, swaps)
+    reading.waiting = mirror_swaps.waiting(said, owner, code_of, swaps)
     names = mirror_swaps.renamed(swaps)
     for one in swaps:
         for content_id in one.rows:

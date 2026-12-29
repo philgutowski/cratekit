@@ -17,7 +17,7 @@ of it on a genre folder left out was not read: the next run that reads them all 
 it, neither taken nor undone (:func:`_maybe_before`).
 
 A RELEASE THE SERVICE MAY HAVE REPLACED is followed by a run that reads every folder
-alone (U1242). Until then its old name stays in the snapshot of each named playlist it
+alone (U1242). Until one does, its old name stays in the snapshot of each playlist it
 left (:func:`holds`), and a refusal of it is not remembered (:func:`held_apart`).
 
 A LIBRARY WRITTEN AFTER THE PLAN BEGAN is told by :func:`differs`, over what the
@@ -377,14 +377,12 @@ def holds(
     """One named folder's holds by title, with what this run holds since folders are left out.
 
     ``waiting`` is each playlist's releases that may have been replaced there
-    (:func:`mirror_swaps.waiting`), whose snapshot keeps them: let go, the next full run
-    would read the new one as a person's.
+    (:func:`mirror_swaps.waiting`), whose snapshot keeps them, on a run over every folder
+    too: let go, the run that follows the swap would read the new one as a person's.
     """
     from cratekit.modules.outbound import mirror_edits as edits
 
-    if said is None:
-        return found
-    keep = frozenset(said.staying.get(folder.name, ()))
+    keep = frozenset(said.staying.get(folder.name, ())) if said is not None else frozenset()
     held = dict(found or {})
     for source in folder.playlists:
         stay = waiting.get(source.name, frozenset())

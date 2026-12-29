@@ -59,10 +59,8 @@ description = "a track moved to a folder left out is taken off the account"
 file = "src/cratekit/organize/mirror_scope.py"
 surface = "user"
 tests = ["tests/test_organize_mirror_folders.py::test_a_track_moved_to_a_folder_left_out_stays_where_it_is_and_is_said_by_name", "tests/test_organize_mirror_folders.py::test_a_moved_track_still_in_its_batch_stays_and_is_said", "tests/test_organize_mirror_folders.py::test_a_moved_track_of_two_genres_stays_and_is_said"]
-old = '''    keep = frozenset(said.staying.get(folder.name, ()))
-'''
-new = '''    keep = frozenset()
-'''
+old = '''frozenset(said.staying.get(folder.name, ())) if said is not None else frozenset()'''
+new = '''frozenset()'''
 
 [[rows]]
 id = "M07_batch_kept"

@@ -594,22 +594,42 @@ def test_a_replaced_release_a_named_run_was_refused_is_followed_by_the_next_full
     assert ledger.mirror_links(world.cfg)["1"][0] == NEW
 
 
-def test_a_replaced_release_a_named_run_put_on_is_held_until_it_is_swapped_by_hand(library_world):
+@pytest.mark.parametrize("by_hand", ["put in its place", "and off the old place", "the old one taken off"])
+@pytest.mark.parametrize("named", [("Tech House",), ("Deep House", "Tech House")])
+def test_a_replaced_release_a_named_run_put_on_is_held_until_it_is_settled_by_hand(library_world, named, by_hand):
     """Listed there again, it is no certain swap: both stay and are named, and rekordbox's place too."""
     world = library_world
     replaced(world, *HOLDING)
     _refile(world, ("Deep House", "Low"), ("Tech House", "High"))
-    _apply(_plan(world, "Tech House"))
+    _apply(_plan(world, *named))
     _full(world, "one")
     assert _full(world, "two")[NEW].outcome == edits.HELD
     assert world.held("Tech House High") == ["r1"] and world.held("Deep House Low") == [NEW]
+    assert world.places("1") == {("Tech House", "High")} and agreed(world, "Deep House Low") == {"r1"}
     world.take_off("Tech House High", "r1")
-    world.take_off("Deep House Low", NEW)
-    world.put_in("Tech House High", NEW)
-    _full(world, "three")
-    assert _full(world, "four") == {} and ledger.mirror_links(world.cfg)["1"][0] == NEW
-    assert world.held("Tech House High") == world.held(SOURCE) == [NEW]
+    if by_hand != "the old one taken off":
+        world.put_in("Tech House High", NEW, at="2099-01-01T10:00:00+00:00")
+    if by_hand == "and off the old place":
+        world.take_off("Deep House Low", NEW)
+    genre = world.genre_row("1")
+    for run_id in ("three", "four", "five"):
+        _full(world, run_id)
+    assert world.places("1") == {("Tech House", "High")} and world.genre_row("1") == genre
+    assert world.held("Tech House High") == [NEW] and world.held("Deep House Low") == []
+
+
+def test_a_release_replaced_on_some_playlists_before_the_rest_is_no_edit_for_a_run_over_all(library_world):
+    """No folder named at all: the snapshot keeps the old name until the swap is certain."""
+    world = library_world
+    first = ("Deep House Low", SOURCE, MONTHLY)
+    replaced(world, *first)
+    _refile(world, ("Deep House", "Low"), ("Tech House", "High"))
+    _full(world, "one")
+    replaced(world, "Tech House High", *(title for title in HOLDING if title not in first))
+    for run_id in ("two", "three"):
+        _full(world, run_id)
     assert world.places("1") == {("Tech House", "High")}
+    assert world.held("Tech House High") == [NEW] and world.held("Deep House Low") == []
 
 
 @pytest.mark.parametrize("second", ["High", "with vox"])
