@@ -6396,9 +6396,15 @@ the undo `restore run` spends. The store keeps the newest five and every one
 under thirty days old, and deletes the rest; a snapshot a session still open
 names is always kept. A write that ends cleanly prunes the store after it,
 but only among snapshots made from 2026-12-11 on, and never after a write
-that failed, was refused or was abandoned; a prune that cannot run (a session
-still open, a restore not seen to finish, a store it cannot read) keeps every
-snapshot and never fails the write. Snapshots made before then are deleted only by `crate restore prune`,
+that failed, was refused or was abandoned. A session still open keeps the
+snapshot its record names. Where it names none, or one that is gone or that
+no restore could be run from, the newest
+one from before it began that a restore could be run from is kept, with any
+newer one passed over on the way to it (left by a write that failed, say).
+The rest are pruned (U1236). A prune
+that cannot run (a session record it cannot read, a restore not seen to
+finish, a store it cannot read) keeps every snapshot, never fails the write,
+and says why in that write's session record. Snapshots made before then are deleted only by `crate restore prune`,
 which lists every snapshot the rule would delete with its size and asks
 `restore.prune.confirm`; `prune` deletes exactly what it listed, `abort`
 deletes nothing. A write session still open keeps only the snapshot its own
@@ -6408,13 +6414,15 @@ no snapshot and so holds none (an XML bridge import waiting for the cutover
 is one). It refuses, before it asks, when a session record cannot be read
 (`restore-prune-session-open`), since what that session holds is unknown, or
 when a restore has not been seen to finish (`restore-reconciliation-outstanding`).
-The prune after a write still prunes nothing while any session is open.
 Doctor's `restore.snapshots` line counts the store and its size, names
 `crate restore prune` while it holds snapshots the rule would delete; while
 any are past the rule it names the open sessions holding some of them, or
-says the open sessions hold none of them. A
-pruned snapshot leaves the backup mirror at the next backup, which moves it
-into that day's dated archive, aged out with the rest of the archive.
+names those the prune after a write keeps as the way back to before an open
+session, and apart from them those no restore could be run from, which the
+gated prune would delete, or says the open sessions hold
+none of them. When the last prune after a write
+refused, it says when and why, until a later write's prune runs. The
+files backup leaves the store out, so a prune changes nothing on the remote.
 
 ### When rekordbox updates itself
 
