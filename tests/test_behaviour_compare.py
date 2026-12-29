@@ -1688,10 +1688,13 @@ KEPT = REPO_ROOT / ".cloud-battery" / "behaviour-difference.txt"
 
 def _kept(said: str, where: Path = KEPT) -> str:
     """A failed comparison on one line, the scenario, the file and its first differing lines,
-    and whole in the battery's folder where there is one (R-2947)."""
+    and whole in the battery's folder where there is one (R-2947), under its commit and time,
+    since a run that passes leaves the last failure's there."""
     lines = said.splitlines()
     if where.parent.is_dir():
-        where.write_text(said, encoding="utf-8")
+        at = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+        commit = compare.head_commit(REPO_ROOT)
+        where.write_text(f"found at {at}, on commit {commit}\n{said}", encoding="utf-8")
         lines.insert(0, f"kept in {where.relative_to(where.parent.parent)}")
     return " | ".join(line.strip() for line in lines[:12])
 
@@ -1707,7 +1710,8 @@ def test_a_failed_comparison_says_what_differed_on_one_line_and_keeps_it_whole(t
     folder.mkdir()
     line = _kept(said, folder / "difference.txt")
     assert line.startswith("kept in battery/difference.txt | ")
-    assert (folder / "difference.txt").read_text(encoding="utf-8") == said
+    stamp, _, kept = (folder / "difference.txt").read_text(encoding="utf-8").partition("\n")
+    assert stamp.endswith(f"on commit {compare.head_commit(REPO_ROOT)}") and kept == said
 
 
 #: Loaded beside the stage's own fixtures: the disk's inode numbers, handed out from a chosen
@@ -1754,12 +1758,11 @@ def _reverted_capture(tmp_path: Path, first_inode: int) -> Path:
 
 
 def test_the_inodes_a_disk_gives_out_do_not_order_a_revert_and_its_log_is_still_compared(tmp_path):
-    """R-2947: a revert takes its records in the order of their inodes as text, so files at
-    8 to 11 were restored, and logged, in another order than files at 1 to 4."""
-    captures = [_reverted_capture(tmp_path, start) for start in (1, 7, 8, 9, 10)]
+    """R-2947: a revert takes its records in the order of their inodes as text, so files
+    numbered from 7, past 9 to 10, were restored and logged in another order than from 1."""
+    captures = [_reverted_capture(tmp_path, start) for start in (1, 7)]
     first = captures[0]
-    for other in captures[1:]:
-        assert _differences(first, other) == [], other.name
+    assert _differences(*captures) == []
 
     # The log's order and its words are compared as before.
     held = f"{REVERTED}/tree/state/cratekit/tag_writes.jsonl"

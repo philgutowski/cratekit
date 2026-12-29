@@ -71,9 +71,9 @@ Each of these looked like the last one.
 
 ## What to do
 
-A full battery runs with `--tb=no`, so the equality test says what differed on
-the one line its summary shows and keeps the whole comparison in
-`.cloud-battery/behaviour-difference.txt`.
+A full battery runs with `--tb=no` and shows no message, so a failing equality
+test keeps the whole comparison, with its commit and time, in
+`.cloud-battery/behaviour-difference.txt` where that folder is. Read that first.
 
 Read the diff, find which of the ten it is, and if it is an eleventh, pin it
 where Python reads it or record it as a capture's own word, in the stage
