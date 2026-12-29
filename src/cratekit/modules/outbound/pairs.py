@@ -1121,6 +1121,17 @@ class PairStore:
                 self._write(pairs)
             return tuple(sorted(one.account_id for one in going if one.remembers_rekordbox))
 
+    def set_aside(self) -> Path:
+        """Move the record aside with all it holds, for a recovery that cannot read it (R-3307).
+
+        THE NEXT SYNC THEN KNOWS NO PAIR, so it takes nothing off either side; the record put
+        back by hand pairs them again.
+        """
+        with self._locked():
+            aside = self.path.with_name(f"{self.path.name}.unreadable-{timestamp().replace(':', '')}")
+            self.path.replace(aside)
+            return aside
+
     def date(self, account_id: str, dates: Mapping[str, str]) -> Pair | None:
         """Keep the account's added dates beside the snapshot held, which stays as it was (R-3035).
 

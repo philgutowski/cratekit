@@ -27,7 +27,7 @@ it toggled off.
 from __future__ import annotations
 
 import shlex
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from functools import partial
@@ -510,20 +510,28 @@ class RestoreReport:
 #: The warnings a restore gives on the playlist pairs (U1220).
 PAIRS_FORGOTTEN = "restore-pairs-forgotten"
 PAIRS_KEPT = "restore-pairs-not-forgotten"
+#: A recovery's alone (R-3307): the record it laid down could not be read.
+PAIRS_SET_ASIDE = "restore-pairs-set-aside"
 
 
 @dataclass(frozen=True)
 class PairsForgotten:
     """How many playlist pairs' memory of the replaced database was let go of (U1220).
 
-    ``trouble`` is why it could not be, or empty.
+    ``trouble`` is why it could not be, or empty. ``set_aside`` is the name a record that
+    could not be read was moved to whole, ``trouble`` then saying why (R-3307).
     """
 
     forgotten: int = 0
     trouble: str = ""
+    set_aside: str = ""
 
     def to_json(self) -> dict[str, Any]:
-        return {"forgotten": self.forgotten, **({"trouble": self.trouble} if self.trouble else {})}
+        return {
+            "forgotten": self.forgotten,
+            **({"trouble": self.trouble} if self.trouble else {}),
+            **({"set_aside": self.set_aside} if self.set_aside else {}),
+        }
 
     def warnings(self) -> tuple[dict[str, str], ...]:
         """What the report says of it, nothing where no pair remembered anything."""
@@ -543,7 +551,20 @@ class PairsForgotten:
                     ),
                 }
             )
-        if self.trouble:
+        if self.set_aside:
+            found.append(
+                {
+                    "code": PAIRS_SET_ASIDE,
+                    "message": (
+                        f"the playlist pairs record this recovery laid down could not be read "
+                        f"({self.trouble}), so every pair was let go of and the record moved aside "
+                        f"as {self.set_aside}, with all it holds: the next crate sync pair takes "
+                        f"nothing off either side, and leaves out a playlist whose copy the other "
+                        f"side already holds until the two are paired again"
+                    ),
+                }
+            )
+        elif self.trouble:
             found.append(
                 {
                     "code": PAIRS_KEPT,
@@ -577,32 +598,81 @@ def _forget_pairs(cfg: config.Config) -> PairsForgotten:
         return PairsForgotten(trouble=f"{type(error).__name__}: {error}")
 
 
+def _pairs_on(cfg: config.Config) -> tuple[int, int, int] | None:
+    """What tells one playlist pairs record of this library from another put in its place."""
+    return _as_it_stands(config.state_path("playlist_pairs", cfg))
+
+
+def _forget_recovered_pairs(
+    cfg: config.Config, *, before: tuple[int, int, int] | None, another: str | None
+) -> PairsForgotten | None:
+    """What :func:`_forget_pairs` does, to the record a recovery laid down on the new drive (R-3307).
+
+    ``cfg`` is rooted at that drive. NEVER ANOTHER LIBRARY'S RECORD: one that stood there
+    ``before`` and that the mirror left alone is ``another`` volume's, where the state beside it
+    named one. One that cannot be read is moved aside rather than kept. None with no record.
+    """
+    from cratekit.modules.outbound import pairs  # noqa: PLC0415
+
+    stands = _pairs_on(cfg)
+    if stands is None:
+        return None
+    if another is not None and stands == before:
+        return PairsForgotten(
+            trouble=(
+                f"the record was on the drive before this recovery and is of the library on "
+                f"volume {another}, so it was left as it was"
+            )
+        )
+    store = pairs.PairStore(cfg)
+    try:
+        store.all()
+    except CratekitError as error:
+        why = (error.cause.detail or {}).get("problem", error.cause.message)
+        try:
+            return PairsForgotten(trouble=why, set_aside=store.set_aside().name)
+        except (CratekitError, OSError) as failed:
+            return PairsForgotten(trouble=f"{why}, and it could not be moved aside: {failed}")
+    return _forget_pairs(cfg)
+
+
+def _another_volume(found: str | None, *ours: str | None) -> str | None:
+    """``found`` where it names a volume that is none of ``ours``."""
+    known = {session.normalize_identity(one) for one in ours if one}
+    return found if found is not None and session.normalize_identity(found) not in known else None
+
+
 def _is_live_database(cfg: config.Config, path: Path | str | None) -> bool:
     """Whether ``path`` is the rekordbox database this library is run on."""
     return path is not None and Path(path).resolve() == Path(rb_writer.live_db_path(cfg)).resolve()
 
 
+def _as_it_stands(path: Path) -> tuple[int, int, int] | None:
+    """What tells one file from another put in its place, None where there is none."""
+    try:
+        stat = path.stat()
+    except OSError:
+        return None
+    return stat.st_ino, stat.st_size, stat.st_mtime_ns
+
+
 def _database_as_it_stands(cfg: config.Config) -> tuple[tuple[int, int, int] | None, ...]:
     """What tells the live database from one put in its place: its file, and its log where that holds anything."""
-    live, found = Path(rb_writer.live_db_path(cfg)), []
-    for path in (live, live.with_name(live.name + "-wal")):
-        try:
-            stat = path.stat()
-        except OSError:
-            found.append(None)
-            continue
-        found.append((stat.st_ino, stat.st_size, stat.st_mtime_ns) if stat.st_size else None)
-    return tuple(found)
+    live = Path(rb_writer.live_db_path(cfg))
+    found = (_as_it_stands(path) for path in (live, live.with_name(live.name + "-wal")))
+    return tuple(one if one is not None and one[1] else None for one in found)
 
 
 @contextmanager
-def _pairs_let_go_on_a_failure(cfg: config.Config) -> Iterator[None]:
+def _pairs_let_go_on_a_failure(
+    cfg: config.Config, forget: Callable[[config.Config], PairsForgotten | None] = _forget_pairs
+) -> Iterator[None]:
     """Let go of the pairs' memory where a restore REPLACED the database and then failed (U1220).
 
     A transfer beside the database's own, or a step after it, can fail with the database already
     another one, and the next sync would read each track it lacks as taken out. So can one that
     cleared a log holding what was not yet in the database. A failure that left the database as
-    it was, and so every dry run, leaves the pairs as they were.
+    it was, and so every dry run, leaves the pairs as they were. ``forget`` lets go of them.
     """
     before = _database_as_it_stands(cfg)
     try:
@@ -610,7 +680,8 @@ def _pairs_let_go_on_a_failure(cfg: config.Config) -> Iterator[None]:
     except BaseException as error:
         if _database_as_it_stands(cfg) == before:
             raise
-        said = " ".join(one["message"] for one in _forget_pairs(cfg).warnings())
+        forgotten = forget(cfg)
+        said = " ".join(one["message"] for one in (forgotten.warnings() if forgotten else ()))
         if not said:
             raise
         if not isinstance(error, CratekitError):
@@ -992,6 +1063,8 @@ class BareMetalReport:
     snapshot: str | None = None
     recorded_volume: str | None = None
     database_elsewhere: Path | None = None
+    #: R-3307. What was let go of on the new drive, or None where nothing there called for it.
+    pairs: PairsForgotten | None = None
 
 
 def rerun_step(database_target: Path) -> str:
@@ -1147,7 +1220,9 @@ def recover_under_bare_metal_session(
     ``held.authorises`` the only target path. rekordbox is asked about again
     before the database half, hours after the plan asked. A database that was
     never on the lost volume is not recovered; the mirror half runs alone. A
-    rehearsal passes the same gates.
+    rehearsal passes the same gates. What the playlist pairs the mirror brought
+    remember of the lost database is let go of, as ``restore run`` does, once
+    the snapshot's is down (R-3307).
     """
     from cratekit.modules.tools import backup
 
@@ -1174,48 +1249,58 @@ def recover_under_bare_metal_session(
         except backup.BackupRefused as exc:
             raise _refused(exc) from exc
         elsewhere = _database_elsewhere(cfg)
+        # THE NEW DRIVE'S OWN PATHS, so no record of this machine's is ever opened (R-3307).
+        landed = replace(
+            cfg, library=replace(cfg.library, root=decided.target, db_path=decided.database_target)
+        )
+        forget = partial(
+            _forget_recovered_pairs, before=_pairs_on(landed),
+            another=_another_volume(held.found_volume, cfg.library.volume_id, snapshot_volume),
+        )
         ran_labels: dict[str, tuple[str, ...]] = {MIRROR_HALF: (), DATABASE_HALF: ()}
         completed: list[str] = []
-        for half, portion in _halves(decided):
-            if half == DATABASE_HALF and elsewhere is not None:
-                continue
-            try:
-                if half == DATABASE_HALF:
-                    try:
-                        running = backup.rekordbox_processes_running(lister=process_lister)
-                    except session.AbsenceUnconfirmed as exc:
-                        raise _absence_unconfirmed(
-                            exc, completed, decided, dry_run=dry_run
-                        ) from exc
-                    if running:
-                        raise backup.BackupRefused(
-                            backup.Refusal.REKORDBOX_RUNNING,
-                            f"{', '.join(running)} started while the mirror was "
-                            f"arriving, and restoring a database underneath a "
-                            f"live rekordbox replaces the file it holds open.",
-                        )
-                ran = backup.run_restore(
-                    portion,
-                    cfg,
-                    dry_run=dry_run,
-                    gates=held.guard,
-                    **_seam("runner", runner),
+        with _pairs_let_go_on_a_failure(landed, forget):
+            for half, portion in _halves(decided):
+                if half == DATABASE_HALF and elsewhere is not None:
+                    continue
+                try:
+                    if half == DATABASE_HALF:
+                        try:
+                            running = backup.rekordbox_processes_running(lister=process_lister)
+                        except session.AbsenceUnconfirmed as exc:
+                            raise _absence_unconfirmed(
+                                exc, completed, decided, dry_run=dry_run
+                            ) from exc
+                        if running:
+                            raise backup.BackupRefused(
+                                backup.Refusal.REKORDBOX_RUNNING,
+                                f"{', '.join(running)} started while the mirror was "
+                                f"arriving, and restoring a database underneath a "
+                                f"live rekordbox replaces the file it holds open.",
+                            )
+                    ran = backup.run_restore(
+                        portion,
+                        cfg,
+                        dry_run=dry_run,
+                        gates=held.guard,
+                        **_seam("runner", runner),
+                    )
+                except backup.BackupRefused as exc:
+                    raise _half_failed(
+                        exc, half, completed=tuple(completed), decided=decided, dry_run=dry_run
+                    ) from exc
+                # One result per command or a hard failure.
+                ran_labels[half] = tuple(
+                    command.label for command, _result in zip(portion.commands, ran, strict=True)
                 )
-            except backup.BackupRefused as exc:
-                raise _half_failed(
-                    exc, half, completed=tuple(completed), decided=decided, dry_run=dry_run
-                ) from exc
-            # One result per command or a hard failure.
-            ran_labels[half] = tuple(
-                command.label for command, _result in zip(portion.commands, ran, strict=True)
-            )
-            completed.append(half)
+                completed.append(half)
+        forgotten = None if dry_run or elsewhere is not None else forget(landed)
         return BareMetalReport(
             target=decided.target, database_target=decided.database_target,
             mirror=ran_labels[MIRROR_HALF], database=ran_labels[DATABASE_HALF], dry_run=dry_run,
             absent=decided.absent_sidecars if elsewhere is None else (),
             snapshot=decided.snapshot, recorded_volume=decided.recorded_volume,
-            database_elsewhere=elsewhere,
+            database_elsewhere=elsewhere, pairs=forgotten,
         )
 
 
@@ -1244,6 +1329,7 @@ def _recovered(report: BareMetalReport) -> dict[str, Any]:
             "database_target": str(report.database_elsewhere or report.database_target),
             # A boolean, not a slug shaped word, which would join the pinned census.
             "database_was_on_the_lost_volume": report.database_elsewhere is None,
+            **({"playlist_pairs": report.pairs.to_json()} if report.pairs is not None else {}),
         },
         "chunk": None,
     }
@@ -1262,7 +1348,8 @@ def perform_bare_metal(ctx) -> Envelope:
         dry_run=ctx.args.dry_run, snapshot=ctx.args.snapshot,
         snapshot_volume=ctx.args.snapshot_volume,
     )
-    return ctx.envelope(data=_recovered(report))
+    warnings = report.pairs.warnings() if report.pairs is not None else ()
+    return ctx.envelope(data=_recovered(report), warnings=warnings)
 
 
 __all__ = [
