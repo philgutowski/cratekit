@@ -215,8 +215,9 @@ function glowFrom(track) {
 }
 
 /** One Vocals or Energy button (U1247): the answer a person set reads "by hand", or
- * "you" for one given on this phone. The answer the track is filed under keeps its
- * dashed outline, and reads "now" only while nobody has set one by hand. */
+ * "you" for one given on this phone. The answer the track is filed under is
+ * outlined in dashes unless it is the one chosen, and reads "now" only while nobody
+ * has set one by hand. */
 function renderAnswer(button, filed, hand, local, note = "") {
   const value = button.dataset.value;
   const now = filed === value && !hand;

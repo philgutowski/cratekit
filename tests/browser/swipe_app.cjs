@@ -2985,12 +2985,15 @@ const scenarios = {
       "energy-high": "High", "energy-peak": "Peak" };
     const read = (page) => page.evaluate((all) => all.map((id) => {
       const b = document.querySelector(`#${id}`);
-      return [id, b.querySelector(".tag").textContent, b.classList.contains("model"), b.getAttribute("aria-label")];
+      return [id, b.querySelector(".tag").textContent, b.classList.contains("model"), b.getAttribute("aria-label"),
+        getComputedStyle(b).borderTopStyle];
     }), ids);
     // The words and the outlines a card should show; every other button shows neither.
     const holds = async (page, words, outlined, why) => {
       assert.deepEqual(await read(page), ids.map((id) => [id, words[id] || "", outlined.includes(id),
-        words[id] === "now" ? `${label[id]}, current, not checked by you` : null]), why);
+        words[id] === "now" ? `${label[id]}, current, not checked by you` : null,
+        // A chosen button is drawn solid; the outline is dashed on the current answer beside it.
+        outlined.includes(id) && !["you", "by hand"].includes(words[id]) ? "dashed" : "solid"]), why);
       assert.doesNotMatch(await page.evaluate(() => document.body.textContent), /\bmodel/i, why);
     };
     const dealt = async (given) => {
