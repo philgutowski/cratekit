@@ -304,6 +304,19 @@ def test_so_it_is_where_the_service_did_not_say_whether_it_offers_it(replaced, s
     _ends(replaced, "1239", "1234")
 
 
+@OFF
+@pytest.mark.parametrize("skipped", SIDES)
+def test_a_track_tidal_lists_with_no_title_then_is_not_one_off_it(replaced, side, one, skipped):
+    replaced.puts(*"12395", add=("5",))
+    replaced.world.unreadable = {"t4"}
+    _skipping(skipped)
+    assert _recorded(replaced)["t4"] == {"9"}
+    replaced.right()
+    replaced.world.unreadable = set()
+    replaced.takes_off(side, one)
+    _ends(replaced, "1235", "1235")
+
+
 @pytest.mark.parametrize("between", ("no-sync", "both-skipped", "short-list-nothing-to-write"))
 @pytest.mark.parametrize("row", ("9", "4"))
 def test_one_withdrawn_and_offered_again_that_no_sync_recorded_is_as_one_never_replaced(four, row, between):

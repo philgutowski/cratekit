@@ -3647,11 +3647,11 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   that sync and has an ISRC that cannot be read, its file missing, the row no longer in your collection
   or, for one put in since, no ISRC in it,
   Tidal lists the track with no ISRC or another than the row's, Tidal's list was served short, a
-  stopped sync is still to be finished, or the first sync to find the track off Tidal was one you answered `skip`
-  on for a side and could not tell whether you or Tidal took it off: served a short list, unable to match the row, or not told whether
-  Tidal still offers the track. Nor, with the track taken off Tidal, where the row you
-  replaced has no ISRC or another, or the catalogue names several releases for the row put in or no longer
-  this one. Where Tidal's order
+  stopped sync is still to be finished, or a sync since the last one of both sides found the track off
+  Tidal and could not say that you took it off: Tidal served a short list or no longer offered the
+  track, or did not say, or the row could not be matched. Nor, with the track taken off Tidal, where
+  the row you replaced has no ISRC or another, or the catalogue names several releases for the row put
+  in or no longer this one. Where Tidal's order
   leads and such a track keeps rekordbox's place, it goes in Tidal's order where every other track
   stands on the side of it rekordbox has it on, whether or not another such track
   follows Tidal. A track you added on Tidal ahead of it stays ahead of it, unless
