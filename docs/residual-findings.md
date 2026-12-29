@@ -2140,3 +2140,27 @@ A sync that skipped one side and wrote the other keeps 9, seen withdrawn or not,
 **Measured cost.** Driven on fakes through `sync pair`, the same on `main`: outside GIG READY, synced as 1, 2, 3; 9, of 3's recording, put in for 3 with 3 left in the collection, and synced; 1 stops reading and 8, of 3 too, put in for 9 between 1 and 2. The next sync put rekordbox to 1, 2, 8. No track is lost. `test_put_in_there_beside_a_track_that_does_not_read_it_goes_back_as_it_did` pins it. The first replacement of a row beside such a move on Tidal already loses Tidal's order on `main`: synced as 1, 4, 2, 3 beside 1, 2, 3, 4, 9 put in for 4 where 4 stood, with 2 unread and moved behind 3 on Tidal, ends 1, 9, 2, 3 beside 1, 3, 2, 4 for good.
 
 **Closes when:** a snapshot outside GIG READY says that a track that does not read stands elsewhere on Tidal than in rekordbox, and the sync that reads it takes Tidal's place for it. Ledger only, by METHOD's rule of 2026-12-27 on song order findings, since it needs a track Tidal lists with no title.
+
+---
+
+## R-3323. A release the service replaces in one genre band while another band still lists the old one is carried as a move
+
+**Found:** at the review of #2027, U1242, 2026-12-29.
+
+**The mechanism.** `mirror_swaps.find` tells no swap while the old release is still listed on any mirrored playlist, since the service replaces a release everywhere. A track that sits in two bands of the genre tree, its old release gone from one and still on the other, is then a removal from the first alone, which the edit rule reads as a move to the band it is left in. `mirror_edits.REMOVALS` holds no move, so nobody is asked who took it off, and the new release is read as an addition of its own.
+
+**Measured cost.** Driven on the fixtures at the review: a track in Deep House Low and Med, replaced on Low alone, was planned out of Low and left in Med, and its new release was queued for download. Nothing is known to make the state: the service has not been seen to replace a release on one playlist and not on another. A listing served from before the change is held by its own rule.
+
+**Closes when:** a move that only takes a track off is asked about as a removal is, or a swap on the account is seen to do this and is told. Ledger only.
+
+---
+
+## R-3324. A track the mirror added and had not read back when the service replaced its release is read as a person's addition
+
+**Found:** at the build of #2027, U1242, 2026-12-29.
+
+**The mechanism.** A swap is told from a playlist's snapshot, and an add the provider has not confirmed waits beside it, under `unconfirmed` (R-2986), not in it. When the service replaces such a release before the next run reads it, no snapshot holds the old one, so `mirror_swaps.find` has nothing gone to tie the new one to. The new release is read as a track a person added that no row is.
+
+**Measured cost.** Read off the code, not driven. One track downloaded a second time, seen at the landing as a duplicate. It needs a call that failed and a release replaced between the same two runs.
+
+**Closes when:** `find` also reads an unconfirmed add its playlist lacks as gone, or the case is seen. Ledger only.
