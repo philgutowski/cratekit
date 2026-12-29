@@ -372,6 +372,13 @@ def _rising(values: Sequence[int]) -> list[int]:
     return lengths
 
 
+def fewest_moves(was: Sequence[str], now: Sequence[str]) -> int:
+    """The fewest tracks that have to move for ``was`` to stand as ``now``, over what both hold (U1224)."""
+    then = {key: index for index, key in enumerate(distinct(was))}
+    held = [then[key] for key in distinct(now) if key in then]
+    return len(held) - max(_rising(held), default=0)
+
+
 def placed(leading: Sequence[str], other: Sequence[str]) -> tuple[str, ...]:
     """The leading order, with each track only ``other`` holds put after its predecessor.
 
@@ -559,7 +566,7 @@ def appended(now: Sequence[str], removed: Iterable[str], added: Sequence[str]) -
 
 __all__ = [
     "ACCOUNT", "ADDITION_LATER", "REKORDBOX", "REMOVAL_LATER", "TIME_UNKNOWN", "Base", "Call",
-    "Merged", "Side", "Stopped", "appended", "as_held", "crossed", "distinct", "merge", "moved_among",
+    "Merged", "Side", "Stopped", "appended", "as_held", "crossed", "distinct", "fewest_moves", "merge", "moved_among",
     "order_changed", "out_of_run", "passed_by", "placed", "standing_as", "stands_as",
     "surely_moved"
 ]
