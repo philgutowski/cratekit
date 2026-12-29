@@ -327,9 +327,10 @@ class Places:
         """Why no twin of ``name`` is made while one no pair holds stands, or ``""`` (U1219).
 
         Read in every folder the word may have put it in, since the home and the
-        year folder are looked in one at a time.
+        year folder are looked in one at a time, and for a playlist a mapped
+        folder homes over the word too.
         """
-        if asked.worded is None or name not in self.loose:
+        if name not in self.loose or asked.worded is None and self.worded(name) is None:
             return ""
         return (
             f"{self.loose[name]!r} already holds a playlist named {name!r} that no pair "
@@ -1078,6 +1079,8 @@ def _seat(db: Any, playlist_id: str, where: Places, account_name: str) -> _Seat 
         if one is None:
             return None
         here = _find_worded(db, one.word, one.top, "")
+        if not here.why and here.folder_id != node:
+            return None
         return _Seat(found, node, here.name, above=found.ancestors, why=here.why)
     (inner_id, inner), (_top_id, top) = found.ancestors
     name = _mapped_name(mapped, inner)

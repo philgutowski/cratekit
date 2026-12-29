@@ -804,8 +804,11 @@ def _move_words(firing: _Firing) -> str:
         return "; the twins to move were not planned, the pass's twin_moves row says why"
     if state != sync_owned_step.WAITING:
         return ""
+    # U1219. A word is no folder of the account's, so with one mapped the line says both.
+    cfg = _config_or_none()
+    changed = "home" if cfg is not None and cfg.outbound.twin_name_homes else "folder"
     return (
-        f"; twins whose folder changed wait to move at {firing.fields['twin_moves_gate']} "
+        f"; twins whose {changed} changed wait to move at {firing.fields['twin_moves_gate']} "
         f"under run {firing.fields['twin_moves_run']}, nothing answered"
     )
 

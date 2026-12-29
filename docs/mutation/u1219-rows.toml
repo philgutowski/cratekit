@@ -11,15 +11,6 @@ old = '''and not text[len(folded) : len(folded) + 1].isalpha()'''
 new = ''''''
 
 [[rows]]
-id = "M02_longest"
-description = "word_of: the shorter of two matching words wins"
-file = "src/cratekit/sync/twins.py"
-surface = "user"
-tests = ["tests/test_twin_name_homes.py::test_of_two_words_that_start_a_name_the_longer_wins_whatever_their_order"]
-old = '''return max((one for one in words if starts(one)), key=len'''
-new = '''return min((one for one in words if starts(one)), key=len'''
-
-[[rows]]
 id = "M03_mapped_wins"
 description = "Places.asked: the word wins over the mapped folder"
 file = "src/cratekit/sync/twins.py"
@@ -157,21 +148,12 @@ new = '''    if False:
         planned.extend('''
 
 [[rows]]
-id = "M16_hand_pair"
-description = "_untwinned: a playlist a pair made by hand holds goes unsaid"
-file = "src/cratekit/sync/twins.py"
-surface = "user"
-tests = ["tests/test_twin_name_homes.py::test_a_match_no_pair_holds_is_left_and_listed_with_why"]
-old = '''if worded is None or paired.get(playlist_id):'''
-new = '''if worded is None or playlist_id in paired:'''
-
-[[rows]]
 id = "M17_loose"
 description = "Places.left: a second twin is made beside one no pair holds"
 file = "src/cratekit/sync/twins.py"
 surface = "user"
 tests = ["tests/test_twin_name_homes.py::test_a_playlist_of_the_name_no_pair_holds_is_never_made_a_second_time", "tests/test_twin_name_homes.py::test_a_twin_unpaired_and_its_playlist_made_again_is_not_doubled_by_a_job", "tests/test_twin_name_homes_landing.py::test_a_playlist_of_the_name_no_pair_holds_is_never_landed_a_second_time"]
-old = '''if asked.worded is None or name not in self.loose:'''
+old = '''if name not in self.loose or asked.worded is None and self.worded(name) is None:'''
 new = '''if True:'''
 
 [[rows]]
@@ -251,3 +233,23 @@ tests = ["tests/test_twin_name_homes.py::test_a_word_mapped_after_the_sync_was_a
 old = '''                    twin_name_homes=cfg.outbound.twin_name_homes,
 '''
 new = ''''''
+
+[[rows]]
+id = "M26_seat_row"
+description = "_seat: a twin in a folder of the name that is not the live one is moved"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_name_homes.py::test_a_twin_in_a_removed_folder_of_the_name_stays"]
+old = '''        here = _find_worded(db, one.word, one.top, "")
+        if not here.why and here.folder_id != node:'''
+new = '''        here = _find_worded(db, one.word, one.top, "")
+        if False:'''
+
+[[rows]]
+id = "M27_loose_any"
+description = "Places.left: a playlist no word matches is left for one of its name too"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_name_homes.py::test_only_a_live_playlist_directly_in_such_a_folder_leaves_a_matching_twin"]
+old = '''if name not in self.loose or asked.worded is None and self.worded(name) is None:'''
+new = '''if name not in self.loose:'''

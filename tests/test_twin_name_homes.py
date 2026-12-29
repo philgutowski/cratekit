@@ -187,12 +187,21 @@ def test_a_twin_a_person_moved_to_any_other_folder_stays_and_nothing_is_said(wor
         "acc-3": (keep, "guest_3", ""),
         # NO WORD PUT THIS ONE IN THE TOP FOLDER, so a person did.
         "acc-4": (top, "Mix 4", F_INBOX),
+        "acc-5": (world.make("Other", folder=True), "guest_5", F_INBOX),
     }
     made = {key: _twin(world, both, key, name, ["1"], folder, parent=seat)
             for key, (seat, name, folder) in seats.items()}
     assert _codes(exited(drive(MOVES))) == {twins_cli.NOTHING}
     assert {key: _parent(world, row) for key, row in made.items()} == {
         key: seat for key, (seat, _name, _folder) in seats.items()}
+
+
+def test_a_twin_in_a_removed_folder_of_the_name_stays(world, both):
+    top = world.make(TOP, folder=True)
+    twin = _twin(world, both, "acc-1", "guest_1", ["1"], F_INBOX, parent=top)
+    world.write("UPDATE djmdPlaylist SET rb_local_deleted = 1 WHERE ID = ?", top)
+    assert _codes(exited(drive(MOVES))) == {twins_cli.NOTHING}
+    assert _parent(world, twin) == top
 
 
 def test_a_match_no_pair_holds_is_left_and_listed_with_why(world, worded):
@@ -299,6 +308,31 @@ def test_a_playlist_of_the_name_no_pair_holds_is_never_made_a_second_time(world,
         envelope, twins_cli.LEFT)
     assert world.sql("SELECT COUNT(*) FROM djmdPlaylist WHERE Name = 'guest_9'") == [(1,)]
     assert "acc-new" not in pairs.PairStore(worded).all()
+
+
+def test_one_no_pair_holds_is_not_doubled_in_a_mapped_folder_that_wins_over_the_word(world, both):
+    world.make("guest_9", parent=world.make(LAST, folder=True))
+    world.playlist("acc-new", "DOWNLOADED guest_9", ["t3"])
+    real = world.account.folder_playlists
+    world.account.folder_playlists = lambda folder: {
+        **real(folder), **({"acc-new": "guest_9"} if folder == F_INBOX else {})}
+    assert "that no pair holds, which may be its twin" in _said(exited(drive(VERB)), twins_cli.LEFT)
+
+
+def test_only_a_live_playlist_directly_in_such_a_folder_leaves_a_matching_twin(world, worded):
+    """Not a removed one, a folder of the name, or one in a folder named so further down."""
+    year = world.make(LAST, folder=True)
+    gone = world.make("guest_1", parent=year)
+    world.write("UPDATE djmdPlaylist SET rb_local_deleted = 1 WHERE ID = ?", gone)
+    world.make("guest_2", parent=year, folder=True)
+    world.make("guest_3", parent=world.make(TOP, parent=world.make("Deeper", folder=True), folder=True))
+    # NOR ONE NO WORD MATCHES, which is made as with no word mapped.
+    world.make("Mix 4", parent=year)
+    for number, name in enumerate(("guest_1", "guest_2", "guest_3", "Mix 4")):
+        world.playlist(f"acc-{number}", f"DOWNLOADED {name}", ["t3"])
+    done = exited(backfill())
+    assert done["data"]["totals"]["made"] == 4
+    assert set(_tree(world, _tree(world)[TOP])) == {"guest_1", "guest_2", "guest_3"}
 
 
 def test_a_twin_unpaired_and_its_playlist_made_again_is_not_doubled_by_a_job(
