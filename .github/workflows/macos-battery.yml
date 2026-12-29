@@ -17,6 +17,13 @@ name: macOS battery
 # absence itself, and this file adds no skip, deselection or marker of its own.
 # What it settles and what still needs Phillip's Mac is METHOD-local's
 # standing battery.
+#
+# IN TWO PARTS AT ONCE (U1222), since one run of the suite was about to outgrow
+# its limit. `split` divides the test files once, by the seconds each took in the
+# run before, so both parts read one division and no file is lost between them.
+# Each `part` runs ruff, its files and the scan. `battery` joins the two into the
+# one verdict, summary and artifact, runs whatever the parts did, and is red when
+# a part is red, was cut off or never ran (scripts/battery_parts.py).
 
 on:
   schedule:
@@ -32,10 +39,49 @@ permissions:
   contents: read
 
 jobs:
-  battery:
+  split:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # The seconds of the run before, in the entry its failing ids are kept in.
+      # Nothing restored, or no seconds in it, divides the files by their size.
+      - uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/macos-battery-ids
+          key: macos-battery-ids-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: macos-battery-ids-
+      - name: Split
+        run: |
+          python scripts/battery_parts.py split \
+            --times "$RUNNER_TEMP/macos-battery-ids/times.json" \
+            --out "$RUNNER_TEMP/macos-battery-plan/plan.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-battery-plan
+          path: ${{ runner.temp }}/macos-battery-plan/
+          retention-days: 30
+          if-no-files-found: error
+
+  part:
+    needs: split
     runs-on: macos-15
     timeout-minutes: 90
+    strategy:
+      # A red part never stops the other, whose failing ids the summary names too.
+      fail-fast: false
+      matrix:
+        part: [1, 2]
+    env:
+      # The job's own limit, which a job cannot read, held equal by a test.
+      LIMIT: 90
+      PART: ${{ matrix.part }}
     steps:
+      - name: Started
+        run: echo "STARTED=$(date +%s)" >> "$GITHUB_ENV"
       # Full history: the closing and residual checks read the log.
       - uses: actions/checkout@v4
         with:
@@ -68,6 +114,15 @@ jobs:
         with:
           path: .venv
           key: ${{ steps.venv.outputs.cache-primary-key }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos-battery-plan
+          path: ${{ runner.temp }}/macos-battery-plan
+      - name: Files
+        run: |
+          mkdir -p "$RUNNER_TEMP/macos-battery-parts/part-$PART"
+          python scripts/battery_parts.py files --part "$PART" \
+            --plan "$RUNNER_TEMP/macos-battery-plan/plan.json" --out "$RUNNER_TEMP/files.txt"
       - name: Ruff
         id: ruff
         continue-on-error: true
@@ -76,12 +131,59 @@ jobs:
         id: suite
         continue-on-error: true
         run: |
-          mkdir -p "$RUNNER_TEMP/macos-battery"
-          .venv/bin/python -m pytest --tb=short --junitxml="$RUNNER_TEMP/macos-battery/junit.xml"
+          .venv/bin/python -m pytest --tb=short "@$RUNNER_TEMP/files.txt" \
+            --junitxml="$RUNNER_TEMP/macos-battery-parts/part-$PART/junit.xml"
       - name: Scan
         id: scan
         continue-on-error: true
         run: .venv/bin/python scripts/scan_repo.py
+      - name: Record
+        if: always()
+        env:
+          RUFF: ${{ steps.ruff.outcome }}
+          SUITE: ${{ steps.suite.outcome }}
+          SCAN: ${{ steps.scan.outcome }}
+        run: |
+          python scripts/battery_parts.py record --part "$PART" --started "$STARTED" \
+            --limit "$LIMIT" --ruff "$RUFF" --suite "$SUITE" --scan "$SCAN" \
+            --out "$RUNNER_TEMP/macos-battery-parts/part-$PART/part.json"
+      # The folder part-N is inside the artifact, so the two unpack side by side.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos-battery-part-${{ matrix.part }}
+          path: ${{ runner.temp }}/macos-battery-parts/
+          retention-days: 30
+          if-no-files-found: warn
+      - name: Verdict
+        if: always()
+        run: |
+          test "${{ steps.ruff.outcome }}" = success
+          test "${{ steps.suite.outcome }}" = success
+          test "${{ steps.scan.outcome }}" = success
+
+  battery:
+    needs: [split, part]
+    # Whatever the parts did: a part cut off or never run is a red verdict, not none.
+    if: always()
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        if: always()
+        with:
+          name: macos-battery-plan
+          path: ${{ runner.temp }}/macos-battery-plan
+      - uses: actions/download-artifact@v4
+        if: always()
+        with:
+          pattern: macos-battery-part-*
+          path: ${{ runner.temp }}/macos-battery-parts
+          merge-multiple: true
       # The failing ids the run before kept (U1175). The key is this run's own
       # and never saved yet, so the newest entry under the prefix is restored:
       # on main the night before, on a branch its own last run or else main's.
@@ -93,13 +195,29 @@ jobs:
           path: ${{ runner.temp }}/macos-battery-ids
           key: macos-battery-ids-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: macos-battery-ids-
+      # One junit report and one outcome a check, over both parts and their plan.
+      # It also writes this run's seconds a file over the ones it restored.
+      - name: Gather
+        id: gather
+        if: always()
+        env:
+          RESULT: ${{ needs.part.result }}
+          IDS: ${{ runner.temp }}/macos-battery-ids
+        run: |
+          mkdir -p "$RUNNER_TEMP/macos-battery"
+          python scripts/battery_parts.py gather --result "$RESULT" \
+            --plan "$RUNNER_TEMP/macos-battery-plan/plan.json" \
+            --parts "$RUNNER_TEMP/macos-battery-parts" \
+            --junit "$RUNNER_TEMP/macos-battery/junit.xml" \
+            --notes "$RUNNER_TEMP/macos-battery/parts.txt" \
+            --times "$IDS/times.json" >> "$GITHUB_OUTPUT"
       - name: Summary
         if: always()
         env:
           SHA: ${{ github.sha }}
-          RUFF: ${{ steps.ruff.outcome }}
-          SUITE: ${{ steps.suite.outcome }}
-          SCAN: ${{ steps.scan.outcome }}
+          RUFF: ${{ steps.gather.outputs.ruff }}
+          SUITE: ${{ steps.gather.outputs.suite }}
+          SCAN: ${{ steps.gather.outputs.scan }}
           IDS: ${{ runner.temp }}/macos-battery-ids
         # The line goes to the job log as well, which a cloud session reads
         # over REST (actions/jobs/<id>/logs) where the artifact is out of reach.
@@ -108,10 +226,10 @@ jobs:
           set -o pipefail
           OUT="$RUNNER_TEMP/macos-battery"
           mkdir -p "$OUT"
-          .venv/bin/python scripts/macos_battery_summary.py "$OUT/junit.xml" \
+          python scripts/macos_battery_summary.py "$OUT/junit.xml" \
             --sha "$SHA" --ruff "$RUFF" --suite "$SUITE" --scan "$SCAN" \
             --previous "$IDS/failing-ids.txt" --ids-out "$IDS/failing-ids.txt" \
-            | tee "$OUT/summary.txt"
+            --notes "$OUT/parts.txt" | tee "$OUT/summary.txt"
           cat "$OUT/summary.txt" >> "$GITHUB_STEP_SUMMARY"
       # Saved per run, so the next run reads this one's ids; a cache entry
       # needs no permission beyond contents: read.
@@ -131,6 +249,6 @@ jobs:
       - name: Verdict
         if: always()
         run: |
-          test "${{ steps.ruff.outcome }}" = success
-          test "${{ steps.suite.outcome }}" = success
-          test "${{ steps.scan.outcome }}" = success
+          test "${{ steps.gather.outputs.ruff }}" = success
+          test "${{ steps.gather.outputs.suite }}" = success
+          test "${{ steps.gather.outputs.scan }}" = success
