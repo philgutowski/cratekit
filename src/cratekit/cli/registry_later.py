@@ -942,7 +942,8 @@ LATER_VERBS: tuple[Entry, ...] = (
         summary=(
             "give every downloaded custom playlist on the account its permanent "
             "twin in rekordbox's Custom Playlists <year> folder, or in the folder its "
-            "account folder names or is mapped to, paired to stay one list, and move a twin "
+            "account folder or the first word of its name is mapped to, or its account folder "
+            "names, paired to stay one list, and move a twin "
             "there once it has one"
         ),
         module="cratekit.sync.twins_cli", builder="build", handler_key="sync.twins",

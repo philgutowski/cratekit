@@ -24,7 +24,7 @@ found by the rows the answers store records for each role, as
 named either still pairs; a store that cannot be read lists every playlist
 named as a role is (:func:`sift_marks`). A playlist under a skipped folder
 (``outbound.pair_skip_folders``), under a top folder the twins' homes sit in
-(``outbound.twin_homes``, U1204) or under the label catalogue tree, whatever
+(``outbound.twin_homes``, U1204, ``outbound.twin_name_homes``, U1219) or under the label catalogue tree, whatever
 rekordbox calls it (U1118, ``pair_model.catalog_tree``), a smart playlist, one whose account side a
 person deleted, and two that would take one account title, since a name
 cannot decide which one the account copies.
@@ -79,14 +79,17 @@ COPY = "copy"
 SIFT = "sift"
 #: U1204. Under a top folder ``outbound.twin_homes`` keeps twins in, held by no pair.
 MAPPED = "mapped"
+#: U1219. Under a top folder only ``outbound.twin_name_homes`` keeps twins in, held by no pair.
+WORDED = "worded"
 
 #: Every reason a playlist is listed, in the order the gate shows them.
-LISTED_KINDS = (SKIPPED, MAPPED, SIFT, SMART, RELEASED, TWICE, TAKEN, BEFORE, COPY)
+LISTED_KINDS = (SKIPPED, MAPPED, WORDED, SIFT, SMART, RELEASED, TWICE, TAKEN, BEFORE, COPY)
 
 #: How a warning counts each kind.
 SAID = {
     SKIPPED: "skipped",
     MAPPED: "left, under a folder outbound.twin_homes keeps twins in, held by no pair",
+    WORDED: "left, under a folder outbound.twin_name_homes keeps twins in, held by no pair",
     SIFT: "left, a playlist crate swipe apply keeps of Sift's answers",
     SMART: "smart playlist(s) listed and not paired",
     RELEASED: "released, its account playlist deleted",
@@ -274,6 +277,7 @@ def discover(
     catalog: tuple[frozenset[str], str] = (frozenset(), ""),
     sift: SiftMarks | None = None,
     twin_tops: Iterable[str] = (),
+    word_tops: Iterable[str] = (),
 ) -> Discovery:
     """Walk the live playlist tree once and say what a sync of every pair should make.
 
@@ -284,7 +288,8 @@ def discover(
     account mirror made (:func:`mirrored_wip`), and ``catalog`` the label
     catalogue tree's roots and declared display (``pair_model.catalog_tree``),
     and ``sift`` Sift's Liked and Disliked playlists (:func:`sift_marks`),
-    and ``twin_tops`` the top folders ``outbound.twin_homes`` maps to (U1204).
+    and ``twin_tops`` the top folders ``outbound.twin_homes`` maps to (U1204),
+    and ``word_tops`` those ``outbound.twin_name_homes`` maps to (U1219).
     """
     from cratekit.core import active_taxonomy
     from cratekit.modules.outbound import mirror
@@ -293,6 +298,7 @@ def discover(
     catalog_roots, catalog_name = catalog
     skipped = frozenset(str(one) for one in skip)
     mapped = tuple(str(one) for one in twin_tops)
+    worded = tuple(str(one) for one in word_tops)
     held = frozenset(str(one) for one in paired)
     gone = frozenset(str(one) for one in released)
     copied = frozenset(str(one) for one in mirrored)
@@ -419,6 +425,9 @@ def discover(
         elif _attribute(top) == FOLDER and _is_named(top_name, mapped):
             walk(top, (), "it stays in rekordbox only", MAPPED)
             continue
+        elif _attribute(top) == FOLDER and _is_named(top_name, worded):
+            walk(top, (), "it stays in rekordbox only", WORDED)
+            continue
         walk(top, (), why)
 
     # TWO PLAYLISTS TAKING ONE TITLE REFUSE THAT TITLE, and only that one.
@@ -445,7 +454,7 @@ def discover(
 
 
 def _is_named(name: str, given: Iterable[str]) -> bool:
-    """Whether a folder is one of the names ``outbound.twin_homes`` gives, matched as a home is (U1204)."""
+    """Whether a folder is one of the names a twins' setting gives, matched as a home is (U1204, U1219)."""
     from cratekit.sync import removed
 
     return any(removed.same_name(name, one) for one in given)
@@ -507,6 +516,7 @@ def home_of(
     favorites: str,
     skip: Iterable[str],
     twin_homes: Mapping[str, str] | None = None,
+    twin_name_homes: Mapping[str, str] | None = None,
 ) -> Home | str:
     """Where an account playlist in one root folder goes in rekordbox, or why it goes nowhere.
 
@@ -518,12 +528,20 @@ def home_of(
     name cannot decide or discovery would never pair is refused.
     """
     from cratekit.core import active_taxonomy
+    from cratekit.sync import twins
 
     name = name_of(folder, title)
     if not name:
         return (
             f"its title {title!r} is only its folder's name, so a rekordbox playlist "
             f"made for it would have no name; rename it on the account"
+        )
+    word = twins.word_of(twin_name_homes or {}, title)
+    if word:
+        # U1219. WHICHEVER FOLDER LISTS IT, so no second playlist stands beside its twin.
+        return (
+            f"its name starts with {word!r}, a word outbound.twin_name_homes maps, so it "
+            f"comes to rekordbox as a twin once it is downloaded or its tracks are owned"
         )
     _every, live, children = _live_children(db)
 
@@ -549,6 +567,11 @@ def home_of(
             return (
                 f"rekordbox's {folder!r} is a folder outbound.twin_homes keeps twins in, so "
                 f"no playlist of a pair is made in it"
+            )
+        if _is_named(folder, (twin_name_homes or {}).values()):
+            return (
+                f"rekordbox's {folder!r} is a folder outbound.twin_name_homes keeps twins "
+                f"in, so no playlist of a pair is made in it"
             )
         if folder in declared or TWIN_FOLDER.fullmatch(folder):
             return (

@@ -1601,9 +1601,13 @@ The rekordbox copy of a downloaded custom playlist (`sync/twins.py`,
 its **home**, the rekordbox top level folder named as the account folder that
 lists the playlist (U1133, `twins.home_of`), or, for an account folder
 `outbound.twin_homes` maps, the folder of its name inside the rekordbox top
-folder it is mapped to, `GUEST / Guest Inbox` (a **mapped home**, U1204);
-`sync twins` also moves one already landed there, and from one mapped home to
-another when its account playlist changed folder. Never rotated. A playlist taken with every track already owned lands nothing, so its
+folder it is mapped to, `GUEST / Guest Inbox` (a **mapped home**, U1204), or,
+for a playlist whose account name starts with a word `outbound.twin_name_homes`
+maps, directly in the top folder that word names, `GUEST / guest_12` (a **name
+home**, U1219), a mapped folder winning over the word and the word over the
+account folder's own name;
+`sync twins` also moves one already landed there, and from a mapped or a name
+home to another mapped home when its account playlist changed folder. Never rotated. A playlist taken with every track already owned lands nothing, so its
 twin is made by its job, `crate sync twins --job` (U1116), which a night pass
 and the menu bar app's Sync plan at its gate for the app to answer (R-2667),
 unless a landing of the same pass claims it and makes its twin (U1139). A
