@@ -540,6 +540,9 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             if at is None or now is None or now <= at:
                 continue
             put_in_again = said.get(_pairs.ROW_BACK)
+            if put_in_again in base_rows.get(content_id, ()):
+                # A sync that stopped had it back on both sides, which is the base this is read against.
+                continue
             if put_in_again not in (None, said.get(_pairs.ROW_GONE)) and getattr(stamped.get(put_in_again), "updated", None) is None:
                 # A person took out what a sync had put in again, and nothing says when.
                 continue

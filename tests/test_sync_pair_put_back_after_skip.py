@@ -218,6 +218,25 @@ def test_one_taken_off_tidal_again_after_a_sync_put_its_row_in_goes(four, last):
     _ends(four, "1", "2", "4")
 
 
+@pytest.mark.parametrize("then", ("", "rekordbox"), ids=("at-once", "past-a-skipped-sync"))
+@pytest.mark.parametrize("lands", (True, False), ids=("add-landed", "add-lost"))
+def test_one_a_sync_that_stopped_had_back_on_both_sides_is_put_back_no_more(four, lands, then):
+    """Its row taken out since is all that changed after that stop, the put back being before it."""
+    _taken_out_by_a_sync(four)
+    _back_on_tidal(four, _soon(0))
+    four.right()
+    four.add("6")
+    four.stopped_by(lands=lands, add=1)
+    four.right()
+    assert four.held == ["1", "2", "4", "6", "3"] and pairs.ROW_BACK in four.pair().rows_out["3"]
+    _out_of_rekordbox(four, _soon(2))
+    if then:
+        exited(gated(**{then: "skip"}))
+    exited(sync())
+    four.right()
+    _ends(four, "1", "2", "4", "6")
+
+
 def test_a_row_a_sync_put_in_that_a_person_put_in_anew_is_theirs(four):
     _taken_out_by_a_sync(four)
     _back_on_tidal(four, _soon(1))
