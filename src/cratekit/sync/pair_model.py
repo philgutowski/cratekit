@@ -675,6 +675,9 @@ class PairPlan:
     #: whether the account stood where its moves left it, so the order was finished.
     finishing: str = ""
     finishing_order: bool = False
+    #: R-3121. The side whose order that finish is of, where the account leads it only for a
+    #: track moved on Tidal since; empty where the merge's own leader says it.
+    finish_led: str = ""
     #: U234. Whether the account stood off that write's path, read as the
     #: provider's partial state; whether settled readings since show it
     #: reordered, so it leads; and whether the plan merged against what the
