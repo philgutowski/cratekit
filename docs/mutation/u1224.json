@@ -1,0 +1,673 @@
+{
+  "name": "u1224",
+  "pass_kind": "full",
+  "branch": "cloud/2006-merge-in-progress",
+  "head": "e389fa528",
+  "when": "2026-12-29 16:05 UTC",
+  "valid": true,
+  "invalid_reason": "",
+  "baseline_collected": 35667,
+  "baseline_exit": 1,
+  "pytest_runs": 40,
+  "state_guarded": "~/.config/cratekit (0 entries); ~/.local/state/cratekit (0 entries); the names directly under / (25)",
+  "reused_rows": 0,
+  "known_failures": 28,
+  "known_source": ".cloud-battery/baseline.txt",
+  "temp_place": "disk",
+  "temp_on_disk": 0,
+  "baseline_source": "read",
+  "baseline_note": "read from the battery's verdict, `.cloud-battery/verdict.json`, written by `cloud_battery.py compare` at 2026-12-29 16:05 UTC for commit `e389fa5281b5`: the same commit on a clean tree, the same machine, checkout and interpreter, and the same known failures file",
+  "subset_baselines": 18,
+  "control": {
+    "id": "NULL_CONTROL",
+    "description": "Automatic control: append a comment line to src/cratekit/sync/pair_merge.py. Semantically empty, so it must kill zero. Any death here means the measuring apparatus is broken, not the code.",
+    "file": "src/cratekit/sync/pair_merge.py",
+    "kind": "null-control",
+    "surface": "maintainer",
+    "pairs_with": null,
+    "fingerprint": "92d5fd33423416cd",
+    "subset": null,
+    "subset_reason": "full suite",
+    "status": "zero",
+    "deaths": 0,
+    "collected": 35667,
+    "baseline_collected": 35667,
+    "collect_drift": false,
+    "collect_errors": [],
+    "killed": [],
+    "promoted": false,
+    "subset_deaths": null,
+    "note": "measured on the full suite",
+    "runs": 1,
+    "head_verified": true,
+    "old": "",
+    "new": "\n# mutation driver null control, restored automatically\n"
+  },
+  "rows": [
+    {
+      "id": "M1_every_displaced_track_counted",
+      "description": "fewest_moves: count every track off its place, not the fewest that have to move, so one taken to the front of a list counts as all of it",
+      "file": "src/cratekit/sync/pair_merge.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "0ebb903f560eddba",
+      "subset": [
+        "tests/test_sync_pair_order_counts.py::test_the_fewest_moves_are_counted_over_what_both_orders_hold",
+        "tests/test_sync_pair_order_counts.py::test_an_order_made_on_tidal_is_counted_for_rekordbox_alone"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 6,
+      "collected": 10,
+      "baseline_collected": 10,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_pair_order_counts.py::test_an_order_made_on_tidal_is_counted_for_rekordbox_alone",
+        "tests/test_sync_pair_order_counts.py::test_the_fewest_moves_are_counted_over_what_both_orders_hold[1234-2341-1]",
+        "tests/test_sync_pair_order_counts.py::test_the_fewest_moves_are_counted_over_what_both_orders_hold[1234-4123-1]",
+        "tests/test_sync_pair_order_counts.py::test_the_fewest_moves_are_counted_over_what_both_orders_hold[1234-4321-3]",
+        "tests/test_sync_pair_order_counts.py::test_the_fewest_moves_are_counted_over_what_both_orders_hold[1234-9413-1]",
+        "tests/test_sync_pair_order_counts.py::test_the_fewest_moves_are_counted_over_what_both_orders_hold[12345-21435-2]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    return len(held) - max(_rising(held), default=0)",
+      "new": "    return sum(at != place for at, place in zip(held, sorted(held), strict=True))"
+    },
+    {
+      "id": "M2_an_added_track_counted",
+      "description": "fewest_moves: count what only the later order holds, so an added track reads as a moved one",
+      "file": "src/cratekit/sync/pair_merge.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "ad415ef50370252b",
+      "subset": [
+        "tests/test_sync_pair_order_counts.py::test_the_fewest_moves_are_counted_over_what_both_orders_hold",
+        "tests/test_sync_pair_order_counts.py::test_an_add_put_among_the_others_moves_none_of_them_and_keeps_no_order"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 3,
+      "collected": 10,
+      "baseline_collected": 10,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_pair_order_counts.py::test_the_fewest_moves_are_counted_over_what_both_orders_hold[-12-0]",
+        "tests/test_sync_pair_order_counts.py::test_the_fewest_moves_are_counted_over_what_both_orders_hold[1234-1924-0]",
+        "tests/test_sync_pair_order_counts.py::test_the_fewest_moves_are_counted_over_what_both_orders_hold[1234-9413-1]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    return len(held) - max(_rising(held), default=0)",
+      "new": "    return len(distinct(now)) - max(_rising(held), default=0)"
+    },
+    {
+      "id": "M3_a_removed_row_counted",
+      "description": "rekordbox_moves: leave the rows the sync takes off among those counted",
+      "file": "src/cratekit/sync/pair_orders.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "24b99300c51c20ab",
+      "subset": [
+        "tests/test_sync_pair_order_counts.py::test_a_track_added_or_taken_off_is_no_track_that_moves"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_pair_order_counts.py::test_a_track_added_or_taken_off_is_no_track_that_moves"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        if content_id not in gone\n",
+      "new": "        if content_id not in gone or True\n"
+    },
+    {
+      "id": "M4_skipped_rekordbox_order",
+      "description": "_account_order: read the order sent with rekordbox written where that side was skipped (R-3131)",
+      "file": "src/cratekit/sync/pair_orders.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "b22dbcd8abf51666",
+      "subset": [
+        "tests/test_sync_pair_order_counts.py::test_the_account_is_counted_from_its_whole_list_and_by_the_order_it_is_sent",
+        "tests/test_sync_pair_order_counts.py::test_a_skipped_rekordbox_whose_added_track_goes_last_on_tidal_keeps_no_order"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 2,
+      "baseline_collected": 2,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_pair_order_counts.py::test_a_skipped_rekordbox_whose_added_track_goes_last_on_tidal_keeps_no_order",
+        "tests/test_sync_pair_order_counts.py::test_the_account_is_counted_from_its_whole_list_and_by_the_order_it_is_sent"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    return (one.order_skipping if one.adds_before and not rekordbox else one.account_order) or ()",
+      "new": "    return one.account_order or ()"
+    },
+    {
+      "id": "M5_unread_tracks_not_counted",
+      "description": "account_moves: count from the tracks that read alone, so a track listed with no title that moves is not said",
+      "file": "src/cratekit/sync/pair_orders.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "8b20f58d25af2c8a",
+      "subset": [
+        "tests/test_sync_pair_order_counts.py::test_the_account_is_counted_from_its_whole_list_and_by_the_order_it_is_sent"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_pair_order_counts.py::test_the_account_is_counted_from_its_whole_list_and_by_the_order_it_is_sent"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    return pair_merge.fewest_moves(\n        one.account_before or one.account_now, _account",
+      "new": "    return pair_merge.fewest_moves(\n        one.account_now, _account"
+    },
+    {
+      "id": "M6_a_later_plan_keeps_over_the_first",
+      "description": "path: name one file per pair and run whatever its orders, so an order a person made since is not kept and is said to be",
+      "file": "src/cratekit/sync/pair_orders.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "c26d6b58029924ca",
+      "subset": [
+        "tests/test_sync_pair_order_counts.py::test_a_run_that_plans_again_keeps_the_later_order_beside_the_first"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_pair_order_counts.py::test_a_run_that_plans_again_keeps_the_later_order_beside_the_first"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "{_short(json.dumps(orders))}.json",
+      "new": "orders.json"
+    },
+    {
+      "id": "M7_kept_with_nothing_moved",
+      "description": "keep: keep an order for a pair whose order nothing touches",
+      "file": "src/cratekit/sync/pair_orders.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "b304c1124a015544",
+      "subset": [
+        "tests/test_sync_pair_order_counts.py::test_an_order_already_right_counts_nothing_and_keeps_nothing",
+        "tests/test_sync_pair_order_counts.py::test_an_add_put_among_the_others_moves_none_of_them_and_keeps_no_order"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 2,
+      "baseline_collected": 2,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_pair_order_counts.py::test_an_add_put_among_the_others_moves_none_of_them_and_keeps_no_order",
+        "tests/test_sync_pair_order_counts.py::test_an_order_already_right_counts_nothing_and_keeps_nothing"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        if not moves[\"rekordbox\"] and not disturbed:",
+      "new": "        if False:"
+    },
+    {
+      "id": "M8_kept_for_a_skipped_rekordbox",
+      "description": "keep: count rekordbox's moves though that side was skipped, so an order nothing changed is said to be kept",
+      "file": "src/cratekit/sync/pair_orders.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "d28d9b2bd00b7660",
+      "subset": [
+        "tests/test_sync_pair_order_counts.py::test_a_skipped_rekordbox_side_is_never_said_to_move"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_pair_order_counts.py::test_a_skipped_rekordbox_side_is_never_said_to_move"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "            \"rekordbox\": rekordbox_moves(one) if rekordbox else 0,",
+      "new": "            \"rekordbox\": rekordbox_moves(one),"
+    },
+    {
+      "id": "M9_kept_for_a_skipped_account",
+      "description": "keep: read the account's order as sent though that side was skipped",
+      "file": "src/cratekit/sync/pair_orders.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "5b6c16d173e859b4",
+      "subset": [
+        "tests/test_sync_pair_order_counts.py::test_a_skipped_account_side_is_never_said_to_move"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_pair_order_counts.py::test_a_skipped_account_side_is_never_said_to_move"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        disturbed = account and _account",
+      "new": "        disturbed = _account"
+    },
+    {
+      "id": "M10_an_order_not_kept_lets_the_write_go",
+      "description": "keep: go on with the write where the earlier order could not be kept",
+      "file": "src/cratekit/sync/pair_orders.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "d9b54b4927c27a7d",
+      "subset": [
+        "tests/test_sync_pair_order_counts.py::test_an_order_that_cannot_be_kept_stops_the_sync_with_nothing_written"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_pair_order_counts.py::test_an_order_that_cannot_be_kept_stops_the_sync_with_nothing_written"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        except OSError as exc:\n            raise _unkept(run_id, exc, reason, origin) from None\n",
+      "new": "        except OSError:\n            continue\n"
+    },
+    {
+      "id": "M11_kept_after_the_write",
+      "description": "sync_pair: keep no order before the write",
+      "file": "src/cratekit/sync/pair_cli.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "6a8b83af30355f48",
+      "subset": [
+        "tests/test_sync_pair_order_counts.py::test_both_earlier_orders_are_kept_privately_by_run_before_anything_moves"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_pair_order_counts.py::test_both_earlier_orders_are_kept_privately_by_run_before_anything_moves"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "            orders_kept = pair_orders.keep(\n                run_id, planned.pairs, rekordbox=on_rekordbox, account=on_account,\n                reason=STEPS_UNWRITTEN, origin=_ORIGIN,\n            )\n",
+      "new": "            orders_kept = 0\n"
+    },
+    {
+      "id": "M12_prune_reads_the_wrong_directory",
+      "description": "held_plan.prune: read the held plans' directory whatever key is given, so no earlier order is ever removed",
+      "file": "src/cratekit/sync/held_plan.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "63c8211f4c20090c",
+      "subset": [
+        "tests/test_sync_pair_order_counts.py::test_pruning_the_earlier_orders_leaves_the_held_plans_and_back",
+        "tests/test_sync_pair_order_counts.py::test_an_earlier_order_is_removed_after_30_days_by_the_next_sync"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 2,
+      "baseline_collected": 2,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_pair_order_counts.py::test_an_earlier_order_is_removed_after_30_days_by_the_next_sync",
+        "tests/test_sync_pair_order_counts.py::test_pruning_the_earlier_orders_leaves_the_held_plans_and_back"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    directory = config.state_path(key)",
+      "new": "    directory = config.state_path(STATE_KEY)"
+    },
+    {
+      "id": "M13_removed_early",
+      "description": "KEEP: 28 days, so an order is gone before the 30 the message promises",
+      "file": "src/cratekit/sync/pair_orders.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "e70dc41e0d61ef7f",
+      "subset": [
+        "tests/test_sync_pair_order_counts.py::test_an_earlier_order_is_removed_after_30_days_by_the_next_sync"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_pair_order_counts.py::test_an_earlier_order_is_removed_after_30_days_by_the_next_sync"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "KEEP = timedelta(days=30)",
+      "new": "KEEP = timedelta(days=28)"
+    },
+    {
+      "id": "M14_a_track_held_twice_counted",
+      "description": "rekordbox_moves: count a playlist no write changes, so one holding a track twice is said to move at every sync",
+      "file": "src/cratekit/sync/pair_orders.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "ec4d6d6c6e05dd59",
+      "subset": [
+        "tests/test_sync_pair_order_counts.py::test_a_playlist_holding_a_track_twice_is_not_said_to_move"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_pair_order_counts.py::test_a_playlist_holding_a_track_twice_is_not_said_to_move"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    if one.change.empty:\n        return 0\n",
+      "new": ""
+    },
+    {
+      "id": "M15_the_item_counts_the_playlist",
+      "description": "_items: say the whole playlist's length as the tracks moved in rekordbox",
+      "file": "src/cratekit/sync/pair_screen.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "00783073f6f0aab9",
+      "subset": [
+        "tests/test_sync_pair_order_counts.py::test_an_order_made_on_tidal_is_counted_for_rekordbox_alone"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_pair_order_counts.py::test_an_order_made_on_tidal_is_counted_for_rekordbox_alone"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "moved=pair_orders.rekordbox_moves(one),",
+      "new": "moved=len(one.change.order),"
+    },
+    {
+      "id": "M16_the_app_reads_a_skipped_side",
+      "description": "per_pair: count rekordbox's moves on the account gate though rekordbox was skipped",
+      "file": "src/cratekit/sync/pair_screen.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "1246051c1c7551f6",
+      "subset": [
+        "tests/test_sync_pair_order_counts.py::test_a_skipped_rekordbox_side_is_never_said_to_move"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_pair_order_counts.py::test_a_skipped_rekordbox_side_is_never_said_to_move"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "pair_orders.rekordbox_moves(one) if rekordbox else 0,",
+      "new": "pair_orders.rekordbox_moves(one),"
+    },
+    {
+      "id": "M17_the_gate_not_told_of_the_skip",
+      "description": "sync_pair: show the account gate the counts from before rekordbox was skipped",
+      "file": "src/cratekit/sync/pair_cli.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "36013fffaf2d659d",
+      "subset": [
+        "tests/test_sync_pair_order_counts.py::test_a_skipped_rekordbox_side_is_never_said_to_move"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_pair_order_counts.py::test_a_skipped_rekordbox_side_is_never_said_to_move"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        if not on_rekordbox:\n            # U1224.",
+      "new": "        if False:\n            # U1224."
+    },
+    {
+      "id": "M18_the_message_moves_a_skipped_rekordbox",
+      "description": "sync_pair: say rekordbox's planned moves as made though that side was skipped",
+      "file": "src/cratekit/sync/pair_cli.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "501e5234e5682a4c",
+      "subset": [
+        "tests/test_sync_pair_order_counts.py::test_a_skipped_rekordbox_side_is_never_said_to_move"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_pair_order_counts.py::test_a_skipped_rekordbox_side_is_never_said_to_move"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        \"in rekordbox\": sum(map(pair_orders.rekordbox_moves, planned.pairs)) if on_rekordbox else 0,",
+      "new": "        \"in rekordbox\": sum(map(pair_orders.rekordbox_moves, planned.pairs)),"
+    },
+    {
+      "id": "M19_a_pending_order_said_as_moved",
+      "description": "sync_pair: say an account order as moved while the account does not show it",
+      "file": "src/cratekit/sync/pair_cli.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "c7af22b8a3432c5e",
+      "subset": [
+        "tests/test_sync_pair_order_counts.py::test_an_order_not_yet_shown_by_the_account_is_not_said_as_moved"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_pair_order_counts.py::test_an_order_not_yet_shown_by_the_account_is_not_said_as_moved"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        if one.target.key not in unshown and _steps_of(steps, one).has(STEP_MOVING)",
+      "new": "        if _steps_of(steps, one).has(STEP_MOVING)"
+    },
+    {
+      "id": "M20_a_mid_list_add_keeps_no_order",
+      "description": "keep: keep the account's order only where a held track moves, though placing an add takes held tracks to the front",
+      "file": "src/cratekit/sync/pair_orders.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "92c913ccaa00484f",
+      "subset": [
+        "tests/test_sync_pair_order_counts.py::test_an_add_put_mid_list_in_rekordbox_keeps_the_order_its_stopped_moves_disturb"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_pair_order_counts.py::test_an_add_put_mid_list_in_rekordbox_keeps_the_order_its_stopped_moves_disturb"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        disturbed = account and _account_disturbed(one, rekordbox=rekordbox)",
+      "new": "        disturbed = moves[\"account\"] > 0"
+    },
+    {
+      "id": "M21_an_earlier_commands_pairs_left_out",
+      "description": "sync_pair: count the last command's pairs alone, so a continued run leaves out what its first command moved",
+      "file": "src/cratekit/sync/pair_cli.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "757c52f46cb23a45",
+      "subset": [
+        "tests/test_sync_pair_order_counts.py::test_a_run_continued_says_what_its_earlier_command_moved_too"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_pair_order_counts.py::test_a_run_continued_says_what_its_earlier_command_moved_too"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        if one.target.key not in unshown and _steps_of(steps, one).has(STEP_MOVING)",
+      "new": "        if one.target.key in set(rest) - unshown and _steps_of(steps, one).has(STEP_MOVING)"
+    }
+  ],
+  "dropped": []
+}
