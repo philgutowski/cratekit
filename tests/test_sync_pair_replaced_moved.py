@@ -695,6 +695,7 @@ def test_put_in_there_beside_a_track_that_does_not_read_it_goes_back_as_it_did(u
     unordered.unreads("1")
     unordered.puts_in("8", "182")
     exited(sync())
+    unordered.stands("128", "123")
     unordered.unreads()
     unordered.syncs("128", "123")
 
