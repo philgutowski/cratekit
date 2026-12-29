@@ -130,6 +130,9 @@ public enum SwipeApplyOutcome: Equatable, Sendable {
     case ran(outcome: String, reason: String, message: String)
     case failed(String)
 
+    /// The engine's reason for a run held over the removal limit (U1235), `auto_apply.OVER_LIMIT`.
+    static let overLimit = "over-removal-limit"
+
     public init(_ result: VerbResult) {
         if let problem = unread(result, "swipe serve --apply-waiting") {
             self = .failed(problem)
@@ -163,6 +166,8 @@ public enum SwipeApplyOutcome: Equatable, Sendable {
             switch outcome {
             case "applied": return [MenuLine(.item, "When rekordbox quit, the Mac app applied the waiting swipes"), engine]
             case "nothing to apply": return [MenuLine(.item, "When rekordbox quit, no swipes were left to apply"), engine]
+            case _ where reason == Self.overLimit:
+                return [MenuLine(.item, "When rekordbox quit, the waiting swipes were left for your review: they remove more tracks than the limit"), engine]
             default:
                 let why = reason.isEmpty && message.isEmpty ? "" : "; Details says why"
                 return [MenuLine(.problem, "When rekordbox quit, the waiting swipes were not applied\(why)"), engine]

@@ -16,6 +16,15 @@ const card = $("#card");
 const under = $("#card-next");
 const wave = new Wave($("#wave"), audio);
 
+// The sheets that open over the deck, named here alone (U1228): the deck goes on
+// being drawn and its clip played under each, so closing one shows it as it stands.
+const SHEETS = new Set(["source", "history", "genres", "stats"]);
+
+/** Whether the deck is on the screen, itself or under a sheet. */
+function deckShown() {
+  return app.dataset.screen === "deck" || SHEETS.has(app.dataset.screen);
+}
+
 // The Home Screen app on some iOS versions hands the page a viewport shorter
 // than its screen by the status bar it draws under, so a frame of 100dvh left a
 // band of empty paper below the four buttons (U1032). Only there, on an iPhone
@@ -262,8 +271,7 @@ function renderFavourite(track) {
 }
 
 function renderDeck() {
-  if (app.dataset.screen !== "deck" && app.dataset.screen !== "source" && app.dataset.screen !== "history"
-      && app.dataset.screen !== "genres") return;
+  if (!deckShown()) return;
   // An answer neither store took stops the deck: nothing more is answered until it is saved (U1042).
   const unsaved = outbox.unsaved();
   const status = unsaved ? "unsaved" : queue.status;
@@ -377,13 +385,11 @@ $("#unsaved-retry").addEventListener("click", () => outbox.save());
 
 // Pause and play, by hand, from the lock screen, and when the app is put away.
 
-const DECK_SCREENS = new Set(["deck", "source", "history", "genres"]);
-
 /** Play the shown card's clip, unless paused by hand, the app is put away (the
  * lock screen's play aside), or no deck is on the screen. */
 function resume({ hidden = false } = {}) {
   const track = queue.current;
-  if (paused || (!hidden && document.visibilityState === "hidden") || !DECK_SCREENS.has(app.dataset.screen)
+  if (paused || (!hidden && document.visibilityState === "hidden") || !deckShown()
       || !track || audio.dataset.id !== track.content_id) return;
   audio.play().catch(() => {});
 }
@@ -1102,12 +1108,27 @@ function statusLine(facts, now, fresh, asking = false) {
     return asking ? `No longer held: ${answers(mine)} waiting for your OK`
       : `No longer held: ${answers(mine)} to apply at the next sync`;
   }
+  // U1235: held for removing more than the Mac applies with nobody at its gate.
+  if (facts.reason === "needs_person" && facts.overLimit && (mine || asking)) return overLine(facts.overLimit, mine, asking);
   if (wait && asking && wait.asking) return wait.asking(mine);
   if (wait && mine) return wait.mine(mine);
   if (wait && facts.refused) return wait.alone;
   let line = lastLine(facts.last_apply, now);
   if (mine) line += `. ${answers(mine)} to apply at the next sync`;
   return line;
+}
+
+/** "3 answers waiting for your OK: 73 to delete, over the Mac's limit of 50" (U1235). */
+function overLine(over, mine, asking) {
+  const wait = WAITS.needs_person;
+  return `${asking ? wait.asking(mine) : wait.mine(mine)}: ${over.remove === null
+    ? "the Mac could not count the deletes" : `${over.remove} to delete, over the Mac's limit of ${over.limit}`}`;
+}
+
+// The Mac's {remove, limit}, or null when nothing is held over its limit, or an older Mac says none.
+function overLimitOf(sent) {
+  if (!sent || typeof sent !== "object" || !Number.isInteger(sent.limit)) return null;
+  return { remove: Number.isInteger(sent.remove) ? sent.remove : null, limit: sent.limit };
 }
 
 /** What the last apply did, and when. */
@@ -1281,12 +1302,17 @@ async function refreshStatus({ auto = true } = {}) {
       waiting: Number(reply.waiting) || 0, applying: reply.applying === true,
       // U1080: kept only as the Mac sent it, a list, so an older Mac's reads as none sent.
       blockers: Array.isArray(reply.blockers) ? reply.blockers.filter((one) => one && typeof one === "object")
-        .map((one) => ({ code: String(one.code), known: one.known === true })) : null };
+        .map((one) => ({ code: String(one.code), known: one.known === true })) : null,
+      overLimit: overLimitOf(reply.over_limit) };
     heldStatus = { facts, readAt: Date.now() };
     try { localStorage.setItem(STATUS_KEY, JSON.stringify(heldStatus)); } catch { /* this page only */ }
     renderStatus(true);
     clearTimeout(refreshStatus.timer);
+    // U1229: a run asked for starts once the swiping stops, and is read once then. That
+    // read sends no automatic Approve, so a wait never repeats one.
+    const startsIn = Number(reply.starts_in) || 0;
     if (facts.applying) refreshStatus.timer = setTimeout(refreshStatus, STATUS_AGAIN_MS);
+    else if (startsIn > 0) refreshStatus.timer = setTimeout(() => refreshStatus({ auto: false }), (startsIn + 1) * 1000);
     statusReads += 1;
     refreshApproval(facts, { read: statusReads, auto });
     refreshLanding();
@@ -1412,7 +1438,8 @@ function keptOutcome() {
 function renderApproval() {
   const shown = offered;
   const never = Boolean(shown && neverRemoves(shown));
-  const byHand = Boolean(shown && !never && !autoApprove());
+  // Over the Mac's limit an Approve is a person's tap, automatic or not (U1235).
+  const byHand = Boolean(shown && !never && (!autoApprove() || shown.overLimit));
   shownApproval = byHand ? shown : null;
   $("#auto-approve").checked = autoApprove();
   $("#approval").hidden = !shown;
@@ -1437,11 +1464,12 @@ async function refreshApproval(facts, { read = 0, auto = false } = {}) {
   try {
     const reply = await api.approval();
     if (reply.waiting !== true || typeof reply.digest !== "string" || !reply.digest) { hideApproval(); return; }
-    offered = { digest: reply.digest, counts: reply.counts || {}, mayRemove: reply.may_remove };
+    offered = { digest: reply.digest, counts: reply.counts || {}, mayRemove: reply.may_remove,
+      overLimit: overLimitOf(reply.over_limit) };
     renderApproval();
     $("#approve-button").disabled = false;
     if (auto && autoApprove() && !neverRemoves(offered) && (!autoSent || autoSent.digest !== offered.digest
-      || (autoSent.refused && read > autoSent.read))) {
+      || (autoSent.refused && read > autoSent.read && !offered.overLimit))) {
       autoSent = { digest: offered.digest, read, refused: false, pending: true };
       keepSent();
       approve(offered, { automatic: true });
@@ -1456,7 +1484,7 @@ async function approve(shown, { automatic = false } = {}) {
   $("#approve-button").disabled = true;
   const tried = autoSent;
   try {
-    const reply = await api.approve(shown.digest);
+    const reply = await api.approve(shown.digest, { byHand: !automatic });
     if (automatic && tried) {
       tried.pending = false;
       if (tried === autoSent) keepSent();

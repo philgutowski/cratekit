@@ -60,6 +60,10 @@ KEBAB_LITERALS = {
         'snapshot-rotation-listing-failed',
         'snapshot-rotation-purge-failed',
     ],
+    'modules/tools/backup_stores.py': [  # 2026-12-29, U1231
+        'store-archive',
+        'store-send',
+    ],
     'modules/tools/mastering.py': [
         '24-bit',
         'archive-holds-a-different-recording',

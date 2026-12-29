@@ -750,6 +750,7 @@ class PairPlan:
     unread_held: tuple[str, ...] = ()
     #: R-3099. The same, a short listing's among them, and those that read since a sync that skipped
     #: a side left them so, which another that skips one says again (``pairs.OrderLeft.returned``).
+    #: R-3151. And those withdrawn that it does not list now, which are to stay so once it does.
     #: Those of ``places_kept`` too (R-3114), which nobody withdrew.
     rows_held: tuple[str, ...] = ()
     #: R-3114. The account tracks that read since a sync that skipped a side, whose rows keep their

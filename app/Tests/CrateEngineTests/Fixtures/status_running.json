@@ -62,6 +62,7 @@
         "swipe": {
           "blockers": [],
           "last_apply": null,
+          "over_limit": null,
           "reason": "none",
           "waiting": {}
         },

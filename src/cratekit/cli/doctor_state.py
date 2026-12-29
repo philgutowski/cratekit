@@ -52,7 +52,9 @@ def _check_snapshot_store(inputs: _Inputs) -> Finding:
     pruned and ``crate restore prune`` is the act; INFO too where it could not read
     which snapshots an open run holds, since then every one is kept and an empty plan
     says nothing. While snapshots are past the rule, the open sessions holding some of
-    them are named, or the open sessions are said to hold none of them (U1109). Never a
+    them are named, or those the way back before an open session, or the open sessions are
+    said to hold none of them (U1109, U1236). INFO as
+    well while the last prune after a write refused, saying when and why (U1236). Never a
     failure: a kept snapshot costs only disk.
     """
     key, title = SNAPSHOT_STORE_CHECK, "write snapshots"
@@ -81,27 +83,38 @@ def _check_snapshot_store(inputs: _Inputs) -> Finding:
         f"{held} snapshots, {_gigabytes(decided.total_bytes)}, in {decided.root}, which the "
         f"files backup leaves out"
     )
+    refused = _refused_clause(read.last_prune)
     if decided.protection_unread or read.unread:
         return Finding(
             key=key, title=title, status=Status.INFO,
             detail=f"{said}; which of them an open session holds could not be read, so "
-            f"none would be pruned now",
+            f"none would be pruned now{refused}",
         )
     held = _held_clause(decided, read)
     if decided.deleting:
         return Finding(
             key=key, title=title, status=Status.INFO,
             detail=f"{said}; {len(decided.deleting)} of them "
-            f"({_gigabytes(decided.reclaimed_bytes)}) are past the retention rule, so the "
-            f"store has not been pruned ({rule}): crate restore prune lists them and "
-            f"deletes them at its gate{held}",
+            f"({_gigabytes(decided.reclaimed_bytes)}) are past the retention rule and still "
+            f"there ({rule}): crate restore prune lists them and "
+            f"deletes them at its gate{held}{refused}",
         )
-    if decided.held_back:
+    if decided.held_back or refused:
         return Finding(
             key=key, title=title, status=Status.INFO,
-            detail=f"{said}; {rule}{held}",
+            detail=f"{said}; {rule}{held if decided.held_back else ''}{refused}",
         )
     return Finding(key=key, title=title, status=Status.OK, detail=f"{said}; {rule}")
+
+
+def _refused_clause(last: restore_retention.RecordedPrune | None) -> str:
+    """When the last prune after a write refused, and why (U1236), or nothing to say."""
+    if last is None or last.refused is None:
+        return ""
+    return (
+        f"; the last prune after a write, at {last.at}, stopped and kept every snapshot it "
+        f"had not deleted: {last.refused}"
+    )
 
 
 def _held_clause(
@@ -116,11 +129,38 @@ def _held_clause(
         return (
             f"; {len(decided.held_back)} more past the rule ({_gigabytes(size)}) are kept "
             f"as the undo of open session(s) {', '.join(sessions)}, until they end"
-        )
-    return (
+        ) + _way_back_clause(decided, read)
+    return _way_back_clause(decided, read) or (
         f"; the {len(read.holds)} open session(s) ({', '.join(h.session_id for h in read.holds)}) "
         f"hold none of the snapshots past the rule"
     )
+
+
+def _way_back_clause(
+    decided: restore_retention.RetentionPlan, read: restore_retention.OpenHolds
+) -> str:
+    """Which of the backlog the prune after a write keeps as the way back (U1236), or nothing.
+
+    One no restore could be run from is said as that, never as a way back.
+    """
+    try:
+        good, passed = restore_retention.ways_back(decided, read)
+    except CratekitError as exc:
+        return f"; the prune after a write deletes nothing now, since {exc}"
+    said = ""
+    for kept, what in (
+        (good, "would put the database back to before"),
+        (passed, "cannot be restored from, and came just before"),
+    ):
+        offered = [kept[entry.root] for entry in decided.deleting if entry.root in kept]
+        if offered:
+            sessions = sorted({name for names in offered for name in names})
+            said += (
+                f"; {len(offered)} of the {len(decided.deleting)} that crate restore prune "
+                f"deletes {what} open session(s) {', '.join(sessions)}, so the prune after a "
+                f"write keeps it"
+            )
+    return said
 
 
 def _check_unresolved_session(inputs: _Inputs) -> Finding:
@@ -960,8 +1000,11 @@ def _check_night_pass(inputs: _Inputs) -> Finding:
     """The last night pass's one line (U293), what ``crate sync night`` left.
 
     A note in every state; an unreadable record is said, never shown as no pass.
+    Its words open ``warn:`` when the night is on and the last one never ended,
+    or none has run for more than a day past its hour (U1226), as the night's
+    version row does, since doctor has no warn and never fails over a night.
     """
-    from cratekit.cli import sync_night  # noqa: PLC0415 - the verb's own record
+    from cratekit.cli import schedule, sync_night  # noqa: PLC0415 - the verb's own record
 
     title = "the last night pass"
     try:
@@ -982,11 +1025,15 @@ def _check_night_pass(inputs: _Inputs) -> Finding:
     else:
         # The latest firing's time, kept under ``firing`` after a refusal.
         firing = record.get("firing") if isinstance(record.get("firing"), dict) else {}
-        detail = f"{record['line']} (ended {firing.get('ended') or record.get('ended')})"
+        ended = firing.get("ended") or record.get("ended")
+        detail = str(record["line"]) + (f" (ended {ended})" if ended else "")
         # Every refused firing is kept under ``firing``, over an owed record too.
         if firing.get("reason") == config.VOLUME_NOT_MOUNTED and firing.get("next"):
             # A drive that was away is said with its act, which no access grant is (U982).
             detail += f"; {firing['next']}"
+    trouble = schedule.night_trouble()
+    if trouble:
+        detail = f"warn: {trouble}: {detail}"
     return Finding(key=NIGHT_CHECK, title=title, status=Status.INFO, detail=detail)
 
 

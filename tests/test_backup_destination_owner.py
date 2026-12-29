@@ -88,7 +88,18 @@ class LocalRemote:
             return backup.CommandResult(returncode=0)
         if verb == "sync":
             return self._sync(args)
+        if verb in ("copy", "move") and command.feed is not None:
+            return self._fed(verb, args, command.feed)
         raise AssertionError(f"this remote does not perform {command.argv}")
+
+    def _fed(self, verb: str, args: list[str], feed: str) -> backup.CommandResult:
+        """The listed paths that are there, copied or moved (U1231)."""
+        source, dest = self.place(args[0]), self.place(args[1])
+        for rel in feed.splitlines():
+            if (source / rel).is_file():
+                (dest / rel).parent.mkdir(parents=True, exist_ok=True)
+                (shutil.copy2 if verb == "copy" else shutil.move)(source / rel, dest / rel)
+        return backup.CommandResult(returncode=0, stderr="")
 
     def _sync(self, args: list[str]) -> backup.CommandResult:
         source, dest = self.place(args[0]), self.place(args[1])

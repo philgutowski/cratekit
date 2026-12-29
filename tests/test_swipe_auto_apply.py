@@ -530,7 +530,9 @@ def test_two_batches_at_once_make_one_run_and_then_another_never_two_together(cf
         with lock:
             inside[0] -= 1
 
-    runner = auto_apply.Runner(cfg, run)
+    # No wait for the answers to stop (U1229), which has its own tests.
+    now = iter(range(0, 100_000, 1000))
+    runner = auto_apply.Runner(cfg, run, clock=lambda: next(now))
     runner.kick()
     assert entered.wait(10)
     runner.kick()

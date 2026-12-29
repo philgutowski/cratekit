@@ -17,9 +17,10 @@ paired phone's token, compared in constant time, and a missing, wrong or
 revoked token gets one answer, 401, the same bytes for each.
 
 **Applying on its own** (U994). With ``swipe.auto_apply`` on, each batch
-recorded kicks :class:`cratekit.swipe.auto_apply.Runner`, which runs
-``crate swipe apply --unattended`` and answers its gate as ``app``, one run at a
-time, after the reply is sent. The history says beside each waiting answer why
+recorded asks :class:`cratekit.swipe.auto_apply.Runner` for a run, which starts
+once the answers have stopped coming for a minute (U1229) and runs
+``crate swipe apply --unattended`` and answers its gate as ``app``,
+within ``swipe.auto_apply_max_removals`` (U1235), one run at a time. The history says beside each waiting answer why
 it waits, and beside each applied one who applied it, on which run and when. Wrong pairing
 codes are counted twice: in the store, where five spend a code, and here, where
 ten in ten minutes answer 429 to every exchange until the window passes.
@@ -91,6 +92,10 @@ HISTORY_MAX = 200
 #: The most rows one deal may name as let go by the phone (U1027, U1045), a
 #: generous bound on what one deal's room making or one switch can let go.
 RELEASED_MAX = 1000
+#: The most deals made at once (U1229), since each opens a copy of the database,
+#: and the seconds one more waits for a place before it is told to try again.
+DEALS_AT_ONCE = 2
+DEAL_WAIT_SECONDS = 5.0
 HISTORY_DEFAULT = 50
 
 #: Wrong pairing codes this process takes in a window before it answers 429.
@@ -125,6 +130,7 @@ PAIR_LIMITED = "swipe-pair-limited"
 NOT_FOUND = "swipe-not-found"
 REQUEST_INVALID = "swipe-request-invalid"
 SERVICE_FAILED = "swipe-service-failed"
+DEAL_BUSY = "swipe-deal-busy"
 
 _JSON = "application/json"
 _AUTH_PREFIX = "bearer "
@@ -199,6 +205,18 @@ def _released(query: Mapping[str, list[str]]) -> tuple[str, ...]:
     return tuple(named)
 
 
+def _named(index: Mapping[str, Mapping[str, Any]], content_id: str, which: str) -> str | None:
+    """The clip or cover the index names for a row, a plain file name or None; no file
+    is looked for (U1229)."""
+    if not _PLAIN_ROW.fullmatch(content_id):
+        return None
+    entry = index.get(content_id)
+    named = entry.get(which) if entry else None
+    if not isinstance(named, str) or not named or Path(named).name != named:
+        return None
+    return named
+
+
 def cached(folder: Path, content_id: str, which: str,
            index: Mapping[str, Mapping[str, Any]] | None = None) -> Path | None:
     """The clip or cover the cache's index names for a row, or None.
@@ -209,11 +227,8 @@ def cached(folder: Path, content_id: str, which: str,
     whose id is not plain has none. ``index``, when given, is the index already
     read, so a deal reads it once.
     """
-    if not _PLAIN_ROW.fullmatch(content_id):
-        return None
-    entry = (clips.read_index(folder) if index is None else index).get(content_id)
-    named = entry.get(which) if entry else None
-    if not isinstance(named, str) or not named or Path(named).name != named:
+    named = _named(clips.read_index(folder) if index is None else index, content_id, which)
+    if named is None:
         return None
     try:
         root = folder.resolve(strict=True)
@@ -275,6 +290,8 @@ class App:
         self._applied: dict[str, str] = {}
         #: U1187. Each landing, by run and digest, a phone's Approve landed, to that phone.
         self._landed: dict[tuple[str, str], str] = {}
+        #: U1229. A place for each deal under way.
+        self._deals = threading.BoundedSemaphore(DEALS_AT_ONCE)
 
     # ── the one entry point ──────────────────────────────────────────────────
 
@@ -382,12 +399,21 @@ class App:
             raise _bad(f"source is {' or '.join(deck.SOURCES)}, or is left out, not {source!r}")
         if source is not None and playlist is not None:
             raise _bad("a deal names a playlist or a source, not both")
-        index = clips.read_index(self.folder)
-        items, left = deal_cli.deal_items(
-            self.cfg, phone, count=count, playlist=playlist, seed=None,
-            keep=lambda content_id: cached(self.folder, content_id, "clip", index) is not None,
-            released=released, order=order, source=source,
-        )
+        if not self._deals.acquire(timeout=DEAL_WAIT_SECONDS):
+            # Before anything is read, let go or recorded, so the same deal can be asked again.
+            return _error(503, DEAL_BUSY, "the Mac is busy dealing tracks; try again in a moment")
+        try:
+            index = clips.read_index(self.folder)
+            # A row is in the deal by the index alone; its file is looked for only as
+            # the row is about to be dealt (U1229).
+            items, left = deal_cli.deal_items(
+                self.cfg, phone, count=count, playlist=playlist, seed=None,
+                keep=lambda content_id: _named(index, content_id, "clip") is not None,
+                present=lambda content_id: cached(self.folder, content_id, "clip", index) is not None,
+                released=released, order=order, source=source,
+            )
+        finally:
+            self._deals.release()
         tracks = []
         for item in items:
             row = item["content_id"]
@@ -442,14 +468,15 @@ class App:
             replies = store.record(held, parsed, now=timestamp())
         if self.runner is not None:
             # After the batch is recorded, never before: the run reads it from the store.
-            self.runner.kick()
+            # One resent with nothing new asks for a run too, and puts none off (U1229).
+            self.runner.kick(new=any(r.outcome != store.ALREADY_RECORDED for r in replies))
         return _reply(200, {"results": [r.to_json() for r in replies]})
 
     def _history(self, *, phone: str, query: Mapping[str, list[str]], **_ignored: Any) -> Response:
         limit = _whole(query, "limit", HISTORY_DEFAULT, HISTORY_MAX)
         with store.open_store(self.cfg) as held:
             rows = store.phone_history(held, phone, limit)
-            last = store.last_run(held)
+            last = None if status.lifted(held.conn) else store.last_run(held)
             by = store.applied_by(held)
             unacted = left.unacted(held.conn, self.cfg)
         shown = [{
@@ -469,11 +496,20 @@ class App:
             "reason": found["reason"], "last_apply": found["last_apply"],
             # U1080: every blocker holding answers now, read live, beside the last run's reason.
             "blockers": found["blockers"],
+            # U1235: what the last run would have removed, over the limit with nobody at the gate.
+            "over_limit": found["over_limit"],
             "waiting": found["waiting"].get(phone, 0),
             # A run the last batch started may still be under way, or a phone's
             # Approve: the phone says so and reads again, never showing the run
             # before it as now.
-            "applying": (self.runner is not None and self.runner.busy) or self._one_apply.locked(),
+            # A run that only waits for the answers to stop (U1229) is said where nothing
+            # holds it. Where anything does, or the last run waited, the phone says that,
+            # and may offer its Approve, which waits for nothing.
+            "applying": self._one_apply.locked() or (
+                self.runner is not None and self.runner.busy
+                and not (self.runner.waiting
+                         and (found["reason"] != status.NONE or found["blockers"]))),
+            "starts_in": None if self.runner is None else self.runner.starts_in(),
         })
 
     def _shares(self, *, phone: str, **_ignored: Any) -> Response:
@@ -500,7 +536,8 @@ class App:
         if self.wiring is None:
             return _error(503, SERVICE_FAILED, "this service cannot apply, so nothing was approved")
         done = approve.approve(self.cfg, phone, sent.get("digest"), wiring=self.wiring,
-                               lock=self._one_apply, applied=self._applied)
+                               lock=self._one_apply, applied=self._applied,
+                               by_hand=sent.get("by_hand") is True)
         if done.outcome == approve.REVOKED:
             return _REFUSED
         if done.outcome in approve.HTTP:
@@ -552,6 +589,8 @@ class App:
         if row.state is answers.State.WAITING:
             waits = auto_apply.said(
                 last, on=self.runner is not None, kind=str(row.answer.kind), unacted=unacted)
+            if waits == auto_apply.NEXT_SYNC and self.runner is not None and self.runner.waiting:
+                waits = auto_apply.SOON
             return row.reason if waits is None else waits
         found = by.get(row.arrival)
         if row.state is answers.State.APPLIED and found is not None:

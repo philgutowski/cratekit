@@ -24,6 +24,7 @@ public enum SwipeReviewCall {
         "plan-refused": "The plan refused, so nothing was shown to approve.",
         "plan-changed": "The plan changed while it was read. Review again.",
         "trash-unreachable": "The library volume's Trash cannot be written, so nothing was shown to approve.",
+        "over-removal-limit": "This would remove more tracks than may go without you.",
     ]
 }
 
