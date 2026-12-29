@@ -1648,3 +1648,58 @@ R-3261 is the other way about in the same function: a row held where it should b
 **Measured cost.** None found. Over the 87 tests of the unread added and later order suites the two counts were compared at every call and never differed, since R-3131 moves the place of an added track alone, which is no track that moves. The function itself is held by a test.
 
 **Closes when:** a plan is found whose two orders move a different number of held tracks, and the item, the row and the message are tested on it, or the parameter is taken out of the counts. Ledger only, by the board bar.
+
+---
+
+## R-3288. The first files backup after upgrading can fail between archiving an older mirror's store log and sending the whole copy
+
+**Found:** at the review of #2013, U1231, 2026-12-29.
+
+**The mechanism.** A mirror written before U1231 holds a store as a database and
+its log. The first run after archives the log, then sends the whole copy, since a
+log left beside the new copy would be replayed over it. If the send fails, the
+mirror's copy lacks what its log held until the next run.
+
+**Measured cost.** Driven with the send made to fail: the run says it failed, no
+age is published, the log is whole in the dated archive, and the next run sends
+the store whole. It can happen once per library.
+
+**Closes when:** the failure names the log it archived, or once no mirror from
+before U1231 is left. Ledger only.
+
+---
+
+## R-3289. A restore of the mirror over a store another program is reading sets its log aside without saying so
+
+**Found:** at the review of #2013, U1231, 2026-12-29.
+
+**The mechanism.** `fold_target` folds each store's log into it before
+`crate restore run --include-mirror` copies the mirror over the target. While
+another connection is inside a read, the log cannot be folded, so it is renamed
+aside, and the restore reports success without naming it.
+
+**Measured cost.** Driven with a reader made by hand: until that reader closed,
+opening the store raised `disk I/O error`; after it, every answer read back. No
+program of ours was found holding a read that long, and an open idle store folds
+cleanly.
+
+**Closes when:** the restore names each log it set aside, or refuses while a store
+is being read. Ledger only.
+
+---
+
+## R-3290. A store's rollback journal is not among the files the mirror leaves out
+
+**Found:** at the review of #2013, U1231, 2026-12-29.
+
+**The mechanism.** SQLite keeps a `-journal` file beside a database for a moment
+while a new store is turned to write-ahead mode, and the inventory's suffixes
+name only `-wal` and `-shm`. A backup whose walk meets that moment sends or
+misses the file as any other.
+
+**Measured cost.** Seen once per store, at its creation, under `strace`. With a
+store held in rollback mode by hand the journal was sent and archived by the next
+run; no backup failed and the copy was whole. A journal found gone and there
+again would refuse the archive as any path does.
+
+**Closes when:** the stores' excludes name `-journal` too. Ledger only.
