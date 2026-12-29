@@ -260,7 +260,8 @@ pass, scenario and capture.
 - `tests/test_behaviour_compare.py::test_two_captures_of_one_commit_are_equal`
   captures every scenario twice and fails on any difference, so a scenario
   that prints or writes a value nothing pinned fails there, with the value
-  shown. `tests/behaviour/__init__.py` holds the pins.
+  shown, and kept in `.cloud-battery/behaviour-difference.txt` where that folder
+  is, since a battery shows no message. `tests/behaviour/__init__.py` holds the pins.
 
 ## Where the shared plumbing lives
 
