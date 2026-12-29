@@ -166,7 +166,7 @@ def _record(
             else None
         ),
         links=one.links,
-        name=pair_rename.recorded(one),
+        name=pair_rename.recorded(store.get(one.target.account_id), one),
         kept_off=one.kept_off,
         returned=one.returned,
         # R-3040. WHAT A STOPPED WRITE'S OWN ADD MAY HAVE PUT THERE that the plan's list did

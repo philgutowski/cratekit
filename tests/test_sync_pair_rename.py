@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import suppress
 from dataclasses import replace
 
 import pytest
@@ -419,16 +420,18 @@ def test_a_rename_that_landed_before_its_command_failed_is_still_ours(world, mia
     assert name(world, mia) == "Mia Late"
 
 
-def test_a_rename_that_failed_with_nothing_landed_leaves_a_persons_name_theirs(world, mia, monkeypatch):
+@pytest.mark.parametrize("how", [OSError, KeyboardInterrupt])
+def test_a_rename_that_failed_with_nothing_landed_leaves_a_persons_name_theirs(world, mia, monkeypatch, how):
     tidal(world, "Mia Peak")
     write = approved()
     with monkeypatch.context() as patch:
 
         def refuses(*_args, **_kwargs):
-            raise OSError("not written")
+            raise how("not written")
 
         patch.setattr(rb_writer, "commit_guarded", refuses)
-        assert drive(write)[1]["outcome"] == "failed"
+        with suppress(KeyboardInterrupt):
+            assert drive(write)[1]["outcome"] != "ok"
     assert (name(world, mia), held(world).naming) == ("Mia Warmup", "")
     by_hand(world, mia, "Mia Peak")
     quiet(exited(drive(VERB)))
@@ -443,3 +446,23 @@ def test_a_rename_killed_before_its_commit_is_offered_again_and_its_note_forgott
     pairs.PairStore(world.cfg).naming(ACCOUNT, "Mia Peak")
     exited(sync_pair())
     assert (name(world, mia), held(world).name, held(world).naming) == ("Mia Peak", "Mia Peak", "")
+
+
+@pytest.mark.parametrize("person", [False, True])
+def test_an_older_run_continued_after_a_rename_puts_no_older_name_back(world, mia, person):
+    world.playlist("acc-ola", "DOWNLOADED Ola Warmup", ["t4"])
+    exited(backfill())
+    exited(sync_pair())
+    world.account.playlists["acc-ola"].append("t5")
+    older = approved()
+    tidal(world, "Mia Peak")
+    exited(sync_pair(ACCOUNT))
+    if person:
+        by_hand(world, mia, "Mia Warmup")
+    exited(drive(older))
+    assert held(world).name == "Mia Peak"
+    if not person:
+        quiet(exited(drive(VERB)))
+        tidal(world, "Mia Late")
+    exited(sync_pair())
+    assert name(world, mia) == ("Mia Warmup" if person else "Mia Late")

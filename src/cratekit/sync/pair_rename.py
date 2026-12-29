@@ -98,12 +98,13 @@ def _keep(one: PairPlan, pair: Any, wanted: str) -> None:
     one.name_kept = wanted if _nfc(wanted) != _nfc(one.rekordbox_name) else ""
 
 
-def recorded(one: PairPlan) -> str | None:
-    """The account name a sync of ``one`` records, or None while its twin does not carry it.
+def recorded(pair: Any, one: PairPlan) -> str | None:
+    """The account name a sync of ``one`` records beside its lists, None for a twin.
 
-    A rename is recorded by itself as it lands, so one skipped or refused is offered again.
+    A TWIN'S IS KEPT BY :func:`remember` AND :func:`noted` ALONE. A run continued after a later
+    sync would put back the name it planned with, and one skipped or refused would be lost.
     """
-    return None if one.change.rename or one.name_refused else one.name
+    return None if pair is not None and pair.twin else one.name
 
 
 def remember(store: Any, pairs: Sequence[PairPlan]) -> None:
@@ -133,7 +134,7 @@ def noted(store: Any, db: Any, one: PairPlan) -> Iterator[None]:
     store.naming(one.target.account_id, one.name)
     try:
         yield
-    except Exception:
+    except BaseException:
         with suppress(Exception):
             if playlist_pair.name_of(db, one.target.rekordbox_id) == one.change.named:
                 store.naming(one.target.account_id, "")

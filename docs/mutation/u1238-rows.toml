@@ -57,11 +57,11 @@ new = '''asked[parent, _nfc(wanted)] > 2:'''
 
 [[rows]]
 id = "R7_owed_rename_recorded"
-description = "recorded: a rename not written yet is recorded as done"
+description = "recorded: a sync's own record names a twin too, so a rename skipped or refused is lost and an older run puts an older name back"
 file = "src/cratekit/sync/pair_rename.py"
 surface = "user"
-tests = ["tests/test_sync_pair_rename.py::test_a_side_skipped_leaves_the_rename_owed_or_done"]
-old = '''    return None if one.change.rename or one.name_refused else one.name'''
+tests = ["tests/test_sync_pair_rename.py::test_a_side_skipped_leaves_the_rename_owed_or_done", "tests/test_sync_pair_rename.py::test_a_refused_name_holds_back_nothing_else_of_the_pair", "tests/test_sync_pair_rename.py::test_an_older_run_continued_after_a_rename_puts_no_older_name_back"]
+old = '''    return None if pair is not None and pair.twin else one.name'''
 new = '''    return one.name'''
 
 [[rows]]
@@ -210,13 +210,13 @@ old = '''        if self.own_name:'''
 new = '''        if self.own_name and not self.name:'''
 
 [[rows]]
-id = "R23_refused_rename_recorded"
-description = "recorded: a refused name is recorded beside the rest of the pair's change, so it is never offered again"
+id = "R23_stopped_by_hand"
+description = "noted: a rename stopped with Ctrl-C before its commit stays noted"
 file = "src/cratekit/sync/pair_rename.py"
 surface = "user"
-tests = ["tests/test_sync_pair_rename.py::test_a_refused_name_holds_back_nothing_else_of_the_pair"]
-old = '''    return None if one.change.rename or one.name_refused else one.name'''
-new = '''    return None if one.change.rename else one.name'''
+tests = ["tests/test_sync_pair_rename.py::test_a_rename_that_failed_with_nothing_landed_leaves_a_persons_name_theirs"]
+old = '''    except BaseException:'''
+new = '''    except Exception:'''
 
 [[rows]]
 id = "R24_name_made_by_the_same_plan"
