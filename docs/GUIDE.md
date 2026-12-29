@@ -3624,12 +3624,13 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   its track off Tidal too, and with the track taken off Tidal the row leaves the rekordbox playlist, as
   for a row never replaced: the one you replaced does not come back (R-3195). Nothing comes off
   the other side where which row was the track's is not certain, and mostly what you took off comes
-  back there: the track has several releases, or the catalogue names several for the row or no longer this one,
-  the row you replaced is in the playlist again, another row there now or at the last
-  sync of both sides carries its ISRC, or has one that cannot be read, its file missing or the row no longer in
-  your collection, Tidal lists the track with no ISRC or another than the row's, or, with the
-  track taken off Tidal, the row you replaced has none or another, Tidal's list was served
-  short, or a stopped sync is still to be finished. Where Tidal's order
+  back there: the track has several releases, the row you replaced is in the playlist again, another
+  row there now or at the last sync of both sides carries its ISRC, or had no track of its own at
+  that sync and has an ISRC that cannot be read, its file missing or the row no longer in your collection,
+  Tidal lists the track with no ISRC or another than the row's, Tidal's list was served short, or a
+  stopped sync is still to be finished. Nor, with the track taken off Tidal, where the row you
+  replaced has no ISRC or another, or the catalogue names several releases for the row put in or no longer
+  this one. Where Tidal's order
   leads and such a track keeps rekordbox's place, it goes in Tidal's order where every other track
   stands on the side of it rekordbox has it on, whether or not another such track
   follows Tidal. A track you added on Tidal ahead of it stays ahead of it, unless

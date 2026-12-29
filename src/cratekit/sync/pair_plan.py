@@ -427,7 +427,9 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                 reader,
                 {member.content_id for member in base_members},
                 links=links,
-                linked=frozenset(recorded.values()),
+                # A LINK SAYS WHOSE ROW IT IS NOW: one a sync that skipped a side recorded since
+                # says nothing of whose it was at the last whole one.
+                linked=frozenset(recorded[one] for one in held.account or () if one in recorded),
                 live=live,
                 then=frozenset(base_account),
                 listed=frozenset(account_keys),
@@ -2545,8 +2547,8 @@ def _stood_for(
     sync, with no other track ``listed`` under it. So never with the linked row beside it. The
     account says that ISRC, or once the track is off it the row the link names, and then the
     catalogue names the track for this row, not ``tied``. ANOTHER ROW WHOSE ISRC CANNOT BE READ,
-    gone from the collection or its file not there, may be the track's, unless it is or was
-    ``linked`` to one of its own. One whose ISRC was changed since that sync is read as it is now.
+    gone from the collection or its file not there, may be the track's, unless it was
+    ``linked`` to one of its own that the account held then. One whose ISRC was changed since that sync is read as it is now.
     """
     releases = Counter(links.values())
     wanted: dict[str, str] = {}
@@ -2573,7 +2575,7 @@ def _stood_for(
     for key, code in wanted.items():
         carrying = carriers.get(code, set())
         row = next(iter(carrying), "")
-        if len(carrying) != 1 or row in linked or row in tied:
+        if len(carrying) != 1 or releases[row] or row in tied:
             continue
         if content_of[key] == row if key in content_of else row in gone:
             found[row] = key

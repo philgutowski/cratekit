@@ -446,7 +446,9 @@ as added on the other side and came back (R-3195, 2026-12-28). It is read as its
 lacks the track and no other row of the snapshot or the playlist, nor track of Tidal's list, carries its ISRC.
 The review found the hole in that: a row whose ISRC is in its file alone, with the file missing, carries none
 to compare, and its duplicate taken out took the track off Tidal. So a row whose ISRC cannot be read may be
-the one (`pair_read.says_no_isrc`), and only one read whole and found to have none is not. The two readings are kept apart (`Base.order`), since the one
+the one (`pair_read.says_no_isrc`), unless it was linked to a track of its own at that sync. Asked of the links
+as they stand, that let the same removal through again: a sync that skips a side records links and moves no
+snapshot, so a link says whose row it is now. Only one to a track the snapshot had on the account counts. The two readings are kept apart (`Base.order`), since the one
 for the order needs to know whose order the snapshot holds and this one does not. When a row was added,
 removed or put back is keyed by the same reading, or the later of two changes is weighed for no track.
 

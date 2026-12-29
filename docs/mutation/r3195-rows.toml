@@ -158,7 +158,7 @@ description = "_stood_for: a row linked to another track is read so"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_replaced_off.py", "tests/test_sync_pair_replaced_moved.py"]
-old = '''or row in linked or row in tied:'''
+old = '''or releases[row] or row in tied:'''
 new = '''or row in tied:'''
 
 [[rows]]
@@ -167,8 +167,8 @@ description = "_stood_for: a release the catalogue chose of several is taken as 
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_replaced_off.py", "tests/test_sync_pair_replaced_moved.py"]
-old = '''or row in linked or row in tied:'''
-new = '''or row in linked:'''
+old = '''or releases[row] or row in tied:'''
+new = '''or releases[row]:'''
 
 [[rows]]
 id = "R22_the_row"
@@ -235,3 +235,12 @@ old = '''    if path is None:
         return False'''
 new = '''    if path is None:
         return True'''
+
+[[rows]]
+id = "R31_linked_since"
+description = "plan_pair: a row linked since the last whole sync counts as one with a track of its own then"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_off.py", "tests/test_sync_pair_replaced_moved.py"]
+old = '''                linked=frozenset(recorded[one] for one in held.account or () if one in recorded),'''
+new = '''                linked=frozenset(recorded.values()),'''

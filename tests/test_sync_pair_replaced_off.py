@@ -225,6 +225,36 @@ def test_a_row_whose_isrc_is_in_its_file_may_be_the_tracks(four, cfg, tmp_path, 
 
 
 @OFF
+@pytest.mark.parametrize("file", ("there", "gone"))
+def test_a_row_linked_since_the_last_whole_sync_may_have_been_the_tracks(four, cfg, tmp_path, side, one, file):
+    """7 was then, and a sync that skipped rekordbox linked it to another release, taken off since."""
+    _replaced(four, "1237", new="7", stays=True)
+    _untagged_row(cfg, "7", tmp_path, file_isrc=isrc("4"))
+    exited(sync())
+    _same_isrc(four.world, isrc("4"), "9")
+    four.world.account.catalog["9"] = "t4"
+    four.right()
+    four.puts(*"12379", add=("9",))
+    exited(sync())
+    _held(four, "12379", "1234")
+    four.right()
+    four.world.codes["t4d"] = isrc("4")
+    four.provider.members.append("t4d")
+    _skipping("rekordbox")
+    assert four.pair().links["t4d"] == "7"
+    if file == "gone":
+        (Path(cfg.library.root) / "Music" / "7.flac").unlink()
+    four.right()
+    four.provider.members.remove("t4d")
+    four.takes_off(side, one)
+    exited(sync())
+    if side == "rekordbox":
+        assert "7" in four.held and "t4" in four.provider.members
+    else:
+        assert {"7", "9"} <= set(four.held)
+
+
+@OFF
 @pytest.mark.parametrize("stands", ("here", "gone"))
 def test_a_row_whose_file_says_it_has_no_isrc_is_not_the_tracks(replaced, cfg, tmp_path, side, one, stands):
     _untagged_row(cfg, "7", tmp_path, file_isrc=isrc("7"))
