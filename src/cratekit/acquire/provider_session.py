@@ -29,7 +29,13 @@ from typing import Any
 import tomli_w
 
 from cratekit.acquire import account_binding
-from cratekit.acquire.adapter import AdapterAuthFailed, AdapterBroken, AdapterError, Remedy
+from cratekit.acquire.adapter import (
+    AdapterAuthFailed,
+    AdapterBroken,
+    AdapterError,
+    Remedy,
+    error_text,
+)
 from cratekit.core import config, provider_gate, secrets
 from cratekit.core.cause import CratekitError, answered_status, failure_links
 
@@ -349,11 +355,11 @@ def _open(scope: SessionScope, gate: provider_gate.Gate) -> tuple[Any, dict, dic
     except Exception as exc:  # noqa: BLE001 - translated, never swallowed
         if _rejected(exc):
             raise AdapterAuthFailed(
-                f"the provider rejected the stored session ({exc})",
+                f"the provider rejected the stored session ({error_text(exc)})",
                 remedy=Remedy.REAUTHENTICATE_PROVIDER,
             ) from exc
         raise ProviderUnavailable(
-            f"the provider could not be reached to open the stored session ({exc})",
+            f"the provider could not be reached to open the stored session ({error_text(exc)})",
             remedy=Remedy.RETRY_LATER,
         ) from exc
     if not authorised:

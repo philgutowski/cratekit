@@ -1,0 +1,165 @@
+name = "r3150"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_none_beside_a_stop"
+description = "plan_pair: no row stays beside a stop, as before"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''    elif judging:
+        if stopped is not None and ordered'''
+new = '''    elif False:
+        if stopped is not None and ordered'''
+
+[[rows]]
+id = "R2_any_order_a_stop_left"
+description = "_held_beside: an order the stop left counts though the last snapshot's tracks stand in another now"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''    stood = [way for way in ways if not pair_merge.order_changed([one for one in way if one in judged], reading)]'''
+new = '''    stood = ways'''
+
+[[rows]]
+id = "R3_its_move_not_asked"
+description = "_held_beside: the track may have been moved past one added since"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''if any(key not in pair_merge.moved_among(way, reading, (key,), reading) for way in stood)'''
+new = '''if stood'''
+
+[[rows]]
+id = "R4_a_skip_since_not_read"
+description = "_held_beside: a sync since that skipped a side is not where it was last left"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''    if _kept_order(held, write) is not None:
+'''
+new = '''    if False:
+'''
+
+[[rows]]
+id = "R5_its_adds_not_placed"
+description = "_held_beside: what the stop asked for is not read as last"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''keys(*way, *last.target, *kept.returned)'''
+new = '''keys(*way, *kept.returned)'''
+
+[[rows]]
+id = "R6_only_as_it_began"
+description = "_held_beside: the moves the stop sent are not read"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''for way in last.ways]'''
+new = '''for way in (last.start,)]'''
+
+[[rows]]
+id = "R7_named_afresh"
+description = "plan_pair: a row the record alone shows is said beside a stop"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''(since.union(returned, given) if based_on is None else since)'''
+new = '''since.union(returned, given)'''
+
+[[rows]]
+id = "R8_not_said_again"
+description = "plan_pair: a second skipped sync says no row again after a stop"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''(since.union(returned, given) if based_on is None else since)'''
+new = '''(since.union(returned, given) if based_on is None else frozenset())'''
+
+[[rows]]
+id = "R9_own_adds_as_listed"
+description = "plan_pair: a row the stop added goes by where the account lists it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''own=frozenset(alias(one.track) for one in asked_rows) if stopped is not None else frozenset(),'''
+new = '''own=frozenset(),'''
+
+[[rows]]
+id = "R10_places_as_listed"
+description = "plan_pair: the others go as listed and not as the stopped order has them"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''        places = going
+'''
+new = '''        places = listed_order
+'''
+
+[[rows]]
+id = "R11_named_by_the_list_alone"
+description = "plan_pair: a row withdrawn again beside a stop has no release to be named by"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''held.order_left if held is not None else None,
+'''
+new = '''order_left,
+'''
+
+[[rows]]
+id = "R12_own_adds_past_a_stop"
+description = "plan_pair: a stop's own add goes by rekordbox's order though a person moved it and nothing is finished"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py", "tests/test_sync_pair_unread_passed_stop.py"]
+old = '''own=frozenset(alias(one.track) for one in asked_rows) if stopped is not None else frozenset(),'''
+new = '''own=frozenset(alias(one.track) for one in asked_rows),'''
+
+[[rows]]
+id = "R13_beside_one_put_back"
+description = "_held_beside: a row stays though a list read since is without another the account has"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''    if back.difference(names):
+'''
+new = '''    if False:
+'''
+
+[[rows]]
+id = "R14_itself_put_back"
+description = "_held_beside: a row stays though a list read since is without its own track"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''return stay.difference(back).inter'''
+new = '''return stay.inter'''
+
+[[rows]]
+id = "R15_readings_not_asked"
+description = "_held_beside: an order a sync that left the pair out read says nothing"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''.intersection(*(unmoved(reading, ways) for reading in readings))'''
+new = ''''''
+
+[[rows]]
+id = "R16_new_tracks_known"
+description = "_held_beside: a track the stop itself added, moved since, lets every row go"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''known = {*keys(*(held.account or ())), *names}'''
+new = '''known = {*keys(*(held.account or ())), *names, *now}'''
+
+[[rows]]
+id = "R17_one_added_since_the_snapshot"
+description = "_held_beside: a track the skipped sync read and the last whole one did not is not asked about"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''judged = known.union(keys(*kept.account))'''
+new = '''judged = known'''

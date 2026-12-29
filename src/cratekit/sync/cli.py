@@ -292,17 +292,19 @@ def _plan_favorites(spec: sources.SourceSpec, ctx) -> _Plan:
         gate_run = ctx.gate.hand_off(gate, verb=FAVORITES_VERB, gate=FAVORITES_CONFIRM)
 
         def queue(store, cfg: config.Config, run_id: str, filed: list[jobs.Job]) -> None:
-            filed.append(
-                favorites_cli.queue_sweep(
-                    store,
-                    cfg,
-                    handler_key=str(spec.handler_key),
-                    run_id=run_id,
-                    gate_run=gate_run,
-                    exported=exported,
-                    resolved=resolved,
-                )
+            job = favorites_cli.queue_sweep(
+                store,
+                cfg,
+                handler_key=str(spec.handler_key),
+                run_id=run_id,
+                gate_run=gate_run,
+                exported=exported,
+                resolved=resolved,
             )
+            filed.append(job)
+            # THE APPROVED SWEEP IS ONLY QUEUED (U1213); the read half's job waits
+            # for the pass by design and carries no answer, so it is not named.
+            plan.warnings = (*plan.warnings, ctx.approved_not_run(job))
 
         plan.queue = queue
 

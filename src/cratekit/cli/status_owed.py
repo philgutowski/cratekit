@@ -31,7 +31,9 @@ RESORT_DUE = "resort-due"
 REVIEW_OPEN = "review-open"
 HELD_BACK = "held-back"
 LABEL_HELD = "label-held"
-KINDS: tuple[str, ...] = (PAIRS_WAITING, RESORT_DUE, REVIEW_OPEN, HELD_BACK, LABEL_HELD)
+KINDS: tuple[str, ...] = (
+    PAIRS_WAITING, jobs.APPROVED_NOT_RUN, RESORT_DUE, REVIEW_OPEN, HELD_BACK, LABEL_HELD,
+)
 
 #: The key a source that could not be read carries, the glance's own word.
 UNREADABLE = status_glance.UNREADABLE
@@ -79,6 +81,54 @@ def pairs_waiting(runs: list[status_glance.LoadedRun] | Exception) -> list[Entry
             PAIRS_WAITING, 1,
             f"run {state.run_id} waits at {state.open_gate}, started {state.created}",
             f"crate run show {state.run_id}",
+        ))
+    return found
+
+
+def approved_not_run(cfg: config.Config) -> list[Entry]:
+    """One entry per job of this library an approval queued and nobody has run (U1213).
+
+    The approval is the run a job froze under :data:`cratekit.core.jobs.GATE_RUN_KEY`,
+    and the command is its verb's own resume builder's, the one its queueing
+    envelope warned with. An intake job is never named: a set freezes the run
+    that answered for its account playlist, and waits for the next pass by
+    design. A job whose command cannot be built is unreadable, never left out.
+    """
+    from cratekit.cli import jobs as cli_jobs  # noqa: PLC0415 - the resume builders
+
+    kind = jobs.APPROVED_NOT_RUN
+    try:
+        store = jobs.read_store()
+        if store is None:
+            return []
+        with store:
+            queued = jobs.list_jobs(store, states=(jobs.JobState.QUEUED,))
+    except Exception as exc:  # noqa: BLE001 - every failure to read is said, never folded
+        return [_unreadable(kind, exc)]
+    found: list[Entry] = []
+    for job in queued:
+        run = (job.payload or {}).get(jobs.GATE_RUN_KEY)
+        if not run or job.library_id != cfg.library.volume_id:
+            continue
+        if job.handler_key in cli_jobs.INTAKE_HANDLERS:
+            continue
+        try:
+            command = jobs.command_line(cli_jobs.argv_for(job))
+        except Exception as exc:  # noqa: BLE001 - as above, the job is still named
+            found.append(_unreadable(
+                kind, RuntimeError(f"the command that runs job {job.job_id} could not be read: {exc}")
+            ))
+            continue
+        since = (
+            f"started {job.attempts} time(s) and not finished"
+            if job.attempts else "never run, so nothing it approved is written"
+        )
+        found.append(_entry(
+            kind, 1,
+            f"{job.handler_key} job {job.job_id}, approved in run {run} and queued on "
+            f"{job.created[:10]}, {since}; drop it with crate job cancel {job.job_id}, "
+            f"or finish it",
+            command,
         ))
     return found
 
@@ -214,7 +264,8 @@ def owed(
 ) -> list[Entry]:
     """Every entry, kind by kind; a module that is off is never read.
 
-    The run records are this account's; every other kind waits on the volume.
+    The run records and the job queue are this account's; every other kind
+    waits on the volume.
     """
     on_volume: list[tuple[str, Callable[[], list[Entry]]]] = [
         (RESORT_DUE, lambda: resort_due(cfg)),
@@ -222,7 +273,7 @@ def owed(
         (HELD_BACK, lambda: held_back(cfg)),
         *([(LABEL_HELD, lambda: label_held(cfg))] if LABELS_MODULE in _modules(cfg) else []),
     ]
-    found: list[Entry] = pairs_waiting(runs)
+    found: list[Entry] = [*pairs_waiting(runs), *approved_not_run(cfg)]
     away = _volume_unread(cfg)
     for kind, read in on_volume:
         found += [{"kind": kind, UNREADABLE: away}] if away is not None else read()
@@ -236,6 +287,6 @@ def unreadable_kinds(found: Sequence[Entry]) -> list[str]:
 
 __all__ = [
     "HELD_BACK", "KINDS", "LABELS_MODULE", "LABEL_HELD", "PAIRS_WAITING", "PAIR_GATES",
-    "RESORT_DUE", "REVIEW_OPEN", "UNREADABLE", "held_back", "is_unreadable", "label_held",
+    "RESORT_DUE", "REVIEW_OPEN", "UNREADABLE", "approved_not_run", "held_back", "is_unreadable", "label_held",
     "owed", "pairs_waiting", "resort_due", "review_open", "unreadable_kinds",
 ]

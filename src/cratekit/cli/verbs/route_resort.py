@@ -226,7 +226,11 @@ def route_resort(ctx) -> Envelope:
             item_ids=tuple(sorted({row["tree"] for row in adds})),
             cfg=cfg,
         )
-        return ctx.envelope(data=jobs.reported(store, job), warnings=warnings)
+        return ctx.envelope(
+            data=jobs.reported(store, job),
+            # QUEUED IS NOT WRITTEN (U1213), with the command that writes it.
+            warnings=[*warnings, ctx.approved_not_run(job)],
+        )
 
 
 __all__ = [
