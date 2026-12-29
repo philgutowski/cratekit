@@ -1,0 +1,102 @@
+name = "r3325"
+
+[[rows]]
+id = "R1_nothing_kept"
+description = "_refile: keep no held vocal place with no calibration, the loss R-3325 names"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_tag_energy.py::test_with_no_vocal_calibration_the_band_moves_and_with_vox_is_kept", "tests/test_swipe_apply_energy.py::test_a_band_answer_keeps_with_vox_unless_a_calibration_reads_it_out", "tests/test_organize_mirror_edits_vox.py::test_with_no_calibration_the_mirror_keeps_only_its_own_folders_with_vox"]
+old = '''
+    kept = _vocal_held(declared, tree, moved, placements, vocal_threshold, held)'''
+new = '''
+    kept = _vocal_held(declared, tree, moved, placements, vocal_threshold, held) if tagged is not None else []'''
+
+[[rows]]
+id = "R2_every_vocal_place_kept"
+description = "_refile: with no calibration keep every held with vox, another genre's folder's too"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_edits_vox.py::test_with_no_calibration_the_mirror_keeps_only_its_own_folders_with_vox"]
+old = '''
+    kept = _vocal_held(declared, tree, moved, placements, vocal_threshold, held)'''
+new = '''
+    kept = _vocal_held(declared, tree, moved, placements, vocal_threshold, held) if tagged is not None else [pid for pid in held if tree.names[pid][1] == "with vox"]'''
+
+[[rows]]
+id = "R3_kept_not_read"
+description = "_refile: leave a place the kept list holds"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_tag_energy.py::test_with_no_vocal_calibration_the_band_moves_and_with_vox_is_kept", "tests/test_swipe_apply_energy.py::test_a_band_answer_keeps_with_vox_unless_a_calibration_reads_it_out", "tests/test_organize_mirror_edits_vox.py::test_with_no_calibration_the_mirror_keeps_only_its_own_folders_with_vox", "tests/test_tag_energy.py::test_with_a_vocal_calibration_with_vox_is_read_as_before"]
+old = '''
+            if pid not in wanted and pid not in kept and routed(tree.names[pid])'''
+new = '''
+            if pid not in wanted and routed(tree.names[pid])'''
+
+[[rows]]
+id = "R4_named_untagged"
+description = "_refile: list a place kept with no calibration as untagged, whose note speaks of a cut never read"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_edits_vox.py::test_with_no_calibration_the_mirror_keeps_only_its_own_folders_with_vox"]
+old = '''
+        "untagged": tuple((pid, *tree.names[pid]) for pid in kept) if tagged is not None else (),'''
+new = '''
+        "untagged": tuple((pid, *tree.names[pid]) for pid in kept),'''
+
+[[rows]]
+id = "R5_joined_by_the_score"
+description = "_refile: with no calibration file the vocal place by the bare score, so a track in none joins one"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_tag_energy.py::test_with_no_vocal_calibration_the_band_moves_and_with_vox_is_kept"]
+old = '''
+        declared, [moved], vocal_threshold=vocal_threshold, tools=None,
+        carries_vox=_carries(tagged or frozenset(), content_id),'''
+new = '''
+        declared, [moved], vocal_threshold=vocal_threshold or 0.0, tools=None,
+        carries_vox=None if tagged is None else _carries(tagged, content_id),'''
+
+[[rows]]
+id = "R6_kept_by_the_score"
+description = "_vocal_held: with no calibration keep the place only where the file carries a score"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_edits_vox.py::test_with_no_calibration_the_mirror_keeps_only_its_own_folders_with_vox"]
+old = '''
+        carries_vox=(lambda _location: True) if unknown else None,'''
+new = '''
+        carries_vox=None,'''
+
+[[rows]]
+id = "R7_kept_below_the_cut"
+description = "_vocal_held: with a calibration keep a place whatever the file's score"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_tag_energy.py::test_with_a_vocal_calibration_with_vox_is_read_as_before", "tests/test_swipe_apply_energy.py::test_a_band_answer_keeps_with_vox_unless_a_calibration_reads_it_out"]
+old = '''
+        carries_vox=(lambda _location: True) if unknown else None,'''
+new = '''
+        carries_vox=lambda _location: True,'''
+
+[[rows]]
+id = "R8_a_place_not_held"
+description = "_vocal_held: name a vocal place the track does not hold as kept"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_edits_vox.py::test_an_untagged_track_over_the_cut_leaves_with_vox_and_joins_none"]
+old = '''
+    return sorted(pid for pid in found if pid is not None and pid in held)'''
+new = '''
+    return sorted(pid for pid in found if pid is not None)'''
+
+[[rows]]
+id = "R9_one_folder_alone"
+description = "_vocal_held: keep the place of one genre folder alone where two file the track"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_tag_energy.py::test_with_no_vocal_calibration_both_genre_folders_keep_their_with_vox"]
+old = '''
+    return sorted(pid for pid in found if pid is not None and pid in held)'''
+new = '''
+    return sorted(pid for pid in found if pid is not None and pid in held)[:1]'''
