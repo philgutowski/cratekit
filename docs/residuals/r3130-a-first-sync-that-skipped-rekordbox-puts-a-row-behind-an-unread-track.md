@@ -1,7 +1,7 @@
 ---
 title: Where a pair's first sync skips rekordbox, a row standing in rekordbox just before a track Tidal lists with no title or artist goes behind it on both sides at the next sync
 found: at the review of R-3130, #1953, 2026-12-27.
-issue: yes
+issue: no
 ---
 
 **The mechanism.** The first sync adds the row on Tidal and keeps the unread track behind the one it follows there, so the row lands behind it. R-3081 and R-3130 put such a row back by what the skipped sync says is owed rekordbox's place (`pairs.OrderLeft.owed`). A first sync says nothing of it, so the rule is not asked and the whole sync after takes Tidal's order into rekordbox.
@@ -10,4 +10,4 @@ issue: yes
 
 Neither R-3051, whose first sync writes rekordbox, nor R-3132 or R-3133, whose skipped sync comes after a whole one and says the row is owed.
 
-**Closes when:** a first sync that skips rekordbox says which rows it added are owed rekordbox's place, or the next one reads them so, driven through `sync pair`. An issue: an order a person made in rekordbox is undone and the pair said synced.
+**Closes when:** a first sync that skips rekordbox says which rows it added are owed rekordbox's place, or the next one reads them so, driven through `sync pair`. Ledger only, by the board bar: it needs a skipped sync and a track with no title before it, and no track, row or file is lost.
