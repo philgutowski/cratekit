@@ -1812,3 +1812,77 @@ the two older homes it changes a plan with every setting empty.
 **Measured cost.** Driven on fixtures: answering `prune` deletes the snapshot the prune after a write had kept, listed by name with nothing beside it. A person reads and answers it, and doctor names it first.
 
 **Closes when:** the screen marks those snapshots with the session they precede, or the gated prune keeps them too, which is Phillip's call (R-2630). Ledger only.
+
+---
+
+## R-3297. The intake aging report dates a joined INBOX playlist by the month in its name, not its newest landing
+
+**Found:** at the build of #1999, U1217, 2026-12-29.
+
+**The mechanism.** `crate report intake-aging` reads an INBOX playlist's date from its name (`modules/reports/aging.py`), and a playlist a later landing joins keeps the month it first landed. `crate inbox rotate` reads the landing records instead and counts from the newest landing that added tracks, so the report can call a playlist stale that the rotation keeps.
+
+**Measured cost.** A line in a read only report; nothing is moved on it.
+
+**Closes when:** the report reads the date the rotation does. Ledger only.
+
+---
+
+## R-3298. crate inbox split makes a second INBOX playlist for an account playlist a landing already gave one
+
+**Found:** at the build of #1999, U1217, 2026-12-29.
+
+**The mechanism.** `crate inbox split BATCH --jobs JOB` names its playlists against INBOX as a landing did before U1217 (`account_playlists.named`), and never asks `inbox_join.find`. Where a pass has landed the same account playlist, the split makes ` 2` beside it, and where a person deleted that playlist the split makes it again (`inbox_join.deleted`). The next landing joins the earliest landed and its gate names the other.
+
+**Measured cost.** One extra INBOX playlist, only when a batch landed by hand is split for an account playlist a pass also landed. The review drove the first case.
+
+**Closes when:** the split joins the playlist the finder answers, or #2000's merge covers what it leaves. Ledger only.
+
+---
+
+## R-3299. A track an earlier landing listed but never put in the INBOX playlist reads as taken off by hand
+
+**Found:** at the build of #1999, U1217, 2026-12-29.
+
+**The mechanism.** A landing that joins an INBOX playlist leaves off a row an earlier job of the playlist listed and the playlist does not hold (`account_playlists.Earlier`). The job says which rows it called missing, never which of them arrived, so a track that failed to download then, and reached the library later through another playlist or by hand, reads the same as one a person took off. A file the landing itself brings is always added, so only a track landed by another route is left off.
+
+**Measured cost.** One track missing from the INBOX playlist, named in the landing's warning with why. `crate inbox refill --pass` or `--jobs` adds it.
+
+**Closes when:** a landing's record says which rows of an account playlist it left out, so the next one can tell a track never held from one taken off. Ledger only.
+
+---
+
+## R-3300. No verb takes back an owned track a landing added to a joined INBOX playlist
+
+**Found:** at the review of #1999, U1217, 2026-12-29.
+
+**The mechanism.** A landing that joins an INBOX playlist adds the tracks it brought and any newly listed track the library already held, and its record tells the two apart (`added` and `owned`). `crate intake unland` takes rows out of the collection, so it undoes the first kind only: given an `owned` row it would remove a track another landing brought. Nothing removes one membership.
+
+**Measured cost.** Undoing such a landing leaves the owned tracks in the INBOX playlist, to take off in rekordbox by hand.
+
+**Closes when:** an undo reads the landing's record and takes its `owned` rows off the playlist alone. Ledger only.
+
+---
+
+## R-3301. A bare metal recovery leaves no session record, so a playlist it lost reads as deleted by a person
+
+**Found:** by reading at review round two of #1999, U1217, 2026-12-29.
+
+**The mechanism.** `inbox_join.deleted` explains a playlist absent from the database by a session that put an older library back after its newest landing. A captured restore records one. `bare_metal_session` keeps none, so an INBOX playlist landed after the backup it came from is read as deleted by a person, and is never made again.
+
+A smaller neighbour: after a deletion, `inbox refill` by the account's name still offers, at its gate, to fill a playlist a person made by hand under that name.
+
+**Measured cost.** Not driven. Whether such a recovery has run on the real library since landings began recording INBOX playlists by identifier (U113) was not checked.
+
+**Closes when:** a bare metal recovery leaves a record a landing can read, or its guide says to land again with `crate intake playlist REF --as-pass`. Ledger only.
+
+---
+
+## R-3302. A merge's session record that cannot be read turns the deleted playlist rule off, unsaid
+
+**Found:** at review round two of #1999, U1217, 2026-12-29.
+
+**The mechanism.** `inbox_join.removals` reads what a merge removed from `detail.inbox_merge`. A group with no `keep`, no `pieces`, or a piece that names no identifier marks the whole reading unread, and `inbox_join.deleted` then answers no for every account playlist, since a record that cannot be read is no proof of a deletion.
+
+**Measured cost.** With one such record standing, a playlist a person deleted is made again by its next landing, and neither the gate nor the report says why. Not seen: the shape of the one merge on the real library was read off the card, not off its record.
+
+**Closes when:** the landing's screen names the record it could not read, or U1218's merge is the only writer and its shape is tested against the reader. Ledger only.
