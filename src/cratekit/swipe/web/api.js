@@ -173,8 +173,12 @@ export const approval = () => call(PATHS.approval);
 /** U1058: this phone's share of the work and all phones' together, each {waiting, applied, held}. */
 export const shares = () => call(PATHS.shares);
 
-/** Approve the plan those counts were read from; the Mac refuses one that changed since. */
-export const approve = (digest) => call(PATHS.approve, { method: "POST", body: { digest } });
+/**
+ * Approve the plan those counts were read from; the Mac refuses one that changed since.
+ * byHand says a person tapped it (U1235): without it the Mac holds a plan over its removal limit.
+ */
+export const approve = (digest, { byHand = false } = {}) => call(PATHS.approve, {
+  method: "POST", body: byHand ? { digest, by_hand: true } : { digest } });
 
 /** U1187: the landing waiting at its gate, shown only to a phone the Mac turned landing approval on for. */
 export const landing = () => call(PATHS.landing);

@@ -1703,7 +1703,9 @@ serve --apply-waiting` when rekordbox quits with answers waiting on it alone
 (U1012), under the same rule. It mints the backup acknowledgment as
 `app` by the ages rule, answers `swipe.apply.confirm` as `app` bound to the
 digest its run offered, and waits, writing nothing, on any refusal before
-the write; the reason is said on the phone's History. Each applied answer
+the write, or when its plan would remove more tracks than
+`swipe.auto_apply_max_removals` (U1235, 50), the run then left at its gate for
+a person; the reason is said on the phone's History. Each applied answer
 keeps its run, actor and time (`applied_by`).
 
 ### Phone cap

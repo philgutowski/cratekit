@@ -344,7 +344,9 @@ would retire it), the last night pass as `crate sync night --last` reads
 it, and `swipe`: each phone's answers waiting, the last apply (when, by whom,
 and how many dislikes, favourites and genres it applied) and why answers
 wait, one of `none`, `rekordbox_open`, `backup_stale` or `needs_person`, as
-the last unattended run recorded it, and `blockers`, what holds them right now
+the last unattended run recorded it, `over_limit`, null or `{remove, limit}` while
+answers wait because that run would have removed more tracks than
+`swipe.auto_apply_max_removals` (U1235), which `crate status` also says in a line of its own, and `blockers`, what holds them right now
 (U1080): while answers wait, each of the apply gate's rekordbox, backup age
 and volume checks that would refuse now, read live at each status by the
 gate's own checks, each `{code, known}` in this order, `rekordbox_open`
@@ -755,7 +757,7 @@ and clears nothing.
 
 Answers that wait on a person, the glance's `needs_person` (a genre, vocals or
 energy answer, the setting off, or the last unattended run waiting on anything
-but rekordbox or a backup), are reviewed from the app (U1078). The
+but rekordbox or a backup, a plan over the removal limit among them, U1235), are reviewed from the app (U1078). The
 action `Review N swipes...` is in the menu, under Needs you and in the
 window's Phones and swipes section, and it is offered only while the glance
 reads rekordbox closed and both backups under five days, since `needs_person`
@@ -773,7 +775,9 @@ runs the action reads `Preparing the review...`, the window says the review is
 rehearsed on a copy and nothing is changed yet, and it starts nothing more,
 and it, Sync, the app's own apply and Back up now hold each other. A review already
 waiting at its gate for under twelve hours, the backup acknowledgment's
-validity, is opened again rather than run twice. A
+validity, is opened again rather than run twice; one left there over the
+removal limit (U1235) holds dislikes and favourites alone, so genres, vocals
+and energy wait for the Review after it. A
 refusal (rekordbox opened meanwhile, a backup five days old, the volume away,
 a rehearsal that fails or differs, nothing waiting) is said in an alert and
 in the Phones and swipes section, and no gate window opens.
@@ -4424,9 +4428,21 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   refuses; the phone's History names the reason beside each waiting
   dislike and favourite, and the next batch tries again. Should one of those
   other than the Trash happen in the seconds after rows have left, the run is kept as partly
-  applied, History says so, and the next run finishes the rest; a Trash that
+  applied, History says so, and the next run finishes the rest, or waits for a
+  person where that rest is over the limit below; a Trash that
   refuses at the move itself leaves that file in place, named in the run's
-  report, as at a terminal. It never starts or quits rekordbox. Each
+  report, as at a terminal. It never starts or quits rekordbox. **At most
+  `swipe.auto_apply_max_removals` tracks (50) leave with nobody at the gate**
+  (U1235): a plan that would remove more, or whose removals cannot be counted,
+  writes nothing, its favourites included, and its run stays at the gate until
+  a person approves it, by a tap on Approve on a phone or by Review swipes in
+  the menu bar app, neither of which has a limit. 50 removals go through and
+  51 wait; 0 makes every removal wait; a favourite, a kept dislike and a genre
+  are no removals. The phone, the Cratekit window and `crate status` say how
+  many it would remove and the limit. The next batch plans that same run again,
+  so one run waits however many batches arrive, and it applies on its own once
+  an undo or a raised limit brings the plan within the limit; a large removal
+  is never split into smaller runs. Each
   applied answer records its run, who answered (`app`) and when: History
   says so, and `crate swipe verdicts --state applied` gives it as
   `applied_by`, beside `waits` on each waiting answer. `swipe serve
@@ -4494,7 +4510,11 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   Mac's lock and digest refuse a plan already applied), and never from the read an Approve itself
   asked for, so it never loops; it shows the last Approve's outcome or refusal,
   in the Mac's words, under the switch. Off, the counts and Approve wait for a
-  tap. Approve
+  tap. A plan that removes more tracks than `swipe.auto_apply_max_removals` (50)
+  is never applied by the switch (U1235): the Mac refuses the automatic Approve
+  with nothing written, the line reads `3 answers waiting for your OK: 73 to
+  delete, over the Mac's limit of 50`, and the card offers one Approve to tap,
+  the switch still on; the tap has no limit. Approve
   sends the digest those counts were read from, and the Mac applies that plan
   as the phone, by the same rules as ever and with no override: it mints the
   backup acknowledgment by the ages rule with the phone's id as the actor,
@@ -4506,7 +4526,8 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   backup, the volume away, a failed rehearsal or a Trash the service cannot
   write refuse and write nothing (one
   that stops the run after rows have left is kept as partly applied, as for a
-  sync, and the next apply finishes the rest), and
+  sync, and the next apply finishes the rest, or waits for a tap where it is over
+  the removal limit), and
   the status line in Stats, with the dot on the Stats button, says what the answers wait on (`3 answers waiting until
   rekordbox is closed`, `Waiting until rekordbox is closed on the Mac` with
   none of its own, or for the volume away or a failed rehearsal `3 answers
@@ -6858,11 +6879,13 @@ wins over the profile's preset), `[taxonomy]`, `[naming]`, `[acquisition]`,
 | `swipe.new_days` | 30 (how far back Sift's New downloads reaches by Date Added, read on the Mac) |
 | `swipe.night_clips` | 500 (how many phone clips one `crate sync night` cuts, about a second each; the rest wait for the next run) |
 | `swipe.auto_apply` | false (true applies a phone's dislikes and favourites with nobody at the gate once the swiping has stopped for a minute, U994, U1229, and when rekordbox quits with the menu bar app running, U1012) |
+| `swipe.auto_apply_max_removals` | 50 (the most tracks a run or a phone's automatic Approve may remove with nobody at the gate; a plan that removes more waits for a person, and 0 makes every removal wait, U1235) |
 
 Each `swipe` wait is a whole number of days from 1 to 3650. `swipe.like` is
 `keep` or `playlist`, `swipe.dislike` is `remove` or `mark`, and a phone's cap
 can only weaken the dislike (see Pairing). `swipe.night_clips` is a whole
-number from 1 to 50,000.
+number from 1 to 50,000, and `swipe.auto_apply_max_removals` a whole number, 0
+or more, read again before each run.
 
 An ISRC answer is shared by every verb, so a rehearsal and the live run pay
 for a lookup once. A copy run that redirects `CRATEKIT_STATE_DIR` should point
