@@ -443,8 +443,10 @@ certain, its track has one release, and the row the link names did not stand bes
 Which tracks a side held stayed read by the link, so such a row taken out, or its track off Tidal, was read
 as added on the other side and came back (R-3195, 2026-12-28). It is read as its track there too now
 (`pair_plan._stood_for`), a gone row as well, by its own ISRC and never by the link alone: only where one side
-lacks the track and nothing else in the snapshot, the playlist or Tidal's list can be it. A row that left the
-collection since says no ISRC, so it could be. The two readings are kept apart (`Base.order`), since the one
+lacks the track and no other row of the snapshot or the playlist, nor track of Tidal's list, carries its ISRC.
+The review found the hole in that: a row whose ISRC is in its file alone, with the file missing, carries none
+to compare, and its duplicate taken out took the track off Tidal. So a row whose ISRC cannot be read may be
+the one (`pair_read.says_no_isrc`), and only one read whole and found to have none is not. The two readings are kept apart (`Base.order`), since the one
 for the order needs to know whose order the snapshot holds and this one does not. When a row was added,
 removed or put back is keyed by the same reading, or the later of two changes is weighed for no track.
 

@@ -129,7 +129,7 @@ description = "_stood_for: a row gone from the collection too is not counted as 
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_replaced_off.py", "tests/test_sync_pair_replaced_moved.py"]
-old = '''    if len(gone) < len(left):
+old = '''    if not left.difference(gone) <= set(linked):
         return {}
 '''
 new = ''''''
@@ -140,8 +140,8 @@ description = "_stood_for: a row the last sync held and the playlist no more is 
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_replaced_off.py", "tests/test_sync_pair_replaced_moved.py"]
-old = '''    carriers = _carriers(reader.cfg, {**rows, **gone}, identities)'''
-new = '''    carriers = _carriers(reader.cfg, rows if set(wanted) <= set(content_of) else {**rows, **gone}, identities)'''
+old = '''    carriers = _carriers(reader.cfg, either, identities)'''
+new = '''    carriers = _carriers(reader.cfg, rows if set(wanted) <= set(content_of) else either, identities)'''
 
 [[rows]]
 id = "R18_here_carriers"
@@ -149,8 +149,8 @@ description = "_stood_for: another row of the playlist now is no other carrier"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_replaced_off.py", "tests/test_sync_pair_replaced_moved.py"]
-old = '''    carriers = _carriers(reader.cfg, {**rows, **gone}, identities)'''
-new = '''    carriers = _carriers(reader.cfg, gone if not set(wanted) <= set(content_of) else {**rows, **gone}, identities)'''
+old = '''    carriers = _carriers(reader.cfg, either, identities)'''
+new = '''    carriers = _carriers(reader.cfg, gone if not set(wanted) <= set(content_of) else either, identities)'''
 
 [[rows]]
 id = "R20_own_link"
@@ -158,7 +158,7 @@ description = "_stood_for: a row linked to another track is read so"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_replaced_off.py", "tests/test_sync_pair_replaced_moved.py"]
-old = '''or releases[row] or row in tied:'''
+old = '''or row in linked or row in tied:'''
 new = '''or row in tied:'''
 
 [[rows]]
@@ -167,8 +167,8 @@ description = "_stood_for: a release the catalogue chose of several is taken as 
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_replaced_off.py", "tests/test_sync_pair_replaced_moved.py"]
-old = '''or releases[row] or row in tied:'''
-new = '''or releases[row]:'''
+old = '''or row in linked or row in tied:'''
+new = '''or row in linked:'''
 
 [[rows]]
 id = "R22_the_row"
@@ -179,3 +179,59 @@ tests = ["tests/test_sync_pair_replaced_off.py", "tests/test_sync_pair_replaced_
 old = '''        if content_of[key] == row if key in content_of else row in gone:
             found[row] = key'''
 new = '''        found[row] = key'''
+
+[[rows]]
+id = "R25_unread_file"
+description = "_stood_for: a row whose ISRC cannot be read is no other the track's row may be"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_off.py", "tests/test_sync_pair_replaced_moved.py"]
+old = '''        one in linked or pair_read.says_no_isrc(reader.cfg, either[one].path) for one'''
+new = '''        True for one'''
+
+[[rows]]
+id = "R26_no_isrc_blocks"
+description = "_stood_for: a row read whole and found to have no ISRC may be the track's"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_off.py", "tests/test_sync_pair_replaced_moved.py"]
+old = '''        one in linked or pair_read.says_no_isrc(reader.cfg, either[one].path) for one'''
+new = '''        one in linked for one'''
+
+[[rows]]
+id = "R27_deleted_linked"
+description = "_stood_for: a deleted row with a track of its own may be this one's"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_off.py", "tests/test_sync_pair_replaced_moved.py"]
+old = '''    if not left.difference(gone) <= set(linked):'''
+new = '''    if left.difference(gone):'''
+
+[[rows]]
+id = "R28_unread_linked"
+description = "_stood_for: a row with a track of its own whose ISRC cannot be read may be this one's"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_off.py", "tests/test_sync_pair_replaced_moved.py"]
+old = '''        one in linked or pair_read.says_no_isrc('''
+new = '''        pair_read.says_no_isrc('''
+
+[[rows]]
+id = "R29_not_whole"
+description = "says_no_isrc: a damaged file is read as one that has none"
+file = "src/cratekit/sync/pair_read.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_off.py", "tests/test_sync_pair_replaced_moved.py"]
+old = '''    return whole and not match.isrc_token(read["isrc"])'''
+new = '''    return not match.isrc_token(read["isrc"])'''
+
+[[rows]]
+id = "R30_no_file"
+description = "says_no_isrc: a file that is not there is read as one that has none"
+file = "src/cratekit/sync/pair_read.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_off.py", "tests/test_sync_pair_replaced_moved.py"]
+old = '''    if path is None:
+        return False'''
+new = '''    if path is None:
+        return True'''

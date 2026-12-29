@@ -450,20 +450,38 @@ def file_identity(cfg: config.Config, recorded: str) -> tuple[str, str]:
     Callers in sync write ``pair_read.file_identity``, so a suite that replaces
     it here reaches them; organize reads it through ``pair_cli`` (U304).
     """
+    path = _audio_file(cfg, recorded)
+    if path is None:
+        return "", ""
+    read = tags.read_tags(path, ("isrc", "album"))
+    return match.isrc_token(read["isrc"]), str(read["album"] or "").strip()
+
+
+def says_no_isrc(cfg: config.Config, recorded: str) -> bool:
+    """Whether the row's audio file was read whole and carries no ISRC (R-3195).
+
+    :func:`file_identity` answers empty for one that is not there or does not read, too.
+    """
+    path = _audio_file(cfg, recorded)
+    if path is None:
+        return False
+    read, whole = tags.read_tags_noting(path, ("isrc",))
+    return whole and not match.isrc_token(read["isrc"])
+
+
+def _audio_file(cfg: config.Config, recorded: str) -> Path | None:
+    """The audio file a row records, or None where it is not there."""
     from cratekit.modules.outbound import source
 
     if not recorded:
-        return "", ""
+        return None
     resolved = locations.resolve_recorded_path(
         recorded, root=cfg.library.root, prefix_map=source.prefix_rules(cfg)
     )
     if resolved.path is None:
-        return "", ""
+        return None
     path = Path(resolved.path)
-    if not path.is_file():
-        return "", ""
-    read = tags.read_tags(path, ("isrc", "album"))
-    return match.isrc_token(read["isrc"]), str(read["album"] or "").strip()
+    return path if path.is_file() else None
 
 
 

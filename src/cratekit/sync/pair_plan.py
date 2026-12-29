@@ -427,6 +427,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                 reader,
                 {member.content_id for member in base_members},
                 links=links,
+                linked=frozenset(recorded.values()),
                 live=live,
                 then=frozenset(base_account),
                 listed=frozenset(account_keys),
@@ -2524,6 +2525,7 @@ def _stood_for(
     members: Collection[str],
     *,
     links: Mapping[str, str],
+    linked: Collection[str],
     live: Mapping[str, playlist_pair.Row],
     then: Collection[str],
     listed: Collection[str],
@@ -2542,8 +2544,9 @@ def _stood_for(
     matched to the track in it, alone carries its ISRC, here and among the ``members`` of the last
     sync, with no other track ``listed`` under it. So never with the linked row beside it. The
     account says that ISRC, or once the track is off it the row the link names, and then the
-    catalogue names the track for this row, not ``tied``. A row gone from the collection too
-    says no ISRC, so it may have been the one.
+    catalogue names the track for this row, not ``tied``. ANOTHER ROW WHOSE ISRC CANNOT BE READ,
+    gone from the collection or its file not there, may be the track's, unless it is or was
+    ``linked`` to one of its own. One whose ISRC was changed since that sync is read as it is now.
     """
     releases = Counter(links.values())
     wanted: dict[str, str] = {}
@@ -2558,14 +2561,19 @@ def _stood_for(
         return {}
     left = set(members).difference(rows)
     gone = playlist_pair.content(reader.db, left)
-    if len(gone) < len(left):
+    if not left.difference(gone) <= set(linked):
         return {}
-    carriers = _carriers(reader.cfg, {**rows, **gone}, identities)
+    either = {**rows, **gone}
+    carriers = _carriers(reader.cfg, either, identities)
+    if not all(
+        one in linked or pair_read.says_no_isrc(reader.cfg, either[one].path) for one in carriers.get("", ())
+    ):
+        return {}
     found = {}
     for key, code in wanted.items():
         carrying = carriers.get(code, set())
         row = next(iter(carrying), "")
-        if len(carrying) != 1 or releases[row] or row in tied:
+        if len(carrying) != 1 or row in linked or row in tied:
             continue
         if content_of[key] == row if key in content_of else row in gone:
             found[row] = key
