@@ -12,7 +12,7 @@ from cratekit.cli.output import timestamp
 from cratekit.core import analysis_store, config, jobs, rb_writer
 from cratekit.core.cause import CratekitError, refuse
 from cratekit.intake import cli as intake_cli
-from cratekit.sync import pair_forget, pair_held, pair_merge, pair_model, pair_stopped
+from cratekit.sync import pair_forget, pair_held, pair_merge, pair_model, pair_rename, pair_stopped
 from cratekit.sync.pair_model import (
     _ORIGIN,
     FOLDER_ADOPT,
@@ -83,7 +83,7 @@ class Done:
     def wrote(self) -> bool:
         written = self.rekordbox
         return bool(
-            (written and (written.added or written.removed or written.renumbered))
+            (written and (written.added or written.removed or written.renumbered or written.name))
             or self.account_added
             or self.unconfirmed
             or self.account_removed
@@ -166,7 +166,7 @@ def _record(
             else None
         ),
         links=one.links,
-        name=one.name,
+        name=pair_rename.recorded(one),
         kept_off=one.kept_off,
         returned=one.returned,
         # R-3040. WHAT A STOPPED WRITE'S OWN ADD MAY HAVE PUT THERE that the plan's list did
@@ -1305,7 +1305,7 @@ def apply_pair(
             try:
                 if one.rekordbox_writes:
                     # R-3113. BEFORE THE COMMIT, since what follows may record no snapshot.
-                    told = pairs.PairStore(cfg).doubt_order(one.target.account_id)
+                    told = not one.change.empty and pairs.PairStore(cfg).doubt_order(one.target.account_id)
                     _forget_asked(one.target.account_id, one.change.removes, cfg)
                     with rb_writer.adds_only(db, adds_only):
                         written = playlist_pair.apply(
@@ -1316,6 +1316,9 @@ def apply_pair(
                             analysis_roots=analysis_store.watch_roots(cfg),
                         )
                     playlist_pair.assert_read_back(written, one.change)
+                    if one.change.rename:
+                        # U1238. AS SOON AS IT LANDED, or the next plan reads it as a person's.
+                        pairs.PairStore(cfg).named(one.target.account_id, name=one.name)
                     done.rekordbox = written
                     rekordbox_after = written.read_back
                 else:
@@ -1443,7 +1446,10 @@ def rekordbox_half(cfg: config.Config, db: Any, pairs: Sequence[PairPlan]) -> di
     from cratekit.sync import pair_reverse
 
     roots = analysis_store.watch_roots(cfg)
-    said = {"made_in_rekordbox": 0, "pairs_written": 0, "added": 0, "removed": 0, "renumbered": 0}
+    said = {
+        "made_in_rekordbox": 0, "pairs_written": 0, "added": 0, "removed": 0, "renumbered": 0,
+        "renamed": 0,
+    }
     for one in pairs:
         if one.target.rekordbox_new:
             if one.home is None:
@@ -1468,6 +1474,7 @@ def rekordbox_half(cfg: config.Config, db: Any, pairs: Sequence[PairPlan]) -> di
         said["added"] += written.added
         said["removed"] += written.removed
         said["renumbered"] += written.renumbered
+        said["renamed"] += bool(written.name)
     return said
 
 

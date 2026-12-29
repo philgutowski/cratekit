@@ -797,6 +797,11 @@ class PairPlan:
     #: (:func:`cratekit.write.playlist_pair.held_moves`), so a later command
     #: of the run counts the changes the first command counted.
     held_moves: tuple[tuple[str, int, int], ...] = ()
+    #: U1238. Why a twin cannot take its account playlist's new name; the name it carries that
+    #: the pair keeps as a person's; and the one it would have had, said once.
+    name_refused: str = ""
+    name_own: str = ""
+    name_kept: str = ""
 
     @property
     def kept_off(self) -> tuple[str, ...]:
@@ -830,7 +835,7 @@ class PairPlan:
 
     @property
     def rekordbox_writes(self) -> bool:
-        return not self.change.empty
+        return bool(self.change.rename) or not self.change.empty
 
     def identity(self) -> dict[str, Any]:
         """What the gate's digest covers for this pair. Identifiers only, no path."""
@@ -895,6 +900,10 @@ class PairPlan:
                 {"held_moves": [list(one) for one in self.held_moves]}
                 if self.held_moves
                 else {}
+            ),
+            # U1238, ONLY FOR A RENAME, so every other pair digests as it did.
+            **(
+                {"rename": [self.change.named, self.change.rename]} if self.change.rename else {}
             ),
         }
 

@@ -3359,6 +3359,20 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   rows stay, each under `kept, relinked to a new release`; the release is
   linked to the first, and the second is kept as a withdrawn track is, so
   taking that release off Tidal later takes out the first row alone.
+- **A twin follows its Tidal playlist's name (U1238).** Rename a playlist on
+  Tidal and the next `sync pair` renames its twin in rekordbox, on the gate as
+  `renamed in rekordbox from X to Y`. Only the name changes: the twin keeps its
+  row, its folder, its pair, its tracks and their order. A name you gave the
+  twin in rekordbox always stands, even one Tidal has taken too since. It is
+  said once (`sync-pair-name-kept`), and again only when Tidal's name changes
+  once more. So does any name Cratekit cannot say who gave: a pair recorded
+  with none, a twin whose Tidal playlist was renamed before a sync that ran
+  before this landed, and one an older database brought back. To have such a
+  twin follow again, give it its Tidal name in rekordbox. A name the twin's folder already holds, or two twins of it would
+  take, is refused by name at each sync until it is free
+  (`sync-pair-name-refused`), and the rest of the pair still syncs. A sync that
+  skips rekordbox leaves the rename for the next one. Playlists you made in
+  rekordbox, and pairs you made by hand, keep the name you gave them.
 - **A sync keeps the pairs (U1089).** The `crate-sync` skill runs `sync pair` on every
   pass, after the landing and before the rekordbox visit (U1137), so a track you add on Tidal to a playlist already
   downloaded reaches its twin with no second verb: added at once when the
@@ -3370,7 +3384,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   app's approval window shows each twin and Tidal playlist with the tracks it
   adds, takes off, moves to another place (counted, U1224) and queues, and on the rekordbox side the rows it keeps,
   counted under `kept, relinked to a new release` and `kept, withdrawn by the
-  service` and listed under their playlist (U1186), and finishes it on your
+  service` and listed under their playlist (U1186), and each twin it renames with its
+  new name (U1238), and finishes it on your
   Approve, once the pass has rehearsed its rekordbox half where the rule
   requires it; until the rehearsal reads equal, or none was required, the
   window offers no Approve and says why. A sync with
@@ -3438,7 +3453,7 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   added to a twin, and a playlist a sync makes in rekordbox, are adds; a
   track taken off a twin, and each track already there the write moves to
   another place (the merged order, a closing up of a gap, a removed row
-  parked at 0), are changes. The Tidal half is no database write and is not
+  parked at 0), are changes, and so is a twin renamed (U1238). The Tidal half is no database write and is not
   counted. A plan that only adds, of a verb proven, reads `skipped` and
   applies with no copy. One that changes is refused `rehearsal-required` on
   `apply` of `sync.pair.rekordbox`, for every actor, the app's Approve

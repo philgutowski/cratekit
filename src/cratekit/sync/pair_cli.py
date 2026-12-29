@@ -32,7 +32,8 @@ pair already queued awaits it (R-1385); a twin's missing tracks are held for the
 author's choice until ``crate sync release`` (U221). Where one side added a
 track and the other removed it, the later change wins (U202); the account keeps
 no removal date, so its removal never beats an addition, and a moment unknown
-keeps the track.
+keeps the track. A twin follows its account playlist's name, unless a person named it in
+rekordbox (U1238, ``sync/pair_rename.py``).
 
 Two gates, ``sync.pair.rekordbox`` and ``sync.pair.account``, each show the
 whole plan and answer for their own side before anything is written; rekordbox
@@ -89,7 +90,7 @@ from cratekit.core import config, jobs, session
 from cratekit.core.cause import CratekitError, Outcome
 from cratekit.intake import rehearsal_rule, rehearsal_verbs
 from cratekit.sync import cli as sync_cli
-from cratekit.sync import pair_calls, pair_orders, pair_screen
+from cratekit.sync import pair_calls, pair_orders, pair_rename, pair_screen
 from cratekit.sync.pair_check import (
     GATES,
     HELD_KIND,
@@ -234,7 +235,7 @@ def build(parser, entry) -> None:
         "--if-required", action="store_true",
         help=(
             "rehearse only when the rehearsal rule requires it: the rekordbox half "
-            "removes or moves a track a playlist held, holds more items than "
+            "removes or moves a track a playlist held or renames a twin, holds more items than "
             "gates.rehearsal_threshold, or its write is unproven or changed since its "
             "last equal rehearsal; otherwise nothing is copied and the answer says "
             "skipped, adds only, and why; implies --rehearse"
@@ -267,7 +268,7 @@ def classify(planned: Plan) -> rehearsal_rule.Classified:
     pair makes with each of its rows (appended to its folder, renumbering no
     sibling). A change: each membership a change removes, and each held
     membership the write moves, by the merged order or a closing up
-    (:attr:`PairPlan.held_moves`, read with the plan). The account half is no
+    (:attr:`PairPlan.held_moves`, read with the plan), and a twin renamed (U1238). The account half is no
     database write and is not counted.
     """
     adds = 0
@@ -281,6 +282,8 @@ def classify(planned: Plan) -> rehearsal_rule.Classified:
         if not one.rekordbox_writes:
             continue
         adds += len(one.change.adds)
+        if one.change.rename:
+            changed.append(f"{named}: renamed to {one.change.rename}")
         changed.extend(f"{named}: takes the track {track} off" for track in one.change.removes)
         changed.extend(
             f"{named}: moves the membership {row} from place {before} to {after}"
@@ -383,7 +386,9 @@ def _rehearse(
                     f"the rekordbox half was rehearsed on a copy: {facts['pairs_written']} "
                     f"pair(s) written and {facts['made_in_rekordbox']} playlist(s) made, "
                     f"{facts['added']} added, {facts['removed']} taken off and "
-                    f"{facts['renumbered']} moved, read back and checked; nothing in the "
+                    f"{facts['renumbered']} moved"
+                    + (f", {facts['renamed']} renamed" if facts["renamed"] else "")
+                    + f", read back and checked; nothing in the "
                     f"library or on the account was written, so answer the gates of run "
                     f"{ctx.run.run_id} to write it"
                 ),
@@ -737,6 +742,7 @@ def sync_pair(ctx) -> Envelope:
             # R-988. WHAT THE ACCOUNT SAID OF A ROW is recorded before the gate,
             # so a plan made again asks it nothing.
             store_of_pairs.remember(planned.misses, forget=planned.matched)
+            pair_rename.remember(store_of_pairs, planned.pairs)
             not_held = _hold(run_id, planned, plan_calls, asked)
         elif rehearse:
             # THE PLAN THIS RUN'S GATE SHOWED, rehearsed as it was held (U1095),
@@ -887,7 +893,7 @@ def sync_pair(ctx) -> Envelope:
                 )
             # The write's totals, each nothing, so a reader finds them as after a write.
             nothing = {
-                "rekordbox_added": 0, "rekordbox_removed": 0, "account_added": 0,
+                "rekordbox_added": 0, "rekordbox_removed": 0, "rekordbox_renamed": 0, "account_added": 0,
                 "account_removed": 0, "queued_jobs": [], "marked": 0, "unpaired": 0,
                 "created_playlists": [], "created_in_rekordbox": [], "finished_before": 0,
                 "read_backs": [], "pending": [one.target.account_id for one in waits],
@@ -1193,6 +1199,7 @@ def sync_pair(ctx) -> Envelope:
         **data["totals"],
         "rekordbox_added": sum(d.rekordbox.added for d in done if d.rekordbox),
         "rekordbox_removed": sum(d.rekordbox.removed for d in done if d.rekordbox),
+        "rekordbox_renamed": sum(1 for d in done if d.rekordbox and d.rekordbox.name),
         "account_added": sum(d.account_added for d in done),
         "account_removed": sum(d.account_removed for d in done),
         "rekordbox_moved": moved["in rekordbox"],
@@ -1234,6 +1241,11 @@ def sync_pair(ctx) -> Envelope:
         f"{totals['rekordbox_added']} added and {totals['rekordbox_removed']} taken off "
         f"in rekordbox, {totals['account_added']} added and "
         f"{totals['account_removed']} taken off on the account, "
+        + (
+            f"{totals['rekordbox_renamed']} renamed in rekordbox, "
+            if totals["rekordbox_renamed"]
+            else ""
+        )
         + "".join(
             f"{count} moved to another place {where}, "
             for where, count in moved.items()

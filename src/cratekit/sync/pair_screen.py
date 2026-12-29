@@ -10,7 +10,7 @@ from typing import Any
 from cratekit.cli.output import digest_of
 from cratekit.core import config, jobs, rb_writer, session
 from cratekit.core.cause import CratekitError
-from cratekit.sync import pair_calls, pair_forget, pair_merge, pair_orders, playlists
+from cratekit.sync import pair_calls, pair_forget, pair_merge, pair_orders, pair_rename, playlists
 from cratekit.sync.pair_model import (
     AMBIGUOUS,
     AWAITING,
@@ -316,6 +316,7 @@ def plan(
         for one in planned:
             if one.rekordbox_writes and not one.target.rekordbox_new:
                 one.held_moves = playlist_pair.held_moves(db, one.change)
+        pair_rename.decide(db, held, planned)
         stopped = ""
         if stop is not None:
             stopped = (
@@ -693,6 +694,7 @@ def _items(one: PairPlan) -> list[dict[str, Any]]:
                 account_name=one.name,
             )
         )
+    items.extend(pair_rename.items(one))
     for content_id in one.change.removes:
         items.append(row("rekordbox", "remove", by_content.get(content_id)))
     for content_id in one.change.adds:
@@ -803,6 +805,7 @@ def payload(planned: Plan) -> dict[str, Any]:
             "first": sum(1 for one in planned.pairs if one.first),
             "rekordbox_adds": count("rekordbox", "add"),
             "rekordbox_removes": count("rekordbox", "remove"),
+            "rekordbox_renames": count("rekordbox", pair_rename.ACTION),
             "account_adds": count("account", "add"),
             "account_removes": count("account", "remove"),
             # U1224. Tracks each side holds that change place, the fewest that have to move.
@@ -871,7 +874,7 @@ WITHDRAWN_FACT = "kept, withdrawn by the service"
 #: The item actions that write a side or queue a track, and the item sides
 #: that only list (a merge's call, a playlist left out of discovery, a pair
 #: unpaired, which :func:`waiting` counts apart).
-_WRITES = frozenset({"add", "remove", "order", "create", "acquire"})
+_WRITES = frozenset({"add", "remove", "order", "create", "acquire", pair_rename.ACTION})
 _LISTED_ONLY = frozenset({"merge", "discovery", "account-discovery", "pairs"})
 
 
@@ -1018,6 +1021,8 @@ def per_pair(
                 "account_moves": pair_orders.account_moves(one, rekordbox=rekordbox),
                 "acquire": count("library", "acquire"),
                 "on_hold": len(one.on_hold),
+                # U1238, ONLY FOR A RENAME, on the gate whose side it is.
+                **({"renamed_to": one.change.rename} if rekordbox and one.change.rename else {}),
                 "writes": bool(
                     changes
                     or one.first
@@ -1170,7 +1175,7 @@ def facts(planned: Plan, unsettled: frozenset[str] = frozenset()) -> dict[str, A
                     # R-3043. Its order leads, so a linked row takes its place there.
                     f", except that rekordbox holds {len(one.unread_placed)} of them where "
                     + _rows_go(one)
-                    if one.unread_placed and one.rekordbox_writes
+                    if one.unread_placed and not one.change.empty
                     else ""
                 )
                 + (f", except that {behind}" if (behind := _goes_behind(one)) else "")
@@ -1219,6 +1224,7 @@ def facts(planned: Plan, unsettled: frozenset[str] = frozenset()) -> dict[str, A
                 if one.tied
                 else ""
             )
+            + pair_rename.said(one)
         )
     for gone in planned.unpaired:
         if gone.gone == REKORDBOX_SIDE:
@@ -1502,7 +1508,7 @@ def _warnings(planned: Plan) -> list[dict[str, str]]:
             for one, _named in unread
         )
         rows_go = sorted(
-            {_rows_go(one) for one, _named in unread if one.unread_placed and one.rekordbox_writes}
+            {_rows_go(one) for one, _named in unread if one.unread_placed and not one.change.empty}
         )
         said.append(
             {
@@ -1587,6 +1593,7 @@ def _warnings(planned: Plan) -> list[dict[str, str]]:
                 ),
             }
         )
+    said.extend(pair_rename.warnings(planned.pairs))
     if planned.landings_unread:
         waiting = [(one, named) for one in planned.pairs for named in one.landing_unread]
         said.append(

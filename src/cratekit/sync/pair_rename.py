@@ -1,0 +1,165 @@
+"""A twin follows its account playlist's name, unless a person named the twin (U1238).
+
+A pair keeps the account's name as its last sync read it. THE TWIN IS OURS TO
+RENAME ONLY WHILE IT STILL CARRIES THAT NAME: then nobody renamed it in
+rekordbox, so a name that differs on the account now was changed there. Any
+other name on the twin is a person's, or one nobody here can say who gave. It
+stands, it is said once, and the pair keeps it as theirs
+(``outbound.pairs.Pair.own_name``), so it stands where the account later takes
+that name too. A twin given its account name back follows again.
+
+Decided once a plan, over every pair, since two twins of one folder may want
+one name. ``write/playlist_pair.py`` writes it, beside the pair's own change.
+
+Layer: sync.
+"""
+
+from __future__ import annotations
+
+import unicodedata
+from collections import Counter
+from collections.abc import Collection, Mapping, Sequence
+from dataclasses import replace
+from typing import Any
+
+from cratekit.sync.playlists import untaken_name
+from cratekit.write import playlist_pair
+
+#: ``pair_model.PairPlan``, by name alone, as ``pair_orders`` does: importing that module
+#: here would join the largest circle of modules (U1227).
+PairPlan = Any
+
+#: The item each rename is on both gates, and the warnings of a name not taken.
+ACTION = "rename"
+REFUSED = "sync-pair-name-refused"
+KEPT = "sync-pair-name-kept"
+
+
+def _nfc(name: str) -> str:
+    return unicodedata.normalize("NFC", name)
+
+
+def decide(db: Any, held: Mapping[str, Any], pairs: Sequence[PairPlan]) -> None:
+    """Say on each twin's plan whether it is renamed, refused the name, or keeps its own."""
+    wants: dict[str, tuple[str, str]] = {}
+    for one in pairs:
+        pair = held.get(one.target.account_id)
+        if pair is None or not pair.twin or one.target.new or one.target.rekordbox_new:
+            continue
+        wanted, now = untaken_name(one.name), one.rekordbox_name
+        last = untaken_name(pair.name)
+        if not last and _nfc(wanted) == _nfc(now):
+            continue
+        if _nfc(now) != _nfc(last) or _nfc(now) == _nfc(pair.own_name):
+            _keep(one, pair, wanted)
+        elif _nfc(wanted) != _nfc(now):
+            wants[one.target.key] = (playlist_pair.parent_of(db, one.target.rekordbox_id), wanted)
+    asked = Counter((parent, _nfc(name)) for parent, name in wants.values())
+    for one in pairs:
+        if one.target.key not in wants:
+            continue
+        parent, wanted = wants[one.target.key]
+        why = refusal(wanted, playlist_pair.names_beside(db, one.target.rekordbox_id))
+        if not why and asked[parent, _nfc(wanted)] > 1:
+            why = f"{asked[parent, _nfc(wanted)]} playlists of its folder would take the name {wanted!r}"
+        if why:
+            one.name_refused = why
+        else:
+            one.change = replace(one.change, named=one.rekordbox_name, rename=wanted)
+
+
+def refusal(name: str, beside: Collection[str]) -> str:
+    """Why a twin cannot take ``name`` among the names ``beside`` it, or ``""``."""
+    if not name.strip():
+        return "its account playlist's name leaves none for it"
+    if _nfc(name) in {_nfc(one) for one in beside}:
+        return f"its folder already holds a playlist or folder named {name!r}"
+    return ""
+
+
+def _keep(one: PairPlan, pair: Any, wanted: str) -> None:
+    """The twin's name stands. SAID ONCE for each name either side has."""
+    if one.rekordbox_name == pair.own_name and one.name == pair.name:
+        return
+    one.name_own = one.rekordbox_name
+    one.name_kept = wanted if _nfc(wanted) != _nfc(one.rekordbox_name) else ""
+
+
+def recorded(one: PairPlan) -> str | None:
+    """The account name a sync of ``one`` records, or None while its twin does not carry it.
+
+    A rename is recorded by itself as it lands, so one skipped or refused is offered again.
+    """
+    return None if one.change.rename or one.name_refused else one.name
+
+
+def remember(store: Any, pairs: Sequence[PairPlan]) -> None:
+    """Keep each name a plan let stand, before any gate, so no later sync says it again."""
+    for one in pairs:
+        if one.name_own:
+            store.named(one.target.account_id, name=one.name, own=one.name_own)
+
+
+def items(one: PairPlan) -> list[dict[str, str]]:
+    """The rename as both gates list it."""
+    if not one.change.rename:
+        return []
+    return [{
+        "pair": one.target.key, "side": "rekordbox", "action": ACTION,
+        "was": one.change.named, "name": one.change.rename, "rekordbox_id": one.target.rekordbox_id,
+    }]
+
+
+def said(one: PairPlan) -> str:
+    """What the pair's line on the gate says of the name."""
+    if one.change.rename:
+        return f"; renamed in rekordbox from {one.change.named!r} to {one.change.rename!r}, as on the account"
+    if one.name_refused:
+        return f"; not renamed as on the account, since {one.name_refused}"
+    if one.name_kept:
+        return f"; keeps its own name in rekordbox, where the account's would make it {one.name_kept!r}"
+    return ""
+
+
+def warnings(pairs: Sequence[PairPlan]) -> list[dict[str, str]]:
+    """Each name the plan could not take, and each it let stand, by name."""
+    found = []
+    refused = [one for one in pairs if one.name_refused]
+    if refused:
+        found.append({
+            "code": REFUSED,
+            "message": (
+                f"{len(refused)} custom playlist twin(s) could not take the name their account "
+                f"playlist has now, so each keeps the one it has: "
+                + "; ".join(f"{one.rekordbox_name!r}, since {one.name_refused}" for one in refused)
+                + "; rename or move the other in rekordbox, and the next sync renames it"
+            ),
+        })
+    kept = [one for one in pairs if one.name_kept]
+    if kept:
+        found.append({
+            "code": KEPT,
+            "message": (
+                f"{len(kept)} custom playlist twin(s) have a name in rekordbox that is not the one "
+                f"their account playlist last gave them, so each keeps it and no sync renames it: "
+                + "; ".join(f"{one.rekordbox_name!r}, on the account {one.name!r}" for one in kept)
+                + "; to have one follow the account again, give it that name in rekordbox"
+            ),
+        })
+    return found
+
+
+def moved(db: Any, one: PairPlan) -> str:
+    """Why the rename the plan read cannot be written now, or ``""``."""
+    if not one.change.rename:
+        return ""
+    if playlist_pair.name_of(db, one.target.rekordbox_id) != one.change.named:
+        return "was renamed in rekordbox since the plan, which renames it"
+    why = refusal(one.change.rename, playlist_pair.names_beside(db, one.target.rekordbox_id))
+    return f"cannot be renamed as the plan read, since {why}" if why else ""
+
+
+__all__ = [
+    "ACTION", "KEPT", "REFUSED", "decide", "items", "moved", "recorded", "refusal", "remember",
+    "said", "warnings",
+]
