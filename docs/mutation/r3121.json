@@ -1,23 +1,23 @@
 {
   "name": "r3121",
   "pass_kind": "full",
-  "branch": "cloud/1942-unread-move-after-written-stop",
-  "head": "b5d8b3c44",
-  "when": "2026-12-26 21:23 UTC",
+  "branch": "land/1942",
+  "head": "9c92f8824",
+  "when": "2026-12-29 02:42 UTC",
   "valid": true,
   "invalid_reason": "",
-  "baseline_collected": 33103,
+  "baseline_collected": 34362,
   "baseline_exit": 1,
-  "pytest_runs": 14,
+  "pytest_runs": 30,
   "state_guarded": "~/.config/cratekit (0 entries); ~/.local/state/cratekit (2 entries); the names directly under / (25)",
-  "reused_rows": 9,
+  "reused_rows": 0,
   "known_failures": 28,
   "known_source": ".cloud-battery/baseline.txt",
   "temp_place": "disk",
   "temp_on_disk": 0,
-  "baseline_source": "measured",
-  "baseline_note": "the battery's verdict was not read: this tree has uncommitted or untracked changes",
-  "subset_baselines": 2,
+  "baseline_source": "read",
+  "baseline_note": "read from the battery's verdict, `.cloud-battery/verdict.json`, written by `cloud_battery.py compare` at 2026-12-29 00:25 UTC for commit `9c92f8824a0b`: the same commit on a clean tree, the same machine, checkout and interpreter, and the same known failures file",
+  "subset_baselines": 10,
   "control": {
     "id": "NULL_CONTROL",
     "description": "Automatic control: append a comment line to src/cratekit/sync/pair_plan.py. Semantically empty, so it must kill zero. Any death here means the measuring apparatus is broken, not the code.",
@@ -30,8 +30,8 @@
     "subset_reason": "full suite",
     "status": "zero",
     "deaths": 0,
-    "collected": 33103,
-    "baseline_collected": 33103,
+    "collected": 34362,
+    "baseline_collected": 34362,
     "collect_drift": false,
     "collect_errors": [],
     "killed": [],
@@ -53,38 +53,17 @@
       "pairs_with": null,
       "fingerprint": "8be21b3b86709306",
       "subset": [
-        "tests/test_sync_pair_unread_place.py",
-        "tests/test_sync_pair_order_since.py",
-        "tests/test_sync_pair_two_stops.py"
+        "tests/test_sync_pair_unread_place.py::test_one_put_back_exactly_where_that_stop_had_it_goes_back"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 20,
-      "collected": 705,
-      "baseline_collected": 705,
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
-        "tests/test_sync_pair_unread_place.py::test_a_finish_of_a_stop_that_wrote_rekordbox_off_a_short_listing_places_nothing",
-        "tests/test_sync_pair_unread_place.py::test_a_side_skipped_by_the_sync_that_follows_it_loses_no_place[account]",
-        "tests/test_sync_pair_unread_place.py::test_a_side_skipped_by_the_sync_that_follows_it_loses_no_place[rekordbox]",
-        "tests/test_sync_pair_unread_place.py::test_after_a_stop_among_its_moves_that_wrote_rekordbox_only_one_moved_since_is_followed[54213-43521]",
-        "tests/test_sync_pair_unread_place.py::test_and_that_the_order_finished_is_rekordboxs_where_it_led_the_stop",
-        "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_since_a_stop_that_wrote_rekordbox_goes_where_it_was_moved[1-43125-43152-43152]",
-        "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_since_a_stop_that_wrote_rekordbox_goes_where_it_was_moved[1-43251-43521-43521]",
-        "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_since_a_stop_that_wrote_rekordbox_goes_where_it_was_moved[13-34215-43521-34521]",
-        "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_since_a_stop_that_wrote_rekordbox_goes_where_it_was_moved[14-32145-35214-35214]",
-        "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_since_a_stop_that_wrote_rekordbox_goes_where_it_was_moved[14-43215-43521-43521]",
-        "tests/test_sync_pair_unread_place.py::test_one_moved_since_a_second_stop_that_wrote_rekordbox_goes_where_it_was_moved",
-        "tests/test_sync_pair_unread_place.py::test_one_moved_since_a_stop_that_wrote_rekordbox_and_rekordbox_led_is_followed_too",
-        "tests/test_sync_pair_unread_place.py::test_one_moved_where_the_order_owed_has_no_such_place_goes_by_the_tracks_it_was_moved_past",
-        "tests/test_sync_pair_unread_place.py::test_one_put_back_exactly_where_that_stop_had_it_goes_back",
-        "tests/test_sync_pair_unread_place.py::test_one_put_back_since_a_sync_that_followed_it_and_skipped_tidal_goes_back[14325-14352]",
-        "tests/test_sync_pair_unread_place.py::test_one_put_back_since_a_sync_that_followed_it_and_skipped_tidal_goes_back[41325-41352]",
-        "tests/test_sync_pair_unread_place.py::test_one_put_back_the_same_after_a_stop_rekordbox_led",
-        "tests/test_sync_pair_unread_place.py::test_the_gate_says_one_moved_since_a_stop_that_wrote_rekordbox_goes_where_it_was_moved",
-        "tests/test_sync_pair_unread_place.py::test_the_same_where_the_first_stop_sent_moves",
-        "tests/test_sync_pair_unread_place.py::test_the_same_where_the_stops_own_add_never_landed"
+        "tests/test_sync_pair_unread_place.py::test_one_put_back_exactly_where_that_stop_had_it_goes_back"
       ],
       "promoted": false,
       "subset_deaths": null,
@@ -103,21 +82,18 @@
       "pairs_with": null,
       "fingerprint": "2d423d35c7a844bd",
       "subset": [
-        "tests/test_sync_pair_unread_place.py",
-        "tests/test_sync_pair_order_since.py",
-        "tests/test_sync_pair_two_stops.py"
+        "tests/test_sync_pair_unread_place.py::test_nor_is_that_order_undone_after_a_sync_that_skipped_a_side"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 3,
-      "collected": 705,
-      "baseline_collected": 705,
+      "deaths": 2,
+      "collected": 2,
+      "baseline_collected": 2,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
         "tests/test_sync_pair_unread_place.py::test_nor_is_that_order_undone_after_a_sync_that_skipped_a_side[account]",
-        "tests/test_sync_pair_unread_place.py::test_nor_is_that_order_undone_after_a_sync_that_skipped_a_side[rekordbox]",
-        "tests/test_sync_pair_unread_place.py::test_one_moved_after_a_sync_that_finished_by_rekordboxs_order_stays_as_it_did"
+        "tests/test_sync_pair_unread_place.py::test_nor_is_that_order_undone_after_a_sync_that_skipped_a_side[rekordbox]"
       ],
       "promoted": false,
       "subset_deaths": null,
@@ -134,21 +110,18 @@
       "kind": "mutation",
       "surface": "user",
       "pairs_with": null,
-      "fingerprint": "357332d466c66dfd",
+      "fingerprint": "7780dd7acdb67d9a",
       "subset": [
-        "tests/test_sync_pair_unread_place.py",
-        "tests/test_sync_pair_order_since.py",
-        "tests/test_sync_pair_two_stops.py"
+        "tests/test_sync_pair_unread_place.py::test_after_a_stop_among_its_moves_that_wrote_rekordbox_only_one_moved_since_is_followed"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 2,
-      "collected": 705,
-      "baseline_collected": 705,
+      "deaths": 1,
+      "collected": 3,
+      "baseline_collected": 3,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
-        "tests/test_sync_pair_order_since.py::test_a_stop_with_no_skipped_sync_before_it_is_read_as_it_was[steps0-3214]",
         "tests/test_sync_pair_unread_place.py::test_after_a_stop_among_its_moves_that_wrote_rekordbox_only_one_moved_since_is_followed[54213-43521]"
       ],
       "promoted": false,
@@ -156,8 +129,8 @@
       "note": "",
       "runs": 1,
       "head_verified": true,
-      "old": "since = [stopped_write.start if unread_unsent else kept_after.order if moved_unread else ()]",
-      "new": "since = [stopped_write.start]"
+      "old": "stood_in = [stopped_write.start if unread_unsent else kept_after.order if moved_unread else ()]",
+      "new": "stood_in = [stopped_write.start]"
     },
     {
       "id": "R4_since_the_second_stop",
@@ -168,13 +141,13 @@
       "pairs_with": null,
       "fingerprint": "39af30903826f9b4",
       "subset": [
-        "tests/test_sync_pair_unread_place.py"
+        "tests/test_sync_pair_unread_place.py::test_nor_where_that_stop_was_of_tidals_order"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 1,
-      "collected": 284,
-      "baseline_collected": 284,
+      "collected": 1,
+      "baseline_collected": 1,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -197,22 +170,17 @@
       "pairs_with": null,
       "fingerprint": "cd99e20a1e9e215e",
       "subset": [
-        "tests/test_sync_pair_unread_place.py",
-        "tests/test_sync_pair_order_since.py",
-        "tests/test_sync_pair_two_stops.py"
+        "tests/test_sync_pair_unread_place.py::test_one_put_back_exactly_where_that_stop_had_it_goes_back"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 4,
-      "collected": 705,
-      "baseline_collected": 705,
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
-        "tests/test_sync_pair_unread_place.py::test_one_put_back_exactly_where_that_stop_had_it_goes_back",
-        "tests/test_sync_pair_unread_place.py::test_one_put_back_since_a_sync_that_followed_it_and_skipped_tidal_goes_back[14325-14352]",
-        "tests/test_sync_pair_unread_place.py::test_one_put_back_since_a_sync_that_followed_it_and_skipped_tidal_goes_back[41325-41352]",
-        "tests/test_sync_pair_unread_place.py::test_one_put_back_the_same_after_a_stop_rekordbox_led"
+        "tests/test_sync_pair_unread_place.py::test_one_put_back_exactly_where_that_stop_had_it_goes_back"
       ],
       "promoted": false,
       "subset_deaths": null,
@@ -231,23 +199,17 @@
       "pairs_with": null,
       "fingerprint": "26e68619cb4b8fe6",
       "subset": [
-        "tests/test_sync_pair_unread_place.py",
-        "tests/test_sync_pair_order_since.py",
-        "tests/test_sync_pair_two_stops.py"
+        "tests/test_sync_pair_unread_place.py::test_one_put_back_exactly_where_that_stop_had_it_goes_back"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 5,
-      "collected": 705,
-      "baseline_collected": 705,
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
-        "tests/test_sync_pair_unread_place.py::test_and_that_the_order_finished_is_rekordboxs_where_it_led_the_stop",
-        "tests/test_sync_pair_unread_place.py::test_one_moved_since_a_stop_that_wrote_rekordbox_and_rekordbox_led_is_followed_too",
-        "tests/test_sync_pair_unread_place.py::test_one_moved_where_the_order_owed_has_no_such_place_goes_by_the_tracks_it_was_moved_past",
-        "tests/test_sync_pair_unread_place.py::test_one_put_back_exactly_where_that_stop_had_it_goes_back",
-        "tests/test_sync_pair_unread_place.py::test_one_put_back_the_same_after_a_stop_rekordbox_led"
+        "tests/test_sync_pair_unread_place.py::test_one_put_back_exactly_where_that_stop_had_it_goes_back"
       ],
       "promoted": false,
       "subset_deaths": null,
@@ -264,17 +226,15 @@
       "kind": "mutation",
       "surface": "user",
       "pairs_with": null,
-      "fingerprint": "805dfacb214ed9cc",
+      "fingerprint": "90563dfba168b207",
       "subset": [
-        "tests/test_sync_pair_unread_place.py",
-        "tests/test_sync_pair_order_since.py",
-        "tests/test_sync_pair_two_stops.py"
+        "tests/test_sync_pair_unread_place.py::test_the_same_where_the_first_stop_sent_moves"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 1,
-      "collected": 705,
-      "baseline_collected": 705,
+      "collected": 1,
+      "baseline_collected": 1,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -285,8 +245,8 @@
       "note": "",
       "runs": 1,
       "head_verified": true,
-      "old": "held_then = [one for one in listed_order if one in stopped_write.start and alias(one) not in gone]",
-      "new": "held_then = [one for one in listed_order if alias(one) not in gone]"
+      "old": "began_with = [one for one in listed_order if one in stopped_write.start and alias(one) not in gone]",
+      "new": "began_with = [one for one in listed_order if alias(one) not in gone]"
     },
     {
       "id": "R8_moved_past",
@@ -295,33 +255,27 @@
       "kind": "mutation",
       "surface": "user",
       "pairs_with": null,
-      "fingerprint": "9193f9da43f576f5",
+      "fingerprint": "1a382e5b147a0c2f",
       "subset": [
-        "tests/test_sync_pair_unread_place.py",
-        "tests/test_sync_pair_order_since.py",
-        "tests/test_sync_pair_two_stops.py"
+        "tests/test_sync_pair_unread_place.py::test_one_put_back_exactly_where_that_stop_had_it_goes_back"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 5,
-      "collected": 705,
-      "baseline_collected": 705,
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
-        "tests/test_sync_pair_unread_place.py::test_and_that_the_order_finished_is_rekordboxs_where_it_led_the_stop",
-        "tests/test_sync_pair_unread_place.py::test_one_moved_since_a_stop_that_wrote_rekordbox_and_rekordbox_led_is_followed_too",
-        "tests/test_sync_pair_unread_place.py::test_one_moved_where_the_order_owed_has_no_such_place_goes_by_the_tracks_it_was_moved_past",
-        "tests/test_sync_pair_unread_place.py::test_one_put_back_exactly_where_that_stop_had_it_goes_back",
-        "tests/test_sync_pair_unread_place.py::test_one_put_back_the_same_after_a_stop_rekordbox_led"
+        "tests/test_sync_pair_unread_place.py::test_one_put_back_exactly_where_that_stop_had_it_goes_back"
       ],
       "promoted": false,
       "subset_deaths": null,
       "note": "",
       "runs": 1,
       "head_verified": true,
-      "old": "(held_then, [x for x in held_then if x in past])",
-      "new": "(held_then,)"
+      "old": "(began_with, [x for x in began_with if x in past])",
+      "new": "(began_with,)"
     },
     {
       "id": "R9_tidal_place",
@@ -330,32 +284,26 @@
       "kind": "mutation",
       "surface": "user",
       "pairs_with": null,
-      "fingerprint": "3582d39550151937",
+      "fingerprint": "09135f9692da0c6f",
       "subset": [
-        "tests/test_sync_pair_unread_place.py",
-        "tests/test_sync_pair_order_since.py",
-        "tests/test_sync_pair_two_stops.py"
+        "tests/test_sync_pair_unread_place.py::test_one_put_back_exactly_where_that_stop_had_it_goes_back"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 5,
-      "collected": 705,
-      "baseline_collected": 705,
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
-        "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_since_a_stop_that_wrote_rekordbox_goes_where_it_was_moved[1-43251-43521-43521]",
-        "tests/test_sync_pair_unread_place.py::test_one_moved_since_a_stop_that_wrote_rekordbox_and_rekordbox_led_is_followed_too",
-        "tests/test_sync_pair_unread_place.py::test_one_moved_where_the_order_owed_has_no_such_place_goes_by_the_tracks_it_was_moved_past",
-        "tests/test_sync_pair_unread_place.py::test_one_put_back_exactly_where_that_stop_had_it_goes_back",
-        "tests/test_sync_pair_unread_place.py::test_the_same_where_the_first_stop_sent_moves"
+        "tests/test_sync_pair_unread_place.py::test_one_put_back_exactly_where_that_stop_had_it_goes_back"
       ],
       "promoted": false,
       "subset_deaths": null,
       "note": "",
       "runs": 1,
       "head_verified": true,
-      "old": "                taking = places\n",
+      "old": "                taking = account_stands = places\n",
       "new": "                pass\n"
     },
     {
@@ -367,20 +315,17 @@
       "pairs_with": null,
       "fingerprint": "52ed1abc5bd2e53f",
       "subset": [
-        "tests/test_sync_pair_unread_place.py",
-        "tests/test_sync_pair_order_since.py",
-        "tests/test_sync_pair_two_stops.py"
+        "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_since_a_stop_that_wrote_rekordbox_goes_where_it_was_moved"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 2,
-      "collected": 705,
-      "baseline_collected": 705,
+      "deaths": 1,
+      "collected": 5,
+      "baseline_collected": 5,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
-        "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_since_a_stop_that_wrote_rekordbox_goes_where_it_was_moved[14-43215-43521-43521]",
-        "tests/test_sync_pair_unread_place.py::test_the_same_where_the_stops_own_add_never_landed"
+        "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_since_a_stop_that_wrote_rekordbox_goes_where_it_was_moved[14-43215-43521-43521]"
       ],
       "promoted": false,
       "subset_deaths": null,
@@ -399,36 +344,17 @@
       "pairs_with": null,
       "fingerprint": "947085f945fec4ea",
       "subset": [
-        "tests/test_sync_pair_unread_place.py"
+        "tests/test_sync_pair_unread_place.py::test_one_put_back_exactly_where_that_stop_had_it_goes_back"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 20,
-      "collected": 284,
-      "baseline_collected": 284,
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
-        "tests/test_sync_pair_unread_place.py::test_a_finish_of_a_stop_that_wrote_rekordbox_off_a_short_listing_places_nothing",
-        "tests/test_sync_pair_unread_place.py::test_a_side_skipped_by_the_sync_that_follows_it_loses_no_place[account]",
-        "tests/test_sync_pair_unread_place.py::test_a_side_skipped_by_the_sync_that_follows_it_loses_no_place[rekordbox]",
-        "tests/test_sync_pair_unread_place.py::test_after_a_stop_among_its_moves_that_wrote_rekordbox_only_one_moved_since_is_followed[54213-43521]",
-        "tests/test_sync_pair_unread_place.py::test_and_that_the_order_finished_is_rekordboxs_where_it_led_the_stop",
-        "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_since_a_stop_that_wrote_rekordbox_goes_where_it_was_moved[1-43125-43152-43152]",
-        "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_since_a_stop_that_wrote_rekordbox_goes_where_it_was_moved[1-43251-43521-43521]",
-        "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_since_a_stop_that_wrote_rekordbox_goes_where_it_was_moved[13-34215-43521-34521]",
-        "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_since_a_stop_that_wrote_rekordbox_goes_where_it_was_moved[14-32145-35214-35214]",
-        "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_since_a_stop_that_wrote_rekordbox_goes_where_it_was_moved[14-43215-43521-43521]",
-        "tests/test_sync_pair_unread_place.py::test_one_moved_since_a_second_stop_that_wrote_rekordbox_goes_where_it_was_moved",
-        "tests/test_sync_pair_unread_place.py::test_one_moved_since_a_stop_that_wrote_rekordbox_and_rekordbox_led_is_followed_too",
-        "tests/test_sync_pair_unread_place.py::test_one_moved_where_the_order_owed_has_no_such_place_goes_by_the_tracks_it_was_moved_past",
-        "tests/test_sync_pair_unread_place.py::test_one_put_back_exactly_where_that_stop_had_it_goes_back",
-        "tests/test_sync_pair_unread_place.py::test_one_put_back_since_a_sync_that_followed_it_and_skipped_tidal_goes_back[14325-14352]",
-        "tests/test_sync_pair_unread_place.py::test_one_put_back_since_a_sync_that_followed_it_and_skipped_tidal_goes_back[41325-41352]",
-        "tests/test_sync_pair_unread_place.py::test_one_put_back_the_same_after_a_stop_rekordbox_led",
-        "tests/test_sync_pair_unread_place.py::test_the_gate_says_one_moved_since_a_stop_that_wrote_rekordbox_goes_where_it_was_moved",
-        "tests/test_sync_pair_unread_place.py::test_the_same_where_the_first_stop_sent_moves",
-        "tests/test_sync_pair_unread_place.py::test_the_same_where_the_stops_own_add_never_landed"
+        "tests/test_sync_pair_unread_place.py::test_one_put_back_exactly_where_that_stop_had_it_goes_back"
       ],
       "promoted": false,
       "subset_deaths": null,
@@ -447,13 +373,13 @@
       "pairs_with": null,
       "fingerprint": "4dbdbc36feea9f67",
       "subset": [
-        "tests/test_sync_pair_unread_place.py"
+        "tests/test_sync_pair_unread_place.py::test_one_put_back_after_a_second_stop_that_skipped_rekordbox_leaves_its_row"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 1,
-      "collected": 284,
-      "baseline_collected": 284,
+      "collected": 1,
+      "baseline_collected": 1,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -476,17 +402,16 @@
       "pairs_with": null,
       "fingerprint": "d7a543dc02491963",
       "subset": [
-        "tests/test_sync_pair_unread_place.py"
+        "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_since_a_stop_that_wrote_rekordbox_goes_where_it_was_moved"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 2,
-      "collected": 284,
-      "baseline_collected": 284,
+      "deaths": 1,
+      "collected": 5,
+      "baseline_collected": 5,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
-        "tests/test_sync_pair_unread_place.py::test_a_stop_that_wrote_rekordbox_is_finished_as_it_was[41325-41352]",
         "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_since_a_stop_that_wrote_rekordbox_goes_where_it_was_moved[13-34215-43521-34521]"
       ],
       "promoted": false,
@@ -506,13 +431,13 @@
       "pairs_with": null,
       "fingerprint": "f1f81f9a2ea3c838",
       "subset": [
-        "tests/test_sync_pair_unread_place.py"
+        "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_since_a_stop_that_wrote_rekordbox_goes_where_it_was_moved"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 1,
-      "collected": 284,
-      "baseline_collected": 284,
+      "collected": 5,
+      "baseline_collected": 5,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -535,13 +460,13 @@
       "pairs_with": null,
       "fingerprint": "34d7546fe30a6a55",
       "subset": [
-        "tests/test_sync_pair_unread_place.py"
+        "tests/test_sync_pair_unread_place.py::test_one_whose_first_release_left_tidal_since_a_stop_that_wrote_rekordbox_is_not_followed"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 1,
-      "collected": 284,
-      "baseline_collected": 284,
+      "collected": 1,
+      "baseline_collected": 1,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -564,13 +489,13 @@
       "pairs_with": null,
       "fingerprint": "e117244ea8ad705e",
       "subset": [
-        "tests/test_sync_pair_unread_place.py"
+        "tests/test_sync_pair_unread_place.py::test_the_same_where_the_first_stop_sent_moves"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 1,
-      "collected": 284,
-      "baseline_collected": 284,
+      "collected": 1,
+      "baseline_collected": 1,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -593,13 +518,13 @@
       "pairs_with": null,
       "fingerprint": "bf5cd0963313b923",
       "subset": [
-        "tests/test_sync_pair_unread_place.py"
+        "tests/test_sync_pair_unread_place.py::test_and_that_the_order_finished_is_rekordboxs_where_it_led_the_stop"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 1,
-      "collected": 284,
-      "baseline_collected": 284,
+      "collected": 1,
+      "baseline_collected": 1,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -620,15 +545,15 @@
       "kind": "mutation",
       "surface": "user",
       "pairs_with": null,
-      "fingerprint": "f0c435b67583eb51",
+      "fingerprint": "295ebc08a556e04e",
       "subset": [
-        "tests/test_sync_pair_unread_place.py"
+        "tests/test_sync_pair_unread_place.py::test_one_put_back_exactly_where_that_stop_had_it_goes_back"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 1,
-      "collected": 284,
-      "baseline_collected": 284,
+      "collected": 1,
+      "baseline_collected": 1,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -639,8 +564,8 @@
       "note": "",
       "runs": 1,
       "head_verified": true,
-      "old": "held_then = [one for one in listed_order if one in stopped_write.start and alias(one) not in gone]",
-      "new": "held_then = [one for one in listed_order if one in since[0] and alias(one) not in gone]"
+      "old": "began_with = [one for one in listed_order if one in stopped_write.start and alias(one) not in gone]",
+      "new": "began_with = [one for one in listed_order if one in stood_in[0] and alias(one) not in gone]"
     },
     {
       "id": "R19_taken_off",
@@ -649,15 +574,15 @@
       "kind": "mutation",
       "surface": "user",
       "pairs_with": null,
-      "fingerprint": "8779220272636be1",
+      "fingerprint": "fc188db987667d6f",
       "subset": [
-        "tests/test_sync_pair_unread_place.py"
+        "tests/test_sync_pair_unread_place.py::test_a_track_taken_off_in_rekordbox_has_no_say_in_where_the_moved_one_goes"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 1,
-      "collected": 284,
-      "baseline_collected": 284,
+      "collected": 1,
+      "baseline_collected": 1,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -668,8 +593,8 @@
       "note": "",
       "runs": 1,
       "head_verified": true,
-      "old": "gone = set(base.rekordbox).difference(rekordbox_keys)",
-      "new": "gone = set()"
+      "old": "gone = set(base.rekordbox).difference(rekordbox_keys)\n                began_with = [one",
+      "new": "gone = set()\n                began_with = [one"
     }
   ],
   "dropped": []
