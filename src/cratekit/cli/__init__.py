@@ -113,6 +113,18 @@ class Context:
         result = handlers.run_job(store, job)
         return result, (*handlers.drift_warnings(result.drifted), *result.warnings)
 
+    def approved_not_run(self, job) -> dict[str, str]:
+        """The warning that an approval only queued ``job``, naming its command (U1213).
+
+        The command is the verb's own resume builder's, read as ``job resume``
+        and ``status --owed`` read it, so all three name one. Imported inside
+        for :meth:`run_job`'s reason.
+        """
+        from cratekit.cli import jobs as cli_jobs
+        from cratekit.core import jobs
+
+        return jobs.not_run_warning(job, cli_jobs.argv_for(job))
+
 
 Handler = Callable[[Context], Envelope]
 

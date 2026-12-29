@@ -42,7 +42,14 @@ from typing import Any, Callable, Iterable, Iterator, Mapping, Sequence
 
 from cratekit.cli.output import canonical_json, timestamp
 from cratekit.core import config
-from cratekit.core.cause import Cause, CratekitError, Remediation, Scope, refuse
+from cratekit.core.cause import (
+    Cause,
+    CratekitError,
+    Remediation,
+    Scope,
+    refuse,
+    told_without_credentials,
+)
 from cratekit.core.exit_codes import Remedy
 from cratekit.core.private_store import PrivateStore, ReadOnlyStore, read_only
 
@@ -592,7 +599,9 @@ def _payload_of(raw: str) -> dict[str, Any]:
 
 
 def _item_from_row(row: sqlite3.Row) -> Item:
-    payload = _payload_of(row["payload"])
+    # A provider's error an older build kept in one is read without the account's
+    # identifier, and the row stays as it is (R-3149).
+    payload = told_without_credentials(_payload_of(row["payload"]))
     try:
         options = json.loads(row["options"])
     except ValueError:

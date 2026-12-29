@@ -1,7 +1,7 @@
 ---
 title: Where the sync sending the rest of a stopped sync pair's order stops or is left pending with every move landed, the stopped order still leads over one made in rekordbox since for a track Tidal gave no title
 found: at the build of R-3137, #1962, 2026-12-27.
-issue: yes
+issue: no
 ---
 
 **The mechanism.** A sync keeps what a person moved before it asks Tidal for anything, since it may stop with
@@ -18,4 +18,4 @@ and the pair is said synced. The same with no second stop, where the sync that s
 still as it read back (at the review). No track is lost.
 
 **Closes when:** a sync that finds such an order landed keeps no move that order undid, driven through `sync
-pair`. An issue: the last order a person made is undone and the pair said synced.
+pair`. Ledger only, by the board bar: it needs a stopped sync and a track with no title, and no track is lost.
