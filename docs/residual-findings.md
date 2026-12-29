@@ -1969,6 +1969,8 @@ A smaller neighbour: after a deletion, `inbox refill` by the account's name stil
 
 **Closes when:** a sync can tell the two databases apart with no count to go by, such as by a membership the pair remembers that the database holds in no row at all, live or marked removed, once an attended check has read whether rekordbox marks a membership it takes off or deletes its row.
 
+**Closed 2026-12-29 at #2068.** The attended reading the entry waits on was already made: sitting 84 (A86, `docs/cutover.md`) read that rekordbox deletes a playlist row outright, live or flagged, so a membership in no form is what an ordinary removal leaves and is no sign. A row stamped with a number the last sync had read past is one, and lets go of every pair (`docs/restart/r3308.md`). What it cannot tell is a residual of its own, filed with it.
+
 ---
 
 ## R-3309. After a restore the account mirror reads a carried account edit as taken out of the library

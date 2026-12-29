@@ -360,6 +360,16 @@ def test_the_backfill_keeps_the_count_of_the_database_its_twins_are_in(world, cf
     assert pairs.PairStore(cfg).get(PHIL).counted == now
 
 
+def test_the_backfill_first_to_see_a_copy_put_back_keeps_the_twin_it_made(world, cfg):
+    """R-3308: it lets go of what was recorded of the database before, never of the rows it just wrote."""
+    _phil(world)
+    pairs.PairStore(cfg).stamped(pairs.Stamps(since=0, upto=10**9, rows={}))
+    exited(backfill())
+    held = pairs.PairStore(cfg).get(PHIL)
+    assert [one.content_id for one in held.rekordbox] == ["3", "1", "2"] and not held.forgotten
+    assert pairs.PairStore(cfg)._document().stamps.upto == held.counted
+
+
 def test_a_second_backfill_plans_nothing_and_asks_nothing(world):
     _phil(world)
     exited(backfill())
