@@ -180,9 +180,9 @@ class OrderLeft:
     store from before it was kept, when no other kept one.
 
     ``may_stand`` (R-3086) is each other order the account may stand in, where the last write
-    only added to it over a list that may be an old one, and ``added`` the tracks so added: a
-    list holding one is from after that, and in none of those orders ends the doubt. Empty in a
-    store from before it was kept.
+    added to it over a list that may be an old one, moves sent beside the add in it too (R-3123),
+    and ``added`` the tracks so added: a list holding one is from after that, and ends the
+    doubt over each order it does not show. Empty in a store from before it was kept.
 
     ``before`` (R-3126) is the same with no stopped write behind the pair: what was kept before
     that add, the additions last in its ``account`` and its ``at`` when they were asked for. THE
@@ -194,6 +194,12 @@ class OrderLeft:
     nobody had moved, whose rows that write left where rekordbox has them: that place is the
     one owed, though the account's order led. Said only once a side was skipped. So is one
     ``owed`` its place at a sync before that has read since (R-3114).
+
+    ``stop_left`` (R-3124) is each order the moves of a stop after another can have left the
+    account in, while each sync since kept only a list's, which may be an old one: the next
+    track added lands on any of them. Empty once moves were read back, a person's order was
+    taken or a track was added, ``may_stand`` then saying them, and in a store from before it
+    was kept.
     """
 
     account: tuple[str, ...]
@@ -211,6 +217,7 @@ class OrderLeft:
     added: tuple[str, ...] = ()
     returned: tuple[str, ...] = ()
     leading: tuple[Unseen, ...] | None = None
+    stop_left: tuple[tuple[str, ...], ...] = ()
     before: tuple[OrderLeft, ...] = ()
 
     @property
@@ -233,6 +240,7 @@ class OrderLeft:
             **({"added": list(self.added)} if self.added else {}),
             **({"returned": list(self.returned)} if self.returned else {}),
             **({"leading": [one.to_json() for one in self.leading]} if self.leading is not None else {}),
+            **({"stop_left": [list(one) for one in self.stop_left]} if self.stop_left else {}),
             **({"before": [one.to_json() for one in self.before]} if self.before else {}),
         }
 
@@ -251,8 +259,10 @@ def _is_order(said: Any, *, within: bool = False) -> bool:
         and isinstance(said.get("finished_at", ""), str)
         and isinstance(said.get("sent_at", ""), str)
         and isinstance(said.get("stops_alone", False), bool)
-        and isinstance(said.get("may_stand", []), list)
-        and all(_ids(one) for one in said.get("may_stand", []))
+        and all(
+            isinstance(said.get(orders, []), list) and all(_ids(one) for one in said.get(orders, []))
+            for orders in ("may_stand", "stop_left")
+        )
         and _ids(said.get("added", []))
         and _ids(said.get("returned", []))
         and isinstance(said.get("unseen", []), list)
@@ -287,6 +297,7 @@ def _order_of(said: Mapping[str, Any]) -> OrderLeft:
         tuple(said.get("added", [])),
         tuple(said.get("returned", ())),
         _unseen(said["leading"]) if "leading" in said else None,
+        tuple(tuple(one) for one in said.get("stop_left", [])),
         tuple(_order_of(one) for one in said.get("before", [])),
     )
 
