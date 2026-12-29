@@ -635,7 +635,8 @@ def assert_gates(
     ``intent=RECOVERY`` skips only the two latches, whose remedy is a recovery, a
     backup copying the database, which finds it changed and publishes no age (U1237),
     and the backup ages an ages rule acknowledgment is judged by at a write
-    (U1177), so the way back is never refused by an age.
+    (U1177), so the way back is never refused by an age. ``intent=BORROWED``
+    skips the two latches alone, which the engine it borrows asserts itself.
     ``analysis_roots`` arms the runtime half of R17's fifth surface: analysis
     files beneath them are fingerprinted and a moved one refuses. Empty by
     default, guarded against the unit that owes the roots (P5).

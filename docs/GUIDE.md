@@ -757,7 +757,8 @@ and clears nothing.
 
 Answers that wait on a person, the glance's `needs_person` (a genre, vocals or
 energy answer, the setting off, or the last unattended run waiting on anything
-but rekordbox or a backup, a plan over the removal limit among them, U1235), are reviewed from the app (U1078). The
+but rekordbox or a backup's age, a plan over the removal limit (U1235) and a
+backup copying the database (U1237) among them), are reviewed from the app (U1078). The
 action `Review N swipes...` is in the menu, under Needs you and in the
 window's Phones and swipes section, and it is offered only while the glance
 reads rekordbox closed and both backups under five days, since `needs_person`
@@ -6926,7 +6927,7 @@ Read the refusal's reason and remedy before retrying, then `crate doctor`.
 | `app-version-probe-refused` | rekordbox updated and a check failed, on a copy or, for a version accepted earlier, on the open database; the message names the check. A changed fingerprint: read it, then `crate rekordbox accept`. A changed schema version or key: update Cratekit. A failed integrity check or canary read: the database's own trouble, `crate doctor` first. |
 | `rekordbox-absence-unconfirmed` | A process the check could not read, usually one still exiting. Wait, then continue with the printed `crate --run RUN_ID ...`. Inspect with `ps -p PID -o pid,stat,comm`. |
 | `backup-acknowledgment-missing` | [The backup acknowledgment](#the-backup-acknowledgment). |
-| `database-backup-running` | A backup is copying the rekordbox database, its job named in the message, and nothing was written. Wait for it, usually a few minutes, then run the same command again. |
+| `database-backup-running` | A backup is copying the rekordbox database, its job named in the message, and nothing was written. Wait for it, usually a few minutes, then run the same command again. A job already queued is continued with `crate job resume JOB`. |
 | `backup-database-changed` | The database changed while a backup copied it, by a restore or another program, so no age was published and the last one stands. Run `crate backup run` again. |
 | `session-lock-held` from a backup | A write was still under way after the two minutes the backup waits. Nothing of the database was sent; run `crate backup run` again once it has ended. |
 | `backup-destination-foreign` | `backup.dest` or `backup.archive_root`, named in the message, is another library's, or holds files no marker or record says are this library's. Set it to an empty folder of this library's own; nothing was sent or archived. |
