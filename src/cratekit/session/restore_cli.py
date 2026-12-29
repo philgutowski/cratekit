@@ -587,7 +587,7 @@ LANDINGS_UNREAD = "restore-landings-unread"
 class LandingsUndone:
     """Each landed file still in the library whose row this database does not hold (R-3304).
 
-    ``moved`` counts those not where their landing put them, and ``trouble`` is why
+    ``moved`` counts those not found where their landing put them, and ``trouble`` is why
     some or all could not be told, or empty.
     """
 
@@ -595,33 +595,33 @@ class LandingsUndone:
     moved: int = 0
     trouble: str = ""
 
-    def to_json(self) -> list[dict[str, str]]:
-        return [
-            {"artist": one.artist, "title": one.title, "file": str(one.path), "command": one.command}
-            for one in self.files
-        ]
+    def to_json(self) -> dict[str, Any]:
+        return {
+            "files": [
+                {"artist": one.artist, "title": one.title, "file": str(one.path), "command": one.command}
+                for one in self.files
+            ],
+            "moved": self.moved,
+        }
 
     def warnings(self) -> tuple[dict[str, str], ...]:
         found: list[dict[str, str]] = []
+        said: list[str] = []
         if self.files:
-            moved = (
-                f"; {self.moved} more are not where their landing put them, and one that was moved "
-                f"is landed by the same command on where it is now"
-                if self.moved
-                else ""
+            said.append(
+                f"{len(self.files)} landed file(s) are in the library with no row in this "
+                f"rekordbox database, and no landing takes them again by itself; land each "
+                f"you want back with the command beside it: "
+                + "; ".join(one.said() for one in self.files)
             )
-            found.append(
-                {
-                    "code": LANDINGS_UNDONE,
-                    "message": (
-                        f"{len(self.files)} landed file(s) are in the library with no row in this "
-                        f"rekordbox database, and no landing takes them again by itself; land each "
-                        f"you want back with the command beside it: "
-                        + "; ".join(one.said() for one in self.files)
-                        + moved
-                    ),
-                }
+        if self.moved:
+            said.append(
+                f"{self.moved} landed file(s) with no row in this rekordbox database were not found "
+                f"where their landing put them; one that was moved is landed by crate intake file "
+                f"FILE on where it is now, and a crate sync pair may download its track again"
             )
+        if said:
+            found.append({"code": LANDINGS_UNDONE, "message": "; ".join(said)})
         if self.trouble:
             found.append(
                 {

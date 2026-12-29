@@ -8,6 +8,7 @@ stays in the library, so the track is never downloaded beside it. D1 applies.
 from __future__ import annotations
 
 import shlex
+import time
 from pathlib import Path
 
 import pytest
@@ -105,6 +106,10 @@ def pair(native_library, silence, monkeypatch) -> Pair:
     outbound_source.forget_libraries()
 
 
+def _files(restored) -> list[dict]:
+    return restored["data"]["totals"]["landings_undone"]["files"]
+
+
 def _jobs() -> int:
     with jobs.open_store() as store:
         return len(jobs.list_jobs(store))
@@ -132,7 +137,7 @@ def test_a_queued_track_is_named_by_the_restore_and_each_sync_and_the_command_la
     restored = pair.restored(landing)
     command = f"crate intake file {shlex.quote(str(file))}"
     assert pair.held(pair.opener) == ["1", "2"] and pair.rows_on(file) == [] and file.is_file()
-    (said,) = restored["data"]["totals"]["landings_undone"]
+    (said,) = _files(restored)
     assert said["file"] == str(file) and said["command"] == command
     assert command in _said(restored, restore_cli.LANDINGS_UNDONE)
 
@@ -184,7 +189,7 @@ def test_a_track_downloaded_and_waiting_to_land_is_not_named_and_not_queued_agai
     exited(sync())
     staged = pair.stages()
     restored = pair.restored(earlier)
-    assert [one["file"] for one in restored["data"]["totals"]["landings_undone"]] == [str(_file)]
+    assert [one["file"] for one in _files(restored)] == [str(_file)]
     for _ in range(2):
         envelope = exited(sync())
         assert _named(envelope) == [] and pair_model.AWAITING in _codes(envelope)
@@ -199,23 +204,25 @@ def test_a_track_landed_before_the_copy_is_said_nothing_of(pair):
     later, _file = pair.lands("Late.flac", OTHER)
     held = pair.held(pair.opener)
     restored = pair.restored(later)
-    assert len(restored["data"]["totals"]["landings_undone"]) == 1
+    assert len(_files(restored)) == 1
     assert "Forty" not in _said(restored, restore_cli.LANDINGS_UNDONE)
     envelope = exited(sync())
     assert _named(envelope) == [] and pair_model.AWAITING not in _codes(envelope)
     assert pair.held(pair.opener) == held and len(held) == 3
 
 
-def test_a_file_moved_since_is_counted_and_the_same_command_lands_it_where_it_is(pair):
+@pytest.mark.parametrize("beside", (True, False), ids=("beside-one-still-there", "alone"))
+def test_a_file_moved_since_is_counted_and_the_same_command_lands_it_where_it_is(pair, beside):
     pair.lists()
     exited(sync())
     landing, file = pair.lands()
-    _other, beside = pair.lands("Beside.flac", OTHER)
+    still = [str(pair.lands("Beside.flac", OTHER)[1])] if beside else []
     moved = file.rename(file.with_name("Forty again.flac"))
     restored = pair.restored(landing)
     said = _said(restored, restore_cli.LANDINGS_UNDONE)
-    assert str(beside) in said and str(file) not in said
-    assert "1 more are not where their landing put them" in said
+    assert [one["file"] for one in _files(restored)] == still and str(file) not in said
+    assert "1 landed file(s) with no row in this rekordbox database were not found" in said
+    assert restored["data"]["totals"]["landings_undone"]["moved"] == 1
     envelope = exited(sync())
     assert _named(envelope) == [] and pair_model.AWAITING in _codes(envelope) and _jobs() == 1
     pair.runs(shlex.join(["crate", "intake", "file", str(moved)]))
@@ -223,16 +230,56 @@ def test_a_file_moved_since_is_counted_and_the_same_command_lands_it_where_it_is
     assert pair.held(pair.opener) == ["1", "2", *pair.rows_on(moved)] and _jobs() == 1
 
 
-def test_of_two_files_with_one_code_the_one_landed_again_is_the_track(pair):
-    """The later landing's file still has no row, and naming it would make the track a second one."""
+def test_of_two_files_with_one_code_the_one_a_row_holds_again_is_the_track(pair):
+    """Imported again by hand, so no landing names its row. Naming the later file makes a second one."""
     pair.lists()
     landing, first = pair.lands()
     pair.lands("Forty too.flac")
     pair.restored(landing)
-    pair.runs(f"crate intake file {shlex.quote(str(first))}")
+    land._hold(pair.cfg, "3", str(first))
     envelope = exited(sync())
     assert _named(envelope) == [] and _jobs() == 0
-    assert pair.held(pair.opener) == ["1", "2", *pair.rows_on(first)]
+    assert pair.held(pair.opener) == ["1", "2", "3"]
+
+
+def test_a_file_recorded_on_a_path_no_rule_maps_is_counted(pair, tmp_path):
+    base = str(tmp_path.parent / "old-drive")
+    pair.sql("UPDATE djmdProperty SET BaseDBDrive = ?, CurrentDBDrive = ?", base + "/", f"{tmp_path}/")
+    landing, recorded = pair.lands()
+    assert str(recorded).startswith(base)
+    restored = pair.restored(landing)
+    assert restored["data"]["totals"]["landings_undone"] == {"files": [], "moved": 1}
+    assert "1 landed file(s)" in _said(restored, restore_cli.LANDINGS_UNDONE)
+
+
+@pytest.mark.parametrize("when", ("before", "after"))
+def test_a_track_another_landed_row_holds_is_that_row_and_names_no_second(pair, when):
+    """A second file of one recording whose own landing stands, landed before the copy or since."""
+    if when == "before":
+        _first, stands = pair.lands("Forty first.flac")
+        landing, file = pair.lands()
+        pair.restored(landing)
+    else:
+        landing, file = pair.lands()
+        pair.restored(landing)
+        pair.stages("Forty first.flac")
+        land._lands("--name", "Second batch")
+        stands = pair.landings()[-1][1]
+    assert pair.rows_on(file) == [] and stands != file
+    pair.lists()
+    envelope = exited(sync())
+    assert _named(envelope) == [] and _jobs() == 0
+    assert pair.held(pair.opener) == ["1", "2", *pair.rows_on(stands)]
+
+
+def test_a_file_landed_again_whose_later_row_was_taken_out_is_none(pair):
+    landing, file = pair.lands()
+    pair.restored(landing)
+    assert _undone(pair) == [file]
+    time.sleep(1.1)  # The session log is in order by whole seconds.
+    pair.runs(f"crate intake file {shlex.quote(str(file))}")
+    pair.sql("DELETE FROM djmdContent WHERE FolderPath = ?", str(file))
+    assert pair.rows_on(file) == [] and _undone(pair) == []
 
 
 def test_a_file_landed_again_is_named_by_no_later_restore(pair):
@@ -241,7 +288,7 @@ def test_a_file_landed_again_is_named_by_no_later_restore(pair):
     pair.runs(f"crate intake file {shlex.quote(str(file))}")
     later, late = pair.lands("Late.flac", OTHER)
     restored = pair.restored(later)
-    assert [one["file"] for one in restored["data"]["totals"]["landings_undone"]] == [str(late)]
+    assert [one["file"] for one in _files(restored)] == [str(late)]
 
 
 def _undone(pair) -> list[Path]:
@@ -299,4 +346,4 @@ def test_landings_that_cannot_be_read_are_said_and_the_restore_still_lands(pair,
     assert pair.rows_on(file) == []
     said = _said(envelope, restore_cli.LANDINGS_UNREAD)
     assert ("no such table" if how == "failed" else "cannot read") in said
-    assert len(envelope["data"]["totals"]["landings_undone"]) == (0 if how == "failed" else 1)
+    assert len(_files(envelope)) == (0 if how == "failed" else 1)

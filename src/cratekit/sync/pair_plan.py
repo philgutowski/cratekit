@@ -4202,12 +4202,15 @@ def _owned(
         landed = reader.landed_since(reader.queued_at[remote_id])
         if landed.get(codes[remote_id]):
             found[remote_id] = landed[codes[remote_id]]
-    # R-3304. A FILE LANDED AGAIN AFTER A RESTORE TOOK ITS ROW is the row that
-    # holds it now, asked by its path, since no job need have queued the track.
+    # R-3304. A TRACK WHOSE LANDED FILE LOST ITS ROW is the standing landed row of
+    # its code, or the row that holds the file again, so no second row is asked for.
+    # No job need have queued it.
     for remote_id in lacking:
         again = _undone(reader, tracks.get(remote_id)) if remote_id not in found else None
-        if again is not None and again.row:
-            found[remote_id] = (again.row,)
+        if again is not None:
+            held = reader.landed_since(None).get(codes[remote_id]) or ((again.row,) if again.row else ())
+            if held:
+                found[remote_id] = held
     return found
 
 
