@@ -121,6 +121,18 @@ def test_a_batch_the_rotation_moved_into_old_plans_the_removal_of_its_playlist_a
     assert [one.state for one in world.plan().steps] == [NOTHING]
 
 
+def test_a_joined_playlist_renamed_with_its_account_playlist_leaves_one_of_it_on_the_account(
+        world, mirrored, installed):
+    """U1217: a landing that gave it the account's new name is mirrored under it, never both."""
+    renamed, gone = "Late Warmup oct 26", world.playlist_id(f"INBOX {BATCHES[0]}")
+    world.mirror(inbox((renamed, (1, 2, 7)), (BATCHES[1], (3,)), (BATCHES[2], (4, 5, 6))))
+    world.run()
+    assert world.held(f"INBOX {renamed}") == ["r1", "r2", "r7"]
+    assert gone not in ledger.mirror_playlist_ids(installed)
+    assert [one for one, _held in world.account.deleted] == [gone]
+    assert [one.state for one in world.plan().steps] == [NOTHING]
+
+
 def test_a_batch_still_under_inbox_that_no_longer_reads_as_one_is_left_not_removed(world, mirrored, installed):
     """An unreadable landing record unrecognises a batch that never left."""
     kept = world.playlist_id(f"INBOX {BATCHES[2]}")

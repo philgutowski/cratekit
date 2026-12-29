@@ -26,13 +26,14 @@ in All Favorites and its month and keeps it out of the batch, so when every
 heart was placed its INBOX playlist takes the name ``without`` the hearts'
 word, ``Tidal playlists`` (``Downloads`` when nothing else is said).
 
-TWO LANDINGS ON ONE DAY FROM ONE SOURCE NEVER SHARE A PLAYLIST: the second gets
+TWO BATCHES ON ONE DAY FROM ONE SOURCE NEVER SHARE A PLAYLIST: the second gets
 `` 2``. A name is taken while its folder is under the music folder or a
 session record keeps it (a shelve's, or a native landing's, which makes no such
 folder, U164), since the native writer adds to an INBOX playlist by name and a
 reused name would merge two batches silently. A Bandcamp batch is named by
 :func:`bandcamp` (U179). An account playlist keeps its own name, dated at the
-end (U113, U175), :func:`inbox_names`.
+end (U113, U175), :func:`inbox_names`, and a later landing of it joins the INBOX
+playlist it has rather than making another (U1217, ``intake.inbox_join``).
 
 THE INBOX PLAYLIST READS THE MONTH AT THE END (U1162). The folder keeps its
 date first name, while a native landing names the batch's INBOX playlist
@@ -55,7 +56,7 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Collection, Iterable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -64,7 +65,7 @@ from datetime import date, datetime, timezone
 from cratekit.acquire import listdoc
 from cratekit.core import config, jobs
 from cratekit.intake import cli as intake_cli
-from cratekit.intake import ingest, landing
+from cratekit.intake import inbox_join, ingest, landing
 
 #: The words for each kind of pass job, in the order they are joined.
 PLAYLISTS = "Tidal playlists"
@@ -326,6 +327,32 @@ def filed_folders(cfg: config.Config) -> dict[str, str]:
     return folders
 
 
+def joined_name(found: inbox_join.Found, account_name: str, taken: Collection[str]) -> tuple[str, str]:
+    """The name a joined INBOX playlist takes (U1217), and the one the record says Cratekit gave it.
+
+    A NAME A PERSON GAVE IT STAYS. Otherwise it changes only when the account
+    playlist was renamed: the new name with the month it first landed, counted
+    past every name ``taken``. What ``crate playlist redate`` made of an old
+    given name is Cratekit's own.
+    """
+    was, given = found.name, found.recorded.given
+    form = account_form(given)
+    redated = old_inbox_form(given) is not None and account_form(was) == form
+    if was != given and not redated:
+        return was, given
+    if form is not None and form[0] == account_name:
+        return was, was
+    if given == account_name or counted_from(given, account_name):
+        return was, was
+    if form is None:
+        landed = inbox_join.local_moment(found.recorded.started)
+        base = dated(account_name, landed.date() if landed else date.today())
+    else:
+        base = f"{account_name} {form[1]}"
+    name = free_inbox(base, set(taken) - {was})
+    return name, name
+
+
 def records(cfg: config.Config) -> list:
     """Every session record, refusing as :func:`free` does when one cannot be read (U1162)."""
     return _records(cfg)
@@ -387,14 +414,43 @@ def dated(account_name: str, day: date) -> str:
     return f"{account_name} {month_word(day)}"
 
 
+_MONTH_END = re.compile(rf"(?s)(?P<account>.+) (?P<month>(?:{'|'.join(MONTH_WORDS)}) \d\d)")
+
+
+def account_form(name: str) -> tuple[str, str] | None:
+    """The account's name and the month word of an INBOX name :func:`dated` made, or None (U1217).
+
+    ``Lisa_10_27_26 oct 26 2`` reads ``("Lisa_10_27_26", "oct 26")``, its count
+    aside, and a name from before U1091 reads as the one ``playlist redate``
+    gives it. A name of neither form is nobody's to take apart.
+    """
+    old = old_inbox_form(name)
+    if old is not None:
+        name = old.base
+    head, _, last = name.rpartition(" ")
+    for text in (name, head if count_of(last) is not None else ""):
+        found = _MONTH_END.fullmatch(text)
+        if found is not None:
+            return found["account"], found["month"]
+    return None
+
+
+def counted_from(name: str, base: str) -> bool:
+    """Whether ``name`` is ``base`` with a count behind it, `` 2`` and on (U1217)."""
+    head, _, last = name.rpartition(" ")
+    return head == base and count_of(last) is not None
+
+
 def inbox_names(wanted: Iterable[str], held: Iterable[str], *, batch: str) -> tuple[str, ...]:
-    """The INBOX playlist each account playlist lands as, in order (U113, U175).
+    """The INBOX playlist each account playlist lands as when none is joined, in order (U113, U175).
 
     The account's name exactly (not a path), then :func:`today`'s month word.
     A name ``held`` under INBOX, the batch's, or one taken earlier in this
     landing gets `` 2`` and on, compared exactly as the database writer finds a
-    playlist, so a second landing in one month is ``<name> dec 26 2``. Every
-    name ends in a month word, so none is the reserved :data:`ANALYZE`.
+    playlist, so two account playlists of one name are ``<name> dec 26`` and
+    ``<name> dec 26 2``. A later landing of one account playlist joins the
+    playlist it has (U1217) and takes no name here, but on the xml bridge.
+    Every name ends in a month word, so none is the reserved :data:`ANALYZE`.
     """
     on = today()
     taken = {*held, batch}

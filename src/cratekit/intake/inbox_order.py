@@ -3,8 +3,9 @@
 PURE: rows in, the target order out. A folder's LIVE children are ordered,
 removed rows never read. In INBOX, the playlist every landing fills with the
 rows awaiting analysis comes first and the Archive folder last; between them
-every ordinary playlist reads newest first by when it was created, a tie going
-to the higher identifier. A year of the Archive has no pins. A node
+every ordinary playlist reads newest first by when it was created, or, for one a
+later landing added tracks to, by that landing (U1217), a tie going to the
+higher identifier. A year of the Archive has no pins. A node
 that is not an ordinary playlist (a folder other than Archive, a smart playlist, a
 row of no recorded kind) is never sorted among the batches: it keeps its slot.
 
@@ -16,7 +17,7 @@ each a gate left waiting. The identifier is the same before and after.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -38,7 +39,8 @@ class Child:
 
     playlist_id: str
     role: str
-    #: When it was created, naive and local, or None when the row records none.
+    #: When it was created, or last gained a landing's tracks (U1217), naive and
+    #: local, or None when the row records none.
     created: datetime | None
     #: Its position now, ``Seq``, 0 when the row records none.
     seq: int
@@ -83,13 +85,18 @@ def _identifier(playlist_id: str) -> tuple[int, int, str]:
     return (0, int(playlist_id), "") if playlist_id.isdigit() else (1, 0, playlist_id)
 
 
-def child(row: Any, *, first: str | None = None, last: str | None = None) -> Child:
+def child(
+    row: Any, *, first: str | None = None, last: str | None = None,
+    raised: Mapping[str, datetime] | None = None,
+) -> Child:
     """A live row as a :class:`Child`. ``first`` names the ordinary playlist pinned first,
     ``last`` the folder pinned last, both by name; ``None`` pins nothing.
 
     A FOLDER NAMED :data:`LEGACY_OLD` beside a ``last`` of another name is the
     Archive's old name (U1120): it reads just above the folder pinned last, so a
     landing leaves INBOX in order whether the rotation has renamed it yet or not.
+    ``raised`` is when a playlist last gained a landing's tracks, by identifier,
+    :func:`inbox_join.raised`'s answer, which wins over an earlier creation.
     """
     name = str(getattr(row, "Name", "") or "")
     if rb_writer.is_folder(row):
@@ -103,7 +110,10 @@ def child(row: Any, *, first: str | None = None, last: str | None = None) -> Chi
         role = FIRST if first is not None and name == first else SORTED
     else:
         role = HELD
-    return Child(str(row.ID), role, _local(getattr(row, "created_at", None)), _number(row.Seq))
+    created, later = _local(getattr(row, "created_at", None)), (raised or {}).get(str(row.ID))
+    if later is not None and (created is None or later > created):
+        created = later
+    return Child(str(row.ID), role, created, _number(row.Seq))
 
 
 def current(children: Iterable[Child]) -> list[Child]:
