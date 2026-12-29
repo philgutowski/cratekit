@@ -585,7 +585,21 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                 for one in listed_keys[place + 1 :]
             )
         }
-        return _stood_in(left, now, shown=listed_keys, alias=alias, order_keys=order_keys, back=back)
+        stood = _stood_in(left, now, shown=listed_keys, alias=alias, order_keys=order_keys, back=back)
+        if stood.unseen_moved and stopped_write is not None and left.finishing == stopped_write.run_id:
+            leads = _leads_past_stop(
+                held,
+                left,
+                _last_stop(stopped_write),
+                listed_order or account_now,
+                listed_keys,
+                rekordbox_keys,
+                gone=frozenset(base.rekordbox).difference(rekordbox_keys),
+                own=frozenset(one.track for one in asked_rows),
+                alias=alias,
+            )
+            stood = replace(stood, unseen_moved=leads)
+        return stood
 
     # U225. The account's order is read as the stopped write's target, each
     # side's change of order against what the write left.
@@ -1872,6 +1886,78 @@ def _at_odds(
     return all(
         pair_merge.order_changed(rows, [key for key in order if key in then]) for order in (both, found, *before)
     )
+
+
+def _leads_past_stop(
+    held: Any,
+    left: Any,
+    stop: pair_stopped.StoppedWrite,
+    reading: Sequence[str],
+    now: Sequence[str],
+    rekordbox: Sequence[str],
+    *,
+    gone: frozenset[str],
+    own: Collection[str],
+    alias: Callable[[str], str],
+) -> bool:
+    """Whether a move kept in ``left``, by a sync since that was finishing ``stop``'s order, still leads (R-3148).
+
+    R-3104's two questions, asked where that stop is no longer the last sync: not where rekordbox
+    stands as the account does or as that stop found it, nor where each track moved is ``gone``
+    from rekordbox since the snapshot, or every one it passed is. WHAT IT PASSED IS TOLD WHERE
+    THE STOP FOUND IT, since the moves of ours since may have taken it past others.
+
+    ONCE A PERSON MOVED THE ACCOUNT AFTER THAT, their order may be the last one made, so the
+    move leads unless rekordbox stands as the account does.
+    """
+    here = set(rekordbox)
+    both = [key for key in now if key in here]
+    if not pair_merge.order_changed(rekordbox, both):
+        return False
+    # ITS START HOLDS WHAT IT ADDED, unlike the order a stop keeps before it asks for that.
+    found = pair_merge.distinct(alias(one) for one in stop.start if one not in own)
+    waited = {alias(one) for unseen in left.may_lead for one in unseen.tracks}.intersection(now)
+    # One it never found there was put where it stands after it, whatever the rest say.
+    if not waited.issubset(found) or not _moved_by_none(held, stop, reading, now, alias=alias):
+        return True
+    if not pair_merge.order_changed([key for key in rekordbox if key in both], found):
+        return False
+    for unseen in left.may_lead:
+        known = [alias(one) for one in unseen.account]
+        for track in {alias(one) for one in unseen.tracks}.intersection(now) - gone:
+            passed = pair_merge.passed_by(track, known, found)
+            # One it is not told to have passed any of leads as the order kept says.
+            if not passed or passed - gone:
+                return True
+    return False
+
+
+def _moved_by_none(
+    held: Any,
+    stop: pair_stopped.StoppedWrite,
+    reading: Sequence[str],
+    now: Sequence[str],
+    *,
+    alias: Callable[[str], str],
+) -> bool:
+    """Whether the account can stand as ``reading`` with no move of a person's since ``stop`` (R-3148).
+
+    Where that stop's own moves can have left it, or a sync since took it from there. Read off
+    the ways kept, so where one is gone from them a person is held to have moved it, and so
+    where no such order holds a track that reads ``now``, to say where it stood. BY KEY, since
+    another release of a track may stand there since, and be moved.
+    """
+    stands = [pair_merge.distinct(map(alias, way)) for way in stop.ways]
+
+    def left(order: Sequence[str]) -> bool:
+        keys = pair_merge.distinct(map(alias, order))
+        known = set(keys).intersection(now)
+        return any(pair_stopped.shows(one, keys) and known.issubset(one) for one in stands)
+
+    for began, end in held.order_ways:
+        if left(began):
+            stands.append(pair_merge.distinct(map(alias, end)))
+    return left(reading)
 
 
 def _unseen_at_lone_stop(

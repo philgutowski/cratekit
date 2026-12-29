@@ -1,0 +1,263 @@
+name = "r3148"
+pass_kind = "full"
+
+[[rows]]
+id = "L1_as_before"
+description = "as_left: neither question is asked after a later skipped sync, as before R-3148"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+        if stood.unseen_moved and stopped_write is not None and left.finishing == stopped_write.run_id:
+'''
+new = '''
+        if False:
+'''
+
+[[rows]]
+id = "L2_any_kept_order"
+description = "as_left: both are asked of an order that was finishing no stopped one"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+        if stood.unseen_moved and stopped_write is not None and left.finishing == stopped_write.run_id:
+'''
+new = '''
+        if stood.unseen_moved and stopped_write is not None:
+'''
+
+[[rows]]
+id = "L3_first_stop"
+description = "as_left: the first of two stops says where Tidal was found, not the last"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+                _last_stop(stopped_write),
+                listed_order or account_now,
+'''
+new = '''
+                stopped_write,
+                listed_order or account_now,
+'''
+
+[[rows]]
+id = "L4_gone_never_held"
+description = "as_left: a track rekordbox never held is read as one taken out of it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+                gone=frozenset(base.rekordbox).difference(rekordbox_keys),
+'''
+new = '''
+                gone=frozenset(listed_keys).difference(rekordbox_keys),
+'''
+
+[[rows]]
+id = "L5_own_counts"
+description = "_leads_past_stop: the stop's own add counts as found on Tidal"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+    found = pair_merge.distinct(alias(one) for one in stop.start if one not in own)
+'''
+new = '''
+    found = pair_merge.distinct(alias(one) for one in stop.start)
+'''
+
+[[rows]]
+id = "L6_came_after"
+description = "_leads_past_stop: a track that came after the stop is judged where the stop found it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+    if not waited.issubset(found) or not _moved_by_none(held, stop, reading, now, alias=alias):
+'''
+new = '''
+    if not _moved_by_none(held, stop, reading, now, alias=alias):
+'''
+
+[[rows]]
+id = "L6_composite_nothing_since"
+description = "what L6 holds: neither a track that came after the stop nor a person's move on Tidal since is looked for"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+pairs_with = "L6_came_after"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+    if not waited.issubset(found) or not _moved_by_none(held, stop, reading, now, alias=alias):
+'''
+new = '''
+    if False:
+'''
+
+[[rows]]
+id = "L7_moved_since"
+description = "_leads_past_stop: a person's move on Tidal since the stop is not looked for"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+    if not waited.issubset(found) or not _moved_by_none(held, stop, reading, now, alias=alias):
+'''
+new = '''
+    if not waited.issubset(found):
+'''
+
+[[rows]]
+id = "L8_as_now"
+description = "_leads_past_stop: rekordbox standing as Tidal does now is never asked"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+    if not pair_merge.order_changed(rekordbox, both):
+        return False
+'''
+new = '''
+'''
+
+[[rows]]
+id = "L9_as_found"
+description = "_leads_past_stop: nor its standing as the stop found Tidal"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+    if not pair_merge.order_changed([key for key in rekordbox if key in both], found):
+        return False
+'''
+new = '''
+'''
+
+[[rows]]
+id = "L10_added_left_out"
+description = "_leads_past_stop: a track the stop is not known to have found is left out of whether the two agree"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+    if not pair_merge.order_changed(rekordbox, both):
+'''
+new = '''
+    if not pair_merge.order_changed(rekordbox, [k for k in both if k in {alias(o) for o in stop.start if o not in own}]):
+'''
+
+[[rows]]
+id = "L11_unread_waits"
+description = "_leads_past_stop: one that still does not read counts as one that came after the stop"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''for one in unseen.tracks}.intersection(now)
+    # One'''
+new = '''for one in unseen.tracks}
+    # One'''
+
+[[rows]]
+id = "L12_track_gone"
+description = "_leads_past_stop: the moved track being gone from rekordbox does not matter"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+        for track in {alias(one) for one in unseen.tracks}.intersection(now) - gone:
+'''
+new = '''
+        for track in {alias(one) for one in unseen.tracks}.intersection(now):
+'''
+
+[[rows]]
+id = "L13_passed_gone"
+description = "_leads_past_stop: nor do those it passed"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+            if not passed or passed - gone:
+'''
+new = '''
+            if True:
+'''
+
+[[rows]]
+id = "L14_none_told"
+description = "_leads_past_stop: one not told to have passed any leads nothing"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+            if not passed or passed - gone:
+'''
+new = '''
+            if passed - gone:
+'''
+
+[[rows]]
+id = "L15_no_later_sync"
+description = "_moved_by_none: what a later sync moved on Tidal reads as a person's"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+            stands.append(pair_merge.distinct(map(alias, end)))
+'''
+new = '''
+            pass
+'''
+
+[[rows]]
+id = "L16_none_holds_it"
+description = "_moved_by_none: an order that does not hold a track that reads says where it stood"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''pair_stopped.shows(one, keys) and known.issubset(one) for'''
+new = '''pair_stopped.shows(one, keys) for'''
+
+[[rows]]
+id = "L17_both_sides_only"
+description = "_leads_past_stop: a track Tidal alone holds is none a person may have moved another past"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''_moved_by_none(held, stop, reading, now, alias=alias)'''
+new = '''_moved_by_none(held, stop, reading, both, alias=alias)'''
+
+[[rows]]
+id = "L18_by_release"
+description = "_moved_by_none: another release of a track is left out of where Tidal stands"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+        return any(pair_stopped.shows(one, keys) and known.issubset(one) for one in stands)
+'''
+new = '''
+        return any(
+            pair_stopped.shows(one, [alias(o) for o in order if o in {x for w in stop.ways for x in w}])
+            and known.issubset(one)
+            for one in stands
+        )
+'''
+
+[[rows]]
+id = "L19_all_not_placed"
+description = "_leads_past_stop: a move a sync has already let lead is asked about too (R-3108)"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+    for unseen in left.may_lead:
+        known = [alias(one) for one in unseen.account]
+        for track in {alias(one) for one in unseen.tracks}.intersection(now) - gone:
+'''
+new = '''
+    for unseen in left.unseen:
+        known = [alias(one) for one in unseen.account]
+        for track in {alias(one) for one in unseen.tracks}.intersection(now) - gone:
+'''
