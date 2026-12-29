@@ -967,13 +967,8 @@ def _judged(
     archived = []
     for one, members in batches:
         action, why, holder = rule.of(one.playlist_id, one.landed, members)
-        archived.append(
-            archive_removal.Archived(
-                one.playlist_id, one.name, one.place, one.recognised_by, one.landed,
-                one.aged_from, one.age_days, members, action, why, holder,
-            )
-        )
-    archived.sort(key=lambda one: (-one.age_days, one.name, one.playlist_id))
+        archived.append(archive_removal.Archived(one, members, action, why, holder))
+    archived.sort(key=lambda one: (-one.batch.age_days, one.name, one.playlist_id))
     return archived, left
 
 

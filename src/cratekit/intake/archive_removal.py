@@ -35,11 +35,14 @@ import unicodedata
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from cratekit.core import active_taxonomy, config, rb_writer, taxonomy, tree_registry
 from cratekit.core.cause import CratekitError, refuse
 from cratekit.intake import inbox_join
+
+if TYPE_CHECKING:
+    from cratekit.intake.rotate import Batch
 
 #: The tables a commit that removes an INBOX playlist may soft delete in, one
 #: value for the rotation and ``inbox split``.
@@ -69,19 +72,21 @@ class Holder:
 class Archived:
     """One playlist a landing made, in a year of Archive, and whether it goes."""
 
-    playlist_id: str
-    name: str
-    #: ``<Archive's taxonomy id> / <year>``.
-    place: str
-    recognised_by: str
-    landed: date
-    aged_from: str
-    age_days: int
+    #: As the rotation's classifier read it, its place ``<Archive's taxonomy id> / <year>``.
+    batch: Batch
     #: Every live membership's content row, in the playlist's order.
     members: tuple[str, ...]
     action: str
     why: str
     holder: Holder | None = None
+
+    @property
+    def playlist_id(self) -> str:
+        return self.batch.playlist_id
+
+    @property
+    def name(self) -> str:
+        return self.batch.name
 
     def identity(self) -> dict[str, Any]:
         """What the digest takes: a removal's every track, and one that stays without its count."""
@@ -92,18 +97,10 @@ class Archived:
         return shown
 
     def to_json(self) -> dict[str, Any]:
-        shown: dict[str, Any] = {
-            "action": self.action,
-            "id": self.playlist_id,
-            "playlist": self.name,
-            "in": self.place,
-            "recognised by": self.recognised_by,
-            "landed": self.landed.isoformat(),
-            "aged from": self.aged_from,
-            "age_days": self.age_days,
-            "tracks": len(self.members),
-            "why": self.why,
+        shown = {
+            **self.batch.to_json(), "action": self.action, "tracks": len(self.members), "why": self.why,
         }
+        shown.pop("year", None)
         if self.holder is not None:
             shown["held by"] = {
                 "id": self.holder.playlist_id,
