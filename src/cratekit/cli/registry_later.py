@@ -1393,4 +1393,18 @@ LATER_VERBS: tuple[Entry, ...] = (
             CLOUD_SYNC_UNREADABLE_GATE,
         ),
     ),
+    # ── A credential an older build wrote, out of the records (U1234) ──────
+    Entry(
+        name="repair.records",
+        summary=(
+            "count, in Cratekit's own records, the account credentials an older build "
+            "wrote in a refused address, and with --apply take them out"
+        ),
+        module="cratekit.cli.verbs.repair_records", builder="build",
+        handler_key="repair.records",
+        # Core, not the ``repair`` module: core writes left them there.
+        emits=frozenset({"diagnostic"}), output_schema="diagnostic/1",
+        #: Cratekit's own state alone, never the database or a file of the library's.
+        writes=frozenset(),
+    ),
 )

@@ -550,6 +550,13 @@ DEFAULT_PROVIDER_MIRROR_CALLS = 1000
 DEFAULT_PROVIDER_RESERVE_SHARE = 0.25
 
 
+#: How long one provider call may take to connect, and how long it may hear
+#: nothing, before it ends saying Tidal did not answer (U1223). A limit on
+#: silence, never on how long an answer that keeps coming takes.
+DEFAULT_PROVIDER_CONNECT_TIMEOUT_S = 10
+DEFAULT_PROVIDER_READ_TIMEOUT_S = 60
+
+
 @dataclass(frozen=True, slots=True)
 class ProviderConfig:
     """How the streaming provider's account is protected from this machine (R-705).
@@ -564,7 +571,8 @@ class ProviderConfig:
     ``night_calls`` and ``night_calls_per_hour`` only lower these for the night
     pass (U293); ``mirror_calls`` is the ceiling of its own the account mirror
     a sync pass plans last runs under, or ``calls_per_command`` where that is
-    higher, never past the hour's budget (R-2817).
+    higher, never past the hour's budget (R-2817); ``connect_timeout_s`` and
+    ``read_timeout_s`` end a call that meets only silence (U1223).
     """
 
     min_interval_s: float = DEFAULT_PROVIDER_MIN_INTERVAL_S
@@ -576,6 +584,8 @@ class ProviderConfig:
     night_calls: int = DEFAULT_PROVIDER_NIGHT_CALLS
     night_calls_per_hour: int = DEFAULT_PROVIDER_NIGHT_CALLS_PER_HOUR
     mirror_calls: int = DEFAULT_PROVIDER_MIRROR_CALLS
+    connect_timeout_s: int = DEFAULT_PROVIDER_CONNECT_TIMEOUT_S
+    read_timeout_s: int = DEFAULT_PROVIDER_READ_TIMEOUT_S
 
 
 #: How many releases one sweep of one favourite label may offer for review,
@@ -627,7 +637,7 @@ class SwipeConfig:
     like: str = "keep"
     dislike: str = "remove"
     #: U994. Whether ``crate swipe serve`` applies a phone's answers on its own,
-    #: with nobody at the gate, after each batch it records. Off as shipped: the
+    #: with nobody at the gate, once they stop coming (U1229). Off as shipped: the
     #: answers then wait for a person to run ``crate swipe apply``.
     auto_apply: bool = False
     #: U1040. How many clips ``crate sync night`` cuts in one firing, the rest

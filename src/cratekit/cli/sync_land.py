@@ -68,7 +68,7 @@ from collections.abc import Collection, Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable
 
-from cratekit.cli import gates, registry, sync_owned_step, sync_pair_step, tail
+from cratekit.cli import faults, gates, registry, sync_owned_step, sync_pair_step, tail
 from cratekit.cli import jobs as cli_jobs
 from cratekit.cli.output import Envelope, PendingHumanAction
 from cratekit.cli.tail import (
@@ -137,6 +137,8 @@ LAND_VERB_NAME = "sync.land"
 #: The role a land run's record names its pass under (U183),
 #: :attr:`cratekit.cli.gates.RunState.related_runs`.
 PASS_ROLE = "pass_run"
+#: The role it names the run that took the pass under, ``sync night``'s (U1226).
+NIGHT_ROLE = "night_run"
 #: U1113. The role a land run records a quiet pass under, one that queued
 #: nothing new and lists what earlier playlists owe, and the summary key.
 OWED_ROLE = "owed_pass_run"
@@ -579,6 +581,10 @@ def _unknown_pass(
 def _remember(ctx: Context, report: _Pass, pass_run: str) -> None:
     """Record the pass on this run's record now, so a pass that stops later can be continued."""
     ctx.run.related_runs[PASS_ROLE] = pass_run
+    holder = staging_lock.holder_here()
+    if holder and holder != ctx.run.run_id:
+        # The run that took this pass, so a night killed before its end finds it (U1226).
+        ctx.run.related_runs[NIGHT_ROLE] = holder
     if report.summary.get(OWED_KEY) == pass_run:
         # U1113. A QUIET PASS HAS NO INTAKE JOB TO BE KNOWN BY, so its run is
         # recorded under a role of its own, which --pass-run accepts.
@@ -2060,11 +2066,45 @@ def sync_land(ctx: Context) -> Envelope:
 
 
 def _sync_land(ctx: Context) -> Envelope:
+    """The pass, every exception out of it ended through :func:`_ended` (U1226).
+
+    Its record then names the pass and the step whatever was raised, a refusal
+    with no step of its own under the step last begun. A person's interrupt is
+    not caught, so it still stops at once.
+    """
+    pairs = bool(getattr(ctx.args, "pairs", False))
+    report = _report(ctx.progress, pairs=pairs, run_id=ctx.run.run_id)
+    try:
+        return _to_its_gate(ctx, report, pairs)
+    except _Stop as stop:
+        raise _ended(report, stop) from None
+    except (Exception, SystemExit) as exc:  # noqa: BLE001 - see the docstring
+        met = (
+            exc if isinstance(exc, CratekitError)
+            else CratekitError(faults.cause_of(exc, ctx.run.run_id))
+        )
+        if not _a_pass(ctx, report):
+            report.summary["pass_run"] = None
+        raise _ended(report, _Stop(report.at or PREFLIGHT, met)) from None
+
+
+def _a_pass(ctx: Context, report: _Pass) -> bool:
+    """Whether the run the report names can be continued: a ``sync all`` that
+    queued nothing is named there too, and ``--pass-run`` refuses it (U1226)."""
+    named = report.summary.get("pass_run")
+    if not named or ctx.run.related_runs.get(PASS_ROLE) == named:
+        return bool(named)
+    try:
+        with jobs.open_store() as store:
+            return _known_pass(store, str(named), _load())
+    except Exception:  # noqa: BLE001 - unread, the name is kept and --pass-run judges it
+        return True
+
+
+def _to_its_gate(ctx: Context, report: _Pass, pairs: bool) -> Envelope:
     from cratekit.sync import leftovers  # noqa: PLC0415 - one module's path
 
     cfg = _load()
-    pairs = bool(getattr(ctx.args, "pairs", False))
-    report = _report(ctx.progress, pairs=pairs, run_id=ctx.run.run_id)
     report.summary[LEFTOVERS_LOG] = str(leftovers.path_of(cfg))
     only = tuple(getattr(ctx.args, "only", None) or ())
     taken = _resolve(report, cfg, ctx.args.pass_run, only) if ctx.args.pass_run else None
@@ -2164,10 +2204,7 @@ def _sync_land(ctx: Context) -> Envelope:
             # opened since the preflight, for the download and the tail, so the
             # pass checks again before it plans a pair, the owned gates or the
             # rotation, and stops at the pair step, continuable.
-            try:
-                _closed_again(report, cfg, PAIR)
-            except _Stop as stop:
-                raise _ended(report, stop) from None
+            _closed_again(report, cfg, PAIR)
         if pairs and sync_pair_step.needs_acknowledgment(_pairs_planned(report)):
             # U1089. NOTHING LANDS, AND THE PAIRS NEED THE ACKNOWLEDGMENT: the
             # pass stops there as a landing does, never minting it, so the
@@ -2201,8 +2238,6 @@ def _sync_land(ctx: Context) -> Envelope:
         return _attended(ctx, report, stop)
     except _Choose as choose:
         return _choose(ctx, report, choose)
-    except _Stop as stop:
-        raise _ended(report, stop) from None
     return ctx.envelope(data=report.data(), outcome=Outcome.NO_OP, warnings=report.warnings)
 
 

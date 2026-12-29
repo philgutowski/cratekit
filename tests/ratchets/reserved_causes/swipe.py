@@ -62,7 +62,8 @@ KEBAB_LITERALS = {
         'backup-not-fresh', 'library-volume-mismatch', 'library-volume-unmounted', 'rekordbox-running',
     ],
     'swipe/service.py': [
-        'no-referrer', 'no-store', 'swipe-batch-invalid', 'swipe-not-found',
+        # 2026-12-29, U1229: 'swipe-deal-busy', a third deal told to try again.
+        'no-referrer', 'no-store', 'swipe-batch-invalid', 'swipe-deal-busy', 'swipe-not-found',
         'swipe-pair-limited', 'swipe-pair-refused', 'swipe-playlist-unknown',
         'swipe-request-invalid', 'swipe-service-failed', 'swipe-token-refused', 'utf-8',
     ],

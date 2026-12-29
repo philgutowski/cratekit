@@ -156,6 +156,9 @@ from cratekit.core.config_schema import (
     DEFAULT_PROVIDER_CALLS_PER_HOUR as DEFAULT_PROVIDER_CALLS_PER_HOUR,
 )
 from cratekit.core.config_schema import (
+    DEFAULT_PROVIDER_CONNECT_TIMEOUT_S as DEFAULT_PROVIDER_CONNECT_TIMEOUT_S,
+)
+from cratekit.core.config_schema import (
     DEFAULT_PROVIDER_COOLDOWN_S as DEFAULT_PROVIDER_COOLDOWN_S,
 )
 from cratekit.core.config_schema import (
@@ -172,6 +175,9 @@ from cratekit.core.config_schema import (
 )
 from cratekit.core.config_schema import (
     DEFAULT_PROVIDER_NIGHT_CALLS_PER_HOUR as DEFAULT_PROVIDER_NIGHT_CALLS_PER_HOUR,
+)
+from cratekit.core.config_schema import (
+    DEFAULT_PROVIDER_READ_TIMEOUT_S as DEFAULT_PROVIDER_READ_TIMEOUT_S,
 )
 from cratekit.core.config_schema import (
     DEFAULT_PROVIDER_RESERVE_SHARE as DEFAULT_PROVIDER_RESERVE_SHARE,

@@ -550,6 +550,9 @@ class RunState:
     #: answers it was planned on rather than asking its providers again. Kept
     #: once the gate passes, so a continue after a broken apply reads the same.
     frozen: dict[str, Any] = field(default_factory=dict)
+    #: Why this run's last invocation failed (U1226): when, the reason, its words
+    #: and the file its traceback is in. None for a run that did not fail.
+    failed: dict[str, Any] | None = None
     #: Whether this invocation withdrew an offer (U1206), never recorded.
     withdrew: bool = field(default=False, repr=False, compare=False)
 
@@ -597,6 +600,8 @@ class RunState:
             record["screens"] = {name: one.to_json() for name, one in sorted(self.screens.items())}
         if self.frozen:
             record["frozen"] = dict(sorted(self.frozen.items()))
+        if self.failed:
+            record["failed"] = dict(self.failed)
         return record
 
     @classmethod
@@ -646,6 +651,7 @@ class RunState:
                 if isinstance(data.get("frozen"), dict)
                 else {}
             ),
+            failed=dict(data["failed"]) if isinstance(data.get("failed"), dict) else None,
         )
 
 
@@ -681,6 +687,25 @@ def save(state: RunState) -> Path:
         json.dumps(state.to_json(), indent=2, sort_keys=True).encode() + b"\n", path
     )
     return path
+
+
+def save_failed(state: RunState, failed: Mapping[str, Any]) -> None:
+    """Keep that ``state``'s run failed, and nothing else the failing run changed (U1226).
+
+    A run already on disk is written as it stood there, so a gate it cleared or
+    an answer it took on the way to the failure is not kept by the failure. A
+    new run is kept with its command and the runs it is bound to alone, holding
+    no answer and no offer, so a failure never leaves a run to continue.
+    """
+    if run_path(state.run_id).exists():
+        kept = load(state.run_id)
+    else:
+        kept = RunState(
+            run_id=state.run_id, verb=state.verb, created=state.created, argv=state.argv,
+            related_runs=dict(state.related_runs),
+        )
+    kept.failed = dict(failed)
+    save(kept)
 
 
 def load(run_id: str) -> RunState:

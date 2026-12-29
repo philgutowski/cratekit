@@ -139,6 +139,15 @@ and branch on `data.summary.night.outcome`:
 - **`waiting-at-acknowledgment`.** Mint the acknowledgment as below, then
   continue the night's pass with `crate --output json sync land --pass-run
   PASS_RUN`, the run in `data.summary.night.pass_run`, and read it as below.
+- **`started` with `running` true.** The night's pass is running now; wait for
+  it to end and read the record again.
+- **`stopped` with `reason` `internal-error`, a `fault_file` or a
+  `fault_unwritten`, or `started` with `running` false, and a `pass_run`**
+  (U1226). A fault or a kill ended the night's pass and left what it staged:
+  continue it with the command in
+  `data.summary.night.next`, and read it as below. Put
+  `data.summary.night.cause` and `step` in the report, never the traceback in
+  `fault_file`, which stays on the Mac.
 - **Anything else**, or no record: run the pass below. A night that stopped
   or was refused says why in `data.summary.night.line`; carry it into the
   report. `settled` means the night's pass has landed since, by its native

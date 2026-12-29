@@ -18,7 +18,7 @@ from __future__ import annotations
 import errno
 import os
 import sqlite3
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -736,6 +736,7 @@ def deal(
     store: AnswerStore, *, phone: str, rows: Iterable[str], now: datetime,
     waits: deck.Waits, count: int, seed: int, released: Iterable[str] = (),
     sort: str = deck.SHUFFLE, added: Mapping[str, str] | None = None,
+    present: Callable[[str], bool] | None = None,
 ) -> tuple[list[str], int, dict[str, Latest]]:
     """Deal ``count`` rows to one phone and record them dealt, in one transaction.
 
@@ -750,6 +751,11 @@ def deal(
     record; a row never dealt to this phone, or dealt to another, is untouched.
 
     ``sort`` and ``added`` are :func:`deck.order`'s (U1046).
+
+    ``present`` is asked of each row as its turn comes, until the deal is full
+    (U1229): one it refuses is passed over, neither dealt, recorded nor counted
+    as left. The rows after the last one dealt are counted unasked, so what is
+    left may count some it would refuse; a deal that came short asked them all.
     """
     let_go = sorted({str(content_id) for content_id in released})
     with store.immediate() as conn:
@@ -758,7 +764,15 @@ def deal(
         held = tuple(_recorded(r) for r in conn.execute("SELECT * FROM answers ORDER BY arrival"))
         ordered = deck.order(rows, held, _dealt(conn), phone=phone, now=now, waits=waits,
                              seed=seed, sort=sort, added=added, revoked=revoked_phones(conn))
-        chosen = ordered[:count]
+        chosen: list[str] = []
+        passed = 0
+        for content_id in ordered:
+            if len(chosen) == count:
+                break
+            if present is None or present(content_id):
+                chosen.append(content_id)
+            else:
+                passed += 1
         after = max((r.arrival for r in held), default=0)
         stamp = now.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
         conn.executemany(
@@ -766,7 +780,7 @@ def deal(
             "VALUES (?, ?, ?, ?)",
             [(phone, content_id, stamp, after) for content_id in chosen],
         )
-    return chosen, len(ordered) - len(chosen), latest(held)
+    return chosen, len(ordered) - len(chosen) - passed, latest(held)
 
 
 __all__ = [
