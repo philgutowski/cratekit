@@ -32,7 +32,7 @@ id = "R3_beside_any_stop"
 description = "plan_pair: an add beside any stop on record is put there too"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_added.py"]
+tests = ["tests/test_sync_pair_unread_place.py"]
 old = '''
 (unsent or account_adds and stopped_write is None):'''
 new = '''
@@ -100,7 +100,7 @@ id = "R10_any_row_passed"
 description = "_asked_before: a row the stopped order puts past any track counts"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_added.py"]
+tests = ["tests/test_sync_pair_unread_place.py"]
 old = '''
 passed_by(track, one.target, started).intersection(unread)'''
 new = '''
@@ -111,7 +111,7 @@ id = "R11_moved_since"
 description = "_still_last: one moved since counts as last"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_added.py"]
+tests = ["tests/test_sync_pair_unread_place.py"]
 old = '''
         return [key for key in keys[start:] if key in among]
 '''
@@ -124,7 +124,7 @@ id = "R12_traded"
 description = "_still_last: two that traded places are both put there"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_added.py"]
+tests = ["tests/test_sync_pair_unread_place.py"]
 old = '''
 frozenset(set(then) & set(since)) - pair_merge.crossed(then, since)'''
 new = '''
