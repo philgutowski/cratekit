@@ -1165,7 +1165,8 @@ STATE_FILES: tuple[StateFile, ...] = (
     _library(
         "sync_removed_withdrawn_record", "sync_removed_withdrawn.json", SnapshotRole.NEVER_RESTORED,
         "R-2653: releases ``sync removed`` kept since the catalogue answered it no longer "
-        "offers them, or could not say, so a later run keeps them without asking again. "
+        "offers them, or could not say, so a later run keeps them without asking again, and those "
+        "``organize`` kept on a mirrored playlist the same way (U1242). "
         "NEVER_RESTORED: it records the provider's answers.",
         fork=ForkAnswer.STARTS_EMPTY,
         fork_why="What the first person's catalogue answered about their removed tracks.",

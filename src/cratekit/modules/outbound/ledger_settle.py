@@ -235,6 +235,35 @@ def record_mirror_links(cfg: config.Config, links: Mapping[str, tuple[str, str]]
         ledger._write(cfg, document)
 
 
+def record_mirror_swaps(
+    cfg: config.Config, links: Mapping[str, tuple[str, str]], swaps: Mapping[str, tuple[str, Iterable[str]]]
+) -> None:
+    """Follow each release the service replaced, in ONE write: its rows' links and its snapshots (U1242).
+
+    ``links`` is :func:`record_mirror_links`'s; ``swaps`` each old track to the
+    new one and the remote playlists whose snapshot follows it. Every placement
+    of the old track (U236) is the new one's. The refused record is left alone.
+    """
+    if not swaps:
+        return
+    with _open(cfg) as document:
+        for content_id, (remote, isrc) in links.items():
+            document["mirror_links"][str(content_id)] = {"remote": str(remote), "isrc": str(isrc)}
+            document["mirror_misses"].pop(str(content_id), None)
+        for old, (new, followed) in swaps.items():
+            where = {str(one) for one in followed}
+            for record in document["mirrors"].values():
+                for entry in (record.get("playlists") or {}).values():
+                    agreed = _listed(entry, "agreed")
+                    if old in agreed and str(entry.get("remote_id") or "") in where:
+                        entry["agreed"] = sorted({new if one == old else one for one in agreed})
+                for title, tracks in _placements(record.get("placed")).items():
+                    if old in tracks:
+                        kept = {one: at for one, at in tracks.items() if one != old}
+                        _place(record, title, {new: tracks[old], **kept})
+        ledger._write(cfg, document)
+
+
 def record_mirror_misses(
     cfg: config.Config, misses: Mapping[str, tuple[str, Iterable[str]]]
 ) -> None:

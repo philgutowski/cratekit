@@ -53,6 +53,10 @@ A REMOVAL OF THE MIRROR'S OWN IS THE PRODUCT'S TOO (R-3004): a track it was taki
 a playlist when its call raised is read as out of the snapshot there once a whole
 listing lacks it, and as never taken off while it is listed.
 
+A REMOVAL NO PERSON IS KNOWN TO HAVE MADE IS HELD (U1242): the caller names each track
+the service may have taken off, ``kept``, and each addition that may be the release it put
+there instead, ``beside``, which is not queued.
+
 HELD IS NEITHER CARRIED NOR UNDONE: the library and the account are left as
 they are and the gate names it. A playlist never agreed reads its account side
 as its snapshot, so every difference is rekordbox's. A SHORT LISTING carries no
@@ -64,7 +68,7 @@ Layer: modules.
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -92,6 +96,9 @@ HELD = "held"
 
 #: The outcomes the library takes.
 CARRIED = frozenset({MOVE, FOLDER, UNFILE, FAVOURITE, UNFAVOURITE, JOIN, LEAVE})
+
+#: The carried edits that take a track off, each a person's only when the service did not (U1242).
+REMOVALS = frozenset({UNFILE, UNFAVOURITE, LEAVE})
 
 #: The edits that give a track a place, the ones a download is queued for (U204).
 ADDITIONS = frozenset({MOVE, FOLDER, FAVOURITE, JOIN})
@@ -399,6 +406,8 @@ def decide(
     owner: Mapping[str, Sequence[str]],
     filed: Mapping[str, Iterable[tuple[str, str]]] | None = None,
     queued: Mapping[str, Iterable[str]] | None = None,
+    kept: Mapping[str, str] | None = None,
+    beside: Mapping[str, str] | None = None,
 ) -> Decided:
     """Decide every track a person changed on the account, tree by tree. Pure.
 
@@ -406,7 +415,9 @@ def decide(
     carried edit needs exactly one. ``filed`` is each track a mirror download
     queued to the ``(folder, playlist)`` places its landing filed it into
     (U227), and ``queued`` each such track to the titles of the playlists whose
-    job queued it (U230). Each playlist's hold covers its own tree (U204).
+    job queued it (U230). ``kept`` is each track whose removal is held, to why,
+    and ``beside`` each addition not queued, to why (U1242). Each playlist's hold
+    covers its own tree (U204).
     """
     # EVERY TRACK A SNAPSHOT EVER HELD, by the playlists whose base holds it:
     # one the library no longer owns left the collection and is never queued.
@@ -436,7 +447,18 @@ def decide(
         *_decide_each(mine(INBOX), owner, known, tree=INBOX),
         *_decide_each(mine(WIP), owner, known, tree=WIP),
     ]
+    decisions = [_doubted(one, kept or {}, beside or {}) for one in decisions]
     return Decided(decisions=tuple(decisions), holds=_holds(playlists, decisions))
+
+
+def _doubted(one: Decision, kept: Mapping[str, str], beside: Mapping[str, str]) -> Decision:
+    """A decision as it stands, or held when the service may have made the edit (U1242)."""
+    if one.outcome in REMOVALS and one.track in kept:
+        return replace(one, outcome=HELD, why=f"{one.why}, {kept[one.track]}", settle=())
+    if one.acquire and one.track in beside:
+        why = f"put in {', '.join(one.account)} on the account, {beside[one.track]}"
+        return replace(one, why=why, acquire=False)
+    return one
 
 
 def _unread(playlists: Sequence[Mirrored]) -> set[str]:
@@ -925,7 +947,7 @@ def agreed_after(
 
 __all__ = [
     "ADDITIONS", "AGREED", "ASKED_WITHIN", "CARRIED", "FAVORITES", "FAVOURITE", "FOLDER", "GENRE", "HELD",
-    "INBOX", "JOIN", "LEAVE", "MOVE", "NOT_READ", "REKORDBOX", "SERVED_STALE", "TREES", "UNFAVOURITE",
+    "INBOX", "JOIN", "LEAVE", "MOVE", "NOT_READ", "REKORDBOX", "REMOVALS", "SERVED_STALE", "TREES", "UNFAVOURITE",
     "UNCONFIRMED_FOR", "UNFILE", "WIP", "Decided", "Decision", "Hold", "Mirrored", "Place", "agreed_after",
     "agreed_with", "decide", "moment", "placed_after", "unconfirmed_after",
 ]

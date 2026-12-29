@@ -657,6 +657,13 @@ def approving_actor(ctx, spec) -> str:
     return decision.actor if decision is not None else ""
 
 
+def session_approved(ctx, spec) -> bool:
+    """Whether the answer on ``spec``'s gate is a session's own, with no person at it (U1242)."""
+    from cratekit.core.session_ack import SESSION_ACTOR
+
+    return approving_actor(ctx, spec) == SESSION_ACTOR
+
+
 def no_job(state: str, **progress: Any) -> dict[str, Any]:
     """The ``job_state`` payload for a run that correctly queued nothing.
 
@@ -694,6 +701,7 @@ __all__ = [
     "progress_problems",
     "schema_document",
     "schema_fingerprint",
+    "session_approved",
     "schema_names",
     "timestamp",
 ]
