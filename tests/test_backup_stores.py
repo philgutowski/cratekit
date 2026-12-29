@@ -14,6 +14,7 @@ import json
 import shutil
 import sqlite3
 import tempfile
+import threading
 from contextlib import closing, nullcontext
 from datetime import timedelta
 from pathlib import Path
@@ -480,11 +481,18 @@ def test_a_store_that_stays_locked_is_given_up_on(tmp_path, monkeypatch):
     source = tmp_path / "source.db"
     monkeypatch.setattr(backup_stores, "COPY_SECONDS", 0.0)
     monkeypatch.setattr(backup_stores, "LOCK_SECONDS", 0.0)
-    with closing(sqlite3.connect(source, isolation_level=None)) as conn:
+    with closing(sqlite3.connect(source, isolation_level=None, check_same_thread=False)) as conn:
         conn.execute("CREATE TABLE a (x TEXT)")
         conn.execute("BEGIN EXCLUSIVE")
-        with pytest.raises(sqlite3.OperationalError, match="locked"):
-            backup_stores.copy_whole(source, tmp_path / "copy.db")
+        # Let go in the end, so a copy that never gave up ends in a failure here.
+        letting_go = threading.Timer(5, lambda: conn.execute("ROLLBACK"))
+        letting_go.start()
+        try:
+            with pytest.raises(sqlite3.OperationalError, match="locked"):
+                backup_stores.copy_whole(source, tmp_path / "copy.db")
+        finally:
+            letting_go.cancel()
+            letting_go.join()
 
 
 def test_a_failed_send_of_a_store_is_sent_again_by_the_next_quick_run(cfg, music, tmp_path):
