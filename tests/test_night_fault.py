@@ -233,7 +233,7 @@ def test_no_named_credential_reaches_the_record_the_run_or_the_envelope(
 @pytest.mark.parametrize("said", [
     "KeyError: 'token'",
     "cannot import name 'load_config' from 'cratekit.cli.output'",
-    "no file at '/Volumes/Made Up/2024/Night Track (Extended Mix).flac'",
+    "no file at '/music/2024/Night Track (Extended Mix).flac'",
     "run 2026-12-19T04:16:06Z-288b122d74b73f06 stopped",
 ])
 def test_an_ordinary_sentence_is_kept_as_it_is(said):
