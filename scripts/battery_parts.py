@@ -16,8 +16,9 @@ each reading the last times could read two different ones, and lose a file.
 `gather` joins the parts' reports into the one `junit.xml` that
 `macos_battery_summary.py` reads, and prints each check's outcome over all of
 them. A check is `success` only when every part says so, and the suite only when
-every file of the plan ran, in its own part and no other. A part with no record or
-no readable report was cut off or never ran, which is `missing`, never green.
+every file of the plan ran, in its own part and no other, so a test file with no
+test in it is red too. A part with no record, or a suite with no readable report,
+was cut off or never ran, which is `missing`, never green.
 """
 
 from __future__ import annotations
@@ -94,24 +95,32 @@ class Gathered:
     seconds: dict[str, float] = field(default_factory=dict)
 
 
-def _file_of(classname: str, modules: Mapping[str, str]) -> str | None:
-    """The test file a report's `classname` names, a class inside it or not."""
-    words = classname.split(".")
+def _file_of(case: ET.Element, modules: Mapping[str, str]) -> str | None:
+    """The test file a report's case is of, in a class or not. A file that skips whole
+    at its import has an empty `classname` and the file in `name`."""
+    words = (case.get("classname") or case.get("name") or "").split(".")
     for end in range(len(words), 0, -1):
         if (found := modules.get(".".join(words[:end]))) is not None:
             return found
     return None
 
 
-def _read_part(folder: Path) -> tuple[dict, ET.Element] | None:
-    """A part's record and its report, or None when either cannot be read."""
+def _read_record(path: Path) -> dict | None:
+    """A part's own record, or None when it cannot be read."""
     try:
-        record = json.loads((folder / "part.json").read_text())
-        report = ET.parse(folder / "junit.xml").getroot()
+        record = json.loads(path.read_text())
         float(record["seconds"]), float(record["limit"])
-    except (OSError, ValueError, TypeError, KeyError, ET.ParseError):
+    except (OSError, ValueError, TypeError, KeyError):
         return None
-    return record, report
+    return record
+
+
+def _read_report(path: Path) -> ET.Element | None:
+    """A part's junit report, or None when it cannot be read."""
+    try:
+        return ET.parse(path).getroot()
+    except (OSError, ET.ParseError):
+        return None
 
 
 def gather(plan: Sequence[Sequence[str]], folder: Path, result: str) -> Gathered:
@@ -126,24 +135,30 @@ def gather(plan: Sequence[Sequence[str]], folder: Path, result: str) -> Gathered
     ran: dict[str, set[int]] = {}
     for number, _share in enumerate(plan, start=1):
         label = f"part {number} of {len(plan)}"
-        read = _read_part(folder / f"part-{number}")
-        if read is None:
-            out.notes.append(f"{label} left no record or no report: it was cut off or never ran")
+        record = _read_record(folder / f"part-{number}" / "part.json")
+        report = _read_report(folder / f"part-{number}" / "junit.xml")
+        if record is None:
+            out.notes.append(f"{label} left no record: it was cut off or never ran")
             for check in CHECKS:
                 said[check].append(MISSING)
             continue
-        record, report = read
         for check in CHECKS:
             said[check].append(str(record.get(check) or MISSING))
+        if report is None:
+            # Its minutes and its other checks still stand, and say how it was cut off.
+            said["suite"][-1] = MISSING
+            out.notes.append(f"{label} left no report: its suite was cut off or never ran")
         took, limit = float(record["seconds"]) / 60, float(record["limit"])
         out.notes.append(f"{label} took {took:.0f} of its {limit:.0f} minutes")
         if took >= WARN_AT * limit:
             out.notes.append(
                 f"warning: {label} is at {WARN_AT:.0%} of its limit or over, and a part cut off is red"
             )
+        if report is None:
+            continue
         out.suites += report.iter("testsuite")
         for case in report.iter("testcase"):
-            if (name := _file_of(case.get("classname", ""), modules)) is not None:
+            if (name := _file_of(case, modules)) is not None:
                 ran.setdefault(name, set()).add(number)
                 out.seconds[name] = out.seconds.get(name, 0.0) + float(case.get("time") or 0)
     for check, each in said.items():

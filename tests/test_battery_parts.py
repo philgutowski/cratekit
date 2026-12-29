@@ -90,6 +90,24 @@ def test_an_unreadable_record_of_times_reads_as_none(tmp_path, written):
     assert parts.read_times(path) == {}
 
 
+def test_both_of_pytest_s_name_patterns_are_read(tmp_path):
+    (tmp_path / "tests" / "deep").mkdir(parents=True)
+    for name in ("test_a.py", "deep/b_test.py", "deep/test_c.py", "_helper.py", "conftest.py"):
+        (tmp_path / "tests" / name).write_text("")
+    assert parts.collected_files(tmp_path) == [
+        "tests/deep/b_test.py", "tests/deep/test_c.py", "tests/test_a.py",
+    ]
+
+
+def test_a_part_with_no_file_is_refused_rather_than_run_as_the_whole_suite(tmp_path):
+    """An empty list of files would have pytest run everything."""
+    plan, out = tmp_path / "plan.json", tmp_path / "files.txt"
+    plan.write_text(json.dumps([["tests/test_a.py"], []]))
+    with pytest.raises(SystemExit, match="part 2 holds no file"):
+        parts.main(["files", "--plan", str(plan), "--part", "2", "--out", str(out)])
+    assert not out.exists()
+
+
 # What both parts say together.
 
 PLAN = [["tests/test_a.py", "tests/deep/test_c.py"], ["tests/test_b.py"]]
@@ -157,8 +175,37 @@ def test_a_part_cut_off_or_never_run_is_missing_and_never_green(tmp_path, number
         (home / "junit.xml").write_text("<testsuites><testsuite>")
     # Even were the runner to call the parts a success.
     found = parts.gather(PLAN, tmp_path, "success")
-    assert found.outcomes == dict.fromkeys(CLEAN, "missing")
-    assert f"part {number} of 2 left no record or no report: it was cut off or never ran" in found.notes
+    if left in ("nothing", "no-record"):
+        assert found.outcomes == dict.fromkeys(CLEAN, "missing")
+        assert f"part {number} of 2 left no record: it was cut off or never ran" in found.notes
+    else:
+        assert found.outcomes == {**CLEAN, "suite": "missing"}
+        assert (
+            f"part {number} of 2 left no report: its suite was cut off or never ran" in found.notes
+        )
+
+
+def test_a_part_cut_off_at_its_limit_still_says_its_minutes(tmp_path):
+    """The night this split exists for: a timeout is told from a part that never started."""
+    _part(tmp_path, 1)
+    _part(tmp_path, 2, minutes=90, suite="cancelled")
+    (tmp_path / "part-2" / "junit.xml").unlink()
+    found = parts.gather(PLAN, tmp_path, "failure")
+    assert found.outcomes == {**CLEAN, "suite": "missing"}
+    assert "part 2 of 2 took 90 of its 90 minutes" in found.notes
+    assert any(note.startswith("warning: part 2 of 2") for note in found.notes)
+
+
+def test_a_file_that_skips_whole_at_its_import_ran_in_its_part(tmp_path):
+    """Pytest reports it with an empty classname and the module as the name."""
+    _part(tmp_path, 1)
+    _part(tmp_path, 2)
+    report = tmp_path / "part-2" / "junit.xml"
+    report.write_text(
+        '<testsuites><testsuite><testcase classname="" name="tests.test_b" time="0.0">'
+        "<skipped/></testcase></testsuite></testsuites>"
+    )
+    assert parts.gather(PLAN, tmp_path, "success").outcomes == CLEAN
 
 
 @pytest.mark.parametrize("result", ["failure", "cancelled", "skipped", ""])
@@ -224,6 +271,22 @@ def test_the_battery_waits_on_both_parts_and_runs_whatever_they_did(jobs):
     assert gather["env"]["RESULT"] == "${{ needs.part.result }}"
 
 
+def test_a_red_part_still_leaves_its_record_and_the_battery_still_reads_it(jobs):
+    """`outcome` and never `conclusion`, which `continue-on-error` makes a success."""
+    record = next(step for step in jobs["part"]["steps"] if step.get("name") == "Record")
+    assert record["if"] == "always()"
+    assert record["env"] == {
+        check.upper(): f"${{{{ steps.{check}.outcome }}}}" for check in parts.CHECKS
+    }
+    moved = [
+        step for job in ("part", "battery") for step in jobs[job]["steps"]
+        if step.get("uses", "").startswith(("actions/upload-artifact@", "actions/download-artifact@"))
+    ]
+    before_the_suite, *after = moved
+    assert "if" not in before_the_suite, "a part with no plan has nothing to run"
+    assert len(after) == 4 and all(step["if"] == "always()" for step in after)
+
+
 def test_the_limit_a_part_is_warned_by_is_the_job_s_own(jobs):
     assert jobs["part"]["env"]["LIMIT"] == jobs["part"]["timeout-minutes"] == 90
     assert jobs["part"]["env"]["PART"] == "${{ matrix.part }}"
@@ -269,16 +332,21 @@ def test_the_workflow_s_own_scripts_go_from_the_split_to_one_verdict(jobs, tmp_p
     if cut_off:
         (tmp_path / "macos-battery-parts" / "part-2" / "junit.xml").unlink()
     ids = {"IDS": str(tmp_path / "ids")}
+    earlier = tmp_path / "ids" / "times.json"
+    earlier.parent.mkdir()
+    earlier.write_text(json.dumps(dict.fromkeys(sum(plan, []), 9.0)))
     said = _run(jobs["battery"], "Gather", tmp_path, RESULT="success", **ids).split()
     outcome = "missing" if cut_off else "success"
-    assert said == [f"{check}={outcome}" for check in ("ruff", "suite", "scan")]
-    _run(jobs["battery"], "Summary", tmp_path, SHA="a" * 40, RUFF=outcome, SUITE=outcome,
-         SCAN=outcome, **ids)
+    assert said == ["ruff=success", f"suite={outcome}", "scan=success"]
+    _run(jobs["battery"], "Summary", tmp_path, SHA="a" * 40, RUFF="success", SUITE=outcome,
+         SCAN="success", **ids)
     line = (tmp_path / "macos-battery" / "summary.txt").read_text()
     ran = sum(len(share) for share in (plan[:1] if cut_off else plan))
     word = "red" if cut_off else "green"
     assert line.startswith(f"macOS battery {word} at {'a' * 40}: {ran} passed, ")
     assert "  part 1 of 2 took 0 of its 90 minutes\n" in line
     # The next run's split reads this one's seconds, kept beside the failing ids.
-    times = parts.read_times(tmp_path / "ids" / "times.json")
-    assert len(times) == ran and set(times.values()) == {1.5}
+    # A file whose part was cut off keeps the seconds it had.
+    times = parts.read_times(earlier)
+    assert {times[name] for name in plan[0]} == {1.5}
+    assert {times[name] for name in plan[1]} == {9.0 if cut_off else 1.5}

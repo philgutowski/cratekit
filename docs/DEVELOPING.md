@@ -468,8 +468,8 @@ the junit report. It runs in two parts at once (U1222), and
 once by the seconds each took in the run before, kept in the same cache entry, a
 file with none by its size; each `part` job runs ruff, its files and the scan;
 and `gather`, in the `battery` job, joins the two reports, checks that every file
-ran once in its own part, and reads a part with no record as `missing`, which is
-red. The summary ends with each part's minutes, and a warning at 80 percent of
+ran once in its own part (a test file holding no test at all reads red), and
+reads a part with no record or report as `missing`, which is red. The summary ends with each part's minutes, and a warning at 80 percent of
 the limit, which is the time to raise `PARTS` and the workflow's `part` list
 together. `.github/workflows/release.yml` (U1181) starts only when
 dispatched by hand, with a `bump`, the `sha` it was judged on and `cut`, false
