@@ -598,7 +598,9 @@ purchase or a seller he has not registered.
    `main`, list the rest for Phillip, and never touch a `grok/` branch.
 4. rekordbox and rekordboxAgent both gone, no Cratekit job running, desktop
    control released, the volume copies folder deleted with every copy in
-   it, and the throwaway audio deleted.
+   it, and the throwaway audio deleted. Every test playlist the sitting or a
+   worker made is gone from rekordbox and the account with its copies, or named
+   on an open card, as CLAUDE.md's rule on test playlists says.
 4a. **The keychain handed to the night.** After the sitting's last account
    call, run `keychain_touch.py` with the night's interpreter while Phillip
    is still at the Mac, so a prompt the night would meet at its hour is
