@@ -38,6 +38,7 @@ from tests.test_backup_quick import (
     _planned,
     _portion,
     _remote,
+    _unlistable,
     _write,
 )
 from tests.test_backup_quick import music as music  # noqa: PLC0414
@@ -304,6 +305,7 @@ def test_a_quick_run_that_sends_no_store_keeps_what_the_record_held_of_it(cfg, m
         _, outcome = _backup(cfg, at=MOMENT + 2 * HOUR, runner=runner)
         assert _portion(outcome, FILES).ran
         assert not backup_stores.LABELS & set(runner.labels())
+        assert backup_record.read_manifest()[0].entries[_rel(cfg, _swipe(cfg))].sha256
         assert _planned(cfg, MOMENT + 3 * HOUR).kind == backup_facts.KIND_SKIPPED
 
 
@@ -319,7 +321,9 @@ def test_the_copy_sent_is_the_one_counted_and_recorded(cfg, music, tmp_path):
         rel = _rel(cfg, _swipe(cfg))
         size = (_remote(tmp_path) / "mirror" / rel).stat().st_size
         # The fact file the run before wrote is the third file sent.
-        assert files.comparison["sent"] == 3
+        # Those two and the store each replaced a copy, which was archived.
+        assert files.comparison["sent"] == 3 and files.comparison["mode"] == "quick"
+        assert files.comparison["archived"] == 2
         assert files.measures["sent"]["new"] == {"files": 1, "bytes": 5}
         assert files.measures["sent"]["changed"]["files"] == 2
         kept = backup_record.read_manifest()[0].entries[rel]
@@ -336,6 +340,46 @@ def test_a_full_check_counts_the_store_it_sent(cfg, music):
     # The fact file the first run wrote, and the store.
     assert files.comparison["sent"] == 2, files.comparison
     assert files.measures["sent"]["new"]["files"] + files.measures["sent"]["changed"]["files"] == 2
+
+
+def test_the_bytes_counted_are_the_copys_when_the_plan_could_not_take_one(
+    cfg, music, monkeypatch
+):
+    real = backup_stores.copy_whole
+    locked = iter([True])
+
+    def once(source, target):
+        if next(locked, False):
+            raise sqlite3.OperationalError("database is locked")
+        real(source, target)
+
+    with _service(cfg) as held:
+        _answer(held, "first")
+        monkeypatch.setattr(backup_stores, "copy_whole", once)
+        _, outcome = _backup(cfg, at=MOMENT + HOUR)
+    files = _portion(outcome, FILES)
+    kept = backup_record.read_manifest()[0].entries[_rel(cfg, _swipe(cfg))]
+    assert files.ran and kept.size > 0
+    assert files.measures["sent"]["new"]["bytes"] >= kept.size
+
+
+@pytest.mark.parametrize("full", [True, False])
+def test_a_store_gone_between_the_plan_and_the_send_is_no_backup_that_succeeded(
+    cfg, music, tmp_path, full
+):
+    with _service(cfg) as held:
+        _answer(held, "first")
+        _backup(cfg, at=MOMENT + HOUR)
+        _answer(held, "never sent")
+        plan = backup.plan_backup(
+            cfg, now=MOMENT + 2 * HOUR, only=FILES, settings_dirs=(), check=full
+        )
+    _removed(cfg)
+    outcome = backup.run_backup(cfg, plan, runner=Counting(), now=MOMENT + 2 * HOUR)
+    files = _portion(outcome, FILES)
+    assert files.ran is False and "is gone now" in files.detail, files
+    assert _ages(cfg, MOMENT + 2 * HOUR)["files"] == HOUR
+    assert _ids(_backed_up(cfg, tmp_path)) == ["first"]
 
 
 # Anything else that came back still refuses
@@ -397,7 +441,8 @@ def test_a_store_found_removed_and_there_again_refuses(cfg, music, tmp_path):
         runner = Counting()
         outcome = backup.run_backup(cfg, plan, runner=runner, now=MOMENT + 2 * HOUR)
     files = _portion(outcome, FILES)
-    assert files.ran is False and "is there again" in files.detail
+    assert files.ran is False and "no store was sent or archived" in files.detail
+    assert "is there again" in files.detail
     assert not backup_stores.LABELS & set(runner.labels())
     assert _ids(_backed_up(cfg, tmp_path)) == ["first"]
     assert backup_record.read_manifest()[0] is None, "the next run must be the full check"
@@ -440,6 +485,8 @@ def test_a_store_that_cannot_be_copied_fails_the_backup_and_names_it(cfg, music,
     assert (_remote(tmp_path) / "mirror" / "Music" / "added.flac").read_bytes() == b"added"
     assert not backup_stores.LABELS & set(runner.labels())
     assert _ids(_backed_up(cfg, tmp_path)) == ["first"]
+    kept = backup_record.read_manifest()[0]
+    assert (kept is None) is full, "a quick run that failed keeps its record once"
     assert _planned(cfg, MOMENT + 3 * HOUR).kind != backup_facts.KIND_SKIPPED
 
 
@@ -552,6 +599,19 @@ def test_a_root_holding_only_a_store_archives_nothing_from_the_mirror(cfg, real_
     assert not queue.exists()
 
 
+def test_a_store_alone_beside_an_unlistable_folder_is_still_a_library_with_a_file(
+    cfg, real_rclone, monkeypatch
+):
+    shutil.rmtree(cfg.library.root / "Music")
+    shutil.rmtree(cfg.library.root / "db")
+    with _service(cfg) as held:
+        _answer(held, "first")
+        (cfg.library.root / "Sets").mkdir()
+        _unlistable(monkeypatch, "Sets")
+        plan = _planned(cfg, MOMENT)
+    assert plan.refusal is None and plan.kind == backup_facts.KIND_FULL, plan.detail
+
+
 def test_a_rehearsal_sends_no_store_and_its_argv_names_the_copy(cfg, music, tmp_path):
     with _service(cfg) as held:
         _answer(held, "first")
@@ -644,7 +704,19 @@ def test_a_log_that_cannot_be_folded_is_set_aside_and_never_lost(cfg, tmp_path):
     _removed(cfg)
     log.write_bytes(b"the log of a store that is gone")
     backup_stores.fold_target(cfg, target)
-    assert not log.exists() and aside.read_bytes() == b"the log of a store that is gone"
+    assert not log.exists() and aside.read_bytes() == whole, "an earlier log was replaced"
+    second = aside.with_name(aside.name + "-2")
+    assert second.read_bytes() == b"the log of a store that is gone"
+
+
+def test_a_store_open_and_idle_is_folded_and_leaves_nothing_aside(cfg):
+    with _service(cfg) as held:
+        _answer(held, "first")
+        backup_stores.fold_target(cfg, cfg.library.root)
+        alone = cfg.library.root / "main-file-alone.db"
+        shutil.copy(_swipe(cfg), alone)
+        assert _ids(alone) == ["first"]
+        assert not list(_swipe(cfg).parent.glob("*" + backup_stores.SET_ASIDE + "*"))
 
 
 def test_a_restore_folds_only_when_it_copies_the_mirror_and_never_in_a_rehearsal(

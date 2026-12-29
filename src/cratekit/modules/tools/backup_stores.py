@@ -21,6 +21,7 @@ imported last there, because it reads that module's names.
 from __future__ import annotations
 
 import hashlib
+import itertools
 import os
 import sqlite3
 import tempfile
@@ -226,6 +227,8 @@ class Staging:
     def __init__(self, cfg: config.Config, entry: PortionPlan) -> None:
         self._cfg = cfg
         self._entry = entry
+        basis = entry.basis
+        self._planned = basis.entries if isinstance(basis, backup_record.Walk) else {}
         self._folder: tempfile.TemporaryDirectory | None = None
         self._copied: dict[str, backup_record.Entry] = {}
         #: What the send was given, by the copy itself: what the record keeps.
@@ -247,7 +250,7 @@ class Staging:
         lost = backup_record.still_removed(root, self._entry.root_dev, gone)
         if lost:
             self.came_back = bool(gone)
-            return None, f"nothing was archived: {lost}"
+            return None, f"no store was sent or archived: {lost}"
         if self._folder is None:
             # EVERY COPY BEFORE THE FIRST COMMAND, so one that fails leaves the
             # mirror's own copy and its log where they were.
@@ -257,6 +260,13 @@ class Staging:
                     copied = _copy(root, store, Path(self._folder.name))
                     if copied is not None:
                         self._copied[store] = copied
+                    elif store in self._planned:
+                        # What it held is in no copy, so this run cannot say it
+                        # succeeded; the next one reads the store as removed.
+                        raise StoreUnread(
+                            f"{store} was there when this backup was planned and is gone now, "
+                            f"so what was recorded in it since the last backup was not sent"
+                        )
             except StoreUnread as exc:
                 return None, str(exc)
             except OSError as exc:
@@ -279,17 +289,18 @@ class Staging:
 
 
 def settled(
-    cfg: config.Config, entry: PortionPlan, planned: Mapping[str, backup_record.Entry],
+    cfg: config.Config, planned: Mapping[str, backup_record.Entry],
     sent: Mapping[str, backup_record.Entry],
 ) -> dict[str, backup_record.Entry]:
     """What the record keeps of each store after a completed run: the copy sent,
-    the entry a quick run found unchanged, or a DOUBT for one gone since."""
-    recorded = entry.recorded or {}
-    out = {
-        store: planned[store] if recorded.get(store) == planned[store] else backup_record.DOUBT
-        for store in names(cfg) if store in planned
-    }
-    return {**out, **sent}
+    or the entry a quick run found unchanged and so did not send."""
+    return {**{store: planned[store] for store in names(cfg) if store in planned}, **sent}
+
+
+def _free(path: Path) -> Path:
+    """``path``, or the first numbered name after it that nothing holds."""
+    numbered = (path.with_name(f"{path.name}-{n}") for n in itertools.count(2))
+    return next(one for one in itertools.chain((path,), numbered) if not one.exists())
 
 
 def fold_target(cfg: config.Config, target: Path) -> None:
@@ -307,7 +318,7 @@ def fold_target(cfg: config.Config, target: Path) -> None:
         if path.exists():
             fold_log(path)
         if log.exists() and log.stat().st_size:
-            os.replace(log, log.with_name(log.name + SET_ASIDE))
+            os.replace(log, _free(log.with_name(log.name + SET_ASIDE)))
             index.unlink(missing_ok=True)
 
 

@@ -944,7 +944,7 @@ def _quick_commands(
         rel for rel in (*found.rewritten, *found.doubted) if rel not in stores
     ))
     if resend:
-        # THE ONE PLACE A TIME IS IGNORED: these kept size and time while their
+        # A LIBRARY FILE'S TIME IS IGNORED HERE ALONE: these kept size and time while their
         # content moved, or were doubts, and rclone would find each current.
         commands.append(
             Command(
@@ -1799,7 +1799,7 @@ def _settle_record(
                 cfg, excludes,
                 {
                     **backup_record.settled(basis, after),
-                    **backup_stores.settled(cfg, entry, basis.entries, stores),
+                    **backup_stores.settled(cfg, basis.entries, stores),
                 },
                 at=at, token=token,
             )
