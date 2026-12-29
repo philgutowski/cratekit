@@ -63,10 +63,12 @@
           "last_apply": {
             "actor": "app",
             "at": "2025-12-31T12:00:00+00:00",
+            "energy": 0,
             "favourited": 0,
             "genres": 0,
             "removed": 1,
-            "run_id": "run-fixture-apply"
+            "run_id": "run-fixture-apply",
+            "vocals": 0
           },
           "over_limit": null,
           "reason": "rekordbox_open",
