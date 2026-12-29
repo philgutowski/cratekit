@@ -589,6 +589,10 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         "write-lock-held": ExitCode.LIBRARY_BUSY,
         # The job engine's one driver per job lock (U10).
         "job-driver-held": ExitCode.LIBRARY_BUSY,
+        # U1237. A backup is copying the live database, so a write would leave it a
+        # mix of before and after; and a copy whose database moved under it anyway.
+        "database-backup-running": ExitCode.LIBRARY_BUSY,
+        "backup-database-changed": ExitCode.LIBRARY_BUSY,
         # U293. Another pass holds the staging lock; two passes staging at once
         # would each land the other's tracks.
         "staging-held": ExitCode.LIBRARY_BUSY,

@@ -12,6 +12,7 @@ KEBAB_LITERALS = {
         'upgrade-cratekit',
         'utf-8',
     ],
+    'core/backup_lock.py': ['database-backup-running'],  # 2026-12-29, U1237
     'core/binaries.py': [
         'fix-binary-override',
         'from-source',
@@ -49,6 +50,7 @@ KEBAB_LITERALS = {
         'backup-acknowledgment-backup-too-old',
         'backup-acknowledgment-missing',
         'backup-acknowledgment-no-terminal',
+        'backup-database-changed',  # 2026-12-29, U1237
         'backup-destination-foreign',  # 2026-11-30, U977.
         'backup-destination-unreadable',  # 2026-11-30, U977.
         'backup-facts-unreadable',
@@ -77,6 +79,7 @@ KEBAB_LITERALS = {
         'cutover-tree-undeclared',
         'cutover-xml-pending',
         'database-absent',
+        'database-backup-running',  # 2026-12-29, U1237
         'database-open-failed',
         'db-schema-pin-drift',
         'decision-digest-mismatch',  # 2026-11-25, U962
@@ -679,6 +682,7 @@ KEBAB_LITERALS = {
 }
 
 NAMED_WITHOUT_OWN = {
+    'core/backup_lock.py': ['database-backup-running'],  # 2026-12-29, U1237
     'core/rb_adds_only.py': ['adds-only-violated'],  # 2026-12-09, U1092
     # 2026-11-05, U211: the scan's refusal for a process it could not read.
     'core/processes.py': ['rekordbox-absence-unconfirmed'],
@@ -706,6 +710,7 @@ NAMED_WITHOUT_OWN = {
 }
 
 NAMED_WITH_OWN = {
+    'core/backup_lock.py': ['database-backup-running'],  # 2026-12-29, U1237
     'core/rb_adds_only.py': ['adds-only-violated'],  # 2026-12-09, U1092
     # 2026-11-05, U211: the scan's refusal for a process it could not read.
     'core/processes.py': ['rekordbox-absence-unconfirmed'],
@@ -806,6 +811,7 @@ NAMED_WITH_INTEGER = frozenset({
 LITERAL_HOLDERS = {
     'core/active_taxonomy.py': ['config-unusable', 'library-volume-unmounted'],
     'core/backup_facts.py': ['grant-path-access', 'repair-backup-facts', 'upgrade-cratekit'],
+    'core/backup_lock.py': ['database-backup-running'],  # 2026-12-29, U1237
     'core/binaries.py': [
         'fix-binary-override',
         'install-binary',

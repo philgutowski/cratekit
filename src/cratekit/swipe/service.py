@@ -550,6 +550,9 @@ class App:
             # The Mac's rules refused: the phone says why on its status line until it
             # next reads the status, since with the setting off nothing lifts it here.
             message = found.message or auto_apply.SAID.get(found.reason, "")
+            if found.reason == auto_apply.BACKING_UP and self.runner is not None:
+                # U1237: what a run with nobody at the gate may apply is tried again on its own.
+                self.runner.kick(new=False)
             return _reply(409, {"error": {"code": approve.WAITS, "message": message},
                                 "reason": approve.status_code(found.reason)})
         return _reply(200, {"outcome": done.outcome, "run_id": "" if found is None else found.run_id})

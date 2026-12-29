@@ -5,9 +5,11 @@ open again while the copy is on its way to the remote, and a copy read while
 rekordbox writes opens cleanly and is torn. The portion therefore runs each of
 its commands under :func:`watched_runner`, which scans the process table while
 the command runs and stops it when rekordbox or its agent appears, and asks
-:func:`reopened` before each command and after it: both processes still gone,
-and before the identity marker a database still the one the plan fingerprinted.
-Either way the portion is refused ``rekordbox-running``, no record is kept and no
+:func:`reopened` before each command and after it: both processes still gone.
+Otherwise the portion is refused ``rekordbox-running``. Before the identity marker
+and after the last command :func:`changed` asks whether the database is still the
+one the plan read, and one that is not refuses ``backup-database-changed`` (U1237).
+Either way no record is kept and no
 age is published, so nothing half written is counted as fresh. A copy stopped
 before its marker is unmarked, so a restore's default walk steps over it; one
 stopped after it holds a whole database, and its settings or share may be
@@ -43,17 +45,27 @@ STOP_GRACE = 10.0
 STOPPED = "stopped by cratekit: rekordbox or its agent opened while this ran"
 
 
-def reopened(entry: PortionPlan, *, marker: bool = False) -> str:
-    """Why the database portion must stop now, or "" when it may go on.
-
-    ``marker`` is asked before the identity marker, where the database must also
-    still be the one the plan fingerprinted, when it fingerprinted one.
-    """
-    lister = entry.lister
-    if _not_confirmed_gone(lister):
+def reopened(entry: PortionPlan) -> str:
+    """Why the database portion must stop now, or "" when it may go on."""
+    if _not_confirmed_gone(entry.lister):
         return "rekordbox or its agent opened while the database was being backed up"
+    return ""
+
+
+def changed(entry: PortionPlan, *, beside: bool = False) -> str:
+    """Why the copy is not of the database the plan read, or "" when it is (U1237).
+
+    ``beside`` asks the settings and the analysis share too, when the plan
+    fingerprinted them.
+    """
+    if entry.database is not None:
+        files, digest = entry.database
+        if digest is None:
+            return "the database could not be read to tell whether it changed while it was copied"
+        if backup_record.database_fingerprint(files, ()) != digest:
+            return "the database changed while it was copied"
     basis = entry.basis
-    if marker and isinstance(basis, tuple):
+    if beside and isinstance(basis, tuple):
         _key, fingerprint, fileset, folders, _lister = basis
         if backup_record.database_fingerprint(fileset, folders) != fingerprint:
             return "the database or a folder beside it changed while it was copied"
@@ -111,4 +123,4 @@ def run_watched(
     )
 
 
-__all__ = ["STOPPED", "WATCH_EVERY", "reopened", "run_watched", "watched_runner"]
+__all__ = ["STOPPED", "WATCH_EVERY", "changed", "reopened", "run_watched", "watched_runner"]

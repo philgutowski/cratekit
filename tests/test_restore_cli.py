@@ -617,7 +617,9 @@ def _changed_beside_the_sessions_own_record(cfg_value, before: dict) -> set[str]
     """Every path under the library that moved, less what opening a session keeps of itself."""
     root = Path(cfg_value.library.root)
     state = root / ".cratekit"
-    own = {str(state / "local" / "session.lock"), str(state / "local" / "volume.json")}
+    # The lock that keeps a backup off is empty and is let go with the session (U1237).
+    names = ("session.lock", "volume.json", "database-backup.lock")
+    own = {str(state / "local" / name) for name in names}
     history = str(state / "history" / "sessions")
     after = _everything_on_disk(root)
     moved = {p for p in {*before, *after} if before.get(p, 0) != after.get(p, 0)}
