@@ -1,0 +1,238 @@
+name = "u1246"
+pass_kind = "full"
+
+[[rows]]
+id = "M01_unknown_name"
+description = "a --folder name that is not mirrored is dropped in silence"
+file = "src/cratekit/organize/mirror_scope.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_folders.py::test_a_name_that_is_not_mirrored_refuses_the_run_naming_those_that_are", "tests/test_organize_mirror_folders.py::test_an_unknown_folder_ends_the_run_with_no_gate"]
+old = '''    if unknown:
+'''
+new = '''    if False:
+'''
+
+[[rows]]
+id = "M02_refused_folder_named_only"
+description = "a folder the library refuses is said on a run that did not name it"
+file = "src/cratekit/organize/mirror_scope.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_folders.py::test_a_folder_the_library_cannot_decide_is_refused_by_name_and_only_where_named"]
+old = '''refused={name: cause for name, cause in library.refused.items() if mine(name)},'''
+new = '''refused=dict(library.refused),'''
+
+[[rows]]
+id = "M03_answer_over_other_folders"
+description = "an answer continued over other folders is not refused before the account is asked"
+file = "src/cratekit/organize/mirror_scope.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_folders.py::test_an_answer_continued_over_other_folders_is_refused_before_the_account_is_asked"]
+old = '''    if library.named == wanted:
+        return
+'''
+new = '''    if True:
+        return
+'''
+
+[[rows]]
+id = "M04_refused_elsewhere_asked"
+description = "a track a folder left out was refused too is asked about"
+file = "src/cratekit/organize/mirror_scope.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_folders.py::test_what_is_asked_again_leaves_out_a_track_a_folder_left_out_refused_or_holds_a_row_of"]
+old = '''        - of(one for name, one in recorded.items() if name not in mine)
+'''
+new = ''''''
+
+[[rows]]
+id = "M05_refused_row_elsewhere_asked"
+description = "a refused track a folder left out holds a row of is asked about"
+file = "src/cratekit/organize/mirror_scope.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_folders.py::test_what_is_asked_again_leaves_out_a_track_a_folder_left_out_refused_or_holds_a_row_of"]
+old = '''        - theirs
+'''
+new = ''''''
+
+[[rows]]
+id = "M06_beside_is_a_move"
+description = "a track put in Favorites or WIP is read as moved out of its genre"
+file = "src/cratekit/organize/mirror_scope.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_folders.py::test_a_track_put_in_favorites_or_wip_did_not_leave_its_genre_for_it"]
+old = '''    return folder.edits not in (edits.FAVORITES, edits.WIP)'''
+new = '''    return True'''
+
+[[rows]]
+id = "M07_still_here"
+description = "a track a named folder still files is read as moved to the one left out"
+file = "src/cratekit/organize/mirror_scope.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_folders.py::test_a_track_of_two_genres_that_changed_band_is_not_said_to_have_moved_to_the_one_left_out"]
+old = '''            for one in wanted - here:'''
+new = '''            for one in wanted:'''
+
+[[rows]]
+id = "M08_listed_there"
+description = "a track a playlist left out lists already is kept on the named one too"
+file = "src/cratekit/organize/mirror_scope.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_folders.py::test_a_track_a_folder_left_out_already_lists_is_taken_off_the_named_one"]
+old = ''' if one not in listed}'''
+new = '''}'''
+
+[[rows]]
+id = "M09_genre_edit_seen"
+description = "an account edit is planned over though another genre folder is left out"
+file = "src/cratekit/organize/mirror_scope.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_folders.py::test_an_edit_across_two_genres_is_held_and_the_full_run_reads_it_as_if_no_named_one_ran", "tests/test_organize_mirror_folders.py::test_a_track_a_person_moved_away_is_not_put_on_where_rekordbox_moved_it_within_the_named_folder"]
+old = '''    if not any(folder.edits == edits.GENRE for folder in library.left):
+        return frozenset()'''
+new = '''    if True:
+        return frozenset()'''
+
+[[rows]]
+id = "M10_genre_edit_held"
+description = "an edit a genre folder left out has a say in is decided as if all were read"
+file = "src/cratekit/organize/mirror_scope.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_folders.py::test_an_edit_across_two_genres_is_held_and_the_full_run_reads_it_as_if_no_named_one_ran"]
+old = '''        if partial and decision.tree == edits.GENRE:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M11_download_known"
+description = "a track a playlist left out held is counted for download"
+file = "src/cratekit/organize/mirror_scope.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_folders.py::test_a_track_a_playlist_left_out_held_is_not_counted_for_download"]
+old = '''acquire=decision.acquire and decision.track not in known'''
+new = '''acquire=decision.acquire'''
+
+[[rows]]
+id = "M12_moved_stays"
+description = "a track moved to a folder left out is taken off the account"
+file = "src/cratekit/organize/mirror_scope.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_folders.py::test_a_track_moved_to_a_folder_left_out_stays_where_it_is_and_is_said_by_name"]
+old = '''(frozenset(said.staying) if _files(folder) else frozenset())'''
+new = '''frozenset()'''
+
+[[rows]]
+id = "M13_batch_kept"
+description = "an INBOX playlist holding a track that moved to a folder left out is removed"
+file = "src/cratekit/organize/mirror_scope.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_folders.py::test_an_inbox_playlist_whose_batch_left_is_kept_while_a_track_of_it_moved_to_a_folder_left_out"]
+old = '''        if moved:
+'''
+new = '''        if False:
+'''
+
+[[rows]]
+id = "M14_changed_named_only"
+description = "a write to a folder left out is said to change a named plan"
+file = "src/cratekit/organize/mirror_scope.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_folders.py::test_only_what_the_mirror_copies_of_the_folders_planned_counts_as_changed"]
+old = ''' if not then.named or name.strip() in then.named}'''
+new = '''}'''
+
+[[rows]]
+id = "M15_tied_over_all"
+description = "the folders left out are not tied, so a new folder takes the mirror of one renamed"
+file = "src/cratekit/organize/account_mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_folders.py::test_a_new_folder_given_the_old_name_of_one_left_out_waits_for_that_rename"]
+old = '''mirror_tie.tie((*library.folders, *library.left), '''
+new = '''mirror_tie.tie(library.folders, '''
+
+[[rows]]
+id = "M16_tie_recorded_named_only"
+description = "a rename in a folder left out is recorded"
+file = "src/cratekit/organize/account_mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_folders.py::test_a_rename_in_a_folder_left_out_is_not_recorded_and_the_next_full_run_takes_it"]
+old = '''for folder in library.folders:
+            if folder.name in tied.ties:'''
+new = '''for folder in (*library.folders, *library.left):
+            if folder.name in tied.ties:'''
+
+[[rows]]
+id = "M17_refusal_ends_the_run"
+description = "an unknown folder or another plan's answer becomes one refused step"
+file = "src/cratekit/organize/account_mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_folders.py::test_an_answer_continued_over_other_folders_is_refused_before_the_account_is_asked", "tests/test_organize_mirror_folders.py::test_a_name_that_is_not_mirrored_refuses_the_run_naming_those_that_are"]
+old = '''exc.cause.reason in mirror_scope.REFUSES_THE_RUN'''
+new = '''False'''
+
+[[rows]]
+id = "M18_lost_folder_unsaid"
+description = "a named run says of a folder left out that the library lost it"
+file = "src/cratekit/organize/account_mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_folders.py::test_a_recorded_folder_the_library_lost_is_not_named_by_a_run_that_did_not_look"]
+old = ''' if not library.named else ()'''
+new = ''''''
+
+[[rows]]
+id = "M19_digest_names_folders"
+description = "the digest does not carry the folders named"
+file = "src/cratekit/organize/steps.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_folders.py::test_the_digest_names_the_folders_so_two_runs_that_write_alike_are_two_plans"]
+old = '''        if self.folders:
+'''
+new = '''        if False:
+'''
+
+[[rows]]
+id = "M20_frozen_left"
+description = "the frozen plan forgets what was left out"
+file = "src/cratekit/organize/mirror_frozen.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_folders.py::test_an_answer_rebuilds_the_named_plan_with_what_it_left_out"]
+old = '''"left": [folder_json(one) for one in library.left],'''
+new = '''"left": [],'''
+
+[[rows]]
+id = "M21_folder_beside_other_kinds"
+description = "--folder is taken beside another step"
+file = "src/cratekit/organize/cli.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_folders.py::test_folder_beside_any_step_but_the_mirror_is_refused"]
+old = '''    if folders and only != {account_mirror.MIRROR}:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M22_answer_warns"
+description = "an answer over a library written since says nothing on its result"
+file = "src/cratekit/organize/cli.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_folders.py::test_a_library_written_since_is_said_by_the_gate_read_again_and_by_the_answer"]
+old = '''        if run.decided:
+            area.warnings.append('''
+new = '''        if False:
+            area.warnings.append('''
+
+[[rows]]
+id = "M23_unread_said"
+description = "a library that cannot be read again is said to be unchanged"
+file = "src/cratekit/organize/cli.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_folders.py::test_a_library_that_cannot_be_read_again_is_never_said_to_be_unchanged"]
+old = '''        return mirror_scope.unread(exc.cause)
+    return mirror_scope.changed('''
+new = '''        return ""
+    return mirror_scope.changed('''
+
+[[rows]]
+id = "M24_gate_read_again"
+description = "the gate read again says nothing of a library written since"
+file = "src/cratekit/cli/verbs/runs.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_folders.py::test_a_library_written_since_is_said_by_the_gate_read_again_and_by_the_answer", "tests/test_organize_mirror_folders.py::test_a_library_that_cannot_be_read_again_is_never_said_to_be_unchanged"]
+old = '''            "gate": _since_shown(state, waiting_gate(state)),'''
+new = '''            "gate": waiting_gate(state),'''
