@@ -16,3 +16,5 @@ a track makes one INBOX playlist the person had deleted. Nothing is lost.
 
 **Closes when:** a removal older than a later recovery is read as Cratekit's
 only while the row has not been marked removed since. Ledger only.
+
+R-3302 is about the same reader, `inbox_join.removals`, and a different case: a record it cannot read.
