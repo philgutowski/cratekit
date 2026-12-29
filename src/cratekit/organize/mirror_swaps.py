@@ -25,7 +25,7 @@ WHAT IS KEPT STAYS KEPT ON EACH PLAYLIST IT LEFT until that playlist lists it ag
 (R-2653's rule), so a withdrawal lifted later is no person's removal, nor is one a
 release put back on another playlist leaves behind. Only a failed read is asked
 again. The mirror's ledger holds it by playlist
-(:func:`cratekit.modules.outbound.ledger.record_mirror_kept`), apart from the
+(:func:`cratekit.modules.outbound.ledger.record_mirror_swaps`), apart from the
 record ``sync removed`` keeps by release, which one playlist lets go for all.
 
 Layer: modules.
@@ -70,6 +70,11 @@ class Heard:
     agreed: frozenset[str]
     #: What the ledger keeps for this playlist, each track to why and since when.
     kept: Mapping[str, tuple[str, str]] = field(default_factory=dict)
+
+    @property
+    def alone(self) -> str:
+        """What a decision on it covers, as :attr:`mirror_edits.Decision.alone` says it."""
+        return self.place.tree if self.place.tree in _ONE_PLACE else self.place.title
 
     @cached_property
     def on(self) -> frozenset[str]:
@@ -235,17 +240,8 @@ def doubt(
                 })
 
     kept: dict[tuple[str, str], str] = {}
-
-    def keep(track: str, reason: str) -> None:
-        """Remember it on every playlist whose snapshot holds it and whose listing does not."""
-        for each in heard:
-            if (
-                track in under(each.agreed, names) and track not in each.on
-                and track not in held[each.remote_id]
-            ):
-                record.setdefault(each.remote_id, {}).setdefault(track, (reason, since))
-
-    theirs: set[tuple[str, str]] = set()
+    #: Each track doubted anywhere, to the first reason it was.
+    doubted: dict[str, str] = {}
     for one in decided.carried:
         if one.outcome not in edits.REMOVALS:
             continue
@@ -256,12 +252,12 @@ def doubt(
         mine = said_of(one.track, off, one.content_id)
         if before is not None:
             reason, at = before
-            keep(one.track, reason)
+            doubted.setdefault(one.track, reason)
             why = words.get(reason, reason)
             kept[key] = f"but a person may not have taken {mine} off: {why}, kept since {unavailable.day(at)}, {_THEN}"
             continue
         if other := others(off, near, one.content_id):
-            keep(one.track, REPLACED)
+            doubted.setdefault(one.track, REPLACED)
             shown = ", ".join(_said(other[track], track) for track in sorted(other))
             kept[key] = (
                 f"but {shown} is on the account there and may be the same recording as {mine} "
@@ -275,35 +271,38 @@ def doubt(
                 continue
             reason = removed_withdrawn.NOT_OFFERED if answer is False else removed_withdrawn.UNTOLD
             if offers.told(release):
-                keep(one.track, reason)
+                doubted.setdefault(one.track, reason)
             kept[key] = f"but a person may not have taken {mine} off: {words[reason]}, {_THEN}"
             break
-        else:
-            theirs.add(key)
-    # A PLAYLIST A REPLACED RELEASE LEFT WITH NOTHING IN ITS PLACE, whose removal the edit
-    # rule held or did not ask about: its snapshot follows the new release, which the
-    # catalogue offers, so the next run would read a person's removal unless it is kept.
+    # AND A RELEASE REPLACED ELSEWHERE THAT LEFT A PLAYLIST WITH NOTHING IN ITS PLACE, its
+    # removal held by the edit rule or not asked about: the snapshot follows the new release,
+    # which the catalogue offers, so the next run would read a person's removal there.
     for swap in swaps:
-        for each in heard:
-            alone = each.place.title if each.place.tree == edits.INBOX else each.place.tree
-            if (
-                swap.old in each.agreed and not each.on & {swap.old, swap.new}
-                and (swap.new, alone) not in theirs and swap.new not in held[each.remote_id]
-            ):
-                record.setdefault(each.remote_id, {}).setdefault(swap.new, (REPLACED, since))
+        doubted.setdefault(swap.new, REPLACED)
+    # REMEMBERED ON EVERY PLAYLIST IT LEFT, one of a tree not asked today too, BUT NOT WHERE
+    # AN EDIT OF IT IS CARRIED: that is a person's, and the run that answers this one's gate
+    # would read it kept and hold what was approved.
+    carried = {(one.track, one.alone) for one in decided.carried} - set(kept)
+    for each in heard:
+        left = under(each.agreed, names) - under(each.on, names)
+        for track in left & doubted.keys() - held[each.remote_id].keys():
+            if (track, each.alone) not in carried:
+                record.setdefault(each.remote_id, {})[track] = (doubted[track], since)
     return Doubt(kept, beside, record)
 
 
 def followed(
     recorded: Mapping[str, ledger.MirrorFolder], swaps: Iterable[Swap]
 ) -> dict[str, ledger.MirrorFolder]:
-    """The ledger's view as :func:`ledger.record_mirror_swaps` leaves it, for a run's readers."""
+    """The ledger's snapshots and placements as :func:`ledger.record_mirror_swaps` leaves them.
+
+    For the run's own readers, of whom none reads what is kept past this point.
+    """
     names = renamed(swaps)
 
     def one_playlist(entry: ledger.MirrorPlaylist) -> ledger.MirrorPlaylist:
         return replace(
             entry, agreed=None if entry.agreed is None else under(entry.agreed, names),
-            kept=ledger.follow_swaps(entry.kept, names),
         )
 
     return {

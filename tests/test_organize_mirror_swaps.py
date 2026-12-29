@@ -210,6 +210,7 @@ def test_a_replacement_with_no_code_is_kept_named_and_not_queued(world):
     assert area.facts[account_mirror.KEPT_FACT].startswith("1 track(s)")
     # Neither side of it is written, on this run or the next.
     assert world.held(LOW) == [NEW] and agreed(world, LOW) == {"r1"}
+    assert [kept(world, title) for title in HOLDING] == [{"r1": mirror_swaps.REPLACED}] * 4
     assert {one.outcome for one in decisions(world)} == {edits.HELD}
 
 
@@ -247,6 +248,85 @@ def test_a_release_the_catalogue_no_longer_offers_is_kept_even_once_it_is_offere
     world.take_off(LOW, "r1")
     outcomes = {(one.tree, one.outcome) for one in decisions(world)}
     assert outcomes == {(edits.GENRE, edits.UNFILE), (edits.FAVORITES, edits.HELD), (edits.INBOX, edits.HELD)}
+    # And the run that answers its gate reads the same, whatever the others keep.
+    assert {(one.tree, one.outcome) for one in decisions(world)} == outcomes and kept(world, LOW) == {}
+    world.run_all()
+    assert world.places("1") == set() and world.members(world.month) == {"1"}
+
+
+def test_a_removal_in_one_place_is_carried_beside_a_doubt_in_another(world, monkeypatch):
+    """Taken off its band by a person, and off a batch where the recording's other release was put."""
+    world.take_off(LOW, "r1")
+    replaced(world, INBOX_A)
+    world.account.names[NEW] = ("Probe", "Track 1")
+    # Still a favourite under the old release, so this is no swap.
+    outcomes = {(one.tree, one.outcome) for one in decisions(world) if one.track == "r1"}
+    assert outcomes == {(edits.GENRE, edits.UNFILE), (edits.INBOX, edits.HELD)}
+    assert {(one.tree, one.outcome) for one in decisions(world) if one.track == "r1"} == outcomes
+    assert kept(world, LOW) == {} and kept(world, INBOX_A) == {"r1": mirror_swaps.REPLACED}
+    # So the answer to its gate is taken, not refused as stale.
+    bind(monkeypatch, world.account)
+    code, out, _shown = answered("approve", "session")
+    assert code == int(ExitCode.OK), out
+    assert world.places("1") == set() and world.members(world.batch_a) == {"1"}
+
+
+def test_a_batch_removal_beside_a_swap_is_a_persons_on_every_run(world):
+    replaced(world, LOW, SOURCE, MONTHLY)
+    world.take_off(INBOX_A, "r1")
+    outcomes = [(one.track, one.outcome) for one in decisions(world)]
+    assert outcomes == [(NEW, edits.LEAVE)] and kept(world, INBOX_A) == {}
+    assert [(one.track, one.outcome) for one in decisions(world)] == outcomes
+
+
+def test_a_move_of_a_replaced_track_is_not_kept_where_it_left(world):
+    replaced(world, SOURCE, MONTHLY, INBOX_A)
+    world.take_off(LOW, "r1")
+    world.put_in(OTHER, NEW)
+    assert {one.outcome for one in decisions(world)} == {edits.MOVE} and kept(world, LOW) == {}
+    # Not applied, and then taken off the account whole: a person's removal.
+    world.take_off(OTHER, NEW)
+    assert {one.outcome for one in decisions(world)} == {edits.UNFILE}
+
+
+def test_what_a_batch_keeps_follows_a_release_replaced_later(world):
+    world.account.withdrawn.add("r1")
+    world.take_off(INBOX_A, "r1")
+    decisions(world)
+    assert kept(world, INBOX_A) == {"r1": NOT_OFFERED}
+    replaced(world, LOW, SOURCE, MONTHLY)
+    world.run_all()
+    assert kept(world, INBOX_A) == {NEW: NOT_OFFERED}
+    world.run_all()
+    untouched(world)
+
+
+def test_a_kept_track_taken_off_in_rekordbox_too_is_done_with(world):
+    world.account.withdrawn.add("r1")
+    world.take_off(INBOX_A, "r1")
+    world.run_all()
+    assert kept(world, INBOX_A) == {"r1": NOT_OFFERED}
+    world.playlist("", world.batch_a, ["2"])
+    world.sql("DELETE FROM djmdSongPlaylist WHERE PlaylistID = ? AND ContentID = '1'", world.batch_a)
+    world.run_all()
+    assert agreed(world, INBOX_A) == {"r2"} and kept(world, INBOX_A) == {}
+
+
+def test_a_reading_is_recorded_whole_in_one_write(world, monkeypatch):
+    """A snapshot followed with what is kept not said would read the next run as a person's removal."""
+    replaced(world, LOW, SOURCE, MONTHLY)
+    world.take_off(INBOX_A, "r1")
+    world.account.withdrawn.add("r1")
+    told, real = [], ledger._write
+
+    def write(cfg, document):
+        entry = document["mirrors"]["INBOX"]["playlists"][INBOX_A]
+        told.append((NEW in entry["agreed"], "kept" in entry))
+        real(cfg, document)
+
+    monkeypatch.setattr(ledger, "_write", write)
+    world.plan()
+    assert (True, True) in told and (True, False) not in told
 
 
 def test_a_catalogue_that_cannot_be_asked_keeps_the_track_and_records_nothing(world, monkeypatch):

@@ -221,7 +221,7 @@ def _mirror_document(value: Mapping[str, Any]) -> dict[str, Any]:
                 ),
                 **({"unconfirmed": asked} if (asked := _asked(record)) else {}),
                 **({"removing": taking} if (taking := _listed(record, "removing")) else {}),
-                **({"kept": kept} if (kept := _placements(record.get("kept"))) else {}),
+                **({"kept": kept} if (kept := _still_kept(record)) else {}),
             }
             for title, record in (value.get("playlists") or {}).items()
             if isinstance(record, Mapping) and record.get("remote_id")
@@ -307,6 +307,20 @@ def _placements(value: Any) -> dict[str, dict[str, str]]:
 def _asked(record: Mapping[str, Any]) -> dict[str, str]:
     """A mirrored playlist's unconfirmed adds, track to when each was asked for (R-2986)."""
     return _placements({"asked": record.get("unconfirmed")}).get("asked", {})
+
+
+def _still_kept(record: Mapping[str, Any]) -> dict[str, dict[str, str]]:
+    """A mirrored playlist's kept tracks its snapshot still holds, by why (U1242).
+
+    One out of the snapshot was taken off in rekordbox too, so it is done with, and
+    put back there later it is a track like any other.
+    """
+    agreed = set(_listed(record, "agreed"))
+    kept = {
+        reason: {track: since for track, since in tracks.items() if track in agreed}
+        for reason, tracks in _placements(record.get("kept")).items()
+    }
+    return {reason: tracks for reason, tracks in kept.items() if tracks}
 
 
 def _kept(record: Mapping[str, Any]) -> dict[str, tuple[str, str]]:
@@ -772,7 +786,6 @@ from cratekit.modules.outbound.ledger_settle import (  # noqa: E402, F401
     record_label_pruned,
     record_label_tracks,
     record_mirror_agreed,
-    record_mirror_kept,
     record_mirror_links,
     record_mirror_misses,
     record_mirror_refused,

@@ -421,8 +421,8 @@ def decide(
     queued to the ``(folder, playlist)`` places its landing filed it into
     (U227), and ``queued`` each such track to the titles of the playlists whose
     job queued it (U230). ``kept`` is each removal held, by its track and
-    :attr:`Decision.alone`, to why, and ``beside`` each addition not queued, to why (U1242). Each playlist's hold
-    covers its own tree (U204).
+    :attr:`Decision.alone`, to why, and ``beside`` each addition not queued, to
+    why (U1242). Each playlist's hold covers its own tree (U204).
     """
     # EVERY TRACK A SNAPSHOT EVER HELD, by the playlists whose base holds it:
     # one the library no longer owns left the collection and is never queued.

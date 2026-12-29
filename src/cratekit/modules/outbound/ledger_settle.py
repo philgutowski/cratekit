@@ -236,16 +236,24 @@ def record_mirror_links(cfg: config.Config, links: Mapping[str, tuple[str, str]]
 
 
 def record_mirror_swaps(
-    cfg: config.Config, links: Mapping[str, tuple[str, str]], swaps: Mapping[str, str]
+    cfg: config.Config, links: Mapping[str, tuple[str, str]], swaps: Mapping[str, str],
+    kept: Mapping[str, Mapping[str, tuple[str, str] | None]] | None = None,
 ) -> None:
-    """Follow each release the service replaced, old track to new, in ONE write (U1242).
+    """Follow each release the service replaced, old track to new, and keep what it may have taken (U1242).
 
     ``links`` is :func:`record_mirror_links`'s. EVERY SNAPSHOT FOLLOWS, one of a
     playlist listing neither too, or its row, linked to the new release, would read
     as added in rekordbox; and every placement (U236) and kept track with it. The
     refused record is left alone.
+
+    ``kept`` is each track gone from a mirrored playlist that a person may not have
+    taken off, by its new release: remote playlist to track to why and since when,
+    ``None`` letting one go. BY PLAYLIST, so one listing the track again says nothing
+    of the others. ONE WRITE OF BOTH: a snapshot followed and not kept would read the
+    next run as a person's removal.
     """
-    if not swaps:
+    kept = kept or {}
+    if not swaps and not kept:
         return
     with _open(cfg) as document:
         for content_id, (remote, isrc) in links.items():
@@ -255,7 +263,8 @@ def record_mirror_swaps(
             for entry in (record.get("playlists") or {}).values():
                 if set(_listed(entry, "agreed")) & set(swaps):
                     entry["agreed"] = sorted({swaps.get(one, one) for one in _listed(entry, "agreed")})
-                _keep(entry, follow_swaps(_kept(entry), swaps))
+                said = {**follow_swaps(_kept(entry), swaps), **kept.get(str(entry.get("remote_id") or ""), {})}
+                _keep(entry, {one: why for one, why in said.items() if why is not None})
             for title, tracks in _placements(record.get("placed")).items():
                 _place(record, title, follow_swaps(tracks, swaps))
         ledger._write(cfg, document)
@@ -278,25 +287,6 @@ def _keep(entry: dict[str, Any], tracks: Mapping[str, tuple[str, str]]) -> None:
         entry["kept"] = kept
     else:
         entry.pop("kept", None)
-
-
-def record_mirror_kept(
-    cfg: config.Config, kept: Mapping[str, Mapping[str, tuple[str, str] | None]]
-) -> None:
-    """Remember each track gone from a mirrored playlist that a person may not have taken off (U1242).
-
-    ``kept`` is remote playlist to track to why and since when, ``None`` letting one go.
-    BY PLAYLIST, so one listing the track again says nothing of the others.
-    """
-    if not kept:
-        return
-    with _open(cfg) as document:
-        for record in document["mirrors"].values():
-            for entry in (record.get("playlists") or {}).values():
-                if said := kept.get(str(entry.get("remote_id") or "")):
-                    after = {**_kept(entry), **said}
-                    _keep(entry, {one: why for one, why in after.items() if why is not None})
-        ledger._write(cfg, document)
 
 
 def record_mirror_misses(

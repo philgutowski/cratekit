@@ -928,11 +928,9 @@ def _read_edits(
             f"{' - '.join(filter(None, name_of(one.rows[0]))) or 'a track'}: {one.old} is now {one.new}"
             for one in swaps
         )
-        if record:
-            fresh = {row: matcher.fresh[row] for one in swaps for row in one.rows if row in matcher.fresh}
-            ledger.record_mirror_swaps(cfg, fresh, names)
     if record:
-        ledger.record_mirror_kept(cfg, doubt.record)
+        fresh = {row: matcher.fresh[row] for one in swaps for row in one.rows if row in matcher.fresh}
+        ledger.record_mirror_swaps(cfg, fresh, names, doubt.record)
 
 
 def holds_for(reading: Reading, folder: mirror.Folder) -> dict[str, Any] | None:
