@@ -203,7 +203,7 @@ id = "F15_stale_stays"
 description = "stamps past the database's count stay where no pair says one"
 file = "src/cratekit/sync/pair_forget.py"
 surface = "user"
-tests = ["tests/test_sync_pair_after_restore.py::test_stamps_past_the_databases_count_go_though_no_pair_says_a_count"]
+tests = ["tests/test_sync_pair_after_restore.py::test_stamps_past_the_databases_count_go_with_a_pair_that_says_none"]
 old = '''        counts.append(document.stamps.upto)
 '''
 new = '''        pass
@@ -214,9 +214,18 @@ id = "P7_stale_stays"
 description = "letting go of no pair keeps the stamps of a later database"
 file = "src/cratekit/modules/outbound/pairs.py"
 surface = "user"
-tests = ["tests/test_sync_pair_after_restore.py::test_stamps_past_the_databases_count_go_though_no_pair_says_a_count"]
+tests = ["tests/test_sync_pair_after_restore.py::test_stamps_past_the_databases_count_go_with_a_pair_that_says_none"]
 old = '''if going or drive or document.stamps is not None:'''
 new = '''if going or drive:'''
+
+[[rows]]
+id = "P8_uncounted_kept"
+description = "an older copy leaves a pair with no count remembering"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_after_restore.py::test_an_older_copy_lets_go_of_a_pair_with_no_count_beside_one_with", "tests/test_sync_pair_after_restore.py::test_stamps_past_the_databases_count_go_with_a_pair_that_says_none"]
+old = '''if above is None or one.counted is None or one.counted > above'''
+new = '''if above is None or one.counted is not None and one.counted > above'''
 
 [[rows]]
 id = "P1_not_written"

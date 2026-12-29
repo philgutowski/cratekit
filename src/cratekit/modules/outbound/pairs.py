@@ -1239,7 +1239,8 @@ class PairStore:
         """Let go of what every pair remembers of rekordbox, its database having been replaced (U1220).
 
         ``above`` keeps to the pairs remembered from a database that had counted more updates
-        than that one, which an older copy put back by hand is told by. WHEN IS KEPT ON EACH, one
+        than that one, which an older copy put back by hand is told by, and to those that say no count,
+        which may be from it as well (R-3308). WHEN IS KEPT ON EACH, one
         that remembered nothing too, since a write that stopped before then says what the old
         database held. Its stamps go too (R-3308). ``drive`` is the volume a recovery put the
         record on, which it is of from this same write on, or every sync there would refuse it as
@@ -1250,7 +1251,7 @@ class PairStore:
             document = self._document()
             pairs = document.pairs
             going = [
-                one for one in pairs.values() if above is None or one.counted is not None and one.counted > above
+                one for one in pairs.values() if above is None or one.counted is None or one.counted > above
             ]
             at = timestamp()
             for one in going:

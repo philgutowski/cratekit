@@ -426,8 +426,17 @@ def test_a_later_reading_with_rekordbox_open_takes_nothing_from_what_is_kept(add
     assert pair_forget.FORGOTTEN in _codes(exited(sync()))
 
 
-def test_stamps_past_the_databases_count_go_though_no_pair_says_a_count(added, cfg):
-    """A pair unpaired since took its count with it, and what is kept is of a later database all the same."""
+def test_an_older_copy_lets_go_of_a_pair_with_no_count_beside_one_with(added, cfg):
+    added.in_gig_ready("Closer", "5")
+    exited(sync())
+    _edit(cfg, added.made, counted=None)
+    _put_back(added, added.copy)
+    assert pair_forget.FORGOTTEN in _codes(exited(sync()))
+    assert added.account.playlists[added.made] == ALL
+
+
+def test_stamps_past_the_databases_count_go_with_a_pair_that_says_none(added, cfg):
+    """No pair says a count, and what is kept is of a later database all the same."""
     _edit(cfg, added.made, counted=None)
     _plays(added)
     pair_forget.remember(cfg, ["another-playlist"])
@@ -435,6 +444,10 @@ def test_stamps_past_the_databases_count_go_though_no_pair_says_a_count(added, c
     pair_forget.remember(cfg, ["another-playlist"])
     count = added.sql("SELECT int_1 FROM agentRegistry WHERE registry_id = 'localUpdateCount'")[0][0]
     assert pairs.PairStore(cfg)._document().stamps.upto == count
+    assert _pair(cfg, added.made).rekordbox is None
+    _plays(added, 6)
+    exited(sync())
+    assert added.account.playlists[added.made] == ALL
 
 
 def _open() -> str:
