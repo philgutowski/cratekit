@@ -247,5 +247,5 @@ description = "settle: a listed row the playlist already held counts as added by
 file = "src/cratekit/intake/inbox_join.py"
 surface = "user"
 tests = ["tests/test_inbox_join.py::test_undoing_a_landing_that_joined_takes_out_only_what_it_added"]
-old = '''        adds = tuple(key for key in wanted if key not in set(held))'''
+old = '''        adds = tuple(key for key in wanted if key not in there)'''
 new = '''        adds = tuple(wanted)'''
