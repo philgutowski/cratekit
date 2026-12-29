@@ -6095,6 +6095,25 @@ the per write rollback points older than it; what the mirror already holds of
 them stays on the remote until removed there by hand, and doctor's `write
 snapshots` line says the files backup leaves them out.
 
+**What the phone answered and the review queue** are kept in two small SQLite
+databases in the state folder, and a phone can be answering while a backup
+runs. So the files backup never sends those live files (U1231): after the rest
+of the library is sent, it takes one whole copy of each, holding everything
+committed to it by then, checks that the copy opens, and sends that in its
+place. The helper files SQLite keeps beside each (`-wal` and `-shm`) come and
+go while the phone is in use and are left out by the database's own name, and
+what an older Cratekit sent of them is moved to the dated archive. A database
+that cannot be copied whole fails the files backup, naming it, after the music
+is sent and with no age recorded, since the backup would lack what is in it, and
+so does one that was there when the backup was planned and is gone when it is
+sent, or one first made while a backup that had none to send was running; the
+next backup sends that one. A full check sends both again and archives the copies they replace; a quick
+run sends one only when what it holds changed.
+A restore that copies the mirror first folds such a helper file already at the
+target into its database, or renames it with `.set-aside` after its name when it cannot,
+so nothing old is replayed over what was restored. The first files backup after
+upgrading to this is a full check.
+
 `backup.exclude` names folders the files backup never sends (U1124), each
 relative to the library root, such as `exclude = ["Sets", "Music/Scratch"]`
 under `[backup]`: a folder of long recordings that would add an hour to the
