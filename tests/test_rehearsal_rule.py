@@ -12,7 +12,9 @@ proven by today's code, so the ones here that read the real record are marked
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -226,6 +228,7 @@ def test_every_other_verb_with_no_proof_still_requires_a_rehearsal_of_a_small_ad
         assert needed.required is (not verb.small_adds_unrehearsed), (module, name)
 
 
+@pytest.mark.write_code_changes
 def test_the_fingerprint_reads_every_file_under_a_named_folder(tmp_path, monkeypatch):
     root = tmp_path / "pkg"
     (root / "core" / "deep").mkdir(parents=True)
@@ -241,6 +244,44 @@ def test_the_fingerprint_reads_every_file_under_a_named_folder(tmp_path, monkeyp
     (root / "core" / "deep" / "more.py").write_text("x = 2\n")
     assert rehearsal_rule.fingerprint(("core",)) != moved
     assert rehearsal_rule.fingerprint(("absent",)) != rehearsal_rule.fingerprint(("other",))
+
+
+def _package(root: Path) -> SimpleNamespace:
+    """A package of one source at ``root``, as the rule finds its own."""
+    (root / "core").mkdir(parents=True)
+    (root / "core" / "write.py").write_text("x = 1\n")
+    return SimpleNamespace(__file__=str(root / "__init__.py"))
+
+
+def test_the_suite_hashes_the_write_code_once_and_says_what_the_product_says(
+    tmp_path, monkeypatch
+):
+    """U1222: a second read answers from the first, and the first is the product's own."""
+    spec = importlib.util.spec_from_file_location("rule_as_shipped", rehearsal_rule.__file__)
+    shipped = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, spec.name, shipped)
+    spec.loader.exec_module(shipped)
+    said = rehearsal_rule.fingerprint(land_cli.WRITE_SOURCES)
+    assert said == shipped.fingerprint(land_cli.WRITE_SOURCES)
+    assert rehearsal_rule.fingerprint(("core",)) == shipped.fingerprint(("core",)) != said
+
+    monkeypatch.setattr(rehearsal_rule, "cratekit", _package(tmp_path / "pkg"))
+    first = rehearsal_rule.fingerprint(("core",))
+    assert first != shipped.fingerprint(("core",)), "a root pointed elsewhere is its own entry"
+    (tmp_path / "pkg" / "core" / "write.py").write_text("x = 2\n")
+    assert rehearsal_rule.fingerprint(("core",)) == first
+
+
+@pytest.mark.write_code_changes
+def test_a_test_that_changes_the_write_code_is_answered_by_the_product_itself(
+    tmp_path, monkeypatch
+):
+    """U1222: the marker leaves the product's own function in place, so a change is seen."""
+    assert rehearsal_rule.fingerprint.__module__ == rehearsal_rule.__name__
+    monkeypatch.setattr(rehearsal_rule, "cratekit", _package(tmp_path / "pkg"))
+    first = rehearsal_rule.fingerprint(("core",))
+    (tmp_path / "pkg" / "core" / "write.py").write_text("x = 2\n")
+    assert rehearsal_rule.fingerprint(("core",)) != first
 
 
 def test_every_module_a_landing_s_write_runs_is_under_a_fingerprinted_folder():

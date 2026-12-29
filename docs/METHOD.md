@@ -368,7 +368,7 @@ comment carrying the steps; a card labelled `attended` is never offered.
 **The queue** is every open unit and residual card that is ready, read by
 `board.py cloud` off each card's comments over REST, which carry the skill's
 headings; a session writes no label and no status. Phillip's answer is any
-comment without the session footer after a question, or `Answer from Phillip`.
+comment of his without the session footer after a question, or `Answer from Phillip`.
 An orchestrator or coordinator explaining a card, such as a changed Depends on
 line, posts under `Sequenced` (`Sequenced after #1171`), `Resequenced`,
 `Orchestrator note` or `Coordinator note` (`ORCHESTRATOR_NOTES`): the queue
@@ -458,7 +458,11 @@ builds, taking every card `board.py cloud` lists as takeable, in order.
 Beside the building project's coordinator, Phillip may run a second cloud
 builder with its own coordinator and lanes, the `grok/` builder, and attended
 and local sessions on his Mac. They share one rule: **a card's comments are
-the only lock.** A session takes a card only when `board.py cloud` offers it
+the only lock.** **Only the owner's are read** (U1221), by the field GitHub
+sends, which every builder's carry, since each posts through his account: read
+them with `board.py comments N` alone, which counts any other as set aside, and
+a brief with `board.py show N`. A card he did not open is listed with why and
+never taken. A session takes a card only when `board.py cloud` offers it
 and its comments carry no live `Started` or `Resumed` (one without a later
 `Withdrawn`, `Landed` or `Needs the machine`, under eight hours old), and posts
 `Started` at once; an attended or local session taking a card that is not

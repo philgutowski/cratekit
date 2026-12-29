@@ -55,6 +55,10 @@ Nothing merges until all three are clean:
   a worker that runs out of tests takes queued ones from a busy worker; add
   `-n 0` for a debugger or profiler. While building, run the test files for what you
   touched.
+- The rehearsal rule's hash of the write code is taken once per worker and
+  answered from there (`_write_code_hashed_once` in `tests/conftest.py`,
+  U1222). A test that changes the write code, or points the rule at another
+  package, carries `@pytest.mark.write_code_changes` and reads it afresh.
 - The suite is a macOS proof. On Linux run `scripts/cloud_battery.py baseline`
   on the base commit and `scripts/cloud_battery.py compare` on the branch; it
   fails on tests the branch newly breaks, and stops first on a red ruff or
@@ -104,7 +108,9 @@ Nothing merges until all three are clean:
   Playwright could only skip them and no skip may be built outside
   `tests/_pending.py`, so a change to the screen runs them by hand,
   `node tests/browser/swipe_app.cjs --list` and then each name, and says so in
-  its record. `SWIPE_SHOTS=<folder>` with the `screens` scenario writes a
+  its record. A new or changed scenario waits for the state it needs, never for
+  a time, and a new sheet joins `SHEETS` in `app.js` and `SHEET_BUTTONS` in the scenarios
+  (U1228). `SWIPE_SHOTS=<folder>` with the `screens` scenario writes a
   screenshot of each screen.
 - `scripts/analyze_stages.py` measures where an `analyze run` spends its
   time: `stages` for wall time per stage, `memory` for one light worker's
