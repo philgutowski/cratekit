@@ -180,6 +180,18 @@
                     "/.cratekit/local/rehearsals/**",
                     "--exclude",
                     "/.cratekit/history/snapshots/**",
+                    "--exclude",
+                    "/.cratekit/coupled/review/queue.db",
+                    "--exclude",
+                    "/.cratekit/local/swipe/answers.db",
+                    "--exclude",
+                    "/.cratekit/coupled/review/queue.db-wal",
+                    "--exclude",
+                    "/.cratekit/coupled/review/queue.db-shm",
+                    "--exclude",
+                    "/.cratekit/local/swipe/answers.db-wal",
+                    "--exclude",
+                    "/.cratekit/local/swipe/answers.db-shm",
                     "--backup-dir",
                     "remote:mirror-archive/2026-01-01T000000Z",
                     "--transfers",
@@ -199,6 +211,25 @@
                     "hash"
                   ],
                   "label": "mirror",
+                  "returncode": 0
+                },
+                {
+                  "argv": [
+                    "/fixture/fake-rclone",
+                    "move",
+                    "remote:mirror",
+                    "remote:mirror-archive/2026-01-01T000000Z",
+                    "--files-from-raw",
+                    "-",
+                    "--no-traverse",
+                    "--use-json-log",
+                    "--stats",
+                    "1h",
+                    "--stats-log-level",
+                    "NOTICE"
+                  ],
+                  "label": "store-archive",
+                  "paths": 6,
                   "returncode": 0
                 },
                 {
