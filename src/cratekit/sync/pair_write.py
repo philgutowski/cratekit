@@ -12,7 +12,7 @@ from cratekit.cli.output import timestamp
 from cratekit.core import analysis_store, config, jobs, rb_writer
 from cratekit.core.cause import CratekitError, refuse
 from cratekit.intake import cli as intake_cli
-from cratekit.sync import pair_merge, pair_model, pair_stopped
+from cratekit.sync import pair_held, pair_merge, pair_model, pair_stopped
 from cratekit.sync.pair_model import (
     _ORIGIN,
     FOLDER_ADOPT,
@@ -174,6 +174,7 @@ def _record(
         asked=one.own_adds_kept,
         ways_before=_ways_before(store.get(one.target.account_id), one, account_after) if whole else (),
         owed=owed,
+        put_before=one.put_before,
         order_told=order_told,
     )
     if whole:
@@ -288,6 +289,7 @@ def _unseen(
     lets_go: Callable[[str, Sequence[str], bool], bool] = lambda *_said: False,
     *,
     skipped: bool,
+    sent: bool,
 ) -> Any:
     """The ``pairs.Unseen`` of the tracks ``one`` could not read, ``was`` the order last kept for the account (R-3042).
 
@@ -306,7 +308,8 @@ def _unseen(
     ``skipped`` a side lets go of it as it did, though it kept it as it began.
 
     ``kept`` is what the last such order said of them, and ``lets_go`` whether one is left out
-    (R-3108), asked its last known order and whether it was moved from there.
+    (R-3108), asked its last known order and whether it was moved from there. ``sent`` is
+    whether the account was asked and read back, which alone says an order sent is there (R-3137).
     """
     from cratekit.modules.outbound import pairs
 
@@ -366,6 +369,10 @@ def _unseen(
             # R-3096. LISTED BACK WHERE THE STOP LEFT IT, so the list that showed it off there says nothing now.
             continue
         order = last if before is None else before.account
+        if sent and track in one.unread_finished:
+            # R-3137. THIS WRITE PUT IT WHERE THE STOPPED ORDER HAS IT, so no move of a person's is
+            # left there to lead, one from before the stop among them (R-3108).
+            continue
         there = listed if not left else order if before is None else one.stop_began
         places = (there, began) if began else (there,)
         stood = [order]
@@ -413,6 +420,7 @@ def _leading(
     unseen: Sequence[Any],
     *,
     skipped: bool,
+    sent: bool,
 ) -> Any:
     """What :func:`_unseen` says without the moves already let lead, which lead over no order made since (R-3108).
 
@@ -449,7 +457,8 @@ def _leading(
             return True
         return skipped and held.side_skipped and moved and not pair_merge.moved_among(known, now, (track,), one.account_now)
 
-    return _unseen(one, held, was, taken, listed, kept.may_lead if kept is not None else (), lets_go, skipped=skipped)
+    before_it = kept.may_lead if kept is not None else ()
+    return _unseen(one, held, was, taken, listed, before_it, lets_go, skipped=skipped, sent=sent)
 
 
 
@@ -521,6 +530,9 @@ def order_left(
     """
     from cratekit.modules.outbound import pairs
 
+    # As every sync since the snapshot left it, whichever record this one judged by.
+    stops_alone = held.order_left is None or held.order_left.stops_alone
+    held = _judged_from(one, held)
     was = held.order_left.account if held.order_left is not None else held.account or ()
     now = tuple(account_after if account_after is not None else one.account_listed)
     taken = one.unread_placed if rekordbox_after is not None else ()
@@ -559,10 +571,18 @@ def order_left(
             finished_at = stamp
     elif finished_at and pair_stopped.reordered(was, now):
         finished_at = stamp if one.stop_finished else ""
-    may_stand, added = _may_stand(one, held, was, now, moved=moved, asked=asking or account_after is not None)
+    asked = asking or account_after is not None
+    may_stand, added, stop_left = _may_stand(
+        one, held, was, now, moved=moved, asked=asked, proven=read and _since_moves(one, _sent_at(one, held))
+    )
+    before: tuple[Any, ...] = ()
+    # R-3126. A WRITE THAT GAVE REKORDBOX ANOTHER ORDER leaves none before it to tell a person's by.
+    if not (one.finishing or moved or pair_merge.order_changed(rekordbox, [row for row, _ in one.rekordbox_before])):
+        before, added = _before_adds(one, held, now, asked=asked, stamp=stamp)
     held_unseen = held.order_left.unseen if held.order_left is not None else ()
-    unseen = _unseen(one, held, was, taken, listed, held_unseen, skipped=skipped)
-    leading = _leading(one, held, was, taken, listed, now, unseen, skipped=skipped)
+    sent = account_after is not None
+    unseen = _unseen(one, held, was, taken, listed, held_unseen, skipped=skipped, sent=sent)
+    leading = _leading(one, held, was, taken, listed, now, unseen, skipped=skipped, sent=sent)
     return pairs.OrderLeft(
         account=now,
         rekordbox=rekordbox,
@@ -574,13 +594,68 @@ def order_left(
         sent_at=sent_at,
         unseen=unseen,
         owed=_owed(one, held, now, rekordbox),
-        stops_alone=not skipped and (held.order_left is None or held.order_left.stops_alone),
+        stops_alone=not skipped and stops_alone,
         may_stand=may_stand,
         added=added,
         returned=_left_in_place(one, held, rekordbox) if skipped or held.side_skipped else (),
         leading=None if leading == unseen else leading,
+        stop_left=stop_left,
+        before=before,
     )
 
+
+def _judged_from(one: PairPlan, held: Any) -> Any:
+    """``held`` as ``one`` judged it: with what was kept before an add, where the account was read in that order (R-3126)."""
+    from dataclasses import replace
+
+    for was in held.order_left.before if held.order_left is not None and one.stood_before else ():
+        if was.account == one.stood_before:
+            return replace(held, order_left=was)
+    return held
+
+
+def _before_adds(
+    one: PairPlan, held: Any, now: Sequence[str], *, asked: bool, stamp: str
+) -> tuple[tuple[Any, ...], tuple[str, ...]]:
+    """What was kept on the pair before the adds that left in doubt which order the account stands in, and those adds (R-3126).
+
+    AS :func:`_may_stand` HAS IT, with no stopped write behind the pair: an add alone lands last
+    on the order the account really holds, and the list it is answered over may be from before
+    that one. ONLY WHILE THAT LIST MAY BE SO OLD, so not of what was kept longer ago. An earlier
+    add's is kept until a list tells, a write moves the account or gives rekordbox an order, or
+    the order now kept is that one.
+    """
+    from dataclasses import replace
+
+    from cratekit.favorites import placeholders
+    from cratekit.modules.outbound import pairs
+
+    kept = held.order_left
+    before: tuple[Any, ...] = ()
+    added: tuple[str, ...] = ()
+    if kept is not None:
+        doubted = pair_stopped.in_doubt(kept, (one.account_listed,), [was.account for was in kept.before])
+        before = tuple(was for was in kept.before if was.account in doubted)
+        added = kept.added if before else ()
+    if asked and one.account_adds:
+        there = (*one.account_listed, *one.account_adds)
+        last = kept or pairs.OrderLeft(tuple(held.account or ()), (), "", held.synced, sent_at="")
+        before = tuple(
+            replace(
+                was,
+                account=pair_merge.appended(was.account, one.account_adds, there),
+                at=stamp,
+                may_stand=(),
+                added=(),
+                stop_left=(),
+                before=(),
+            )
+            for was in (last, *before)
+            if pair_held.lately(placeholders.parse_hearted(was.at), pair_model._now())
+        )
+        added = pair_merge.distinct((*added, *one.account_adds))
+    before = tuple(was for was in before if not pair_stopped.shows(now, was.account))
+    return before, added if before else ()
 
 
 def _sent_at(one: PairPlan, held: Any) -> str | None:
@@ -614,34 +689,78 @@ def _since_moves(one: PairPlan, sent_at: str | None) -> bool:
 
 
 def _may_stand(
-    one: PairPlan, held: Any, was: Sequence[str], now: Sequence[str], *, moved: bool, asked: bool
-) -> tuple[tuple[tuple[str, ...], ...], tuple[str, ...]]:
+    one: PairPlan, held: Any, was: Sequence[str], now: Sequence[str], *, moved: bool, asked: bool, proven: bool
+) -> tuple[tuple[tuple[str, ...], ...], tuple[str, ...], tuple[tuple[str, ...], ...]]:
     """The orders the account may stand in rather than ``now``, and the tracks whose adds left that in doubt (R-3086).
+
+    And the orders a second stop's moves can still have left it in, while nothing is added (R-3124).
 
     AN ADD ALONE MOVES NOTHING, and is answered with the list the plan read, the additions
     last. Finishing a stopped order, that list may be from before the order the account really
     holds, on which they land last too: the one last kept for it (``was``), or, after a stop no
-    sync kept one since, any its moves can have left. EACH LATER ADD LANDS ON THEM ALL, until
-    a list shows them in none of those (:func:`pair_stopped.told_since`).
+    sync kept one since, any its moves can have left. NOR DOES ONE KEPT FROM A LIST ALONE since
+    a second stop say which of those it is, so they are said again until a track is added, or
+    until a list is ``proven``, read too long after the last move to be from before it.
+    EACH LATER ADD LANDS ON THEM ALL, and a list with one in it ends the doubt over each it
+    does not show (:func:`pair_stopped.in_doubt`).
 
     SAID BEFORE THE ACCOUNT IS ASKED TOO, since the order kept then is that list's, and
-    nothing after it says which was kept before. NOTHING where moves were read back, or two
-    readings agreed on an order a person made since that one.
+    nothing after it says which was kept before. NOTHING where two readings agreed on an
+    order a person made since that one.
+
+    R-3123. NOR DO MOVES SENT BESIDE THE ADD SETTLE IT, planned from that list and read back
+    in one as old: each order in doubt is said as they leave it. NOT YET where moves were
+    sent and no track added, which no list holding one tells the end of.
     """
-    if moved or not (one.finishing_order or one.stop_finished and pair_stopped.shows(was, one.account_listed)):
-        return (), ()
+    if moved and not one.account_adds:
+        return (), (), ()
+    if not (one.finishing_order or one.stop_finished and pair_stopped.shows(was, one.account_listed)):
+        return (), (), ()
     kept = held.order_left
-    told = kept is None or pair_stopped.told_since(kept, (one.account_listed, *held.readings, *held.read_past))
-    orders, added = ((), ()) if told else (kept.may_stand, kept.added)
+    orders: tuple[tuple[str, ...], ...] = ()
+    if kept is not None:
+        orders = pair_stopped.in_doubt(kept, (one.account_listed, *held.readings, *held.read_past))
+    if _since_moves(one, _sent_at(one, held)):
+        # R-3123. THE TRACK IN IT OR NOT: with it taken off on both sides since, no other list would end the doubt.
+        orders = tuple(order for order in orders if pair_stopped.shows(order, one.account_listed))
+    added = kept.added if orders else ()
+    stop_left = () if proven else one.stop_left
     if asked and one.account_adds:
         there = (*one.account_listed, *one.account_adds)
+        # R-3123. ONE THE ORDER HOLDS ALREADY, asked for again, stays where it stands where the list is
+        # from before its add, and lands last where a person took it off since.
         orders = tuple(
-            pair_merge.appended(order, one.account_adds, there)
-            for order in one.stop_ways or (tuple(was), *orders)
+            pair_merge.appended(order, gone, there)
+            for order in one.stop_ways or (tuple(was), *stop_left, *orders)
+            for gone in ((), one.account_adds)
         )
-        added = pair_merge.distinct((*added, *one.account_adds))
+        added, stop_left = pair_merge.distinct((*added, *one.account_adds)), ()
+        if moved:
+            orders = _as_moved(one, now, orders)
+            # ONE A LIST FROM BEFORE THE MOVES HOLDS tells nothing of where they left the account.
+            # With none left, only a list read past those hours ends the doubt, or a whole sync.
+            before = {track for reading in (*held.readings, *held.read_past) for track in reading}
+            added = tuple(track for track in added if track not in before)
+        # Before the account answers, what it is left in holds them too, or one that differs in where
+        # they stand alone would read as the order left.
+        now = pair_merge.appended(now, (), one.account_adds)
     orders = tuple(order for order in dict.fromkeys(orders) if not pair_stopped.shows(now, order))
-    return orders, added if orders else ()
+    return orders, added if orders else (), stop_left
+
+
+
+def _as_moved(one: PairPlan, now: Sequence[str], orders: Iterable[Sequence[str]]) -> tuple[tuple[str, ...], ...]:
+    """Each of ``orders`` the account may have stood in as this write's moves leave it, ``now`` read back after them (R-3123).
+
+    Each holds every track the moves were planned over, and one no longer there is left out,
+    since a move is sent by its place.
+    """
+    held = set(now)
+    start = [track for track in pair_merge.appended(one.account_listed, (), one.account_adds) if track in held]
+    return tuple(
+        pair_stopped.carried(start, one.account_order or (), [track for track in order if track in held])
+        for order in orders
+    )
 
 
 
@@ -1109,12 +1228,17 @@ def apply_pair(
     ``adds_only`` (U1095) marks each rekordbox handle adds only, as the plan
     was classified, so a write that would change what was there is refused.
     """
+    from dataclasses import replace
+
     from cratekit.modules.outbound import pairs
 
     steps = steps if steps is not None else PairSteps(None, one.target.key)
     done = Done(account_id=one.target.account_id)
     if not (rekordbox or account):
         return done
+    if one.adds_before and not rekordbox:
+        # R-3131. Never asked of a sync that skips rekordbox, which keeps the row's place as owed.
+        one = replace(one, account_order=one.order_skipping)
     rekordbox_after: tuple[playlist_pair.Row, ...] | None = None
     account_after: tuple[str, ...] | None = None
     if one.target.rekordbox_new:

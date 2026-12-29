@@ -351,11 +351,21 @@ def _own_add_unsure(target: Target, name: str) -> CratekitError:
 
 
 
-def _served_stale(target: Target, name: str, short: Any, listed: int = 0) -> CratekitError:
+def _synced_said(hours: int) -> str:
+    """When the pair was last synced, as a sentence over a list served old opens: ``hours`` ago, 0 inside six (R-3094).
+
+    ON RECORD, since a sync that skips a side and changes nothing on the account records no moment.
+    """
+    return f"its last sync on record was {hours} hours ago and it" if hours else "it was synced lately and"
+
+
+
+def _served_stale(target: Target, name: str, short: Any, listed: int = 0, hours: int = 0) -> CratekitError:
     """The pair held whole for this run, its account side served from before a change (R-2926).
 
     ``short`` is its shortfall, or None for a listing of ``listed`` tracks that is
-    as long as its count or longer (R-2942).
+    as long as its count or longer (R-2942), whose pair was last synced ``hours`` ago,
+    0 inside six (R-3140).
 
     NEVER CALLED WITHHELD: a read from further on does not agree with the listing. Held as :func:`_lagging` holds a pair, so an order still owed
     stays owed. The message names the retry, since a sync of every pair shows
@@ -365,7 +375,8 @@ def _served_stale(target: Target, name: str, short: Any, listed: int = 0) -> Cra
     served = (
         f"declares {short.declared} track(s) and served {short.listed}"
         if short is not None
-        else f"was synced lately and served {listed} track(s) other than that sync left"
+        else f"{f'was served stale: {_synced_said(hours)}' if hours else 'was synced lately and'} "
+        f"served {listed} track(s) other than that sync left"
     )
     return refuse(
         LAGGING,
@@ -615,6 +626,13 @@ class PairPlan:
     account_adds: tuple[str, ...] = ()
     account_removes: tuple[str, ...] = ()
     account_order: tuple[str, ...] | None = None
+    #: R-3131. The order the account is given instead where rekordbox is skipped, whose sync adds
+    #: a row last there and keeps the place it is owed (R-3081).
+    order_skipping: tuple[str, ...] | None = None
+    #: R-3131. Whether ``account_order`` puts a row this write adds before a track not read there.
+    adds_before: bool = False
+    #: R-3131. The account tracks this write's order, or one before it, put just before one not read.
+    put_before: tuple[str, ...] = ()
     #: Rekordbox rows the account has no track for, named with the reason.
     unmatched: tuple[Named, ...] = ()
     #: Account tracks the library lacks, by remote id, as the intake job freezes them.
@@ -662,9 +680,14 @@ class PairPlan:
     #: R-3044. Whether a later plan tells who changed the order from what this write leaves
     #: on each side: the account's order is written, and a sync has recorded the pair.
     order_judged: bool = False
+    #: R-3126. The order of the ``pairs.OrderLeft`` in the kept one's ``before`` this plan is
+    #: judged from, the account being read in it, or empty where it is judged from the kept one.
+    stood_before: tuple[str, ...] = ()
     #: R-3049. The orders a stopped write's own moves can have left the account in, empty where
     #: a sync since kept an order; and the one a stopped write began from.
     stop_ways: tuple[tuple[str, ...], ...] = ()
+    #: R-3124. Those of a stop after another, said still where each sync since kept only a list's.
+    stop_left: tuple[tuple[str, ...], ...] = ()
     stop_began: tuple[str, ...] = ()
     #: R-3085. Each way the account's order is known to have gone before this write, a list from
     #: which the provider may serve again, with when a snapshot let go of it, "" for one since.
@@ -707,6 +730,9 @@ class PairPlan:
     #: R-1446. Whether that write sent no move, so the account was read against
     #: where it began.
     stop_unread_unsent: bool = False
+    #: R-3137. The unread tracks the order this plan sends has where the stopped one was taking
+    #: them, never where the account lists them.
+    unread_finished: tuple[str, ...] = ()
     #: U231. Whether a new account order goes unkept, its rekordbox playlist
     #: being outside GIG READY.
     order_unkept: bool = False
