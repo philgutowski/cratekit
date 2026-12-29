@@ -4177,3 +4177,277 @@ def test_a_row_taken_off_in_rekordbox_since_comes_back_where_tidal_has_it(four):
     four.takes_off("rekordbox", "6")
     _on_tidal(four, "34216")
     _reads_again(four, "34216")
+
+
+# ── and one that sync then moved up its list (R-3130) ────────────────────────
+
+
+def _moved_behind(
+    pair: Twice, rows: str = "46132", *, tidal: str = "4132", left: str = "41632", unread: str = "1"
+) -> None:
+    """Synced in this order, then rows put in rekordbox and a sync that skips it, which adds them and leaves Tidal so."""
+    _reads(pair, *unread)
+    _on_tidal(pair, tidal)
+    exited(sync())
+    pair.puts(*rows, add=tuple(one for one in rows if one not in tidal))
+    _skipping("rekordbox")
+    assert pair.provider.members == [f"t{one}" for one in left]
+
+
+@pytest.mark.parametrize("again", ((), ("rekordbox",), ("account",), ("account", "account"), ("account", "rekordbox")))
+def test_a_row_a_skipped_sync_added_and_moved_up_stays_before_it(four, again):
+    """The card's: both sides were put to 4, 1, 6, 3, 2."""
+    _moved_behind(four)
+    assert _owed(four) == "6"
+    for side in again:
+        _skipping(side)
+        assert _owed(four) == ("6" if side == "account" else "")
+    _ends(four, "46132", "46132", "46132")
+
+
+@pytest.mark.parametrize("rows, left", (("461532", "416532"), ("465132", "416532"), ("461325", "416325")))
+def test_each_of_two_rows_added_and_moved_up_stays_where_it_was_put(four, rows, left):
+    _moved_behind(four, rows, left=left)
+    _ends(four, rows, rows, rows)
+
+
+@pytest.mark.parametrize(
+    "rows, left", (("46132", "41362"), ("41632", "41362"), ("465132", "413652"), ("416532", "413652"))
+)
+def test_a_row_moved_up_before_or_between_two_that_do_not_read_stays_there(four, rows, left):
+    _moved_behind(four, rows, left=left, unread="13")
+    _ends(four, rows, rows, rows)
+
+
+@pytest.mark.parametrize("tidal", ("41362", "64132", "41326", "46132"))
+def test_one_moved_up_so_and_moved_on_tidal_since_keeps_tidals_place(four, tidal):
+    _moved_behind(four)
+    _on_tidal(four, tidal)
+    _ends(four, tidal, tidal, tidal)
+
+
+@pytest.mark.parametrize("tidal", ("14632", "46312", "46321"))
+def test_the_one_that_does_not_read_moved_on_tidal_since_is_followed_beside_one_moved_up(four, tidal):
+    _moved_behind(four)
+    _on_tidal(four, tidal)
+    _ends(four, tidal, tidal, tidal)
+
+
+@pytest.mark.parametrize(
+    "tidal, ends", (("43162", "43612"), ("34162", "34612"), ("41623", "46123"), ("41632", "46132"))
+)
+def test_another_moved_on_tidal_since_leads_and_one_moved_up_stays_before(four, tidal, ends):
+    """3 passed it on the way up the list, which is no move of 6."""
+    _moved_behind(four)
+    _on_tidal(four, tidal)
+    _ends(four, ends, ends, ends)
+
+
+def test_one_of_two_moved_up_so_moved_on_tidal_since_takes_no_place_from_the_other(four):
+    """6 was put first there, past 1, which is no move of 1: 5 still goes before it."""
+    _moved_behind(four, "465132", left="416532")
+    _on_tidal(four, "641532")
+    _ends(four, "645132", "645132", "645132")
+
+
+def test_of_two_moved_up_so_that_traded_places_on_tidal_neither_is_moved(four):
+    _moved_behind(four, "465132", left="416532")
+    _on_tidal(four, "415632")
+    _ends(four, "415632", "415632", "415632")
+
+
+def test_one_moved_up_so_moved_and_put_back_past_a_skipped_sync_keeps_tidals_place(four):
+    _moved_behind(four)
+    _on_tidal(four, "41362")
+    _skipping("account")
+    assert _owed(four) == ""
+    _on_tidal(four, "41632")
+    _ends(four, "41632", "41632", "41632")
+
+
+@pytest.mark.parametrize("skips_rekordbox", (True, False))
+def test_a_list_served_short_between_leaves_one_moved_up_behind_it(four, skips_rekordbox):
+    """What the short sync could not place it cannot say nobody moved, so Tidal's place stands from there on."""
+    _moved_behind(four)
+    _short_of(four, "2", skips_rekordbox=skips_rekordbox)
+    assert "6" not in _owed(four)
+    _ends(four, "41632", "41632", "41632")
+
+
+@pytest.mark.parametrize("rekordbox", ("skip", "apply"))
+@pytest.mark.parametrize("tidal, ends", (("41632", "46132"), ("64132", "64132"), ("14632", "14632")))
+def test_a_stop_before_its_first_move_forgets_no_place_of_one_moved_up(four, rekordbox, tidal, ends):
+    _moved_behind(four)
+    _stops_before_a_move(four, rekordbox=rekordbox)
+    four.right()
+    _on_tidal(four, tidal)
+    _ends(four, ends, ends, ends)
+
+
+@pytest.mark.parametrize("skipped", ((), ("account",), ("rekordbox",)))
+@pytest.mark.parametrize("rekordbox", ("skip", "apply"))
+@pytest.mark.parametrize("rows", ("465132", "456132"))
+def test_one_moved_up_and_one_a_stop_added_beside_it_since_both_stay_before_it(four, rows, rekordbox, skipped):
+    """R-3132's stop, which added 5 last on Tidal and sent it no move, beside a row that is not last there."""
+    _moved_behind(four)
+    four.puts(*rows, add=("5",))
+    _stops_before_a_move(four, rekordbox=rekordbox)
+    four.right()
+    for side in skipped:
+        _skipping(side)
+    _ends(four, rows, rows, rows)
+
+
+@pytest.mark.parametrize("tidal, ends", (("41632", "46132"), ("34162", "34612"), ("64132", "64132"), ("14632", "14632")))
+def test_one_moved_up_goes_before_one_that_reads_by_then_too(four, tidal, ends):
+    """R-3133, of a row that is not last on Tidal."""
+    _moved_behind(four)
+    _on_tidal(four, tidal)
+    _reads(four)
+    _ends(four, ends, ends, ends)
+
+
+@pytest.mark.parametrize(
+    "rows, synced, left, tidal",
+    (("4567132", "4132", "4156732", "4561732"), ("4325671", "4321", "4321567", "4325617")),
+)
+def test_one_that_reads_by_then_put_among_rows_added_so_stays_there(four, rows, synced, left, tidal):
+    """1 was put before 7 on Tidal while it did not read, and 7 is not put before it again."""
+    _moved_behind(four, rows, tidal=synced, left=left)
+    _on_tidal(four, tidal)
+    _reads(four)
+    _ends(four, tidal, tidal, tidal)
+
+
+def test_one_moved_up_and_one_a_stop_added_before_another_that_does_not_read_both_stay(four):
+    """R-3132, of a row beside no other: 6 went up behind 1, and the stop added 5 last, behind 2."""
+    _moved_behind(four, unread="12")
+    four.puts(*"461352", add=("5",))
+    _stops_before_a_move(four)
+    four.right()
+    assert [one[1:] for one in four.provider.members] == [*"416325"]
+    _ends(four, "461352", "461352", "461352")
+
+
+def test_the_gate_says_tidals_order_puts_it_behind_one_moved_up(four):
+    _moved_behind(four)
+    assert BEHIND in _gate(four)
+    assert BEHIND in _said(exited(sync()))
+    assert BEHIND not in _said(exited(sync()))
+
+
+@pytest.mark.parametrize(
+    "unread, rows, synced, left, tidal",
+    (("4", "135642", "1342", "134562", "135462"), ("1", "432561", "4321", "432156", "432516")),
+)
+def test_the_one_that_does_not_read_put_between_two_rows_added_so_stays_there(four, unread, rows, synced, left, tidal):
+    """Up the list and last on it: the row behind it there was put before it again."""
+    _moved_behind(four, rows, tidal=synced, left=left, unread=unread)
+    _on_tidal(four, tidal)
+    _ends(four, tidal, tidal, tidal)
+
+
+def test_the_one_that_does_not_read_moved_past_a_row_added_in_its_place_stays_there(four):
+    """5 was added before 4 and is owed nothing: put last there, and 1 behind 3, 1 is where a person put it."""
+    _moved_behind(four, "254613", tidal="2413", left="254136", unread="13")
+    assert _owed(four) == "6"
+    _on_tidal(four, "243165")
+    _ends(four, "243165", "243165", "243165")
+
+
+def test_a_row_added_so_passes_one_that_does_not_read_and_none_moved_there_since(four):
+    """2 was put between 5 and 6 there: 5 still goes before 1, and 6 stays behind 2."""
+    _moved_behind(four, "342561", tidal="3421", left="342156", unread="12")
+    _on_tidal(four, "341526")
+    _ends(four, "345126", "345126", "345126")
+
+
+@pytest.mark.parametrize("skips_rekordbox", (True, False))
+def test_a_list_served_short_between_forgets_no_move_of_the_one_that_does_not_read(four, skips_rekordbox):
+    """1 was put between 6 and 5 there, and the short sync kept it as standing so: 5 was put before it again."""
+    _moved_behind(four, "465132", left="416532")
+    _on_tidal(four, "461532")
+    _short_of(four, "2", skips_rekordbox=skips_rekordbox)
+    _ends(four, "461532", "461532", "461532")
+
+
+@pytest.mark.parametrize("skips_rekordbox", (True, False))
+@pytest.mark.parametrize(
+    "synced, rows, left, seen, short, then",
+    (
+        ("4132", "46132", "41632", "46321", "4", "41632"),
+        ("4321", "43261", "43216", "41632", "3", "41632"),
+        ("4132", "465132", "416532", "461532", "3", "461532"),
+    ),
+    ids=("moved_and_put_back", "after_the_row_moved", "between_two_rows"),
+)
+def test_a_list_served_short_leaves_tidals_place_for_the_one_a_person_moved(
+    four, synced, rows, left, seen, short, then, skips_rekordbox
+):
+    _moved_behind(four, rows, tidal=synced, left=left)
+    _on_tidal(four, seen)
+    _short_of(four, short, skips_rekordbox=skips_rekordbox)
+    _on_tidal(four, then)
+    _ends(four, then, then, then)
+
+
+@pytest.mark.parametrize(
+    "rows, left, tidal, ends",
+    (
+        ("43261", "43216", "42163", "42163"),
+        ("432561", "432156", "432165", "432165"),
+        ("432561", "432156", "432516", "432561"),
+    ),
+    ids=("another_put_last", "two_traded", "put_between_them"),
+)
+def test_past_a_list_served_short_only_a_row_still_last_on_tidal_goes_before_it(four, rows, left, tidal, ends):
+    """In doubt who moved what, R-3081's rule alone is asked, which reads no move of 1 between the two."""
+    _moved_behind(four, rows, tidal="4321", left=left)
+    _short_of(four, "2", skips_rekordbox=True)
+    _on_tidal(four, tidal)
+    _ends(four, ends, ends, ends)
+
+
+def test_a_list_served_short_keeps_no_place_for_a_row_last_on_tidal_only_since(four):
+    _moved_behind(four, "43612", tidal="4312", left="43162")
+    _on_tidal(four, "42316")
+    _short_of(four, "4", skips_rekordbox=True)
+    assert "6" not in _owed(four)
+    _ends(four, "42316", "42316", "42316")
+
+
+@pytest.mark.parametrize(
+    "unread, synced, rows, left, tidal, then",
+    (("1", "4321", "43251", "43215", "43251", "432561"), ("2", "4312", "43152", "43125", "43152", "431562")),
+)
+def test_a_row_added_after_the_one_that_does_not_read_was_moved_stays_before_it(
+    four, unread, synced, rows, left, tidal, then
+):
+    """It was moved past the row added before, and never past this one."""
+    _moved_behind(four, rows, tidal=synced, left=left, unread=unread)
+    _on_tidal(four, tidal)
+    four.puts(*then, add=("6",))
+    _skipping("rekordbox")
+    _ends(four, then, then, then)
+
+
+@pytest.mark.parametrize("skips_rekordbox", (True, False))
+def test_a_place_guessed_for_the_one_that_does_not_read_moves_no_row_behind_it(four, skips_rekordbox):
+    """Not listed, 1 was kept behind 2, which a person had moved to the head: no move of 1."""
+    _added_behind(four)
+    _on_tidal(four, "24316")
+    _short_of(four, "1", skips_rekordbox=skips_rekordbox)
+    _ends(four, "24361", "24361", "24361")
+
+
+@pytest.mark.parametrize(
+    "unread, rows, synced, left, tidal, ends",
+    (("24", "31524", "3124", "31245", "31425", "31452"), ("12", "43621", "4321", "43216", "43126", "43162")),
+)
+def test_two_that_do_not_read_traded_on_tidal_since_hold_no_row_behind_them(
+    four, unread, rows, synced, left, tidal, ends
+):
+    """Neither passed the row, so it stays before the one it was put before, whichever of the two was moved."""
+    _moved_behind(four, rows, tidal=synced, left=left, unread=unread)
+    _on_tidal(four, tidal)
+    _ends(four, ends, ends, ends)

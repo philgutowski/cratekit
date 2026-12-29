@@ -3568,7 +3568,9 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   there the row keeps rekordbox's place, by the rule below. A withdrawn track back
   last keeps its row's place once it reads too, and
   Tidal takes that place, a sync that skipped a side between them or not, as long as
-  you have moved nothing on either side since and no sync stopped part way (R-3099).
+  you have moved nothing on either side since and no sync stopped part way (R-3099),
+  but for a row a sync that skipped rekordbox added and put before another such track:
+  the returned one's goes behind it.
   Where rekordbox's
   order leads, rekordbox keeps its own place for it and Tidal takes that once it
   reads, unless a sync before then finds only such tracks moved on Tidal: Tidal's
@@ -3601,11 +3603,16 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   it stood apart only from a track new since then, moved on Tidal, or withdrawn
   there and listed again, nor at a sync that takes a later order than a stopped
   sync's (R-3115). A row you put just before it in rekordbox, which the sync that
-  skipped a side added to Tidal and so listed last there, goes
-  before it on Tidal too at the next sync Tidal's order leads, whether the track
-  reads by then or not (R-3133), unless you moved it on Tidal since, or, once
-  the track reads, put it behind that track in rekordbox or Tidal served a
-  sync since the list without that row: it then goes where Tidal has it. A row you put
+  skipped a side added to Tidal behind it, last there or moved up
+  the list (R-3130), goes before it on Tidal too at the next sync Tidal's order
+  leads, whether the track reads by then or not (R-3133), unless you moved it on
+  Tidal since, or moved the track there past a row you had put in rekordbox since
+  the last whole sync, or, once the track reads, put the row behind that track in
+  rekordbox or Tidal served a sync since the list without that row: it then goes
+  where Tidal has it. Of two that changed places on Tidal either may be the one you
+  moved, so both stay there. Where a sync since was served the playlist short,
+  or a sync that skipped a side found such a track moved on Tidal, only a row
+  still last there goes before it, whatever was moved. A row you put
   beside that one, added by a sync that stopped before its first move on Tidal,
   goes before it the same way (R-3132). A place rekordbox
   still had for it at the last sync of both sides stands too where the track

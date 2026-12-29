@@ -586,6 +586,22 @@ the skipped sync would have written its order, so one put there since is a perso
 kept order's rekordbox is not always a person's: a sync served a list without the row puts it where it
 can, and read as the place a person gave it that guess moved the row past a track they had put there.
 
+"Last" was the wrong word for where the add left the row (R-3130): the same sync may move it up the
+list, and the unread track, kept behind the one it follows, then stands before it mid list. The kept
+order is read after those moves, so the row is one nobody moved where it stands as that order has it,
+by the fewest moves that explain the listing now (`pair_merge.moved_among`). Asking that no track have
+changed sides with it is too strict, since another moved past it is no move of the row. And the unread
+track is asked the same: one a person put between two such rows stays there, so neither row passes it.
+One that moved and passed none of those rows says nothing of them.
+
+The kept order is no measure for either question once a list was served short, or a skipped sync found
+an unread track moved: it then holds a move nobody took as where the track stands, or a guess at where
+one not listed does. Judging from where each was last known to stand (`pairs.Unseen`) was tried and
+failed four ways at the second review: a row added after the move, a track put back, a move of the row
+itself, and a listing without the row that was passed. So the wider rule holds only where the list is
+whole and the kept order names no track it could not place, and elsewhere R-3081's stands as it was,
+for a row still last. Where a record cannot say who moved what, narrow the rule, do not infer more.
+
 ## And a move of it is a change of the account's order (R-3054, 2026-12-24)
 
 Who changed the order was told from the tracks that read, so a move of one that does not, alone, was no
