@@ -46,6 +46,13 @@ TODAYS = (
     "/.cratekit/local/rehearsals/**",
     # U1127: the write snapshot store, which the dated database snapshots stand in for.
     "/.cratekit/history/snapshots/**",
+    # U1231: the library's own stores, each sent as a whole copy instead.
+    "/.cratekit/coupled/review/queue.db",
+    "/.cratekit/local/swipe/answers.db",
+    "/.cratekit/coupled/review/queue.db-wal",
+    "/.cratekit/coupled/review/queue.db-shm",
+    "/.cratekit/local/swipe/answers.db-wal",
+    "/.cratekit/local/swipe/answers.db-shm",
 )
 
 

@@ -848,7 +848,9 @@ remote listing. A **skip** found no difference. The database's counterpart is
 a **snapshot** or **unchanged**, by a fingerprint of the database set's content
 and the settings and share folders' sizes and times. A record is removed
 before a transfer and written only after it completes, from two walks that
-agree; an entry they disagree on is a **doubt** that matches nothing.
+agree; an entry they disagree on is a **doubt** that matches nothing. A store
+Cratekit keeps in the state folder is in neither walk: its entry is the size and
+hash of the copy last sent, with no time (U1231).
 
 ### Census
 How many files outside the library's own state folder the last completed

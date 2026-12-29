@@ -616,7 +616,8 @@ def _unlistable(monkeypatch, name: str) -> None:
     real = os.scandir
 
     def scandir(path):
-        if Path(path).name == name:
+        # A folder being removed is listed by its descriptor, which has no name.
+        if not isinstance(path, int) and Path(path).name == name:
             raise PermissionError(f"{path} cannot be listed")
         return real(path)
 
