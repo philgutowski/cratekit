@@ -113,7 +113,9 @@ phone sends stop coming for a minute (U1229), and the menu bar app runs the same
 rekordbox: `crate swipe verdicts --state applied` lists each answer applied,
 its `applied_by` naming the run, the actor (`app` for the service or the menu bar app) and the
 time; `crate swipe verdicts --state waiting` gives each waiting answer's
-`waits`, the reason the last unattended run waited; `crate run show RUN`
+`waits`, the reason the last unattended run waited, a plan that would remove more
+than `swipe.auto_apply_max_removals` (50) among them, which stays at its gate
+for a person (U1235); `crate run show RUN`
 reads that run's gate, `recorded by app`. A removal is undone as one a person
 approved: `crate restore list` names its session, and `crate restore run`
 takes that session back.
