@@ -3449,7 +3449,9 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   stood in the rest of that order without it, which may be from before that track was added (R-3143). So
   taking such a track off Tidal yourself after the stop is read one sync later than it would be. An order you make on Tidal after a sync read that new
   order there still leads, at the third sync that reads it, but for one the stopped moves passed through,
-  which holds the pair until you move the playlist off it or release the pair. Nothing is moved again meanwhile, and a continue of a stopped
+  which holds the pair until you move the playlist off it or release the pair, for a move of a track
+  Tidal gives no title, and for one of a track a second stopped sync added, either of which the finish may
+  undo (R-3143). Nothing is moved again meanwhile, and a continue of a stopped
   run only reads the order. A stopped order records how many moves Tidal
   accepted before it stopped; once two readings agree on an order at or past
   those moves, the rest is sent from that reading, and only while Tidal
