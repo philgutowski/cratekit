@@ -2044,3 +2044,61 @@ A smaller neighbour: after a deletion, `inbox refill` by the account's name stil
 **Measured cost.** Driven in Chromium against a fake answering as the service does: `1 answer waiting on the Mac`, and the dot on the Stats button, stood 4.5 seconds later and with Stats open, with no Approve offered. The next sync cleared both.
 
 **Closes when:** the page reads the status once more after an approval read that offers nothing. Ledger only: the next status read ends it.
+
+---
+
+## R-3316. A row put in for another before a pair's first sync by the version that keeps which rows are each track's, or standing in an older rekordbox database put back, still brings the replaced one back when taken out
+
+**Found:** at the build of R-3195, #1994, 2026-12-29.
+
+**The mechanism.** A removal of such a row is read only where the pair's record names it (`pairs.Pair.matched`), and a track's record is begun only at a sync that finds the row its link names in the playlist (`pair_write._matched_now`). One replaced before then may be a second row of its recording, the first not readable now, so it is given no record. A database put back lets go of the record with the rest of the rekordbox side (`Pair.without_rekordbox`, U1220), so a row that stood put in there is one of these. R-3317 names the same record for the opposite end, a removal taken.
+
+**Measured cost.** Driven on fakes through `sync pair`, as `main` had it before this card: 9 put in for 4, 4 left in the collection, both synced with no record kept, then 9 taken out of rekordbox. 4 comes back, and with the track taken off Tidal instead the track comes back there. The same after a restore with 9 in the playlist restored (`test_an_older_database_put_back_lets_go_of_it_and_nothing_comes_off`). Nothing is lost, and the row that came back can be taken out for good.
+
+**Closes when:** such a pair says which row is its track's without a guess, as by asking the person once, or its replaced rows are gone. Ledger only: it ends as it did, loses nothing, and cannot happen to a row put in since, but by a restore.
+
+---
+
+## R-3317. Where a second row of a track's recording left a paired playlist, lost its ISRC and came back, the row put in for another taken out takes their track off Tidal
+
+**Found:** at the review of R-3195, #1994, 2026-12-29.
+
+**The mechanism.** The pair names every row read as a track's while it stands in the playlist (`pairs.Pair.matched`), and the next whole sync after a row leaves lets it go. Back with no ISRC to read, it is a row no sync knows for the track's, so the other one is still named alone and its removal is read as the track's (`pair_plan._stood_for`). The residual beside it, R-3318, names the same function for the opposite end, a removal not taken.
+
+**Measured cost.** 7 and 9 are rows of 4's recording, 9 put in for 4. In each way the track leaves its playlist on Tidal while 7 still stands in rekordbox, where `main` before this card kept it by putting 4 back. No file and no collection row is touched, only playlist entries. Each was driven on fakes through `sync pair`; for a row never replaced in 9's place `main` ends so:
+- **Taken out and put back.** 7 taken out and synced, its file saved again without its tags, put back and synced, then 9 taken out, or the track off Tidal. `main` takes the track off too, driven both ways.
+- **An older Cratekit between.** It drops the record, 7 loses its ISRC, 4 is put back beside the two and taken out again, a sync at each, then 9 is taken out. `main` takes the track off too, driven with 7 having lost its ISRC beside a 4 never replaced.
+- **A pairs file put back from a backup**, from before 7 was put in, and 7 given another recording's ISRC by hand. `main` takes the track off too, driven both ways. With the ISRC cleared instead nothing comes off.
+- **7's `UUID` changed under the same id, its ISRC lost.** What `main` does beside a row never replaced was not driven here. Nothing in `src` rewrites a collection row's `UUID`, and whether rekordbox ever does under one id is NOT MEASURED.
+
+**Closes when:** a row once read as a track's is remembered after it leaves the playlist, and one that comes back holds a removal of the other back, driven through `sync pair`. Ledger only: each of the four needs a row that lost its ISRC and, but for the last, left what the record knew, and a row never replaced ends the same. `test_a_second_row_no_sync_can_know_again_ends_as_beside_one_never_replaced` holds the first and the third.
+
+---
+
+## R-3318. A row put in for another of its recording left in the collection, taken out of rekordbox while Tidal serves its playlist short, comes back for good
+
+**Found:** at the build of R-3195, #1994, 2026-12-28.
+
+**The mechanism.** A row put in for another is read as its track for which tracks each side held only off a list served whole (`pair_plan._stood_for`, called in `plan_pair`), since one withheld may be another release of the recording. Off a short one the track reads as one rekordbox never had, so the row it was put in for is added. The snapshot does not move, but that row stands in the playlist at the next whole list, so nothing says the track was taken off.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same on `main`: a pair synced as 1, 2, 3, 4; 9, of 4's recording, put in for 4 with 4 left in the collection, and synced; 9 taken out of rekordbox and Tidal counting one track more than it lists. The sync adds 4, and it stays once the list is whole. For a row never replaced both sides end 1, 2, 3. No track is lost, and taken out once more, 4 stays off.
+
+**Closes when:** a sync off a short list adds no row for a track whose own row may have been taken out, driven through `sync pair`, and still takes nothing off. Ledger only: #1994 asks that a short listing is never read as a removal, and what comes back can be taken out again.
+
+---
+
+## R-3319. A track Tidal withdrew and offers again without listing it, that no sync recorded as off, takes the row put in for another off its rekordbox playlist, as it does one never replaced
+
+**Found:** at the review of R-3195, #1994, 2026-12-29.
+
+**The mechanism.** One cause: nothing written says Tidal had the track off before it offered it again, so it stands as one a person took off does and the row goes (`pair_plan._service_edits`, `_stood_for`). A snapshot says it only at a sync of both sides, and the pair's record of rows (`PairStore.saw_rows`, in `pair_write.apply_pair`) only at a sync that gets as far as writing the pair.
+
+**Measured cost.** 9 is put in for 4, both of one recording, and synced. Tidal withdraws the track and later offers it again, not listed. 9 leaves the rekordbox playlist, no file or collection row touched, where `main` before this card put the track back on Tidal. Each way was driven on fakes through `sync pair`, and a row never replaced ends the same on `main` in each, which is R-3095's end:
+- withdrawn and offered again between two syncs;
+- both sides answered `skip` at each sync while it was off;
+- Tidal's list served short at that sync, and nothing else to write;
+- a sync stopped, the track withdrawn after, and the run continued and refused as `decision-stale`.
+
+A sync that skipped one side and wrote the other keeps 9, seen withdrawn or not, unless it can say a person took the track off. Whether Tidal ever offers a withdrawn track again is NOT MEASURED.
+
+**Closes when:** a sync that finds a pair's track off Tidal writes that down though it writes nothing else to the pair, driven through `sync pair` for a row put in and one never replaced, with R-3095. Between two syncs nothing can tell. Ledger only: it needs Tidal to offer again a track it withdrew, and the row can be put back. `test_one_withdrawn_and_offered_again_that_no_sync_recorded_is_as_one_never_replaced` holds the first three.
