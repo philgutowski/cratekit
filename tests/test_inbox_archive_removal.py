@@ -322,7 +322,7 @@ def test_a_session_record_that_cannot_be_read_keeps_every_one_and_says_so(shelf)
 
 def test_one_paired_with_an_account_playlist_is_the_pairs_and_so_is_one_when_pairs_are_unread(shelf):
     paired = shelf.archived(WARMUP, 200, "t1")
-    other = shelf.archived("Deep Cuts jan 26", 200, "t2")
+    other = shelf.archived("Deep Cuts jan 26", 201, "t2")
     shelf.holds("Whole", "t1")
     store = pairs.PairStore(shelf.cfg)
     store.mark("pl-a", paired, name="Sunset Warmup")
@@ -483,13 +483,13 @@ def test_organize_shows_the_removal_and_counts_it_a_change(shelf):
     step = rekordbox._rotation_step(shelf.cfg, taxonomy.default_taxonomy(), _plan(shelf.cfg))
     assert step.counts["remove"] == 1 and "remove 1 archived playlist(s)" in step.detail
     assert [one for one in step.changes if one.startswith("remove the playlist")]
-    done = step.apply(step)
+    done = step.apply()
     assert done["removed"] == 1
 
 
 def test_the_item_a_gate_shows_says_what_happens_to_each(shelf):
     held = shelf.archived(WARMUP, 20, "t1")
-    stays = shelf.archived("Deep Cuts sep 26", 20, "t2")
+    stays = shelf.archived("Deep Cuts sep 26", 21, "t2")
     shelf.holds("Whole", "t1")
     items = {one["id"]: one for one in rotate_cli.plan_payload(_plan(shelf.cfg))["items"]}
     assert json.loads(json.dumps(items[held])) == {
