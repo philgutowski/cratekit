@@ -174,6 +174,14 @@ final class PairGateTests: XCTestCase {
         XCTAssertEqual(summary.tracks, ["Sunset Warmup, paired with My Sunset: 1 track moved to another place"])
     }
 
+    // MARK: a rename (U1238)
+
+    func testATwinRenamedAsOnTheAccountIsSaidWithItsNewNameNeverNoTrackChanges() throws {
+        let summary = try XCTUnwrap(try screen("run_show_pair_rename_rekordbox").summary)
+        XCTAssertEqual(summary.headline.first, "1 playlist pair changes in rekordbox: 1 playlist renamed.")
+        XCTAssertEqual(summary.tracks, ["My Sunset, paired with Sunset Warmup: renamed to Sunset Warmup"])
+    }
+
     /// One pair's screen as an older crate wrote it, with no count of moved tracks.
     private func older(_ items: String, cut: JSONValue? = nil, rekordbox: Bool = true) throws -> GateSummary {
         let shown = try JSONDecoder().decode(JSONValue.self, from: Data("""
