@@ -1254,8 +1254,8 @@ acquires. A resume is a new drive.
 object a menu bar app reads, the two backup ages, `rekordbox` as `closed`,
 `open` or `unknown`, the running jobs, every run at a gate with `old` as
 `crate run retire` would read it, and the last night pass as `sync night
---last` reads it, and `swipe`, the phones' answers waiting, the last apply
-and why answers wait (`swipe/status.py`, U1009, the facts a phone's status
+--last` reads it, and `swipe`, the phones' answers waiting that a review can act on
+(U1230), the last apply and why answers wait (`swipe/status.py`, U1009, the facts a phone's status
 line reads), each from the reader the verb that owns it uses. Its
 **attention** is one word, the first of `fail` (a source unreadable, or a
 backup recorded ahead of now), `gate`, `running`, `backup-due` (a portion five

@@ -68,6 +68,7 @@ from cratekit.swipe import (
     clips,
     deck,
     landing,
+    left,
     phones,
     rules,
     status,
@@ -477,11 +478,12 @@ class App:
             rows = store.phone_history(held, phone, limit)
             last = None if status.lifted(held.conn) else store.last_run(held)
             by = store.applied_by(held)
+            unacted = left.unacted(held.conn, self.cfg)
         shown = [{
             "id": r.answer.answer_id, "content_id": r.answer.content_id,
             "artist": r.answer.artist, "title": r.answer.title, "kind": str(r.answer.kind),
             "value": r.answer.value, "phone_time": r.answer.phone_time,
-            "state": str(r.state), "reason": self._reason(r, last, by),
+            "state": str(r.state), "reason": self._reason(r, last, by, unacted.get(r.arrival)),
         } for r in rows]
         return _reply(200, {"answers": shown})
 
@@ -489,7 +491,7 @@ class App:
         """Why answers wait, the last apply, and how many of this phone's wait (U1009)."""
         with store.open_store(self.cfg) as held:
             found = status.facts(
-                held.conn, on=self.runner is not None, holding=lambda: status.blockers(self.cfg))
+                held.conn, cfg=self.cfg, on=self.runner is not None, holding=lambda: status.blockers(self.cfg))
         return _reply(200, {
             "reason": found["reason"], "last_apply": found["last_apply"],
             # U1080: every blocker holding answers now, read live, beside the last run's reason.
@@ -515,7 +517,7 @@ class App:
         from cratekit.swipe import deal_cli
 
         with store.open_store(self.cfg) as held:
-            found = status.shares(held.conn, now=self._now(), waits=deal_cli.waits(self.cfg))
+            found = status.shares(held.conn, cfg=self.cfg, now=self._now(), waits=deal_cli.waits(self.cfg))
         return _reply(200, {
             "phone": found["phones"].get(phone, dict.fromkeys(status.SHARES, 0)),
             "phones": found["all"],
@@ -523,7 +525,7 @@ class App:
 
     def _approval(self, *, phone: str, **_ignored: Any) -> Response:
         """The counts of what waits at the apply gate and their digest (U1010), and whether
-        this phone may approve a removal (U1053); changes nothing."""
+        this phone may approve a removal (U1053); changes nothing of the library or an answer."""
         return _reply(200, {**approve.shown(self.cfg), "may_remove": approve.may_remove(self.cfg, phone)})
 
     def _approve(self, *, phone: str, body: bytes, **_ignored: Any) -> Response:
@@ -581,11 +583,12 @@ class App:
         return _reply(code, error)
 
     def _reason(self, row: answers.Recorded, last: store.UnattendedRun | None,
-                by: Mapping[int, store.AppliedBy]) -> str:
+                by: Mapping[int, store.AppliedBy], unacted: str | None = None) -> str:
         """The store's reason, or for a waiting answer why it waits, and for an applied
         one who applied it, on which run and when (U994)."""
         if row.state is answers.State.WAITING:
-            waits = auto_apply.said(last, on=self.runner is not None, kind=str(row.answer.kind))
+            waits = auto_apply.said(
+                last, on=self.runner is not None, kind=str(row.answer.kind), unacted=unacted)
             if waits == auto_apply.NEXT_SYNC and self.runner is not None and self.runner.waiting:
                 waits = auto_apply.SOON
             return row.reason if waits is None else waits

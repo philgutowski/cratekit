@@ -341,7 +341,7 @@ the same facts as one object, `data.summary.glance`: both backup ages, whether
 rekordbox is `closed`, `open` or `unknown`, the running jobs, every run at a
 gate (with whether it writes the database and whether `crate run retire`
 would retire it), the last night pass as `crate sync night --last` reads
-it, and `swipe`: each phone's answers waiting, the last apply (when, by whom,
+it, and `swipe`: each phone's answers waiting that a review can act on (U1230), the last apply (when, by whom,
 and how many dislikes, favourites and genres it applied) and why answers
 wait, one of `none`, `rekordbox_open`, `backup_stale` or `needs_person`, as
 the last unattended run recorded it, `over_limit`, null or `{remove, limit}` while
@@ -797,7 +797,10 @@ removal limit (U1235) holds dislikes and favourites alone, so genres, vocals
 and energy wait for the Review after it. A
 refusal (rekordbox opened meanwhile, a backup five days old, the volume away,
 a rehearsal that fails or differs, nothing waiting) is said in an alert and
-in the Phones and swipes section, and no gate window opens.
+in the Phones and swipes section, and no gate window opens. N counts only the
+answers a review can act on (U1230): one the last plan left, kept or found of no
+effect is not in it, and a review that finds nothing to apply names each such
+answer with why.
 
 Under the Phones line, the swipe menu (U1011) shows the phone's side, read at
 launch, when the menu opens, when the app is opened again and on the window's
@@ -4091,7 +4094,8 @@ crate swipe unheart
   a Delete after a Keep removes it, while a removal already applied is never
   undone by a later Keep. Vocals, genre and energy each keep their own latest.
   Every answer stays in the history. `swipe verdicts` names each answer's
-  phone by its paired name (`label`), and beside a row's standing swipe the
+  phone by its paired name (`label`), says beside each waiting one why it waits
+  (`waits`), and beside a row's standing swipe the
   swipe it replaced when another phone gave that one (`reverses`), so a cross
   phone reversal shows (U1058).
 - **Undo.** Retracts that phone's last swipe on the row made at or before it, while
@@ -4101,6 +4105,29 @@ crate swipe unheart
 - **States.** `waiting`, `applied`, `kept` with its reason, or `no effect` with
   its reason. The answers live in `.cratekit/local/swipe/`, a restore
   leaves them as they are, and a fork starts without them.
+- **Still the track the phone was shown** (U1230). For every kind of answer a row
+  is the track shown when its artist and file location are the ones dealt and
+  its title is too, one leading key and tempo head apart: `crate analyze adopt`
+  gives a title its head after the phone was dealt it, so a head added, changed
+  or taken off since is the same track. Any other difference is not: a word of
+  the title, its case, a key or a tempo alone, a head at the end, a lossy
+  marker, another artist, a moved file. A dislike of such a row removes nothing.
+- **Which answers are counted as waiting** (U1230). Sift's status and Stats,
+  `crate status` and the menu bar app read one count, of the answers a pass
+  would write something for. Left out are an answer a later one replaced, a
+  genre only confirmed, and one the last plan that read it left, kept or found
+  of no effect, such as one on a row that is no longer the track shown. Each
+  stays `waiting`, and `crate swipe verdicts` and the phone's History say why.
+  What a plan said holds only while what its reason rests on does, and an
+  answer is counted again, until a plan reads it, once that changes: a dislike
+  kept by a playlist of yours rests on the rekordbox database, the keep folders
+  and what a dislike may do, a genre or an energy answer left for its file on
+  that file, one the taxonomy cannot place on the taxonomy too. One that is
+  finished, or whose row is no longer the track shown, rests on none of them
+  and stays out until a new answer or an undo reaches its row or a plan of its
+  kind finds otherwise: a phone's sync plans the swipes, and a review, an
+  Approve or Sift's Stats every kind. A plan made with the library volume away changes no
+  count.
 - **What a dislike would do.** `crate swipe plan` answers each row's
   standing dislike, the one the latest rule picks, against a read only copy
   of the database and writes nothing to it: `no effect` when the row is
@@ -4242,7 +4269,8 @@ crate swipe unheart
   refuses over once the rest has landed, leaves its answer waiting here and
   is named, and the pass goes on. A `verified` answer is a record only: it
   writes nothing, never starts a pass of its own, and reads `no effect` once
-  a pass runs. A genre the active taxonomy no longer declares is `kept` with
+  a pass runs, and so does an earlier genre answer a later one replaced, the
+  later one waiting or applied already (U1230). A genre the active taxonomy no longer declares is `kept` with
   that reason, and so is a file holding several genres. A row the pass takes
   out of the collection gets the removal alone, its genre answer `no
   effect`; a dislike kept by a playlist of yours, or left, does not hold the

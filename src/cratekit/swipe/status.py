@@ -7,7 +7,14 @@ holds, so the two never read differently.
 
 * ``waiting`` is the answers each phone has waiting that an applier settles (a
   dislike, a favourite, a vocals answer, a genre), by phone; a like, a skip or
-  an undo waits for nothing and is not counted.
+  an undo waits for nothing and is not counted. ONLY ONES A REVIEW CAN ACT ON
+  (U1230), so ``Review N swipes...`` opens on that many: an answer a later one
+  replaced, a genre only confirmed, and one the last plan that read it left, kept
+  or found of no effect (not the track the phone was shown, say) are not counted
+  and are named with why by ``crate swipe verdicts`` and the phone's History
+  (:func:`cratekit.swipe.left.unacted`). What a plan said holds only while what its
+  reason rests on does, so an answer kept or left is counted again once that, or the
+  row's answers, change.
 * ``last_apply`` is the latest apply that recorded who made it (U994's
   ``applied_by``): when, by whom, on which run, and how many rows it removed,
   favourited and gave a genre. ``None`` before the first.
@@ -46,6 +53,7 @@ Layer: modules.
 from __future__ import annotations
 
 import sqlite3
+from collections import Counter
 from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime, timezone
 from pathlib import Path
@@ -53,7 +61,7 @@ from typing import Any
 
 from cratekit.core import config, session
 from cratekit.core.cause import CratekitError
-from cratekit.swipe import answers, deck, store
+from cratekit.swipe import answers, deck, left, store
 
 #: The waiting reasons, the stable codes the glance and the phone read.
 NONE = "none"
@@ -125,13 +133,20 @@ _COUNTS: Mapping[str, str] = {
     str(answers.Kind.GENRE): "genres",
 }
 
-def _waiting(conn: sqlite3.Connection) -> list[tuple[str, str]]:
+def _waiting(conn: sqlite3.Connection, cfg: config.Config) -> list[tuple[str, str]]:
+    """Each waiting answer a review can act on, its phone and its kind (U1230)."""
     marks = ", ".join("?" for _ in _COUNTED)
     rows = conn.execute(
-        f"SELECT phone, kind FROM answers WHERE state = ? AND kind IN ({marks})",  # noqa: S608 - marks only
+        f"SELECT phone, kind, arrival FROM answers WHERE state = ? AND kind IN ({marks})",  # noqa: S608 - marks only
         (str(answers.State.WAITING), *_COUNTED),
-    )
-    return [(str(row[0]), str(row[1])) for row in rows]
+    ).fetchall()
+    unacted = left.unacted(conn, cfg) if rows else {}
+    return [(str(row[0]), str(row[1])) for row in rows if int(row[2]) not in unacted]
+
+
+def _by_phone(waiting: Iterable[tuple[str, str]]) -> dict[str, int]:
+    """How many of ``waiting`` are each phone's."""
+    return dict(Counter(phone for phone, _kind in waiting))
 
 
 def _last_apply(conn: sqlite3.Connection) -> dict[str, Any] | None:
@@ -251,19 +266,17 @@ def blockers(
 
 
 def facts(
-    conn: sqlite3.Connection, *, on: bool, holding: Callable[[], list[dict[str, Any]]]
+    conn: sqlite3.Connection, *, cfg: config.Config, on: bool,
+    holding: Callable[[], list[dict[str, Any]]],
 ) -> dict[str, Any]:
     """``{waiting, last_apply, reason, blockers, over_limit}`` off one connection to the answers store.
 
     ``holding`` reads the blockers, :func:`blockers` for the library, asked only
     while answers wait, so a quiet library probes nothing.
     """
-    waiting = _waiting(conn)
-    by_phone: dict[str, int] = {}
-    for phone, _kind in waiting:
-        by_phone[phone] = by_phone.get(phone, 0) + 1
+    waiting = _waiting(conn, cfg)
     return {
-        "waiting": dict(sorted(by_phone.items())),
+        "waiting": dict(sorted(_by_phone(waiting).items())),
         "last_apply": _last_apply(conn),
         "reason": reason(
             (kind for _phone, kind in waiting), None if lifted(conn) else _last_run(conn), on=on),
@@ -276,20 +289,23 @@ def facts(
 SHARES: tuple[str, ...] = ("waiting", "applied", "held")
 
 
-def shares(conn: sqlite3.Connection, *, now: datetime, waits: deck.Waits) -> dict[str, Any]:
+def shares(
+    conn: sqlite3.Connection, *, cfg: config.Config, now: datetime, waits: deck.Waits,
+) -> dict[str, Any]:
     """Each phone's share of the work and all phones' together (U1058): answers
-    ``waiting`` and ``applied`` (the kinds an applier settles, as ``waiting`` counts
-    them) and rows ``held`` in a deal not yet answered. ``all`` counts a row two
+    ``waiting``, as :func:`facts` counts them, and ``applied`` (the kinds an applier
+    settles) and rows ``held`` in a deal not yet answered. ``all`` counts a row two
     phones hold once."""
     marks = ", ".join("?" for _ in _COUNTED)
     phones: dict[str, dict[str, int]] = {}
-    for phone, state, count in conn.execute(
-        f"SELECT phone, state, COUNT(*) FROM answers WHERE kind IN ({marks}) "  # noqa: S608 - marks only
-        "AND state IN (?, ?) GROUP BY phone, state",
-        (*_COUNTED, str(answers.State.WAITING), str(answers.State.APPLIED)),
+    for phone, count in _by_phone(_waiting(conn, cfg)).items():
+        phones.setdefault(phone, dict.fromkeys(SHARES, 0))["waiting"] = count
+    for phone, count in conn.execute(
+        f"SELECT phone, COUNT(*) FROM answers WHERE kind IN ({marks}) "  # noqa: S608 - marks only
+        "AND state = ? GROUP BY phone",
+        (*_COUNTED, str(answers.State.APPLIED)),
     ):
-        name = "waiting" if state == answers.State.WAITING else "applied"
-        phones.setdefault(str(phone), dict.fromkeys(SHARES, 0))[name] = int(count)
+        phones.setdefault(str(phone), dict.fromkeys(SHARES, 0))["applied"] = int(count)
     held = store.holding(conn, now=now, waits=waits)
     for phone, rows in held.items():
         phones.setdefault(phone, dict.fromkeys(SHARES, 0))["held"] = len(rows)
@@ -320,7 +336,7 @@ def read(
     conn = _read_only(path)
     try:
         return facts(
-            conn, on=cfg.swipe.auto_apply, holding=lambda: blockers(cfg, now=now, lister=lister))
+            conn, cfg=cfg, on=cfg.swipe.auto_apply, holding=lambda: blockers(cfg, now=now, lister=lister))
     finally:
         conn.close()
 
@@ -329,6 +345,7 @@ def _read_only(path: Path) -> sqlite3.Connection:
     """A connection to the answers store that cannot write, refused at a schema this
     build does not read."""
     conn = sqlite3.connect(f"{path.absolute().as_uri()}?mode=ro", uri=True, timeout=5.0)
+    conn.row_factory = sqlite3.Row
     try:
         row = conn.execute("SELECT version FROM swipe_schema").fetchone()
         if row is None or int(row[0]) != store.SCHEMA_VERSION:

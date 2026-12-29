@@ -23,13 +23,14 @@ def held(tmp_path):
         yield opened
 
 
-def answer(held, phone: str, kind: str, *, state: str = "waiting", value: str = "") -> int:
+def answer(held, phone: str, kind: str, *, state: str = "waiting", value: str = "",
+           row: str = "1") -> int:
     with held.immediate() as conn:
         made = conn.execute(
             "INSERT INTO answers (phone, answer_id, content_id, artist, title, location, kind, value, "
-            "phone_time, recorded_at, state) VALUES (?, ?, '1', 'a', 't', '/x.mp3', ?, ?, ?, ?, ?)",
+            "phone_time, recorded_at, state) VALUES (?, ?, ?, 'a', 't', '/x.mp3', ?, ?, ?, ?, ?)",
             (phone, f"{phone}-{kind}-{held.conn.execute('SELECT COUNT(*) FROM answers').fetchone()[0]}",
-             kind, value, AT, AT, state),
+             row, kind, value, AT, AT, state),
         )
     return int(made.lastrowid)
 
@@ -47,7 +48,7 @@ def ran(held, outcome: str, reason: str = "") -> None:
 
 
 def facts(held, *, on: bool = True, holding=list):
-    return status.facts(held.conn, on=on, holding=holding)
+    return status.facts(held.conn, cfg=None, on=on, holding=holding)
 
 
 def test_no_answers_and_no_apply_read_quiet(held):
@@ -79,9 +80,9 @@ def test_a_like_a_skip_and_an_undo_wait_for_nothing(held):
 
 def test_waiting_answers_are_counted_by_phone(held):
     answer(held, "p1", "dislike")
-    answer(held, "p1", "favorite")
+    answer(held, "p1", "favorite", row="2")
     answer(held, "p2", "dislike")
-    answer(held, "p2", "dislike", state="kept")
+    answer(held, "p2", "dislike", state="kept", row="3")
     assert facts(held)["waiting"] == {"p1": 2, "p2": 1}
 
 
