@@ -181,6 +181,8 @@ KEBAB_LITERALS = {
         'favorites-placement-skipped',
         'intake-inbox-playlist-deleted',  # 2026-12-29, U1217
         'intake-land-archive-failed',
+        'intake-playlist-in-a-working-folder',  # 2026-12-29, U1239
+        'intake-working-folder-not-found',  # 2026-12-29, U1239
         'internal-error',
         'land-native',
         'rehearsal-required',  # 2026-12-09, U1092: an apply the rule requires a rehearsal for.
