@@ -2210,12 +2210,53 @@ at the write. A plan made on a later day says so in the gate screen's `names
 dated` line. A landing of no pass, a label run's included, is dated today. A
 pass that swept your own account playlists also gives each its own INBOX
 playlist, named as on the account with the landing's month and year at the
-end, lower case: `Melodic and Deep dec 26`. A second landing of it in the same
-month gets `Melodic and Deep dec 26 2`, and so does one whose name INBOX or the
-batch's own playlist already takes, an account playlist named `Tidal playlists`
-among them. A playlist named before this form came
+end, lower case: `Melodic and Deep dec 26`. One whose name INBOX or the
+batch's own playlist already takes gets `Melodic and Deep dec 26 2`, an account
+playlist named `Tidal playlists` among them, and so does the second of two
+account playlists of one name. A later landing makes no second playlist, as
+below. A playlist named before this form came
 in, `Melodic and Deep 2026-12-09`, keeps its name until you rename it with
 `crate playlist redate`, below.
+
+**An account playlist keeps one INBOX playlist** (U1217). When a later pass,
+or a landing of jobs named outright, brings more of an account playlist, its
+tracks join the INBOX playlist an earlier landing made for it, in Tidal's
+order, and that playlist rises to the top of INBOX, its age for `inbox
+rotate` counting from this landing. The playlist is found by the identifiers
+the landing records keep, never by its name, so a playlist you made by hand
+with that name is not joined, and a landing record that cannot be read refuses
+the landing. The joined playlist:
+
+- never loses a track: one Tidal no longer lists stays, after the listed ones,
+- does not take back a track you took off it in rekordbox: a track an earlier
+  landing listed and the playlist no longer holds stays off, named in the
+  landing's warnings. When what an earlier landing listed cannot be read, only
+  the files this landing brings are added, and the gate says so,
+- takes the new name when you rename the playlist on Tidal, keeping the month
+  it first landed, unless you renamed it in rekordbox, whose name stays,
+- comes back to INBOX from `Archive` when it gains a track.
+
+One you moved out of INBOX yourself is left alone, and the landing makes a new
+INBOX playlist of everything Tidal lists. **One you deleted stays deleted**: no
+later landing makes an INBOX playlist for that account playlist, and its new
+tracks go into no batch playlist either. They still join the collection, INBOX
+/ Analyze, their genre and the permanent copy, and the gate and the sync's
+report name the playlist and what it gained. One Cratekit removed itself, or
+one gone because a landing was undone or an older library was put back, was not
+deleted by you, and there the landing makes a new one. `crate intake playlist
+REF --as-pass` on a playlist it can take still makes one. Where an account playlist
+already has two INBOX playlists from before this rule, the earliest landed is
+joined and the gate names the others. The gate shows each joined playlist with
+its tracks before, added and after, and any rename or return, all of them
+changes on the rehearsal rule. The landing record names the playlist, the
+tracks this landing added to it (`added`) and which of those the library
+already held (`owned`). To undo such a landing, give `crate intake unland` the
+tracks it brought, those in `added` and not in `owned`: they leave the
+playlist and the collection, and its earlier tracks stay. An `owned` track is
+not the landing's to remove, so take it off the playlist in rekordbox.
+`inbox split`, below, still makes its own playlists, and an
+intake tree on the xml bridge joins nothing: a second landing there still gets
+` 2`.
 
 **Land account playlists taken by hand as a pass lands them** (U1171). For a
 new account playlist not taken yet, `crate intake playlist REF --as-pass`
@@ -2449,8 +2490,9 @@ analyze adopt` after the visit. Neither is a warning.
   membership) and changes (Pink put on a row that existed, a month playlist
   made among the months already there, each row already held in a
   playlist the landing adds to that the commit moves as it closes that
-  playlist's gaps, read from the database with the plan, and each playlist
-  already in INBOX that the landing's new playlists push down, since a
+  playlist's gaps, read from the database with the plan, each INBOX playlist
+  an account playlist already has that the landing adds to, reorders, renames
+  or brings back from Archive, U1217, and each playlist already in INBOX that the landing's new playlists push down, since a
   landing leaves INBOX newest first, `Analyze` first and `Archive` last, U1119;
   so a landing into an INBOX holding other playlists is rehearsed), and
   `rehearsal requirement`, why a
@@ -5223,7 +5265,8 @@ crate inbox rotate
   - It never opens a backup, a snapshot, the rekordbox database or a music
     file. A backup or snapshot taken before still holds what it held, and nothing
     is signed out.
-- `inbox rotate` moves a batch older than `reports.intake_stale_days` (30)
+- `inbox rotate` moves a batch older than `reports.intake_stale_days` (30),
+  counted from the last landing that added tracks to it,
   into `INBOX / Archive / <year>`, the year of the batch's creation, making
   the year folder when it is absent, and keeps it there for good: it removes
   no playlist and never a track (U1120). `reports.intake_expired_days` is no
@@ -5235,8 +5278,9 @@ crate inbox rotate
   in rekordbox, never removed by the rotation. A playlist with no creation
   date stays where it is, listed. Archive and its years are never mirrored to
   the account. In the same commit it leaves INBOX reading `Analyze` first,
-  then every other playlist newest first by when it was created (a tie to
-  the higher ID), then `Archive` last, Archive reading its years newest year
+  then every other playlist newest first by when it was created, or, for an
+  account playlist a later landing added tracks to, by that landing (U1217; a
+  tie to the higher ID), then `Archive` last, Archive reading its years newest year
   first, and each year newest first, so a batch lands at the top of its year
   (U1119); a folder of your own under INBOX keeps its place and is listed so.
   A run with nothing to move or file but a folder out of order plans the
