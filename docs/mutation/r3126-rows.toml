@@ -1,0 +1,262 @@
+name = "r3126"
+pass_kind = "full"
+
+[[rows]]
+id = "W2_beside_a_stop"
+description = "order_left: said beside a stopped write too"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py::test_once_a_list_shows_another_order_a_person_made_the_order_before_is_theirs_too"]
+old = '''    if not (one.finishing or moved or'''
+new = '''    if not (moved or'''
+
+[[rows]]
+id = "W4_rekordbox_given_an_order"
+description = "order_left: said though this write gave rekordbox another order"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_add_over_old_list.py::test_a_list_short_of_the_track_that_tells_the_two_orders_apart_does_not_tell", "tests/test_sync_pair_add_over_old_list.py::test_once_a_sync_gave_rekordbox_the_old_lists_order_tidals_own_leads_as_it_did", "tests/test_sync_pair_add_over_old_list.py::test_a_track_not_listed_where_tidal_reads_in_its_own_order_is_kept_where_it_stood_there", "tests/test_sync_pair_add_over_old_list.py::test_the_new_track_itself_not_read_or_not_listed_changes_nothing"]
+old = '''    if not (one.finishing or moved or pair_merge.order_changed(rekordbox, [row for row, _ in one.rekordbox_before])):'''
+new = '''    if not (one.finishing or moved):'''
+
+[[rows]]
+id = "W5_write_judges_by_the_adds"
+description = "_judged_from: the write goes on from the add's own record"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_add_over_old_list.py::test_a_list_short_of_the_track_that_tells_the_two_orders_apart_does_not_tell", "tests/test_sync_pair_add_over_old_list.py::test_once_a_sync_gave_rekordbox_the_old_lists_order_tidals_own_leads_as_it_did", "tests/test_sync_pair_add_over_old_list.py::test_a_track_not_listed_where_tidal_reads_in_its_own_order_is_kept_where_it_stood_there", "tests/test_sync_pair_add_over_old_list.py::test_the_new_track_itself_not_read_or_not_listed_changes_nothing"]
+old = '''    held = _judged_from(one, held)
+'''
+new = ''''''
+
+[[rows]]
+id = "W7_never_told"
+description = "_before_adds: no list ends the doubt"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_add_over_old_list.py::test_a_sync_that_skipped_a_side_is_remembered_past_a_record_only_a_stop_had_kept", "tests/test_sync_pair_add_over_old_list.py::test_a_sync_that_skipped_tidal_with_a_track_to_add_says_nothing_of_where_it_would_land", "tests/test_sync_pair_add_over_old_list.py::test_once_a_list_shows_the_new_track_in_another_order_the_one_before_is_a_persons", "tests/test_sync_pair_add_over_old_list.py::test_what_was_kept_before_the_add_reads_back_and_one_that_is_no_order_is_refused"]
+old = '''        doubted = pair_stopped.in_doubt(kept, (one.account_listed,), [was.account for was in kept.before])
+'''
+new = '''        doubted = [was.account for was in kept.before]
+'''
+
+[[rows]]
+id = "W8_first_add_forgotten"
+description = "_before_adds: a second add keeps the last record alone"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_add_over_old_list.py::test_a_list_served_six_hours_after_the_order_was_kept_is_no_old_one", "tests/test_sync_pair_add_over_old_list.py::test_the_six_hours_are_counted_from_the_add", "tests/test_sync_pair_add_over_old_list.py::test_a_reading_from_before_a_later_add_does_not_date_the_order_since", "tests/test_sync_pair_add_over_old_list.py::test_a_list_first_read_within_the_six_hours_is_agreed_with_past_them"]
+old = '''            for was in (last, *before)
+'''
+new = '''            for was in (last,)
+'''
+
+[[rows]]
+id = "W9_only_after_a_skipped_sync"
+description = "_before_adds: not said right after a whole sync"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_add_over_old_list.py::test_a_list_short_of_the_track_that_tells_the_two_orders_apart_does_not_tell", "tests/test_sync_pair_add_over_old_list.py::test_once_a_sync_gave_rekordbox_the_old_lists_order_tidals_own_leads_as_it_did", "tests/test_sync_pair_add_over_old_list.py::test_a_track_not_listed_where_tidal_reads_in_its_own_order_is_kept_where_it_stood_there", "tests/test_sync_pair_add_over_old_list.py::test_the_new_track_itself_not_read_or_not_listed_changes_nothing"]
+old = '''    if asked and one.account_adds:
+        there = (*one.account_listed, *one.account_adds)
+        last'''
+new = '''    if asked and one.account_adds and kept is not None:
+        there = (*one.account_listed, *one.account_adds)
+        last'''
+
+[[rows]]
+id = "W10_however_old"
+description = "_before_adds: said however long ago the record was kept"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_add_over_old_list.py::test_a_list_served_six_hours_after_the_order_was_kept_is_no_old_one", "tests/test_sync_pair_add_over_old_list.py::test_the_six_hours_are_counted_from_the_add", "tests/test_sync_pair_add_over_old_list.py::test_a_reading_from_before_a_later_add_does_not_date_the_order_since", "tests/test_sync_pair_add_over_old_list.py::test_a_list_first_read_within_the_six_hours_is_agreed_with_past_them"]
+old = '''            for was in (last, *before)
+            if pair_held.lately(placeholders.parse_hearted(was.at), pair_model._now())
+'''
+new = '''            for was in (last, *before)
+'''
+
+[[rows]]
+id = "W13_the_records_own_time"
+description = "_before_adds: the hours count from the record, not the add"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_add_over_old_list.py::test_a_list_served_six_hours_after_the_order_was_kept_is_no_old_one", "tests/test_sync_pair_add_over_old_list.py::test_the_six_hours_are_counted_from_the_add", "tests/test_sync_pair_add_over_old_list.py::test_a_reading_from_before_a_later_add_does_not_date_the_order_since", "tests/test_sync_pair_add_over_old_list.py::test_a_list_first_read_within_the_six_hours_is_agreed_with_past_them"]
+old = '''                at=stamp,
+                may_stand=(),'''
+new = '''                may_stand=(),'''
+
+[[rows]]
+id = "W15_stops_alone"
+description = "order_left: a skipped sync forgotten once judged from the snapshot"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_add_over_old_list.py::test_a_sync_that_skipped_a_side_is_remembered_past_a_record_only_a_stop_had_kept", "tests/test_sync_pair_add_over_old_list.py::test_a_sync_that_skipped_tidal_with_a_track_to_add_says_nothing_of_where_it_would_land", "tests/test_sync_pair_add_over_old_list.py::test_once_a_list_shows_the_new_track_in_another_order_the_one_before_is_a_persons", "tests/test_sync_pair_add_over_old_list.py::test_what_was_kept_before_the_add_reads_back_and_one_that_is_no_order_is_refused"]
+old = '''    stops_alone = held.order_left is None or held.order_left.stops_alone
+    held = _judged_from(one, held)
+'''
+new = '''    held = _judged_from(one, held)
+    stops_alone = held.order_left is None or held.order_left.stops_alone
+'''
+
+[[rows]]
+id = "P1_untitled_by_the_add"
+description = "plan_pair: whether an untitled track moved, told from the add's own record"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_add_over_old_list.py::test_a_list_short_of_the_track_that_tells_the_two_orders_apart_does_not_tell", "tests/test_sync_pair_add_over_old_list.py::test_once_a_sync_gave_rekordbox_the_old_lists_order_tidals_own_leads_as_it_did", "tests/test_sync_pair_add_over_old_list.py::test_a_track_not_listed_where_tidal_reads_in_its_own_order_is_kept_where_it_stood_there", "tests/test_sync_pair_add_over_old_list.py::test_the_new_track_itself_not_read_or_not_listed_changes_nothing"]
+old = '''        counted_move(unread_move, judged_pair, listed_order,'''
+new = '''        counted_move(unread_move, held, listed_order,'''
+
+[[rows]]
+id = "P3_the_adds_leader"
+description = "plan_pair: only the account's order put right, the leader and rekordbox's order the add's own"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_add_over_old_list.py::test_a_list_served_six_hours_after_the_order_was_kept_is_no_old_one", "tests/test_sync_pair_add_over_old_list.py::test_the_six_hours_are_counted_from_the_add", "tests/test_sync_pair_add_over_old_list.py::test_a_reading_from_before_a_later_add_does_not_date_the_order_since", "tests/test_sync_pair_add_over_old_list.py::test_a_list_first_read_within_the_six_hours_is_agreed_with_past_them"]
+old = '''            order_left = judged_pair.order_left
+'''
+new = '''            order_left = replace(order_left, account=stood_before.account)
+'''
+
+[[rows]]
+id = "P5_however_long"
+description = "_stood_before: nobody's for good"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_add_over_old_list.py::test_a_list_served_six_hours_after_the_order_was_kept_is_no_old_one", "tests/test_sync_pair_add_over_old_list.py::test_the_six_hours_are_counted_from_the_add", "tests/test_sync_pair_add_over_old_list.py::test_a_reading_from_before_a_later_add_does_not_date_the_order_since", "tests/test_sync_pair_add_over_old_list.py::test_a_list_first_read_within_the_six_hours_is_agreed_with_past_them"]
+old = '''pair_stopped.shows(one.account, reading) and pair_held.lately(at, read_at):'''
+new = '''pair_stopped.shows(one.account, reading):'''
+
+[[rows]]
+id = "P6_kept_order_last"
+description = "_stood_before: a list that shows the order kept too is read as the one before"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_add_over_old_list.py::test_a_list_short_of_the_track_that_tells_the_two_orders_apart_does_not_tell", "tests/test_sync_pair_add_over_old_list.py::test_once_a_sync_gave_rekordbox_the_old_lists_order_tidals_own_leads_as_it_did", "tests/test_sync_pair_add_over_old_list.py::test_a_track_not_listed_where_tidal_reads_in_its_own_order_is_kept_where_it_stood_there", "tests/test_sync_pair_add_over_old_list.py::test_the_new_track_itself_not_read_or_not_listed_changes_nothing"]
+old = '''    if pair_stopped.shows(kept.account, reading) or whole and'''
+new = '''    if whole and'''
+
+[[rows]]
+id = "P7_a_list_from_before"
+description = "_stood_before: a whole list without the added track too, as round one had it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_add_over_old_list.py::test_a_sync_that_skipped_a_side_is_remembered_past_a_record_only_a_stop_had_kept", "tests/test_sync_pair_add_over_old_list.py::test_a_sync_that_skipped_tidal_with_a_track_to_add_says_nothing_of_where_it_would_land", "tests/test_sync_pair_add_over_old_list.py::test_once_a_list_shows_the_new_track_in_another_order_the_one_before_is_a_persons", "tests/test_sync_pair_add_over_old_list.py::test_what_was_kept_before_the_add_reads_back_and_one_that_is_no_order_is_refused"]
+old = ''' or whole and not set(kept.added) <= set(reading):'''
+new = ''':'''
+
+[[rows]]
+id = "P8_short_too"
+description = "_stood_before: a short list must hold it as well"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_add_over_old_list.py::test_a_list_short_of_the_track_that_tells_the_two_orders_apart_does_not_tell", "tests/test_sync_pair_add_over_old_list.py::test_once_a_sync_gave_rekordbox_the_old_lists_order_tidals_own_leads_as_it_did", "tests/test_sync_pair_add_over_old_list.py::test_a_track_not_listed_where_tidal_reads_in_its_own_order_is_kept_where_it_stood_there", "tests/test_sync_pair_add_over_old_list.py::test_the_new_track_itself_not_read_or_not_listed_changes_nothing"]
+old = ''' or whole and not set(kept.added) <= set(reading):'''
+new = ''' or not set(kept.added) <= set(reading):'''
+
+[[rows]]
+id = "P10_read_tracks_alone"
+description = "plan_pair: asked over the tracks that read alone"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_add_over_old_list.py::test_a_list_short_of_the_track_that_tells_the_two_orders_apart_does_not_tell", "tests/test_sync_pair_add_over_old_list.py::test_once_a_sync_gave_rekordbox_the_old_lists_order_tidals_own_leads_as_it_did", "tests/test_sync_pair_add_over_old_list.py::test_a_track_not_listed_where_tidal_reads_in_its_own_order_is_kept_where_it_stood_there", "tests/test_sync_pair_add_over_old_list.py::test_the_new_track_itself_not_read_or_not_listed_changes_nothing"]
+old = '''tuple(listed_order or account_now), whole'''
+new = '''tuple(account_now), whole'''
+
+[[rows]]
+id = "W16_not_asked"
+description = "_before_adds: said where the account is not asked for the add"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_add_over_old_list.py::test_a_sync_that_skipped_a_side_is_remembered_past_a_record_only_a_stop_had_kept", "tests/test_sync_pair_add_over_old_list.py::test_a_sync_that_skipped_tidal_with_a_track_to_add_says_nothing_of_where_it_would_land", "tests/test_sync_pair_add_over_old_list.py::test_once_a_list_shows_the_new_track_in_another_order_the_one_before_is_a_persons", "tests/test_sync_pair_add_over_old_list.py::test_what_was_kept_before_the_add_reads_back_and_one_that_is_no_order_is_refused"]
+old = '''    if asked and one.account_adds:
+        there = (*one.account_listed, *one.account_adds)
+        last'''
+new = '''    if one.account_adds:
+        there = (*one.account_listed, *one.account_adds)
+        last'''
+
+[[rows]]
+id = "W17_adds_outlive"
+description = "_before_adds: the added tracks are said with no order in doubt"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_add_over_old_list.py::test_a_list_served_six_hours_after_the_order_was_kept_is_no_old_one", "tests/test_sync_pair_add_over_old_list.py::test_the_six_hours_are_counted_from_the_add", "tests/test_sync_pair_add_over_old_list.py::test_a_reading_from_before_a_later_add_does_not_date_the_order_since", "tests/test_sync_pair_add_over_old_list.py::test_a_list_first_read_within_the_six_hours_is_agreed_with_past_them"]
+old = '''    return before, added if before else ()
+'''
+new = '''    return before, added
+'''
+
+[[rows]]
+id = "S1_orders_not_asked_of"
+description = "in_doubt: asked only of the orders after a stop, not of those before an add"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_add_over_old_list.py::test_a_list_short_of_the_track_that_tells_the_two_orders_apart_does_not_tell", "tests/test_sync_pair_add_over_old_list.py::test_once_a_sync_gave_rekordbox_the_old_lists_order_tidals_own_leads_as_it_did", "tests/test_sync_pair_add_over_old_list.py::test_a_track_not_listed_where_tidal_reads_in_its_own_order_is_kept_where_it_stood_there", "tests/test_sync_pair_add_over_old_list.py::test_the_new_track_itself_not_read_or_not_listed_changes_nothing"]
+old = '''    asked = kept.may_stand if orders is None else orders
+'''
+new = '''    asked = kept.may_stand
+'''
+
+[[rows]]
+id = "M1_not_kept"
+description = "OrderLeft: what was before the add is not written to the store"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_add_over_old_list.py::test_a_list_served_six_hours_after_the_order_was_kept_is_no_old_one", "tests/test_sync_pair_add_over_old_list.py::test_the_six_hours_are_counted_from_the_add", "tests/test_sync_pair_add_over_old_list.py::test_a_reading_from_before_a_later_add_does_not_date_the_order_since", "tests/test_sync_pair_add_over_old_list.py::test_a_list_first_read_within_the_six_hours_is_agreed_with_past_them"]
+old = '''            **({"before": [one.to_json() for one in self.before]} if self.before else {}),
+'''
+new = ''''''
+
+[[rows]]
+id = "M2_unfit_read"
+description = "PairStore: one that is no order is read"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_add_over_old_list.py::test_a_sync_that_skipped_a_side_is_remembered_past_a_record_only_a_stop_had_kept", "tests/test_sync_pair_add_over_old_list.py::test_a_sync_that_skipped_tidal_with_a_track_to_add_says_nothing_of_where_it_would_land", "tests/test_sync_pair_add_over_old_list.py::test_once_a_list_shows_the_new_track_in_another_order_the_one_before_is_a_persons", "tests/test_sync_pair_add_over_old_list.py::test_what_was_kept_before_the_add_reads_back_and_one_that_is_no_order_is_refused"]
+old = '''        and all(_is_order(one, within=True) for one in said.get("before", []))
+'''
+new = ''''''
+
+[[rows]]
+id = "H1_from_one_list"
+description = "_agreed_before: moved from one list, as round two found it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_add_over_old_list.py::test_a_list_served_six_hours_after_the_order_was_kept_is_no_old_one", "tests/test_sync_pair_add_over_old_list.py::test_the_six_hours_are_counted_from_the_add", "tests/test_sync_pair_add_over_old_list.py::test_a_reading_from_before_a_later_add_does_not_date_the_order_since", "tests/test_sync_pair_add_over_old_list.py::test_a_list_first_read_within_the_six_hours_is_agreed_with_past_them"]
+old = '''    if stood_before is not None and account_order is not None:
+        _agreed_before(reader, target, held, name, stood_before, account_before)
+'''
+new = ''''''
+
+[[rows]]
+id = "H2_first_reading_undated"
+description = "_stood_before: the hours run to now and not to when the account was first read so"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_add_over_old_list.py::test_a_list_served_six_hours_after_the_order_was_kept_is_no_old_one", "tests/test_sync_pair_add_over_old_list.py::test_the_six_hours_are_counted_from_the_add", "tests/test_sync_pair_add_over_old_list.py::test_a_reading_from_before_a_later_add_does_not_date_the_order_since", "tests/test_sync_pair_add_over_old_list.py::test_a_list_first_read_within_the_six_hours_is_agreed_with_past_them"]
+old = '''_read_since(held, at, reading) or pair_model._now()'''
+new = '''pair_model._now()'''
+
+[[rows]]
+id = "H3_reading_from_before"
+description = "_read_since: a reading kept before the add agrees too"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_add_over_old_list.py::test_a_list_served_six_hours_after_the_order_was_kept_is_no_old_one", "tests/test_sync_pair_add_over_old_list.py::test_the_six_hours_are_counted_from_the_add", "tests/test_sync_pair_add_over_old_list.py::test_a_reading_from_before_a_later_add_does_not_date_the_order_since", "tests/test_sync_pair_add_over_old_list.py::test_a_list_first_read_within_the_six_hours_is_agreed_with_past_them"]
+old = '''    return seen_at if since and tuple(held.seen or ()) == reading else None
+'''
+new = '''    return seen_at if tuple(held.seen or ()) == reading else None
+'''
+
+[[rows]]
+id = "H4_held_with_nothing_to_move"
+description = "plan_pair: held where Tidal is not to be moved too"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_add_over_old_list.py::test_a_list_short_of_the_track_that_tells_the_two_orders_apart_does_not_tell", "tests/test_sync_pair_add_over_old_list.py::test_once_a_sync_gave_rekordbox_the_old_lists_order_tidals_own_leads_as_it_did", "tests/test_sync_pair_add_over_old_list.py::test_a_track_not_listed_where_tidal_reads_in_its_own_order_is_kept_where_it_stood_there", "tests/test_sync_pair_add_over_old_list.py::test_the_new_track_itself_not_read_or_not_listed_changes_nothing"]
+old = '''    if stood_before is not None and account_order is not None:
+'''
+new = '''    if stood_before is not None:
+'''

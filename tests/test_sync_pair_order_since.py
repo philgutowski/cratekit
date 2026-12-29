@@ -1811,8 +1811,6 @@ def test_what_a_stop_alone_moved_itself_is_no_move_of_a_track_not_read(four, ste
         (("unread 12", "rekordbox 4123", "move 1", "account 4213", "syncs", "rekordbox 4321", "skips account", "rekordbox 2431"), "4213"),
         # Moved after it among others, with no order it can have left alone to say so.
         (("unread 24", "rekordbox 3214", "move 2", "account 1324", "skips account", "rekordbox 1342", "skips account", "rekordbox 1432"), "1324"),
-        # Moved from where the stop's last move never landed, as an order with it landed would not show.
-        (("unread 1", "rekordbox 2413", "lost 2", "account 4213", "syncs", "rekordbox 2431", "skips rekordbox", "rekordbox 4231"), "1243"),
         # Moved between two stops, and another moved after the second.
         (("unread 2", "rekordbox 4231", "move 1", "account 3214", "rekordbox 4132", "syncs", "unread", "move 2")
          + ("unread 2", "account 1432", "syncs", "rekordbox 1243", "skips account", "rekordbox 3142"), "1432"),
@@ -1822,6 +1820,16 @@ def test_a_move_made_before_or_after_a_stop_alone_leads_as_it_did(four, steps, l
     """An ``older`` stop is one a sync from before R-3054 left, which now leads by such a move."""
     _told(four, *steps, "unread", "syncs", "syncs", "syncs")
     _settled_as(four, *last)
+
+
+def test_a_move_from_where_a_stops_last_move_never_landed_is_said_until_the_finish_undoes_it(four):
+    """An order with that move landed would not show it. The finish puts 1 first again, so it leads over nothing (R-3137)."""
+    _told(four, "unread 1", "rekordbox 2413", "lost 2", "account 4213", "syncs", "skips account")
+    assert _said_moved(four) == [("1234", "1", "1")]
+    _told(four, "rekordbox 2431", "skips rekordbox")
+    assert four.provider.members == ["t1", "t2", "t4", "t3"] and _said_moved(four) == []
+    _told(four, "rekordbox 4231", "unread", "syncs", "syncs", "syncs")
+    _settled_as(four, *"4231")
 
 
 def test_a_move_is_kept_where_a_stop_took_the_rest_past_it(four):
