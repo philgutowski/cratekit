@@ -266,7 +266,7 @@ description = "_added_there: a row a stop added since is not one of those added 
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = [
-    "tests/test_sync_pair_unread_place.py::test_one_moved_up_and_one_a_stop_added_beside_it_since_both_stay_before_it",
+    "tests/test_sync_pair_unread_place.py::test_one_moved_up_and_one_a_stop_added_before_another_that_does_not_read_both_stay",
 ]
 old = '''    there = {alias(one) for one in (*kept.account, *added)}'''
 new = '''    there = {alias(one) for one in kept.account}'''
@@ -277,7 +277,7 @@ description = "plan_pair: the account as that sync left it is read without a sto
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = [
-    "tests/test_sync_pair_unread_place.py::test_one_moved_up_and_one_a_stop_added_beside_it_since_both_stay_before_it",
+    "tests/test_sync_pair_unread_place.py::test_one_of_the_two_moved_on_tidal_since_keeps_tidals_place",
 ]
 old = '''        as_added = (*order_left.account, *added_unsent) if added else ()
 '''
@@ -290,7 +290,7 @@ description = "plan_pair: a row is put before a track that reads now and was mov
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = [
-    "tests/test_sync_pair_unread_place.py::test_one_that_reads_by_then_put_between_two_moved_up_stays_there",
+    "tests/test_sync_pair_unread_place.py::test_one_that_reads_by_then_put_among_rows_added_so_stays_there",
 ]
 old = '''_moved_past(as_added, listed_order, {*unread_keys, *again}, since_synced'''
 new = '''_moved_past(as_added, listed_order, unread_keys, since_synced'''

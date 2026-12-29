@@ -4307,12 +4307,26 @@ def test_one_moved_up_goes_before_one_that_reads_by_then_too(four, tidal, ends):
     _ends(four, ends, ends, ends)
 
 
-def test_one_that_reads_by_then_put_between_two_moved_up_stays_there(four):
-    """1 was put between 5 and 6 on Tidal while it did not read, and 6 is not put before it again."""
-    _moved_behind(four, "456132", left="415632")
-    _on_tidal(four, "451632")
+@pytest.mark.parametrize(
+    "rows, synced, left, tidal",
+    (("4567132", "4132", "4156732", "4561732"), ("4325671", "4321", "4321567", "4325617")),
+)
+def test_one_that_reads_by_then_put_among_rows_added_so_stays_there(four, rows, synced, left, tidal):
+    """1 was put before 7 on Tidal while it did not read, and 7 is not put before it again."""
+    _moved_behind(four, rows, tidal=synced, left=left)
+    _on_tidal(four, tidal)
     _reads(four)
-    _ends(four, "451632", "451632", "451632")
+    _ends(four, tidal, tidal, tidal)
+
+
+def test_one_moved_up_and_one_a_stop_added_before_another_that_does_not_read_both_stay(four):
+    """R-3132, of a row beside no other: 6 went up behind 1, and the stop added 5 last, behind 2."""
+    _moved_behind(four, unread="12")
+    four.puts(*"461352", add=("5",))
+    _stops_before_a_move(four)
+    four.right()
+    assert [one[1:] for one in four.provider.members] == [*"416325"]
+    _ends(four, "461352", "461352", "461352")
 
 
 def test_the_gate_says_tidals_order_puts_it_behind_one_moved_up(four):
