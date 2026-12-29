@@ -108,7 +108,9 @@ Nothing merges until all three are clean:
   Playwright could only skip them and no skip may be built outside
   `tests/_pending.py`, so a change to the screen runs them by hand,
   `node tests/browser/swipe_app.cjs --list` and then each name, and says so in
-  its record. `SWIPE_SHOTS=<folder>` with the `screens` scenario writes a
+  its record. A new or changed scenario waits for the state it needs, never for
+  a time, and a new sheet joins `SHEETS` in `app.js` and `SHEET_BUTTONS` in the scenarios
+  (U1228). `SWIPE_SHOTS=<folder>` with the `screens` scenario writes a
   screenshot of each screen.
 - `scripts/analyze_stages.py` measures where an `analyze run` spends its
   time: `stages` for wall time per stage, `memory` for one light worker's
@@ -132,6 +134,7 @@ interface, seam crossing, toggle home and dangling verb.
 | `lines [PATH ...]` | lines, code, docstring, comment and blank per package, every file over 1,500 lines, and with `--files` every file; `src/cratekit` and `tests` by default; exit 2 for a path that names no Python file it reads |
 | `duplicates [PATH ...]` | exact copied blocks of six logical lines or more, per package; `--min N` for another size, `--list N` for the longest, `--renamed` for the reading with names normalised, `--where DIGEST` for where one allowed window stands |
 | `imports` | the seam counts the import rules hold; `--names` lists every core name a feature package uses, `--drive` also drives each toggle off in a fresh interpreter and sets it beside the static reading |
+| `direction` | every import from a feature into one above it in `PACKAGE_ORDER`, the modules of the largest circle, and what the check would fail on, exit 1 when it would; `--refresh` takes lines that are gone off the list and lowers the circle's limit, and can add nothing |
 | `outside FILE ...` | every name of those files that code or tests outside them use, private ones marked, `--where` for each file and line; read it before moving a name |
 | `table` | points 2 to 5 of U290 in one print, exit 1 when something stands beyond an allowance or the core names are over their ceiling |
 | `prune PACKAGE ...` | lowers those packages' allowance files to what is still found; it can add no line |
@@ -150,8 +153,33 @@ interface, seam crossing, toggle home and dangling verb.
   verb's module and not the package. A verb a toggle gates may be built
   outside any home, as `label.sync` is in the shell, and no test holds the
   table to the registry.
-- Every allowance, of either kind, is empty (U329, U331), and a line in one
+- Every allowance of those two kinds is empty (U329, U331), and a line in one
   fails. `prune` remains for a branch built before that.
+- **Which feature may import which** (U1227) is `PACKAGE_ORDER` in
+  `tests/test_import_rules.py`, the feature packages from bottom to top: an
+  import may only point down, one inside a function included, and one only an
+  annotation needs, under `TYPE_CHECKING`, not counted. The layer test puts
+  every feature in one layer, so before this nothing stopped each from reaching
+  all the others, and by December 2026 one circle held 83 modules of ten
+  packages, each of which reaches all the rest. No order has fewer imports
+  pointing up than this one. A new package goes at the end, the top.
+  - Today's imports that point up are listed in
+    `tests/ratchets/direction/<package>.txt`, a line for each pair of modules
+    and one for each name used over it. A new one fails, a new name over an
+    old pair included: move what both need into the lower feature, or have the
+    caller above hand it in.
+  - `largest_circle.limit` beside them is the size of the largest set of
+    modules that all reach each other. It only goes down.
+  - **After removing such an import**, the check fails until the list and the
+    limit follow. One command does both, and its changes are committed with
+    the removal: `.venv/bin/python scripts/refactor_measure.py direction
+    --refresh`. After a merge conflict under that directory, keep the
+    lines of both sides and the larger limit, then run it.
+  - A line is written by hand to follow a module that was renamed or split.
+    A new import that no other way can serve is added only with the
+    orchestrator's yes on the card, with a dated reason among the `#` lines at
+    the head of the file. A new part of a module in the circle joins it if it imports back
+    into it, so hand the part what it needs.
 - A feature package reaches a core module in one of three ways (U331): the
   module is on `CORE_INTERFACE` and is imported itself; a listed module
   re-exports the names, which is how a module leaves the list or stays off it;

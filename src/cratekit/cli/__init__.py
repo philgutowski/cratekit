@@ -45,6 +45,8 @@ from cratekit.core.cause import (
     Scope,
     access_refusal,
     classified,
+    no_answer,
+    no_answer_cause,
 )
 from cratekit.core.exit_codes import ExitCode, Remedy
 
@@ -738,8 +740,12 @@ def _unhandled_cause(exc: BaseException) -> Cause:
     The blanket, not the classification, which lives in ``cause.classified``;
     this asks the same access question of the unstructured remainder. Anything
     else is ``internal-error`` with ``report-defect``, a kernel refusal with no
-    path included, since there is nothing to grant access to.
+    path included, since there is nothing to grant access to. A provider call
+    that met its limit on silence is said as one (U1223).
     """
+    silence = no_answer(exc)
+    if silence is not None:
+        return no_answer_cause(silence, origin=("cli",))
     refusal = access_refusal(exc)
     if refusal is not None:
         return Cause(

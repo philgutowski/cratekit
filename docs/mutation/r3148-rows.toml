@@ -19,12 +19,36 @@ id = "L2_any_kept_order"
 description = "as_left: both are asked of an order that was finishing no stopped one"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_since.py::test_neither_question_is_asked_once_a_later_sync_kept_an_order_of_its_own"]
+tests = ["tests/test_sync_pair_order_since.py::test_neither_question_is_asked_once_a_later_sync_took_an_order_of_its_own"]
 old = '''
         if stood.unseen_moved and stopped_write is not None and left.finishing == stopped_write.run_id:
 '''
 new = '''
         if stood.unseen_moved and stopped_write is not None:
+'''
+
+[[rows]]
+id = "L2_composite_moved_since"
+description = "what L2 holds: an order that was finishing no stopped one is asked about too, and no person's move since is looked for in it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+pairs_with = "L2_any_kept_order"
+tests = ["tests/test_sync_pair_order_since.py::test_neither_question_is_asked_once_a_later_sync_took_an_order_of_its_own"]
+old = '''
+        if stood.unseen_moved and stopped_write is not None and left.finishing == stopped_write.run_id:
+            leads = _leads_past_stop(
+                held,
+                left,
+                _last_stop(stopped_write),
+                listed_order or account_now,
+'''
+new = '''
+        if stood.unseen_moved and stopped_write is not None:
+            leads = _leads_past_stop(
+                held,
+                left,
+                _last_stop(stopped_write),
+                listed_order or account_now if left.finishing == stopped_write.run_id else _last_stop(stopped_write).start,
 '''
 
 [[rows]]
@@ -44,10 +68,10 @@ new = '''
 
 [[rows]]
 id = "L4_gone_never_held"
-description = "as_left: a track rekordbox never held is read as one taken out of it"
+description = "as_left: a track the snapshot never held in rekordbox is read as one taken out of it"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_since.py::test_a_track_rekordbox_never_held_is_none_taken_out_though_a_sync_skips_a_side_after_the_stop"]
+tests = ["tests/test_sync_pair_order_since.py::test_a_track_taken_out_that_the_last_whole_sync_did_not_hold_is_none_taken_out"]
 old = '''
                 gone=frozenset(base.rekordbox).difference(rekordbox_keys),
 '''
@@ -82,20 +106,6 @@ new = '''
 '''
 
 [[rows]]
-id = "L6_composite_nothing_since"
-description = "what L6 holds: neither a track that came after the stop nor a person's move on Tidal since is looked for"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-pairs_with = "L6_came_after"
-tests = ["tests/test_sync_pair_order_since.py::test_a_move_made_on_tidal_since_the_stop_is_no_order_it_found", "tests/test_sync_pair_order_since.py::test_a_track_moved_last_on_tidal_past_one_the_stop_added_stays_where_it_was_put", "tests/test_sync_pair_order_since.py::test_a_track_moved_last_on_tidal_past_those_rekordbox_holds_leads_though_one_it_first_passed_is_gone", "tests/test_sync_pair_order_since.py::test_a_track_added_on_tidal_since_the_stop_and_moved_there_leads_after_a_later_skipped_sync"]
-old = '''
-    if not waited.issubset(found) or not _moved_by_none(held, stop, reading, now, alias=alias):
-'''
-new = '''
-    if False:
-'''
-
-[[rows]]
 id = "L7_moved_since"
 description = "_leads_past_stop: a person's move on Tidal since the stop is not looked for"
 file = "src/cratekit/sync/pair_plan.py"
@@ -126,7 +136,7 @@ id = "L9_as_found"
 description = "_leads_past_stop: nor its standing as the stop found Tidal"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_since.py::test_both_hold_after_a_later_skipped_sync_though_the_stopped_one_added_a_track", "tests/test_sync_pair_order_since.py::test_rekordbox_put_as_the_last_of_two_stops_found_tidal_stays", "tests/test_sync_pair_order_since.py::test_a_track_rekordbox_never_held_is_none_taken_out_though_a_sync_skips_a_side_after_the_stop", "tests/test_sync_pair_order_since.py::test_a_track_not_read_yet_that_came_after_the_stop_says_nothing_of_the_one_that_reads"]
+tests = ["tests/test_sync_pair_order_since.py::test_both_hold_after_a_later_skipped_sync_though_the_stopped_one_added_a_track", "tests/test_sync_pair_order_since.py::test_rekordbox_put_as_the_last_of_two_stops_found_tidal_stays", "tests/test_sync_pair_order_since.py::test_a_track_taken_out_that_the_last_whole_sync_did_not_hold_is_none_taken_out", "tests/test_sync_pair_order_since.py::test_a_track_not_read_yet_that_came_after_the_stop_says_nothing_of_the_one_that_reads"]
 old = '''
     if not pair_merge.order_changed([key for key in rekordbox if key in both], found):
         return False
@@ -202,7 +212,7 @@ id = "L15_no_later_sync"
 description = "_moved_by_none: what a later sync moved on Tidal reads as a person's"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_since.py::test_rekordbox_put_as_the_last_of_two_stops_found_tidal_stays", "tests/test_sync_pair_order_since.py::test_a_track_rekordbox_never_held_is_none_taken_out_though_a_sync_skips_a_side_after_the_stop", "tests/test_sync_pair_order_since.py::test_a_track_not_read_yet_that_came_after_the_stop_says_nothing_of_the_one_that_reads"]
+tests = ["tests/test_sync_pair_order_since.py::test_rekordbox_put_as_the_last_of_two_stops_found_tidal_stays", "tests/test_sync_pair_order_since.py::test_a_track_taken_out_that_the_last_whole_sync_did_not_hold_is_none_taken_out", "tests/test_sync_pair_order_since.py::test_a_track_not_read_yet_that_came_after_the_stop_says_nothing_of_the_one_that_reads"]
 old = '''
             stands.append(pair_merge.distinct(map(alias, end)))
 '''

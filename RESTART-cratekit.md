@@ -44,8 +44,8 @@ of what is open is written here, since one is out of date the hour it lands.
 1. `CLAUDE.md`, then `docs/METHOD.md`, then, on the Mac, `docs/METHOD-local.md`.
 2. The board, by the command above. `board.py next` names #29 by reach; U29 is
    attended and never a session's to take (METHOD's Do not touch).
-3. Read the card's comments for a live `Started` or the `on-hold` label before
-   taking it (METHOD's Sharing the board), and grep `docs/solutions/` by module
+3. Read `board.py comments N` for a live `Started`, and `board.py cloud` for the
+   `on-hold` label, before taking a card (METHOD's Sharing the board), and grep `docs/solutions/` by module
    before touching an area.
 
 ## The branches

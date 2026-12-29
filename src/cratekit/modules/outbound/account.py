@@ -156,7 +156,7 @@ def _session_refused(exc: BaseException) -> bool:
 
 
 def provider_failure(
-    exc: BaseException, doing: str, *, detail: dict[str, str] | None = None
+    exc: BaseException, doing: str, *, detail: dict[str, str] | None = None, once: bool = False
 ) -> CratekitError:
     """One provider call's failure, as the cause of the ITEM that made it.
 
@@ -170,7 +170,9 @@ def provider_failure(
     rather than failing it (R-2191); a 403 alone may be about the one item, so
     it is marked ``refused`` and fails the item, or a heart the account may not
     add would park every resume on it (R-2236). Everything else is a wait, which
-    carries ``detail``.
+    carries ``detail``. A change Tidal never answered, or one sent ``once`` whose
+    own read after it met only silence, says it may have been made (U1223), since a
+    create sent again would make a second.
     """
     if isinstance(exc, CratekitError):
         return exc
@@ -184,10 +186,17 @@ def provider_failure(
             Scope.ITEM,
             refused=None if _session_dead(exc) else REFUSED_ITEM,
         )
+    # The gate raises a call Tidal never answered as a timeout, saying itself whether
+    # the call asked for a change.
+    silent = isinstance(exc, TimeoutError)
+    then = (
+        "it may have been done all the same, so look at Tidal for it before running this again"
+        if silent and (once or getattr(exc, "unknown", False))
+        else "resume the job to retry this item"
+    )
     return refuse(
         "unavailable-transient",
-        f"the streaming provider failed while trying to {doing} ({exc}); resume "
-        f"the job to retry this item",
+        f"the streaming provider failed while trying to {doing} ({exc}); {then}",
         remedy=Remedy.RETRY_LATER,
         scope=Scope.ITEM,
         origin=("outbound", "account"),

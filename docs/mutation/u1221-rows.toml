@@ -1,0 +1,102 @@
+name = "u1221"
+pass_kind = "light"
+
+[[rows]]
+id = "C1_keep_filter"
+description = "load_comments: keep every comment, whoever wrote it"
+file = "scripts/board.py"
+surface = "user"
+tests = [
+    "tests/test_board_owner.py::test_one_text_under_two_authors_gives_two_answers",
+    "tests/test_board_owner.py::test_a_comment_with_no_author_field_is_set_aside",
+    "tests/test_board_owner.py::test_a_card_with_only_others_comments_is_ready_and_says_so",
+    "tests/test_board_owner.py::test_comments_prints_the_owners_oldest_first_and_counts_the_rest",
+]
+old = "    kept = [row for row in rows if by_owner(row)]"
+new = "    kept = list(rows)"
+
+[[rows]]
+id = "C2_missing_field"
+description = "by_owner: read a row with no author field as the owner's"
+file = "scripts/board.py"
+surface = "user"
+tests = [
+    "tests/test_board_owner.py::test_one_text_under_two_authors_gives_two_answers",
+    "tests/test_board_owner.py::test_a_comment_with_no_author_field_is_set_aside",
+    "tests/test_board_owner.py::test_a_card_with_no_author_field_is_nobodys_to_take",
+    "tests/test_board_owner.py::test_a_card_with_only_others_comments_is_ready_and_says_so",
+]
+old = "    return row.get(\"author_association\") == \"OWNER\""
+new = "    return row.get(\"author_association\") in (\"OWNER\", None)"
+
+[[rows]]
+id = "C3_nearby_role"
+description = "by_owner: take a member's row as the owner's"
+file = "scripts/board.py"
+surface = "user"
+tests = [
+    "tests/test_board_owner.py::test_one_text_under_two_authors_gives_two_answers",
+]
+old = "    return row.get(\"author_association\") == \"OWNER\""
+new = "    return row.get(\"author_association\") in (\"OWNER\", \"MEMBER\")"
+
+[[rows]]
+id = "C4_count"
+description = "load_comments: say none was set aside"
+file = "scripts/board.py"
+surface = "user"
+tests = [
+    "tests/test_board_owner.py::test_one_text_under_two_authors_gives_two_answers",
+    "tests/test_board_owner.py::test_a_comment_with_no_author_field_is_set_aside",
+    "tests/test_board_owner.py::test_comments_past_the_first_page_are_read_and_counted",
+    "tests/test_board_owner.py::test_comments_prints_the_owners_oldest_first_and_counts_the_rest",
+]
+old = "    return kept, len(rows) - len(kept)"
+new = "    return kept, 0"
+
+[[rows]]
+id = "C6_queue_says"
+description = "cmd_cloud: say nothing of the comments set aside"
+file = "scripts/board.py"
+surface = "user"
+tests = [
+    "tests/test_board_owner.py::test_one_text_under_two_authors_gives_two_answers",
+    "tests/test_board_owner.py::test_a_card_with_only_others_comments_is_ready_and_says_so",
+]
+old = "    if any(aside.values()):"
+new = "    if not aside:"
+
+[[rows]]
+id = "C7_card_state"
+description = "cloud_state: judge a card the owner did not open like any other"
+file = "scripts/board.py"
+surface = "user"
+tests = [
+    "tests/test_board_owner.py::test_a_card_someone_else_opened_is_listed_with_why_and_never_offered",
+    "tests/test_board_owner.py::test_a_card_with_no_author_field_is_nobodys_to_take",
+]
+old = "    if not node[\"owners\"]:\n        return \"not-owners\", NOT_OWNERS\n"
+new = ""
+
+[[rows]]
+id = "C8_login"
+description = "load_issues: take every issue of the other read as the owner's"
+file = "scripts/board.py"
+surface = "user"
+tests = [
+    "tests/test_board_owner.py::test_the_other_read_tells_the_owner_by_login",
+    "tests/test_board_owner.py::test_next_start_show_and_local_leave_someone_elses_card_alone",
+]
+old = ".lower() == owner\n"
+new = ".lower() != \"\"\n"
+
+[[rows]]
+id = "C9_listing"
+description = "split_owners: hand back every card, so next and local offer another's"
+file = "scripts/board.py"
+surface = "user"
+tests = [
+    "tests/test_board_owner.py::test_next_start_show_and_local_leave_someone_elses_card_alone",
+]
+old = "    return [n for n in cards if n[\"owners\"]]"
+new = "    return cards"

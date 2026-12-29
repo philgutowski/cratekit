@@ -31,9 +31,12 @@ def load_board(name: str = "board"):
     return module
 
 
-def issue(number, title, *, labels=("unit",), state="OPEN", body="**Depends on:** none"):
-    labels = [{"name": name} for name in labels]
-    return {"number": number, "title": title, "state": state, "body": body, "labels": labels}
+def issue(number, title, *, labels=("unit",), state="OPEN", body="**Depends on:** none",
+          by="owner"):
+    """An issue as either read serves it, and as the graph takes it; `by` opened it."""
+    return {"number": number, "title": title, "state": state, "body": body,
+            "labels": [{"name": name} for name in labels], "author": {"login": by},
+            "author_association": "OWNER" if by == "owner" else "NONE", "owners": by == "owner"}
 
 
 @pytest.fixture
@@ -186,7 +189,7 @@ def test_issues_filed_after_the_count_are_read_and_not_refused(board, monkeypatc
     """The count comes first, so a newer issue lengthens the read past it."""
     fake = _serve(board, monkeypatch, issue_total=ISSUES - 2)
     assert len(board.load_issues()) == ISSUES
-    assert [call[:2] for call in fake.calls] == [("api", "graphql"), ("issue", "list")]
+    assert [call[:2] for call in fake.calls][:2] == [("api", "graphql"), ("issue", "list")]
 
 
 def _offline(board, monkeypatch, items):

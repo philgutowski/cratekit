@@ -43,8 +43,8 @@ at 34 minutes past. It posts each answered document on its card under
 names no card, sets the document's `status` to `relayed` with `relayed_at`
 and `relayed_note`, and tells the building project's coordinator, which
 starts a thread on the card if none of its threads is still building it.
-`board.py cloud` reads that heading as his reply whoever posts it, and
-offers the card as `answered`. The coordinator's own hourly wake fills free
+`board.py cloud` reads that heading as his reply whichever session posts it
+through the owner's account (U1221), and offers the card as `answered`. The coordinator's own hourly wake fills free
 lanes only and never reads the page.
 
 **The fast path.** The page cannot reach a project session by itself, because a
