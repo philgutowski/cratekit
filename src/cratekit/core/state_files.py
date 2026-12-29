@@ -411,9 +411,17 @@ STATE_FILES: tuple[StateFile, ...] = (
     ),
     _installation(
         "night_status", "night_status.json",
-        "The last night pass's status line and what it stopped on (U293), shown by doctor and "
+        "The last night pass's status line and what it stopped on (U293), written as it starts and "
+        "again as it ends, so a killed one reads as never ended (U1226), shown by doctor and "
         "sync night --last. It describes this installation's last unattended run; losing it loses "
         "only the line.",
+    ),
+    _installation(
+        "faults", "faults",
+        "The traceback of an exception nothing expected, one private file per run, credentials "
+        "cut (U1226), which that run's cause and sync night --last name. The newest 30 are kept. "
+        "It describes this installation's own runs; losing it loses only where a fault was raised.",
+        medium=Medium.DIRECTORY,
     ),
     _installation(
         "night_retry", "night_retry.json",
@@ -581,6 +589,13 @@ STATE_FILES: tuple[StateFile, ...] = (
         "The plan a verb answered over later commands holds (U209), so its gates and write use "
         "the plan first shown rather than replanning at provider cost. Beside the run records, "
         "not inside them; losing it costs a replan.",
+        medium=Medium.DIRECTORY,
+    ),
+    _installation(
+        "pair_orders", "pair_orders",
+        "The order each side of a playlist pair had before a sync moved its tracks (U1224), one "
+        "private file per pair and run, by track id and name. Beside the held plans, which go as "
+        "the run ends. Removed after 30 days; losing it costs only an earlier order to read back.",
         medium=Medium.DIRECTORY,
     ),
     _installation(
