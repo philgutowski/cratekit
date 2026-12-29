@@ -248,6 +248,8 @@ def test_a_twin_in_one_of_two_top_folders_of_the_name_stays_and_says_so(world, b
     twin = _twin(world, both, "acc-1", "Mix 1", ["1"], F_INBOX, parent=first)
     world.catalogue.account[-1] = replace(world.catalogue.account[-1], name="guest_1")
     world.make(TOP, folder=True)
+    # ONE A PERSON MOVED ELSEWHERE is in neither, and goes unsaid.
+    _twin(world, both, "acc-2", "guest_2", ["1"], F_INBOX, parent=world.make("Elsewhere", folder=True))
     said = _said(exited(drive(MOVES)), twins_cli.UNMOVED)
     assert said.startswith("1 twin(s) stay where they are") and "holds 2 nodes" in said
     assert _parent(world, twin) == first
