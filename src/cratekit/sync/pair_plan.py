@@ -1884,7 +1884,7 @@ def _leads_past_stop(
     own: Collection[str],
     alias: Callable[[str], str],
 ) -> bool:
-    """Whether a move kept in ``left``, by a sync that skipped a side finishing ``stop``'s order, still leads (R-3148).
+    """Whether a move kept in ``left``, by a sync since that was finishing ``stop``'s order, still leads (R-3148).
 
     R-3104's two questions, asked where that stop is no longer the last sync: not where rekordbox
     stands as the account does or as that stop found it, nor where each track moved is ``gone``
