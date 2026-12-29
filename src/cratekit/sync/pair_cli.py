@@ -121,6 +121,7 @@ from cratekit.sync.pair_model import (
     LANDING_UNREAD_ACTION,
     LATER_CHANGE,
     LEFT_OUT,
+    MADE_AGAIN,
     NEW,
     NO_ISRC,
     NOT_BROUGHT,
@@ -1110,12 +1111,32 @@ def sync_pair(ctx) -> Envelope:
     ]
     # U198. A MADE PAIR THAT LOST A SIDE IS UNPAIRED AND ITS SURVIVOR RELEASED,
     # so a sync of every pair never makes the lost side again.
+    # U1220. BUT NOT ONE A RESTORED DATABASE LACKS, which nobody deleted: its account
+    # playlist is found again by the next sync and made in rekordbox once more.
+    lost = [
+        one
+        for one in planned.unpaired
+        if one.again and store_of_pairs.unmark(one.account_id, one.rekordbox_id) is not None
+    ]
     released = [
         one
         for one in planned.unpaired
         if one.made
+        and not one.again
         and store_of_pairs.release(one.account_id, one.rekordbox_id, side=one.gone) is not None
     ]
+    if lost:
+        warnings.append(
+            {
+                "code": MADE_AGAIN,
+                "message": (
+                    f"{len(lost)} pair(s) were unpaired since the rekordbox database put back "
+                    f"does not hold their playlist; each stays on the account, and the next "
+                    f"crate sync pair makes it in rekordbox again: "
+                    + "; ".join(one.name or one.account_id for one in lost)
+                ),
+            }
+        )
     if released:
         warnings.append(
             {
@@ -1179,7 +1200,7 @@ def sync_pair(ctx) -> Envelope:
         "orders_kept": orders_kept,
         "queued_jobs": [d.queued for d in done if d.queued],
         "marked": sum(1 for d in done if d.marked),
-        "unpaired": len(forgotten) + len(released),
+        "unpaired": len(forgotten) + len(released) + len(lost),
         "created_playlists": [d.created for d in done if d.created],
         "created_in_rekordbox": [d.created_in_rekordbox for d in done if d.created_in_rekordbox],
         # U210. Pairs finished earlier in the run, and the calls the gates expected.

@@ -3316,7 +3316,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   the pair at the next `sync pair` once any crate landing since brings it
   in, found by its file's ISRC, so a job driven by hand with `intake land
   --manifest` and no `--pass` is enough; leave the job open until then. When one side added and the other removed between syncs, the later change
-  wins; with either time unknown the track stays and is named. A track both sides held at the last whole
+  wins; with either time unknown the track stays and is named. After an older database is put back
+  nothing is taken off either side for a track it lacks (U1220, under Restore). A track both sides held at the last whole
   sync, taken off both and put back in rekordbox, is put on Tidal by the next one, and where that sync skipped rekordbox
   or stopped, its add is no change of yours: taken off in rekordbox since, the track stays off both
   sides (R-3046). Take it off both instead and put it back on Tidal yourself, and it is kept where Tidal dates that more than
@@ -6371,6 +6372,31 @@ gone or cannot be read. The answer's `file_tags` totals count the files
 planned and read back. It asks
 `restore.run.confirm`, and reaching past a later session that committed work
 needs `--discard SESSION_ID` for each.
+
+**A restore lets go of what each playlist pair remembers of rekordbox**
+(U1220). `sync pair` tells a removal from what each side held at the last sync,
+and read against an older database that would take every track added since off
+Tidal. So once the live database was replaced, by a session's snapshot or by
+`--from-backup`, the rekordbox side of every pair is cleared and nothing the
+pair holds of the account is; the answer's `playlist_pairs` total counts the
+pairs and a `restore-pairs-forgotten` warning says so. The next `sync pair`
+takes no track off either side for one a rekordbox playlist lacks, puts it back
+there from the collection, and remembers the pair anew. A track whose landing
+the restore undid is in no collection, so it stays on Tidal: it waits until it
+is landed again where a sync had queued it, and is queued for download where
+none had. A track taken off Tidal or a rekordbox playlist since the last
+sync that database holds may come back, so take it off again after that sync. A
+refused or dry run, one with `--target`, and one that failed with the database
+as it was clear nothing. One that failed after the database was replaced, as
+when a file beside it would not copy, or after its log was cleared, clears them
+all the same and its refusal says so. A pairs record that cannot be read or written is named under
+`restore-pairs-not-forgotten`, the restore standing: repair it before the next
+`sync pair`. A copy of the database put back by hand is told by its update
+count, which each pair keeps since U1220: a database that counts fewer than the
+pair says is read the same way, by the sync itself, which says so under
+`sync-pair-rekordbox-forgotten`. It cannot be told once rekordbox or a verb has
+counted past that number, nor for a pair not synced since U1220, so restore with
+`crate restore run`, and read the account gate's removals after a copy by hand.
 
 - `--from-backup` pulls the newest snapshot of this library's volume;
   `--snapshot STAMP` names one; `--snapshot-volume IDENTITY` accepts a

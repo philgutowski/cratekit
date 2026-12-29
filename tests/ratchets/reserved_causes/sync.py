@@ -53,6 +53,8 @@ KEBAB_LITERALS = {
     ],  # U1095 joined, R-2926 the stale read
     # 2026-11-04, U202: the later change calls joined.
     'sync/pair_merge.py': ['addition-later', 'removal-later', 'time-unknown'],
+    # 2026-12-29, U1220: pairs planned with nothing remembered of a database replaced since.
+    'sync/pair_forget.py': ['sync-pair-rekordbox-forgotten'],
     # 2026-12-11, U1115: a pair read whole is held, and a plan stopped part way gates what it read.
     'sync/pair_held.py': ['sync-pair-reads-held', 'sync-pair-reads-unkept', 'sync-pair-reads-unread'],
     # 2026-11-22, U304: sync pair's verb split into its modules.
@@ -80,6 +82,7 @@ KEBAB_LITERALS = {
         'sync-pair-landing-unread',
         'sync-pair-later-change',
         'sync-pair-left-out',
+        'sync-pair-made-again',  # 2026-12-29, U1220.
         'sync-pair-not-brought',
         'sync-pair-not-discovered',
         'sync-pair-nothing',
