@@ -1462,3 +1462,15 @@ Beside R-2043, open, a third shape of the same measure: a module handed over oth
 **Measured cost.** Driven on fakes through `sync pair`. Synced as 1, 2, 3, 4; 4 served with no title and put behind 1 on Tidal; rekordbox put to 4, 3, 1, 2, and that sync, one from before R-3054, stopped with its moves pending; rekordbox skipped; Tidal put to 3, 1, 2, 4; rekordbox put to 1, 4, 2, 3, as the stop found Tidal; Tidal put back to 3, 1, 4, 2; 4 read again: both sides end 1, 4, 2, 3, where they ended 3, 1, 4, 2 before R-3148 and do with every track read. In 5 of 2,960 random histories, against 148 it puts right. No track is lost.
 
 **Closes when:** a move made and undone between two syncs is told from none, which only the dates Tidal gives its items, or a reading kept from between, could say. Ledger only: a stopped and a skipped sync have to come before it.
+
+---
+
+## R-3274. A log or a run record that holds the account's old session identifier is counted by crate repair records and left as it is
+
+**Found:** building #2016, U1234, 2026-12-29.
+
+**The mechanism.** `crate repair records` rewrites a record only where its owner replaces it whole, under a lock or a job's own. A job's log and the night pass's log are appended to by a process that keeps the file open, a run record, a held plan and a session record carry digests and have no lock, a download's saved tail (`label-go-tails`, `sync-pass-tails`) has none either, and a file an atomic write left when it was killed is nobody's, so `record_cleanup.NO_WRITER` counts each line or record there, names the kind and leaves it.
+
+**Measured cost.** Driven on fixtures: a log of three lines with two addresses is counted as two and unchanged. Whether a live log holds any is not read; the first count on the Mac says.
+
+**Closes when:** the count on the Mac finds none there, or a pass rewrites a finished job's log and an ended run's record. Ledger only.
