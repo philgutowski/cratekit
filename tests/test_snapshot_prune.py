@@ -1,7 +1,7 @@
 """U1101: the guarded writer's snapshots pruned by U32's retention rule, and the backlog gated.
 
-The automatic prune runs after a write session closes clean and touches only captures made on
-or after its floor; ``crate restore prune`` shows the rest and deletes them at its gate. Doctor
+The automatic prune runs after a write session closes clean, keeps what an open session could
+need (U1236) and touches only captures made on or after its floor; ``crate restore prune`` shows the rest and deletes them at its gate. Doctor
 reads the store. Every path that cannot prune keeps every capture.
 """
 
@@ -143,12 +143,16 @@ def test_prune_after_a_floor_leaves_what_came_before_it(cfg):
 # The automatic prune, after a guarded write
 
 
-def _write(cfg, *, raising: BaseException | None = None) -> session.SessionRecord:
+def _write(
+    cfg, *, raising: BaseException | None = None, stamp: str = "this-write"
+) -> session.SessionRecord:
     """One gated write that takes a capture, the way every verb that keeps a record does."""
     acknowledge(cfg)
     with session.assert_gates(cfg, workflow="library-sweep", keep=session.Keep.RECORD,
                               **gate_seams(cfg)) as gates:
-        captured = take_capture(cfg, stamp="this-write")
+        captured = take_capture(cfg, stamp=stamp)
+        # As made now on the test's clock, never the real one.
+        _aged(captured.root, days=0)
         session.attach_capture(gates.record, captured.root, cfg)
         if raising is not None:
             raise raising
@@ -187,19 +191,6 @@ def test_a_write_that_raises_prunes_nothing(cfg, floored):
         _write(cfg, raising=RuntimeError("the write failed part way"))
 
     assert made[5].is_dir(), "a failed write pruned a capture"
-
-
-def test_an_open_session_refuses_the_prune_and_the_write_still_succeeds(cfg, floored, caplog):
-    made = _store(cfg, [1, 2, 3, 4, 5, 40])
-    waiting = session.open_session(cfg, workflow="an-import")
-    waiting.state = session.SessionState.AWAITING_IMPORT
-    session.write_record(waiting, cfg)
-
-    record = _write(cfg)
-
-    assert record.state is session.SessionState.CLOSED
-    assert made[5].is_dir()
-    assert "kept" in caplog.text
 
 
 def test_a_prune_that_fails_never_fails_the_write(cfg, floored, monkeypatch, caplog):
@@ -457,9 +448,8 @@ def test_a_restore_not_seen_to_finish_keeps_the_capture_it_restores_from(install
     with pytest.raises(CratekitError) as refused:
         restore.prune(installed, now=NOW)
     assert refused.value.cause.reason == "restore-reconciliation-outstanding"
-    assert restore_retention.prune_after_write(
-        installed, floor=NOW - timedelta(days=400), now=NOW
-    ) == ()
+    kept = _after_write(installed)
+    assert kept.removed == () and "restore" in (kept.refused or ""), kept
     assert source.is_dir()
 
 
@@ -630,18 +620,6 @@ def test_the_deletion_keeps_a_hold_it_reads_under_the_lock(installed):
     assert made[6].is_dir()
 
 
-def test_the_automatic_prune_still_refuses_while_a_session_is_open(installed):
-    made = _store(installed, [1, 2, 3, 4, 5, 300])
-    _awaiting_placement(installed)
-
-    with pytest.raises(CratekitError):
-        restore.prune(installed, now=NOW)
-    assert restore_retention.prune_after_write(
-        installed, floor=NOW - timedelta(days=400), now=NOW
-    ) == ()
-    assert made[5].is_dir()
-
-
 def test_doctor_names_the_open_sessions_holding_the_backlog(installed):
     made = _store(installed, [1, 2, 3, 4, 5, 300, 400])
     holder = _open_holding(installed, made[6])
@@ -665,7 +643,7 @@ def test_doctor_names_a_held_backlog_with_nothing_else_to_prune(installed):
 
 def test_doctor_says_open_sessions_holding_none_of_the_backlog(installed):
     _store(installed, [1, 2, 3, 4, 5, 300])
-    waiting = _awaiting_placement(installed)
+    waiting = _open_since(installed, None, days=320)
 
     found = _doctor_line(installed)
 
@@ -756,3 +734,419 @@ def test_doctor_reads_a_held_capture_inside_thirty_days_as_within_the_rule(insta
 
     assert found.status is Status.OK, found
     assert "until they end" not in found.detail
+
+
+# U1236: the prune after a write keeps what an open session could need, and prunes the rest
+
+
+def _after_write(cfg, *, floor_days: float = 400) -> restore_retention.AutomaticPrune:
+    return restore_retention.prune_after_write(
+        cfg, floor=NOW - timedelta(days=floor_days), now=NOW
+    )
+
+
+def _open_since(cfg, capture: Path | None, *, days: float, **detail) -> session.SessionRecord:
+    """An open session that began ``days`` before ``NOW``, its record naming ``capture`` or none."""
+    record = _open_holding(cfg, capture, **detail)
+    record.started = (NOW - timedelta(days=days)).isoformat()
+    session.write_record(record, cfg)
+    return record
+
+
+def _written_store(cfg, ages) -> list[Path]:
+    """A store as writes leave it: each capture named by the ended session that took it."""
+    made = _store(cfg, ages)
+    for capture, age in zip(made, ages, strict=True):
+        ended = _open_since(cfg, capture, days=age)
+        session.close_session(ended, cfg, state=session.SessionState.ABANDONED)
+    return made
+
+
+def _here(made: list[Path]) -> list[int]:
+    return [index for index, path in enumerate(made) if path.is_dir()]
+
+
+def test_a_write_prunes_behind_open_sessions_that_hold_nothing(cfg, floored):
+    """The eight import sessions of the live library: begun before every snapshot in reach."""
+    made = _store(cfg, [1, 2, 3, 4, 5, 40, 50, 300])
+    for _index in range(8):
+        _open_since(cfg, None, days=320, **{session.IMPORT_VERIFIED_KEY: "2026-09-23T10:00:00Z"})
+
+    record = _write(cfg)
+
+    assert record.state is session.SessionState.CLOSED
+    assert _here(made) == [0, 1, 2, 3, 4, 7], "the last is older than the floor"
+    said = session.read_record(record.session_id, cfg).detail
+    assert sorted(said[session.PRUNED_KEY]) == sorted(str(path) for path in made[5:7])
+    assert said[session.AUTOMATIC_PRUNE_KEY]["refused"] is None
+
+
+def _by_directory(capture: Path) -> Path:
+    return capture
+
+
+def _by_database(capture: Path) -> Path:
+    found = rb_writer.snapshot_database_in(capture)
+    assert found is not None
+    return found
+
+
+def _by_another_mount(capture: Path) -> Path:
+    return Path("/mounted-elsewhere/history/snapshots") / capture.name
+
+
+def _by_a_file_on_another_mount(capture: Path) -> Path:
+    return _by_another_mount(capture) / "master.db"
+
+
+def _by_an_alias(capture: Path) -> Path:
+    alias = capture.parent.parent / "an-alias"
+    alias.symlink_to(capture, target_is_directory=True)
+    return alias
+
+
+@pytest.mark.parametrize(
+    "spelled",
+    [_by_directory, _by_database, _by_another_mount, _by_a_file_on_another_mount, _by_an_alias],
+)
+def test_a_write_keeps_the_snapshot_an_open_session_names_however_spelled(cfg, floored, spelled):
+    made = _store(cfg, [1, 2, 3, 4, 5, 40, 50, 60])
+    _open_since(cfg, spelled(made[6]), days=55)
+
+    _write(cfg)
+
+    assert _here(made) == [0, 1, 2, 3, 4, 6]
+
+
+@pytest.mark.parametrize("state", [session.SessionState.OPEN, session.SessionState.AWAITING_IMPORT])
+def test_a_session_naming_no_snapshot_keeps_the_newest_one_made_before_it_began(cfg, state):
+    """What a restore would put the database back to before it (R-2630)."""
+    made = _written_store(cfg, [1, 2, 3, 4, 5, 40, 50, 60])
+    record = _open_since(cfg, None, days=45)
+    record.state = state
+    session.write_record(record, cfg)
+
+    pruned = _after_write(cfg)
+
+    assert pruned.refused is None
+    assert _here(made) == [0, 1, 2, 3, 4, 6]
+    # The gated prune shows it to a person, who may delete it.
+    assert restore.prune(cfg, now=NOW, hold_open_sessions=True) == (made[6],)
+
+
+def test_a_session_whose_own_snapshot_is_gone_keeps_the_one_before_it(cfg):
+    made = _written_store(cfg, [1, 2, 3, 4, 5, 40, 50, 60])
+    _open_since(cfg, made[0].parent / "deleted-by-hand", days=45)
+
+    _after_write(cfg)
+
+    assert _here(made) == [0, 1, 2, 3, 4, 6]
+
+
+def test_a_start_with_no_offset_is_read_as_utc(cfg):
+    made = _written_store(cfg, [1, 2, 3, 4, 5, 40, 50, 60])
+    record = _open_since(cfg, None, days=45)
+    record.started = record.started.removesuffix("+00:00")
+    session.write_record(record, cfg)
+
+    assert _after_write(cfg).refused is None
+    assert _here(made) == [0, 1, 2, 3, 4, 6]
+
+
+def test_two_open_sessions_each_keep_their_own(cfg):
+    made = _written_store(cfg, [1, 2, 3, 4, 5, 40, 50, 60, 70])
+    _open_since(cfg, made[7], days=65)
+    _open_since(cfg, None, days=45)
+
+    _after_write(cfg)
+
+    assert _here(made) == [0, 1, 2, 3, 4, 6, 7]
+
+
+def test_an_ended_session_keeps_nothing_from_the_prune_after_a_write(cfg):
+    made = _store(cfg, [1, 2, 3, 4, 5, 40, 50])
+    for capture in (made[5], None):
+        ended = _open_since(cfg, capture, days=45)
+        session.close_session(ended, cfg, state=session.SessionState.ABANDONED)
+
+    _after_write(cfg)
+
+    assert _here(made) == [0, 1, 2, 3, 4]
+
+
+def _unreadable_record(cfg) -> Path:
+    log = session.log_dir(cfg)
+    log.mkdir(parents=True, exist_ok=True)
+    damaged = log / "written-by-a-later-build.json"
+    damaged.write_text("{not json")
+    return damaged
+
+
+def test_an_unreadable_record_refuses_the_whole_prune_after_a_write(cfg):
+    made = _store(cfg, [1, 2, 3, 4, 5, 40, 50])
+    damaged = _unreadable_record(cfg)
+
+    kept = _after_write(cfg)
+
+    assert kept.removed == () and "cannot read" in (kept.refused or ""), kept
+    assert _here(made) == list(range(7))
+    damaged.unlink()
+    assert set(_after_write(cfg).removed) == set(made[5:])
+
+
+def test_a_session_that_does_not_say_when_it_began_refuses_the_whole_prune(cfg):
+    made = _store(cfg, [1, 2, 3, 4, 5, 40, 50])
+    record = _open_since(cfg, None, days=45)
+    record.started = "some time ago"
+    session.write_record(record, cfg)
+
+    kept = _after_write(cfg)
+
+    assert kept.removed == () and record.session_id in (kept.refused or ""), kept
+    assert _here(made) == list(range(7))
+
+
+def test_a_protection_that_cannot_be_read_is_a_refusal_not_a_clean_prune(cfg, monkeypatch):
+    made = _store(cfg, [1, 2, 3, 4, 5, 40])
+
+    def broken(*_arguments, **_keywords):
+        raise RuntimeError("made up")
+
+    monkeypatch.setattr(rb_writer, "default_protected_snapshot_paths", broken)
+
+    kept = _after_write(cfg)
+
+    assert kept.removed == () and "could not be read" in (kept.refused or ""), kept
+    assert made[5].is_dir()
+
+
+def test_the_prune_after_a_write_runs_under_the_lock_its_caller_holds(cfg):
+    made = _store(cfg, [1, 2, 3, 4, 5, 40])
+
+    with session.session_lock(cfg):
+        pruned = _after_write(cfg)
+
+    assert pruned == restore_retention.AutomaticPrune(removed=(made[5],))
+
+
+def test_a_failure_that_says_nothing_is_still_a_refusal(cfg, monkeypatch):
+    _store(cfg, [1, 2, 3, 4, 5, 40])
+
+    def silent(*_arguments, **_keywords):
+        raise OSError
+
+    monkeypatch.setattr(restore_retention.shutil, "rmtree", silent)
+
+    assert _after_write(cfg) == restore_retention.AutomaticPrune(refused="OSError")
+
+
+def test_doctor_says_when_the_last_prune_after_a_write_refused_and_why(cfg, floored):
+    _store(cfg, [1, 2, 3])
+    waiting = _open_since(cfg, None, days=45)
+    waiting.started = "some time ago"
+    session.write_record(waiting, cfg)
+
+    wrote = _write(cfg)
+
+    assert wrote.state is session.SessionState.CLOSED
+    at = session.read_record(wrote.session_id, cfg).detail[session.AUTOMATIC_PRUNE_KEY]["at"]
+    found = _doctor_line(cfg)
+    assert found.status is Status.INFO, found
+    assert at in found.detail and waiting.session_id in found.detail, found.detail
+    assert "does not say when it began" in found.detail
+
+    # A later one that runs is the last, so the refusal is no longer said.
+    session.close_session(waiting, cfg, state=session.SessionState.ABANDONED)
+    _write(cfg, stamp="the-next-write")
+    after = _doctor_line(cfg)
+    assert "prune after a write" not in after.detail, after.detail
+    assert after.status is Status.OK, after
+
+
+@pytest.mark.parametrize("ages, damaged", [([1, 2, 300], False), ([1, 2, 3, 4, 5, 300], False), ([1], True)])
+def test_doctor_says_the_refusal_beside_whatever_else_it_says(cfg, ages, damaged):
+    _store(cfg, ages)
+    ended = _open_holding(
+        cfg, None, **{session.AUTOMATIC_PRUNE_KEY: {"at": "2027-06-01T00:00:00+00:00", "refused": "made up"}}
+    )
+    session.close_session(ended, cfg, state=session.SessionState.ABANDONED)
+    if damaged:
+        _unreadable_record(cfg)
+
+    found = _doctor_line(cfg)
+
+    assert found.status is Status.INFO, found
+    assert "at 2027-06-01T00:00:00+00:00" in found.detail and "made up" in found.detail
+
+
+@pytest.mark.parametrize("noted", ["refused", 7, {}, {"refused": "made up"}])
+def test_doctor_reads_past_a_prune_note_it_does_not_know(cfg, noted):
+    _store(cfg, [1, 2])
+    session.close_session(
+        _open_holding(cfg, None, **{session.AUTOMATIC_PRUNE_KEY: noted}),
+        cfg, state=session.SessionState.ABANDONED,
+    )
+
+    assert _doctor_line(cfg).status is Status.OK
+
+
+def test_a_way_back_the_rule_already_keeps_spares_no_other(cfg):
+    made = _written_store(cfg, [1, 2, 3, 4, 5, 40, 50])
+    _open_since(cfg, None, days=2.5)
+
+    _after_write(cfg)
+
+    assert _here(made) == [0, 1, 2, 3, 4]
+
+
+def _unverified(cfg, capture: Path) -> None:
+    said = json.loads((capture / "capture.json").read_text())
+    (capture / "capture.json").write_text(json.dumps({**said, "integrity_verified": False}))
+
+
+def _killed_before_its_manifest(cfg, capture: Path) -> None:
+    (capture / "capture.json").unlink()
+
+
+def _missing_a_file(cfg, capture: Path) -> None:
+    manifest = capture / "capture.json"
+    said = json.loads(manifest.read_text())
+    said["sources"].append({"source": "/made-up", "captured": str(capture / "gone"), "directory": False})
+    manifest.write_text(json.dumps(said))
+
+
+def _of_a_later_shape(cfg, capture: Path) -> None:
+    (capture / "capture.json").write_text(json.dumps({"schema_version": 1}))
+
+
+def _named_by_no_session(cfg, capture: Path) -> None:
+    for record in session.records(cfg):
+        if record.snapshot_path == str(capture):
+            session.log_path(record.session_id, cfg).unlink()
+
+
+@pytest.mark.parametrize("spoil", [
+    _unverified, _killed_before_its_manifest, _missing_a_file, _of_a_later_shape, _named_by_no_session,
+])
+def test_a_snapshot_no_restore_could_use_is_kept_and_never_stands_in_for_a_good_one(cfg, spoil):
+    """Review round one: a failed write's leftover was kept and the good one before it deleted."""
+    made = _written_store(cfg, [1, 2, 3, 4, 5, 40, 46, 50, 60])
+    spoil(cfg, made[6])
+    aged = _aged(made[6], days=46)
+    _open_since(cfg, None, days=45)
+
+    pruned = _after_write(cfg)
+
+    assert pruned.refused is None
+    assert _here(made) == [0, 1, 2, 3, 4, 6, 7], aged.name
+
+
+def test_a_session_whose_own_snapshot_is_no_good_keeps_the_one_before_it_too(cfg):
+    made = _written_store(cfg, [1, 2, 3, 4, 5, 40, 50, 60])
+    _unverified(cfg, made[5])
+    _aged(made[5], days=40)
+    _open_since(cfg, made[5], days=45)
+
+    _after_write(cfg)
+
+    assert _here(made) == [0, 1, 2, 3, 4, 5, 6]
+
+
+def test_a_snapshot_written_into_since_is_still_read_as_made_when_its_name_says(cfg):
+    """Anything put in the folder moves the folder's time on, past the session it precedes."""
+    made = _written_store(cfg, [1, 2, 3, 4, 5, 60])
+    when = NOW - timedelta(days=50)
+    stamped = take_capture(cfg, stamp=f"{when:%Y-%m-%dT%H%M%SZ}-made-up").root
+    _open_since(cfg, stamped, days=50)
+    ended = next(r for r in session.records(cfg) if r.snapshot_path == str(stamped))
+    session.close_session(ended, cfg, state=session.SessionState.ABANDONED)
+    _aged(stamped, days=40)
+    _open_since(cfg, None, days=45)
+
+    _after_write(cfg)
+
+    assert stamped.is_dir()
+    assert _here(made) == [0, 1, 2, 3, 4]
+
+
+def test_doctor_names_the_way_back_the_gated_prune_would_delete(cfg):
+    made = _written_store(cfg, [1, 2, 3, 4, 5, 40, 50, 60])
+    waiting = _open_since(cfg, None, days=45)
+    _after_write(cfg)
+    assert _here(made) == [0, 1, 2, 3, 4, 6]
+
+    said = _doctor_line(cfg).detail
+
+    assert "hold none" not in said, said
+    assert (
+        "1 of the 1 that crate restore prune deletes would put the database back to before "
+        f"open session(s) {waiting.session_id}" in said
+    ), said
+    assert "cannot be restored from" not in said, said
+
+
+def test_doctor_says_a_start_it_cannot_read(cfg):
+    _written_store(cfg, [1, 2, 3, 4, 5, 40])
+    waiting = _open_since(cfg, None, days=45)
+    waiting.started = "some time ago"
+    session.write_record(waiting, cfg)
+
+    found = _doctor_line(cfg)
+
+    assert found.status is Status.INFO
+    assert "does not say when it began" in found.detail and "hold none" not in found.detail
+    assert "the prune after a write deletes nothing now" in found.detail, found.detail
+
+
+def test_a_recorded_path_that_loops_never_breaks_doctor_and_prunes_nothing(cfg):
+    made = _store(cfg, [1, 2, 3, 4, 5, 40])
+    loop = made[0].parent.parent / "a-loop"
+    loop.symlink_to(loop)
+    _open_since(cfg, loop / "x", days=45)
+
+    assert _doctor_line(cfg).status is Status.INFO
+    _after_write(cfg)
+    assert made[5].is_dir()
+
+
+def test_doctor_never_calls_a_snapshot_no_restore_could_use_a_way_back(cfg):
+    """Review round two: a first write that failed its check leaves nothing to go back to."""
+    made = _written_store(cfg, [1, 2, 3, 4, 5, 50])
+    _unverified(cfg, made[5])
+    _aged(made[5], days=50)
+    _open_since(cfg, None, days=45)
+    _after_write(cfg)
+    assert made[5].is_dir()
+
+    said = _doctor_line(cfg).detail
+
+    assert "1 of the 1 that crate restore prune deletes cannot be restored from" in said, said
+    assert "would put the database back" not in said, said
+
+
+def test_doctor_tells_a_held_snapshot_from_a_way_back(cfg):
+    made = _written_store(cfg, [1, 2, 3, 4, 5, 40, 50, 60])
+    holder = _open_since(cfg, made[7], days=65)
+    waiting = _open_since(cfg, None, days=45)
+
+    said = _doctor_line(cfg).detail
+
+    assert f"undo of open session(s) {holder.session_id}, until they end" in said, said
+    assert "1 of the 2 that crate restore prune deletes would put the database back" in said, said
+    assert said.count(waiting.session_id) == 1
+
+
+def test_a_manifest_of_the_wrong_types_is_kept_and_never_breaks_doctor(cfg):
+    made = _written_store(cfg, [1, 2, 3, 4, 5, 40, 50, 60])
+    manifest = made[6] / "capture.json"
+    manifest.write_text(json.dumps({**json.loads(manifest.read_text()), "sources": ["a-string"]}))
+    _aged(made[6], days=50)
+    ended = _open_since(cfg, None, days=45)
+    ended.snapshot_path = 7
+    ended.state = session.SessionState.ABANDONED
+    session.write_record(ended, cfg)
+    _open_since(cfg, None, days=45)
+
+    assert _doctor_line(cfg).status is Status.INFO
+    assert _after_write(cfg).refused is None
+    assert _here(made) == [0, 1, 2, 3, 4, 6, 7]
