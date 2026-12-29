@@ -165,9 +165,10 @@ dropped and why, so a truncation is not read as coverage.
   `tests/test_duplication.py` fails on a copied block of six logical lines
   and on a function body of three lines or more defined identically in two
   files, `tests/test_import_rules.py` on an import crossing a package outside
-  the rules, every allowance under `tests/ratchets/` empty since U329 and
-  U331, and `scripts/refactor_measure.py` measures both. `docs/DEVELOPING.md`
-  documents these scripts, the `cloud-unit` skill the order they run in.
+  the rules or up the order of features (U1227), the allowances but that
+  order's empty since U329 and U331, and `scripts/refactor_measure.py`
+  measures all three. `docs/DEVELOPING.md` documents these scripts, the
+  `cloud-unit` skill the order they run in.
 
 ## Reading discipline, because every tool result is re-sent on every call
 

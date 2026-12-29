@@ -1,0 +1,82 @@
+name = "u1227"
+pass_kind = "light"
+
+# The refusals of the direction check and what its refresh may not do.
+
+[[rows]]
+id = "M1_an_import_inside_a_function"
+description = "upward: skip an import inside a function, so a feature reaches one above it from any function body"
+file = "scripts/refactor_measure.py"
+surface = "maintainer"
+tests = ["tests/test_import_rules.py::test_an_import_of_a_feature_above_is_found_by_its_module_pair_and_its_name", "tests/test_import_rules.py::test_no_feature_imports_a_feature_above_it_beyond_the_list_and_the_circle_has_not_grown"]
+old = '''            if use.typing_only or use.target in typed or package in LOWER_PACKAGES:'''
+new = '''            if use.lazy or use.typing_only or use.target in typed or package in LOWER_PACKAGES:'''
+
+[[rows]]
+id = "M2_a_new_name_over_an_old_pair"
+description = "upward: record the module pair alone, so any name may be added over a listed pair"
+file = "scripts/refactor_measure.py"
+surface = "maintainer"
+tests = ["tests/test_import_rules.py::test_an_import_of_a_feature_above_is_found_by_its_module_pair_and_its_name", "tests/test_import_rules.py::test_no_feature_imports_a_feature_above_it_beyond_the_list_and_the_circle_has_not_grown"]
+old = '''                out[importer][f"{pair} {use.name}"] = 1'''
+new = '''                out[importer][pair] = 1'''
+
+[[rows]]
+id = "M3_a_package_missing_from_the_order"
+description = "order_problems: read no package as missing, so a new feature is placed nowhere and nobody is told"
+file = "scripts/refactor_measure.py"
+surface = "maintainer"
+tests = ["tests/test_import_rules.py::test_a_package_missing_from_the_order_fails_with_where_to_put_it_and_is_read_as_the_top"]
+old = '''        for package in sorted(features - set(order))'''
+new = '''        for package in sorted(features & set())'''
+
+[[rows]]
+id = "M4_a_new_import_that_points_up"
+description = "direction_problems: let an import that is not on the list pass"
+file = "scripts/refactor_measure.py"
+surface = "maintainer"
+tests = ["tests/test_import_rules.py::test_the_list_holds_what_is_on_it_and_a_new_pair_or_a_new_name_fails_with_what_to_do", "tests/test_refactor_measure.py::test_refresh_adds_no_line_and_raises_no_limit"]
+old = '''    if new:
+        out.append('''
+new = '''    if new and not gone and circle < 0:
+        out.append('''
+
+[[rows]]
+id = "M5_an_entry_no_longer_needed"
+description = "direction_problems: let a line whose import is gone stay, so it can be used again"
+file = "scripts/refactor_measure.py"
+surface = "maintainer"
+tests = ["tests/test_import_rules.py::test_an_import_removed_and_left_on_the_list_fails_with_the_command_that_takes_it_off", "tests/test_refactor_measure.py::test_refresh_takes_what_is_gone_off_the_list_and_lowers_the_limit"]
+old = '''    if gone:
+        out.append('''
+new = '''    if gone and circle < 0:
+        out.append('''
+
+[[rows]]
+id = "M6_a_circle_one_larger"
+description = "direction_problems: let the largest circle grow by one module"
+file = "scripts/refactor_measure.py"
+surface = "maintainer"
+tests = ["tests/test_import_rules.py::test_a_circle_one_larger_fails_and_one_smaller_asks_for_the_limit_to_be_lowered"]
+old = '''    if circle > limit:'''
+new = '''    if circle > limit + 1:'''
+
+[[rows]]
+id = "M7_refresh_adds_a_line"
+description = "direction --refresh: write what is found and not what is still found of the list, so it admits a new import"
+file = "scripts/refactor_measure.py"
+surface = "maintainer"
+tests = ["tests/test_refactor_measure.py::test_refresh_adds_no_line_and_raises_no_limit"]
+old = '''            kept = pruned(found.get(path.stem, collections.Counter()), allowed)
+            if kept != allowed:'''
+new = '''            kept = found.get(path.stem, collections.Counter())
+            if kept != allowed:'''
+
+[[rows]]
+id = "M8_refresh_raises_the_limit"
+description = "direction --refresh: write the circle's size whichever way it moved, so the limit goes up"
+file = "scripts/refactor_measure.py"
+surface = "maintainer"
+tests = ["tests/test_refactor_measure.py::test_refresh_adds_no_line_and_raises_no_limit"]
+old = '''        if len(circle) < limit:'''
+new = '''        if len(circle) != limit:'''

@@ -1,0 +1,12 @@
+# What modules.outbound imports from a feature above it in PACKAGE_ORDER (U1227): a module pair, then each
+# name used over it. Lines only leave. After removing an import, run
+#   .venv/bin/python scripts/refactor_measure.py direction --refresh
+# A line is written by hand to follow a module renamed or split, or on the orchestrator's yes
+# with a dated reason here.
+modules.outbound.sets > sync.playlists
+modules.outbound.sets > sync.playlists is_swept_name
+modules.outbound.sets > sync.playlists taken_ids
+modules.outbound.tidal_account > sync.pair_stopped
+modules.outbound.tidal_account > sync.pair_stopped front_moves
+modules.outbound.tidal_account > sync.playlists
+modules.outbound.tidal_account > sync.playlists is_library_debris
