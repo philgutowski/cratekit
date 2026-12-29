@@ -59,8 +59,10 @@ description = "a track moved to a folder left out is taken off the account"
 file = "src/cratekit/organize/mirror_scope.py"
 surface = "user"
 tests = ["tests/test_organize_mirror_folders.py::test_a_track_moved_to_a_folder_left_out_stays_where_it_is_and_is_said_by_name", "tests/test_organize_mirror_folders.py::test_a_moved_track_still_in_its_batch_stays_and_is_said", "tests/test_organize_mirror_folders.py::test_a_moved_track_of_two_genres_stays_and_is_said"]
-old = '''frozenset(said.staying.get(folder.name, ())) if said is not None else frozenset()'''
-new = '''frozenset()'''
+old = '''    keep = frozenset(said.staying.get(folder.name, ()))
+'''
+new = '''    keep = frozenset()
+'''
 
 [[rows]]
 id = "M07_batch_kept"
@@ -216,14 +218,13 @@ old = '''return "" if since(set(decision.rekordbox) - set(decision.was), "rekord
 new = '''return at'''
 
 [[rows]]
-id = "M23_made_folder_remembered"
-description = "what a named run puts in a folder it makes is not remembered"
-file = "src/cratekit/organize/account_mirror.py"
+id = "M23_replaced_edit_held"
+description = "an edit made after every genre folder was named is undone beside a replaced release"
+file = "src/cratekit/organize/mirror_scope.py"
 surface = "user"
-tests = ["tests/test_organize_mirror_folders.py::test_what_a_named_run_puts_in_a_folder_it_makes_is_remembered_too"]
-old = '''            # AND NOW FOR A FOLDER THE WRITE MADE, dated after what it wrote.
-            ledger.record_mirror_partial(cfg, planned.name, alone)'''
-new = '''            pass'''
+tests = ["tests/test_organize_mirror_folders.py::test_an_edit_after_every_genre_folder_was_named_is_held_beside_a_replaced_release"]
+old = '''moved if _genre_left(library) else moved & replaced'''
+new = '''moved if _genre_left(library) else ()'''
 
 [[rows]]
 id = "M24_replaced_kept"

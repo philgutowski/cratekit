@@ -449,6 +449,11 @@ def _full(world, run_id: str = "full"):
     return decisions
 
 
+def carried(decisions) -> list[str]:
+    """Each track whose edit goes into rekordbox, which ``_full`` does not write."""
+    return sorted(track for track, one in decisions.items() if one.outcome in edits.CARRIED)
+
+
 def _put_there_and_moved_here(world) -> None:
     """Track 1 put in Tech House on the account, and moved within Deep House in rekordbox."""
     world.put_in("Tech House Med", "r1")
@@ -594,9 +599,9 @@ def test_a_replaced_release_a_named_run_was_refused_is_followed_by_the_next_full
     assert ledger.mirror_links(world.cfg)["1"][0] == NEW
 
 
-@pytest.mark.parametrize("by_hand", ["put in its place", "and off the old place", "the old one taken off"])
+@pytest.mark.parametrize("sittings", [1, 2])
 @pytest.mark.parametrize("named", [("Tech House",), ("Deep House", "Tech House")])
-def test_a_replaced_release_a_named_run_put_on_is_held_until_it_is_settled_by_hand(library_world, named, by_hand):
+def test_a_replaced_release_a_named_run_put_on_is_held_until_it_is_settled_by_hand(library_world, named, sittings):
     """Listed there again, it is no certain swap: both stay and are named, and rekordbox's place too."""
     world = library_world
     replaced(world, *HOLDING)
@@ -605,31 +610,44 @@ def test_a_replaced_release_a_named_run_put_on_is_held_until_it_is_settled_by_ha
     _full(world, "one")
     assert _full(world, "two")[NEW].outcome == edits.HELD
     assert world.held("Tech House High") == ["r1"] and world.held("Deep House Low") == [NEW]
-    assert world.places("1") == {("Tech House", "High")} and agreed(world, "Deep House Low") == {"r1"}
+    world.take_off("Deep House Low", NEW)
+    if sittings == 2:
+        assert carried(_full(world, "between")) == []
     world.take_off("Tech House High", "r1")
-    if by_hand != "the old one taken off":
-        world.put_in("Tech House High", NEW, at="2099-01-01T10:00:00+00:00")
-    if by_hand == "and off the old place":
-        world.take_off("Deep House Low", NEW)
-    genre = world.genre_row("1")
+    world.put_in("Tech House High", NEW, at="2099-01-01T10:00:00+00:00")
     for run_id in ("three", "four", "five"):
-        _full(world, run_id)
-    assert world.places("1") == {("Tech House", "High")} and world.genre_row("1") == genre
+        assert carried(_full(world, run_id)) == []
     assert world.held("Tech House High") == [NEW] and world.held("Deep House Low") == []
 
 
-def test_a_release_replaced_on_some_playlists_before_the_rest_is_no_edit_for_a_run_over_all(library_world):
-    """No folder named at all: the snapshot keeps the old name until the swap is certain."""
+@pytest.mark.parametrize("times", [1, 2])
+def test_an_edit_after_every_genre_folder_was_named_is_held_beside_a_replaced_release(library_world, times):
+    """The old place its snapshot keeps would make the edit undated, and rekordbox's place undo it."""
     world = library_world
-    first = ("Deep House Low", SOURCE, MONTHLY)
-    replaced(world, *first)
+    replaced(world, *HOLDING)
+    _refile(world, ("Deep House", "Low"), ("Tech House", "High"))
+    for _time in range(times):
+        _apply(_plan(world, "Deep House", "Tech House"))
+    assert world.held("Tech House High") == ["r1"]
+    world.take_off("Tech House High", "r1")
+    world.put_in("Tech House Med", "r1", at="2099-01-01T10:00:00+00:00")
+    assert _full(world, "one")["r1"].outcome == edits.HELD
+    _full(world, "two")
+    assert world.held("Tech House Med") == ["r1"] and world.held("Tech House High") == []
+    assert world.places("1") == {("Tech House", "High")}
+
+
+def test_a_move_beside_a_replaced_release_is_carried_when_no_folder_was_named(library_world):
+    """A run over every folder keeps no old name, so a person's later move is theirs."""
+    world = library_world
+    replaced(world, "Deep House Low")
     _refile(world, ("Deep House", "Low"), ("Tech House", "High"))
     _full(world, "one")
-    replaced(world, "Tech House High", *(title for title in HOLDING if title not in first))
-    for run_id in ("two", "three"):
-        _full(world, run_id)
-    assert world.places("1") == {("Tech House", "High")}
-    assert world.held("Tech House High") == [NEW] and world.held("Deep House Low") == []
+    _full(world, "two")
+    world.take_off("Tech House High", "r1")
+    world.put_in("Tech House Med", "r1", at="2099-01-01T10:00:00+00:00")
+    assert _full(world, "three")["r1"].outcome == edits.MOVE
+    assert world.held("Tech House Med") == ["r1"] and world.held("Tech House High") == []
 
 
 @pytest.mark.parametrize("second", ["High", "with vox"])

@@ -17,7 +17,7 @@ of it on a genre folder left out was not read: the next run that reads them all 
 it, neither taken nor undone (:func:`_maybe_before`).
 
 A RELEASE THE SERVICE MAY HAVE REPLACED is followed by a run that reads every folder
-alone (U1242). Until one does, its old name stays in the snapshot of each playlist it
+alone (U1242). Until then its old name stays in the snapshot of each named playlist it
 left (:func:`holds`), and a refusal of it is not remembered (:func:`held_apart`).
 
 A LIBRARY WRITTEN AFTER THE PLAN BEGAN is told by :func:`differs`, over what the
@@ -324,17 +324,20 @@ def _genre_left(library: Any) -> bool:
     return any(folder.edits == edits.GENRE for folder in library.left)
 
 
-def settled_since(found: Any, recorded: Mapping[str, Any], read: Iterable[Any], library: Any) -> set[str]:
+def settled_since(
+    found: Any, recorded: Mapping[str, Any], read: Iterable[Any], library: Any, replaced: frozenset[str]
+) -> set[str]:
     """Each track such a run moved that no edit waits on, once every genre playlist was read.
 
-    ONE LISTED SHORT WAS READ: some always are.
+    ONE LISTED SHORT WAS READ: some always are. ``replaced`` are the releases a snapshot
+    keeps (:func:`holds`), whose edit after this run is no more certain than before it.
     """
     from cratekit.modules.outbound import mirror_edits as edits
 
     if _genre_left(library) or any(one.place.tree == edits.GENRE and one.silent for one in read):
         return set()
     waiting = {one.track for one in found.decisions if one.outcome == edits.HELD and one.tree == edits.GENRE}
-    return {one for held in recorded.values() for one in held.partial} - waiting
+    return {one for held in recorded.values() for one in held.partial} - waiting - replaced
 
 
 def decided(
@@ -377,12 +380,14 @@ def holds(
     """One named folder's holds by title, with what this run holds since folders are left out.
 
     ``waiting`` is each playlist's releases that may have been replaced there
-    (:func:`mirror_swaps.waiting`), whose snapshot keeps them, on a run over every folder
-    too: let go, the run that follows the swap would read the new one as a person's.
+    (:func:`mirror_swaps.waiting`), whose snapshot keeps them: let go, the next full run
+    would read the new one as a person's.
     """
     from cratekit.modules.outbound import mirror_edits as edits
 
-    keep = frozenset(said.staying.get(folder.name, ())) if said is not None else frozenset()
+    if said is None:
+        return found
+    keep = frozenset(said.staying.get(folder.name, ()))
     held = dict(found or {})
     for source in folder.playlists:
         stay = waiting.get(source.name, frozenset())
@@ -477,14 +482,19 @@ def unread(cause: Cause) -> str:
     return f"whether rekordbox was written since this plan began could not be read: {cause.message}"
 
 
-def moved_alone(library: Any, planned: Any) -> tuple[str, ...]:
-    """The tracks a folder's plan puts on or takes off, when another genre folder is left out."""
+def moved_alone(library: Any, planned: Any, replaced: frozenset[str]) -> tuple[str, ...]:
+    """The tracks a folder's plan puts on or takes off, when another genre folder is left out.
+
+    With every genre folder read, only one of ``replaced``, the releases a snapshot keeps
+    (:func:`holds`): against its old place an edit made after this run reads as undated.
+    """
     from cratekit.modules.outbound import mirror_edits as edits
 
     mine = next((one for one in library.folders if one.name == planned.name), None)
-    if mine is None or mine.edits != edits.GENRE or not _genre_left(library):
+    if mine is None or mine.edits != edits.GENRE:
         return ()
-    return tuple(sorted({one for step in planned.playlists for one in (*step.add, *step.remove)}))
+    moved = {one for step in planned.playlists for one in (*step.add, *step.remove)}
+    return tuple(sorted(moved if _genre_left(library) else moved & replaced))
 
 
 def held_apart(library: Any, recorded: Mapping[str, Any]) -> frozenset[str]:

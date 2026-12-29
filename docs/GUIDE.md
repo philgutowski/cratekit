@@ -5074,7 +5074,8 @@ each because a folder left out has a say in it:
 - A release Tidal replaced that a folder left out holds too is followed by the next
   full mirror. But where the track moved to a named folder and Tidal still took the old
   release there, both releases stay, named by each full organize with nothing downloaded,
-  until you take the old one off that playlist on Tidal.
+  until you settle it on Tidal: take the new one off the playlist the track left, then
+  put it in place of the old one. In the other order the track moves back in rekordbox.
 - A track Tidal refused is not checked again while a folder left out was refused it
   too, or holds it.
 

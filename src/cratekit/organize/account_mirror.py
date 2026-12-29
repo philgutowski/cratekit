@@ -650,7 +650,7 @@ class Reading:
     failed: set[str] = field(default_factory=set)
     #: The edit rule's answer.
     decided: Any = None
-    #: By playlist, each release that may have been replaced there, no swap certain (U1246).
+    #: By playlist, each release that may have been replaced while a folder is left out (U1246).
     waiting: Mapping[str, frozenset[str]] = field(default_factory=dict)
     #: Each release the service replaced, one line each, and the tracks whose
     #: removal is kept since a person may not have made it (U1242).
@@ -670,6 +670,11 @@ class Reading:
     tied: Any = None
     #: What is held since ``--folder`` left folders out, or ``None`` (U1246).
     scope: mirror_scope.Scope | None = None
+
+    @property
+    def replaced(self) -> frozenset[str]:
+        """Every release of :attr:`waiting`."""
+        return frozenset().union(*self.waiting.values())
 
 
 def _every_row(library: Library) -> Iterator[mirror.Row]:
@@ -885,7 +890,8 @@ def _read_edits(
 
     # ONE A FOLDER LEFT OUT HOLDS IS NOT FOLLOWED (U1246): its playlists are not read here.
     swaps = mirror_swaps.find((*said, *mirror_scope.unheard(reading.library, reading.recorded)), owner, code_of)
-    reading.waiting = mirror_swaps.waiting(said, owner, code_of, swaps)
+    if reading.library.left:
+        reading.waiting = mirror_swaps.waiting(said, owner, code_of, swaps)
     names = mirror_swaps.renamed(swaps)
     for one in swaps:
         for content_id in one.rows:
@@ -967,7 +973,10 @@ def _read_edits(
         fresh = {row: matcher.fresh[row] for one in swaps for row in one.rows if row in matcher.fresh}
         ledger.record_mirror_swaps(cfg, fresh, names, doubt.record)
         ledger.forget_mirror_partial(
-            cfg, mirror_scope.settled_since(reading.decided, reading.recorded, read, reading.library)
+            cfg,
+            mirror_scope.settled_since(
+                reading.decided, reading.recorded, read, reading.library, reading.replaced
+            ),
         )
 
 
@@ -1117,7 +1126,7 @@ def add_steps(
         )
         if planned.writes:
             step.apply = _apply(
-                cfg, step, planned, account, matcher, mirror_scope.moved_alone(library, planned),
+                cfg, step, planned, account, matcher, mirror_scope.moved_alone(library, planned, reading.replaced),
                 mirror_scope.held_apart(library, reading.recorded),
             )
             # EVERY TRACK TAKEN OFF IS NAMED ON THE GATE (U143), and every
