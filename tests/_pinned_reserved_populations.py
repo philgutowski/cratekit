@@ -71,6 +71,7 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
     'collection-row-unmapped',
     'collection-unreadable',
     'config-unusable',
+    'converge-tree-unknown',  # 2026-12-29, U1225: converge --tree named a tree the registry lacks.
     'credential-index-unreadable',
     'credential-missing',
     'cutover-already-recorded',

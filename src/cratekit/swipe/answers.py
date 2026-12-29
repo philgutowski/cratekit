@@ -239,8 +239,11 @@ def parse_batch(
     gives the same word (U1214)."""
     try:
         document = json.loads(text)
-    except ValueError as exc:
+    except json.JSONDecodeError as exc:
         raise _invalid(f"it is not JSON ({exc.msg})", None) from None
+    except ValueError:
+        # The one other: a whole number past Python's digit limit (U1225).
+        raise _invalid("it holds a number too long to read", None) from None
     if not isinstance(document, Mapping):
         raise _invalid("it is not a JSON object", None)
     version = document.get("version")
