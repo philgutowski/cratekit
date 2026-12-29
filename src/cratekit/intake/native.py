@@ -1587,15 +1587,16 @@ def inbox_children(
     """Every live child of INBOX, each with the order's reading of it, ``(row, child)``."""
     rows = [row for row in list(db.get_playlist(ParentID=str(root_id))) if not rb_writer.node_removed(row)]
     return [
-        (row, inbox_order.child(row, first=ANALYZE, last=old_display, raised=raised)) for row in rows
+        (row, inbox_order.child(row, last=old_display, bottom=ANALYZE, raised=raised)) for row in rows
     ]
 
 
 def put_inbox_in_order(
-    db: Any, plan: NativePlan, anchor: Any, raised: Mapping[str, datetime] | None = None
+    db: Any, plan: Any, anchor: Any, raised: Mapping[str, datetime] | None = None
 ) -> tuple[str, ...]:
-    """Renumber INBOX's live children newest first, Analyze first and Archive last (U1119).
+    """Renumber INBOX's live children newest first, then Archive, then Analyze (U1119, U1248).
 
+    THE ONE STEP a landing's plan and a split's (U1248) are both put in order by.
     Answers the rows it wrote a position on. The writer proves the change is
     positions alone from SQL before it returns. A row already there that moves
     is a change to the rehearsal rule, which the plan names in ``inbox_moves``,
