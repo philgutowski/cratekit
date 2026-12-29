@@ -285,6 +285,22 @@ which may name a track Tidal refused; an earlier stop's own record is the only p
 orders its moves left, so the snapshot has to take them from there too; and a wait keeps the pair from
 being recorded, so an order a person makes meanwhile has to be told by what the wait itself read.
 
+With no stop behind the pair an add over an old list hides the true order at once, no second reading
+being asked (R-3126), and there naming the order is not enough. The add's sync took the old list for
+a person's order, so it also kept the wrong leader. Judged from that record with only the order put
+right, an order a person had made on the account, still owed to rekordbox, would be undone by the
+list from before it. So the whole record the add replaced is kept beside the new one
+(`OrderLeft.before`), and where a list holding the added track shows the account in its order the
+next plan is judged from it alone. A list without that track is from before the add and shows that
+order whichever way the add landed: taken as a sign too, in the first build, it had moves planned
+from an old list where nothing was wrong. Nor is one list that holds it enough to move anything:
+from between the add and an order a person made since it reads just the same, so the pair is held
+until a second reading minutes later agrees. That lapses six hours after the add, and is not said
+where the record was already that old when the add was asked for, since the list was then no old
+one. "The whole record" binds every rule that reads who moved what: one written later judged a track
+with no title from the add's own record, and had the old order lead again, so a plan hands that one
+the pair as it judges it (`pair_plan._as_judged`).
+
 ## A stop leaves an order as a skipped side does (R-3044, 2026-12-24)
 
 A sync that stops moves no snapshot either, so what it wrote in rekordbox, or found on the account

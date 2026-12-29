@@ -184,6 +184,12 @@ class OrderLeft:
     and ``added`` the tracks so added: a list holding one is from after that, and ends the
     doubt over each order it does not show. Empty in a store from before it was kept.
 
+    ``before`` (R-3126) is the same with no stopped write behind the pair: what was kept before
+    that add, the additions last in its ``account`` and its ``at`` when they were asked for. THE
+    WHOLE OF IT, since where the account still stands there, who changed the order is told from
+    where rekordbox stood and which side led then. One with no ``leader`` is the snapshot, no
+    order having been kept since. Each holds none itself.
+
     ``returned`` (R-3099) is the account tracks the service withdrew and listed again that
     nobody had moved, whose rows that write left where rekordbox has them: that place is the
     one owed, though the account's order led. Said only once a side was skipped. So is one
@@ -212,6 +218,7 @@ class OrderLeft:
     returned: tuple[str, ...] = ()
     leading: tuple[Unseen, ...] | None = None
     stop_left: tuple[tuple[str, ...], ...] = ()
+    before: tuple[OrderLeft, ...] = ()
 
     @property
     def may_lead(self) -> tuple[Unseen, ...]:
@@ -234,7 +241,65 @@ class OrderLeft:
             **({"returned": list(self.returned)} if self.returned else {}),
             **({"leading": [one.to_json() for one in self.leading]} if self.leading is not None else {}),
             **({"stop_left": [list(one) for one in self.stop_left]} if self.stop_left else {}),
+            **({"before": [one.to_json() for one in self.before]} if self.before else {}),
         }
+
+
+def _is_order(said: Any, *, within: bool = False) -> bool:
+    """Whether ``said`` reads as an :class:`OrderLeft`, one ``within`` another's ``before`` or not."""
+    return (
+        isinstance(said, Mapping)
+        and _ids(said.get("account"))
+        and _ids(said.get("rekordbox"))
+        and said.get("leader") in (ACCOUNT_SIDE, REKORDBOX_SIDE, *(("",) if within else ()))
+        and _moment(said.get("at"))
+        and isinstance(said.get("finishing", ""), str)
+        and _ids(said.get("owed", []))
+        and isinstance(said.get("finished", False), bool)
+        and isinstance(said.get("finished_at", ""), str)
+        and isinstance(said.get("sent_at", ""), str)
+        and isinstance(said.get("stops_alone", False), bool)
+        and all(
+            isinstance(said.get(orders, []), list) and all(_ids(one) for one in said.get(orders, []))
+            for orders in ("may_stand", "stop_left")
+        )
+        and _ids(said.get("added", []))
+        and _ids(said.get("returned", []))
+        and isinstance(said.get("unseen", []), list)
+        and isinstance(said.get("leading", []), list)
+        and all(
+            isinstance(one, Mapping)
+            and _ids(one.get("account"))
+            and _ids(one.get("tracks"))
+            and _ids(one.get("moved"))
+            and set(one["moved"]) <= set(one["tracks"]) <= set(one["account"])
+            and isinstance(one.get("by_stop", False), bool)
+            for one in (*said.get("unseen", []), *said.get("leading", []))
+        )
+        and isinstance(said.get("before", []), list)
+        and not (within and said.get("before"))
+        and all(_is_order(one, within=True) for one in said.get("before", []))
+    )
+
+
+def _order_of(said: Mapping[str, Any]) -> OrderLeft:
+    """The :class:`OrderLeft` that ``said``, which reads as one, holds."""
+    return OrderLeft(
+        tuple(said["account"]), tuple(said["rekordbox"]), said["leader"],
+        said["at"], said.get("finishing", ""),
+        _unseen(said.get("unseen", [])),
+        tuple(said["owed"]) if "owed" in said else None,
+        said.get("finished", False),
+        said.get("finished_at", ""),
+        said.get("sent_at"),
+        said.get("stops_alone", False),
+        tuple(tuple(one) for one in said.get("may_stand", [])),
+        tuple(said.get("added", [])),
+        tuple(said.get("returned", ())),
+        _unseen(said["leading"]) if "leading" in said else None,
+        tuple(tuple(one) for one in said.get("stop_left", [])),
+        tuple(_order_of(one) for one in said.get("before", [])),
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -613,36 +678,7 @@ class PairStore:
         ):
             raise refused("says what a write left as something that is not tracks")
         ordered = value.get("order_left")
-        if ordered is not None and not (
-            isinstance(ordered, Mapping)
-            and _ids(ordered.get("account"))
-            and _ids(ordered.get("rekordbox"))
-            and ordered.get("leader") in (ACCOUNT_SIDE, REKORDBOX_SIDE)
-            and _moment(ordered.get("at"))
-            and isinstance(ordered.get("finishing", ""), str)
-            and _ids(ordered.get("owed", []))
-            and isinstance(ordered.get("finished", False), bool)
-            and isinstance(ordered.get("finished_at", ""), str)
-            and isinstance(ordered.get("sent_at", ""), str)
-            and isinstance(ordered.get("stops_alone", False), bool)
-            and all(
-                isinstance(ordered.get(said, []), list) and all(_ids(one) for one in ordered.get(said, []))
-                for said in ("may_stand", "stop_left")
-            )
-            and _ids(ordered.get("added", []))
-            and _ids(ordered.get("returned", []))
-            and isinstance(ordered.get("unseen", []), list)
-            and isinstance(ordered.get("leading", []), list)
-            and all(
-                isinstance(one, Mapping)
-                and _ids(one.get("account"))
-                and _ids(one.get("tracks"))
-                and _ids(one.get("moved"))
-                and set(one["moved"]) <= set(one["tracks"]) <= set(one["account"])
-                and isinstance(one.get("by_stop", False), bool)
-                for one in (*ordered.get("unseen", []), *ordered.get("leading", []))
-            )
-        ):
+        if ordered is not None and not _is_order(ordered):
             raise refused("says the order a write left as something that is not one")
         ways = value.get("order_ways", [])
         past = value.get("read_past", [])
@@ -685,21 +721,7 @@ class PairStore:
             returned=tuple(returned),
             left=None if left is None else tuple(left["tracks"]),
             left_at="" if left is None else left["at"],
-            order_left=None if ordered is None else OrderLeft(
-                tuple(ordered["account"]), tuple(ordered["rekordbox"]), ordered["leader"],
-                ordered["at"], ordered.get("finishing", ""),
-                _unseen(ordered.get("unseen", [])),
-                tuple(ordered["owed"]) if "owed" in ordered else None,
-                ordered.get("finished", False),
-                ordered.get("finished_at", ""),
-                ordered.get("sent_at"),
-                ordered.get("stops_alone", False),
-                tuple(tuple(one) for one in ordered.get("may_stand", [])),
-                tuple(ordered.get("added", [])),
-                tuple(ordered.get("returned", ())),
-                _unseen(ordered["leading"]) if "leading" in ordered else None,
-                tuple(tuple(one) for one in ordered.get("stop_left", [])),
-            ),
+            order_left=None if ordered is None else _order_of(ordered),
             order_ways=tuple((tuple(start), tuple(end)) for start, end in ways),
             read_past=tuple(tuple(one) for one in past),
             ways_before=tuple(

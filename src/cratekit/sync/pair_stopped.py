@@ -1149,17 +1149,21 @@ def reordered(kept: Sequence[str], now: Sequence[str]) -> bool:
     ]
 
 
-def in_doubt(kept: Any, readings: Iterable[Sequence[str]]) -> tuple[tuple[str, ...], ...]:
+def in_doubt(
+    kept: Any, readings: Iterable[Sequence[str]], orders: Iterable[tuple[str, ...]] | None = None
+) -> tuple[tuple[str, ...], ...]:
     """The orders ``kept`` leaves in doubt that no list in ``readings`` tells the account is not in, its adds landed (R-3086).
 
-    ``kept`` is a ``pairs.OrderLeft``. ONLY A LIST HOLDING ONE OF ``kept.added`` is from after
-    those adds, so none before them tells which order they landed on. ONE NOT SHOWING AN ORDER
-    ENDS THE DOUBT OVER IT, whether it shows another of them (R-3124) or a person moved the
-    account since, and never one short of a track that would tell two apart, since it shows both.
+    ``kept`` is a ``pairs.OrderLeft``, and ``orders`` those asked of where not its ``may_stand``
+    (R-3126). ONLY A LIST HOLDING ONE OF ``kept.added`` is from after those adds, so none before
+    them tells which order they landed on. ONE NOT SHOWING AN ORDER ENDS THE DOUBT OVER IT,
+    whether it shows another of them (R-3124) or a person moved the account since, and never one
+    short of a track that would tell two apart, since it shows both.
     """
     added = set(kept.added)
     since = [reading for reading in readings if not added.isdisjoint(reading)]
-    return tuple(order for order in kept.may_stand if all(shows(order, reading) for reading in since))
+    asked = kept.may_stand if orders is None else orders
+    return tuple(order for order in asked if all(shows(order, reading) for reading in since))
 
 
 __all__ = [
