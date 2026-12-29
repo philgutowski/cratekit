@@ -4434,7 +4434,7 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   any apply, with `. 3 answers to apply at the next sync` after the line when
   this phone's answers wait on nothing but the next sync, or `Applying your answers on the
   Mac` while a run is under way, or about to start once the swiping stops, with this phone's answers waiting, read again every five
-  seconds until it ends. While a run is only about to start and something holds the answers, or held the last run, it says that instead, the Approve is offered, and the line is read again when that run starts. Offline it shows the last line it read and how long
+  seconds until it ends. While a run is only about to start and something holds the answers, or held the last run, it says that instead, and the line is read again when that run starts; the Approve is offered meanwhile where the last run waited and the Mac can read the plan. Offline it shows the last line it read and how long
   ago (`, as of 3h ago`). It
   only reads, from the same facts `crate status` carries as `swipe`, and a
   revoked phone is refused it as every route. The one exception is this

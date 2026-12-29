@@ -202,7 +202,7 @@
         "reason": "none, rekordbox_open, backup_stale or needs_person",
         "last_apply": "null, or {at, run_id, actor, removed, favourited, genres}",
         "waiting": "how many of this phone's answers wait, a whole number",
-        "applying": "true while an unattended run is under way or asked for; the phone reads again until it is false; since U1229 a run waits for the answers to stop for a minute, and while it waits this is true only with reason none and no blockers, so what holds the answers is said and an Approve is still offered",
+        "applying": "true while an unattended run is under way or asked for; the phone reads again until it is false; since U1229 a run waits for the answers to stop for a minute, and while it waits this is true only with reason none and no blockers, so what holds the answers is said, and an Approve is still offered where the last run waited and the approval route answers",
         "starts_in": "null, or while an unattended run waits for the answers to stop, the whole seconds until it starts (U1229); where applying is false the phone reads again once then",
         "blockers": "a list of {code, known}, what holds answers right now: code rekordbox_open, backup_stale or volume_away, known false where the Mac could not read the check; empty when nothing waits"
       },
