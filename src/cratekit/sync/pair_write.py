@@ -148,9 +148,11 @@ def _record(
     owed: tuple[str, ...] = ()
     order_told = False
     matched: dict[str, dict[str, str]] = {}
+    put_in: dict[str, str] = {}
     if whole and (held := store.get(one.target.account_id)) is not None:
         order_told = _order_told(one, held, account_after, rekordbox_after, told=told or held.order_told)
         matched = _matched_now(one, held, rekordbox_after)
+        put_in = {track: row for track, row in one.rows_put_in.items() if row in matched.get(track, ())}
         if one.unread:
             owed = _owed_places(one, account_after, rekordbox_after, links={**held.links, **one.links})
     recorded = store.record(
@@ -179,6 +181,7 @@ def _record(
         put_before=one.put_before,
         order_told=order_told,
         matched=matched,
+        put_in=put_in,
     )
     if whole:
         _let_go_passed(one.target.account_id, recorded.synced)

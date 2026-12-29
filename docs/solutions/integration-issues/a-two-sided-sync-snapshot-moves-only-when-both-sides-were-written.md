@@ -568,8 +568,13 @@ what is known, and let its absence mean not known. A row never replaced has that
 Where that row is itself replaced, it is in no playlist to be matched, and the link names neither it nor the
 one there now, so a place given with the second replacement was no change of order again (R-3196, 2026-12-28).
 Its match is known while it is there and never after, so the pair's record keeps it (`pairs.Pair.matched`), and a
-gone row is read by what was said of it and never by the link. The record does not say how the match was
+gone row is read by what was said of it and never by the link. That record does not say how the match was
 made, so the row has to carry its track's ISRC still, and one deleted from the collection has none to show.
+So the snapshot says that too (`pairs.Pair.put_in`, R-3320, 2026-12-29): the rows put in for another whose
+match was certain as it was taken, which stands where the row, or the one its link named, has left the
+collection. The linked row itself is never among them, since a file merely imported again reads the same as
+one a person put in its place (R-3112), and nor is a gone row read so where the new one stands behind every
+row of that sync, where rekordbox puts an import.
 A name is good only beside the link it was taken with: a sync that skips a side records links and moves no
 snapshot, so where the record names the linked row and the snapshot does not hold it, the link may be that
 sync's, and a row the collection lost would be read by a rule for one that stayed. The name is not dropped
