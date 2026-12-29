@@ -134,12 +134,14 @@ def pin(patch):
     times are set by ``Stage.settle``, and by :func:`pin_noted_times` where a
     command reads back the time of its own write; the process id and inodes are
     the capture's own, which ``compare`` knows by name, but for an inode that is
-    sorted by (:func:`pin_file_claims`).
+    sorted by (:func:`pin_file_claims`). A change time nothing can set reads as
+    the instant (:func:`pin_database_change`).
     """
     if _PINS["on"]:
         raise RuntimeError("the pins are already on, and one scenario runs at a time")
     pin_noted_times(patch)
     pin_file_claims(patch)
+    pin_database_change(patch)
     counted = Counted()
     stamp = INSTANT.timestamp()
 
@@ -301,6 +303,27 @@ def pin_file_claims(patch) -> None:
     for module in (revert_record, revert):
         if getattr(module, "identity_of", None) is real:
             patch.setattr(module, "identity_of", identity_of)
+
+
+def pin_database_change(patch) -> None:
+    """Make ``crate status`` say the database last changed at the instant (U1243).
+
+    It reads the later of the file's modification time, which ``Stage.settle`` sets, and
+    its change time, which no program can. A database it could not read still says so.
+    """
+    try:
+        from cratekit.cli import status_glance
+    except ImportError:
+        return  # a revision from before the glance
+    real = getattr(status_glance, "_database_changed_at", None)
+    if real is None:
+        return
+
+    def changed_at(cfg):
+        found = real(cfg)
+        return INSTANT.isoformat() if _PINS["on"] and found is not None else found
+
+    patch.setattr(status_glance, "_database_changed_at", changed_at)
 
 
 @dataclass(frozen=True)
