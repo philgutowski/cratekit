@@ -12,8 +12,9 @@ holds, so the two never read differently.
   replaced, a genre only confirmed, and one the last plan that read it left, kept
   or found of no effect (not the track the phone was shown, say) are not counted
   and are named with why by ``crate swipe verdicts`` and the phone's History
-  (:func:`cratekit.swipe.store.unacted`). A change made in the library since that
-  plan is read by the next one.
+  (:func:`cratekit.swipe.left.unacted`). What a plan said holds only while what it
+  read does, so an answer kept or left is counted again once the library, its file or
+  the row's answers change, all but one whose track is not the one shown.
 * ``last_apply`` is the latest apply that recorded who made it (U994's
   ``applied_by``): when, by whom, on which run, and how many rows it removed,
   favourited and gave a genre. ``None`` before the first.
@@ -54,7 +55,7 @@ from typing import Any
 
 from cratekit.core import config, session
 from cratekit.core.cause import CratekitError
-from cratekit.swipe import answers, deck, store
+from cratekit.swipe import answers, deck, left, store
 
 #: The waiting reasons, the stable codes the glance and the phone read.
 NONE = "none"
@@ -125,14 +126,14 @@ _COUNTS: Mapping[str, str] = {
     str(answers.Kind.GENRE): "genres",
 }
 
-def _waiting(conn: sqlite3.Connection) -> list[tuple[str, str]]:
+def _waiting(conn: sqlite3.Connection, cfg: config.Config) -> list[tuple[str, str]]:
     """Each waiting answer a review can act on, its phone and its kind (U1230)."""
     marks = ", ".join("?" for _ in _COUNTED)
     rows = conn.execute(
         f"SELECT phone, kind, arrival FROM answers WHERE state = ? AND kind IN ({marks})",  # noqa: S608 - marks only
         (str(answers.State.WAITING), *_COUNTED),
     ).fetchall()
-    unacted = store.unacted(conn) if rows else {}
+    unacted = left.unacted(conn, cfg) if rows else {}
     return [(str(row[0]), str(row[1])) for row in rows if int(row[2]) not in unacted]
 
 
@@ -231,14 +232,15 @@ def blockers(
 
 
 def facts(
-    conn: sqlite3.Connection, *, on: bool, holding: Callable[[], list[dict[str, Any]]]
+    conn: sqlite3.Connection, *, cfg: config.Config, on: bool,
+    holding: Callable[[], list[dict[str, Any]]],
 ) -> dict[str, Any]:
     """``{waiting, last_apply, reason, blockers}`` off one connection to the answers store.
 
     ``holding`` reads the blockers, :func:`blockers` for the library, asked only
     while answers wait, so a quiet library probes nothing.
     """
-    waiting = _waiting(conn)
+    waiting = _waiting(conn, cfg)
     return {
         "waiting": dict(sorted(_by_phone(waiting).items())),
         "last_apply": _last_apply(conn),
@@ -251,14 +253,16 @@ def facts(
 SHARES: tuple[str, ...] = ("waiting", "applied", "held")
 
 
-def shares(conn: sqlite3.Connection, *, now: datetime, waits: deck.Waits) -> dict[str, Any]:
+def shares(
+    conn: sqlite3.Connection, *, cfg: config.Config, now: datetime, waits: deck.Waits,
+) -> dict[str, Any]:
     """Each phone's share of the work and all phones' together (U1058): answers
     ``waiting``, as :func:`facts` counts them, and ``applied`` (the kinds an applier
     settles) and rows ``held`` in a deal not yet answered. ``all`` counts a row two
     phones hold once."""
     marks = ", ".join("?" for _ in _COUNTED)
     phones: dict[str, dict[str, int]] = {}
-    for phone, count in _by_phone(_waiting(conn)).items():
+    for phone, count in _by_phone(_waiting(conn, cfg)).items():
         phones.setdefault(phone, dict.fromkeys(SHARES, 0))["waiting"] = count
     for phone, count in conn.execute(
         f"SELECT phone, COUNT(*) FROM answers WHERE kind IN ({marks}) "  # noqa: S608 - marks only
@@ -296,7 +300,7 @@ def read(
     conn = _read_only(path)
     try:
         return facts(
-            conn, on=cfg.swipe.auto_apply, holding=lambda: blockers(cfg, now=now, lister=lister))
+            conn, cfg=cfg, on=cfg.swipe.auto_apply, holding=lambda: blockers(cfg, now=now, lister=lister))
     finally:
         conn.close()
 

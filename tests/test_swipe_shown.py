@@ -10,11 +10,12 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import os
 from types import SimpleNamespace
 
 import pytest
 
-from cratekit.core import active_taxonomy, session, tree_registry
+from cratekit.core import active_taxonomy, config, session, tree_registry
 from cratekit.core.exit_codes import ExitCode
 from cratekit.swipe import (
     answers,
@@ -24,6 +25,7 @@ from cratekit.swipe import (
     energies,
     favourites,
     genres,
+    left,
     marks,
     plan,
     rules,
@@ -264,6 +266,18 @@ def test_a_genre_answer_a_later_one_replaced_settles_in_either_arrival_order(hom
     assert "replaced" not in genres.identity(_planned(home, other).genred)
 
 
+def test_a_replaced_genre_settles_beside_any_work_with_no_other_genre_chosen(home):
+    """The answers already stuck so: the later one applied long ago, and a pass for another kind."""
+    history = (
+        _recorded(home, K.GENRE, TECH.display, arrival=1, at=9, state=APPLIED),
+        _recorded(home, K.GENRE, DEEP.display, arrival=2, at=1),
+        _recorded(home, K.FAVORITE, arrival=3, row="3", title="track 3"),
+    )
+    planned = _planned(home, *history)
+    assert [one.arrival for one in planned.genred.settled] == [2] and not planned.genred.placed
+    assert [one.arrival for one in planned.answers] == [3, 2], "and the screen names it"
+
+
 def test_only_an_answer_still_waiting_is_replaced_and_only_by_its_own_kind_and_row(cfg):
     history = [
         _recorded(cfg, K.VOCALS, "yes", arrival=1),
@@ -338,7 +352,7 @@ def _count(cfg) -> int:
 
         from cratekit.swipe import deal_cli
 
-        shared = status.shares(held.conn, now=datetime.now(timezone.utc), waits=deal_cli.waits(cfg))
+        shared = status.shares(held.conn, cfg=cfg, now=datetime.now(timezone.utc), waits=deal_cli.waits(cfg))
     assert {phone: one["waiting"] for phone, one in shared["phones"].items() if one["waiting"]} == found
     assert shared["all"]["waiting"] == sum(found.values())
     return sum(found.values())
@@ -470,6 +484,141 @@ def test_a_plan_made_with_the_volume_away_changes_no_count(home, tmp_path, offli
     assert _count(cfg) == 0
 
 
+# What a plan said holds only while what it read does
+
+
+def _release(cfg) -> None:
+    """Row 2 taken out of the playlist of yours that keeps it."""
+    _sql(cfg, "UPDATE djmdSongPlaylist SET rb_local_deleted = 1 WHERE ContentID = '2' AND PlaylistID IN "
+              "(SELECT ID FROM djmdPlaylist WHERE Name = 'Warmup')")
+
+
+@pytest.fixture
+def unattended(home, monkeypatch):
+    """``home`` with a phone's sync applying on its own and both backups four days old."""
+    cfg = dataclasses.replace(home, swipe=dataclasses.replace(home.swipe, auto_apply=True))
+    monkeypatch.setattr(config, "load", lambda *_args, **_kwargs: cfg)
+    _backed_up(cfg, files=FOUR_DAYS, database=FOUR_DAYS)
+    return cfg
+
+
+def test_a_genre_left_for_its_file_is_counted_again_once_the_file_is_back(home, tmp_path, offline):
+    cfg = home
+    _send(cfg, ("1", K.GENRE, TECH.display, "track 1"))
+    aside = _file(cfg, "1").rename(_file(cfg, "1").with_suffix(".aside"))
+    assert not apply_cli.waiting_plan(cfg).anything and _count(cfg) == 0
+    aside.rename(_file(cfg, "1"))
+    assert _count(cfg) == 1 and apply_cli.waiting_plan(cfg).anything
+
+
+def test_a_kept_dislike_is_counted_again_once_no_playlist_of_yours_holds_it(home, tmp_path, offline):
+    cfg = home
+    _send(cfg, ("2", K.DISLIKE, "", "track 2"))
+    assert not apply_cli.waiting_plan(cfg).anything and _count(cfg) == 0
+    _release(cfg)
+    assert _count(cfg) == 1 and _waits(cfg) != {1: None}
+    assert apply_cli.waiting_plan(cfg).anything and _count(cfg) == 1
+
+
+def test_a_kept_dislike_released_while_rekordbox_is_open_waits_for_it_to_quit(
+    unattended, tmp_path, offline, monkeypatch
+):
+    """The menu bar app applies at the quit only while the count and the reason say so."""
+    from cratekit.core import rb_writer
+
+    cfg = unattended
+    _send(cfg, ("2", K.DISLIKE, "", "track 2"))
+    drive(["swipe", "serve", "--apply-waiting"])
+    assert _count(cfg) == 0
+    _release(cfg)
+    with monkeypatch.context() as patched:
+        patched.setattr(rb_writer, "rekordbox_running", lambda: True)
+        drive(["swipe", "serve", "--apply-waiting"])
+    assert _count(cfg) == 1 and status.read(cfg)["reason"] == status.REKORDBOX_OPEN
+
+
+def test_an_undo_that_leaves_another_phones_dislike_standing_counts_it_again(home, tmp_path, offline):
+    cfg = home
+    _send(cfg, ("1", K.DISLIKE, "", "track 1", "phone-b", 1), ("1", K.DISLIKE, "", "old title", "phone-a", 2))
+    assert not apply_cli.waiting_plan(cfg).anything and _count(cfg) == 0
+    _send(cfg, ("1", K.UNDO, "", "track 1", "phone-a", 9))
+    assert _count(cfg) == 1 and "not the track" not in str(_waits(cfg))
+    assert apply_cli.waiting_plan(cfg).anything
+
+
+def test_an_answer_finished_or_not_the_track_shown_stands_whatever_is_written_since(home, tmp_path, offline):
+    """Else every write to the library would hand a person answers with nothing to do for them."""
+    cfg = home
+    _retitled(cfg, "another title")
+    _sql(cfg, "UPDATE djmdContent SET rb_local_deleted = 1 WHERE ID = '2'")
+    _send(cfg, ("1", K.GENRE, TECH.display, "track 1"), ("2", K.GENRE, DEEP.display, "track 2"))
+    planned = apply_cli.waiting_plan(cfg)
+    assert [(one.answer, one.why) for one in planned.answers] == [
+        (plan.LEFT, plan.NOT_SHOWN), (plan.NO_EFFECT, plan.ALREADY_REMOVED)]
+    _retitled(cfg, "a third title")
+    os.utime(_file(cfg, "2"), (1, 1))
+    assert _count(cfg) == 0
+
+
+@pytest.mark.parametrize("name", ["taxonomy_active", "vocal_calibration", "keep"])
+def test_what_else_a_plan_reads_counts_an_answer_again_once_it_changes(home, tmp_path, offline, name):
+    cfg = home
+    _send(cfg, ("2", K.DISLIKE, "", "track 2"))
+    apply_cli.waiting_plan(cfg)
+    assert status.read(cfg)["waiting"] == {}
+    if name == "keep":
+        cfg = dataclasses.replace(cfg, library=dataclasses.replace(cfg.library, keep_folders=("Made Up",)))
+    else:
+        path = config.state_path(name, cfg)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(path.read_text() + "\n" if path.exists() else "{}")
+        os.utime(path, (1, 1))
+    assert status.read(cfg)["waiting"] == {"phone-a": 1}
+
+
+def test_what_goes_away_counts_nothing_again(home, tmp_path, offline):
+    """A volume away takes the taxonomy and the file with it, and says nothing of the answer."""
+    cfg = home
+    _send(cfg, ("2", K.DISLIKE, "", "track 2"))
+    apply_cli.waiting_plan(cfg)
+    taxonomy = config.state_path("taxonomy_active", cfg)
+    for path in (_file(cfg, "2"), *([taxonomy] if taxonomy.exists() else [])):
+        path.unlink()
+    assert _count(cfg) == 0
+
+
+@pytest.mark.parametrize("kind", [K.GENRE, K.VOCALS])
+def test_an_unattended_removal_leaves_no_answer_of_its_row_for_a_person(unattended, tmp_path, offline, kind):
+    cfg = unattended
+    _send(cfg, ("1", kind, KINDS[kind][0], "track 1"), ("1", K.DISLIKE, "", "track 1"),
+          ("3", K.GENRE, TECH.display, "track 3"))
+    drive(["swipe", "serve", "--apply-waiting"])
+    assert "1" not in _rows(cfg)
+    assert _count(cfg) == 1, "row 3's genre alone still waits for a person"
+    assert _waits(cfg)[1] == f"waits: no effect, {plan.ALREADY_REMOVED}"
+
+
+def test_a_pass_that_writes_leaves_what_was_said_of_the_other_rows_standing(unattended, tmp_path, offline):
+    """The pass wrote its own plan alone, so a genre left for its file is not counted again."""
+    cfg = unattended
+    _send(cfg, ("3", K.GENRE, TECH.display, "track 3"))
+    _file(cfg, "3").unlink()
+    apply_cli.waiting_plan(cfg)
+    _send(cfg, ("1", K.DISLIKE, "", "track 1"))
+    drive(["swipe", "serve", "--apply-waiting"])
+    assert "1" not in _rows(cfg) and _count(cfg) == 0
+
+
+def test_an_answer_settled_since_is_named_by_nothing(home, tmp_path, offline):
+    cfg = home
+    _retitled(cfg, "another title")
+    _send(cfg, ("1", K.GENRE, TECH.display, "track 1"), ("1", K.VOCALS, "yes", "track 1"))
+    apply_cli.waiting_plan(cfg)
+    _settled(cfg, 1)
+    with store.open_store(cfg) as held:
+        assert set(left.unacted(held.conn, cfg)) == {2}
+
+
 def test_an_answer_held_back_by_this_pass_alone_is_still_counted(home):
     """A band whose genre is written, a genre and a vocals answer whose row leaves: the pass
     has work for the row, and an undone dislike leaves them to the next."""
@@ -491,7 +640,25 @@ def test_an_answer_whose_track_was_deleted_since_is_left_out_once_a_plan_has_rea
     history = (_recorded(home, kind, KINDS[kind][0]),)
     planned = _planned(home, *history)
     assert not planned.anything
-    assert engine.left_waiting(planned, history) == {1: f"no effect, {plan.ALREADY_REMOVED}"}
+    assert engine.left_waiting(planned, history) == {
+        1: left.Left(f"no effect, {plan.ALREADY_REMOVED}", stands=True)}
+
+
+def test_every_phones_dislike_of_a_left_row_is_left_with_it(home):
+    _retitled(home, "another title")
+    history = (_recorded(home, K.DISLIKE), _recorded(home, K.DISLIKE, arrival=2, phone="phone-b"))
+    assert set(engine.left_waiting(_planned(home, *history), history)) == {1, 2}
+
+
+def test_a_row_a_stopped_pass_took_out_still_has_its_dislike_counted(home):
+    """Its row is gone, yet the next pass finishes it, so it is not one written nothing for."""
+    dealt = _recorded(home, K.DISLIKE)
+    gone = plan.Planned(
+        arrival=1, dealt=dealt.answer, answer=plan.NO_EFFECT, why=plan.ALREADY_REMOVED)
+    planned = engine.ApplyPlan(
+        swiped=plan.SwipePlan(answers=(gone,)), finishing=(gone,), sessions={1: "made-up-session"})
+    assert engine.left_waiting(planned, (dealt,)) == {}
+    assert set(engine.left_waiting(engine.ApplyPlan(swiped=planned.swiped), (dealt,))) == {1}
 
 
 def test_every_phones_favourite_of_a_left_row_is_left_with_it(home):
@@ -499,7 +666,7 @@ def test_every_phones_favourite_of_a_left_row_is_left_with_it(home):
     history = (_recorded(home, K.FAVORITE), _recorded(home, K.FAVORITE, arrival=2, phone="phone-b"),
                _recorded(home, K.FAVORITE, arrival=3, row="2", title="track 2"))
     assert engine.left_waiting(_planned(home, *history), history) == dict.fromkeys(
-        (1, 2), f"left, {plan.NOT_SHOWN}")
+        (1, 2), left.Left(f"left, {plan.NOT_SHOWN}", stands=True))
 
 
 def test_a_store_no_plan_has_written_reads_the_answers_alone(home):
@@ -530,7 +697,8 @@ def test_the_answers_named_after_a_review_are_a_few_and_the_rest_counted(home):
     cfg = home
     _send(cfg, *((str(row), K.GENRE, TECH.display, f"track {row}") for row in range(1, 8)))
     with store.open_store(cfg) as held:
-        store.keep_left(held, (), {arrival: "left, made up" for arrival in range(1, 8)}, now="now")
+        left.keep(held, store.history(held), {one: left.Left("left, made up") for one in range(1, 8)},
+                  read=left.library(cfg), now="now")
     said = apply_cli.left_said(cfg)
     assert said.startswith("7 answer(s)") and said.count("left, made up") == apply_cli.LEFT_NAMED
     assert "and 2 more" in said and "crate swipe verdicts" in said

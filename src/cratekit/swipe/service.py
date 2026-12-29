@@ -67,6 +67,7 @@ from cratekit.swipe import (
     clips,
     deck,
     landing,
+    left,
     phones,
     rules,
     status,
@@ -450,7 +451,7 @@ class App:
             rows = store.phone_history(held, phone, limit)
             last = store.last_run(held)
             by = store.applied_by(held)
-            unacted = store.unacted(held.conn)
+            unacted = left.unacted(held.conn, self.cfg)
         shown = [{
             "id": r.answer.answer_id, "content_id": r.answer.content_id,
             "artist": r.answer.artist, "title": r.answer.title, "kind": str(r.answer.kind),
@@ -463,7 +464,7 @@ class App:
         """Why answers wait, the last apply, and how many of this phone's wait (U1009)."""
         with store.open_store(self.cfg) as held:
             found = status.facts(
-                held.conn, on=self.runner is not None, holding=lambda: status.blockers(self.cfg))
+                held.conn, cfg=self.cfg, on=self.runner is not None, holding=lambda: status.blockers(self.cfg))
         return _reply(200, {
             "reason": found["reason"], "last_apply": found["last_apply"],
             # U1080: every blocker holding answers now, read live, beside the last run's reason.
@@ -480,7 +481,7 @@ class App:
         from cratekit.swipe import deal_cli
 
         with store.open_store(self.cfg) as held:
-            found = status.shares(held.conn, now=self._now(), waits=deal_cli.waits(self.cfg))
+            found = status.shares(held.conn, cfg=self.cfg, now=self._now(), waits=deal_cli.waits(self.cfg))
         return _reply(200, {
             "phone": found["phones"].get(phone, dict.fromkeys(status.SHARES, 0)),
             "phones": found["all"],
@@ -488,7 +489,7 @@ class App:
 
     def _approval(self, *, phone: str, **_ignored: Any) -> Response:
         """The counts of what waits at the apply gate and their digest (U1010), and whether
-        this phone may approve a removal (U1053); changes nothing."""
+        this phone may approve a removal (U1053); changes nothing of the library or an answer."""
         return _reply(200, {**approve.shown(self.cfg), "may_remove": approve.may_remove(self.cfg, phone)})
 
     def _approve(self, *, phone: str, body: bytes, **_ignored: Any) -> Response:

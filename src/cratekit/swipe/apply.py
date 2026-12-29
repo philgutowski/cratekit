@@ -85,6 +85,7 @@ from cratekit.swipe import (
     energies,
     favourites,
     genres,
+    left,
     marks,
     plan,
     rules,
@@ -191,17 +192,18 @@ class ApplyPlan:
 THIS_PASS: frozenset[str] = frozenset({energies.GENRE_TOO, genres.DISLIKED, vocals.REMOVED_HERE})
 
 
-def left_waiting(planned: ApplyPlan, history: Iterable[answers.Recorded]) -> dict[int, str]:
+def left_waiting(planned: ApplyPlan, history: Iterable[answers.Recorded]) -> dict[int, left.Left]:
     """Each waiting answer this plan writes nothing for, by arrival, and why (U1230): one left,
     kept or of no effect, and the other phones' same swipes of its row, which go with it.
 
     What the status leaves out of its count, since a review of it alone would open on
     nothing, and names beside the answer. One held back only by what THIS pass does to its
     row (:data:`THIS_PASS`) is not here: that work is itself what a review opens on, and an
-    undo or a refusal of it leaves the answer to the next pass. A DESCRIPTION ONLY: no plan,
-    digest or guard reads it back.
+    undo or a refusal of it leaves the answer to the next pass; :func:`left_by_removal`
+    says it once the row has left. One finished, or not the track shown, stands whatever
+    the library does next (:mod:`cratekit.swipe.left`).
     """
-    found: dict[int, str] = {}
+    found: dict[int, left.Left] = {}
     favouring = favourites.favouring_answers(history)
     for one in planned.answers:
         if planned.action(one) not in (plan.LEFT, plan.KEPT, plan.NO_EFFECT) or one.why in THIS_PASS:
@@ -211,8 +213,26 @@ def left_waiting(planned: ApplyPlan, history: Iterable[answers.Recorded]) -> dic
             if one.dealt.kind is answers.Kind.FAVORITE else one.joined
         )
         for arrival in (one.arrival, *beside):
-            found[arrival] = f"{one.answer}, {_reason(one)}"
+            found[arrival] = left.Left(
+                f"{one.answer}, {_reason(one)}",
+                stands=one.answer == plan.NO_EFFECT or one.why == plan.NOT_SHOWN,
+            )
     return found
+
+
+def left_by_removal(
+    planned: ApplyPlan, history: Iterable[answers.Recorded]
+) -> dict[int, left.Left]:
+    """Each answer still waiting of a row the pass that applied ``planned`` took out, which no
+    pass writes for now (U1230): an unattended pass reads the swipes alone, so a genre, an
+    energy or a vocals answer of the row would else wait for a person with nothing to do."""
+    gone = {one.content_id for one in (*planned.offered, *planned.finishing)}
+    return {
+        one.arrival: left.Left(f"{plan.NO_EFFECT}, {plan.ALREADY_REMOVED}", stands=True)
+        for one in history
+        if one.state is answers.State.WAITING and one.answer.content_id in gone
+        and one.answer.kind in (answers.Kind.GENRE, answers.Kind.ENERGY, answers.Kind.VOCALS)
+    }
 
 
 def identity(planned: ApplyPlan) -> dict[str, Any]:
@@ -905,6 +925,6 @@ def rehearse(cfg: config.Config, run_id: str, live: ApplyPlan, **planned: Any) -
 
 __all__ = [
     "ACTOR", "Applied", "ApplyPlan", "FINISH", "STOPPED", "WORKFLOW", "apply", "files_removed",
-    "genre_half", "UNATTENDED_KINDS", "identity", "left_waiting", "plan_apply", "rehearse", "removed_by_swipe", "unattended",
+    "genre_half", "UNATTENDED_KINDS", "identity", "left_by_removal", "left_waiting", "plan_apply", "rehearse", "removed_by_swipe", "unattended",
     "undone_after_removal", "waiting_work",
 ]

@@ -3963,10 +3963,14 @@ crate swipe unheart
   genre only confirmed, and one the last plan that read it left, kept or found
   of no effect, such as one on a row that is no longer the track shown. Each
   stays `waiting`, and `crate swipe verdicts` and the phone's History say why.
-  Every plan `crate swipe apply` makes reads them again, a phone's sync for the
-  swipes and a review or an Approve for every kind, so a title or a file put
-  right since is counted from the next plan. A plan made with the library volume away
-  changes no count.
+  What a plan said holds only while what it read does: an answer kept, or left
+  for its file, is counted again once the rekordbox database, its file, the
+  taxonomy, the vocal calibration, the keep folders or the row's own answers
+  change, until a plan reads it again. One that is finished, or whose row is
+  no longer the track shown, stays out until a plan of its kind finds
+  otherwise: a phone's sync plans the swipes, and a review, an Approve or
+  Sift's Stats every kind. A plan made with the library volume away changes no
+  count.
 - **What a dislike would do.** `crate swipe plan` answers each row's
   standing dislike, the one the latest rule picks, against a read only copy
   of the database and writes nothing to it: `no effect` when the row is

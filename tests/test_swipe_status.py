@@ -48,7 +48,7 @@ def ran(held, outcome: str, reason: str = "") -> None:
 
 
 def facts(held, *, on: bool = True, holding=list):
-    return status.facts(held.conn, on=on, holding=holding)
+    return status.facts(held.conn, cfg=None, on=on, holding=holding)
 
 
 def test_no_answers_and_no_apply_read_quiet(held):

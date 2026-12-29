@@ -28,7 +28,7 @@ from cratekit.core.cause import refuse
 from cratekit.core.review import ReviewStore
 from cratekit.favorites import people as whose
 from cratekit.swipe import deck, rules
-from cratekit.swipe.answers import SWIPES, Answer, Kind, Latest, Recorded, State, idle, latest
+from cratekit.swipe.answers import SWIPES, Answer, Kind, Latest, Recorded, State, latest
 
 #: The store's schema. A cross version read refuses rather than guessing.
 SCHEMA_VERSION = 1
@@ -159,13 +159,17 @@ _SCHEMA = (
     )
     """,
     # U1230. Each answer the last plan that read it would write nothing for, and why, so
-    # the status counts what a review can act on without opening the library. Written by
-    # a plan, read by the status and the lists a person reads, and by no plan or guard.
+    # the status counts what a review can act on without opening the library
+    # (cratekit.swipe.left).
     # Additive, so the store keeps schema 1.
     """
     CREATE TABLE IF NOT EXISTS left_waiting (
         arrival INTEGER PRIMARY KEY REFERENCES answers (arrival),
         why TEXT NOT NULL,
+        stands INTEGER NOT NULL,
+        beside TEXT NOT NULL,
+        library TEXT NOT NULL,
+        file TEXT NOT NULL,
         read_at TEXT NOT NULL
     )
     """,
@@ -628,35 +632,13 @@ def applied_by(store: AnswerStore) -> dict[int, AppliedBy]:
     }
 
 
-def keep_left(
-    store: AnswerStore, read: Iterable[int], left: Mapping[int, str], *, now: str
-) -> None:
-    """Keep what one plan would write nothing for, in place of what the plan before said of the
-    same answers (U1230). ``read`` is every answer the plan was made over; one it did not read
-    keeps what was said of it."""
-    with store.immediate() as conn:
-        conn.executemany("DELETE FROM left_waiting WHERE arrival = ?", [(one,) for one in read])
-        conn.executemany(
-            "INSERT OR REPLACE INTO left_waiting (arrival, why, read_at) VALUES (?, ?, ?)",
-            [(arrival, why, now) for arrival, why in left.items()],
-        )
-
-
-def unacted(conn: sqlite3.Connection) -> dict[int, str]:
-    """Each waiting answer a pass would write nothing for, and why, off any connection to the
-    store, one that cannot write included (U1230): what the answers alone say
-    (:func:`answers.idle`), and what the last plan that read each said of it."""
-    waits = str(State.WAITING)
+def beside_waiting(conn: sqlite3.Connection) -> tuple[Recorded, ...]:
+    """Every answer of each row that has one waiting, in arrival order, off any connection to
+    the store, one that cannot write included (U1230)."""
     rows = conn.execute(
         "SELECT * FROM answers WHERE content_id IN (SELECT content_id FROM answers WHERE state = ?) "
-        "ORDER BY arrival", (waits,))
-    found = idle(_recorded(row) for row in rows)
-    if conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'left_waiting'").fetchone() is None:
-        # A store an earlier build made and this one has not opened to write: no plan has said.
-        return found
-    said = conn.execute(
-        "SELECT arrival, why FROM left_waiting JOIN answers USING (arrival) WHERE state = ?", (waits,))
-    return {**{int(row["arrival"]): str(row["why"]) for row in said}, **found}
+        "ORDER BY arrival", (str(State.WAITING),))
+    return tuple(_recorded(row) for row in rows)
 
 
 def record_run(store: AnswerStore, run: UnattendedRun) -> None:
@@ -815,7 +797,7 @@ __all__ = [
     "ALREADY_RECORDED", "NOTHING_TO_UNDO", "NOT_UNDONE", "RECORDED", "REVOKED", "SCHEMA_VERSION",
     "STORE_FILENAME", "UNDONE", "UNDONE_BEFORE_ARRIVAL", "UNDONE_ON_PHONE", "AnswerStore",
     "AppliedBy", "Reply", "UnattendedRun", "applied_by", "deal", "dealt", "history", "holding",
-    "keep_left", "keep_waiting_of", "last_run", "phone_history", "open_store", "read_context", "record",
+    "keep_waiting_of", "last_run", "phone_history", "open_store", "read_context", "record",
     "record_playlist", "record_run", "recorded_playlists", "revoked_phones", "settle",
-    "standing", "store_path", "unacted",
+    "standing", "store_path",
 ]
