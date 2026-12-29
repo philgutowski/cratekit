@@ -11,7 +11,7 @@ from cratekit.acquire import listing as provider_listing
 from cratekit.core import config, rb_writer
 from cratekit.core.cause import CratekitError, refuse
 from cratekit.intake import cli as intake_cli
-from cratekit.sync import pair_merge, pair_plan, pair_stopped, unavailable
+from cratekit.sync import pair_merge, pair_plan, pair_rename, pair_stopped, unavailable
 from cratekit.sync.pair_model import (
     _ORIGIN,
     ACCOUNT_GATE,
@@ -664,6 +664,9 @@ def check(
                         ),
                     )
                 )
+                continue
+            if why := pair_rename.moved(db, one):
+                moved.append(Moved(REKORDBOX_SIDE, one.target.rekordbox_id, one.rekordbox_name, why))
                 continue
             if one.place is not None:
                 # A DISCOVERED PLAYLIST IS READ AS DISCOVERY READS IT NOW, still

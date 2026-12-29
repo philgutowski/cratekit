@@ -254,7 +254,7 @@ public struct GateSummary: Equatable, Sendable {
 
     /// What one pair gate writes, from its `pairs to sync` fact and its
     /// items: each twin and account playlist with the tracks it adds, takes
-    /// off, moves and queues, and on the rekordbox gate the rows it keeps and
+    /// off, moves and queues, a twin's new name (U1238), and on the rekordbox gate the rows it keeps and
     /// the rehearsal's verdict. A fact the screen does not hold is said as not
     /// shown, never as nothing.
     static func pairs(
@@ -284,6 +284,9 @@ public struct GateSummary: Equatable, Sendable {
         if moved > 0 { parts.append("\(tracks(moved)) moved to another place") }
         let uncounted = orders.filter { $0 == .uncounted }.count
         if uncounted > 0 { parts.append("the order of \(uncounted == 1 ? "1 playlist" : "\(uncounted) playlists") changed") }
+        // U1238. A twin given its account playlist's new name, which moves no track.
+        let renamed = rekordbox ? changing.filter { $0["renamed_to"]?.stringValue != nil }.count : 0
+        if renamed > 0 { parts.append("\(renamed == 1 ? "1 playlist" : "\(renamed) playlists") renamed") }
         let queued = rekordbox ? sum("acquire") : 0
         if queued > 0 { parts.append("\(tracks(queued)) the library lacks queued for download") }
         let pairsSaid = changing.count == 1 ? "1 playlist pair" : "\(changing.count) playlist pairs"
@@ -350,6 +353,7 @@ public struct GateSummary: Equatable, Sendable {
                     }
                 }
             }
+            if rekordbox, let name = row["renamed_to"]?.stringValue { said.append("renamed to \(name)") }
             if rekordbox, let count = row["on_hold"]?.numberValue, count > 0 {
                 said.append("\(tracks(Int(count))) held for your choice")
             }

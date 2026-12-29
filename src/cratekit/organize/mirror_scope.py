@@ -14,9 +14,11 @@ account lists it, or it would be on neither, and so does one in no genre folder 
 run covers; an INBOX playlist holding one is not removed (:func:`_moves`). Each is
 named on its folder's step. And each track the run moved is remembered, since an edit
 of it on a genre folder left out was not read: the next run that reads them all holds
-it, neither taken nor undone (:func:`_maybe_before`). Each track it put on is remembered
-too, since the service may have replaced that release on a playlist not read: the next
-full run counts neither its listing nor its refusal against that (:func:`mirror_swaps.find`).
+it, neither taken nor undone (:func:`_maybe_before`).
+
+A RELEASE THE SERVICE MAY HAVE REPLACED is followed by a run that reads every folder
+alone (U1242). Until one does, its old name stays in the snapshot of each playlist it
+left (:func:`holds`), and a refusal of it is not remembered (:func:`held_apart`).
 
 A LIBRARY WRITTEN AFTER THE PLAN BEGAN is told by :func:`differs`, over what the
 mirror copies, so a write that touches none of it is not said.
@@ -56,8 +58,8 @@ _EDIT_HELD = (
 
 _MOVED_UNREAD = (
     ", but a run over named folders put rekordbox's change on the account at {at} without reading "
-    "this, so which came later is not known and neither is taken; file it in rekordbox where you "
-    "want it, or undo it on the account"
+    "this, so which came later is not known and neither is taken; move it in rekordbox to where "
+    "you want it or, if it is there already, undo it on the account"
 )
 
 
@@ -146,9 +148,7 @@ def refused_before(recorded: Mapping[str, Any], library: Any, links: Mapping[str
         return {one for held in folders for entry in held.playlists.values() for one in entry.refused}
 
     if not library.named:
-        # NOR ONE A RUN OVER NAMED FOLDERS ASKED FOR, until this read every playlist: a
-        # release replaced everywhere is refused, and is followed, never dropped.
-        return of(recorded.values()) - {one for held in recorded.values() for one in held.narrow}
+        return of(recorded.values())
     mine = {folder.name for folder in library.folders}
     theirs = {
         links[row.content_id][0]
@@ -324,21 +324,17 @@ def _genre_left(library: Any) -> bool:
     return any(folder.edits == edits.GENRE for folder in library.left)
 
 
-def settled_since(
-    found: Any, recorded: Mapping[str, Any], read: Iterable[Any], library: Any
-) -> tuple[set[str], set[str]]:
-    """Each track such a run moved that no edit waits on, once every genre playlist was read, and
-    each it put on, once every playlist was. ONE LISTED SHORT WAS READ: some always are."""
+def settled_since(found: Any, recorded: Mapping[str, Any], read: Iterable[Any], library: Any) -> set[str]:
+    """Each track such a run moved that no edit waits on, once every genre playlist was read.
+
+    ONE LISTED SHORT WAS READ: some always are.
+    """
     from cratekit.modules.outbound import mirror_edits as edits
 
-    unread = {one.place.tree for one in read if one.silent}
+    if _genre_left(library) or any(one.place.tree == edits.GENRE and one.silent for one in read):
+        return set()
     waiting = {one.track for one in found.decisions if one.outcome == edits.HELD and one.tree == edits.GENRE}
-    moved = {one for held in recorded.values() for one in held.partial} - waiting
-    added = {one for held in recorded.values() for one in held.narrow}
-    return (
-        set() if _genre_left(library) or edits.GENRE in unread else moved,
-        set() if library.left or unread else added,
-    )
+    return {one for held in recorded.values() for one in held.partial} - waiting
 
 
 def decided(
@@ -356,10 +352,7 @@ def decided(
     moved = {} if partial else _moved_unread(recorded, names)
     if not library.left and not moved:
         return found
-    known = {
-        one for folder in library.left if folder.name in recorded
-        for entry in recorded[folder.name].playlists.values() for one in entry.agreed or ()
-    }
+    known = held_apart(library, recorded)
 
     def held(decision: Any, why: str) -> Any:
         return replace(decision, outcome=edits.HELD, why=f"{decision.why}{why}", settle=(), acquire=False)
@@ -378,18 +371,25 @@ def decided(
     return replace(found, decisions=ruled, holds=edits.holds_of(read, ruled))
 
 
-def holds(said: Scope | None, folder: Any, found: Mapping[str, Any] | None) -> Mapping[str, Any] | None:
-    """One named folder's holds by title, with what this run holds since folders are left out."""
+def holds(
+    said: Scope | None, folder: Any, found: Mapping[str, Any] | None, waiting: Mapping[str, frozenset[str]]
+) -> Mapping[str, Any] | None:
+    """One named folder's holds by title, with what this run holds since folders are left out.
+
+    ``waiting`` is each playlist's releases that may have been replaced there
+    (:func:`mirror_swaps.waiting`), whose snapshot keeps them, on a run over every folder
+    too: let go, the run that follows the swap would read the new one as a person's.
+    """
     from cratekit.modules.outbound import mirror_edits as edits
 
     keep = frozenset(said.staying.get(folder.name, ())) if said is not None else frozenset()
-    if not keep:
-        return found
     held = dict(found or {})
     for source in folder.playlists:
-        was = held.get(source.name, edits.Hold())
-        held[source.name] = replace(was, keep=was.keep | keep)
-    return held
+        stay = waiting.get(source.name, frozenset())
+        if keep or stay:
+            was = held.get(source.name, edits.Hold())
+            held[source.name] = replace(was, keep=was.keep | keep, stay=was.stay | stay)
+    return held or found
 
 
 def planned(
@@ -477,22 +477,30 @@ def unread(cause: Cause) -> str:
     return f"whether rekordbox was written since this plan began could not be read: {cause.message}"
 
 
-def moved_alone(library: Any, planned: Any) -> tuple[tuple[str, ...], tuple[str, ...]]:
-    """The tracks a folder's plan puts on or takes off when another genre folder is left out,
-    and those it puts on when any folder is."""
+def moved_alone(library: Any, planned: Any) -> tuple[str, ...]:
+    """The tracks a folder's plan puts on or takes off, when another genre folder is left out."""
     from cratekit.modules.outbound import mirror_edits as edits
 
     mine = next((one for one in library.folders if one.name == planned.name), None)
-    if mine is None or not library.left:
-        return (), ()
-    added = {one for step in planned.playlists for one in step.add}
-    if mine.edits != edits.GENRE or not _genre_left(library):
-        return (), tuple(sorted(added))
-    return tuple(sorted(added.union(*(step.remove for step in planned.playlists)))), tuple(sorted(added))
+    if mine is None or mine.edits != edits.GENRE or not _genre_left(library):
+        return ()
+    return tuple(sorted({one for step in planned.playlists for one in (*step.add, *step.remove)}))
+
+
+def held_apart(library: Any, recorded: Mapping[str, Any]) -> frozenset[str]:
+    """Every track the snapshot of a playlist left out holds.
+
+    A REFUSAL OF ONE IS NOT REMEMBERED: the service may have replaced it there, which the
+    next full run follows, and a refusal remembered would drop its link first (U1161).
+    """
+    return frozenset(
+        one for folder in library.left if folder.name in recorded
+        for entry in recorded[folder.name].playlists.values() for one in entry.agreed or ()
+    )
 
 
 __all__ = [
     "CHANGED", "CHANGED_FACT", "REFUSES_THE_RUN", "UNKNOWN_REASON", "USAGE_REASON", "Scope",
-    "assert_answered_over", "changed", "decided", "differs", "holds", "moved_alone", "names", "narrowed",
+    "assert_answered_over", "changed", "decided", "differs", "held_apart", "holds", "moved_alone", "names", "narrowed",
     "planned", "refused_before", "scope", "settled_since", "unheard", "unread",
 ]
