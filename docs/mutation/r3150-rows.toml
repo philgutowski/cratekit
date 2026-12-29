@@ -6,7 +6,10 @@ id = "R1_none_beside_a_stop"
 description = "plan_pair: no row stays beside a stop, as before"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_returned.py"]
+tests = [
+    "tests/test_sync_pair_unread_returned.py::test_the_same_for_others_withdrawn_and_other_places_owed",
+    "tests/test_sync_pair_unread_returned.py::test_a_row_the_stop_added_beside_it_stands_where_rekordbox_has_the_two",
+]
 old = '''    elif judging:
         if stopped is not None and ordered'''
 new = '''    elif False:
@@ -17,7 +20,11 @@ id = "R2_any_order_a_stop_left"
 description = "_held_beside: an order the stop left counts though the last snapshot's tracks stand in another now"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_returned.py"]
+tests = [
+    "tests/test_sync_pair_unread_returned.py::test_a_move_on_tidal_a_sync_after_the_stop_read_leads_though_put_back",
+    "tests/test_sync_pair_unread_returned.py::test_a_track_moved_on_tidal_after_the_stop_is_followed",
+    "tests/test_sync_pair_unread_returned.py::test_a_move_on_tidal_the_finish_of_the_stop_takes_back_ends_as_before",
+]
 old = '''    stood = [way for way in ways if not pair_merge.order_changed([one for one in way if one in judged], reading)]'''
 new = '''    stood = ways'''
 
@@ -26,7 +33,10 @@ id = "R3_its_move_not_asked"
 description = "_held_beside: the track may have been moved past one added since"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_returned.py"]
+tests = [
+    "tests/test_sync_pair_unread_returned.py::test_a_track_moved_on_tidal_after_the_stop_is_followed",
+    "tests/test_sync_pair_unread_returned.py::test_a_move_on_tidal_the_finish_of_the_stop_takes_back_ends_as_before",
+]
 old = '''if any(key not in pair_merge.moved_among(way, reading, (key,), reading) for way in stood)'''
 new = '''if stood'''
 
@@ -35,18 +45,23 @@ id = "R4_a_skip_since_not_read"
 description = "_held_beside: a sync since that skipped a side is not where it was last left"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_returned.py"]
+tests = [
+    "tests/test_sync_pair_unread_returned.py::test_a_second_sync_that_skips_a_side_after_the_stop_says_the_row_again",
+    "tests/test_sync_pair_unread_returned.py::test_after_a_stop_and_a_skipped_sync_one_added_since_and_moved_leads_as_with_no_stop",
+]
 old = '''    if _kept_order(held, write) is not None:
-'''
+        stay = '''
 new = '''    if False:
-'''
+        stay = '''
 
 [[rows]]
 id = "R5_its_adds_not_placed"
 description = "_held_beside: what the stop asked for is not read as last"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_returned.py"]
+tests = [
+    "tests/test_sync_pair_unread_returned.py::test_a_move_on_tidal_the_finish_of_the_stop_takes_back_ends_as_before",
+]
 old = '''keys(*way, *last.target, *kept.returned)'''
 new = '''keys(*way, *kept.returned)'''
 
@@ -55,7 +70,9 @@ id = "R6_only_as_it_began"
 description = "_held_beside: the moves the stop sent are not read"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_returned.py"]
+tests = [
+    "tests/test_sync_pair_unread_returned.py::test_one_keeps_its_place_with_the_stopped_moves_half_done",
+]
 old = '''for way in last.ways]'''
 new = '''for way in (last.start,)]'''
 
@@ -64,7 +81,9 @@ id = "R7_named_afresh"
 description = "plan_pair: a row the record alone shows is said beside a stop"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_returned.py"]
+tests = [
+    "tests/test_sync_pair_unread_returned.py::test_a_stop_still_on_record_names_no_row_so_it_reads_where_tidal_lists_it",
+]
 old = '''(since.union(returned, given) if based_on is None else since)'''
 new = '''since.union(returned, given)'''
 
@@ -73,7 +92,10 @@ id = "R8_not_said_again"
 description = "plan_pair: a second skipped sync says no row again after a stop"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_returned.py"]
+tests = [
+    "tests/test_sync_pair_unread_returned.py::test_one_keeps_its_place_over_two_stops_with_a_side_skipped_between",
+    "tests/test_sync_pair_unread_returned.py::test_a_second_stop_keeps_its_place_too",
+]
 old = '''(since.union(returned, given) if based_on is None else since)'''
 new = '''(since.union(returned, given) if based_on is None else frozenset())'''
 
@@ -82,7 +104,11 @@ id = "R9_own_adds_as_listed"
 description = "plan_pair: a row the stop added goes by where the account lists it"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_returned.py"]
+tests = [
+    "tests/test_sync_pair_unread_returned.py::test_a_row_the_stop_added_beside_it_stands_where_rekordbox_has_the_two",
+    "tests/test_sync_pair_unread_returned.py::test_only_beside_a_stop_does_a_syncs_own_add_go_by_rekordboxs_order",
+    "tests/test_sync_pair_unread_returned.py::test_the_same_for_others_withdrawn_and_other_places_owed",
+]
 old = '''own=frozenset(alias(one.track) for one in asked_rows) if stopped is not None else frozenset(),'''
 new = '''own=frozenset(),'''
 
@@ -91,7 +117,10 @@ id = "R10_places_as_listed"
 description = "plan_pair: the others go as listed and not as the stopped order has them"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_returned.py"]
+tests = [
+    "tests/test_sync_pair_unread_returned.py::test_the_same_for_others_withdrawn_and_other_places_owed",
+    "tests/test_sync_pair_unread_returned.py::test_a_row_the_stop_added_beside_it_stands_where_rekordbox_has_the_two",
+]
 old = '''        places = going
 '''
 new = '''        places = listed_order
@@ -102,8 +131,11 @@ id = "R11_named_by_the_list_alone"
 description = "plan_pair: a row withdrawn again beside a stop has no release to be named by"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_returned.py"]
-old = '''held.order_left if held is not None else None,
+tests = [
+    "tests/test_sync_pair_unread_returned.py::test_one_withdrawn_again_after_the_stop_is_still_said_and_then_goes_where_tidal_has_it",
+    "tests/test_sync_pair_unread_returned.py::test_any_track_a_sync_read_the_list_without_leads_where_it_is_put_back",
+]
+old = '''judged_pair.order_left if held is not None else None,
 '''
 new = '''order_left,
 '''
@@ -113,7 +145,10 @@ id = "R12_own_adds_past_a_stop"
 description = "plan_pair: a stop's own add goes by rekordbox's order though a person moved it and nothing is finished"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_returned.py", "tests/test_sync_pair_unread_passed_stop.py"]
+tests = [
+    "tests/test_sync_pair_unread_returned.py::test_only_beside_a_stop_does_a_syncs_own_add_go_by_rekordboxs_order",
+    "tests/test_sync_pair_unread_passed_stop.py::test_one_the_service_brought_back_last_stays_where_only_the_stops_own_add_was_moved",
+]
 old = '''own=frozenset(alias(one.track) for one in asked_rows) if stopped is not None else frozenset(),'''
 new = '''own=frozenset(alias(one.track) for one in asked_rows),'''
 
@@ -122,7 +157,10 @@ id = "R13_beside_one_put_back"
 description = "_held_beside: a row stays though a list read since is without another the account has"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_returned.py"]
+tests = [
+    "tests/test_sync_pair_unread_returned.py::test_another_a_person_took_off_tidal_and_put_back_last_before_the_stop_leads",
+    "tests/test_sync_pair_unread_returned.py::test_any_track_a_sync_read_the_list_without_leads_where_it_is_put_back",
+]
 old = '''    if back.difference(names):
 '''
 new = '''    if False:
@@ -133,7 +171,10 @@ id = "R14_itself_put_back"
 description = "_held_beside: a row stays though a list read since is without its own track"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_returned.py"]
+tests = [
+    "tests/test_sync_pair_unread_returned.py::test_any_track_a_sync_read_the_list_without_leads_where_it_is_put_back",
+    "tests/test_sync_pair_unread_returned.py::test_one_withdrawn_again_after_the_stop_is_still_said_and_then_goes_where_tidal_has_it",
+]
 old = '''return stay.difference(back).inter'''
 new = '''return stay.inter'''
 
@@ -142,7 +183,9 @@ id = "R15_readings_not_asked"
 description = "_held_beside: an order a sync that left the pair out read says nothing"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_returned.py"]
+tests = [
+    "tests/test_sync_pair_unread_returned.py::test_a_move_on_tidal_a_sync_after_the_stop_read_leads_though_put_back",
+]
 old = '''.intersection(*(unmoved(reading, ways) for reading in readings))'''
 new = ''''''
 
@@ -151,15 +194,20 @@ id = "R16_new_tracks_known"
 description = "_held_beside: a track the stop itself added, moved since, lets every row go"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_returned.py"]
+tests = [
+    "tests/test_sync_pair_unread_returned.py::test_the_same_for_others_withdrawn_and_other_places_owed",
+    "tests/test_sync_pair_unread_returned.py::test_a_row_the_stop_added_beside_it_stands_where_rekordbox_has_the_two",
+]
 old = '''known = {*keys(*(held.account or ())), *names}'''
 new = '''known = {*keys(*(held.account or ())), *names, *now}'''
 
 [[rows]]
 id = "R17_one_added_since_the_snapshot"
-description = "_held_beside: a track the skipped sync read and the last whole one did not is not asked about"
+description = "_held_beside: a track a sync since read and the last whole one did not have is not asked about"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_returned.py"]
+tests = [
+    "tests/test_sync_pair_unread_returned.py::test_a_move_after_the_stop_of_one_added_since_the_last_whole_sync_is_followed",
+]
 old = '''judged = known.union(keys(*kept.account))'''
 new = '''judged = known'''

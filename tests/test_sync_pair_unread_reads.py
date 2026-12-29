@@ -240,15 +240,19 @@ def test_a_place_tidal_has_taken_since_is_no_move_of_the_next(four, skipped):
     _reads_and_ends(four, "43125")
 
 
-@SKIPPED
-def test_a_row_added_since_that_tidal_lists_elsewhere_goes_where_tidal_has_it(four, skipped):
-    """The skipped sync, its list served short, says every row is owed, and no person placed this one before."""
+@pytest.mark.parametrize("skipped, ends", (("rekordbox", "162345"), ("account", "123465")))
+def test_a_row_added_since_that_tidal_lists_elsewhere_goes_where_the_add_leaves_it(four, skipped, ends):
+    """6 was put behind 1 in rekordbox, and the skipped sync's list was served short.
+
+    Where that sync added 6 to Tidal it could only add it last, so it goes back to its place (R-3133).
+    Where it skipped Tidal a person added 6 there, and Tidal has it.
+    """
     four.puts(*"16234", add=("6",))
     _served_short(four, "withheld", "3")
     _skipping(skipped)
     four.right()
     _served_whole(four, "123465")
-    _reads_and_ends(four, "123465")
+    _reads_and_ends(four, ends)
 
 
 @SKIPPED
