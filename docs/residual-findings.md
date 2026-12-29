@@ -2446,3 +2446,41 @@ order was right in every one. 30 more with gaps left by Cratekit's own
 
 **Closes when:** the plan seats a new playlist where the binding does, or the
 binding's place is not read by the order. Ledger only.
+
+---
+
+## R-3341. A landing whose every track was for a paired playlist in a working folder leaves nothing to show it stood
+
+**Found:** at both rounds of the review of #2024, U1239, 2026-12-29.
+
+**The mechanism.** `delete review` offers a removed landed track while rekordbox holds another track of the landing, or every playlist the landing made. A landing for a playlist already paired in a working folder makes no playlist, so once its every track is out of the collection it reads as one with no playlist of its own, the class U1121 made and `docs/GUIDE.md` lists. Before U1239 its INBOX playlist was the proof.
+
+A smaller neighbour: a landing that makes a copy and no INBOX playlist is proved by that copy alone, ahead of a hearts' month or a label year it also made. Delete the copy in rekordbox and take every track of the landing out, and it reads as rolled back though the month still stands.
+
+**Measured cost.** Driven at the review with one track: its file is kept on the volume, never offered, and the gate counts the landing without naming the file. Most likely for a set that gains a single track, which is then disliked and removed by hand.
+
+**Closes when:** something else a landing writes, which no database from before it can hold, proves it stood. Ledger only.
+
+---
+
+## R-3342. crate inbox split and crate inbox refill do not ask whether an account playlist lives in a working folder
+
+**Found:** at the build and the review of #2024, U1239, 2026-12-29.
+
+**The mechanism.** A landing asks the pair where an account playlist's rekordbox side sits, and one in a working folder gets no INBOX playlist. `crate inbox split BATCH --jobs JOB` asks no pair, so the playlists it makes of an old batch include one for such a playlist (R-3298 is the same verb not asking which INBOX playlist there is already). `crate inbox refill --pass` finds no INBOX playlist on the landing's record, falls back to the account's name, and offers to fill a playlist of exactly that name a person made in INBOX by hand, as R-3301 says of a deleted one. A landing through the xml bridge asks no pair either.
+
+**Measured cost.** The refill was driven at the review: it offered two adds, shown at its gate. The split was read, not driven: one extra INBOX playlist, which the next landing never joins and the rotation ages out.
+
+**Closes when:** both verbs read where the playlist lives as a landing does. Ledger only.
+
+---
+
+## R-3343. The left out warning speaks of an INBOX playlist for one that has none, and names a track an earlier part of the pass landed
+
+**Found:** at the review of #2024, U1239, 2026-12-29.
+
+**The mechanism.** A landing names each listed track it did not place as "not in their INBOX playlist". For an account playlist that lives in a working folder, or one whose INBOX playlist a person deleted (U1217), there is no such playlist. And where one pass lands in two parts, the second part's warning also names the tracks the first part landed, "neither owned nor landed by this landing": joining the INBOX playlist used to find them, and with none to join, R-974's reading shows.
+
+**Measured cost.** Driven at the review: a confusing sentence and a count too high by the tracks landed before. Nothing is lost, and the next `sync pair` added every track.
+
+**Closes when:** the warning reads the rows earlier landings recorded for the playlist, and says which playlist the track is missing from. Ledger only.
