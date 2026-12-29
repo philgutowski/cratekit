@@ -1145,3 +1145,39 @@ Neither R-3132, a stop before its first move, nor R-3133, an unread track that r
 **Measured cost.** Driven on fakes through `sync pair`: a pair synced as 4, 3, 2, 1 with 1 served with no title, 6 added in rekordbox before 1 and rekordbox skipped: the account gate and the final report list the order of 5 tracks and expect 8 calls, where they expected 5 before R-3131, and no move is sent. The sentence beside the item says where the row goes when rekordbox is skipped. No track is lost and nothing is misplaced.
 
 **Closes when:** the account gate, asked after rekordbox's was skipped, lists the order that will be sent and counts its calls. Ledger only: it says more than is done, never less.
+
+---
+
+## R-3251. The hours since a pair's last sync miss a sync that stopped at a removal, and the check before the write misses every stopped one
+
+**Found:** at the review of R-3140, #1965, 2026-12-27.
+
+**The mechanism.** The plan's sentence counts a sync that stopped since the last one on record where it kept its order or a
+track it asked for (`hours_since_write`). One that stopped at its removal request alone keeps neither. The check before the
+write counts no stopped sync of an earlier run at all, its words being out of R-3140's scope.
+
+**Measured cost.** Driven by the review on fakes through `sync pair`. A sync stopped at a removal one hour ago, the last whole
+one eleven: the plan says `its last sync on record was 11 hours ago`, true of the record alone. The last whole sync eighteen
+hours ago and one stopped at its add eight: the check says 18 hours and the next plan 8. The pair, the step and what is
+recorded are right in each.
+
+**Closes when:** a stopped removal records its moment and the check counts what the plan does. Ledger only: words over a pair
+already left alone, and the first needs a new record.
+
+---
+
+## R-3252. A pair left out over an old list is said to have been served other tracks than its last sync left where the list is exactly the one that sync left
+
+**Found:** at the build of R-3140, #1965, 2026-12-27.
+
+**The mechanism.** A pair that lacks a track an earlier sync put on Tidal has its list read again at the plan (R-3067),
+whatever the last sync left. Where a later sync ran with that track already taken off, a list served from then is the one
+that later sync left, and the sentence for a pair left out still ends `other than that sync left`.
+
+**Measured cost.** Driven on fakes through `sync pair`: 6 put on Tidal by a sync that skipped rekordbox and taken off there, 5
+put there seven hours later by another, then 7 and 6 added on Tidal seven hours after that, the list 1, 2 and 5 served.
+The pair is left out, as it must be, and the step is right, but the message says the 3 tracks are `other than that sync left`
+where they are the ones it left. It said so before R-3140 as well.
+
+**Closes when:** the sentence compares the list with what the last sync left before saying it differs. Ledger only: the pair,
+the hours and the step are right.
