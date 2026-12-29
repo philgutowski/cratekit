@@ -77,7 +77,7 @@ description = "what a killed write left behind is passed over"
 file = "src/cratekit/cli/record_cleanup.py"
 surface = "user"
 tests = ["tests/test_repair_records.py::test_what_a_killed_write_left_is_counted_and_named"]
-old = '''            if _TORN.fullmatch(name):'''
+old = '''            if name.endswith(_TORN):'''
 new = '''            if False:'''
 
 [[rows]]
@@ -106,10 +106,8 @@ description = "a file of any kind in a folder is opened"
 file = "src/cratekit/cli/record_cleanup.py"
 surface = "user"
 tests = ["tests/test_repair_records.py::test_backups_the_rekordbox_database_and_music_are_left_byte_for_byte"]
-old = '''if path.is_symlink() or not (
-                path.suffix in _TEXT_SUFFIXES or _TORN.fullmatch(name)
-            ):'''
-new = '''if path.is_symlink():'''
+old = '''if os.path.islink(path) or path.suffix not in _TEXT_SUFFIXES:'''
+new = '''if os.path.islink(path):'''
 
 [[rows]]
 id = "W1_payload_rewritten"
