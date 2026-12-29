@@ -562,6 +562,14 @@ the account as read back after the adds, and the order it owed. A row in the fir
 its own add; one a person added on the account is in both. That holds only until another sync keeps an order: a row
 that one lacks may have been taken off by a person, and put back since it stands where they put it.
 
+The rule was then asked only beside a track not read, so one that read again by the next sync undid it
+(R-3133): merged as any other, with the account's order leading as the add left it. What is owed is the
+row's, not the unread track's, so it is asked beside whichever track the add left the row just behind,
+as the kept order lists them and not as they read now. A track that read then is none of those, since
+the skipped sync would have written its order, so one put there since is a person's move. And the
+kept order's rekordbox is not always a person's: a sync served a list without the row puts it where it
+can, and read as the place a person gave it that guess moved the row past a track they had put there.
+
 ## And a move of it is a change of the account's order (R-3054, 2026-12-24)
 
 Who changed the order was told from the tracks that read, so a move of one that does not, alone, was no
