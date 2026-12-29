@@ -1410,8 +1410,9 @@ STATE_FILES: tuple[StateFile, ...] = (
         describes_database=DescribesDatabase.CLEARED,
         describes_why=(
             "The restore lets go of the rekordbox side of every pair, and a sync does where "
-            "the database counts fewer updates than the pair says, so a row the restored one "
-            "lacks is never read as taken out and its track taken off the account."
+            "the database counts fewer updates than the pair says or holds a row stamped with a "
+            "number already given to another, so a row the restored one lacks is never read as "
+            "taken out and its track taken off the account."
         ),
     ),
     _library(
