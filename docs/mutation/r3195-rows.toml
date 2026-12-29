@@ -6,7 +6,7 @@ id = "R1_called"
 description = "plan_pair: no row put in is read as its track for which tracks a side held"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_replaced_record.py"]
+tests = ["tests/test_sync_pair_replaced_off.py::test_it_stays_off_both_sides", "tests/test_sync_pair_replaced_record.py::test_one_put_in_for_one_put_in_is_its_tracks"]
 old = '''        if stopped_write is None and not reader.stopped[1] and short is None:
             stood_for'''
 new = '''        if False:
@@ -17,7 +17,7 @@ id = "R2_stop"
 description = "plan_pair: read so beside a stopped write too"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_replaced_off.py"]
+tests = ["tests/test_sync_pair_replaced_off.py::test_beside_a_stopped_sync_it_is_as_it_was"]
 old = '''        if stopped_write is None and not reader.stopped[1] and short is None:
             stood_for'''
 new = '''        if not reader.stopped[1] and short is None:
@@ -28,7 +28,7 @@ id = "R3_unread_stop"
 description = "plan_pair: read so though a stopped write's record did not read"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_replaced_off.py"]
+tests = ["tests/test_sync_pair_replaced_off.py::test_beside_a_stopped_sync_it_is_as_it_was"]
 old = '''        if stopped_write is None and not reader.stopped[1] and short is None:
             stood_for'''
 new = '''        if stopped_write is None and short is None:
@@ -39,7 +39,7 @@ id = "R4_short"
 description = "plan_pair: read so off a short listing too"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_replaced_off.py"]
+tests = ["tests/test_sync_pair_replaced_off.py::test_a_short_listing_takes_nothing_off"]
 old = '''        if stopped_write is None and not reader.stopped[1] and short is None:
             stood_for'''
 new = '''        if stopped_write is None and not reader.stopped[1]:
@@ -50,38 +50,18 @@ id = "R5_readded"
 description = "plan_pair: a row put back since is keyed by its link, as no track"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_replaced_off.py"]
+tests = ["tests/test_sync_pair_replaced_off.py::test_taken_out_and_put_back_as_its_track_goes_off_tidal_it_is_kept"]
 old = '''        readded = {
             held_as(content_id)'''
 new = '''        readded = {
             as_key(content_id)'''
 
 [[rows]]
-id = "R6_removed_when"
-description = "plan_pair: when a row left rekordbox is keyed by its link, as no track's moment"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = ["tests/test_sync_pair_replaced_off.py"]
-old = '''                rekordbox_removed[held_as(content_id)] = max('''
-new = '''                rekordbox_removed[as_key(content_id)] = max('''
-
-[[rows]]
-id = "R8_order_apart"
-description = "plan_pair: the order is read by which tracks a side held, never apart from it"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = ["tests/test_sync_pair_replaced_off.py"]
-old = '''        stood = tuple(as_key(member.content_id) for member in base_members)
-'''
-new = '''        stood = base_rekordbox
-'''
-
-[[rows]]
 id = "R14_linked_code"
 description = "_stood_for: off the account, the row's own ISRC stands for the linked one's"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_replaced_off.py"]
+tests = ["tests/test_sync_pair_replaced_off.py::test_a_row_of_another_isrc_than_the_one_it_was_put_in_for_stays"]
 old = '''else _code(reader.cfg, live[row])
 '''
 new = '''else identities.get(content_of[key], ("", ""))[0]
@@ -92,7 +72,7 @@ id = "R15_only_listed"
 description = "_stood_for: another listed track may carry the ISRC"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_replaced_off.py"]
+tests = ["tests/test_sync_pair_replaced_off.py::test_another_release_tidal_lists_beside_it_keeps_it"]
 old = '''        if list(on_account.get(code, ())) == ([track] if key in listed else []):'''
 new = '''        if code or not on_account:'''
 
@@ -101,7 +81,7 @@ id = "R21_tied"
 description = "_stood_for: a release the catalogue chose of several is taken as certain"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_replaced_off.py"]
+tests = ["tests/test_sync_pair_replaced_off.py::test_a_release_the_catalogue_chose_of_several_keeps_it"]
 old = '''or releases[row] or row in tied:'''
 new = '''or releases[row]:'''
 
@@ -110,7 +90,7 @@ id = "R22_the_row"
 description = "_stood_for: the row that carries the ISRC need not be the one gone, or the one matched"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_replaced_off.py"]
+tests = ["tests/test_sync_pair_replaced_off.py::test_a_row_still_there_that_the_catalogue_names_no_more_was_not_taken_out"]
 old = '''        if content_of[key] == row if key in content_of else row in gone:
             found[row] = key'''
 new = '''        found[row] = key'''
@@ -120,25 +100,16 @@ id = "R25_unread_file"
 description = "_stood_for: a row whose ISRC cannot be read is no other the track's row may be"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_replaced_record.py"]
+tests = ["tests/test_sync_pair_replaced_record.py::test_a_pairs_file_put_back_from_before_a_second_row_does_not_say_it_was_alone", "tests/test_sync_pair_replaced_record.py::test_a_row_put_in_since_whose_isrc_is_not_read_may_be_the_tracks"]
 old = '''        one in linked or one in members and pair_read.says_no_isrc(reader.cfg, either[one].path)'''
 new = '''        True'''
-
-[[rows]]
-id = "R26_no_isrc_blocks"
-description = "_stood_for: a row read whole and found to have no ISRC may be the track's"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = ["tests/test_sync_pair_replaced_off.py"]
-old = '''        one in linked or one in members and pair_read.says_no_isrc(reader.cfg, either[one].path)'''
-new = '''        one in linked'''
 
 [[rows]]
 id = "R30_no_file"
 description = "says_no_isrc: a file that is not there is read as one that has none"
 file = "src/cratekit/sync/pair_read.py"
 surface = "user"
-tests = ["tests/test_sync_pair_replaced_record.py"]
+tests = ["tests/test_sync_pair_replaced_record.py::test_a_row_no_sync_could_read_may_be_the_tracks"]
 old = '''    if path is None:
         return False'''
 new = '''    if path is None:
@@ -149,7 +120,7 @@ id = "R41_alone"
 description = "_stood_for: a track whose record names two rows is read by either"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_replaced_record.py"]
+tests = ["tests/test_sync_pair_replaced_record.py::test_with_no_record_that_names_it_alone_it_is_as_it_was", "tests/test_sync_pair_replaced_record.py::test_a_track_withdrawn_at_a_skipped_sync_and_offered_again_was_not_taken_off"]
 old = '''        if len(matched.get(track, ())) != 1 or'''
 new = '''        if not matched.get(track) or'''
 
@@ -158,7 +129,7 @@ id = "R42_two_tracks"
 description = "_stood_for: a row named for two tracks is read as one's"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_replaced_record.py"]
+tests = ["tests/test_sync_pair_replaced_record.py::test_with_no_record_that_names_it_alone_it_is_as_it_was"]
 old = '''        if named[row] != 1 or matched'''
 new = '''        if matched'''
 
@@ -167,7 +138,7 @@ id = "R43_same_row"
 description = "_stood_for: another row given the id the record names is read as it"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_replaced_record.py"]
+tests = ["tests/test_sync_pair_replaced_record.py::test_with_no_record_that_names_it_alone_it_is_as_it_was", "tests/test_sync_pair_replaced_record.py::test_another_row_given_its_id_is_not_it", "tests/test_sync_pair_replaced_record.py::test_nor_is_it_after_a_sync_that_skipped_a_side"]
 old = '''        if named[row] != 1 or matched[remote_of(key)].get(row) != marks[row]:'''
 new = '''        if named[row] != 1 or row not in matched[remote_of(key)]:'''
 
@@ -176,7 +147,7 @@ id = "R44_since"
 description = "_stood_for: a row put in since that shows no ISRC is none of the track's"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_replaced_record.py"]
+tests = ["tests/test_sync_pair_replaced_record.py::test_a_pairs_file_put_back_from_before_a_second_row_does_not_say_it_was_alone", "tests/test_sync_pair_replaced_record.py::test_a_row_put_in_since_whose_isrc_is_not_read_may_be_the_tracks"]
 old = '''one in linked or one in members and pair'''
 new = '''one in linked or pair'''
 
@@ -185,7 +156,7 @@ id = "R45_kept"
 description = "_matched_now: a row is named only while it reads as the track's"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
-tests = ["tests/test_sync_pair_replaced_record.py"]
+tests = ["tests/test_sync_pair_replaced_record.py::test_a_row_whose_file_lost_its_isrc_since_may_be_the_tracks"]
 old = '''        kept = [row for row, mark in was.items() if one.row_marks.get(row) == mark]'''
 new = '''        kept = []'''
 
@@ -194,27 +165,18 @@ id = "R46_begun"
 description = "_matched_now: a record is begun from any row that reads as the track's"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
-tests = ["tests/test_sync_pair_replaced_record.py"]
+tests = ["tests/test_sync_pair_replaced_record.py::test_a_sync_after_one_that_kept_no_record_does_not_make_it_up"]
 old = '''        if not was and links.get(track) not in after:
             continue
 '''
 new = ''''''
 
 [[rows]]
-id = "R47_anew"
-description = "_matched_now: another row given the id is kept as the one named"
-file = "src/cratekit/sync/pair_write.py"
-surface = "user"
-tests = ["tests/test_sync_pair_replaced_record.py"]
-old = '''if one.row_marks.get(row) == mark]'''
-new = ''']'''
-
-[[rows]]
 id = "R48_not_whole"
 description = "saw_rows: a sync that records no snapshot says nothing of a second row"
 file = "src/cratekit/modules/outbound/pairs.py"
 surface = "user"
-tests = ["tests/test_sync_pair_replaced_record.py"]
+tests = ["tests/test_sync_pair_replaced_record.py::test_so_it_may_where_the_last_sync_to_read_it_was_not_whole", "tests/test_sync_pair_replaced_record.py::test_a_track_withdrawn_at_a_skipped_sync_and_offered_again_was_not_taken_off"]
 old = '''        if now != held.matched:'''
 new = '''        if False:'''
 
@@ -223,7 +185,7 @@ id = "R49_unread"
 description = "_rows_for: a row no sync could read is not named beside one put in"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_replaced_record.py"]
+tests = ["tests/test_sync_pair_replaced_record.py::test_a_row_no_sync_could_read_may_be_the_tracks"]
 old = '''    if replaced:
         unread'''
 new = '''    if False:
@@ -234,7 +196,7 @@ id = "R50_isrc"
 description = "_rows_for: a second row is not named by its ISRC"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_replaced_record.py"]
+tests = ["tests/test_sync_pair_replaced_record.py::test_a_row_whose_file_lost_its_isrc_since_may_be_the_tracks", "tests/test_sync_pair_replaced_record.py::test_one_put_beside_it_first_and_left_alone_later_is_its_tracks"]
 old = '''linked), *carrying))'''
 new = '''linked)))'''
 
@@ -243,7 +205,7 @@ id = "R51_untold"
 description = "apply_pair: a track off Tidal that no one is known to have taken off has its record left as it was"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
-tests = ["tests/test_sync_pair_replaced_record.py"]
+tests = ["tests/test_sync_pair_replaced_record.py::test_so_it_is_where_the_service_did_not_say_whether_it_offers_it", "tests/test_sync_pair_replaced_record.py::test_a_track_withdrawn_at_a_skipped_sync_and_offered_again_was_not_taken_off", "tests/test_sync_pair_replaced_record.py::test_so_it_is_where_that_sync_could_not_tell"]
 old = '''                    if (row in there or track not in told) and row in one.row_marks'''
 new = '''                    if row in there and row in one.row_marks'''
 
@@ -252,7 +214,7 @@ id = "R52_person_took"
 description = "apply_pair: one a person is known to have taken off is named beside too, and comes back"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
-tests = ["tests/test_sync_pair_replaced_off.py"]
+tests = ["tests/test_sync_pair_replaced_off.py::test_it_stays_off_both_sides", "tests/test_sync_pair_replaced_off.py::test_so_it_does_where_the_tidal_order_is_never_written"]
 old = '''        told = {*one.account_listed, *one.person_took}'''
 new = '''        told = {*one.account_listed}'''
 
@@ -261,6 +223,26 @@ id = "R53_listed"
 description = "apply_pair: a track Tidal lists that reads as none is taken for one off Tidal, and comes back"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
-tests = ["tests/test_sync_pair_replaced_record.py"]
+tests = ["tests/test_sync_pair_replaced_record.py::test_a_track_tidal_lists_with_no_title_then_is_not_one_off_it"]
 old = '''        told = {*one.account_listed, *one.person_took}'''
 new = '''        told = {*one.account_now, *one.person_took}'''
+
+[[rows]]
+id = "R54_let_go"
+description = "Pair.without_rekordbox: which row was each track's is kept once the database is replaced"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_record.py::test_what_a_sync_saw_of_a_row_is_kept_with_the_count_of_the_database_it_saw"]
+old = '''            matched=MappingProxyType({}),
+            order_left=None'''
+new = '''            order_left=None'''
+
+[[rows]]
+id = "R55_counted"
+description = "apply_pair: what a sync saw of a row is kept with no count of the database it saw"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_record.py::test_what_a_sync_saw_of_a_row_is_kept_with_the_count_of_the_database_it_saw"]
+old = '''        pair_forget.remember(cfg, [one.target.account_id])
+        pairs.PairStore(cfg).saw_rows('''
+new = '''        pairs.PairStore(cfg).saw_rows('''

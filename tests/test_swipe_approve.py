@@ -129,7 +129,8 @@ def test_the_phone_is_shown_the_counts_and_their_digest_and_nothing_else(
     app, _phone, token = _waiting(tree, db, fresh, ("1", "dislike"), ("4", "favorite"), ("2", "dislike"))
     shown = _shown(app, token)
     # Nothing else of the plan; beside it only whether this phone may approve a removal (U1053).
-    assert set(shown) == {"version", "waiting", "digest", "counts", "may_remove"}
+    assert set(shown) == {"version", "waiting", "digest", "counts", "may_remove", "over_limit"}
+    assert shown["over_limit"] is None
     assert shown["may_remove"] is True
     # Row 2 is kept by a playlist of yours, so the plan removes one.
     assert shown["counts"] == {"remove": 1, "favourite": 1, "genres": 0, "vocals": 0, "energy": 0}
@@ -141,7 +142,7 @@ def test_with_nothing_waiting_the_phone_is_shown_nothing_to_approve(tree, db, fr
     assert _shown(app, token) == {
         "version": 1, "waiting": False, "digest": None,
         "counts": {"remove": 0, "favourite": 0, "genres": 0, "vocals": 0, "energy": 0},
-        "may_remove": True,
+        "may_remove": True, "over_limit": None,
     }
     reply = _approve(app, token, "anything")
     assert (reply.status, reply.json()["error"]["code"]) == (409, "approval-nothing-waits")
@@ -354,7 +355,7 @@ def test_a_revoked_phone_approves_nothing(tree, db, fresh, tmp_path, offline):
     assert _approve(app, token, digest).status == 401
     assert app.handle("GET", f"{API}/approval", {"Authorization": f"Bearer {token}"}).status == 401
     # Revoked while its approval waited for the lock: refused inside it too.
-    done = approve.approve(cfg, phone, digest, wiring=swipe_serve.wiring(), lock=threading.Lock())
+    done = approve.approve(cfg, phone, digest, wiring=swipe_serve.wiring(), lock=threading.Lock(), by_hand=True)
     assert done.outcome == approve.REVOKED
     assert _database(cfg) == before and _file(cfg, "1").exists()
     assert not session.ack_path(cfg).exists()

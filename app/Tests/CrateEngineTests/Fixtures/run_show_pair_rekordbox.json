@@ -90,11 +90,13 @@
             {
               "account": "Sunset Warmup",
               "account_adds": 0,
+              "account_moves": 0,
               "account_removes": 1,
               "acquire": 1,
               "on_hold": 0,
               "pair": "acc-sunset",
               "rekordbox_adds": 1,
+              "rekordbox_moves": 0,
               "rekordbox_removes": 0,
               "twin": "My Sunset",
               "writes": true
@@ -114,6 +116,10 @@
             "rehearsal_digest": null,
             "rehearsal_run": null,
             "verdict": "none"
+          },
+          "tracks that change place": {
+            "account": 0,
+            "rekordbox": 0
           }
         },
         "writes_database": true

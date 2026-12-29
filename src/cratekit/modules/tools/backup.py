@@ -35,8 +35,9 @@ from cratekit.core.session import (
     rekordbox_processes_running,
     running_process_names,
 )
-from cratekit.modules.tools import backup_measure, backup_record
+from cratekit.modules.tools import backup_measure, backup_record, backup_stores
 from cratekit.modules.tools.backup_proof import EMPTIED_FLAG, _history, _unproven  # noqa: F401
+from cratekit.modules.tools.backup_stores import STORE_ARCHIVE, STORE_SEND
 
 #: Volume clutter no backup should carry: platform metadata and resource forks.
 VOLUME_EXCLUDES: tuple[str, ...] = (
@@ -93,7 +94,8 @@ RCLONE_DIRECTORY_NOT_FOUND = 3
 #: Labels whose command transfers data, which a dry run neutralizes.
 TRANSFERRING_LABELS: frozenset[str] = frozenset(
     {
-        MIRROR, QUICK_SEND, QUICK_RESEND, QUICK_ARCHIVE, SNAPSHOT_DATABASE, SNAPSHOT_SETTINGS,
+        MIRROR, QUICK_SEND, QUICK_RESEND, QUICK_ARCHIVE, STORE_SEND, STORE_ARCHIVE,
+        SNAPSHOT_DATABASE, SNAPSHOT_SETTINGS,
         SNAPSHOT_IDENTITY,
         SNAPSHOT_SHARE,
         RESTORE_MIRROR,
@@ -543,12 +545,17 @@ def write_snapshots(cfg: config.Config) -> tuple[str, ...]:
 
 def _mirror_excludes(cfg: config.Config) -> tuple[str, ...]:
     """What the files backup leaves out: the library's own excludes, the write
-    snapshot store (U1127), then the folders ``backup.exclude`` names. The full
+    snapshot store (U1127), the live files of the library's own SQLite stores,
+    each sent as a whole copy instead (U1231), then the folders
+    ``backup.exclude`` names. The full
     mirror, the quick run's walk, the record comparison and the settled record
     all read this one list, so a file left out is never sent and never a change.
     No command is told to delete what an exclude passes over, so the mirror
     keeps what it holds of a folder left out."""
-    return (*_library_excludes(cfg), *write_snapshots(cfg), *left_out(cfg))
+    return (
+        *_library_excludes(cfg), *write_snapshots(cfg), *backup_stores.excludes(cfg),
+        *left_out(cfg),
+    )
 
 
 def mirror_excludes(cfg: config.Config) -> tuple[str, ...]:
@@ -774,7 +781,9 @@ def _plan_files(
         root_dev = -1
     try:
         hashed = [rel for rel, entry in trusted.items() if entry.sha256 is not None]
-        before = backup_record.walk(root, excludes, hash_paths=hashed)
+        before = backup_stores.walked(
+            cfg, backup_record.walk(root, excludes, hash_paths=hashed)
+        )
     except backup_record.WalkRefused as exc:
         before = None
         why = why or f"the library could not be walked: {exc}"
@@ -785,6 +794,7 @@ def _plan_files(
     else:
         # The walk refused, so the floor and the census are counted another way.
         anything, held = backup_record.probe(root, excludes, state_dirname)
+        anything = anything or bool(backup_stores.present(cfg))
     unproven, new_library = _unproven(
         cfg, anything=anything, held=held, emptied=emptied, excludes=excludes
     )
@@ -913,7 +923,8 @@ def _quick_commands(
     archive = f"{cfg.backup.archive_root}/{stamp}"
     listed = ("--files-from-raw", "-", "--no-traverse")
     commands: list[Command] = []
-    send = (*found.added, *found.changed)
+    stores = frozenset(backup_stores.names(cfg))
+    send = tuple(rel for rel in (*found.added, *found.changed) if rel not in stores)
     if send:
         commands.append(
             Command(
@@ -926,9 +937,11 @@ def _quick_commands(
                 feed=backup_record.paths_list(send),
             )
         )
-    resend = tuple(sorted((*found.rewritten, *found.doubted)))
+    resend = tuple(sorted(
+        rel for rel in (*found.rewritten, *found.doubted) if rel not in stores
+    ))
     if resend:
-        # THE ONE PLACE A TIME IS IGNORED: these kept size and time while their
+        # A LIBRARY FILE'S TIME IS IGNORED HERE ALONE: these kept size and time while their
         # content moved, or were doubts, and rclone would find each current.
         commands.append(
             Command(
@@ -941,12 +954,18 @@ def _quick_commands(
                 feed=backup_record.paths_list(resend),
             )
         )
-    if found.removed:
+    removed = tuple(rel for rel in found.removed if rel not in stores)
+    if removed:
         # A path already gone from the remote is no error to rclone, so a
         # retried run archives what is left and nothing else.
         moved = (rclone, "move", dest, archive, *listed, *MIRROR_STATS_ARGS)
-        feed = backup_record.paths_list(found.removed)
+        feed = backup_record.paths_list(removed)
         commands.append(Command(label=QUICK_ARCHIVE, argv=moved, feed=feed))
+    commands.extend(backup_stores.commands(
+        cfg, Command, MIRROR_STATS_ARGS, rclone=rclone, archive=archive,
+        send=sorted(stores & {*found.added, *found.changed, *found.rewritten, *found.doubted}),
+        gone=sorted(stores & {*found.removed}),
+    ))
     if archive_keep >= 0:
         commands.append(_prune_listing(cfg, rclone))
     return tuple(commands)
@@ -986,6 +1005,15 @@ def _full_commands(
             ),
         )
     ]
+    # A root told to move nothing sends the stores it holds and archives no other;
+    # any other full check names every store, so one made while it runs is sent.
+    there = backup_stores.present(cfg)
+    every = backup_stores.names(cfg)
+    commands.extend(backup_stores.commands(
+        cfg, Command, MIRROR_STATS_ARGS, rclone=rclone, archive=archive,
+        send=there if move_nothing else every,
+        gone=() if move_nothing else [store for store in every if store not in there],
+    ))
     if archive_keep >= 0:
         # Its own command, run only after the mirror succeeds, so a failed
         # backup never removes its rollback. A negative keep disables pruning.
@@ -1140,6 +1168,19 @@ def snapshot_report(ran: Sequence[tuple[Command, CommandResult]]) -> dict[str, o
     return {"sent": total("sent"), "sent_bytes": total("sent_bytes")}
 
 
+def _with_stores(
+    mirror: Mapping[str, object], stores: Mapping[str, object]
+) -> dict[str, object]:
+    """A full check's comparison with the stores sent after it counted in; a
+    total either did not give stays None, never the other's alone (U1231)."""
+
+    def total(key: str) -> int | float | None:
+        one, two = mirror[key], stores[key]
+        return None if one is None or two is None else one + two  # type: ignore[operator]
+
+    return {**mirror, "sent": total("sent"), "sent_bytes": total("sent_bytes")}
+
+
 def quick_report(ran: Sequence[tuple[Command, CommandResult]]) -> dict[str, object]:
     """What a quick run's commands did, summed from each command's totals:
     ``sent`` by the copies, ``archived`` by the move and the copies' archive,
@@ -1154,7 +1195,7 @@ def quick_report(ran: Sequence[tuple[Command, CommandResult]]) -> dict[str, obje
             return None
         return sum(found)  # type: ignore[arg-type]
 
-    sending = frozenset({QUICK_SEND, QUICK_RESEND})
+    sending = frozenset({QUICK_SEND, QUICK_RESEND, STORE_SEND})
     elapsed = [result.elapsed for _, result in ran]
     return {
         "mode": COMPARISON_QUICK,
@@ -1163,7 +1204,7 @@ def quick_report(ran: Sequence[tuple[Command, CommandResult]]) -> dict[str, obje
         "sent_bytes": total(sending, "sent_bytes"),
         "checked": total(sending, "checked"),
         # rclone counts each move into the archive as a rename.
-        "archived": total(QUICK_LABELS, "renames"),
+        "archived": total(QUICK_LABELS | backup_stores.LABELS, "renames"),
     }
 
 
@@ -1352,7 +1393,17 @@ def run_backup(
             _executed.append(command)
             return _run(command)
 
+        staging = backup_stores.Staging(cfg, entry, quick=entry.kind == KIND_QUICK)
         for command in entry.commands:
+            if command.label in backup_stores.LABELS:
+                due, stale = staging.ready(command)
+                if stale:
+                    failed = CommandResult(returncode=1, stderr=stale)
+                    refused_itself = staging.came_back
+                    break
+                if due is None:
+                    continue
+                command = due
             if command.label == PRUNE_ARCHIVE:
                 # A failed rotation does not fail a portion whose mirror
                 # completed, and is reported as a warning. A preview is the same
@@ -1412,9 +1463,13 @@ def run_backup(
             if command.label == MIRROR:
                 # Read whether or not it succeeded, to say how far it got.
                 comparison = comparison_report(command, result)
-            if command.label in QUICK_LABELS:
+            if command.label in QUICK_LABELS or (
+                command.label in backup_stores.LABELS and entry.kind == KIND_QUICK
+            ):
                 quick.append((command, result))
                 comparison = quick_report(quick)
+            elif command.label == STORE_SEND and comparison is not None:
+                comparison = _with_stores(comparison, comparison_report(command, result))
             if result.returncode != 0 and command.label == SNAPSHOT_IDENTITY:
                 marker_failed = True
                 # NOT A FAILURE: the whole database set has copied. What is lost
@@ -1430,6 +1485,7 @@ def run_backup(
                 failed = result
                 break
 
+        staging.close()
         if stopped:
             # Said by whether the marker was written (review round one): the marker
             # follows the whole database, so a marked copy holds one, checked.
@@ -1489,7 +1545,8 @@ def run_backup(
                 detail=f"{entry.portion.value} portion failed: {said}",
                 results=tuple(results), warnings=tuple(warnings),
                 commands=tuple(executed), comparison=comparison,
-                seconds=spent, measures=_measures(entry, spent, executed, results),
+                seconds=spent,
+                measures=_measures(entry, spent, executed, results, stores=staging.sent),
                 **planned,
             ))
             continue
@@ -1497,7 +1554,9 @@ def run_backup(
         if publish and entry.commands:
             # Only after every command returned zero and only where a record was
             # removed above, so a skip keeps its record and a rehearsal neither.
-            kept, token = _settle_record(cfg, entry, at=moment, marker_failed=marker_failed)
+            kept, token = _settle_record(
+                cfg, entry, at=moment, marker_failed=marker_failed, stores=staging.sent
+            )
             if kept is not None:
                 warnings.append(kept)
         else:
@@ -1515,7 +1574,7 @@ def run_backup(
                     f"proves the library against the older count, or the record",
                 ))
         seconds = time.monotonic() - started + _walk_seconds(entry)
-        measured = _measures(entry, seconds, executed, results)
+        measured = _measures(entry, seconds, executed, results, stores=staging.sent)
         sent = comparison
         if sent is None and watched:
             sent = snapshot_report(list(zip(executed, results, strict=True)))
@@ -1569,15 +1628,16 @@ def run_backup(
 
 #: The commands whose log :mod:`backup_measure` reads a portion's sending off:
 #: the files portion's, which log each file, and the database's copies.
-_FILE_SENDS: frozenset[str] = frozenset({MIRROR, QUICK_SEND, QUICK_RESEND})
+_FILE_SENDS: frozenset[str] = frozenset({MIRROR, QUICK_SEND, QUICK_RESEND, STORE_SEND})
 
 
 def _measures(
     entry: PortionPlan, seconds: float, executed: Sequence[Command],
-    results: Sequence[CommandResult],
+    results: Sequence[CommandResult], *, stores: Mapping[str, backup_record.Entry],
 ) -> dict[str, object]:
     """Where the portion's time went and why each file was sent (U1127), read
-    off the commands as run: a command stopped before it ran is in neither."""
+    off the commands as run: a command stopped before it ran is in neither.
+    ``stores`` is each store sent, by the copy and not by the plan's (U1231)."""
     files = entry.portion is backup_facts.Portion.FILES
     sends = _FILE_SENDS if files else SNAPSHOT_COPIES
     logs = [
@@ -1592,7 +1652,7 @@ def _measures(
         known = {rel for rel, held in entry.recorded.items() if held.size >= 0}
     return backup_measure.measures(
         seconds, logs, by_reason=files,
-        sizes=None if walked is None else {rel: e.size for rel, e in walked.items()},
+        sizes=None if walked is None else {rel: e.size for rel, e in {**walked, **stores}.items()},
         known=known,
     )
 
@@ -1623,8 +1683,14 @@ def _keep_unsettled(
         return None
     fed: dict[str, tuple[str, ...]] = {
         command.label: backup_record.paths_from(command.feed) for command in entry.commands
-        if command.label in QUICK_LABELS
+        if command.label in (*QUICK_LABELS, *backup_stores.LABELS)
     }
+    stores = backup_stores.names(cfg)
+    resent = (*fed.get(QUICK_RESEND, ()), *fed.get(STORE_SEND, ()))
+    # A side file is in no record, so only a store itself is marked.
+    archived = (
+        *fed.get(QUICK_ARCHIVE, ()), *(p for p in fed.get(STORE_ARCHIVE, ()) if p in stores),
+    )
     try:
         excludes = _mirror_excludes(cfg)
         after = backup_record.walk(
@@ -1634,7 +1700,7 @@ def _keep_unsettled(
         )
         entries = backup_record.unsettled(
             entry.recorded, basis, after, sent=fed.get(QUICK_SEND, ()),
-            resent=fed.get(QUICK_RESEND, ()), archived=fed.get(QUICK_ARCHIVE, ()),
+            resent=resent, archived=archived,
         )
         fact = backup_facts.read_facts(cfg).get(backup_facts.Portion.FILES)
         if (
@@ -1660,7 +1726,8 @@ def _keep_unsettled(
     except (backup_record.WalkRefused, OSError, backup_facts.BackupFactsUnreadable):
         return None
     own = _self_written(cfg)
-    unknown = sum(1 for paths in fed.values() for path in paths if path not in own)
+    marked = (*fed.get(QUICK_SEND, ()), *resent, *archived)
+    unknown = sum(1 for path in marked if path not in own)
     return _warning(
         BACKUP_RECORD_KEPT_UNSETTLED,
         f"the record of the last completed backup was kept, with the {unknown} path(s) this "
@@ -1708,10 +1775,12 @@ def _walk_seconds(entry: PortionPlan) -> float:
 
 
 def _settle_record(
-    cfg: config.Config, entry: PortionPlan, *, at: datetime, marker_failed: bool = False
+    cfg: config.Config, entry: PortionPlan, *, at: datetime, marker_failed: bool = False,
+    stores: Mapping[str, backup_record.Entry],
 ) -> tuple[Mapping[str, str] | None, str]:
     """Keep the record a completed portion leaves, or the warning why not, and
-    the files token or "". Files trust what both walks agree on; the database
+    the files token or "". Files trust what both walks agree on, and a store the
+    copy sent of it (``stores``); the database
     fingerprint is retaken (processes scanned again first) and kept only when
     unchanged and the marker was written."""
     basis = entry.basis
@@ -1725,7 +1794,12 @@ def _settle_record(
             )
             token = backup_record.new_token()
             backup_record.write_manifest(
-                cfg, excludes, backup_record.settled(basis, after), at=at, token=token
+                cfg, excludes,
+                {
+                    **backup_record.settled(basis, after),
+                    **backup_stores.settled(cfg, basis.entries, stores),
+                },
+                at=at, token=token,
             )
             return None, token
         if isinstance(basis, tuple):
@@ -1843,6 +1917,8 @@ def run_restore(
         config.mkdir_mounted(plan.database_target.parent)
         for stale in plan.clears:
             stale.unlink(missing_ok=True)
+        if any(command.label == RESTORE_MIRROR for command in plan.commands):
+            backup_stores.fold_target(cfg, plan.target)
         return _ran(tuple(runner(command) for command in plan.commands), plan)
 
 
@@ -1902,7 +1978,8 @@ __all__ = [
     "BACKUP_RECORD_NOT_KEPT", "CLAIM_DESTINATION", "DESTINATION_MARKER_EXCLUDE",
     "DESTINATION_MARKER_NOT_WRITTEN", "LIST_DESTINATION", "COMPARISON_FAST", "COMPARISON_FULL", "COMPARISON_QUICK",
     "DEFAULT_ARCHIVE_KEEP", "FAST_LIST", "MIRROR", "MIRROR_STATS_ARGS", "PAYLOAD_VERSION",
-    "QUICK_ARCHIVE", "QUICK_LABELS", "QUICK_RESEND", "QUICK_SEND", "SNAPSHOT_COPIES", "KINDS", "KIND_FULL",
+    "QUICK_ARCHIVE", "QUICK_LABELS", "QUICK_RESEND", "QUICK_SEND", "STORE_ARCHIVE", "STORE_SEND",
+    "SNAPSHOT_COPIES", "KINDS", "KIND_FULL",
     "KIND_QUICK", "KIND_SKIPPED", "KIND_SNAPSHOT", "KIND_UNCHANGED", "RECORD_TOKEN",
     "REFUSALS", "REKORDBOX_PROCESSES", "RESTORE_WORKFLOW", "VOLUME_EXCLUDES",
     "BackupOutcome", "GateGuard", "BackupPlan", "BackupRefused", "Command", "CommandResult",

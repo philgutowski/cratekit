@@ -10,9 +10,9 @@ session names, and you stop before the review: the review is Fable's, in a
 separate agent, and the mutation table and the merge are the calling
 session's.
 
-**Read first:** `CLAUDE.md`, `docs/METHOD.md` in full, the brief (the issue
-body, over `gh api repos/<owner>/<repo>/issues/<n> --jq .body`), every comment
-on the card, and the `docs/solutions/` entries whose frontmatter names the
+**Read first:** `CLAUDE.md`, `docs/METHOD.md` in full, the brief
+(`.venv/bin/python scripts/board.py show <n>`), the owner's comments on the
+card (`board.py comments <n>`, and no other way), and the `docs/solutions/` entries whose frontmatter names the
 modules you are about to touch (`grep -rl '^module:.*<name>' docs/solutions`).
 `CONCEPTS.md` for any term that is unclear.
 

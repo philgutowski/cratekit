@@ -11,12 +11,16 @@ import pytest
 from cratekit.core import tags
 from cratekit.modules.outbound import pairs
 from cratekit.modules.outbound.service import UNREADABLE_CANDIDATE
+from cratekit.sync import pair_write
 from tests._sync_builders import exited
 from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_rebuild import _release_process_locks as _release_process_locks  # noqa: PLC0414
 from tests.test_rebuild import cfg as cfg  # noqa: PLC0414
 from tests.test_rebuild import gates_pass as gates_pass  # noqa: PLC0414
 from tests.test_rebuild import library as library  # noqa: PLC0414
+from tests.test_sync_pair_after_restore import HOW, _copy, _pair
+from tests.test_sync_pair_after_restore import _counts_one_more as _rekordbox_changes
+from tests.test_sync_pair_after_restore import _replaced as _put_back
 from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
 from tests.test_sync_pair_discover import isrc, sync
 from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
@@ -490,3 +494,67 @@ def test_once_a_sync_has_read_it_so_it_is_the_tracks_again(replaced, side, one):
     assert _recorded(replaced)["t4"] == {"8"}
     replaced.takes_off(side, "8" if side == "rekordbox" else one)
     _ends(replaced, "123", "123")
+
+
+# The rekordbox database replaced since by an older one (U1220)
+
+
+@OFF
+@HOW
+@pytest.mark.parametrize("skipped", (None, *SIDES))
+def test_an_older_database_put_back_lets_go_of_it_and_nothing_comes_off(replaced, side, one, how, skipped):
+    """The row was put in, a copy kept, and a removal synced: it is back, no removal, and has no record since."""
+    exited(sync())
+    replaced.right()
+    held = _copy(replaced.world)
+    replaced.takes_off(side, one)
+    _rekordbox_changes(replaced.world)
+    _ends(replaced, "123", "123")
+    _put_back(replaced, held, how)
+    if skipped:
+        _skipping(skipped)
+        assert not _recorded(replaced).get("t4")
+        replaced.right()
+    exited(sync())
+    _held(replaced, "1239", "1234")
+    assert not _recorded(replaced).get("t4")
+    replaced.right()
+    replaced.takes_off(side, one)
+    _ends(replaced, "1234" if side == "rekordbox" else "1239", "1234")
+
+
+@OFF
+@HOW
+def test_one_put_back_from_before_it_was_put_in_is_read_of_the_row_there(four, side, one, how):
+    held = _copy(four.world)
+    _rekordbox_changes(four.world)
+    _replaced(four, "1239", stays=True)
+    exited(sync())
+    assert _recorded(four)["t4"] == {"9"}
+    _put_back(four, held, how)
+    exited(sync())
+    _held(four, "1234", "1234")
+    assert _recorded(four)["t4"] == {"4"}
+    four.right()
+    four.takes_off(side, "4")
+    _ends(four, "123", "123")
+
+
+def test_what_a_sync_saw_of_a_row_is_kept_with_the_count_of_the_database_it_saw(replaced, monkeypatch):
+    """Stopped before it keeps anything else, or an older database put back after would not be told from it."""
+    held = _copy(replaced.world)
+    _rekordbox_changes(replaced.world)
+    _beside(replaced, "7", "12397")
+    replaced.provider.members.append("t5")
+
+    def stops(*_said, **_kwargs):
+        raise OSError("stopped here")
+
+    with monkeypatch.context() as here:
+        here.setattr(pair_write, "_order_kept", stops)
+        assert sync()[0] != 0
+    assert _recorded(replaced)["t4"] == {"7", "9"}
+    _put_back(replaced, held, "by-hand")
+    exited(sync())
+    _held(replaced, "12395", "12345")
+    assert not _recorded(replaced).get("t4") and _pair(replaced.world.cfg, replaced.account_id).counted is not None

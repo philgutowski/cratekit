@@ -1102,6 +1102,7 @@ def _sample_arguments(entry: registry.Entry, monkeypatch=None) -> list[str]:
         "audit.coverage": [absent_export], "audit.duplicates": [absent_export],
         "report.library": [absent_export], "report.intake-aging": [absent_export],
         "report.tag-writes": [],  # U1103. An empty tag write log: NO_OP.
+        "repair.records": [],  # U1234. The count alone, of an empty state folder.
         "audit.titles": [], "audit.vocals": [],  # U1017. Each reads a copy of the fixture.
         "restore.list": [], "restore.run": [],  # U27. An empty session log restores nothing.
         "restore.prune": [],  # U1101. An empty store: gated, a no op.

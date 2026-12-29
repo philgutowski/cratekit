@@ -18,7 +18,7 @@ from __future__ import annotations
 import errno
 import os
 import sqlite3
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -134,6 +134,16 @@ _SCHEMA = (
         message TEXT NOT NULL,
         started_at TEXT NOT NULL,
         ended_at TEXT NOT NULL
+    )
+    """,
+    # U1235. What each unattended run that waited over the removal limit would have
+    # removed, null when it could not be counted, and the limit it was held to.
+    # Additive, and read only for a run kept as waiting on that limit.
+    """
+    CREATE TABLE IF NOT EXISTS unattended_removals (
+        number INTEGER PRIMARY KEY REFERENCES unattended_runs (number),
+        removals INTEGER,
+        allowed INTEGER NOT NULL
     )
     """,
     # U1003. Each playlist Cratekit made to mirror the answers, by role and row,
@@ -539,6 +549,10 @@ class UnattendedRun:
     message: str = ""
     started_at: str = ""
     ended_at: str = ""
+    #: U1235. On a run that waited over the removal limit, the tracks its plan would
+    #: remove, None when they could not be counted, and the limit; no limit otherwise.
+    removals: int | None = None
+    allowed: int | None = None
 
 
 def settle_pass(
@@ -620,11 +634,28 @@ def applied_by(store: AnswerStore) -> dict[int, AppliedBy]:
 def record_run(store: AnswerStore, run: UnattendedRun) -> None:
     """Keep one unattended run, applied or waiting with its reason (U994)."""
     with store.immediate() as conn:
-        conn.execute(
+        made = conn.execute(
             "INSERT INTO unattended_runs (run_id, outcome, reason, message, started_at, ended_at) "
             "VALUES (?, ?, ?, ?, ?, ?)",
             (run.run_id, run.outcome, run.reason, run.message, run.started_at, run.ended_at),
         )
+        if run.allowed is not None:
+            conn.execute(
+                "INSERT INTO unattended_removals (number, removals, allowed) VALUES (?, ?, ?)",
+                (made.lastrowid, run.removals, run.allowed),
+            )
+
+
+def held_run(store: AnswerStore) -> str | None:
+    """The latest run left at its gate for removing over the limit, or None (U1235).
+
+    Whether it waits there still is the run's own record to say.
+    """
+    row = store.conn.execute(
+        "SELECT r.run_id FROM unattended_runs r JOIN unattended_removals h ON h.number = r.number "
+        "WHERE r.run_id != '' ORDER BY r.number DESC LIMIT 1"
+    ).fetchone()
+    return None if row is None else str(row["run_id"])
 
 
 def last_run(store: AnswerStore) -> UnattendedRun | None:
@@ -736,6 +767,7 @@ def deal(
     store: AnswerStore, *, phone: str, rows: Iterable[str], now: datetime,
     waits: deck.Waits, count: int, seed: int, released: Iterable[str] = (),
     sort: str = deck.SHUFFLE, added: Mapping[str, str] | None = None,
+    present: Callable[[str], bool] | None = None,
 ) -> tuple[list[str], int, dict[str, Latest]]:
     """Deal ``count`` rows to one phone and record them dealt, in one transaction.
 
@@ -750,6 +782,11 @@ def deal(
     record; a row never dealt to this phone, or dealt to another, is untouched.
 
     ``sort`` and ``added`` are :func:`deck.order`'s (U1046).
+
+    ``present`` is asked of each row as its turn comes, until the deal is full
+    (U1229): one it refuses is passed over, neither dealt, recorded nor counted
+    as left. The rows after the last one dealt are counted unasked, so what is
+    left may count some it would refuse; a deal that came short asked them all.
     """
     let_go = sorted({str(content_id) for content_id in released})
     with store.immediate() as conn:
@@ -758,7 +795,15 @@ def deal(
         held = tuple(_recorded(r) for r in conn.execute("SELECT * FROM answers ORDER BY arrival"))
         ordered = deck.order(rows, held, _dealt(conn), phone=phone, now=now, waits=waits,
                              seed=seed, sort=sort, added=added, revoked=revoked_phones(conn))
-        chosen = ordered[:count]
+        chosen: list[str] = []
+        passed = 0
+        for content_id in ordered:
+            if len(chosen) == count:
+                break
+            if present is None or present(content_id):
+                chosen.append(content_id)
+            else:
+                passed += 1
         after = max((r.arrival for r in held), default=0)
         stamp = now.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
         conn.executemany(
@@ -766,14 +811,14 @@ def deal(
             "VALUES (?, ?, ?, ?)",
             [(phone, content_id, stamp, after) for content_id in chosen],
         )
-    return chosen, len(ordered) - len(chosen), latest(held)
+    return chosen, len(ordered) - len(chosen) - passed, latest(held)
 
 
 __all__ = [
     "ALREADY_RECORDED", "NOTHING_TO_UNDO", "NOT_UNDONE", "RECORDED", "REVOKED", "SCHEMA_VERSION",
     "STORE_FILENAME", "UNDONE", "UNDONE_BEFORE_ARRIVAL", "UNDONE_ON_PHONE", "AnswerStore",
     "AppliedBy", "Reply", "UnattendedRun", "applied_by", "deal", "dealt", "history", "holding",
-    "keep_waiting_of", "last_run", "phone_history", "open_store", "read_context", "record",
+    "held_run", "keep_waiting_of", "last_run", "phone_history", "open_store", "read_context", "record",
     "record_playlist", "record_run", "recorded_playlists", "revoked_phones", "settle",
     "standing", "store_path",
 ]

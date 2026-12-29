@@ -265,6 +265,8 @@ class Chain:
     #: The verb's own run when its timings join the pass's record (U1127), so
     #: a continued pass appends to them; None for a chain that keeps none.
     kept_under: str | None = None
+    #: The step last begun, where an exception with no step of its own is said (U1226).
+    at: str = ""
     summary: dict[str, Any] = dataclasses.field(
         default_factory=lambda: {
             "steps": [],
@@ -278,6 +280,7 @@ class Chain:
     def timed(self, step: str) -> Iterator[None]:
         """Time one step into ``summary["timings"]``: its start, end and seconds,
         whatever ends it, a refusal included (U1127)."""
+        self.at = step
         stretch: pass_timings.Stretch | None = None
         try:
             with pass_timings.clocked() as stretch:

@@ -107,7 +107,8 @@ class StopReading:
     ``order`` was first read at ``at``; ``settled`` says a plan at least the
     agreement window later read the same order, so the provider no longer
     moves it. ``after`` is a later order differing from a settled one, first
-    read at ``after_at``, the person's reorder once it settles in turn.
+    read at ``after_at``, the person's reorder once it settles in turn. A track the list
+    lacked stands in ``order`` where the stop's moves leave it, which no list showed (R-3143).
     """
 
     run: str
@@ -193,10 +194,18 @@ class OrderLeft:
     and ``added`` the tracks so added: a list holding one is from after that, and ends the
     doubt over each order it does not show. Empty in a store from before it was kept.
 
+    ``before`` (R-3126) is the same with no stopped write behind the pair: what was kept before
+    that add, the additions last in its ``account`` and its ``at`` when they were asked for. THE
+    WHOLE OF IT, since where the account still stands there, who changed the order is told from
+    where rekordbox stood and which side led then. One with no ``leader`` is the snapshot, no
+    order having been kept since. Each holds none itself.
+
     ``returned`` (R-3099) is the account tracks the service withdrew and listed again that
     nobody had moved, whose rows that write left where rekordbox has them: that place is the
     one owed, though the account's order led. Said only once a side was skipped. So is one
-    ``owed`` its place at a sync before that has read since (R-3114).
+    ``owed`` its place at a sync before that has read since (R-3114). Among them are those the
+    service withdrew and had not listed again (R-3151), in none of ``account``: back last, a
+    person did not put them there.
 
     ``stop_left`` (R-3124) is each order the moves of a stop after another can have left the
     account in, while each sync since kept only a list's, which may be an old one: the next
@@ -221,6 +230,22 @@ class OrderLeft:
     returned: tuple[str, ...] = ()
     leading: tuple[Unseen, ...] | None = None
     stop_left: tuple[tuple[str, ...], ...] = ()
+    before: tuple[OrderLeft, ...] = ()
+
+    def without_rekordbox(self) -> OrderLeft:
+        """This with nothing said of rekordbox's rows, so the account's order leads (U1220).
+
+        ``leader`` stays empty on one that is the snapshot (R-3126), and ``returned`` goes,
+        since it says where rekordbox has those rows.
+        """
+        return replace(
+            self,
+            rekordbox=(),
+            leader=ACCOUNT_SIDE if self.leader else "",
+            owed=None,
+            returned=(),
+            before=tuple(one.without_rekordbox() for one in self.before),
+        )
 
     @property
     def may_lead(self) -> tuple[Unseen, ...]:
@@ -243,7 +268,65 @@ class OrderLeft:
             **({"returned": list(self.returned)} if self.returned else {}),
             **({"leading": [one.to_json() for one in self.leading]} if self.leading is not None else {}),
             **({"stop_left": [list(one) for one in self.stop_left]} if self.stop_left else {}),
+            **({"before": [one.to_json() for one in self.before]} if self.before else {}),
         }
+
+
+def _is_order(said: Any, *, within: bool = False) -> bool:
+    """Whether ``said`` reads as an :class:`OrderLeft`, one ``within`` another's ``before`` or not."""
+    return (
+        isinstance(said, Mapping)
+        and _ids(said.get("account"))
+        and _ids(said.get("rekordbox"))
+        and said.get("leader") in (ACCOUNT_SIDE, REKORDBOX_SIDE, *(("",) if within else ()))
+        and _moment(said.get("at"))
+        and isinstance(said.get("finishing", ""), str)
+        and _ids(said.get("owed", []))
+        and isinstance(said.get("finished", False), bool)
+        and isinstance(said.get("finished_at", ""), str)
+        and isinstance(said.get("sent_at", ""), str)
+        and isinstance(said.get("stops_alone", False), bool)
+        and all(
+            isinstance(said.get(orders, []), list) and all(_ids(one) for one in said.get(orders, []))
+            for orders in ("may_stand", "stop_left")
+        )
+        and _ids(said.get("added", []))
+        and _ids(said.get("returned", []))
+        and isinstance(said.get("unseen", []), list)
+        and isinstance(said.get("leading", []), list)
+        and all(
+            isinstance(one, Mapping)
+            and _ids(one.get("account"))
+            and _ids(one.get("tracks"))
+            and _ids(one.get("moved"))
+            and set(one["moved"]) <= set(one["tracks"]) <= set(one["account"])
+            and isinstance(one.get("by_stop", False), bool)
+            for one in (*said.get("unseen", []), *said.get("leading", []))
+        )
+        and isinstance(said.get("before", []), list)
+        and not (within and said.get("before"))
+        and all(_is_order(one, within=True) for one in said.get("before", []))
+    )
+
+
+def _order_of(said: Mapping[str, Any]) -> OrderLeft:
+    """The :class:`OrderLeft` that ``said``, which reads as one, holds."""
+    return OrderLeft(
+        tuple(said["account"]), tuple(said["rekordbox"]), said["leader"],
+        said["at"], said.get("finishing", ""),
+        _unseen(said.get("unseen", [])),
+        tuple(said["owed"]) if "owed" in said else None,
+        said.get("finished", False),
+        said.get("finished_at", ""),
+        said.get("sent_at"),
+        said.get("stops_alone", False),
+        tuple(tuple(one) for one in said.get("may_stand", [])),
+        tuple(said.get("added", [])),
+        tuple(said.get("returned", ())),
+        _unseen(said["leading"]) if "leading" in said else None,
+        tuple(tuple(one) for one in said.get("stop_left", [])),
+        tuple(_order_of(one) for one in said.get("before", [])),
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -330,6 +413,10 @@ class Pair:
     #: rekordbox than the account lists them, so the place stays known where the row is
     #: replaced by another of the recording. Replaced by each snapshot.
     owed: tuple[str, ...] = ()
+    #: R-3131. The account tracks an order of ours put just before one it could not read, which
+    #: an add alone leaves behind it: a move of the row in rekordbox leaves that one where it
+    #: is. Replaced by each snapshot.
+    put_before: tuple[str, ...] = ()
     #: R-3113. Whether the snapshot's two orders are as they were made: alike, or rekordbox's
     #: apart by an order made there, every track read, and rekordbox not written since. False
     #: too where no sync said, as in a record from before.
@@ -340,6 +427,14 @@ class Pair:
     #: says nothing of whose it was, and a removal is read as the track's only off one named
     #: alone. Said anew by each snapshot, and empty where none said, as in a record from before.
     matched: Mapping[str, Mapping[str, str]] = field(default_factory=lambda: MappingProxyType({}))
+    #: U1220. The highest update count of the rekordbox database anything here was remembered
+    #: at. A database counting lower is an older copy put back. None where no write said, as in
+    #: a record from before it was kept, which reads as it always did.
+    counted: int | None = None
+    #: U1220. When what this remembers of rekordbox was let go of, the database having been
+    #: replaced, until a snapshot says it anew. What a write recorded before then says of
+    #: rekordbox describes the database replaced.
+    forgotten: str = ""
 
     @property
     def side_skipped(self) -> bool:
@@ -405,11 +500,51 @@ class Pair:
             record["asked"] = {track: dict(said) for track, said in sorted(self.asked.items())}
         if self.owed:
             record["owed"] = list(self.owed)
+        if self.put_before:
+            record["put_before"] = list(self.put_before)
         if self.order_told:
             record["order_told"] = True
         if self.matched:
             record["matched"] = {track: dict(rows) for track, rows in sorted(self.matched.items())}
+        if self.counted is not None:
+            record["counted"] = self.counted
+        if self.forgotten:
+            record["forgotten"] = self.forgotten
         return record
+
+    @property
+    def remembers_rekordbox(self) -> bool:
+        """Whether anything here says what rekordbox held or how it stood (U1220)."""
+        order = self.order_left
+        return bool(
+            self.rekordbox is not None
+            or self.owed
+            or self.order_told
+            or self.matched
+            or order is not None
+            and order.rekordbox
+        )
+
+    def without_rekordbox(self, at: str) -> Pair:
+        """This pair with nothing remembered of rekordbox, let go of ``at`` (U1220).
+
+        THE ACCOUNT'S SIDE STAYS WHOLE, since the account is as it was: what it held, its
+        dates, readings and orders, what it withdrew, and the ``asked`` tracks, which say what
+        a write put there and are read past ``at`` alone. ``links`` stay, a match being read
+        only while its row is there. NO REMOVAL IS READ FROM WHAT IS LEFT, since a track
+        rekordbox lacks is one it was never known to hold.
+        """
+        order = self.order_left
+        return replace(
+            self,
+            rekordbox=None,
+            owed=(),
+            order_told=False,
+            matched=MappingProxyType({}),
+            order_left=None if order is None else order.without_rekordbox(),
+            counted=None,
+            forgotten=at,
+        )
 
 
 #: The two sides a released playlist is recorded under.
@@ -630,36 +765,7 @@ class PairStore:
         ):
             raise refused("says what a write left as something that is not tracks")
         ordered = value.get("order_left")
-        if ordered is not None and not (
-            isinstance(ordered, Mapping)
-            and _ids(ordered.get("account"))
-            and _ids(ordered.get("rekordbox"))
-            and ordered.get("leader") in (ACCOUNT_SIDE, REKORDBOX_SIDE)
-            and _moment(ordered.get("at"))
-            and isinstance(ordered.get("finishing", ""), str)
-            and _ids(ordered.get("owed", []))
-            and isinstance(ordered.get("finished", False), bool)
-            and isinstance(ordered.get("finished_at", ""), str)
-            and isinstance(ordered.get("sent_at", ""), str)
-            and isinstance(ordered.get("stops_alone", False), bool)
-            and all(
-                isinstance(ordered.get(said, []), list) and all(_ids(one) for one in ordered.get(said, []))
-                for said in ("may_stand", "stop_left")
-            )
-            and _ids(ordered.get("added", []))
-            and _ids(ordered.get("returned", []))
-            and isinstance(ordered.get("unseen", []), list)
-            and isinstance(ordered.get("leading", []), list)
-            and all(
-                isinstance(one, Mapping)
-                and _ids(one.get("account"))
-                and _ids(one.get("tracks"))
-                and _ids(one.get("moved"))
-                and set(one["moved"]) <= set(one["tracks"]) <= set(one["account"])
-                and isinstance(one.get("by_stop", False), bool)
-                for one in (*ordered.get("unseen", []), *ordered.get("leading", []))
-            )
-        ):
+        if ordered is not None and not _is_order(ordered):
             raise refused("says the order a write left as something that is not one")
         ways = value.get("order_ways", [])
         past = value.get("read_past", [])
@@ -678,8 +784,17 @@ class PairStore:
         owed = value.get("owed") or []
         if not _ids(owed):
             raise refused("says which tracks are owed a place as something that is not ids")
+        put_before = value.get("put_before") or []
+        if not _ids(put_before):
+            raise refused("says which tracks an order put before another as something that is not ids")
         if not isinstance(value.get("order_told", False), bool):
             raise refused("says whether its orders are as they were made as something that is not yes or no")
+        counted = value.get("counted")
+        if counted is not None and type(counted) is not int:
+            raise refused("says the update count of the database it was read from as something that is not one")
+        forgotten = value.get("forgotten", "")
+        if not isinstance(forgotten, str):
+            raise refused("says when it let go of rekordbox as something that is not a time")
         return Pair(
             account_id=account_id,
             rekordbox_id=rekordbox_id,
@@ -702,21 +817,7 @@ class PairStore:
             returned=tuple(returned),
             left=None if left is None else tuple(left["tracks"]),
             left_at="" if left is None else left["at"],
-            order_left=None if ordered is None else OrderLeft(
-                tuple(ordered["account"]), tuple(ordered["rekordbox"]), ordered["leader"],
-                ordered["at"], ordered.get("finishing", ""),
-                _unseen(ordered.get("unseen", [])),
-                tuple(ordered["owed"]) if "owed" in ordered else None,
-                ordered.get("finished", False),
-                ordered.get("finished_at", ""),
-                ordered.get("sent_at"),
-                ordered.get("stops_alone", False),
-                tuple(tuple(one) for one in ordered.get("may_stand", [])),
-                tuple(ordered.get("added", [])),
-                tuple(ordered.get("returned", ())),
-                _unseen(ordered["leading"]) if "leading" in ordered else None,
-                tuple(tuple(one) for one in ordered.get("stop_left", [])),
-            ),
+            order_left=None if ordered is None else _order_of(ordered),
             order_ways=tuple((tuple(start), tuple(end)) for start, end in ways),
             read_past=tuple(tuple(one) for one in past),
             ways_before=tuple(
@@ -724,8 +825,11 @@ class PairStore:
             ),
             asked=MappingProxyType({track: dict(said) for track, said in asked.items()}),
             owed=tuple(owed),
+            put_before=tuple(put_before),
             order_told=value.get("order_told", False),
             matched=_matched(value.get("matched")),
+            counted=counted,
+            forgotten=forgotten,
         )
 
     def _stop_reading(self, account_id: str, value: Any) -> StopReading:
@@ -838,6 +942,7 @@ class PairStore:
         name: str | None = None, account_added: Mapping[str, str] | None = None,
         kept_off: Sequence[str] = (), returned: Sequence[str] = (),
         asked: Mapping[str, Mapping[str, str]] | None = None, owed: Sequence[str] = (),
+        put_before: Sequence[str] = (),
         ways_before: Sequence[tuple[str, Way]] = (), order_told: bool = False,
         matched: Mapping[str, Mapping[str, str]] | None = None,
     ) -> Pair:
@@ -852,8 +957,9 @@ class PairStore:
         what is kept of the adds of writes before this one, and only with a side,
         as ``owed`` (R-3070) replaces the tracks held owed their place, ``ways_before``
         (R-3085) the ways the account's order went before it, ``order_told`` (R-3113)
-        what is held of the two orders and ``matched`` (R-3195) the rows each track was read as,
-        which one that does not say them lets go of.
+        what is held of the two orders, ``put_before`` (R-3131) the tracks an order put
+        before one not read and ``matched`` (R-3195) the rows each track was read as, which
+        one that does not say them lets go of.
         """
         with self._locked():
             pairs = self._load()
@@ -895,8 +1001,11 @@ class PairStore:
                 ways_before=tuple(ways_before)[-WAYS_KEPT:] if moved else held.ways_before,
                 asked=MappingProxyType(dict(asked or {})) if moved else held.asked,
                 owed=tuple(owed) if moved else held.owed,
+                put_before=tuple(put_before) if moved else held.put_before,
                 order_told=bool(order_told) if moved else held.order_told,
                 matched=_matched(matched) if moved else held.matched,
+                # U1220. ONLY REKORDBOX'S OWN SIDE SAYS IT ANEW.
+                forgotten="" if rekordbox is not None else held.forgotten,
             )
             pairs[str(account_id)] = pair
             self._write(pairs)
@@ -910,7 +1019,8 @@ class PairStore:
             if held is None:
                 return None
             pair = replace(held, **changes)
-            # R-3041. A READING ANOTHER TAKES THE PLACE OF was still one the provider served.
+            # R-3041. A READING ANOTHER TAKES THE PLACE OF was still one the provider served, but for
+            # a track it lacked that R-3143 gave a place, which costs a later stop one more wait at most.
             gone = [one for one in held.readings if one not in pair.readings]
             if gone:
                 pair = replace(pair, read_past=_latest((*held.read_past, *gone)))
@@ -964,6 +1074,33 @@ class PairStore:
         where it is said last (R-3041).
         """
         return self._replace(account_id, order_left=order, order_ways=_latest(ways))
+
+    def count(self, account_id: str, usn: int) -> Pair | None:
+        """Say the database this pair is remembered from had counted ``usn`` updates, never lower than said (U1220)."""
+        held = self.get(account_id)
+        if held is None or held.counted is not None and held.counted >= usn:
+            return held
+        return self._replace(account_id, counted=int(usn))
+
+    def forget_rekordbox(self, *, above: int | None = None) -> tuple[str, ...]:
+        """Let go of what every pair remembers of rekordbox, its database having been replaced (U1220).
+
+        ``above`` keeps to the pairs remembered from a database that had counted more updates
+        than that one, which an older copy put back by hand is told by. WHEN IS KEPT ON EACH, one
+        that remembered nothing too, since a write that stopped before then says what the old
+        database held. Answers the account ids of those that did remember something.
+        """
+        with self._locked():
+            pairs = self._load()
+            going = [
+                one for one in pairs.values() if above is None or one.counted is not None and one.counted > above
+            ]
+            at = timestamp()
+            for one in going:
+                pairs[one.account_id] = one.without_rekordbox(at)
+            if going:
+                self._write(pairs)
+            return tuple(sorted(one.account_id for one in going if one.remembers_rekordbox))
 
     def date(self, account_id: str, dates: Mapping[str, str]) -> Pair | None:
         """Keep the account's added dates beside the snapshot held, which stays as it was (R-3035).

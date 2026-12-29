@@ -3,6 +3,8 @@
 Read and explained by ``tests/_pinned_reserved_populations.py``."""
 
 KEBAB_LITERALS = {
+    # 2026-12-29, U1234.
+    'cli/record_cleanup.py': ['job-driver-held', 'latin-1', 'path-permission-denied', 'utf-8'],
     # 2026-12-23, U1184: the line a playlist queued by hand carries, a warning code.
     'cli/verbs/intake_playlist.py': ['intake-playlist-by-hand'],
     # 2026-12-22, U1203.
@@ -14,7 +16,6 @@ KEBAB_LITERALS = {
         'provider-account-rebind-no-terminal',
     ],
     'cli/__init__.py': [
-        'config-unusable',
         # 2026-11-06, R-1334: 'decision-required' left, the screen test moved to render.
         'decision-unknown-gate',
         'internal-error',
@@ -24,7 +25,11 @@ KEBAB_LITERALS = {
         # 2026-12-17, U1130: the warning a run carries when the provider client logged an error.
         'provider-client-log',
         'provider-spend',
+        # 2026-12-29, U1226: the warning a failed run whose record could not be written is named under.
+        'run-unrecorded',
     ],
+    # 2026-12-29, U1226: the dispatcher's own conversion of an exception moved here.
+    'cli/faults.py': ['config-unusable', 'internal-error', 'utf-8'],
     'cli/converge.py': ['not-compared'],
     'cli/cutover.py': [
         'cutover-already-recorded',
@@ -430,6 +435,8 @@ NAMED_WITH_OWN = {
 }
 
 LITERAL_HOLDERS = {
+    # 2026-12-29, U1234: a running job, or a record another command holds, refuses the rewrite.
+    'cli/record_cleanup.py': ['job-driver-held', 'path-permission-denied'],
     # 2026-12-22, U1203.
     'cli/verbs/tag_measure.py': ['library-volume-unmounted', 'source-missing'],
     # 2026-12-22, U1199: the retry names the drive refusal it waits on, raised by core/config.py.
@@ -475,12 +482,12 @@ LITERAL_HOLDERS = {
         'source-missing',
     ],
     'cli/__init__.py': [
-        'config-unusable',
         # 2026-11-06, R-1334: 'decision-required' left, the screen test moved to render.
         'decision-unknown-gate',
         'internal-error',
         'module-extras-missing',
     ],
+    'cli/faults.py': ['config-unusable', 'internal-error'],  # 2026-12-29, U1226
     'cli/cutover.py': [
         'cutover-already-recorded',
         'cutover-root-unresolved',
@@ -574,6 +581,7 @@ LITERAL_HOLDERS_WITH_INTEGER = frozenset({
     'cli/fork.py',  # 2026-11-30, U981: a volume name's length limits.
     'cli/schedule.py',  # 2026-11-21, U295: launchctl's not found code and its timeout.
     'cli/output.py',
+    'cli/faults.py',  # 2026-12-29, U1226: how many traceback files are kept, and how long one may be.
     'cli/tag_writes.py',  # 2026-12-10, U1103: how many files the report names.
     'cli/sync_land.py',  # 2026-12-18, U1149: the thirty tracks over which rekordbox may be open.
 })

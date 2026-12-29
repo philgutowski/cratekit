@@ -942,7 +942,8 @@ LATER_VERBS: tuple[Entry, ...] = (
         summary=(
             "give every downloaded custom playlist on the account its permanent "
             "twin in rekordbox's Custom Playlists <year> folder, or in the folder its "
-            "account folder names or is mapped to, paired to stay one list, and move a twin "
+            "account folder or the first word of its name is mapped to, or its account folder "
+            "names, paired to stay one list, and move a twin "
             "there once it has one"
         ),
         module="cratekit.sync.twins_cli", builder="build", handler_key="sync.twins",
@@ -1391,5 +1392,19 @@ LATER_VERBS: tuple[Entry, ...] = (
             ),
             CLOUD_SYNC_UNREADABLE_GATE,
         ),
+    ),
+    # ── A credential an older build wrote, out of the records (U1234) ──────
+    Entry(
+        name="repair.records",
+        summary=(
+            "count, in Cratekit's own records, the account credentials an older build "
+            "wrote in a refused address, and with --apply take them out"
+        ),
+        module="cratekit.cli.verbs.repair_records", builder="build",
+        handler_key="repair.records",
+        # Core, not the ``repair`` module: core writes left them there.
+        emits=frozenset({"diagnostic"}), output_schema="diagnostic/1",
+        #: Cratekit's own state alone, never the database or a file of the library's.
+        writes=frozenset(),
     ),
 )

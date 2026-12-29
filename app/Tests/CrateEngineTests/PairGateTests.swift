@@ -158,6 +158,55 @@ final class PairGateTests: XCTestCase {
         XCTAssertNil(read.unavailable("apply"))
     }
 
+    // MARK: an order alone (U1224)
+
+    func testAnOrderMadeOnTidalSaysHowManyRekordboxTracksMoveNeverNoTrackChanges() throws {
+        let summary = try XCTUnwrap(try screen("run_show_pair_order_rekordbox").summary)
+        XCTAssertEqual(summary.headline.first, "1 playlist pair changes in rekordbox: 2 tracks moved to another place.")
+        XCTAssertEqual(summary.tracks, ["My Sunset, paired with Sunset Warmup: 2 tracks moved to another place"])
+    }
+
+    func testAnOrderMadeInRekordboxSaysHowManyAccountTracksMove() throws {
+        let read = try screen("run_show_pair_order_account")
+        XCTAssertEqual(read.name, GateScreen.pairAccountGate)
+        let summary = try XCTUnwrap(read.summary)
+        XCTAssertEqual(summary.headline.first, "1 playlist pair changes on the account: 1 track moved to another place.")
+        XCTAssertEqual(summary.tracks, ["Sunset Warmup, paired with My Sunset: 1 track moved to another place"])
+    }
+
+    /// One pair's screen as an older crate wrote it, with no count of moved tracks.
+    private func older(_ items: String, cut: JSONValue? = nil, rekordbox: Bool = true) throws -> GateSummary {
+        let shown = try JSONDecoder().decode(JSONValue.self, from: Data("""
+            {"pairs to sync": [{"pair": "a", "account": "Warmup", "twin": "Warmup twin",
+              "rekordbox_adds": 0, "rekordbox_removes": 0, "account_adds": 0, "account_removes": 0,
+              "acquire": 0, "on_hold": 0, "writes": true}], "items": \(items)}
+            """.utf8)).objectValue ?? [:]
+        return GateSummary.pairs(shown, cut: cut, rekordbox: rekordbox)
+    }
+
+    func testAnOlderPlanWithAnOrderAndNoCountSaysTheOrderChanges() throws {
+        let order = #"[{"pair": "a", "side": "rekordbox", "action": "order", "tracks": 9}]"#
+        let summary = try older(order)
+        XCTAssertEqual(summary.headline, ["1 playlist pair changes in rekordbox: the order of 1 playlist changed."])
+        XCTAssertEqual(summary.tracks, [
+            "Warmup twin, paired with Warmup: its order changed, by how many tracks is not shown here",
+        ])
+        // The other side's gate, whose order stands, says nothing moved there.
+        let other = try older(order, rekordbox: false)
+        XCTAssertEqual(other.headline,
+            ["No track changes on the account; approving records 1 playlist pair as synced on this side."])
+        XCTAssertEqual(other.tracks, ["Warmup, paired with Warmup twin: no track changes on this side"])
+    }
+
+    func testAnOlderPlanCutShortSaysTheOrderIsNotShownNeverNoTrackChanges() throws {
+        let cut: JSONValue = .object(["lists": .object(["items": .object(["kept": .number(0), "left_out": .number(3)])])])
+        let summary = try older("[]", cut: cut)
+        XCTAssertEqual(summary.headline,
+            ["Whether a track changes place in rekordbox is not shown here; Details says how to see the whole plan."])
+        XCTAssertEqual(summary.tracks.first,
+            "Warmup twin, paired with Warmup: whether its order changes is not shown here")
+    }
+
     func testAScreenWithoutThePairsFactSaysItIsNotShownNeverNothing() {
         let summary = GateSummary.pairs([:], cut: nil, rekordbox: true)
         XCTAssertTrue(summary.headline.first?.contains("not shown here") == true, "\(summary.headline)")

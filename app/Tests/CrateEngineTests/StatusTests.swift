@@ -242,6 +242,13 @@ final class StatusTests: XCTestCase {
         ])
     }
 
+    /// U1226: the record written as a night begins, true of one running and of one killed.
+    func testANightThatStartedIsNeverSaidToHaveEnded() {
+        let line = "night of 2025-12-31, run at 03:17: started, running now"
+        let started = NightPass(outcome: "started", line: line, gateRun: nil, passRun: nil, staging: nil)
+        XCTAssertEqual(StatusMenu.nightWords(started), "started and has not said how it ended")
+    }
+
     func testBackupAgesAreWholeDaysAndTheirStatesAreSaid() {
         XCTAssertEqual(StatusMenu.days(0), "under a day")
         XCTAssertEqual(StatusMenu.days(86_399), "under a day")
