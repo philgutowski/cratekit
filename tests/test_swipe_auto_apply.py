@@ -468,8 +468,9 @@ def test_a_like_a_skip_and_a_kept_dislike_carry_no_false_wait(tree, db, switched
     shown = _history(app, token)
     assert shown["3:like"] == (str(answers.State.WAITING), "")
     assert shown["4:skip"] == (str(answers.State.WAITING), "")
-    # Kept by a playlist of yours, the plan leaves it: nothing promised.
-    assert shown["2:dislike"] == (str(answers.State.WAITING), "")
+    # Kept by a playlist of yours, the plan leaves it: nothing promised, and why is said (U1230).
+    assert shown["2:dislike"] == (
+        str(answers.State.WAITING), "waits: kept, in a playlist of yours: Warmup")
 
 
 def test_with_the_setting_off_a_like_promises_no_person_will_apply_it(tree, db, on, tmp_path, offline):

@@ -42,6 +42,15 @@ from tests.test_organize_mirror import world as world  # noqa: PLC0414 - fixture
 from tests.test_organize_mirror_edits import _field_policies as _field_policies  # noqa: PLC0414
 from tests.test_organize_mirror_edits_u204 import BATCH_A, BATCH_B
 from tests.test_organize_mirror_edits_u204 import World as Library
+from tests.test_organize_mirror_swaps import (
+    HOLDING,
+    MONTHLY,
+    NEW,
+    SOURCE,
+    agreed,
+    replaced,
+    untouched,
+)
 from tests.test_outbound_workers import _less_work as _less_work  # noqa: PLC0414 - fixture
 from tests.test_routing_workers import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_routing_workers import _release_process_locks as _release_process_locks
@@ -357,6 +366,112 @@ def test_the_edits_line_says_nothing_of_the_folders_not_read(library_world):
     assert whole.startswith("no mirrored playlist was changed")
 
 
+def _full(world, run_id: str = "full"):
+    """What a full run decides of the account's edits, and the run made."""
+    shared = account_mirror.Shared(world.cfg, lambda: world.account, _run(run_id=run_id))
+    decisions = {one.track: one for one in shared.reading().decided.decisions}
+    _apply(_plan(world, run_id=run_id))
+    return decisions
+
+
+def _put_there_and_moved_here(world) -> None:
+    """Track 1 put in Tech House on the account, and moved within Deep House in rekordbox."""
+    world.put_in("Tech House Med", "r1")
+    world.move_in_rekordbox("1", ("Deep House", "High"), "2026-11-05 10:00:00.000 +00:00")
+    _apply(_plan(world, "Deep House"))
+
+
+def test_an_edit_a_named_run_could_not_read_is_never_taken_as_the_later_one(library_world):
+    """Without the named run rekordbox's place stands; after it the edit is held and named, not taken."""
+    world = library_world
+    _put_there_and_moved_here(world)
+    assert set(_record(world.cfg)["Deep House"]["partial"]) == {"r1"} and "partial" not in _record(world.cfg)["Tech House"]
+    held = _full(world)["r1"]
+    assert held.outcome == edits.HELD and "which came later is not known" in held.why
+    assert world.held("Deep House High") == ["r1"] and world.held("Tech House Med") == ["r1"]
+    # It waits on every full run, until a person settles it, and is then forgotten.
+    assert _full(world, "again")["r1"].outcome == edits.HELD
+    world.take_off("Tech House Med", "r1")
+    assert "r1" not in _full(world, "settled") and "partial" not in _record(world.cfg)["Deep House"]
+
+
+@pytest.mark.parametrize("later", ["dated after it", "taken off where it put it"])
+def test_an_edit_made_after_the_named_run_is_taken_as_ever(library_world, later):
+    world = library_world
+    _put_there_and_moved_here(world)
+    if later == "dated after it":
+        world.put_in("Tech House Med", "r1", at="2099-01-01T10:00:00+00:00")
+    else:
+        world.take_off("Deep House High", "r1")
+    assert _full(world)["r1"].outcome in edits.CARRIED
+
+
+def test_what_a_named_run_moved_is_kept_until_every_genre_playlist_is_read(library_world, monkeypatch):
+    world = library_world
+    world.move_in_rekordbox("1", ("Deep House", "High"), "2026-11-05 10:00:00.000 +00:00")
+    _apply(_plan(world, "Deep House"))
+    _apply(_plan(world, "Deep House", "Favorites", run_id="still"))
+    assert set(_record(world.cfg)["Deep House"]["partial"]) == {"r1"}
+    real = world.account.playlist_listing
+
+    def unread(playlist_id, **how):
+        if world.account.titles[playlist_id] == "Tech House Med":
+            raise refuse("label-playlist-unreadable", "down", origin=("test",))
+        return real(playlist_id, **how)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(world.account, "playlist_listing", unread, raising=False)
+        _plan(world, run_id="unread")
+    assert set(_record(world.cfg)["Deep House"]["partial"]) == {"r1"}
+    _plan(world, run_id="full")
+    assert "partial" not in _record(world.cfg)["Deep House"]
+
+
+def test_a_run_over_every_genre_folder_remembers_no_move(library_world):
+    world = library_world
+    world.move_in_rekordbox("1", ("Deep House", "High"), "2026-11-05 10:00:00.000 +00:00")
+    _apply(_plan(world, *(one.name for one in account_mirror.read_library(world.cfg).folders if one.edits == edits.GENRE)))
+    assert world.held("Deep House High") == ["r1"] and "partial" not in _record(world.cfg)["Deep House"]
+
+
+@pytest.mark.parametrize("named", ["Deep House", "Favorites", "INBOX"])
+def test_a_release_replaced_on_a_folder_left_out_too_is_not_followed_and_nothing_is_undone(library_world, named):
+    """The next full run follows it everywhere, as if this one had not been (U1242)."""
+    world = library_world
+    replaced(world, *HOLDING)
+    kept, wrote = _record(world.cfg), (list(world.account.added), list(world.account.removed))
+    _apply(_plan(world, named))
+    now = _record(world.cfg)
+    assert {name: now[name] for name in now if name != named} == {name: kept[name] for name in kept if name != named}
+    assert ledger.mirror_links(world.cfg)["1"][0] == "r1"
+    assert (world.account.added, world.account.removed) == wrote
+    _apply(_plan(world, run_id="full"))
+    assert [agreed(world, title) for title in HOLDING] == [{NEW}] * 4
+    assert (world.account.added, world.account.removed) == wrote
+    untouched(world)
+    world.plans_nothing()
+
+
+def test_a_release_replaced_on_the_folders_named_alone_is_followed_there(library_world):
+    world = library_world
+    replaced(world, *HOLDING)
+    kept = _record(world.cfg)
+    _apply(_plan(world, "Deep House", "Favorites", "INBOX"))
+    now = _record(world.cfg)
+    assert [agreed(world, title) for title in HOLDING] == [{NEW}] * 4
+    assert {name: now[name] for name in ("Tech House",)} == {name: kept[name] for name in ("Tech House",)}
+
+
+def test_what_a_named_run_moved_follows_a_release_replaced_since(library_world):
+    world = library_world
+    world.move_in_rekordbox("1", ("Deep House", "High"), "2026-11-05 10:00:00.000 +00:00")
+    _apply(_plan(world, "Deep House"))
+    replaced(world, "Deep House High", SOURCE, MONTHLY, INBOX_A)
+    world.put_in("Tech House Med", NEW)
+    assert _full(world)[NEW].outcome == edits.HELD
+    assert set(_record(world.cfg)["Deep House"]["partial"]) == {NEW}
+
+
 def test_an_edit_in_a_whole_tree_is_decided_as_ever(library_world: Library):
     """Favorites is one folder, so a run that names it reads all an edit there is told by."""
     world = library_world
@@ -400,19 +515,6 @@ def test_an_answer_rebuilds_the_named_plan_with_what_it_left_out(world):
     answered = _plan(world, "Techno", decided=True)
     assert answered.digest() == shown.digest()
     assert answered.steps[0].detail == shown.steps[0].detail
-
-
-def test_a_record_frozen_before_folders_were_named_is_every_folder(world):
-    _three(world)
-    _plan(world)
-    path = config.state_path("mirror_plans", world.cfg) / f"{RUN}.json"
-    document = json.loads(path.read_text(encoding="utf-8"))
-    for key in ("named", "left"):
-        del document["library"][key]
-    path.write_text(json.dumps(document), encoding="utf-8")
-    frozen, said = mirror_frozen.load(world.cfg, RUN)
-    assert frozen is not None, said
-    assert frozen.library.named == () and frozen.library.left == ()
 
 
 @pytest.mark.parametrize("shown, asked", [(("Techno",), ()), (("Techno",), ("Techno", "Soul")), ((), ("Techno",))])

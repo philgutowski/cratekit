@@ -15,7 +15,8 @@ Each row's standing vocals answer still waiting gets the first answer that holds
 * ``no effect, it leaves the collection on this pass``: a dislike on this pass
   removes it, and its My Tag links with it (U1051), so a tag written now goes too;
 * ``no effect, not the track the phone was shown``: its artist, title or file
-  differs, so the answer may be about another track;
+  differs by more than the title's key and tempo head (U1230), so the answer may
+  be about another track;
 * ``left, no My Tag can be made here``: the library has no template to make the
   Vocals category or a value in it, so the answer stays waiting;
 * ``vocals``: applied, with the values it adds, none when the row already
@@ -73,16 +74,7 @@ def standing(history: Iterable[answers.Recorded]) -> tuple[answers.Recorded, ...
 
 def replaced(history: Sequence[answers.Recorded]) -> tuple[answers.Recorded, ...]:
     """Every vocals answer still waiting that is not its row's standing one, in arrival order."""
-    stands = {
-        one.vocals.arrival for one in answers.latest(history).values() if one.vocals is not None
-    }
-    return tuple(
-        one
-        for one in history
-        if one.answer.kind is answers.Kind.VOCALS
-        and one.state is answers.State.WAITING
-        and one.arrival not in stands
-    )
+    return answers.replaced(history, answers.Kind.VOCALS)
 
 
 @dataclass(frozen=True, slots=True)

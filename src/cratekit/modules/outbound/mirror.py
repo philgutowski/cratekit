@@ -322,15 +322,26 @@ class Matcher:
             self._link(row.content_id, remote, isrc)
         return remote, reason
 
-    def adopt(self, content_id: str, remote: str) -> None:
-        """Answer one row as the account track a mirror download fetched it as (U204).
+    def code(self, content_id: str, row: Row | None = None) -> str:
+        """The recording code one row is matched by, or ``""`` (U1242).
+
+        The code it was asked under, else ``row``'s own, the database's or its
+        file's, else its link's. Asks the provider nothing.
+        """
+        asked = self._seen.get(content_id, ("", "", ""))[1]
+        own = asked or (self._identity(row).isrc if row is not None else "")
+        return own or self._links.get(content_id, ("", ""))[1]
+
+    def adopt(self, content_id: str, remote: str, isrc: str = "") -> None:
+        """Answer one row as the account track a mirror download fetched it as (U204),
+        or as the release the service put in place of its own (U1242), under ``isrc``.
 
         That row is that very track, so it is linked as it even where the
         provider broke a tie toward another release; called before any plan
         reads the rows, so every plan of the run reads one answer.
         """
         content_id, remote = str(content_id), str(remote)
-        isrc = self._seen.get(content_id, ("", "", ""))[1]
+        isrc = isrc or self._seen.get(content_id, ("", "", ""))[1]
         self._seen[content_id] = (remote, isrc, "")
         self._link(content_id, remote, isrc)
 

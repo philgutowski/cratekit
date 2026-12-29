@@ -341,8 +341,8 @@ the same facts as one object, `data.summary.glance`: both backup ages, whether
 rekordbox is `closed`, `open` or `unknown`, the running jobs, every run at a
 gate (with whether it writes the database and whether `crate run retire`
 would retire it), the last night pass as `crate sync night --last` reads
-it, and `swipe`: each phone's answers waiting, the last apply (when, by whom,
-and how many dislikes, favourites and genres it applied) and why answers
+it, and `swipe`: each phone's answers waiting that a review can act on (U1230), the last apply (when, by whom,
+and how many dislikes, favourites, genres, vocals answers and energy bands it applied) and why answers
 wait, one of `none`, `rekordbox_open`, `backup_stale` or `needs_person`, as
 the last unattended run recorded it, `over_limit`, null or `{remove, limit}` while
 answers wait because that run would have removed more tracks than
@@ -442,7 +442,8 @@ review`, `They wait until rekordbox is closed`, `They wait for a fresh
 backup`, `They apply at the phone's next sync`), what is in the way now (`In
 the way now: rekordbox is open; a backup is five days old or of unknown age`,
 or `Rekordbox, the backups and the volume: clear now`, U1080) and the last
-apply (`Last applied 2 days ago by the Mac app: 1 removed`, zeros left out),
+apply (`Last applied 2 days ago by the Mac app: 1 removed, 2 energy bands set`,
+zeros left out),
 under Needs you, Library, Sync and night pass, Phones and swipes, Jobs and
 Older approvals, a problem in red. Every id, code and instant the window
 showed before is still there, selectable, under a **Details** disclosure in
@@ -780,7 +781,10 @@ removal limit (U1235) holds dislikes and favourites alone, so genres, vocals
 and energy wait for the Review after it. A
 refusal (rekordbox opened meanwhile, a backup five days old, the volume away,
 a rehearsal that fails or differs, nothing waiting) is said in an alert and
-in the Phones and swipes section, and no gate window opens.
+in the Phones and swipes section, and no gate window opens. N counts only the
+answers a review can act on (U1230): one the last plan left, kept or found of no
+effect is not in it, and a review that finds nothing to apply names each such
+answer with why.
 
 Under the Phones line, the swipe menu (U1011) shows the phone's side, read at
 launch and when the menu opens and never on the minute, each fact from a verb under
@@ -4096,7 +4100,8 @@ crate swipe unheart
   a Delete after a Keep removes it, while a removal already applied is never
   undone by a later Keep. Vocals, genre and energy each keep their own latest.
   Every answer stays in the history. `swipe verdicts` names each answer's
-  phone by its paired name (`label`), and beside a row's standing swipe the
+  phone by its paired name (`label`), says beside each waiting one why it waits
+  (`waits`), and beside a row's standing swipe the
   swipe it replaced when another phone gave that one (`reverses`), so a cross
   phone reversal shows (U1058).
 - **Undo.** Retracts that phone's last swipe on the row made at or before it, while
@@ -4106,6 +4111,29 @@ crate swipe unheart
 - **States.** `waiting`, `applied`, `kept` with its reason, or `no effect` with
   its reason. The answers live in `.cratekit/local/swipe/`, a restore
   leaves them as they are, and a fork starts without them.
+- **Still the track the phone was shown** (U1230). For every kind of answer a row
+  is the track shown when its artist and file location are the ones dealt and
+  its title is too, one leading key and tempo head apart: `crate analyze adopt`
+  gives a title its head after the phone was dealt it, so a head added, changed
+  or taken off since is the same track. Any other difference is not: a word of
+  the title, its case, a key or a tempo alone, a head at the end, a lossy
+  marker, another artist, a moved file. A dislike of such a row removes nothing.
+- **Which answers are counted as waiting** (U1230). Sift's status and Stats,
+  `crate status` and the menu bar app read one count, of the answers a pass
+  would write something for. Left out are an answer a later one replaced, a
+  genre only confirmed, and one the last plan that read it left, kept or found
+  of no effect, such as one on a row that is no longer the track shown. Each
+  stays `waiting`, and `crate swipe verdicts` and the phone's History say why.
+  What a plan said holds only while what its reason rests on does, and an
+  answer is counted again, until a plan reads it, once that changes: a dislike
+  kept by a playlist of yours rests on the rekordbox database, the keep folders
+  and what a dislike may do, a genre or an energy answer left for its file on
+  that file, one the taxonomy cannot place on the taxonomy too. One that is
+  finished, or whose row is no longer the track shown, rests on none of them
+  and stays out until a new answer or an undo reaches its row or a plan of its
+  kind finds otherwise: a phone's sync plans the swipes, and a review, an
+  Approve or Sift's Stats every kind. A plan made with the library volume away changes no
+  count.
 - **What a dislike would do.** `crate swipe plan` answers each row's
   standing dislike, the one the latest rule picks, against a read only copy
   of the database and writes nothing to it: `no effect` when the row is
@@ -4247,7 +4275,8 @@ crate swipe unheart
   refuses over once the rest has landed, leaves its answer waiting here and
   is named, and the pass goes on. A `verified` answer is a record only: it
   writes nothing, never starts a pass of its own, and reads `no effect` once
-  a pass runs. A genre the active taxonomy no longer declares is `kept` with
+  a pass runs, and so does an earlier genre answer a later one replaced, the
+  later one waiting or applied already (U1230). A genre the active taxonomy no longer declares is `kept` with
   that reason, and so is a file holding several genres. A row the pass takes
   out of the collection gets the removal alone, its genre answer `no
   effect`; a dislike kept by a playlist of yours, or left, does not hold the
@@ -4584,7 +4613,7 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   at start, after each sync and when the connection comes back, and shows it
   in the Stats sheet's The Mac card, never on the swipe screen, where a dot on
   the Stats button is the one sign that the Mac waits on something (U1048,
-  U1053). The line reads `Applied 2h ago: 9 deleted, 1 favourited` after an apply, or how
+  U1053). The line reads `Applied 2h ago: 9 deleted, 1 favourited, 2 energy bands` after an apply, or how
   many of this phone's answers wait and on what, naming every blocker the Mac
   reads now together (U1080: `3 answers waiting until rekordbox is closed and a
   fresh backup`, `3 answers waiting until rekordbox is closed`, `3 answers
@@ -4969,7 +4998,7 @@ genre folder, `Favorites`, `INBOX` or `WIP` (U1246). With any other step it is
 refused, and so is a name that is not mirrored, which lists those that are. The
 gate says which folders its plan covers, and an answer continued over other folders
 is refused. The folders left out are not read on Tidal, written or recorded, and the
-next full mirror plans them as if this run had not been. Three things wait for it,
+next full mirror plans them as if this run had not been. Some things wait for it,
 each because a folder left out has a say in it:
 
 - A track that moved in rekordbox from a named folder to one left out stays on its
@@ -4978,7 +5007,12 @@ each because a folder left out has a say in it:
   and the playlist left out that still lists it is named.
 - With any genre folder left out, an edit you made on Tidal to a named genre playlist
   is held as you made it, since where else you put the track is not read. Taken in by
-  `mirror-edits` or a full organize, it lands as ever.
+  `mirror-edits` or a full organize, it lands as ever. An edit you had made on a genre
+  playlist left out, of a track that same run moved, is held and named by the next full
+  organize, since which came later is not known: file it in rekordbox where you want
+  it, or undo it on Tidal. One you make after that run is taken as ever.
+- A release Tidal replaced that a folder left out holds too is followed by the next
+  full mirror, and nothing of it changes until then.
 - A track Tidal refused is not checked again while a folder left out was refused it
   too, or holds it.
 
@@ -5023,6 +5057,27 @@ does not hold the batch: it is filed, and its playlist kept and named after.
   rekordbox's Genre column keeps the old word until rekordbox reads the file
   again. The first organize after the
   mirror exists reads every difference as rekordbox's.
+- **A track Tidal moves to a new release is not one you took off** (U1242).
+  When the old release leaves a mirrored playlist and a track added there
+  carries the same ISRC, the two are one swap: nothing of the track changes,
+  nothing is taken off, added back or downloaded, and the mirror follows the
+  new release from then on. The gate counts these on a line of their own,
+  `mirror releases replaced by the service`, each named, and never among the
+  edits. If you also moved the new release to another band, genre or month,
+  that move is taken as usual.
+- **A track gone from Tidal that you may not have taken off keeps its genre and
+  energy**, its heart and its INBOX batch, and is named by `mirror-edits`: one
+  whose playlist lists its ISRC under another release, one beside a track you
+  do not hold whose title is like it (which is then not downloaded either),
+  and one Tidal no longer offers, cannot say it offers, or could not be asked
+  about. It stays kept on each playlist it left until that playlist lists it
+  again, whatever Tidal says of it later; only a track Tidal could not be asked
+  about is asked about again. If you did take it off, take it off in rekordbox
+  too. Any other removal is yours, and is taken.
+- **A run that would unfile more than `swipe.auto_apply_max_removals` tracks (50)
+  waits for you**: the gate says the count first, a yes recorded by a session
+  with no terminal is not taken (`organize-over-removal-limit`), and neither
+  side is written until you approve it in the menu bar app or at a terminal.
 - A genre folder's Peak playlist is mirrored like its bands, and an edit on
   Tidal never marks a track or moves a marked one: a track moved into
   `Deep House Peak`, and any edit of a track you marked Peak (moved to a
@@ -7056,7 +7111,7 @@ wins over the profile's preset), `[taxonomy]`, `[naming]`, `[acquisition]`,
 | `swipe.new_days` | 30 (how far back Sift's New downloads reaches by Date Added, read on the Mac) |
 | `swipe.night_clips` | 500 (how many phone clips one `crate sync night` cuts, about a second each; the rest wait for the next run) |
 | `swipe.auto_apply` | false (true applies a phone's dislikes and favourites with nobody at the gate once the swiping has stopped for a minute, U994, U1229, and when rekordbox quits with the menu bar app running, U1012) |
-| `swipe.auto_apply_max_removals` | 50 (the most tracks a run or a phone's automatic Approve may remove with nobody at the gate; a plan that removes more waits for a person, and 0 makes every removal wait, U1235) |
+| `swipe.auto_apply_max_removals` | 50 (the most tracks a run or a phone's automatic Approve may remove with nobody at the gate; a plan that removes more waits for a person, and 0 makes every removal wait, U1235; and the most an `organize` a session approves may unfile, U1242) |
 
 Each `swipe` wait is a whole number of days from 1 to 3650. `swipe.like` is
 `keep` or `playlist`, `swipe.dislike` is `remove` or `mark`, and a phone's cap

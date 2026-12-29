@@ -1682,6 +1682,106 @@ def test_the_process_is_known_by_its_id_and_its_start_as_the_product_spells_them
     ]
 
 
+#: Where the battery keeps its own files, ignored by git. It runs with ``--tb=no``.
+KEPT = REPO_ROOT / ".cloud-battery" / "behaviour-difference.txt"
+
+
+def _kept(said: str, where: Path = KEPT) -> str:
+    """A failed comparison on one line, the scenario, the file and its first differing lines,
+    and whole in the battery's folder where there is one (R-2947), under its commit and time,
+    since a run that passes leaves the last failure's there."""
+    lines = said.splitlines()
+    if where.parent.is_dir():
+        at = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+        commit = compare.head_commit(REPO_ROOT)
+        where.write_text(f"found at {at}, on commit {commit}\n{said}", encoding="utf-8")
+        lines.insert(0, f"kept in {where.relative_to(where.parent.parent)}")
+    return " | ".join(line.strip() for line in lines[:12])
+
+
+def test_a_failed_comparison_says_what_differed_on_one_line_and_keeps_it_whole(tmp_path, capsys):
+    first, second = _pair(
+        tmp_path, lambda root: (root / "library/routed.xml").write_text("<OTHER/>\n", encoding="utf-8")
+    )
+    said = _compared(capsys, first, second, code=1)
+    bare = _kept(said, tmp_path / "none" / "difference.txt")
+    assert "library/routed.xml" in bare and "<OTHER/>" in bare and "\n" not in bare
+    folder = tmp_path / "battery"
+    folder.mkdir()
+    line = _kept(said, folder / "difference.txt")
+    assert line.startswith("kept in battery/difference.txt | ")
+    stamp, _, kept = (folder / "difference.txt").read_text(encoding="utf-8").partition("\n")
+    assert stamp.endswith(f"on commit {compare.head_commit(REPO_ROOT)}") and kept == said
+
+
+#: Loaded beside the stage's own fixtures: the disk's inode numbers, handed out from a chosen
+#: start in the order the files are first asked about.
+NUMBERED_INODES = """
+import os
+
+def pytest_collection_finish():
+    from cratekit.adopt import revert, revert_record
+
+    real, seen = revert_record.identity_of, {}
+
+    def identity_of(path):
+        found = real(path)
+        number = seen.setdefault(found, int(os.environ["FIRST_INODE"]) + len(seen))
+        return f"{found.partition(':')[0]}:1:{number}"
+
+    revert.identity_of = revert_record.identity_of = identity_of
+"""
+
+REVERTED = "adopt/revert_after_an_apply_that_wrote_tags"
+
+
+def _reverted_capture(tmp_path: Path, first_inode: int) -> Path:
+    """The shipped revert scenario's own capture, on a disk that numbers from ``first_inode``."""
+    (tmp_path / "numbered_inodes.py").write_text(NUMBERED_INODES, encoding="utf-8")
+    out, root = tmp_path / f"from-{first_inode}", tmp_path / "root"
+    environment = {
+        name: value for name, value in os.environ.items() if name not in compare.SCRUBBED_ENV
+    }
+    environment.update({
+        compare.ENV_OUT: str(out), "FIRST_INODE": str(first_inode),
+        "PYTHONPATH": str(tmp_path), "PYTHONHASHSEED": "0",
+    })
+    done = subprocess.run(
+        [sys.executable, "-m", "pytest", "tests/behaviour/adopt.py", "-k", REVERTED.partition("/")[2],
+         "-p", "numbered_inodes", "--basetemp", str(root),
+         "-p", "no:cacheprovider", "--tb=short", "-o", "addopts="],
+        capture_output=True, text=True, check=False, cwd=REPO_ROOT, env=environment,
+    )
+    assert done.returncode == 0, done.stdout[-3000:] + done.stderr[-1000:]
+    compare.write_manifest(out, root=root, source="here", checkout="here", only=REVERTED)
+    return out
+
+
+def test_the_inodes_a_disk_gives_out_do_not_order_a_revert_and_its_log_is_still_compared(tmp_path):
+    """R-2947: a revert takes its records in the order of their inodes as text, so files
+    numbered from 7, past 9 to 10, were restored and logged in another order than from 1."""
+    captures = [_reverted_capture(tmp_path, start) for start in (1, 7)]
+    first = captures[0]
+    assert _differences(*captures) == []
+
+    # The log's order and its words are compared as before.
+    held = f"{REVERTED}/tree/state/cratekit/tag_writes.jsonl"
+    lines = (first / held).read_text(encoding="utf-8").splitlines(keepends=True)
+    assert lines[-3] != lines[-2] and '"clear"' in lines[-3] and '"clear"' in lines[-2]
+    for changed in (
+        [*lines[:-3], lines[-2], lines[-3], lines[-1]],
+        [*lines[:-1], lines[-1].replace('"clear"', '"write"')],
+    ):
+        text = "".join(changed)
+        (captures[1] / held).write_text(text, encoding="utf-8")
+        listing = captures[1] / REVERTED / compare.LISTING
+        listed = json.loads(listing.read_text(encoding="utf-8"))
+        listed["state/cratekit/tag_writes.jsonl"]["sha256"] = compare.sha256(captures[1] / held)
+        listing.write_text(json.dumps(listed), encoding="utf-8")
+        [found] = _differences(first, captures[1])
+        assert "tag_writes.jsonl: bytes differ" in found
+
+
 # The real thing: every shipped scenario, captured twice
 
 
@@ -1931,8 +2031,9 @@ def test_two_captures_of_one_commit_are_equal(tmp_path, capsys):
     assert not root.exists() and not compare.source_directory(root).exists()
     assert not root.with_name("root-holder").exists()
 
-    assert _compare(*captures) == 0, capsys.readouterr().out[-4000:]
+    code = _compare(*captures)
     summary = capsys.readouterr().out
+    assert code == 0, _kept(summary)
     assert f"{len(manifest['scenarios'])} scenarios" in summary and "no difference" in summary
 
     # And the two are equal for a reason: each holds real commands, files and rows.

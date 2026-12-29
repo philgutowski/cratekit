@@ -19,6 +19,10 @@ names (U1246, :mod:`cratekit.organize.mirror_scope`). A LIBRARY WRITTEN SINCE TH
 PLAN BEGAN IS SAID, on the gate, by ``crate run show`` and on the answer's result,
 and the answer still applies what its gate showed (R-2809).
 
+A PLAN THAT UNFILES MORE THAN 50 TRACKS WAITS FOR A PERSON (U1242), at
+``swipe.auto_apply_max_removals`` (U1235): a session's yes is not taken, neither
+side is written, and the gate says the count first.
+
 THE DATABASE AREA IS ALWAYS REHEARSED (U1194): its gate shows the rehearsal
 rule's verdict, and once both gates are answered an approved plan with no equal
 rehearsal is refused BEFORE EITHER AREA WRITES. ``--rehearse`` plans that area
@@ -45,6 +49,7 @@ from cratekit.core import provider_gate, rb_writer
 from cratekit.core.cause import Cause, CratekitError, Outcome, Remediation, rebuilt, refuse
 from cratekit.core.exit_codes import ExitCode, Remedy
 from cratekit.intake import rehearsal_scoped, rehearsal_verbs, rotate_cli
+from cratekit.modules.outbound import mirror_edits
 from cratekit.organize import (
     account,
     account_mirror,
@@ -53,6 +58,7 @@ from cratekit.organize import (
     rehearsed,
     rekordbox,
 )
+from cratekit.organize import mirror_edits as carry
 from cratekit.organize.steps import (
     FAILED,
     FOLDERS_FACT,
@@ -87,6 +93,12 @@ MIRROR_COUNTS_FACT = "mirror counts"
 #: The account gate's fact naming the ceiling its continue needs (U1159), the
 #: name the menu bar app reads to continue with ``--calls`` (``pair_screen.CALLS_FACT``).
 CALLS_FACT = "calls to continue"
+
+#: The database gate's first fact when a plan unfiles more tracks than may go with
+#: nobody at the gate (U1242), named to sort before every other, since the app and an
+#: envelope show a gate's facts by name; and the warning a session's dropped answer leaves.
+UNFILED_FACT = "a person answers this"
+OVER_LIMIT = "organize-over-removal-limit"
 
 #: What each gate's go option is.
 APPROVE = "approve"
@@ -185,7 +197,39 @@ def _followed() -> tuple[tuple, CratekitError | None]:
     return tuple(sorted(held.labels.values(), key=lambda one: (one.name, one.label_id))), None
 
 
-def _ask(ctx, area: Area, name: str) -> str | None:
+def _hold_over_limit(ctx, cfg, area: Area) -> list[dict[str, str]]:
+    """Leave a plan that would unfile too many tracks at its gate for a person (U1242).
+
+    Every track taken off a genre playlist loses its genre and energy, so more than
+    ``swipe.auto_apply_max_removals`` (U1235) is a person's to approve: a yes a
+    session recorded is dropped, unspent, and the gate asked again with the count
+    first. A yes at a terminal or in the menu bar app is a person's and stands, and
+    a no always does. NEITHER SIDE IS WRITTEN: this gate is asked before the other.
+    """
+    count = sum(
+        step.counts.get(mirror_edits.UNFILE, 0) for step in area.steps
+        if step.key == carry.KIND and step.writes
+    )
+    limit = cfg.swipe.auto_apply_max_removals
+    if count <= limit:
+        return []
+    said = (
+        f"this would unfile {count} track{'' if count == 1 else 's'}, each losing its genre and "
+        f"energy, over the limit of {limit} with nobody at the gate"
+    )
+    area.facts = {UNFILED_FACT: said, **area.facts}
+    decided = ctx.gate.state.decisions
+    if not ctx.gate.answered_by_session(REKORDBOX_GATE) or decided[REKORDBOX_GATE].option != APPROVE:
+        return []
+    decided.pop(REKORDBOX_GATE)
+    return [{
+        "code": OVER_LIMIT,
+        "message": f"{said}, so the session's answer was not taken and nothing was written; a "
+        f"person approves it in the menu bar app or at a terminal",
+    }]
+
+
+def _ask(ctx, area: Area, name: str, held: list[dict[str, str]] | None = None) -> str | None:
     """The area's answer, or ``None`` for an area refused before it was planned.
 
     A STALE ANSWER SAYS WHAT MOVED (U222): an area that can say which of its
@@ -193,8 +237,13 @@ def _ask(ctx, area: Area, name: str) -> str | None:
     """
     if area.cause is not None:
         return None
+    shown = area.shown()
+    if UNFILED_FACT in shown:
+        shown = {UNFILED_FACT: shown.pop(UNFILED_FACT), **shown}
     try:
-        return ctx.gate.require(_gate(ctx.entry, name), plan=area.payload(), context=area.shown())
+        return ctx.gate.require(
+            _gate(ctx.entry, name), plan=area.payload(), context=shown, waiting=held or ()
+        )
     except CratekitError as exc:
         # BY ITS CODE, the gate's own ``DecisionStale``, so this file keeps off
         # the CLI's modules; a refusal of any other code leaves as raised.
@@ -555,7 +604,8 @@ def organize(ctx) -> Envelope:
     if getattr(ctx.args, "if_writes", False) and not any(area.writes for area, _name, _go in gates):
         return _unasked(ctx, areas, [name for _area, name, _go in gates])
 
-    answers = {area.name: _ask(ctx, area, name) for area, name, _go in gates}
+    held = _hold_over_limit(ctx, cfg, database) if database is not None else []
+    answers = {area.name: _ask(ctx, area, name, held) for area, name, _go in gates}
     approved = [area for area, _name, go in gates if answers[area.name] == go and area.writes]
     ruled = judged if any(area is database for area in approved) else None
     if ruled is not None:
@@ -582,5 +632,6 @@ def organize(ctx) -> Envelope:
 
 __all__ = [
     "ACCOUNT_GATE", "CALLS_FACT", "INBOX_UNREAD_STEP", "KINDS", "MIRROR_COUNTS_FACT",
-    "NOTHING_TO_WRITE", "REHEARSED", "REKORDBOX_GATE", "VERB", "build", "organize", "since_shown",
+    "NOTHING_TO_WRITE", "OVER_LIMIT", "REHEARSED", "REKORDBOX_GATE", "UNFILED_FACT", "VERB", "build",
+    "organize", "since_shown",
 ]
