@@ -28,6 +28,7 @@ from typing import Any
 from cratekit.cli.output import Envelope
 from cratekit.core import active_taxonomy, config, rb_writer, routing, tags, taxonomy
 from cratekit.core.cause import CratekitError, refuse
+from cratekit.organize import mirror_edits
 from cratekit.swipe import answers, deck, placed, store
 from cratekit.swipe.cli import QUEUE
 
@@ -297,6 +298,17 @@ def energy_of(
     return answers.BAND_VALUES[bands.index(sub.id)], True
 
 
+def bands_of(declared: taxonomy.Taxonomy, genre: str) -> tuple[str, dict[str, str]]:
+    """The genre folder of a genre :func:`energy_of` says splits, and each of its band
+    playlists by name with the phone's word for it, the Peak playlist's among them (R-3329)."""
+    bucket_id = routing.resolve_bucket(declared, genre).bucket_id
+    places = mirror_edits.band_places(declared, bucket_id)
+    words = dict(zip((band.id for band in declared.energy.bands), answers.BAND_VALUES, strict=True))
+    named = {name: words[one] for one, name in places.items() if one in words}
+    peak = mirror_edits.peak_place(declared, bucket_id)
+    return declared.bucket(bucket_id).display, {**named, **({peak: answers.PEAK} if peak else {})}
+
+
 def hand_energy(
     standing: answers.Recorded | None, *, peaked: bool, held: str | None = None,
     marked: str | None = None,
@@ -406,7 +418,7 @@ def deal_items(
         path = _track_file(cfg, fact["location"])
         band, split = energy_of(
             declared, fact["genre"], tags.read_energy_from_file(path) if path else None)
-        filed = library.band(declared, content_id, fact["genre"]) if declared and split else None
+        filed = library.band(content_id, *bands_of(declared, fact["genre"])) if declared and split else None
         marked = band if path and band and tags.read_tag(path, "energyhand") else None
         # The Peak mark is read wherever the buttons are live (U1126), the split
         # unknown included, so a marked track never reads as unmarked there.

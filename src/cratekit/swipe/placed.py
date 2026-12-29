@@ -26,9 +26,8 @@ from typing import Any
 from sqlalchemy import bindparam, text
 from sqlalchemy.exc import SQLAlchemyError
 
-from cratekit.core import config, rb_writer, routing, taxonomy, tree_registry
+from cratekit.core import config, rb_writer, taxonomy, tree_registry
 from cratekit.core.cause import CratekitError
-from cratekit.organize import mirror_edits
 from cratekit.swipe import answers
 from cratekit.write import metadata_cli, row_baseline, vox_tag
 
@@ -45,19 +44,11 @@ class Placed:
     #: Cratekit last left or saw it (U1026).
     by_hand: Mapping[str, str] = field(default_factory=dict)
 
-    def band(self, declared: taxonomy.Taxonomy, content_id: str, genre: str) -> str | None:
-        """The one band playlist of the genre's own folder that holds the track, as the phone
-        names it, or None where it is in none of them or in two."""
-        bucket_id = routing.resolve_bucket(declared, genre).bucket_id
-        folder = declared.bucket(bucket_id).display
-        named = mirror_edits.band_places(declared, bucket_id)
-        ids = [band.id for band in declared.energy.bands]
-        phone = {named[one]: value for one, value in zip(ids, answers.BAND_VALUES, strict=True) if one in named}
-        peak = mirror_edits.peak_place(declared, bucket_id)
-        if peak:
-            phone[peak] = answers.PEAK
-        found = {phone[name] for held, name in self.playlists.get(content_id, ())
-                 if held == folder and name in phone}
+    def band(self, content_id: str, folder: str, bands: Mapping[str, str]) -> str | None:
+        """The one playlist of the genre folder ``folder`` that holds the track, as the phone
+        names it by ``bands``, or None where it is in none of them or in two."""
+        found = {bands[name] for held, name in self.playlists.get(content_id, ())
+                 if held == folder and name in bands}
         return found.pop() if len(found) == 1 else None
 
     def vocals(self, content_id: str, scored: str | None) -> str | None:

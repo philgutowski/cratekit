@@ -7,6 +7,7 @@ Every name is synthesized (D1).
 
 from __future__ import annotations
 
+import json
 import sqlite3
 import uuid
 from contextlib import closing
@@ -274,3 +275,13 @@ def test_a_gender_alone_changed_by_hand_answers_nothing(scored):
     finally:
         rb_writer.close_db(handle)
     assert _vocals("1") == ("yes", None)
+
+
+def test_a_database_put_back_from_an_older_copy_names_no_hand_change(scored):
+    _put_on_by_hand(scored, "1")
+    _seen(scored)
+    path = row_baseline.path_of(scored)
+    kept = json.loads(path.read_text(encoding="utf-8"))
+    path.write_text(json.dumps({**kept, "local_usn": kept["local_usn"] + 1000}), encoding="utf-8")
+    _take_off_by_hand(scored.library.db_path, "1", VOX)
+    assert _vocals("1") == ("no", None)
