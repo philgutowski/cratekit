@@ -404,6 +404,7 @@ NAMED_WITH_OWN = {
 }
 
 LITERAL_HOLDERS = {
+    'intake/archive_removal.py': ['decision-stale'],  # 2026-12-29, U1232.
     'intake/inbox_join.py': ['decision-stale', 'whitelist-violation'],
     # 2026-12-19, U1156: intake unland, its engine and its verb.
     'intake/unland.py': [

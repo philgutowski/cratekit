@@ -228,7 +228,8 @@ def test_the_rotation_warns_on_a_log_it_could_not_list_or_records_it_could_not_r
     assert warning["code"] == rotate_cli.RECORDS_UNREADABLE
     names = "a record in it names" if "log_unlisted" in given else "one of them names"
     aged = f"{said}, so a batch {names} was aged from its playlist's creation date"
-    assert warning["message"] == aged
+    kept = ", and nothing is removed from the archive until every one can be read"
+    assert warning["message"] == aged + kept
     assert rotate_cli.records_warnings(_rotation_plan()) == []
 
 
