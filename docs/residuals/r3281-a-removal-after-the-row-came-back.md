@@ -14,5 +14,9 @@ off Tidal, a sync with Tidal skipped, `t3` put back on Tidal and its row, or ano
 by hand, a sync with rekordbox skipped, then that row taken out by hand: the next sync puts row 3 in rekordbox again. Taken
 out once more after that, it stays off both sides. Where the snapshot held no date it goes at once.
 
+**The same the other way about.** Row 3 taken out of rekordbox by hand before `t3` was taken off Tidal, a sync with Tidal skipped, `t3` put back, a second such
+sync that put row 3 in, then `t3` taken off Tidal: the next sync puts it on Tidal again, since no sync had taken that row out and nothing says that one put
+it in. The same before R-3281, and only where the snapshot held a date.
+
 **Closes when:** the removal is read off every membership of that track the playlist has had since the snapshot. Ledger only, as R-3066 is: nothing is
 lost, and a second removal holds.
