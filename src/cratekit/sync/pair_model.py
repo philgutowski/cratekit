@@ -682,6 +682,8 @@ class PairPlan:
     account_before: tuple[str, ...] = ()
     #: R-3038. The same whether or not anything is written there.
     account_listed: tuple[str, ...] = ()
+    #: R-3281. When that list was asked for, whatever stands behind the pair, empty in a plan held from before.
+    read_at: str = ""
     #: R-3084. When that list was asked for, where a write stopped among its moves, so it was read
     #: then and is no held one; and when the last move of any such write was sent, empty where none
     #: was and None where one does not say.

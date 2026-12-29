@@ -1350,6 +1350,8 @@ def apply_pair(
                     # R-3113. BEFORE THE COMMIT, since what follows may record no snapshot.
                     told = pairs.PairStore(cfg).doubt_order(one.target.account_id)
                     _forget_asked(one.target.account_id, one.change.removes, cfg)
+                    # R-3281. BEFORE THE COMMIT, or a kill after it leaves the row's going to be read as a person's.
+                    pairs.PairStore(cfg).took_out(one.target.account_id, one.change.removes, at=one.read_at)
                     with rb_writer.adds_only(db, adds_only):
                         written = playlist_pair.apply(
                             cfg,
@@ -1372,6 +1374,13 @@ def apply_pair(
         if not ordered_before:
             _keep_order(cfg, one, rekordbox_after=rekordbox_after, keep=keeping, asking=account)
         done.queued = _queue_once(cfg, one, store, steps)
+    # R-3281. ONE THERE AGAIN IS NO ROW A SYNC TOOK OUT, put back by this one or by a person.
+    pairs.PairStore(cfg).took_out(
+        one.target.account_id, (), at="",
+        standing={content_id for content_id, _row in one.rekordbox_before}
+        if rekordbox_after is None
+        else {row.content_id for row in rekordbox_after},
+    )
 
     if account:
         from cratekit.modules.outbound import account as outbound_account

@@ -523,6 +523,23 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                 rekordbox_removed[held_as(content_id)] = max(
                     one.updated for one in read if one is not None and one.updated is not None
                 )
+        # R-3281. A ROW A SYNC TOOK OUT ITSELF is no person's removal, so one the account dates later
+        # than the list that sync read was put back there since, whether or not the snapshot dated it.
+        for content_id, said in held.rows_out.items():
+            key, at = held_as(content_id), placeholders.parse_hearted(said)
+            now = account_added.get(key)
+            if at is None or now is None or now <= at:
+                continue
+            account_readded.add(key)
+            # BUT A PERSON MAY HAVE PUT THE ROW BACK and taken it out again since, which is theirs.
+            theirs = [
+                one.updated
+                for one in stamped.values()
+                if one.content_id == content_id
+                and one.row_id not in base_rows.get(content_id, ())
+                and one.updated is not None
+            ]
+            rekordbox_removed[key] = max([at, *theirs])
         in_order = None
         if left is not None and len(stopped_write.bases) > 1:
             # R-3025. WHO CHANGED THE ORDER IS JUDGED AS IT IS WITHOUT THE OTHER STOPS, or
@@ -1465,6 +1482,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         account_dates=dict(dates),
         account_before=account_before,
         account_listed=tuple(listed_order or account_now),
+        read_at=listed_at,
         listed_at=listed_at if stopped_write is not None else "",
         stops_sent_at=pair_stopped.last_sent(stopped_write.stops) if stopped_write is not None else "",
         order_judged=judging,
