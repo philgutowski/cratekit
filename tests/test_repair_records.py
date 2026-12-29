@@ -502,6 +502,60 @@ def test_a_file_that_cannot_be_read_is_named_and_the_rest_is_cleaned(cfg):
     assert "FAIL] records.count" in words
 
 
+@pytest.mark.parametrize("key", ["review_queue", "job_queue", "acquired_quality"])
+def test_a_folder_that_cannot_be_entered_is_named_and_the_rest_is_counted(cfg, tmp_path, key):
+    _everywhere(cfg)
+    shut = config.state_path(key, cfg)
+    shut.chmod(0)
+    try:
+        summary = _run()
+        _code, words = drive_human(["repair", "records"])
+    finally:
+        shut.chmod(0o700)
+    assert summary["places"][key]["unread"] >= 1
+    assert summary["holding"] == 4
+    assert "could not be read" in words and str(tmp_path) not in words
+
+
+def test_what_a_killed_write_left_is_counted_and_named(cfg):
+    """A write killed before its rename leaves its bytes under a name of its own."""
+    beside = _leftovers(cfg).with_name("tmpab12_cd3.tmp")
+    beside.write_text(json.dumps({"why": SAID}), encoding="utf-8")
+    inside = _quality("job-1", why="fine").with_name("tmpab12_cd4.tmp")
+    inside.write_text(SAID, encoding="utf-8")
+    places = _run("--apply")["places"]
+    assert places[record_cleanup.TORN_FILES]["left"] == 1
+    assert places["acquired_quality"]["left"] == 1
+    _code, words = drive_human(["repair", "records"])
+    assert "files a stopped write left behind: 1 record holds one" in words
+
+
+def test_a_link_is_not_followed_and_is_said(cfg, tmp_path):
+    elsewhere = tmp_path / "elsewhere"
+    _document(elsewhere / "0.json", {"why": SAID})
+    folder = _quality("job-1", why="fine").parent
+    folder.with_name("job-2").symlink_to(elsewhere, target_is_directory=True)
+    (folder / "1.json").symlink_to(elsewhere / "0.json")
+    summary = _run("--apply")
+    assert (summary["unopened"], summary["holding"]) == (2, 0)
+    assert IDENTIFIER in (elsewhere / "0.json").read_text()
+
+
+def test_a_linked_record_stays_a_link(cfg, tmp_path):
+    path = _leftovers(cfg)
+    kept = path.rename(tmp_path / "kept.json")
+    path.symlink_to(kept)
+    _run("--apply")
+    assert path.is_symlink() and IDENTIFIER not in kept.read_text()
+
+
+def test_half_a_character_does_not_stop_the_rest(cfg, tmp_path):
+    _job(cfg, '{"message": "\\ud800 é ' + SAID + '"}')
+    _job(cfg, _cause())
+    assert _run("--apply")["rewritten"] == 2
+    assert _holding(tmp_path) == []
+
+
 def test_a_drive_that_is_away_is_said_and_never_read_as_clean(cfg, tmp_path):
     _job(cfg, _cause())
     (tmp_path / "library").rename(tmp_path / "elsewhere")
@@ -587,6 +641,68 @@ def test_a_held_lock_on_a_record_with_nothing_to_take_out_does_not_refuse(cfg):
     _job(cfg, _cause())
     with config.exclusive_lock(config.state_path("label_sync_lock", cfg)):
         assert _run("--apply")["rewritten"] == 1
+
+
+def test_it_refuses_while_a_job_runs_though_the_job_database_cannot_be_read(cfg, tmp_path):
+    _leftovers(cfg)
+    queue = jobs.queue_path()
+    config.mkdir_private(queue.parent)
+    queue.write_bytes(b"not a database")
+    with jobs.driver_lock("a-job"):
+        _refused(tmp_path)
+    assert _run("--apply")["rewritten"] == 1, "nothing runs, so the rest is cleaned"
+    assert queue.read_bytes() == b"not a database"
+
+
+def test_many_jobs_need_few_handles(cfg, tmp_path):
+    """Every job's lock is asked, one at a time, whatever the number of jobs."""
+    resource = pytest.importorskip("resource")
+    many = 120
+    for number in range(many):
+        with jobs.driver_lock(f"job-{number}"):
+            pass
+        _quality(f"job-{number}")
+    soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+    opened = max(int(one) for one in os.listdir("/dev/fd"))
+    resource.setrlimit(resource.RLIMIT_NOFILE, (min(opened + 40, soft), hard))
+    try:
+        assert _run("--apply")["rewritten"] == many
+    finally:
+        resource.setrlimit(resource.RLIMIT_NOFILE, (soft, hard))
+    assert _holding(tmp_path) == []
+
+
+def test_a_job_run_again_after_the_locks_were_asked_keeps_its_file(cfg, tmp_path, monkeypatch):
+    path = _quality("job-1")
+    _leftovers(cfg)
+    before = path.read_bytes()
+    monkeypatch.setattr(record_cleanup, "_refuse_while_a_job_runs", lambda: None)
+    with jobs.driver_lock("job-1"):
+        summary = _run("--apply")
+    assert (summary["rewritten"], summary["rewritable"]) == (1, 1)
+    assert path.read_bytes() == before
+
+
+def test_a_lock_that_cannot_be_asked_for_is_not_called_a_running_command(cfg, tmp_path):
+    _leftovers(cfg)
+    lock = config.state_path("sync_leftovers_lock", cfg)
+    lock.touch()
+    before = _holding(tmp_path)
+    lock.chmod(0)
+    envelope = _run("--apply", code=int(ExitCode.PRECONDITION))
+    assert "a lock could not be asked for" in envelope["cause"]["message"]
+    assert str(tmp_path) not in json.dumps(envelope)
+    lock.chmod(0o600)
+    assert _holding(tmp_path) == before
+
+
+def test_a_decision_store_is_written_under_its_own_lock(cfg, tmp_path):
+    path = _document(config.state_path("declines", cfg), {"decisions": [{"payload": {"why": SAID}}]})
+    lock = config.state_path("decision_store_locks", cfg) / "declines.lock"
+    with config.exclusive_lock(lock):
+        _refused(tmp_path)
+    _run("--apply")
+    assert json.loads(path.read_text()) == {"decisions": [{"payload": {"why": TOLD}}]}
 
 
 # 7. A stop part way

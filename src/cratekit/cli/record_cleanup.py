@@ -3,7 +3,7 @@
 A build before R-3149 kept the address of a refused request, the account's
 session identifier in its query, in Cratekit's own records. Every reader takes it
 out since; this takes it out of the files. :func:`census` counts and writes
-nothing. :func:`clean` takes every lock it needs first, so a job still running or
+nothing. :func:`clean` asks every lock it needs first, so a job still running or
 a command holding a record refuses with nothing written, then replaces each
 record whole. ``cause.without_credentials`` decides what goes, on each text as the
 record's own format decodes it, and only a text that changes is written again, so
@@ -52,6 +52,12 @@ NEVER_OPENED = frozenset({"rekordbox_db", "snapshots"})
 #: The kinds of file read as text. Anything else in a folder is counted as not opened.
 _TEXT_SUFFIXES = frozenset({".json", ".jsonl", ".toml", ".md", ".log", ".txt", ".lock"})
 
+#: The file ``config.atomic_write_bytes`` leaves when it is killed before its rename.
+_TORN = re.compile(r"tmp[a-z0-9_]{8}\.tmp")
+
+#: The place such files beside the single records are counted under.
+TORN_FILES = "unfinished_writes"
+
 #: What a person is told each place is. Any other entry is told by its inventory key.
 _CALLED: Mapping[str, str] = {
     "job_queue": "the job database, the job reports and the job logs",
@@ -59,6 +65,7 @@ _CALLED: Mapping[str, str] = {
     "label_sync": "the label sync record",
     "review_queue": "the review queue",
     "sync_leftovers": "the leftovers log",
+    TORN_FILES: "files a stopped write left behind",
 }
 
 # Why a record that holds one is left as it is.
@@ -156,7 +163,9 @@ def read_document(text: str) -> Reading:
             continue
         if json.loads(spelled.group()) != value:
             raise ValueError("the document's texts could not be placed")
-        pieces += text[at:spelled.start()], json.dumps(clean, ensure_ascii=spelled.group().isascii())
+        # Half a character, escaped in the file, has no spelling but the escape.
+        escaped = spelled.group().isascii() or any("\ud800" <= one <= "\udfff" for one in clean)
+        pieces += text[at:spelled.start()], json.dumps(clean, ensure_ascii=escaped)
         at = spelled.end()
         taken.add(_record_of(path))
     return Reading("".join((*pieces, text[at:])), frozenset(taken), kept)
@@ -352,9 +361,9 @@ def _traces(conn: sqlite3.Connection, path: Path) -> int:
 
 
 def _count_database(place: Place, path: Path, spec: _Database) -> None:
-    if not path.exists():
-        return
     try:
+        if not path.exists():
+            return
         with _reading(path) as conn:
             found = _rows(conn, spec)
             if spec.open is None:
@@ -418,12 +427,16 @@ def _count_folder(place: Place, root: Path, own: _Database | None) -> None:
     def refused(exc: OSError) -> None:
         place.unread += not isinstance(exc, FileNotFoundError)
 
-    for folder, _, names in os.walk(root, onerror=refused):
+    for folder, inner, names in os.walk(root, onerror=refused):
+        # A linked folder is not entered, so it is said.
+        place.unopened += sum(1 for name in inner if (Path(folder) / name).is_symlink())
         for name in sorted(names):
             path = Path(folder) / name
             if own is not None and folder == str(root) and name.startswith(own.filename):
                 continue
-            if path.is_symlink() or path.suffix not in _TEXT_SUFFIXES:
+            if path.is_symlink() or not (
+                path.suffix in _TEXT_SUFFIXES or _TORN.fullmatch(name)
+            ):
                 place.unopened += 1
                 continue
             owned = _job_of(place.key, path.relative_to(root)) is not None
@@ -434,15 +447,31 @@ def library_away(cfg: config.Config) -> bool:
     """Whether the library's own folder is not there to be read, so its records are unknown."""
     try:
         config.refuse_unless_mounted(cfg.library.root, what="the library", origin=_ORIGIN)
-    except CratekitError:
+        return not cfg.library.root.is_dir()
+    except (CratekitError, OSError):
         return True
-    return not cfg.library.root.is_dir()
+
+
+def _count_torn(place: Place, folders: set[Path]) -> None:
+    """Count what a killed write left beside the single records. A folder not there holds none."""
+    for folder in sorted(folders):
+        try:
+            names = sorted(os.listdir(folder))
+        except FileNotFoundError:
+            continue
+        except OSError:
+            place.unread += 1
+            continue
+        for name in names:
+            if _TORN.fullmatch(name):
+                _count_file(place, folder / name, writable=False)
 
 
 def census(cfg: config.Config) -> tuple[Place, ...]:
     """Count every place of the inventory that can be read. Writes nothing."""
     away = library_away(cfg)
     found: list[Place] = []
+    beside: set[Path] = set()
     for entry in STATE_FILES:
         if entry.medium is Medium.KEYCHAIN or entry.key in NEVER_OPENED:
             continue
@@ -457,8 +486,12 @@ def census(cfg: config.Config) -> tuple[Place, ...]:
             _count_folder(place, path, own)
         else:
             _count_file(place, path, writable=_lock_of(entry, cfg) is not None)
+            if not entry.at_library_root:
+                beside.add(path.parent)
         found.append(place)
-    return tuple(found)
+    torn = Place(TORN_FILES)
+    _count_torn(torn, beside)
+    return (*found, torn)
 
 
 # The rewrite
@@ -475,36 +508,48 @@ def _held(what: str) -> CratekitError:
     )
 
 
-def _take(stack: contextlib.ExitStack, lock: Path, busy: str) -> None:
-    """Hold ``lock`` until the stack closes, or refuse at once."""
+def _unlockable() -> CratekitError:
+    return refuse(
+        "path-permission-denied",
+        "a lock could not be asked for, so whether another command is using a record is "
+        "unknown and nothing was rewritten",
+        steps=("make Cratekit's state folders readable and writable by this account",),
+        origin=_ORIGIN,
+    )
+
+
+@contextlib.contextmanager
+def _holding(lock: Path, busy: str) -> Iterator[None]:
+    """Hold ``lock``, or refuse at once, a lock that is held told apart from one not to be had."""
     try:
         handle, had = config.lock_now(lock)
     except OSError:
-        raise _held("a lock could not be taken") from None
-    stack.callback(handle.close)
-    if not had:
-        raise _held(busy)
+        raise _unlockable() from None
+    with contextlib.closing(handle):
+        if not had:
+            raise _held(busy)
+        yield
 
 
-def _job_locks(cfg: config.Config, places: tuple[Place, ...]) -> set[Path]:
-    """The driver lock of every job not finished, and of every job whose file is rewritten."""
-    named: set[str] = set()
-    queue = jobs.queue_path(cfg)
-    if queue.exists():
-        try:
-            with _reading(queue) as conn:
-                named.update(
-                    job for job, state in conn.execute("SELECT job_id, state FROM jobs")
-                    if state not in jobs.TERMINAL_STATES
-                )
-        except sqlite3.Error:
-            raise _held("the job database could not be read, so whether a job runs is unknown") from None
-    for place in places:
-        root = config.state_path(place.key, cfg)
-        for path in place.targets:
-            if path.is_relative_to(root):
-                named.add(_job_of(place.key, path.relative_to(root)) or "")
-    return {jobs.lock_path(job) for job in named if job}
+#: What a job's lock being held is said as.
+_JOB_RUNS = "a job is running"
+
+
+def _refuse_while_a_job_runs() -> None:
+    """Refuse when any job's driver lock is held.
+
+    Every job ever driven left its lock file, so the files answer whether or not the
+    job database can be read. One at a time, so ten thousand jobs hold one handle.
+    """
+    try:
+        locks = sorted(one for one in os.listdir(jobs.store_dir()) if one.endswith(".lock"))
+    except FileNotFoundError:
+        return
+    except OSError:
+        raise _unlockable() from None
+    for name in locks:
+        with _holding(jobs.store_dir() / name, _JOB_RUNS):
+            pass
 
 
 def _rewrite_file(path: Path) -> None:
@@ -521,22 +566,23 @@ def _rewrite_file(path: Path) -> None:
 def clean(cfg: config.Config, places: tuple[Place, ...]) -> int:
     """Rewrite every record ``places`` can be cleaned of, and count the files that could not be.
 
-    Every lock is taken, and each database asked for its write lock, before the
-    first write. A file that cannot be written is left whole and the rest go on.
+    Every job's lock is asked, every record's own is held, and each database is
+    asked for its write lock, before the first write. A job's file is replaced
+    holding that job's lock, asked again there, since a finished job can be run
+    again. A file that cannot be written is left whole and the rest go on.
     """
     if not any(place.targets for place in places):
         return 0
     entries = {entry.key: entry for entry in STATE_FILES}
     failed = 0
     with contextlib.ExitStack() as stack:
-        for lock in sorted(_job_locks(cfg, places)):
-            _take(stack, lock, "a job is running")
+        _refuse_while_a_job_runs()
         stores: dict[Path, tuple[PrivateStore, _Database]] = {}
         for place in places:
             own = _DATABASES.get(place.key)
-            lock = _lock_of(entries[place.key], cfg)
-            if place.targets and lock is not None:
-                _take(stack, lock, f"another command holds {place.called}")
+            lock = _lock_of(entries[place.key], cfg) if place.targets else None
+            if lock is not None:
+                stack.enter_context(_holding(lock, f"another command holds {place.called}"))
             for path in place.targets:
                 if own is None or path.name != own.filename:
                     continue
@@ -550,10 +596,14 @@ def clean(cfg: config.Config, places: tuple[Place, ...]) -> int:
                     raise _held(f"another command holds {place.called}") from None
                 stores[path] = store, own
         for place in places:
+            root = config.state_path(place.key, cfg) if place.targets else None
             for path in place.targets:
                 try:
                     if path in stores:
                         _rewrite_database(*stores[path])
+                    elif path != root and (job := _job_of(place.key, path.relative_to(root))):
+                        with _holding(jobs.lock_path(job), _JOB_RUNS):
+                            _rewrite_file(path)
                     else:
                         _rewrite_file(path)
                 except (*_UNREADABLE, CratekitError):
@@ -563,5 +613,5 @@ def clean(cfg: config.Config, places: tuple[Place, ...]) -> int:
 
 __all__ = [
     "BUSY_MS", "DIGESTED", "FROZEN", "IDENTITY", "NEVER_OPENED", "NO_WRITER", "OTHER_BUILD",
-    "Place", "Reading", "census", "clean", "library_away", "read_document",
+    "TORN_FILES", "Place", "Reading", "census", "clean", "library_away", "read_document",
 ]
