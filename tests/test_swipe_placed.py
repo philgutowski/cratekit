@@ -175,7 +175,7 @@ def test_the_peak_playlist_is_dealt_by_hand_and_a_marked_track_moved_out_is_not(
 def test_a_folder_of_the_genres_name_outside_the_tree_or_deleted_holds_nothing(banded):
     cfg, ids = banded
     outside = _beside(cfg, DEEP.display, ids["Med"], folder="root")
-    _also_in(cfg, "1", _beside(cfg, "High", ids["Med"], folder=outside))
+    _move(cfg, "1", ids["Med"], _beside(cfg, "High", ids["Med"], folder=outside))
     assert _energy() == ("medium", None)
     _move(cfg, "2", ids["Med"], ids["High"])
     _sql(cfg, "UPDATE djmdPlaylist SET rb_local_deleted = 1 WHERE Name = ? AND ID != ?", DEEP.display, outside)
