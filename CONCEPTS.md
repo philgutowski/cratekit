@@ -500,7 +500,8 @@ released when one side is gone, or its rekordbox playlist is moved where no
 pair is kept: the side left stays as it was, its partner is
 never made again, and an account playlist left so is never new to a sync pass
 (U1211). One whose rekordbox playlist an older database put back never held is
-unpaired instead, and the next sync makes it in rekordbox again (U1220).
+unpaired instead, and a later sync makes it in rekordbox again (U1220). A twin
+or a pair made by hand is left out and stays paired.
 
 *Avoid:* an export or an intake, which go one way.
 

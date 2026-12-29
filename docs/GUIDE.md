@@ -6175,11 +6175,15 @@ Tidal. So once the live database was replaced, by a session's snapshot or by
 `--from-backup`, the rekordbox side of every pair is cleared and nothing the
 pair holds of the account is; the answer's `playlist_pairs` total counts the
 pairs and a `restore-pairs-forgotten` warning says so. The next `sync pair`
-takes no track off either side for one the database lacks, puts it back in
-rekordbox, and remembers the pair anew. A track taken off Tidal or a
-rekordbox playlist since that database was made may come back, so take it off
-again after that sync. A refused, failed or dry run, and one with `--target`,
-clears nothing. A pairs record that cannot be read or written is named under
+takes no track off either side for one a rekordbox playlist lacks, puts it back
+there from the collection, and remembers the pair anew. A track whose landing
+the restore undid is in no collection, so it stays on Tidal and waits until it
+is landed again. A track taken off Tidal or a rekordbox playlist since the last
+sync that database holds may come back, so take it off again after that sync. A
+refused or dry run, one with `--target`, and one that failed with the database
+as it was clear nothing. One that failed after the database was replaced, as
+when a file beside it would not copy, clears them all the same and its refusal
+says so. A pairs record that cannot be read or written is named under
 `restore-pairs-not-forgotten`, the restore standing: repair it before the next
 `sync pair`. A copy of the database put back by hand is told by its update
 count, which each pair keeps since U1220: a database that counts fewer than the

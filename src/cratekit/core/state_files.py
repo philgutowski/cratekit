@@ -584,7 +584,11 @@ STATE_FILES: tuple[StateFile, ...] = (
         "library per config, so a job record must NAME the library it targets, or a queue drained "
         "after reconfiguring hits the wrong volume.",
         medium=Medium.DIRECTORY,
-        describes_database=DescribesDatabase.NOTHING,
+        describes_database=DescribesDatabase.KEPT,
+        describes_why=(
+            "A finished job is read as having brought its tracks, so one whose landing a restore "
+            "undid is not queued again, and sync pair says it waits until it is landed again."
+        ),
     ),
     _installation(
         "backup_outcomes", "backup_outcomes",

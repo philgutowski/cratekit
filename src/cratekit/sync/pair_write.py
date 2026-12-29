@@ -1255,6 +1255,8 @@ def apply_pair(
             one, written = _made_in_rekordbox(cfg, one, adds_only=adds_only)
             if written is None:
                 return done
+            # U1220. The account's gate may be left, and the pair is of this database all the same.
+            pair_forget.remember(cfg, [one.target.account_id])
             steps.mark(STEP_REKORDBOX, _landed(one.target.rekordbox_id, written.read_back))
             done.marked = True
             done.created_in_rekordbox = one.target.rekordbox_id

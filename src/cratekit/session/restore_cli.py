@@ -27,7 +27,8 @@ it toggled off.
 from __future__ import annotations
 
 import shlex
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
@@ -535,9 +536,10 @@ class PairsForgotten:
                         f"{self.forgotten} playlist pair(s) let go of what they remembered of the "
                         f"rekordbox database this restore replaced, and kept all they hold of the "
                         f"account: the next crate sync pair takes no track off the account for one "
-                        f"this database lacks and puts it back in rekordbox, and a track taken off "
-                        f"the account or a rekordbox playlist since this database was made may come "
-                        f"back"
+                        f"this database lacks. It puts back in rekordbox each its collection still "
+                        f"holds; one whose landing was undone waits until it is landed again. A "
+                        f"track taken off the account or a rekordbox playlist since the last sync "
+                        f"this database holds may come back"
                     ),
                 }
             )
@@ -580,6 +582,45 @@ def _is_live_database(cfg: config.Config, path: Path | str | None) -> bool:
     return path is not None and Path(path).resolve() == Path(rb_writer.live_db_path(cfg)).resolve()
 
 
+def _database_as_it_stands(cfg: config.Config) -> tuple[tuple[int, int, int] | None, ...]:
+    """What tells the live database from one put in its place: its file, and its log where that holds anything."""
+    live, found = Path(rb_writer.live_db_path(cfg)), []
+    for path in (live, live.with_name(live.name + "-wal")):
+        try:
+            stat = path.stat()
+        except OSError:
+            found.append(None)
+            continue
+        found.append((stat.st_ino, stat.st_size, stat.st_mtime_ns) if stat.st_size else None)
+    return tuple(found)
+
+
+@contextmanager
+def _pairs_let_go_on_a_failure(cfg: config.Config, *, dry_run: bool) -> Iterator[None]:
+    """Let go of the pairs' memory where a restore REPLACED the database and then failed (U1220).
+
+    A transfer beside the database's own, or a step after it, can fail with the database already
+    another one, and the next sync would read each track it lacks as taken out. A failure that
+    left the database as it was leaves the pairs as they were.
+    """
+    before = _database_as_it_stands(cfg)
+    try:
+        yield
+    except BaseException as error:
+        if dry_run or _database_as_it_stands(cfg) == before:
+            raise
+        said = " ".join(one["message"] for one in _forget_pairs(cfg).warnings())
+        if not said:
+            raise
+        if not isinstance(error, CratekitError):
+            error.add_note(said)
+            raise
+        told = error.declared_cause
+        raise CratekitError(
+            replace(told, message=f"{told.message} The database was replaced before that: {said}.")
+        ) from error.__cause__
+
+
 def restore_under_one_session(
     cfg: config.Config, *, session_id: str | None, discarding: Sequence[str] = (),
     dry_run: bool = False, from_backup: bool = False, snapshot: str | None = None,
@@ -608,10 +649,11 @@ def restore_under_one_session(
         analysis_roots=watched,
         identity_provider=identity_provider,
         mount_enumerator=mount_enumerator,
-    ) as held:
+    ) as held, _pairs_let_go_on_a_failure(cfg, dry_run=dry_run):
         transferred: tuple[str, ...] = ()
         missing: tuple[str, ...] = ()
         arrived: dict[str, Any] = {}
+        replaced: tuple[Path, ...] = ()
         if from_backup:
             where = Path(target) if target is not None else Path(cfg.library.root)
             try:
@@ -644,10 +686,10 @@ def restore_under_one_session(
                 "recorded_volume": pulled.recorded_volume,
                 "share": str(pulled.share),
             }
-            if not dry_run and _is_live_database(cfg, pulled.database_target):
-                # U1220. BEFORE THE OTHER HALF, which may still refuse with this one landed.
-                arrived["pairs"] = _forget_pairs(cfg)
+            replaced = () if dry_run else (pulled.database_target,)
         if session_id is None:
+            if any(_is_live_database(cfg, one) for one in replaced):
+                arrived["pairs"] = _forget_pairs(cfg)
             return RestoreReport(
                 pulled=transferred, outcome=None, dry_run=dry_run, absent=missing, **arrived
             )
@@ -665,10 +707,8 @@ def restore_under_one_session(
             dry_run=dry_run,
             process_lister=process_lister,
         )
-        if any(_is_live_database(cfg, target) for target in outcome.replaced):
-            again, before = _forget_pairs(cfg), arrived.get("pairs")
-            # Both halves landed one after the other, so the count is of either.
-            arrived["pairs"] = replace(again, forgotten=again.forgotten + (before.forgotten if before else 0))
+        if any(_is_live_database(cfg, one) for one in (*replaced, *outcome.replaced)):
+            arrived["pairs"] = _forget_pairs(cfg)
         return RestoreReport(
             pulled=transferred, outcome=outcome, dry_run=dry_run, absent=missing, **arrived
         )

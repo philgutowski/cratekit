@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import shutil
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -19,7 +20,7 @@ from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode
 from cratekit.modules.outbound import pairs
 from cratekit.session import restore_cli
-from cratekit.sync import pair_forget, pair_model
+from cratekit.sync import pair_forget, pair_model, pair_read
 from tests._sync_builders import exited
 from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_rebuild import _release_process_locks as _release_process_locks  # noqa: PLC0414
@@ -28,6 +29,7 @@ from tests.test_rebuild import gates_pass as gates_pass  # noqa: PLC0414
 from tests.test_rebuild import library as library  # noqa: PLC0414
 from tests.test_restore_cli import _two_acts
 from tests.test_sync_pair import _codes, sync
+from tests.test_sync_pair_back import on_account
 from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
 from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
 from tests.test_sync_pair_failed_add_request import _settled_as
@@ -140,6 +142,25 @@ def test_a_dry_run_an_abort_and_a_failed_restore_leave_the_pairs_as_they_were(ad
     monkeypatch.setattr(restore, "run", failing)
     code, _asked, _envelope = _two_acts(["restore", "run"])
     assert code != int(ExitCode.OK) and _store(cfg).read_bytes() == kept
+
+
+def test_a_restore_that_fails_with_the_database_already_replaced_lets_go_and_says_so(added, cfg, monkeypatch):
+    """No count here, as in a record from before it was kept, so the restore alone can tell the next sync."""
+    _edit(cfg, added.made, counted=None)
+    real = restore.os.replace
+    live = Path(cfg.library.db_path)
+
+    def then_full(source, target):
+        real(source, target)
+        if Path(target) == live:
+            raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(restore.os, "replace", then_full)
+    code, _asked, envelope = _two_acts(["restore", "run"])
+    monkeypatch.setattr(restore.os, "replace", real)
+    assert code != int(ExitCode.OK), envelope
+    held = _pair(cfg, added.made)
+    assert held.rekordbox is None and held.account == tuple(ALL)
 
 
 @pytest.mark.parametrize("how", ("unreadable", "unwritable"))
@@ -295,6 +316,21 @@ def test_a_made_playlist_the_restored_database_lacks_is_made_again_and_never_rel
     assert world.account.playlists[made] == ["t1", "t2"]
 
 
+def test_a_playlist_made_in_rekordbox_with_the_account_left_is_made_again_too(world, cfg):
+    world.in_gig_ready("Closer", "3")
+    exited(sync())
+    held = _copy(world)
+    made = on_account(world, "GIG READY Opener", "GIG READY", "t1", "t2")
+    _counts_one_more(world)
+    _skipping("account")
+    assert _pair(cfg, made).counted is not None
+    _put_back(world, held)
+    exited(sync())
+    exited(sync())
+    assert made not in pairs.PairStore(cfg).released().account
+    assert world.held(_pair(cfg, made).rekordbox_id) == ["1", "2"]
+
+
 def test_a_made_playlist_deleted_by_hand_is_still_released(added, cfg):
     pairs.PairStore(cfg).forget_rekordbox()
     added.delete_rekordbox(added.opener)
@@ -365,6 +401,37 @@ def test_an_order_the_old_rekordbox_led_is_finished_and_the_restored_one_is_no_r
         pair.right()
         exited(sync())
     _settled_as(pair, *"4321")
+
+
+@pytest.mark.parametrize("stops", (1, 2))
+def test_a_stop_from_before_says_nothing_of_rekordbox_and_all_it_did_of_the_account(pair, monkeypatch, stops):
+    _first_wrote_rekordbox(pair)
+    if stops == 2:
+        pairs.PairStore(pair.world.cfg).forget_rekordbox()
+        pair.stopped_by(lands=True, rekordbox="skip", move=1)
+    read = []
+    real = pair_read._Reader.stopped_write
+
+    def kept(self, account_id, held):
+        before = real(self, account_id, replace(held, forgotten=""))
+        read.append((before, real(self, account_id, held)))
+        return read[-1][1]
+
+    if stops == 1:
+        pairs.PairStore(pair.world.cfg).forget_rekordbox()
+    monkeypatch.setattr(pair_read._Reader, "stopped_write", kept)
+    pair.right()
+    exited(sync())
+    before, after = read[0]
+    assert before.bases and after.bases == ()
+    if stops == 2:
+        return
+    assert before.written and before.rekordbox
+    assert (after.written, after.rekordbox, after.row_order, after.leader) == (False, (), None, "account")
+    assert after.owed is None or (after.owed.rekordbox, after.owed.leader) == ((), "account")
+    assert after == replace(
+        before, bases=(), written=False, rekordbox=(), row_order=None, leader="account", owed=after.owed
+    )
 
 
 def test_an_order_kept_by_a_sync_that_skipped_a_side_leaves_the_accounts_to_lead(pair):

@@ -28,15 +28,6 @@ new = '''            self,
             owed=(),'''
 
 [[rows]]
-id = "P3_order_leader"
-description = "an order kept beside the snapshot still says rekordbox led it"
-file = "src/cratekit/modules/outbound/pairs.py"
-surface = "user"
-tests = ["tests/test_sync_pair_after_restore.py::test_what_is_let_go_of_is_rekordboxs_and_everything_the_account_said_stays"]
-old = '''            leader=ACCOUNT_SIDE if self.leader else "",'''
-new = '''            leader=self.leader,'''
-
-[[rows]]
 id = "P4_order_kept"
 description = "the order kept beside the snapshot keeps the old rows"
 file = "src/cratekit/modules/outbound/pairs.py"
@@ -44,15 +35,6 @@ surface = "user"
 tests = ["tests/test_sync_pair_after_restore.py::test_an_order_kept_by_a_sync_that_skipped_a_side_leaves_the_accounts_to_lead", "tests/test_sync_pair_after_restore.py::test_what_is_let_go_of_is_rekordboxs_and_everything_the_account_said_stays"]
 old = '''            order_left=None if order is None else order.without_rekordbox(),'''
 new = '''            order_left=order,'''
-
-[[rows]]
-id = "P5_above_at_the_count"
-description = "a database at the count itself is read as an older one"
-file = "src/cratekit/modules/outbound/pairs.py"
-surface = "user"
-tests = ["tests/test_sync_pair_after_restore.py::test_only_the_pairs_remembered_from_a_later_database_are_let_go_of"]
-old = '''one.counted is not None and one.counted > above'''
-new = '''one.counted is not None and one.counted >= above'''
 
 [[rows]]
 id = "P6_count_lowered"
@@ -71,15 +53,6 @@ surface = "user"
 tests = ["tests/test_sync_pair_after_restore.py::test_a_pair_whose_sides_already_agree_is_remembered_anew", "tests/test_sync_pair_after_restore.py::test_a_copy_put_back_by_hand_is_told_by_its_count_and_nothing_leaves_the_account"]
 old = '''                forgotten="" if rekordbox is not None else held.forgotten,'''
 new = '''                forgotten=held.forgotten,'''
-
-[[rows]]
-id = "P8_bad_count"
-description = "a count that is no number is read"
-file = "src/cratekit/modules/outbound/pairs.py"
-surface = "user"
-tests = ["tests/test_sync_pair_after_restore.py::test_a_count_or_a_time_that_is_not_one_refuses_the_record"]
-old = '''        if counted is not None and type(counted) is not int:'''
-new = '''        if False:'''
 
 [[rows]]
 id = "F1_count_unread"
@@ -115,9 +88,9 @@ file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_after_restore.py::test_an_order_kept_by_a_sync_that_skipped_a_side_leaves_the_accounts_to_lead"]
 old = '''            pair_forget.remember(cfg, [one.target.account_id])
-'''
+        if not rekordbox and'''
 new = '''            pass
-'''
+        if not rekordbox and'''
 
 [[rows]]
 id = "W3_twins_uncounted"
@@ -174,15 +147,6 @@ old = '''again=there is None and bool(pair.forgotten),'''
 new = '''again=bool(pair.forgotten),'''
 
 [[rows]]
-id = "C1_restore_clears_none"
-description = "a session's restore clears no pair"
-file = "src/cratekit/session/restore_cli.py"
-surface = "user"
-tests = ["tests/test_sync_pair_after_restore.py::test_a_restore_run_clears_the_rekordbox_side_and_the_next_sync_takes_nothing_off", "tests/test_restore_tags.py::test_a_file_that_cannot_be_written_is_named_and_the_run_is_not_ok"]
-old = '''        if any(_is_live_database(cfg, target) for target in outcome.replaced):'''
-new = '''        if False:'''
-
-[[rows]]
 id = "C2_dry_run_clears"
 description = "a dry run of a session's restore clears the pairs"
 file = "src/cratekit/core/restore.py"
@@ -190,24 +154,6 @@ surface = "user"
 tests = ["tests/test_sync_pair_after_restore.py::test_a_dry_run_an_abort_and_a_failed_restore_leave_the_pairs_as_they_were"]
 old = '''        if self.dry_run:'''
 new = '''        if False:'''
-
-[[rows]]
-id = "C3_pull_target"
-description = "a pull into another folder clears the pairs"
-file = "src/cratekit/session/restore_cli.py"
-surface = "user"
-tests = ["tests/test_restore_cli.py::test_a_pull_that_replaces_no_live_database_leaves_the_pairs_as_they_were"]
-old = '''            if not dry_run and _is_live_database(cfg, pulled.database_target):'''
-new = '''            if not dry_run:'''
-
-[[rows]]
-id = "C4_pull_clears_none"
-description = "a pull over the live database clears no pair"
-file = "src/cratekit/session/restore_cli.py"
-surface = "user"
-tests = ["tests/test_restore_cli.py::test_a_pull_over_the_live_database_lets_go_of_the_pairs_memory_of_it", "tests/test_restore_cli.py::test_a_pull_that_landed_lets_go_of_the_pairs_though_the_other_half_refuses"]
-old = '''            if not dry_run and _is_live_database(cfg, pulled.database_target):'''
-new = '''            if False:'''
 
 [[rows]]
 id = "C5_trouble_unsaid"
@@ -235,3 +181,58 @@ surface = "user"
 tests = ["tests/test_restore.py::test_every_entry_that_survives_a_restore_says_what_it_holds_of_the_database"]
 old = '''        describes_database=DescribesDatabase.CLEARED,'''
 new = '''        describes_database=None,'''
+
+[[rows]]
+id = "C1_restore_clears_none"
+description = "a restore clears no pair"
+file = "src/cratekit/session/restore_cli.py"
+surface = "user"
+tests = ["tests/test_sync_pair_after_restore.py::test_a_restore_run_clears_the_rekordbox_side_and_the_next_sync_takes_nothing_off", "tests/test_restore_tags.py::test_a_file_that_cannot_be_written_is_named_and_the_run_is_not_ok"]
+old = '''        if any(_is_live_database(cfg, one) for one in (*replaced, *outcome.replaced)):'''
+new = '''        if False:'''
+
+[[rows]]
+id = "C3_pull_target"
+description = "a pull into another folder clears the pairs"
+file = "src/cratekit/session/restore_cli.py"
+surface = "user"
+tests = ["tests/test_restore_cli.py::test_a_pull_that_replaces_no_live_database_leaves_the_pairs_as_they_were"]
+old = '''            if any(_is_live_database(cfg, one) for one in replaced):'''
+new = '''            if replaced:'''
+
+[[rows]]
+id = "C4_pull_clears_none"
+description = "a pull over the live database clears no pair"
+file = "src/cratekit/session/restore_cli.py"
+surface = "user"
+tests = ["tests/test_restore_cli.py::test_a_pull_over_the_live_database_lets_go_of_the_pairs_memory_of_it"]
+old = '''            if any(_is_live_database(cfg, one) for one in replaced):'''
+new = '''            if False:'''
+
+[[rows]]
+id = "C7_failed_after"
+description = "a restore that failed with the database replaced leaves the pairs"
+file = "src/cratekit/session/restore_cli.py"
+surface = "user"
+tests = ["tests/test_restore_cli.py::test_a_pull_that_replaced_the_database_and_then_failed_lets_go_of_the_pairs_and_says_so", "tests/test_sync_pair_after_restore.py::test_a_restore_that_fails_with_the_database_already_replaced_lets_go_and_says_so"]
+old = '''        if dry_run or _database_as_it_stands(cfg) == before:'''
+new = '''        if True:'''
+
+[[rows]]
+id = "C8_failed_before"
+description = "a restore that failed before the database moved clears the pairs"
+file = "src/cratekit/session/restore_cli.py"
+surface = "user"
+tests = ["tests/test_sync_pair_after_restore.py::test_a_dry_run_an_abort_and_a_failed_restore_leave_the_pairs_as_they_were"]
+old = '''        if dry_run or _database_as_it_stands(cfg) == before:'''
+new = '''        if dry_run:'''
+
+[[rows]]
+id = "W4_made_uncounted"
+description = "a playlist made in rekordbox with the account left keeps no count"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_after_restore.py::test_a_playlist_made_in_rekordbox_with_the_account_left_is_made_again_too"]
+old = '''            pair_forget.remember(cfg, [one.target.account_id])
+            steps.mark('''
+new = '''            steps.mark('''

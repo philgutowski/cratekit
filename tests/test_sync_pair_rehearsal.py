@@ -546,7 +546,9 @@ def test_an_older_database_beside_newer_pair_memory_plans_no_removal_and_puts_tr
 
     assert envelope["data"]["totals"]["account_removed"] == 0
     # The pair whose rekordbox half had landed: the track the older database lacks is put back
-    # there, and the one a person took off the account comes back, as its warning says it may.
+    # there. The one a person took off the account before the copy comes back, as its warning says
+    # one taken off since the last sync that database holds may: rekordbox still has it, and with
+    # nothing remembered of when, neither side is taken from.
     assert sorted(w.account.playlists[SECOND]) == ["t4", "t5", "t6", "t7"]
     assert sorted(_rows_of(w, other)) == ["4", "5", "6", "7"]
     # The other was last remembered from that very database, so what was taken off it still is.

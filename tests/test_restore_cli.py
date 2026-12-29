@@ -754,6 +754,33 @@ def test_a_pull_over_the_live_database_lets_go_of_the_pairs_memory_of_it(cfg, ac
     assert held.rekordbox is None and held.account == ("t1",)
 
 
+def _pulls_the_database(cfg_value, *, then_fails: str = ""):
+    """A runner whose database transfer puts another database in place, refusing any label ``then_fails`` starts."""
+
+    def runner(command):
+        if command.label == backup.RESTORE_DATABASE:
+            live = Path(cfg_value.library.db_path)
+            arriving = live.with_name("arriving")
+            arriving.write_bytes(b"an older database")
+            arriving.replace(live)
+        elif then_fails and command.label.startswith(then_fails):
+            return backup.CommandResult(returncode=1, stdout="", stderr="one file would not copy")
+        return _pulls(command)
+
+    return runner
+
+
+def test_a_pull_that_replaced_the_database_and_then_failed_lets_go_of_the_pairs_and_says_so(cfg, acked):
+    """U1220: the database is another one, whatever the transfers beside it did."""
+    store = _remembered(cfg)
+    runner = _pulls_the_database(cfg, then_fails=backup.RESTORE_MIRROR)
+    cause = _refusal(_one_session, cfg, runner, include_mirror=True)
+    assert cause.reason == str(backup.Refusal.RESTORE_TRANSFER_FAILED)
+    assert "1 playlist pair(s) let go" in cause.message
+    held = store.get("account-1")
+    assert held.rekordbox is None and held.account == ("t1",)
+
+
 @pytest.mark.parametrize("how", ("a dry run", "a target", "a failed transfer"))
 def test_a_pull_that_replaces_no_live_database_leaves_the_pairs_as_they_were(cfg, tmp_path, acked, how):
     """U1220."""
@@ -778,7 +805,7 @@ def test_a_pull_that_landed_lets_go_of_the_pairs_though_the_other_half_refuses(c
 
     monkeypatch.setattr(restore, "run", refused)
     with pytest.raises(OSError):
-        _one_session(cfg, _pulls, session_id=record.session_id)
+        _one_session(cfg, _pulls_the_database(cfg), session_id=record.session_id)
     assert store.get("account-1").rekordbox is None
 
 
