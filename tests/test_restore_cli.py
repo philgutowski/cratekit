@@ -20,6 +20,7 @@ from cratekit.cli import registry
 from cratekit.core import config, jobs, preflight, processes, rb_writer, restore, session, snapshot
 from cratekit.core.cause import CratekitError, Outcome
 from cratekit.core.exit_codes import ExitCode, Remedy
+from cratekit.modules.outbound import pairs
 from cratekit.modules.tools import backup
 from cratekit.session import restore_cli
 from tests import test_restore as restore_suite
@@ -729,6 +730,56 @@ def test_a_transfer_that_succeeds_is_still_reported(cfg, acked):
     """The other direction, so the refusal above is not simply a verb that refuses."""
     report = _one_session(cfg, lambda command: backup.CommandResult(returncode=0, stdout=""))
     assert report.pulled, "a run whose every transfer succeeded reported nothing"
+
+
+def _remembered(cfg_value) -> pairs.PairStore:
+    """One made up playlist pair remembering both sides."""
+    store = pairs.PairStore(cfg_value)
+    store.mark("account-1", "9", name="Opener")
+    store.record("account-1", account=["t1"], rekordbox=[pairs.Membership("1", "11")])
+    return store
+
+
+def _pulls(_command) -> backup.CommandResult:
+    return backup.CommandResult(returncode=0, stdout="")
+
+
+@pytest.mark.parametrize("halves", ("the pull", "both"))
+def test_a_pull_over_the_live_database_lets_go_of_the_pairs_memory_of_it(cfg, acked, record, halves):
+    """U1220."""
+    store = _remembered(cfg)
+    report = _one_session(cfg, _pulls, session_id=record.session_id if halves == "both" else None)
+    assert report.pairs == restore_cli.PairsForgotten(1)
+    held = store.get("account-1")
+    assert held.rekordbox is None and held.account == ("t1",)
+
+
+@pytest.mark.parametrize("how", ("a dry run", "a target", "a failed transfer"))
+def test_a_pull_that_replaces_no_live_database_leaves_the_pairs_as_they_were(cfg, tmp_path, acked, how):
+    """U1220."""
+    store = _remembered(cfg)
+    before = store.path.read_bytes()
+    if how == "a failed transfer":
+        _refusal(_one_session, cfg, _failing)
+    elif how == "a dry run":
+        assert _one_session(cfg, _pulls, dry_run=True).pairs is None
+    else:
+        (tmp_path / "recovered").mkdir()
+        assert _one_session(cfg, _pulls, target=tmp_path / "recovered").pairs is None
+    assert store.path.read_bytes() == before
+
+
+def test_a_pull_that_landed_lets_go_of_the_pairs_though_the_other_half_refuses(cfg, acked, record, monkeypatch):
+    """U1220: the database was replaced all the same."""
+    store = _remembered(cfg)
+
+    def refused(*_args, **_kwargs):
+        raise OSError("the drive went away")
+
+    monkeypatch.setattr(restore, "run", refused)
+    with pytest.raises(OSError):
+        _one_session(cfg, _pulls, session_id=record.session_id)
+    assert store.get("account-1").rekordbox is None
 
 
 def test_a_restore_from_a_database_only_snapshot_names_the_absent_sidecar(cfg, tmp_path, acked):

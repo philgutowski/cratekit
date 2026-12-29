@@ -499,7 +499,8 @@ tree playlists, folders or smart playlists. A pair `sync pair` made itself is
 released when one side is gone, or its rekordbox playlist is moved where no
 pair is kept: the side left stays as it was, its partner is
 never made again, and an account playlist left so is never new to a sync pass
-(U1211).
+(U1211). One whose rekordbox playlist an older database put back never held is
+unpaired instead, and the next sync makes it in rekordbox again (U1220).
 
 *Avoid:* an export or an intake, which go one way.
 
@@ -524,7 +525,10 @@ it and does not queue it until `crate sync release ACCOUNT_ID` (or `--all`).
 Each side of a playlist pair as its last whole sync left it (account tracks
 with dates, rekordbox memberships, links). It moves only when both gates
 applied, every write landed and the account listed whole. No snapshot means a
-first sync, which only adds.
+first sync, which only adds. Its rekordbox half is let go of when an older
+database is put back (U1220), by `restore run` or by the sync that reads the
+database's update count below the one the pair keeps, so nothing is then read as
+taken out of rekordbox; its account half stays.
 
 *Avoid:* a database backup snapshot.
 
@@ -801,6 +805,15 @@ default and its reason on `fork_why`: it **travels** (copied, its paths moved
 onto the fork), **starts empty** (its records name the first person's account,
 or would act on it) or is **left behind** (this machine, this drive's history,
 this library's backups). Installation entries are always left behind.
+
+### Database answer
+What a state entry a restore leaves in place says of the database it replaces,
+declared on `StateFile.describes_database` with the reason on `describes_why`
+(U1220): **nothing**, **past** (what was done at a time it names), **checked**
+(held against the database before anything acts on it), **cleared** (let go of by
+the restore, as the playlist pairs' rekordbox half is) or **kept** (still read as
+it was, the reason saying what that costs). A coupled entry has none, since it
+goes back with the database; a test refuses any other without one.
 
 ### Volume record
 The `volume_record` state entry: which volume this library's state belongs to.
