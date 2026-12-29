@@ -331,12 +331,12 @@ def test_a_ledger_not_read_is_said_and_the_account_is_still_listed(
 
 
 @pytest.fixture
-def pacific(monkeypatch):
+def pacific():
     """This process west of UTC, where the clocks go back at 09:00 UTC on 2026-11-01."""
-    monkeypatch.setenv("TZ", "America/Los_Angeles")
-    time.tzset()
-    yield
-    monkeypatch.undo()
+    with pytest.MonkeyPatch.context() as own:
+        own.setenv("TZ", "America/Los_Angeles")
+        time.tzset()
+        yield
     time.tzset()
 
 
