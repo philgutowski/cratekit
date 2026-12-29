@@ -68,6 +68,7 @@ KEBAB_LITERALS = {
         'collection-row-unmapped',
         'collection-unreadable',
         'config-unusable',
+        'converge-tree-unknown',  # 2026-12-29, U1225
         'credential-index-unreadable',
         'credential-missing',
         'cutover-already-recorded',
@@ -329,6 +330,11 @@ KEBAB_LITERALS = {
         'sync-source-lookups-failed',
         'sync-unavailable-record-unusable',  # 2026-11-21, U320.
         'sync-watermark-unusable',
+        # 2026-12-29, U1244: tag energy's refusals.
+        'tag-energy-no-bands',
+        'tag-energy-no-rows',
+        'tag-energy-playlist-unknown',
+        'tag-energy-unwritten',
         'tag-folder-unwritten',
         # 2026-12-17, U1125: tag peak's refusals.
         'tag-peak-no-band',

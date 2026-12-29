@@ -37,8 +37,9 @@ if TYPE_CHECKING:
 
 #: The frozen record's own schema version, raised whenever the record gains a
 #: field, so an older record is planned afresh rather than read with that field
-#: lost: 9 since R-3004 froze each playlist's removals not answered for.
-VERSION = 9
+#: lost: 9 since R-3004 froze each playlist's removals not answered for, 10 since
+#: U1242 kept the releases the service replaced.
+VERSION = 10
 
 #: How long a frozen plan is kept once another is written.
 KEPT_DAYS = 7
@@ -77,6 +78,9 @@ class Frozen:
     removing: Mapping[str, Mapping[str, frozenset[str]]] = field(default_factory=dict)
     #: Each step of the area as the gate showed it (U222), by its key.
     steps: Mapping[str, Shown] = field(default_factory=dict)
+    #: Each release the service replaced as this run told it (U1242), one line each: the
+    #: ledger follows it at once, so a later act of the run finds none to name.
+    swaps: tuple[str, ...] = ()
     #: Whether a gate showed this plan, or a run that applies planned it afresh
     #: because the gate's own could not be read (U222).
     shown: bool = True
@@ -187,6 +191,7 @@ def _flag(value: Any) -> bool:
 def freeze(
     cfg: config.Config, run_id: str, library: Any, matches: Mapping[str, tuple[str, str, str]], *,
     recorded: Mapping[str, ledger.MirrorFolder] | None = None, steps: Iterable[Any] = (), shown: bool = True,
+    swaps: Iterable[str] = (),
 ) -> str:
     """Write this run's frozen plan and prune the old ones. Returns what the gate says of it.
 
@@ -218,6 +223,7 @@ def freeze(
             for name, folder in sorted((recorded or {}).items())
         },
         "steps": {step.key: _shown_json(step) for step in steps},
+        "swaps": list(swaps),
         "shown": shown,
     }
     config.mkdir_mounted(path.parent)
@@ -301,12 +307,15 @@ def load(cfg: config.Config, run_id: str) -> tuple[Frozen | None, str]:
             for name, titles in data["removing"].items()
         }
         steps = _steps_of(data["steps"])
+        if not isinstance(data["swaps"], list):
+            raise ValueError(f"the replaced releases are {data['swaps']!r}, not a list")
+        swaps = tuple(_text(one, "a replaced release") for one in data["swaps"])
         shown = data["shown"]
         if not isinstance(shown, bool):
             raise ValueError(f"whether a gate showed it is {shown!r}, not true or false")
     except (AttributeError, KeyError, TypeError, ValueError) as exc:
         return None, f"the frozen mirror plan of run {run_id} is not one this build reads ({exc})"
-    return Frozen(library, matches, agreed, placed, unconfirmed, removing, steps, shown), ""
+    return Frozen(library, matches, agreed, placed, unconfirmed, removing, steps, swaps, shown), ""
 
 
 def _text(value: Any, what: str) -> str:

@@ -118,7 +118,11 @@ final class SwipeReviewTests: XCTestCase {
         guard case .refused(let planned) = plan else { return XCTFail("a refused plan read as a gate") }
         XCTAssertTrue(planned.hasSuffix("the keep folder WIP is not at the root"), "the engine's reason is kept: \(planned)")
         guard case .refused(let nothing) = outcome("nothing to apply") else { return XCTFail("nothing read as a gate") }
-        XCTAssertTrue(nothing.contains("Nothing waits"), nothing)
+        XCTAssertEqual(nothing, "Nothing waits that a review can apply. m", "the engine's named answers are kept")
+        XCTAssertEqual(
+            SwipeReviewOutcome(SwipeTests.result(
+                "{\"checks\": [], \"summary\": {\"run_id\": \"\", \"outcome\": \"nothing to apply\", \"reason\": \"\", \"message\": \"\"}}")),
+            .refused("Nothing waits to be applied now; a phone's Approve or the app may have applied it."))
         guard case .refused = outcome("at gate") else { return XCTFail("a gate with no run read as one") }
         guard case .refused = SwipeReviewOutcome(.launchFailed("no crate")) else { return XCTFail("a launch failure read as a gate") }
         let refused = SwipeReviewOutcome(SwipeTests.result(

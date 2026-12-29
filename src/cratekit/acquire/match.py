@@ -429,7 +429,12 @@ def _approximate(wanted: Wanted, index: LibraryIndex, *, limit: int | None) -> t
 
 
 def _title_resembles(wanted: Wanted, held: Owned) -> bool:
-    """Whether ``held``'s title resembles the wanted one on its own (U286).
+    """Whether ``held``'s title resembles the wanted one on its own (U286)."""
+    return titles_resemble((wanted.artist, wanted.title), (held.artist, held.title))
+
+
+def titles_resemble(wanted: tuple[str, str], held: tuple[str, str]) -> bool:
+    """Whether two ``(artist, title)`` may name one recording by their titles (U286).
 
     ``token_set_ratio`` of the folded titles against
     :data:`APPROXIMATE_TITLE_FLOOR`, with three allowances, because a wrong drop
@@ -438,16 +443,16 @@ def _title_resembles(wanted: Wanted, held: Owned) -> bool:
     agree (``O.K.`` and ``OK``), and a file with artist and title swapped agrees
     when each half agrees with the other side's other half.
     """
-    asked, found = fold(wanted.title), fold(held.title)
+    (asked_artist, asked), (found_artist, found) = (tuple(map(fold, one)) for one in (wanted, held))
     if not asked or not found:
         return True
     if _agree(asked, found):
         return True
-    return _agree(asked, fold(held.artist)) and _agree(fold(wanted.artist), found)
+    return _agree(asked, found_artist) and _agree(asked_artist, found)
 
 
 def _agree(one: str, other: str) -> bool:
-    """Whether two folded names agree for :func:`_title_resembles`: equal once
+    """Whether two folded names agree for :func:`titles_resemble`: equal once
     spaces are gone, as written or spelled out by :data:`_SPELLED_OUT` (card 833),
     or ``token_set_ratio`` at or over :data:`APPROXIMATE_TITLE_FLOOR`. Spelled out
     is compared by equality, never a ratio, since ``2`` read as ``to`` scores 80
@@ -780,6 +785,6 @@ __all__ = [
     "question_shape", "read_row", "read_spotify_items", "read_text_lines", "read_text_rows",
     "read_tidal_tracks", "remembered", "reset_cache", "row_isrc", "recording_identity",
     "recording_token", "resolve_all", "resolve_one", "same_title", "split_ambiguous", "split_title",
-    "split_version", "standing_tombstone", "title_identity", "tombstone_fold", "version_identity",
-    "version_token",
+    "split_version", "standing_tombstone", "title_identity", "titles_resemble", "tombstone_fold",
+    "version_identity", "version_token",
 ]

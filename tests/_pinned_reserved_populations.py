@@ -71,6 +71,7 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
     'collection-row-unmapped',
     'collection-unreadable',
     'config-unusable',
+    'converge-tree-unknown',  # 2026-12-29, U1225: converge --tree named a tree the registry lacks.
     'credential-index-unreadable',
     'credential-missing',
     'cutover-already-recorded',
@@ -307,6 +308,11 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
     'sync-unavailable-record-unusable',  # 2026-11-21, U320: the record of not found answers.
     'sync-watermark-unusable',
     'tag-folder-unwritten',  # 2026-10-31, U178: a file that would not take its genre.
+    # 2026-12-29, U1244: tag energy's refusals, a band set by hand on chosen files.
+    'tag-energy-no-bands',
+    'tag-energy-no-rows',
+    'tag-energy-playlist-unknown',
+    'tag-energy-unwritten',
     # 2026-12-16, U1125: tag peak's refusals, the Peak mark set or cleared on chosen files.
     'tag-peak-no-band',
     'tag-peak-no-rows',

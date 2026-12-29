@@ -89,6 +89,7 @@ PLAIN_NAMES: Mapping[str, str] = MappingProxyType(
         "sync.twins.approve": "Twin playlists",
         "sync.unmark.confirm": "Playlist title restore",
         "tag.campaign.approve": "Genre campaign",
+        "tag.energy.confirm": "Energy band",
         "tag.peak.confirm": "Peak band",
         "tag.remap.confirm": "Genre remap",
         "tag.retag.confirm": "Genre correction",
