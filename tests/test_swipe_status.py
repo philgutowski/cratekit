@@ -26,13 +26,14 @@ def held(tmp_path):
         yield opened
 
 
-def answer(held, phone: str, kind: str, *, state: str = "waiting", value: str = "") -> int:
+def answer(held, phone: str, kind: str, *, state: str = "waiting", value: str = "",
+           row: str = "1") -> int:
     with held.immediate() as conn:
         made = conn.execute(
             "INSERT INTO answers (phone, answer_id, content_id, artist, title, location, kind, value, "
-            "phone_time, recorded_at, state) VALUES (?, ?, '1', 'a', 't', '/x.mp3', ?, ?, ?, ?, ?)",
+            "phone_time, recorded_at, state) VALUES (?, ?, ?, 'a', 't', '/x.mp3', ?, ?, ?, ?, ?)",
             (phone, f"{phone}-{kind}-{held.conn.execute('SELECT COUNT(*) FROM answers').fetchone()[0]}",
-             kind, value, AT, AT, state),
+             row, kind, value, AT, AT, state),
         )
     return int(made.lastrowid)
 
@@ -81,9 +82,9 @@ def test_a_like_a_skip_and_an_undo_wait_for_nothing(held):
 
 def test_waiting_answers_are_counted_by_phone(held):
     answer(held, "p1", "dislike")
-    answer(held, "p1", "favorite")
+    answer(held, "p1", "favorite", row="2")
     answer(held, "p2", "dislike")
-    answer(held, "p2", "dislike", state="kept")
+    answer(held, "p2", "dislike", state="kept", row="3")
     assert facts(held)["waiting"] == {"p1": 2, "p2": 1}
 
 
@@ -161,8 +162,8 @@ def test_an_apply_of_one_persons_kind_alone_says_what_it_set(held, kind, name):
 
 
 def test_every_kind_waiting_at_once_is_counted(held):
-    for kind in answers.Kind:
-        answer(held, "p1", str(kind))
+    for row, kind in enumerate(answers.Kind):
+        answer(held, "p1", str(kind), row=str(row))
     assert facts(held)["waiting"] == {"p1": 5}
 
 

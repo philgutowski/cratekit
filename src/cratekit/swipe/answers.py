@@ -5,7 +5,9 @@ phone sends into answers, refusing the whole batch on the first malformed one,
 so nothing is ever half recorded. ``latest`` is decision 10 of idea #1148 as a
 function over the history: per row, the latest swipe by the phone's own time
 wins across every phone, a tie going to the later arrival, and vocals, genre and
-energy each keep their own latest beside it.
+energy each keep their own latest beside it. ``replaced`` is the waiting answers a
+later one stands over, and ``idle`` every waiting answer the answers alone say no
+pass writes anything for (U1230).
 
 Layer: modules.
 """
@@ -296,6 +298,60 @@ def latest(history: Iterable[Recorded]) -> dict[str, Latest]:
     }
 
 
+def replaced(history: Iterable[Recorded], kind: Kind) -> tuple[Recorded, ...]:
+    """Every answer of ``kind`` (vocals, genre or energy) still waiting that is not its row's
+    standing one, in arrival order: a later answer stands, so this one is never applied."""
+    rows = tuple(history)
+    stands = {
+        one.arrival for held in latest(rows).values() if (one := getattr(held, str(kind))) is not None
+    }
+    return tuple(
+        one for one in rows
+        if one.answer.kind is kind and one.state is State.WAITING and one.arrival not in stands
+    )
+
+
+#: Why an answer still waiting is one no pass writes anything for, said beside it (U1230).
+LATER_STANDS = "a later answer for this track stands, so nothing is applied for it"
+RECORD_ONLY = "it confirms the genre the track has, a record that writes nothing"
+
+
+def idle(history: Iterable[Recorded]) -> dict[int, str]:
+    """Each waiting answer no pass writes anything for, by the answers alone, and why (U1230).
+
+    A vocals, genre or energy answer a later one replaced; a genre only confirmed; a
+    dislike or a favourite while the row's standing swipe is not one of the same kind
+    still waiting. Two phones' dislikes of one row are one removal that settles both
+    (U1058), so neither is idle; a favourite beside the standing one is its own phone's
+    standing swipe or idle (U1066). A like, a skip and an undo wait for nothing and are
+    not named. What only the library can say is not here: the plan says it.
+    """
+    rows = tuple(history)
+    found = {
+        one.arrival: LATER_STANDS
+        for kind in (Kind.VOCALS, Kind.GENRE, Kind.ENERGY) for one in replaced(rows, kind)
+    }
+    stands = latest(rows)
+    own = {
+        held.swipe.arrival
+        for phone in {one.answer.phone for one in rows}
+        for held in latest(one for one in rows if one.answer.phone == phone).values()
+        if held.swipe is not None
+    }
+    for one in rows:
+        kind = one.answer.kind
+        if one.state is not State.WAITING or one.arrival in found:
+            continue
+        if kind is Kind.GENRE and one.answer.value == GENRE_VERIFIED:
+            found[one.arrival] = RECORD_ONLY
+        elif kind in (Kind.DISLIKE, Kind.FAVORITE):
+            swipe = stands[one.answer.content_id].swipe
+            acts = swipe is not None and swipe.answer.kind is kind and swipe.state is State.WAITING
+            if not acts or (kind is Kind.FAVORITE and one.arrival not in own):
+                found[one.arrival] = LATER_STANDS
+    return found
+
+
 def reversals(history: Iterable[Recorded]) -> dict[int, Recorded]:
     """Each row's standing swipe, by arrival, to the swipe it replaced, where that came from
     another phone (U1058): a cross phone reversal, which ``crate swipe verdicts`` names.
@@ -320,7 +376,8 @@ def reversals(history: Iterable[Recorded]) -> dict[int, Recorded]:
 
 
 __all__ = [
-    "BAND_VALUES", "BATCH_VERSION", "ENERGY_VALUES", "GENRE_VERIFIED", "PEAK", "SWIPES", "VOCALS_VALUES",
-    "Answer", "Kind", "Latest", "Recorded", "State", "genres_named", "latest", "parse_batch", "phone_instant",
-    "reversals",
+    "BAND_VALUES", "BATCH_VERSION", "ENERGY_VALUES", "GENRE_VERIFIED", "LATER_STANDS", "PEAK",
+    "RECORD_ONLY", "SWIPES", "VOCALS_VALUES",
+    "Answer", "Kind", "Latest", "Recorded", "State", "genres_named", "idle", "latest", "parse_batch",
+    "phone_instant", "replaced", "reversals",
 ]

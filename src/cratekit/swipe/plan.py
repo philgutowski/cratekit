@@ -5,7 +5,8 @@ the first answer that holds:
 
 * ``no effect, already removed``: the row is gone or marked removed;
 * ``left, not the track the phone was shown``: its artist, title or file
-  location differs from what the phone was dealt;
+  location differs from what the phone was dealt, a leading key and tempo head
+  on the title apart (U1230);
 * ``marked``: the weaker of ``swipe.dislike`` and its phone's cap says
   ``mark`` (U1003), so it removes nothing and the row joins Disliked;
 * ``left, two rows claim its file``, or its file resolves to no row of its own;
@@ -26,6 +27,12 @@ A ROW TWO PHONES DISLIKED IS ONE REMOVAL (U1058): the latest dislike stands and
 is answered; every other dislike of the row still waiting is ``joined`` to it and
 settles with it, an applied one with :data:`JOINED_WHY`.
 
+THE TRACK THE PHONE WAS SHOWN (U1230) is one rule, :func:`_shown`, asked for every
+kind of answer: the same artist, the same file location, and the same title once one
+leading key and tempo head, as ``core.naming`` reads one, is read off each. The
+analysis stamps that head after a deal, so a head added, changed or taken off since
+is the same track; ANY OTHER DIFFERENCE IS NOT, and nothing is removed for it.
+
 THE MEMBERSHIP WALK IS PROVED COMPLETE, as ``deletion.library`` proves its own:
 a short walk would read as "no playlist holds it" and offer the row.
 
@@ -41,7 +48,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from cratekit.cli.output import digest_of
-from cratekit.core import config, locations, rb_writer
+from cratekit.core import config, locations, naming, rb_writer
 from cratekit.core.cause import CratekitError, Remedy, refuse
 from cratekit.intake import set_playlist
 from cratekit.swipe import answers, rules
@@ -74,6 +81,12 @@ MARKED_WHY = "marked, so it stays in the collection and sits in Disliked"
 JOINED_WHY = "removed with the dislike of this track that stood"
 
 INCOMPLETE = "swipe-plan-incomplete"
+
+#: U1230. The head a title may gain, change or lose and still be the track shown: the
+#: leading key and tempo, both. THE PLAIN TEMPLATE ON PURPOSE, with no lossy marker:
+#: the library's own strips its marker with the head, and a title that gained or lost
+#: a marker differs by more than its head.
+_HEAD = naming.NameTemplate()
 
 
 @dataclass(frozen=True, slots=True)
@@ -248,17 +261,34 @@ def held_memberships(db: Any, content_ids: Iterable[str]) -> dict[str, tuple[tup
     return held
 
 
-def _same_text(shown: str, now: Any) -> bool:
-    """One field as the phone was shown it and as the row holds it, in one Unicode form, edges
-    trimmed, since a batch's fields are trimmed when recorded."""
-    return unicodedata.normalize("NFC", shown.strip()) == unicodedata.normalize("NFC", str(now or "").strip())
+def _text(value: Any) -> str:
+    """One field in one Unicode form, edges trimmed, since a batch's fields are trimmed when
+    recorded."""
+    return unicodedata.normalize("NFC", str(value or "").strip())
+
+
+def _same_title(shown: str, now: Any) -> bool:
+    """Whether two titles name one track: equal, or equal once one leading key and tempo head
+    is read off each (U1230).
+
+    ONE HEAD, READ BY ``core.naming``'S OWN PARSER, so a key alone, a tempo alone, a head
+    at the end, a number that begins a title and a second head are all part of the title
+    and all count. A title that is nothing but its head names no track, so it matches only
+    itself.
+    """
+    dealt, held = _text(shown), _text(now)
+    if dealt == held:
+        return True
+    dealt, held = (naming.strip_head(one, template=_HEAD).strip() for one in (dealt, held))
+    return bool(dealt) and dealt == held
 
 
 def _shown(answer: answers.Answer, row: Any) -> bool:
-    """Whether the row is still the track the phone was dealt."""
+    """Whether the row is still the track the phone was dealt: its artist, its title apart from
+    a leading key and tempo head, and its file location."""
     return (
-        _same_text(answer.artist, getattr(row, "ArtistName", ""))
-        and _same_text(answer.title, getattr(row, "Title", ""))
+        _text(answer.artist) == _text(getattr(row, "ArtistName", ""))
+        and _same_title(answer.title, getattr(row, "Title", ""))
         and locations.norm_for_compare(answer.location.strip())
         == locations.norm_for_compare(str(getattr(row, "FolderPath", "") or "").strip())
     )

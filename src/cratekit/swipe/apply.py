@@ -176,6 +176,7 @@ class ApplyPlan:
             + self.voiced.answers
             + self.voiced.replaced
             + self.genred.answers
+            + self.genred.replaced
             + self.energised.answers
             + self.energised.replaced
         )
@@ -183,6 +184,35 @@ class ApplyPlan:
     def action(self, one: plan.Planned) -> str:
         """The answer as the screen shows it."""
         return FINISH if one.arrival in self.sessions else one.answer
+
+
+#: Why an answer writes nothing that holds for one pass alone: its row leaves on it, or its
+#: genre is written on it.
+THIS_PASS: frozenset[str] = frozenset({energies.GENRE_TOO, genres.DISLIKED, vocals.REMOVED_HERE})
+
+
+def left_waiting(planned: ApplyPlan, history: Iterable[answers.Recorded]) -> dict[int, str]:
+    """Each waiting answer this plan writes nothing for, by arrival, and why (U1230): one left,
+    kept or of no effect, and the other phones' same swipes of its row, which go with it.
+
+    What the status leaves out of its count, since a review of it alone would open on
+    nothing, and names beside the answer. One held back only by what THIS pass does to its
+    row (:data:`THIS_PASS`) is not here: that work is itself what a review opens on, and an
+    undo or a refusal of it leaves the answer to the next pass. A DESCRIPTION ONLY: no plan,
+    digest or guard reads it back.
+    """
+    found: dict[int, str] = {}
+    favouring = favourites.favouring_answers(history)
+    for one in planned.answers:
+        if planned.action(one) not in (plan.LEFT, plan.KEPT, plan.NO_EFFECT) or one.why in THIS_PASS:
+            continue
+        beside = (
+            tuple(other.arrival for other in favouring.get(one.content_id, ()))
+            if one.dealt.kind is answers.Kind.FAVORITE else one.joined
+        )
+        for arrival in (one.arrival, *beside):
+            found[arrival] = f"{one.answer}, {_reason(one)}"
+    return found
 
 
 def identity(planned: ApplyPlan) -> dict[str, Any]:
@@ -875,6 +905,6 @@ def rehearse(cfg: config.Config, run_id: str, live: ApplyPlan, **planned: Any) -
 
 __all__ = [
     "ACTOR", "Applied", "ApplyPlan", "FINISH", "STOPPED", "WORKFLOW", "apply", "files_removed",
-    "genre_half", "UNATTENDED_KINDS", "identity", "plan_apply", "rehearse", "removed_by_swipe", "unattended",
+    "genre_half", "UNATTENDED_KINDS", "identity", "left_waiting", "plan_apply", "rehearse", "removed_by_swipe", "unattended",
     "undone_after_removal", "waiting_work",
 ]
