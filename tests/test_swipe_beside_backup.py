@@ -80,9 +80,9 @@ def test_answers_sent_during_a_backup_wait_and_the_run_after_it_applies_each_onc
         assert {state for state, _ in _states(cfg).values()} == {WAITING}
         assert set(_history(app, token).values()) == {
             (WAITING, auto_apply.SAID[auto_apply.BACKING_UP])}
-        # It passes on its own, so no person is asked for.
+        # Said as waiting on the Mac, never as applying while the run asked for again waits.
         head = {"Authorization": f"Bearer {token}"}
-        assert app.handle("GET", f"{service.PREFIX}/status", head).json()["reason"] == status.NONE
+        assert app.handle("GET", f"{service.PREFIX}/status", head).json()["reason"] == status.NEEDS_PERSON
     assert _once(cfg).outcome == auto_apply.APPLIED
     assert "1" not in _rows(cfg) and len(_trashed(tmp_path, cfg, "1")) == 1
     assert "4" in _live(cfg, SOURCE)
@@ -207,11 +207,13 @@ def test_an_approve_during_a_backup_writes_nothing_and_the_same_one_applies_afte
         reply = _approve(app, token)
         assert reply.status == 409 and reply.json()["error"]["code"] == approve.WAITS
         assert "job-9" in reply.json()["error"]["message"]
-        # The phone reads the status again and offers the Approve again.
-        assert reply.json()["reason"] == status.NONE
+        assert reply.json()["reason"] == status.NEEDS_PERSON
         assert _database(cfg) == before
         # What the service may apply with nobody at the gate is asked for on its own.
         assert app.runner.busy
+        # Nothing is applying, and the phone still offers its Approve.
+        read = app.handle("GET", f"{service.PREFIX}/status", {"Authorization": f"Bearer {token}"}).json()
+        assert (read["applying"], read["reason"]) == (False, status.NEEDS_PERSON)
     assert _approve(app, token).status == 200
     assert "1" not in _rows(cfg) and len(_trashed(tmp_path, cfg, "1")) == 1
 
@@ -247,6 +249,5 @@ def test_an_answer_of_no_is_recorded_during_a_backup(cfg, monkeypatch):
             assert refused.value.cause.reason == RUNNING
 
 
-def test_the_status_spells_the_wait_as_the_run_keeps_it():
-    assert status.RUN_BACKING_UP == auto_apply.BACKING_UP
+def test_the_refusal_is_read_as_the_wait_it_is():
     assert auto_apply.classify(session.refuse(RUNNING, "held").cause) == auto_apply.BACKING_UP

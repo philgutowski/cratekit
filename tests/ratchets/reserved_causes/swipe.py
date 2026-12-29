@@ -60,8 +60,7 @@ KEBAB_LITERALS = {
     # 2026-12-08, U1080: the volume refusals its live blockers read as the volume away.
     # 2026-12-29, U1235: a plan over the removal limit, its wait reason.
     'swipe/status.py': [
-        'backup-not-fresh', 'backup-running',  # 2026-12-29, U1237
-        'library-volume-mismatch', 'library-volume-unmounted',
+        'backup-not-fresh', 'library-volume-mismatch', 'library-volume-unmounted',
         'over-removal-limit', 'rekordbox-running',
     ],
     'swipe/service.py': [

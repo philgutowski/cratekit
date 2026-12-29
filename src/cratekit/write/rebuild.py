@@ -1105,7 +1105,9 @@ class _Tree:
         )
 
     def write(self, plan: dict[tuple[str, str], list[str]]) -> trees.MembershipReport:
-        """One membership write under the rebuild purpose and the recovery intent."""
+        """One membership write under the rebuild purpose, and the recovery intent for the
+        rebuild alone: another workflow borrows the engine and is a write (U1237)."""
+        mine = self.workflow == REBUILD_WORKFLOW
         return trees.write_tree_membership(
             self.cfg,
             self.db,
@@ -1118,7 +1120,7 @@ class _Tree:
             analysis_roots=self.analysis_roots,
             workflow=self.workflow,
             purpose=convergence.Purpose.REBUILD,
-            intent=session.Intent.RECOVERY,
+            intent=session.Intent.RECOVERY if mine else session.Intent.BORROWED,
         )
 
 

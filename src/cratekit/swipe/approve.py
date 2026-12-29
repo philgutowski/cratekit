@@ -215,13 +215,9 @@ def _kept(cfg: config.Config, found: store.UnattendedRun, started: str) -> Appro
 WAITS = "approval-waits"
 
 def status_code(reason: str) -> str:
-    """The status line's code for a run's wait reason, as ``swipe.status`` says it. A backup
-    copying the database passes on its own, so the phone reads again and offers the Approve
-    again (U1237)."""
-    return {
-        auto_apply.REKORDBOX: status.REKORDBOX_OPEN, auto_apply.BACKUP: status.BACKUP_STALE,
-        auto_apply.BACKING_UP: status.NONE,
-    }.get(reason, status.NEEDS_PERSON)
+    """The status line's code for a run's wait reason, as ``swipe.status`` says it."""
+    return {auto_apply.REKORDBOX: status.REKORDBOX_OPEN, auto_apply.BACKUP: status.BACKUP_STALE}.get(
+        reason, status.NEEDS_PERSON)
 
 
 #: How each outcome answers the phone: a status and an error code, or 200.

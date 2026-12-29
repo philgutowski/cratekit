@@ -13,9 +13,7 @@ holds, so the two never read differently.
   favourited and gave a genre. ``None`` before the first.
 * ``reason`` is one stable code for why answers wait: ``none`` when nothing
   waits or the next sync applies them; ``rekordbox_open`` and
-  ``backup_stale`` when the last unattended run waited for that, one that waited
-  for a backup copying the database reading as ``none``, since it applies on its
-  own (U1237); and
+  ``backup_stale`` when the last unattended run waited for that; and
   ``needs_person`` when no unattended run will apply them (the setting off, a
   run kept as off, only a vocals answer or a genre waiting) or the last run
   waited for anything else. It is the reason the last run recorded, never a
@@ -104,7 +102,6 @@ WAITED, PARTLY, OFF = "waiting", "partly applied", "off"
 #: U1036: the outcome after which a Trash refusal is read as past.
 APPLIED = "applied"
 RUN_REKORDBOX, RUN_BACKUP = "rekordbox-running", "backup-not-fresh"
-RUN_BACKING_UP = "backup-running"
 RUN_OVER_LIMIT = "over-removal-limit"
 
 #: What a run waited for, by U994's reason, where a code names it; any other
@@ -112,8 +109,6 @@ RUN_OVER_LIMIT = "over-removal-limit"
 _BY_RUN_REASON: Mapping[str, str] = {
     RUN_REKORDBOX: REKORDBOX_OPEN,
     RUN_BACKUP: BACKUP_STALE,
-    # Passes on its own, and the next run, asked for a minute later, applies them (U1237).
-    RUN_BACKING_UP: NONE,
 }
 
 #: ``plan.JOINED_WHY`` spelled here, for the same reason: a dislike settled with the

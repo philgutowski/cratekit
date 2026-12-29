@@ -75,8 +75,13 @@ def held_by_write(cfg: config.Config, *, recovery: bool = False) -> Iterator[Non
     """Hold off a database backup for one guarded session, or refuse beside a running one.
 
     ``recovery`` is never refused, whatever the lock answers. Shared, so a caller
-    that records something before its write may hold it around that write's own.
+    that records something before its write may hold it around that write's own. A
+    library that is not there gains no folder where its drive would mount; the
+    write's own gates say what is missing.
     """
+    if not cfg.library.root.is_dir():
+        yield
+        return
     handle = None
     try:
         try:

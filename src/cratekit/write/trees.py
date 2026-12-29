@@ -866,7 +866,8 @@ def write_tree_membership(
 
     ``purpose`` lifts only the convergence latches whose remedy is a rebuild;
     ``intent`` is that declaration for ``assert_gates``. ``RECOVERY`` also lifts
-    the unresolved-session latch, which the rebuild asserts itself.
+    the unresolved-session latch, which the rebuild asserts itself, and so does
+    ``BORROWED``, route resort's.
 
     ``record_as`` maps a plan's display pairs to the declared ``(bucket, sub)``
     each means, for a caller that records nothing itself (adoption, R-1991):

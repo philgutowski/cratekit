@@ -344,8 +344,7 @@ would retire it), the last night pass as `crate sync night --last` reads
 it, and `swipe`: each phone's answers waiting, the last apply (when, by whom,
 and how many dislikes, favourites and genres it applied) and why answers
 wait, one of `none`, `rekordbox_open`, `backup_stale` or `needs_person`, as
-the last unattended run recorded it (`none` when it waited for a backup copying
-the database, which passes on its own, U1237), `over_limit`, null or `{remove, limit}` while
+the last unattended run recorded it, `over_limit`, null or `{remove, limit}` while
 answers wait because that run would have removed more tracks than
 `swipe.auto_apply_max_removals` (U1235), which `crate status` also says in a line of its own, and `blockers`, what holds them right now
 (U1080): while answers wait, each of the apply gate's rekordbox, backup age
@@ -4644,7 +4643,7 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   copy, and answers its gate as the phone, bound to that digest. A plan changed
   since (new answers, another phone's Approve, a run of its own) is refused and
   the phone shows the new counts; rekordbox or its agent running, a stale
-  backup, the volume away, a failed rehearsal or a Trash the service cannot
+  backup, a backup copying the database, the volume away, a failed rehearsal or a Trash the service cannot
   write refuse and write nothing (one
   that stops the run after rows have left is kept as partly applied, as for a
   sync, and the next apply finishes the rest, or waits for a tap where it is over
@@ -4686,7 +4685,8 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   the landing's gate or no longer offers that digest; refuses, recording
   nothing, while rekordbox or its agent runs, a backup is five days old or of
   unknown age, or the volume is away; mints the backup acknowledgment by the
-  ages rule as the phone; and answers with `crate run decide RUN
+  ages rule as the phone; refuses, with no answer recorded, while a backup
+  copies the database (U1237); and answers with `crate run decide RUN
   intake.land.native apply --actor PHONE --expect-digest DIGEST --continue`,
   the menu bar app's own command. The landing then plans again, refusing a
   plan that moved, and takes the app's verdict rule: it lands only over a

@@ -30,9 +30,11 @@ WAIT_SECONDS = 120.0
 POLL_SECONDS = 1.0
 
 
-def _still_held(cfg: config.Config) -> CratekitError:
-    """The refusal after the wait, naming the write that holds the library where one is recorded."""
-    holder = session.read_lock_holder(session.lock_path(cfg))
+def _still_held(cfg: config.Config, words: str) -> CratekitError:
+    """The refusal after the wait. ``words`` are the lock's own, a backup's while one
+    holds it, and a dead write's name can be left in the session lock: a write is named
+    only where no backup's words stand beside it."""
+    holder = None if words else session.read_lock_holder(session.lock_path(cfg))
     what = (
         f"a write to this library was still under way ({holder.describe()})"
         if holder is not None
@@ -65,7 +67,7 @@ def held(cfg: config.Config, *, job_id: str | None) -> Iterator[None]:
         path, wait_s=WAIT_SECONDS, poll_s=POLL_SECONDS, sleep=time.sleep
     ) as had:
         if not had:
-            raise _still_held(cfg)
+            raise _still_held(cfg, path.read_text(encoding="utf-8"))
         said = {"job_id": job_id, "pid": os.getpid(),
                 "acquired": datetime.now(timezone.utc).isoformat(timespec="seconds")}
         # Written in place, never replaced: the lock is on this file, not its name.

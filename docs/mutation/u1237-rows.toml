@@ -23,17 +23,14 @@ new = '''
 recovery=False)'''
 
 [[rows]]
-id = "A3_goes_on_beside_one"
-description = "held_by_write: a held lock is no refusal"
-file = "src/cratekit/core/backup_lock.py"
+id = "A3_resort_is_a_recovery"
+description = "_Tree.write: route resort writes as a recovery, so a backup does not stop it"
+file = "src/cratekit/write/rebuild.py"
 surface = "user"
-tests = ["tests/test_backup_beside_write.py::test_a_write_during_a_database_portion_is_refused_by_name_and_writes_nothing"]
-old = '''
-        if not had and not recovery:
-'''
+tests = ["tests/test_resort_scope.py::test_a_resort_beside_a_backup_of_the_database_is_refused_and_runs_after"]
+old = '''session.Intent.RECOVERY if mine else session.Intent.BORROWED'''
 new = '''
-        if False:
-'''
+session.Intent.RECOVERY'''
 
 [[rows]]
 id = "A4_recovery_flag_dropped"

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import contextlib
 import dataclasses
+import json
 import subprocess
 import sys
 import threading
@@ -20,7 +21,7 @@ import pytest
 
 from cratekit.backup import cli as backup_cli
 from cratekit.cli import exit_codes as reservations
-from cratekit.core import backup_facts, backup_lock, config, jobs, session
+from cratekit.core import backup_facts, backup_lock, config, jobs, session, session_holders
 from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode, Remedy
 from cratekit.modules.tools import backup, backup_alone, backup_record
@@ -263,6 +264,17 @@ def test_a_second_backup_of_the_database_waits_for_the_first_and_never_blames_a_
     assert "another backup of this database" in met[0].message
 
 
+def test_a_dead_writes_words_are_never_blamed_for_a_backup_in_the_way(cfg, short):
+    lock = session.lock_path(cfg)
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    lock.write_text(json.dumps({"holder": session_holders.current_holder().to_json()}))
+    for held, said in ((backup_lock.held_by_write(cfg), "a write to this library"),
+                       (backup_alone.held(cfg, job_id="job-1"), "another backup of this")):
+        with held, pytest.raises(CratekitError) as caught:
+            _run(cfg)
+        assert said in caught.value.cause.message
+
+
 def test_a_library_that_is_not_there_gains_no_folder_and_is_refused_as_before(cfg, tmp_path):
     gone = dataclasses.replace(
         cfg, library=dataclasses.replace(
@@ -271,6 +283,8 @@ def test_a_library_that_is_not_there_gains_no_folder_and_is_refused_as_before(cf
     with pytest.raises(CratekitError) as caught:
         _run(gone)
     assert caught.value.cause.reason == "database-absent"
+    with backup_lock.held_by_write(gone):
+        pass
     assert not (tmp_path / "away").exists()
 
 

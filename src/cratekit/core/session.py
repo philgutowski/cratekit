@@ -511,15 +511,18 @@ def records(cfg: config.Config) -> tuple[SessionRecord, ...]:
 
 
 class Intent(StrEnum):
-    """What a destructive session is FOR. Two answers, differing on exactly one gate.
+    """What a destructive session is FOR, read by the few gates the answers differ on.
 
-    Not an override: every gate applies to both. A recovery skips only the
-    unresolved-session latch, whose own remedy is a restore, and is never refused for a
-    backup copying the database (U1237).
+    Not an override. A recovery skips the two latches, whose own remedy it is,
+    reads no backup age, and is never refused for a backup copying the database.
+    ``BORROWED`` is a write that runs on the rebuild's engine and is no recovery,
+    ``route resort``'s (U1237): it skips the latches the engine asserts itself,
+    and is judged by the ages and refused beside a backup as any write is.
     """
 
     WRITE = "write"
     RECOVERY = "recovery"
+    BORROWED = "borrowed"
 
 
 class Keep(StrEnum):
@@ -650,7 +653,7 @@ def assert_gates(
 
     belongs_to = getattr(volume, "observed_identity", None) or resolved.library.volume_id
     library_identity.assert_library_belongs_here(resolved, belongs_to)
-    if intent is not Intent.RECOVERY:
+    if intent is Intent.WRITE:
         assert_no_unresolved_session(resolved)
         # The unreconciled-restore latch, at the gate so no caller forgets it.
         reconcile.assert_converged(resolved)
@@ -873,10 +876,10 @@ def close_session(
     Closing is gated on convergence, since a restore can land while an
     ``awaiting-import`` session is open without the lock; abandoning is not,
     or a run could be neither finished nor given up. A RECOVERY closes
-    ungated. The volume is asserted first, since an unmounted library reads as
+    ungated, and so does a write that borrows its engine. The volume is asserted first, since an unmounted library reads as
     an empty reconciliation record.
     """
-    if state is SessionState.CLOSED and intent is not Intent.RECOVERY:
+    if state is SessionState.CLOSED and intent is Intent.WRITE:
         assert_volume_identity(
             cfg,
             identity_provider=identity_provider,
