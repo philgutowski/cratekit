@@ -1579,6 +1579,8 @@ the next sync or a minute after the last. Ledger only.
 
 **Closes when:** the next sync keeps a track Tidal dates later than the sync that took its row out, driven through `sync pair`. An issue: a track a person put back leaves both playlists.
 
+**Closed 2026-12-29, #2057.** The pair says which rows a sync took out of rekordbox itself, with when that sync asked Tidal for its list (`pairs.Pair.rows_out`), and a track Tidal dates later than that is read as put back (`pair_plan.plan_pair`). It was lost only where the last whole sync held no date of the track, as of one it put on Tidal itself; `docs/restart/r3281.md`. `tests/test_sync_pair_put_back_after_skip.py` drives it.
+
 ---
 
 ## R-3282. Where Tidal withdrew three tracks, one of them first missed by a sync that skipped a side, a row R-3099 kept in rekordbox's place goes where Tidal lists it once all are back
