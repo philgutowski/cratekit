@@ -1108,23 +1108,26 @@ class PairStore:
 
     def rows_stand(
         self, account_id: str, there: Collection[tuple[str, str]], *, put: Collection[str] = (),
-        as_another: Collection[str] = (),
+        as_another: Mapping[str, str] = MappingProxyType({}),
     ) -> None:
         """Let go of each row kept so that rekordbox holds again, ``there`` its content and row ids (R-3281).
 
         ONE A SYNC ``put`` IN AGAIN IS KEPT WITH ITS MEMBERSHIP, which is no person's addition while it
-        stands. ``as_another`` is those whose track another row there is.
+        stands. ``as_another`` names the row now their track's for those another is: put in by a sync
+        it is kept in their place, and put in by a person neither is.
         """
         held = self.get(account_id)
         if held is None or not held.rows_out:
             return
         now = {}
-        for row, said in held.rows_out.items():
+        for noted, said in held.rows_out.items():
+            stands = {content_id for content_id, _row_id in there}
+            row = as_another.get(noted, noted) if noted not in stands else noted
             ids = [row_id for content_id, row_id in there if content_id == row]
             if len(ids) == 1 and (row in put or ids[0] == said.get(ROW_BACK)):
                 now[row] = {ROW_AT: said[ROW_AT], ROW_BACK: ids[0]}
-            elif not ids and row not in as_another:
-                now[row] = said
+            elif not ids:
+                now[noted] = said
         if now != held.rows_out:
             self._replace(account_id, rows_out=MappingProxyType(now))
 

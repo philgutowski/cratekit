@@ -684,8 +684,8 @@ class PairPlan:
     account_listed: tuple[str, ...] = ()
     #: R-3281. When that list was asked for, whatever stands behind the pair, empty in a plan held from before.
     read_at: str = ""
-    #: R-3281. Rows a sync took out of rekordbox whose track another row there is now, and stays.
-    rows_out_as_another: tuple[str, ...] = ()
+    #: R-3281. Each row a sync took out of rekordbox whose track another row is now, with that row.
+    rows_out_as_another: Mapping[str, str] = field(default_factory=dict)
     #: R-3084. When that list was asked for, where a write stopped among its moves, so it was read
     #: then and is no held one; and when the last move of any such write was sent, empty where none
     #: was and None where one does not say.

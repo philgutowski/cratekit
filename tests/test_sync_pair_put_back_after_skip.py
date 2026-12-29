@@ -25,6 +25,7 @@ from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
 from tests.test_sync_pair_failed_add_request import _settled_as
 from tests.test_sync_pair_two_stops import Twice
 from tests.test_sync_pair_two_stops import pair as pair  # noqa: PLC0414
+from tests.test_sync_pair_unread_replaced import _replaced
 
 
 def _soon(minutes: float) -> datetime:
@@ -56,18 +57,18 @@ def _back_on_tidal(pair: Twice, when: datetime | None) -> None:
         pair.world.dates["t3"] = when
 
 
-def _out_of_rekordbox(pair: Twice, when: datetime | None) -> None:
-    """A person takes row 3 out, marked so at ``when``, or gone outright."""
+def _out_of_rekordbox(pair: Twice, when: datetime | None, row: str = "3") -> None:
+    """A person takes the row out, marked so at ``when``, or gone outright."""
     if when is None:
         pair.world.sql(
-            "DELETE FROM djmdSongPlaylist WHERE PlaylistID = ? AND ContentID = '3' AND rb_local_deleted = 0",
-            pair.rekordbox,
+            "DELETE FROM djmdSongPlaylist WHERE PlaylistID = ? AND ContentID = ? AND rb_local_deleted = 0",
+            pair.rekordbox, row,
         )
         return
     pair.world.sql(
         "UPDATE djmdSongPlaylist SET rb_local_deleted = 1, updated_at = ? "
-        "WHERE PlaylistID = ? AND ContentID = '3' AND rb_local_deleted = 0",
-        stored(when), pair.rekordbox,
+        "WHERE PlaylistID = ? AND ContentID = ? AND rb_local_deleted = 0",
+        stored(when), pair.rekordbox, row,
     )
 
 
@@ -255,20 +256,12 @@ def _another_of_its_recording(pair: Twice, row: str = "9", *, of: str = "3") -> 
     pair.add(row)
 
 
-def _nine_taken_out(pair: Twice, when: datetime) -> None:
-    pair.world.sql(
-        "UPDATE djmdSongPlaylist SET rb_local_deleted = 1, updated_at = ? "
-        "WHERE PlaylistID = ? AND ContentID = '9' AND rb_local_deleted = 0",
-        stored(when), pair.rekordbox,
-    )
-
-
 @pytest.mark.parametrize("back, order", ((1, "124"), (3, "1243")), ids=("removed-last", "put-back-last"))
 def test_another_row_of_the_recording_put_in_and_taken_out_is_theirs_too(four, back, order):
     _taken_out_by_a_sync(four)
     _another_of_its_recording(four)
     _back_on_tidal(four, _soon(back))
-    _nine_taken_out(four, _soon(2))
+    _out_of_rekordbox(four, _soon(2), "9")
     _ends(four, *order)
 
 
@@ -279,7 +272,7 @@ def test_one_a_sync_saw_stand_as_another_row_is_no_row_a_sync_took_out(four):
     _back_on_tidal(four, _soon(1))
     exited(gated(rekordbox="skip"))
     assert not four.pair().rows_out
-    _nine_taken_out(four, _soon(2))
+    _out_of_rekordbox(four, _soon(2), "9")
     _ends(four, "1", "2", "4")
 
 
@@ -290,11 +283,57 @@ def test_a_row_of_another_track_taken_out_says_nothing_of_this_one(four, code):
         four.world.sql("UPDATE djmdContent SET ISRC = ? WHERE ID = '9'", isrc(code))
     four.add("9")
     _back_on_tidal(four, _soon(1))
-    _nine_taken_out(four, _soon(2))
+    _out_of_rekordbox(four, _soon(2), "9")
     _ends(four, "1", "2", "4", "3")
 
 
-def _refused(pair: Twice, monkeypatch, skipped: str | None) -> None:
+def _stood_for_by_nine(pair: Twice) -> None:
+    """9 put in for 4, 4 left in the collection, and synced; then 4 off Tidal, its row out by a sync, and back."""
+    dated = "t3" in pair.pair().account_added
+    _replaced(pair, "1239", stays=True)
+    exited(sync())
+    assert pair.held == ["1", "2", "3", "9"] and ("t4" in pair.pair().account_added) is dated
+    pair.takes_off("account", "4")
+    pair.world.dates.pop("t4", None)
+    exited(gated(account="skip"))
+    assert pair.held == ["1", "2", "3"] and set(pair.pair().rows_out) == {"9"}
+    pair.provider.members.append("t4")
+    pair.world.dates["t4"] = _soon(1)
+    pair.right()
+
+
+@pytest.mark.parametrize("between", ("skipped", "refused"))
+def test_one_another_row_stood_for_stays_past_a_sync_that_wrote_no_row(four, between, monkeypatch):
+    _stood_for_by_nine(four)
+    if between == "skipped":
+        exited(gated(rekordbox="skip"))
+    else:
+        _refused(four, monkeypatch, "account", row="9")
+    assert set(four.pair().rows_out) == {"9"}
+    _ends(four, "1", "2", "3", "4")
+
+
+def test_the_row_its_link_names_put_in_and_taken_out_by_hand_is_theirs(four):
+    _stood_for_by_nine(four)
+    four.add("4")
+    _out_of_rekordbox(four, _soon(2), "4")
+    _ends(four, "1", "2", "3")
+
+
+@pytest.mark.parametrize("last", ("tidal", "rekordbox"))
+def test_a_row_a_sync_put_in_for_the_one_it_took_out_is_no_persons(four, last):
+    _stood_for_by_nine(four)
+    exited(gated(account="skip"))
+    assert four.held == ["1", "2", "3", "4"] and list(four.pair().rows_out) == ["4"]
+    if last == "tidal":
+        four.takes_off("account", "4")
+        four.world.dates.pop("t4")
+    else:
+        _out_of_rekordbox(four, _soon(2), "4")
+    _ends(four, "1", "2", "3")
+
+
+def _refused(pair: Twice, monkeypatch, skipped: str | None, *, row: str = "3", by: type = RuntimeError) -> None:
     """A sync whose write to the live library raises before it commits."""
     apply, live, asked = playlist_pair.apply, pairs.PairStore(pair.world.cfg).path, []
 
@@ -302,20 +341,24 @@ def _refused(pair: Twice, monkeypatch, skipped: str | None) -> None:
         if pairs.PairStore(cfg).path != live:
             return apply(cfg, db, *args, **kwargs)
         asked.append(pairs.PairStore(cfg).get(pair.account_id).rows_out)
-        raise RuntimeError("rekordbox is running")
+        raise by("rekordbox is running")
 
     with monkeypatch.context() as broken:
         broken.setattr(playlist_pair, "apply", refused)
-        code, envelope = gated(**({skipped: "skip"} if skipped else {}))
-    assert code and envelope["outcome"] == "failed"
-    assert asked and all(pairs.ROW_GONE in one["3"] for one in asked)
+        try:
+            code, envelope = gated(**({skipped: "skip"} if skipped else {}))
+        except KeyboardInterrupt:
+            assert by is KeyboardInterrupt
+        else:
+            assert code and envelope["outcome"] == "failed"
+    assert asked and all(pairs.ROW_GONE in one[row] for one in asked)
 
 
-@pytest.mark.parametrize("skipped", ("account", None))
-def test_a_write_refused_before_its_commit_took_nothing_out(four, skipped, monkeypatch):
+@pytest.mark.parametrize("skipped, by", (("account", RuntimeError), (None, RuntimeError), ("account", KeyboardInterrupt)))
+def test_a_write_refused_before_its_commit_took_nothing_out(four, skipped, by, monkeypatch):
     """A row a person takes out after that refusal is theirs, whatever Tidal dates the track."""
     _off_tidal(four)
-    _refused(four, monkeypatch, skipped)
+    _refused(four, monkeypatch, skipped, by=by)
     assert four.held == ["1", "2", "3", "4"] and not four.pair().rows_out
     _back_on_tidal(four, _soon(1))
     _out_of_rekordbox(four, _soon(2))
@@ -357,6 +400,17 @@ def test_a_sync_that_failed_just_after_its_commit_took_the_row_out_all_the_same(
     _ends(four, "1", "2", "4", "3")
 
 
+def test_nor_is_a_row_put_in_by_a_sync_that_failed_after_its_commit_a_persons(four, monkeypatch):
+    _taken_out_by_a_sync(four)
+    _back_on_tidal(four, _soon(1))
+    with monkeypatch.context() as broken:
+        broken.setattr(pair_write, "_queue_once", lambda *_args: 1 / 0)
+        code, envelope = gated(account="skip")
+    assert code and envelope["outcome"] == "failed" and four.held == ["1", "2", "4", "3"]
+    _off_tidal(four)
+    _ends(four, "1", "2", "4")
+
+
 # the record
 
 
@@ -391,7 +445,7 @@ def test_what_is_kept_of_a_row_is_dropped_once_it_stands_and_with_the_database(f
 
     store.took_out(four.account_id, {"2": "20", "3": "30", "4": "40", "5": "50"}, at=at[pairs.ROW_AT])
     store.took_out(four.account_id, {"1": "10"}, at="")
-    store.rows_stand(four.account_id, [("2", "22"), ("3", "33")], put=("3",), as_another=("5",))
+    store.rows_stand(four.account_id, [("2", "22"), ("3", "33")], put=("3",), as_another={"5": "2", "4": "7"})
     four_gone = {"4": {**at, pairs.ROW_GONE: "40"}}
     assert kept() == {"3": {**at, pairs.ROW_BACK: "33"}, **four_gone}
     store.took_out(four.account_id, {"3": "33"}, at="2026-12-02T00:00:00+00:00")

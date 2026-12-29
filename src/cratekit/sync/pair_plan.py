@@ -456,6 +456,12 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             return stood_for.get(content_id) or as_key(content_id)
 
         base_rekordbox = tuple(held_as(member.content_id) for member in base_members)
+        # R-3281. A ROW A SYNC PUT IN FOR ANOTHER IT HAD TAKEN OUT is that track's, and no addition.
+        base_rekordbox += tuple(
+            key
+            for key in (held_as(row) for row, said in held.rows_out.items() if said.get(_pairs.ROW_BACK))
+            if key in base_account and key not in base_rekordbox
+        )
         readded = {
             held_as(content_id)
             for content_id, row_ids in current_rows.items()
@@ -1486,9 +1492,9 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         account_before=account_before,
         account_listed=tuple(listed_order or account_now),
         read_at=listed_at,
-        rows_out_as_another=() if base is None else tuple(
-            one for one in held.rows_out if held_as(one) in merged.order and content_of.get(held_as(one), one) != one
-        ),
+        rows_out_as_another={} if base is None else {
+            one: row for one in held.rows_out if (row := content_of.get(held_as(one), one)) != one
+        },
         listed_at=listed_at if stopped_write is not None else "",
         stops_sent_at=pair_stopped.last_sent(stopped_write.stops) if stopped_write is not None else "",
         order_judged=judging,
@@ -1773,7 +1779,7 @@ def _taken_out_since(
         one for one in stamped.values()
         if one.removed and one.updated is not None and one.row_id not in own
     ]
-    others = {one.content_id for one in since if as_key(one.content_id) == row_key(one.content_id)}
+    others = {one.content_id for one in since if as_key(one.content_id) in (key, row_key(one.content_id))}
     said = {code for remote_id, code in codes.items() if code and alias(remote_id) == key}
     rows = playlist_pair.content(reader.db, others) if others - {content_id} else {}
     its = {content_id, *(one for one, row in rows.items() if _code(reader.cfg, row) in said)}

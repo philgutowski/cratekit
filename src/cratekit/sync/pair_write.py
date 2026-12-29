@@ -1370,10 +1370,12 @@ def apply_pair(
                 rb_writer.close_db(db)
             steps.mark(STEP_REKORDBOX, _landed(one.target.rekordbox_id, rekordbox_after))
         # BEFORE THE QUEUE TOO, which can fail with rekordbox written.
+        _rows_stand(cfg, one, rekordbox_after)
         if not ordered_before:
             _keep_order(cfg, one, rekordbox_after=rekordbox_after, keep=keeping, asking=account)
         done.queued = _queue_once(cfg, one, store, steps)
-    _rows_stand(cfg, one, rekordbox_after)
+    else:
+        _rows_stand(cfg, one, None)
 
     if account:
         from cratekit.modules.outbound import account as outbound_account
@@ -1466,7 +1468,7 @@ def _taking_out(cfg: config.Config, db: Any, one: PairPlan) -> Iterator[None]:
     pairs.PairStore(cfg).took_out(one.target.account_id, rows, at=one.read_at)
     try:
         yield
-    except Exception:
+    except BaseException:
         with suppress(Exception):
             # AS THE DATABASE HAS THEM, since the commit may have landed and what followed raised.
             _rows_stand(cfg, one, playlist_pair.members(db, one.target.rekordbox_id))
@@ -1480,7 +1482,7 @@ def _rows_stand(cfg: config.Config, one: PairPlan, rows: Sequence[playlist_pair.
     pairs.PairStore(cfg).rows_stand(
         one.target.account_id,
         one.rekordbox_before if rows is None else [(row.content_id, row.row_id) for row in rows],
-        put=() if rows is None else one.change.adds,
+        put=one.change.adds,
         as_another=one.rows_out_as_another,
     )
 
