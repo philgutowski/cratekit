@@ -510,10 +510,10 @@ class RestoreReport:
 #: The warnings a restore gives on the playlist pairs (U1220).
 PAIRS_FORGOTTEN = "restore-pairs-forgotten"
 PAIRS_KEPT = "restore-pairs-not-forgotten"
-#: A recovery's alone (R-3307): the record on the new drive could not be read, and it names
-#: a volume that is not that drive.
+#: A recovery's alone (R-3307): the record on the new drive could not be read, and it stands
+#: there as no sync should read it.
 PAIRS_SET_ASIDE = "restore-pairs-set-aside"
-PAIRS_LEFT = "restore-pairs-of-another-volume"
+PAIRS_LEFT = "restore-pairs-left"
 
 
 @dataclass(frozen=True)
@@ -522,7 +522,8 @@ class PairsForgotten:
 
     ``trouble`` is why it could not be, or empty. ``set_aside`` is the name a record that
     could not be read was moved to whole, ``trouble`` then saying why, ``volume`` the new
-    drive's identity the record names since, and ``left`` why one names another (R-3307).
+    drive's identity the record names since, and ``left`` what to do of one that stands
+    there as no sync should read it (R-3307).
     """
 
     forgotten: int = 0
@@ -577,7 +578,7 @@ class PairsForgotten:
                     ),
                 }
             )
-        elif self.trouble:
+        elif self.trouble and not self.left:
             found.append(
                 {
                     "code": PAIRS_KEPT,
@@ -621,8 +622,9 @@ def _forget_recovered_pairs(
     """What :func:`_forget_pairs` does, to the record a recovery laid down on the new drive (R-3307).
 
     ``cfg`` is rooted at that drive, whose identity is ``drive``. THE RECORD'S OWN VOLUME SAYS
-    WHOSE IT IS: one of none of ``ours`` was there before and is left as it was. Ours is of the
-    new drive from then on. One that cannot be read is moved aside. None with no record.
+    WHOSE IT IS: one of none of ``ours`` is left as it was, and said, since one that names this
+    very drive is read by the next sync as this library's. Ours is of the new drive from then
+    on. One that cannot be read is moved aside. None with no record.
     """
     from cratekit.modules.outbound import pairs  # noqa: PLC0415
 
@@ -634,9 +636,11 @@ def _forget_recovered_pairs(
         if session.normalize_identity(whose) not in {session.normalize_identity(one) for one in ours if one}:
             return PairsForgotten(
                 left=(
-                    f"the playlist pairs record on the new drive is of the library on volume "
-                    f"{whose}, not of the one recovered, so it was left as it was: move it out of "
-                    f"the library's state folder before crate sync pair, which refuses it there"
+                    f"the playlist pairs record on the new drive names volume {whose}, not the "
+                    f"drive that was lost, so it was left as it was: move it out of the library's "
+                    f"state folder before crate sync pair, which refuses a record of another "
+                    f"volume and reads one that names this drive as this library's, taking off "
+                    f"the account what it says was taken out of rekordbox"
                 )
             )
         recorded = replace(cfg, library=replace(cfg.library, volume_id=whose))
@@ -646,9 +650,26 @@ def _forget_recovered_pairs(
         try:
             return PairsForgotten(trouble=why, set_aside=store.set_aside().name)
         except (CratekitError, OSError) as failed:
-            return PairsForgotten(trouble=f"{why}, and it could not be moved aside: {failed}")
+            return PairsForgotten(
+                trouble=f"{why}, and it could not be moved aside: {failed}",
+                left=(
+                    f"the playlist pairs record on the new drive could be neither read ({why}) nor "
+                    f"moved aside ({failed}): crate sync pair refuses it until it is moved out of "
+                    f"the library's state folder"
+                ),
+            )
     found = _forget_pairs(recorded, drive)
-    if found.trouble or drive:
+    if found.trouble:
+        return replace(
+            found,
+            left=(
+                f"the playlist pairs record on the new drive could not be rewritten "
+                f"({found.trouble}), so it still holds what it remembers of the lost database: run "
+                f"no crate sync pair before the recovery is run again, which needs the database "
+                f"it put down removed first"
+            ),
+        )
+    if drive:
         return found
     return replace(
         found,

@@ -12,8 +12,8 @@ KEBAB_LITERALS = {
         'restore-flag-needs-pull',
         # 2026-12-29, U1220: what a restore said of the playlist pairs' memory of the database.
         'restore-pairs-forgotten',
+        'restore-pairs-left',  # 2026-12-29, R-3307
         'restore-pairs-not-forgotten',
-        'restore-pairs-of-another-volume',  # 2026-12-29, R-3307
         'restore-pairs-set-aside',  # 2026-12-29, R-3307
         'restore-record-unusable',
         'restore-tags-unwritten',  # 2026-11-23, R-1924
