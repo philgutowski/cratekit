@@ -146,8 +146,10 @@ def items(one: PairPlan) -> list[dict[str, str]]:
     """The rename as both gates list it."""
     if not one.change.rename:
         return []
+    from cratekit.modules.outbound.pairs import REKORDBOX_SIDE
+
     return [{
-        "pair": one.target.key, "side": "rekordbox", "action": ACTION,
+        "pair": one.target.key, "side": REKORDBOX_SIDE, "action": ACTION,
         "was": one.change.named, "name": one.change.rename, "rekordbox_id": one.target.rekordbox_id,
     }]
 
