@@ -106,6 +106,16 @@ hunt what a green suite cannot see, as METHOD lists.
   track Phillip asks for follows the project's `placeholder-track` skill, which
   imports the silent file and adds it to the placeholder playlist, and to
   another only when he names it.
+- **A test playlist is deleted by the session that made it, before that
+  session ends**, decided by Phillip on 2026-12-29, after six left by earlier
+  sittings were found in the library. It covers every playlist made to try or
+  prove something, in rekordbox or on the streaming account, and every copy a
+  landing, a sync or the mirror made of it: in INBOX and its Archive, among the
+  permanent copies, and on the other side. Both sides are read back as gone,
+  under the write rules here. A test that must outlive the session, or a copy
+  the session cannot delete, is named with where it sits on an open card and in
+  the closing report, and the session that finishes the card deletes it. Never
+  a playlist a person made.
 - **A backup is needed only when the library is more than five days out of
   date, or when Phillip asks for one**, decided by Phillip on 2026-10-10,
   relaxing the one day rule of 2026-09-29; `docs/METHOD-local.md` says how a
