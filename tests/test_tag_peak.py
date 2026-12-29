@@ -629,7 +629,7 @@ def test_the_change_never_carries_a_new_energy_level_and_its_writer_writes_the_m
     assert after == before and tags.read_tag(_file(cfg, "1"), "peakhand") == today
 
 
-def test_a_write_with_no_file_half_admits_peak_moves_alone(filed):
+def test_a_write_with_no_file_half_admits_no_band_that_writes_a_genre(filed):
     cfg, _ids = filed
     other = mirror_edits.Change("1", "t", mirror_edits.BAND, "t")
     with pytest.raises(ValueError, match="rehearsal of peak moves alone"):

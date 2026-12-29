@@ -19,7 +19,7 @@ from cratekit.analysis import artifacts, energy
 from cratekit.core import active_taxonomy, config, rb_writer, restore_tags, session, tags
 from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode
-from cratekit.intake import rehearsal_verbs
+from cratekit.intake import rehearsal_rule, rehearsal_verbs
 from cratekit.organize import band_set, band_set_cli, mirror_edits
 from cratekit.tagging import peak
 from cratekit.write import hand_marks, metadata_cli
@@ -265,6 +265,22 @@ def test_a_genre_routing_leaves_out_of_the_tree_is_refused_and_not_marked(banded
     assert "punctuation" in _left_whole(cfg, band_set.LEFT_ALONE, "low", "1")["reason"]
 
 
+def test_a_file_in_the_tools_folder_is_refused_and_not_marked(banded, monkeypatch):
+    cfg, _ids = banded
+    held = _file(cfg, "1").parent.relative_to(Path(cfg.library.root))
+    at = dataclasses.replace(cfg, library=dataclasses.replace(cfg.library, tools_dir=str(held)))
+    monkeypatch.setattr(config, "load", lambda *_args, **_kwargs: at)
+    assert "tools folder" in _left_whole(cfg, band_set.LEFT_ALONE, "low", "1")["reason"]
+
+
+def test_a_row_marked_removed_in_the_collection_is_left_as_gone(banded):
+    cfg, _ids = banded
+    with closing(sqlite3.connect(cfg.library.db_path)) as conn:
+        conn.execute("UPDATE djmdContent SET rb_local_deleted = 1 WHERE ID = '1'")
+        conn.commit()
+    _left_whole(cfg, peak.ROW_GONE, "low", "1")
+
+
 def test_a_file_whose_tags_cannot_be_read_is_left(banded):
     cfg, _ids = banded
     _file(cfg, "1").write_bytes(b"fLaC not audio")
@@ -405,6 +421,21 @@ def test_a_restamp_afterwards_leaves_the_hand_level(banded, monkeypatch):
     assert tags.read_energy_from_file(_file(cfg, "2")) == energy.LEVEL_MIN, "an unmarked one is restamped"
 
 
+def _proofs(monkeypatch) -> list[str]:
+    """Each verb a live apply records as proven, instead of the record."""
+    kept: list[str] = []
+    monkeypatch.setattr(rehearsal_rule, "record_proven", lambda verb, **_kwargs: kept.append(verb))
+    return kept
+
+
+def test_a_whole_apply_proves_the_verb_over_the_package_that_writes_for_it(banded, monkeypatch):
+    """The write is the mirror's, so a change to ``organize`` must stale a rehearsal."""
+    proofs = _proofs(monkeypatch)
+    _applied("low", "1")
+    assert proofs == [band_set_cli.VERB.name]
+    assert "organize" in band_set_cli.VERB.sources and "tagging" in band_set_cli.VERB.sources
+
+
 def test_the_session_record_names_each_file_and_a_restore_puts_level_and_marks_back(banded):
     cfg, _ids = banded
     assert tags.write_tags(_file(cfg, "1"), {"energyhand": MARKED, "peakhand": MARKED})
@@ -421,6 +452,28 @@ def test_the_session_record_names_each_file_and_a_restore_puts_level_and_marks_b
     assert len(put.read_back) == 2 and not put.unwritten
     for row, held in before.items():
         assert tags.read_tags(_file(cfg, row), tuple(tags.FIELDS)) == held
+
+
+def test_the_record_holds_each_file_as_it_stood_before_the_first_is_written(banded, monkeypatch):
+    """A run that stops between two files leaves a restore the first one's level."""
+    cfg, _ids = banded
+    _rehearsed("low", "1", "3")
+    refused = _gated("low", "1", "3")
+    real, held = tags.write_tags, []
+
+    def reading(path, fields, **kwargs):
+        if "energylevel" in fields:
+            records, _unread = session.scan_log(cfg)
+            held.append([
+                one["content_id"] for record in records if record.workflow == band_set.WORKFLOW
+                for one in record.detail.get(band_set.RECORD_KEY, ())
+            ])
+        return real(path, fields, **kwargs)
+
+    monkeypatch.setattr(tags, "write_tags", reading)
+    code, out = _answer(refused, "low", "1", "3")
+    assert code == int(ExitCode.OK), out
+    assert held == [["1", "3"], ["1", "3"]]
 
 
 def test_the_key_a_restore_reads_is_the_one_the_verb_writes():
@@ -458,6 +511,9 @@ def test_a_taxonomy_with_no_three_bands_is_refused(banded, monkeypatch):
     before = _state(cfg)
     code, out = drive(["tag", "energy", "low", "1"])
     assert code != int(ExitCode.OK) and out["cause"]["reason"] == "tag-energy-no-bands", out
+    off = dataclasses.replace(DECLARED, energy=dataclasses.replace(DECLARED.energy, enabled=False))
+    with pytest.raises(CratekitError, match="does not split energy"):
+        band_set.assert_bands_declared(off)
     assert _state(cfg) == before
 
 
@@ -489,8 +545,9 @@ def test_a_library_that_moves_after_the_gate_read_it_is_refused_on_the_write_han
 
 def test_a_file_that_does_not_take_keeps_its_memberships_and_the_run_refuses(banded, monkeypatch):
     cfg, ids = banded
-    _rehearsed("low", "1", "3")
-    refused = _gated("low", "1", "3")
+    _rehearsed("low", "1", "3", "999")
+    refused = _gated("low", "1", "3", "999")
+    proofs = _proofs(monkeypatch)
     real = tags.write_tags
 
     def failing(path, fields, **kwargs):
@@ -498,10 +555,12 @@ def test_a_file_that_does_not_take_keeps_its_memberships_and_the_run_refuses(ban
 
     monkeypatch.setattr(tags, "write_tags", failing)
 
-    code, out = _answer(refused, "low", "1", "3")
+    code, out = _answer(refused, "low", "1", "3", "999")
 
     assert code != int(ExitCode.OK) and out["cause"]["reason"] == band_set_cli.UNWRITTEN, out
     assert "track 3" in out["cause"]["message"]
+    assert band_set_cli.ROWS_LEFT in [one["code"] for one in out["warnings"]], "the row gone is still named"
+    assert proofs == [], "a part written is no proof"
     assert _members(cfg, ids["Low"]) == {"1"}
     assert _members(cfg, ids["Med"]) == {"3"}, "the row whose file did not take stays where it was"
     assert tags.read_energy_from_file(_file(cfg, "3")) == 5
