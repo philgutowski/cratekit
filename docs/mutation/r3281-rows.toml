@@ -352,7 +352,7 @@ old = '''
 , *content_of.items()):
 '''
 new = '''
-):
+,):
 '''
 
 [[rows]]

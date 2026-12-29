@@ -290,6 +290,29 @@ def test_another_row_of_the_recording_put_in_and_taken_out_is_theirs_too(four, b
     _ends(four, *order)
 
 
+@pytest.mark.parametrize(
+    "back, out, order",
+    ((1, 2, "124"), (3, 2, "1243"), (1, "outright", "1243"), (1, "no-moment", "1243"), (None, 2, "124")),
+    ids=("removed-last", "put-back-last", "removal-gone-outright", "removal-with-no-moment", "tidal-gives-no-date"),
+)
+def test_a_second_row_of_it_a_person_takes_out_goes_only_by_two_dates(four, back, out, order):
+    """3 and 9 both there, one recording, the sync taking out 3 alone. With no date of Tidal's it goes, as ever."""
+    _another_of_its_recording(four)
+    exited(sync())
+    exited(sync())
+    _off_tidal(four)
+    four.right()
+    exited(gated(account="skip"))
+    assert four.held == ["1", "2", "4", "9"]
+    _back_on_tidal(four, None if back is None else _soon(back))
+    _out_of_rekordbox(four, None if out == "outright" else _soon(2), "9")
+    if out == "no-moment":
+        four.world.sql(
+            "UPDATE djmdSongPlaylist SET updated_at = NULL WHERE PlaylistID = ? AND ContentID = '9'", four.rekordbox
+        )
+    _ends(four, *order)
+
+
 @pytest.mark.parametrize("four", (False,), ids=("undated",), indirect=True)
 def test_one_a_sync_saw_stand_as_another_row_is_no_row_a_sync_took_out(four):
     _taken_out_by_a_sync(four)
