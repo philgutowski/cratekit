@@ -1316,3 +1316,201 @@ The same for a track a second stop added, whose place the first stop's moves do 
 **Measured cost.** Synced as 1, 2, 3, 4; 2 and 3 withdrawn and back last over a skipped sync; 4 taken off Tidal, a sync with rekordbox skipped, 4 put back second, then 2 and 3 read: both sides end 1, 2, 3, 4 and not 1, 4, 2, 3. The same with the withdrawn track itself taken off and put back last. A place in the order, no track or row.
 
 **Closes when:** `_held_since` asks the same lists `_held_beside` does. Ledger only, by METHOD's rule on sync order findings.
+
+---
+
+## R-3262. An issue the owner did not open is never offered, and still counts in the order the queue offers cards, in the audit and in the ready label
+
+**Found:** at the review of #2003, U1221, 2026-12-29.
+
+**The mechanism.** U1221 lists a card the owner did not open with why and never offers it. Four smaller readings in `scripts/board.py` still take every issue: `build_graph` counts it among the cards another one releases, which is what `next` and `cloud` rank by; `repointed_residuals` compares its title to the ledger, so `audit` can exit 2 on it; a sync gives a unit card of that kind the ready label; and `next`, when no other card is ready, says every open unit waits on another one under the line that lists it.
+
+**Measured cost.** Driven on made up issues: the order of two cards changed, the audit printed a contradiction, the label was written. The card offered is still the owner's and nothing of the other body is printed. All 1,266 issues on the live board on 2026-12-29 were the owner's, so no live board shows it. All four predate the unit but the last line.
+
+**Closes when:** those four read only the cards the owner opened. Ledger only: nothing is lost, no card is offered that should not be, and no live card is of this kind.
+
+---
+
+## R-3263. Back online with a sheet open, Sift's deck waits for its own retry, up to about half a minute
+
+**Found:** at the review of #2010, U1228, 2026-12-29.
+
+**The mechanism.** The `online` listener at the end of `src/cratekit/swipe/web/app.js` asks the deck to look again only where the screen is `deck`, so a connection that returns while any sheet covers the deck asks for nothing. The deck then waits for the queue's own retry, which backs off to 30 seconds. U1228 left it, since its card changes the page for Stats alone and this is the same under all four sheets.
+
+**Measured cost.** Driven in Chromium against the fake, with an empty pack and the retries backed off: with no sheet open the card shows at once; with the source sheet or Stats open, and closed 0.7 seconds after the connection came back, the deck went on loading for about 31 seconds more. Nothing is lost and the deck recovers alone. The same on `main` before U1228.
+
+**Closes when:** the listener reads `deckShown()`, which the reviewer drove in a copy and which showed the card at once under both sheets, with a scenario over every sheet. Ledger only.
+
+---
+
+## R-3264. The direction check between features misses an import that only a package's own initializer makes, and a name reached through another module that is also imported for typing
+
+**Found:** at the review of #2009, U1227, 2026-12-29.
+
+**The mechanism.** `scripts/refactor_measure.py` reads what an import statement names. Importing `cratekit.swipe.apply` also runs `cratekit/swipe/__init__.py`, and `largest_circle` does not follow that, so a circle closed only by an initializer is not counted. And `upward` drops a name read off a module the file also imports under `TYPE_CHECKING`, taking it for an annotation's, so `plan.apply.other()` at runtime beside a type only import of `swipe.apply` is not found.
+
+**Measured cost.** None today. With every initializer's import added the largest circle on the tree of `b427bd02` is still 83, and the one use the second reading drops, in `intake/native.py`, is an annotation. Both shapes were driven on made up modules.
+
+Beside R-2043, open, a third shape of the same measure: a module handed over other than by a top level import.
+
+**Closes when:** the circle follows the initializers an import runs, and a use says which local name it was read from. Ledger only: no person using a verb pays for it.
+
+---
+
+## R-3265. An export's stop at a create without a known end takes some that had one, and misses a sign in refused just after a create that landed
+
+**Found:** at the second review of #2005, U1223, 2026-12-29.
+
+**The mechanism.** `_create` in `modules/outbound/export.py` parks on every `unavailable-transient`, which a 400, a 429 and a call that never connected also are, and its message can say to resume while its steps say to look first. The client's own create asks for the new playlist after making it: a 401 or a 403 on that read is taken for the create's own, so the playlist that landed is not said, and a later create makes a second.
+
+**Measured cost.** Driven with the statuses set by hand on fakes and a listener: told to look for a playlist that was not made, or one stray empty playlist. Whether Tidal ever answers so there is not known.
+
+**Closes when:** the create says whether its own request was answered, apart from the read after it. Ledger only.
+
+---
+
+## R-3266. The downloader's own login reads a provider that could not be reached as a session no longer valid
+
+**Found:** at the build of #2005, U1223, 2026-12-29.
+
+**The mechanism.** The downloader's login answers "no" over every failure. `_VendoredSource._authenticate` asks the gate first whether the call was parked or, since U1223, met silence; any other outage, a connection refused or reset or a name that does not resolve, still ends as "the stored provider session is no longer valid" and asks for a sign in.
+
+**Measured cost.** Driven on a listener that refuses the connection: the person is told to sign in again while offline, which cannot work and is not needed. Nothing is lost.
+
+**Closes when:** the login says an outage as one, whatever ended the call. Ledger only.
+
+---
+
+## R-3267. A night pass stopped by a call Tidal never answered is not continued by the next firing
+
+**Found:** at the review of #2005, U1223, 2026-12-29.
+
+**The mechanism.** `CONTINUES` in `cli/sync_night.py` lists the stops waiting mends, and `provider-no-answer` is not in it. It cannot simply join, since the same reason stands for a change that may have been made, which a pass continued without a look could send again.
+
+**Measured cost.** Driven on fakes: the record holds no pass to continue, where a cooldown's does, and the next firing begins a new one. What was landed stays landed.
+
+**Closes when:** a silence that asked for no change is continued and one that did is not. Ledger only.
+
+---
+
+## R-3268. One organize can make a year's folder twice on Tidal when the first create gets no answer
+
+**Found:** at the second review of #2005, U1223, 2026-12-29.
+
+**The mechanism.** `crate organize` goes on to its next step after one fails. The step that files sets by year and the one that tidies the account's root both reach `move_into_year` in `organize/filing.py`, which makes the year's folder when none is recorded, and a create with no answer records none.
+
+**Measured cost.** Driven through the verb and the client on a silent listener: two folders of one year's name. It needs both kinds of move in one run and no folder for the year yet. The refusal says to look at Tidal, the second folder is recorded and reused, and nothing is lost.
+
+**Closes when:** a later step of one organize does not make a folder whose create got no answer. Ledger only.
+
+---
+
+## R-3269. A queued job over a dead connection waits out the whole of a read's tries for every track
+
+**Found:** at the review of #2005, U1223, 2026-12-29.
+
+**The mechanism.** A read that meets silence is asked again up to six times, then fails its own item, and the job goes on to the next. Nothing counts silences in a row across items, as the gate's breaker does for rate limits.
+
+**Measured cost.** 20 hearts with every call silent: 120 calls, about 130 minutes at the settings as shipped before the job says so. Before U1223 it never ended. The lock is let go between calls, so other commands go on. `crate job cancel` does not stop one already running (R-1119).
+
+**Closes when:** silences in a row over more than one item park the job, one item that always hangs still failing alone. Ledger only.
+
+---
+
+## R-3270. A change to Tidal that was never sent can be said as one that may have been made
+
+**Found:** at the review of #2005, U1223, 2026-12-29.
+
+**The mechanism.** The HTTP library names silence while a secure connection is being agreed, or while a proxy opens one, a read timeout, the same as silence after the request went, so `_silence` in `core/provider_gate.py` calls the change not known. And a create that never connected keeps "no connection was made" from the gate while the outbound client, which cannot tell why a call sent once failed, adds that it may have been done all the same.
+
+**Measured cost.** Driven on a listener that takes a connection and says nothing: the person looks at Tidal for a change that is not there. The words err on the safe side, so nothing is sent twice.
+
+**Closes when:** the two are told apart by whether the request's first byte went. Ledger only.
+
+---
+
+## R-3271. After a stopped sync pair, an order a person put both sides in is undone on both where Tidal serves another release of a track since
+
+**Found:** at the reviews of #1970, R-3148, 2026-12-27 and 2026-12-29.
+
+**The mechanism.** Not traced. It is no question of R-3104's or R-3148's, which are asked of a track that did not read: it needs none. With no release swapped the order stays, and so it does with the swap and no stopped sync.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-3148. Synced as 3, 1, 2, 4, every track read; rekordbox put to 1, 4, 3, 2 and that sync stopped before a move, rekordbox skipped; rekordbox put back to 3, 1, 2, 4, as Tidal stands; Tidal serves another release of 1: the next sync leaves both sides 4, 3, 1, 2, and the pair says synced. No track is lost.
+
+**Closes when:** the path that answers there is found, and an order both sides stand in stays, driven through `sync pair`. Ledger only: a stopped sync has to come before it and no track is lost (METHOD's board bar).
+
+---
+
+## R-3272. Where a sync pair skips a side after one that stopped, rekordbox put as the stopped sync found Tidal is still undone on both where a person added a track on Tidal since
+
+**Found:** at the fix rounds of #1970, R-3148, 2026-12-27.
+
+**The mechanism.** R-3148 reads "as the stop found Tidal", and what the moved track passed, only while our own moves can account for where Tidal stands (`pair_plan._moved_by_none`). No order kept says where a track added since was put, so a person may have moved another past it last of all, and then only the two sides standing alike keeps rekordbox's order. A person who added it and moved nothing is held to have.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-3148. Synced as 1, 2, 3, 4; 4 served with no title and put before 3 on Tidal, rekordbox put to 2, 1, 3, 4, and Tidal skipped by a sync from before R-3054; rekordbox put to 1, 3, 2, 4 and that sync stopped before a move; 5 added last on Tidal; rekordbox put to 1, 2, 4, 3 and Tidal skipped; 4 read again: both sides end 1, 3, 2, 4, 5, where with every track read they end 1, 2, 4, 5, 3. No track is lost.
+
+**Closes when:** a track added on Tidal since the stop, with none moved there, is told from one moved past it. Ledger only: a stopped and a skipped sync have to come before it, and reading it the other way undoes an order made last on Tidal.
+
+---
+
+## R-3273. Where a sync pair skips a side after one that stopped, and a person then moves Tidal away and back to where that stop's moves left it, rekordbox put as the stop found Tidal is kept on both though Tidal was moved last
+
+**Found:** by the random histories of #1970, R-3148, 2026-12-29.
+
+**The mechanism.** R-3148 holds that nobody moved Tidal since the stop where the orders kept can account for where it stands, the same reading the residual on a track added since names. Put away and back with no sync to read it between, it stands where those moves left it, and no record shows that a person had it elsewhere.
+
+**Measured cost.** Driven on fakes through `sync pair`. Synced as 1, 2, 3, 4; 4 served with no title and put behind 1 on Tidal; rekordbox put to 4, 3, 1, 2, and that sync, one from before R-3054, stopped with its moves pending; rekordbox skipped; Tidal put to 3, 1, 2, 4; rekordbox put to 1, 4, 2, 3, as the stop found Tidal; Tidal put back to 3, 1, 4, 2; 4 read again: both sides end 1, 4, 2, 3, where they ended 3, 1, 4, 2 before R-3148 and do with every track read. In 5 of 2,960 random histories, against 148 it puts right. No track is lost.
+
+**Closes when:** a move made and undone between two syncs is told from none, which only the dates Tidal gives its items, or a reading kept from between, could say. Ledger only: a stopped and a skipped sync have to come before it.
+
+---
+
+## R-3274. A log or a run record that holds the account's old session identifier is counted by crate repair records and left as it is
+
+**Found:** building #2016, U1234, 2026-12-29.
+
+**The mechanism.** `crate repair records` rewrites a record only where its owner replaces it whole, under a lock or a job's own. A job's log and the night pass's log are appended to by a process that keeps the file open, a run record, a held plan and a session record carry digests and have no lock, a download's saved tail (`label-go-tails`, `sync-pass-tails`) has none either, and a file an atomic write left when it was killed is nobody's, so `record_cleanup.NO_WRITER` counts each line or record there, names the kind and leaves it.
+
+**Measured cost.** Driven on fixtures: a log of three lines with two addresses is counted as two and unchanged. Whether a live log holds any is not read; the first count on the Mac says.
+
+**Closes when:** the count on the Mac finds none there, or a pass rewrites a finished job's log and an ended run's record. Ledger only.
+
+---
+
+## R-3275. A swipe service killed during the minute it waits before an unattended apply starts no run when it is back, so the answers wait for the next sync
+
+**Found:** at the build of #2011, U1229, 2026-12-29.
+
+**The mechanism.** A batch asks for one run, which starts once the answers have
+stopped for a minute, five at most. The ask is held in the process. A service
+stopped with Ctrl-C runs it before it ends; one killed, restarted by launchd or
+cut off with the Mac does not, and starting the service asks for no run, since
+that would be a new trigger for the one write with no person at its gate.
+
+**Measured cost.** Driven: nothing is lost and nothing applied twice. The
+answers stay waiting in the store, the History says `waits for the next sync`,
+and the next batch, an Approve, or the menu bar app at a rekordbox quit where
+that is what they wait on, applies them once. Before U1229 the same gap was the
+seconds a run took to begin.
+
+**Closes when:** Phillip says whether a service that starts with an ask left
+over may run it. Ledger only.
+
+---
+
+## R-3276. During the minute the swipe service waits before an unattended apply, crate swipe verdicts and the menu bar app still say the answers apply at the next sync
+
+**Found:** at the review of #2011, U1229, 2026-12-29.
+
+**The mechanism.** The wait is held in the service's own process. The phone's
+History and status ask that service, so they say it. `crate swipe verdicts` and
+the menu bar app read the answers store alone, which holds no run asked for, and
+say `waits for the next sync` and `They apply at the phone's next sync`.
+
+**Measured cost.** The verb was driven by the review, the app read only. The
+answers are applied within a minute of the last one, five at most, with no
+further sync. Nothing is written wrongly. Before U1229 the same words were
+early by the seconds a run took.
+
+**Closes when:** the store records that a run is asked for, or the words say
+the next sync or a minute after the last. Ledger only.
