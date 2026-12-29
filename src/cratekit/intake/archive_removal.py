@@ -37,7 +37,7 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Any
 
-from cratekit.core import config, rb_writer, taxonomy, tree_registry
+from cratekit.core import active_taxonomy, config, rb_writer, taxonomy, tree_registry
 from cratekit.core.cause import CratekitError, refuse
 from cratekit.intake import inbox_join
 
@@ -150,6 +150,8 @@ class _Node:
     plain: bool
     #: False for a row marked removed, and for one that cannot say.
     live: bool
+    #: Another app's folder at the top of the tree.
+    foreign: bool
 
     @property
     def at_top(self) -> bool:
@@ -170,12 +172,14 @@ def _nodes(db: Any) -> dict[str, _Node]:
             f"FROM {rb_writer.PLAYLIST_TABLE}"
         )
     ).all()
+    foreign = {str(row.ID) for row in active_taxonomy.foreign_roots_in(rows)}
     return {
         str(key): _Node(
             str(name or ""), str(parent if parent is not None else ""),
             attribute is not None and int(attribute) == 1,
             attribute is not None and int(attribute) == 0,
             marker is not None and not marker,
+            str(key) in foreign,
         )
         for key, name, parent, attribute, marker in rows
     }
@@ -204,13 +208,12 @@ def _shut(
     named = {_folded(tree.display) for tree in trees}
     if declared.long_tracks is not None:
         named.add(_folded(declared.long_tracks.display))
-    named |= {_folded(name) for name in taxonomy.FOREIGN_ROOT_NAMES}
     source = _folded(favorite_names.source_name(declared))
     genre = genre_favorites.favorites_class(declared)
     favourites = {source} | ({_folded(genre.display)} if genre is not None else set())
     for key, node in nodes.items():
         folded = _folded(node.name)
-        if node.at_top and folded in named:
+        if node.foreign or (node.at_top and folded in named):
             found.add(key)
         if not node.plain or not node.live or folded not in favourites:
             continue
