@@ -662,9 +662,14 @@ class PairPlan:
     #: R-3044. Whether a later plan tells who changed the order from what this write leaves
     #: on each side: the account's order is written, and a sync has recorded the pair.
     order_judged: bool = False
+    #: R-3126. The order of the ``pairs.OrderLeft`` in the kept one's ``before`` this plan is
+    #: judged from, the account being read in it, or empty where it is judged from the kept one.
+    stood_before: tuple[str, ...] = ()
     #: R-3049. The orders a stopped write's own moves can have left the account in, empty where
     #: a sync since kept an order; and the one a stopped write began from.
     stop_ways: tuple[tuple[str, ...], ...] = ()
+    #: R-3124. Those of a stop after another, said still where each sync since kept only a list's.
+    stop_left: tuple[tuple[str, ...], ...] = ()
     stop_began: tuple[str, ...] = ()
     #: R-3085. Each way the account's order is known to have gone before this write, a list from
     #: which the provider may serve again, with when a snapshot let go of it, "" for one since.
@@ -673,6 +678,9 @@ class PairPlan:
     #: whether the account stood where its moves left it, so the order was finished.
     finishing: str = ""
     finishing_order: bool = False
+    #: R-3121. The side whose order that finish is of, where the account leads it only for a
+    #: track moved on Tidal since; empty where the merge's own leader says it.
+    finish_led: str = ""
     #: U234. Whether the account stood off that write's path, read as the
     #: provider's partial state; whether settled readings since show it
     #: reordered, so it leads; and whether the plan merged against what the
