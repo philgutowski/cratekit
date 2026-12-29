@@ -1624,3 +1624,265 @@ R-3261 is the other way about in the same function: a row held where it should b
 **Measured cost.** Driven in a tight loop, one process looking and one taking 3,000 times, 190 were refused. In use the look is `crate doctor`, `--last`, `schedule show` or the `crate status` the app reads every minute, each holding it for one open and close, and only after a night was killed and before the next one began. The rate there was not measured.
 
 **Closes when:** the look asks without excluding, a shared lock the takers wait out for a moment, or the taker tries once more. Ledger only.
+
+---
+
+## R-3286. A playlist sync that stops part way through an order does not say where the order it had before is kept
+
+**Found:** at the review of #2006, U1224, 2026-12-29.
+
+**The mechanism.** `pair_orders.keep` writes both earlier orders before the first write, and `sync_pair` names the folder and the run in its closing message alone. A sync refused after that, its Tidal moves stopped part way for one, raises through a cause that never mentions `pair_orders`.
+
+**Measured cost.** Driven on fakes: an order stopped before its first move left one kept file, and nothing in the whole envelope named it. The command that continues the run, or the next sync, names the folder. The file is there either way, and `docs/GUIDE.md` says where. Nothing false is said and no order is lost.
+
+**Closes when:** a refusal raised after an order was kept names the folder and the run beside its steps, asserted on the envelope. Ledger only, by the board bar: nothing is lost and the guide holds the path.
+
+---
+
+## R-3287. The count of Tidal tracks that move is asked again where rekordbox is skipped, and no sync is known where it differs
+
+**Found:** at the review of #2006, U1224, 2026-12-29.
+
+**The mechanism.** R-3131 gives Tidal another order where rekordbox is skipped, so `pair_orders.account_moves` takes `rekordbox` and counts that one. `pair_screen.per_pair` and the closing message pass it, and dropping it there fails no test through the verb. The `order` item of the account gate counts the first order whatever was answered.
+
+**Measured cost.** None found. Over the 87 tests of the unread added and later order suites the two counts were compared at every call and never differed, since R-3131 moves the place of an added track alone, which is no track that moves. The function itself is held by a test.
+
+**Closes when:** a plan is found whose two orders move a different number of held tracks, and the item, the row and the message are tested on it, or the parameter is taken out of the counts. Ledger only, by the board bar.
+
+---
+
+## R-3288. The first files backup after upgrading can fail between archiving an older mirror's store log and sending the whole copy
+
+**Found:** at the review of #2013, U1231, 2026-12-29.
+
+**The mechanism.** A mirror written before U1231 holds a store as a database and
+its log. The first run after archives the log, then sends the whole copy, since a
+log left beside the new copy would be replayed over it. If the send fails, the
+mirror's copy lacks what its log held until the next run.
+
+**Measured cost.** Driven with the send made to fail: the run says it failed, no
+age is published, the log is whole in the dated archive, and the next run sends
+the store whole. It can happen once per library.
+
+**Closes when:** the failure names the log it archived, or once no mirror from
+before U1231 is left. Ledger only.
+
+---
+
+## R-3289. A restore of the mirror over a store another program is reading sets its log aside without saying so
+
+**Found:** at the review of #2013, U1231, 2026-12-29.
+
+**The mechanism.** `fold_target` folds each store's log into it before
+`crate restore run --include-mirror` copies the mirror over the target. While
+another connection is inside a read, the log cannot be folded, so it is renamed
+aside, and the restore reports success without naming it.
+
+**Measured cost.** Driven with a reader made by hand: until that reader closed,
+opening the store raised `disk I/O error`; after it, every answer read back. No
+program of ours was found holding a read that long, and an open idle store folds
+cleanly.
+
+**Closes when:** the restore names each log it set aside, or refuses while a store
+is being read. Ledger only.
+
+---
+
+## R-3290. A store's rollback journal is not among the files the mirror leaves out
+
+**Found:** at the review of #2013, U1231, 2026-12-29.
+
+**The mechanism.** SQLite keeps a `-journal` file beside a database for a moment
+while a new store is turned to write-ahead mode, and the inventory's suffixes
+name only `-wal` and `-shm`. A backup whose walk meets that moment sends or
+misses the file as any other.
+
+**Measured cost.** Seen once per store, at its creation, under `strace`. With a
+store held in rollback mode by hand the journal was sent and archived by the next
+run; no backup failed and the copy was whole. A journal found gone and there
+again would refuse the archive as any path does.
+
+**Closes when:** the stores' excludes name `-journal` too. Ledger only.
+
+---
+
+## R-3291. A phone's batch that carries a held run on while a person approves that run in the app's window can save its older copy over the recorded answer
+
+**Found:** at the review of #2017, U1235, 2026-12-29.
+
+**The mechanism.** The service's lock covers its own run and the phones'
+Approves, not the menu bar app's process. The carried on run reads its record,
+rehearses, and saves it at its gate; an answer recorded in the app between the
+two is saved over.
+
+**Measured cost.** Driven interleaved in one process: the person's apply went
+through whole and the answers store names who applied it. The run's own record
+lost the answer, and its gate read as waiting until the next batch. Nothing was
+written twice.
+
+**Closes when:** a carried on run reads its record again before saving a gate,
+and leaves one answered meanwhile alone. Ledger only.
+
+---
+
+## R-3292. A run held over the removal limit stays listed at its gate after a person applies the same swipes through another run at the Mac, until the next batch
+
+**Found:** at the review of #2017, U1235, 2026-12-29.
+
+**The mechanism.** A phone's Approve answers the held run no once it has applied
+everything (`auto_apply.close_held`). The app's Review started again after the
+twelve hours it reuses a waiting run for, and `crate swipe apply` at a terminal,
+apply through a run of their own and leave the held one open.
+
+**Measured cost.** Driven for the Review: the removals are applied once, and
+`crate status` and the app still offer the first run. Answering it writes
+nothing, and the next batch withdraws its gate.
+
+**Closes when:** any `swipe apply` that applies closes the held run. Ledger only.
+
+---
+
+## R-3293. Review in the menu bar app opens the run held over the removal limit, which holds dislikes and favourites alone, so other answers need a second Review
+
+**Found:** at the review of #2017, U1235, 2026-12-29.
+
+**The mechanism.** Review opens the newest swipe apply run at its gate under
+twelve hours old. The held run is an unattended one, planned over dislikes and
+favourites; a Review of its own plans every kind.
+
+**Measured cost.** The engine half driven, the app's half read: with two dislikes
+and one vocals answer the held run shows two items, and the vocals answer waits
+for a second Review. A phone's Approve plans every kind at once.
+
+**Closes when:** the glance says which waiting run is unattended and Review
+starts its own past one, or Phillip says two are fine. Ledger only.
+
+---
+
+## R-3294. A top folder the twins' settings map to is left out of sync pair though it is refused as a home
+
+**Found:** at the review of #2001, U1219, 2026-12-29.
+
+**The mechanism.** Discovery in `sync/pair_discover.py` lists what sits under a top folder
+`outbound.twin_homes` or `outbound.twin_name_homes` names by its name alone, and
+never asks whether that folder is refused as a home. Two words whose top folders
+differ by one invisible mark are not refused by the config check either: one
+write makes both folders, and the next move is refused as two of one name.
+
+**Measured cost.** Driven with a word mapped to a keep folder: a playlist made
+there by hand is listed under `not paired`, not synced. The base does the same
+through `outbound.twin_homes`. It takes a setting that names a folder no twin may
+sit in, and the screen says which setting keeps the playlist out.
+
+**Closes when:** the config check or discovery refuses a top folder that is no
+home. Ledger only.
+
+---
+
+## R-3295. A twin whose home comes from its account folder is made beside one of its name that no pair holds elsewhere
+
+**Found:** at the review of #2001, U1219, 2026-12-29.
+
+**The mechanism.** A twin's home by U1133 or U1204 is looked in alone, and the
+year folder only when that home refuses, so a twin an interrupted run made and
+never paired in `Custom Playlists <year>` is not seen by `settle` in
+`sync/twins.py`, and a second is made in the home and paired. A playlist whose
+name a word matches (U1219) reads the year folders and the word's own through
+`Places.loose` and leaves the twin instead, whichever setting homes it, but not
+a mapped folder inside the word's: one unpaired there is doubled once its
+playlist is filed in a year folder alone.
+
+**Measured cost.** Driven by the reviewer on the base commit with `sync twins
+--job`: two playlists of one name, the older one paired with nothing, and the
+same with the older one in a mapped folder. No track, file or row is lost.
+
+**Closes when:** every home reads one list of the playlists no pair holds, the
+mapped folders among them. Ledger only, since it needs a run cut between the
+commit and the pairing, or a twin unpaired and its playlist made again, and for
+the two older homes it changes a plan with every setting empty.
+
+---
+
+## R-3296. crate restore prune's screen lists a session that names no snapshot as holding none, and does not mark the snapshot the prune after a write keeps for it
+
+**Found:** at the review of #2021, U1236, 2026-12-29.
+
+**The mechanism.** The prune after a write keeps, for an open session naming no snapshot in the store, the newest good one from before it began (`restore_retention.ways_back`). The gated prune still offers that snapshot, as U1109 decided, and its screen lists the session under `holding_none`. Doctor's `restore.snapshots` line says how many of the backlog are kept that way and for which session; the screen of `cli/restore_prune.py` does not.
+
+**Measured cost.** Driven on fixtures: answering `prune` deletes the snapshot the prune after a write had kept, listed by name with nothing beside it. A person reads and answers it, and doctor names it first.
+
+**Closes when:** the screen marks those snapshots with the session they precede, or the gated prune keeps them too, which is Phillip's call (R-2630). Ledger only.
+
+---
+
+## R-3297. The intake aging report dates a joined INBOX playlist by the month in its name, not its newest landing
+
+**Found:** at the build of #1999, U1217, 2026-12-29.
+
+**The mechanism.** `crate report intake-aging` reads an INBOX playlist's date from its name (`modules/reports/aging.py`), and a playlist a later landing joins keeps the month it first landed. `crate inbox rotate` reads the landing records instead and counts from the newest landing that added tracks, so the report can call a playlist stale that the rotation keeps.
+
+**Measured cost.** A line in a read only report; nothing is moved on it.
+
+**Closes when:** the report reads the date the rotation does. Ledger only.
+
+---
+
+## R-3298. crate inbox split makes a second INBOX playlist for an account playlist a landing already gave one
+
+**Found:** at the build of #1999, U1217, 2026-12-29.
+
+**The mechanism.** `crate inbox split BATCH --jobs JOB` names its playlists against INBOX as a landing did before U1217 (`account_playlists.named`), and never asks `inbox_join.find`. Where a pass has landed the same account playlist, the split makes ` 2` beside it, and where a person deleted that playlist the split makes it again (`inbox_join.deleted`). The next landing joins the earliest landed and its gate names the other.
+
+**Measured cost.** One extra INBOX playlist, only when a batch landed by hand is split for an account playlist a pass also landed. The review drove the first case.
+
+**Closes when:** the split joins the playlist the finder answers, or #2000's merge covers what it leaves. Ledger only.
+
+---
+
+## R-3299. A track an earlier landing listed but never put in the INBOX playlist reads as taken off by hand
+
+**Found:** at the build of #1999, U1217, 2026-12-29.
+
+**The mechanism.** A landing that joins an INBOX playlist leaves off a row an earlier job of the playlist listed and the playlist does not hold (`account_playlists.Earlier`). The job says which rows it called missing, never which of them arrived, so a track that failed to download then, and reached the library later through another playlist or by hand, reads the same as one a person took off. A file the landing itself brings is always added, so only a track landed by another route is left off.
+
+**Measured cost.** One track missing from the INBOX playlist, named in the landing's warning with why. `crate inbox refill --pass` or `--jobs` adds it.
+
+**Closes when:** a landing's record says which rows of an account playlist it left out, so the next one can tell a track never held from one taken off. Ledger only.
+
+---
+
+## R-3300. No verb takes back an owned track a landing added to a joined INBOX playlist
+
+**Found:** at the review of #1999, U1217, 2026-12-29.
+
+**The mechanism.** A landing that joins an INBOX playlist adds the tracks it brought and any newly listed track the library already held, and its record tells the two apart (`added` and `owned`). `crate intake unland` takes rows out of the collection, so it undoes the first kind only: given an `owned` row it would remove a track another landing brought. Nothing removes one membership.
+
+**Measured cost.** Undoing such a landing leaves the owned tracks in the INBOX playlist, to take off in rekordbox by hand.
+
+**Closes when:** an undo reads the landing's record and takes its `owned` rows off the playlist alone. Ledger only.
+
+---
+
+## R-3301. A bare metal recovery leaves no session record, so a playlist it lost reads as deleted by a person
+
+**Found:** by reading at review round two of #1999, U1217, 2026-12-29.
+
+**The mechanism.** `inbox_join.deleted` explains a playlist absent from the database by a session that put an older library back after its newest landing. A captured restore records one. `bare_metal_session` keeps none, so an INBOX playlist landed after the backup it came from is read as deleted by a person, and is never made again.
+
+A smaller neighbour: after a deletion, `inbox refill` by the account's name still offers, at its gate, to fill a playlist a person made by hand under that name.
+
+**Measured cost.** Not driven. Whether such a recovery has run on the real library since landings began recording INBOX playlists by identifier (U113) was not checked.
+
+**Closes when:** a bare metal recovery leaves a record a landing can read, or its guide says to land again with `crate intake playlist REF --as-pass`. Ledger only.
+
+---
+
+## R-3302. A merge's session record that cannot be read turns the deleted playlist rule off, unsaid
+
+**Found:** at review round two of #1999, U1217, 2026-12-29.
+
+**The mechanism.** `inbox_join.removals` reads what a merge removed from `detail.inbox_merge`. A group with no `keep`, no `pieces`, or a piece that names no identifier marks the whole reading unread, and `inbox_join.deleted` then answers no for every account playlist, since a record that cannot be read is no proof of a deletion.
+
+**Measured cost.** With one such record standing, a playlist a person deleted is made again by its next landing, and neither the gate nor the report says why. Not seen: the shape of the one merge on the real library was read off the card, not off its record.
+
+**Closes when:** the landing's screen names the record it could not read, or U1218's merge is the only writer and its shape is tested against the reader. Ledger only.
