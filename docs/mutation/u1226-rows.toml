@@ -74,6 +74,19 @@ old = '''except Exception as exc:  # noqa: BLE001 - the failure itself is the an
 new = '''except ZeroDivisionError as exc:'''
 
 [[rows]]
+id = "W3_close_replaces_the_fault"
+description = "sync_night: a night's calls that cannot be closed end the firing before its pass is kept"
+file = "src/cratekit/cli/sync_night.py"
+surface = "user"
+tests = [
+    "tests/test_night_fault.py::test_a_traceback_that_cannot_be_written_leaves_the_fault_the_one_reported",
+    "tests/test_night_fault.py::test_a_run_record_that_cannot_be_written_is_a_warning_beside_the_fault",
+    "tests/test_night_fault.py::test_a_night_whose_calls_cannot_be_closed_still_reports_its_pass",
+]
+old = '''                except Exception:  # noqa: BLE001 - how the pass ended is what is reported'''
+new = '''                except ZeroDivisionError:'''
+
+[[rows]]
 id = "K1_message_uncut"
 description = "_said: write an exception's words uncut"
 file = "src/cratekit/cli/faults.py"
@@ -120,8 +133,38 @@ tests = [
     "tests/test_night_fault.py::test_no_credential_reaches_the_file_from_any_exception_in_the_chain",
     "tests/test_night_fault.py::test_no_named_credential_reaches_the_record_the_run_or_the_envelope",
 ]
-old = '''return _OPAQUE.sub(CUT, text) if opaque else text'''
-new = '''return text'''
+old = '''    if opaque:
+        return _OPAQUE.sub(CUT, text)
+'''
+new = '''    if opaque:
+        return text
+'''
+
+[[rows]]
+id = "P1_access_fault_lost"
+description = "_failed_pass: know a fault by its reason alone, so an access refusal's pass is lost"
+file = "src/cratekit/cli/sync_night.py"
+surface = "user"
+tests = [
+    "tests/test_night_fault.py::test_the_next_night_refused_beside_what_it_left_still_names_the_pass",
+    "tests/test_night_fault.py::test_a_pass_ended_before_its_listing_named_it_settles_by_its_run",
+]
+old = '''            or bool(record.get(faults.FILE_KEY) or record.get(faults.UNWRITTEN_KEY))
+'''
+new = ''''''
+
+[[rows]]
+id = "P2_killed_never_settles"
+description = "settle: never ask whether a killed night's pass has landed"
+file = "src/cratekit/cli/sync_night.py"
+surface = "user"
+tests = [
+    "tests/test_night_fault.py::test_the_next_night_refused_beside_what_it_left_still_names_the_pass",
+    "tests/test_night_fault.py::test_a_pass_ended_before_its_listing_named_it_settles_by_its_run",
+]
+old = '''        if record[RUNNING_KEY] is not False:
+            return record'''
+new = '''        return record'''
 
 [[rows]]
 id = "L1_never_late"

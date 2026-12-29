@@ -1584,7 +1584,8 @@ unattended run needs, each a refusal before any provider call:
   addresses and anything shaped like a key are cut from it, and the newest 30
   are kept. The cause and `--last` name the file, and the line the app shows
   does not. The next night refuses beside what the pass left staged and keeps
-  the record, as it does a pass waiting at its gate.
+  the record, as it does a pass waiting at its gate, until that pass has landed,
+  which reads `settled` as a wait's does.
 - `crate doctor`'s `sync.night` row opens `warn:` when the schedule is on and
   the last night never ended, or none has run for more than a day past its
   hour, counted from the day it was turned on when that is later. With the

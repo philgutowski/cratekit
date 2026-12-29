@@ -1052,15 +1052,16 @@ LATE = timedelta(days=1)
 def night_trouble() -> str | None:
     """Why the night needs looking at, or None: it never ended, or it is late (U1226).
 
-    None unless the night is on, its own agent installed and loaded, and while
-    its pass runs. Late is more than :data:`LATE` past the first hour that came
+    None unless the night is on, an agent with an hour installed and loaded, and
+    while its pass runs; an agent that cannot run the night is late too, once
+    it has not. Late is more than :data:`LATE` past the first hour that came
     after the last firing or, when that is later, after the agent was installed, so
     turning the night on again says nothing at once. A record that cannot be
     read says so on doctor's own row, and is no lateness.
     """
     try:
         found = read_agent()
-        if found is None or not found.runs_the_night or found.at is None:
+        if found is None or found.at is None:
             return None
         state, _answer = loaded()
         if state == NOT_LOADED:

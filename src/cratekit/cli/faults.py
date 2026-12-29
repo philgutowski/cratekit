@@ -23,6 +23,7 @@ Layer: cli.
 from __future__ import annotations
 
 import re
+import string
 import traceback
 from collections.abc import Iterator
 from pathlib import Path
@@ -58,48 +59,84 @@ MAX_MESSAGE = 20_000
 #: A login spelled in an address, before its host.
 _LOGIN = re.compile(r"(?<=://)[^/\s@\"']+@")
 
-#: A header whose whole value stands for an account, to the end of its line.
+#: A header whose whole value stands for an account, to the end of its line and
+#: of any line folded under it.
 _HEADER = re.compile(
-    r"(\b(?:set-)?cookie\b|\b(?:proxy-)?authorization\b)([\"']?\s*[:=]\s*).*", re.IGNORECASE
+    r"(\b(?:set-)?cookie\b|\b(?:proxy-)?authorization\b)([\"']?\s*[:=]\s*).*(?:\r?\n[ \t]+.*)*",
+    re.IGNORECASE,
 )
 
 #: The word a header's credential follows, wherever it is quoted.
 _BEARER = re.compile(r"\b(bearer|basic)\s+[^\s\"',;)}\]]+", re.IGNORECASE)
 
-#: A value given to a name that stands for an account or signs a request.
-_NAMED = re.compile(
-    r"((?<![\w.-])[\w.-]*"
-    r"(?:session|token|secret|passw|signature|credential|cookie|(?:api|access|private|client)[_-]?key)"
+#: A name that stands for an account or signs a request.
+_NAME = (
+    r"(?:(?<![\w.-])[\w.-]*"
+    r"(?:session|token|secret|passw|signature|credential|cookie|(?:api|access|private|client)[_-]?key"
+    r"|(?:device|user|auth|authorization)_?code)"
     r"[\w.-]*"
     r"|(?<![\w.-])(?:\w*sig|sid|jwt|auth|identity))"
-    r"([\"']?\s*(?:=|:|%3D|%3A)\s*)(?!\[cut\])"
-    r"(?:b?\"(?:[^\"\\]|\\.)*\"|b?'(?:[^'\\]|\\.)*'|[^\s\"',;&)}\]]+)",
-    re.IGNORECASE,
 )
+
+#: A value given to such a name, by a sign or as a pair's second half: quoted,
+#: its closing quote there or cut off, in quotes escaped once more, or bare.
+_NAMED = re.compile(
+    rf"({_NAME})"
+    r"(\\*[\"']?\s*(?:=|:|%3D|%3A)\s*|\\*[\"']\s*,\s*)(?!\[cut\])"
+    r"(?:\\+[\"'][^\"'\\]*(?:\\+[\"'])?"
+    r"|b?\"(?:[^\"\\\n]|\\.)*(?:\"|\\?$)|b?'(?:[^'\\\n]|\\.)*(?:'|\\?$)|[^\s\"',;&)}\]]+)",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+#: Such a name's own printed form, ``Session(id='...')``.
+_HOLDER = re.compile(r"(\b\w*(?:session|token|credential|secret)\w*\()[^)]+", re.IGNORECASE)
 
 #: A long word of letters and digits, the shape of a key whatever its name.
 _OPAQUE = re.compile(r"(?<![\w-])(?=[\w-]*\d)(?=[\w-]*[A-Za-z])[\w-]{24,}")
+
+#: An address, whose path may hold such a word, and the word alone in a
+#: sentence, never part of a path or of a name a person reads.
+_ADDRESS = re.compile(r"\b[a-z][a-z0-9+.-]*://[^\s\"']+", re.IGNORECASE)
+_ALONE = re.compile(r"(?<![\w/.-])(?=[A-Za-z]*\d)(?=\d*[A-Za-z])[A-Za-z0-9]{24,}(?![\w/-])")
 
 
 def cut(text: str, *, opaque: bool = True) -> str:
     """``text`` with no credential left in it, as far as one can be told by its shape.
 
     ``opaque`` takes every long word of letters and digits too, which a file's
-    own name may be, so a sentence a person reads is cut without it.
+    own name may be, so a sentence a person reads loses only one in an address
+    or standing alone.
     """
     text = without_credentials(text, every_query=True)
     text = _LOGIN.sub("", text)
     text = _HEADER.sub(rf"\1\2{CUT}", text)
     text = _BEARER.sub(rf"\1 {CUT}", text)
     text = _NAMED.sub(rf"\1\2{CUT}", text)
-    return _OPAQUE.sub(CUT, text) if opaque else text
+    text = _HOLDER.sub(rf"\1{CUT}", text)
+    if opaque:
+        return _OPAQUE.sub(CUT, text)
+    text = _ADDRESS.sub(lambda found: _OPAQUE.sub(CUT, found.group()), text)
+    return _ALONE.sub(CUT, text)
 
 
 def _bounded(message: str) -> str:
-    """One exception's words, held to :data:`MAX_MESSAGE` before they are searched."""
+    """One exception's words, held to :data:`MAX_MESSAGE` before they are searched.
+
+    Never ended inside a word, since half a key has no longer a key's shape.
+    """
     if len(message) <= MAX_MESSAGE:
         return message
-    return f"{message[:MAX_MESSAGE]} [{len(message) - MAX_MESSAGE} more characters]\n"
+    kept = message[:MAX_MESSAGE].rstrip(string.ascii_letters + string.digits + "-_.~+/=%")
+    return f"{kept} [{len(message) - len(kept)} more characters]\n"
+
+
+def _words(exc: BaseException) -> str:
+    """``exc`` as one line, credentials cut, an exception that cannot say itself included."""
+    try:
+        said = str(exc)
+    except Exception:  # noqa: BLE001 - its own words are what failed, and it is still the fault
+        said = "its own words could not be read"
+    return cut(_bounded(f"{type(exc).__name__}: {said}"), opaque=False)
 
 
 def _said(exc: BaseException, seen: set[int]) -> Iterator[str]:
@@ -160,7 +197,7 @@ def keep(exc: BaseException, run_id: str) -> tuple[Path | None, str | None]:
         config.atomic_write_bytes(text.encode("utf-8", "backslashreplace"), target)
         _prune(target)
     except Exception as failed:  # noqa: BLE001 - the first fault is the one to report
-        return None, cut(f"{type(failed).__name__}: {failed}", opaque=False)
+        return None, _words(failed)
     return target, None
 
 
@@ -200,7 +237,7 @@ def cause_of(exc: BaseException, run_id: str, *, kept: bool = True) -> Cause:
     if refusal is not None:
         return Cause(
             reason=refusal.reason,
-            message=f"{type(exc).__name__}: {exc}. {render.access_note(exc)}",
+            message=f"{_words(exc)}. {render.access_note(exc)}",
             remediation=Remediation(remedy=refusal.remedy, steps=steps),
             origin=("cli",),
             detail={"path": refusal.path, "access": str(refusal.kind), **detail},
@@ -209,7 +246,7 @@ def cause_of(exc: BaseException, run_id: str, *, kept: bool = True) -> Cause:
         # A verb tried to exit the process; converted so status 2 keeps one meaning.
         f"a verb exited the process directly with status {exc.code!r}"
         if isinstance(exc, SystemExit)
-        else cut(_bounded(f"{type(exc).__name__}: {exc}"), opaque=False)
+        else _words(exc)
     )
     return Cause(
         reason="internal-error",

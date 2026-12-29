@@ -21,8 +21,8 @@ writes nothing.
 
 It never approves a gate, mints the acknowledgment, writes the database or
 opens rekordbox. Each firing writes one record to ``night_status`` that keeps
-whatever is still owed, written before its phone clip cut and again after it,
-both under the staging lock (U1040), read through :func:`settle` by ``--last``, doctor and
+whatever is still owed, written as its pass begins (U1226), before its phone clip
+cut and again after it, all under the staging lock (U1040), read through :func:`settle` by ``--last``, doctor and
 the next firing, and whether the machine was on battery when that was read.
 """
 
@@ -223,6 +223,7 @@ class _Firing:
             "step": None,
             "cause": None,
             faults.FILE_KEY: None,
+            faults.UNWRITTEN_KEY: None,
             "gate_run": None,
             "rehearsal_verdict": None,
             "gate": None,
@@ -561,7 +562,9 @@ def _failed_pass(record: Mapping[str, Any] | None) -> bool:
     """Whether a record is the one place that names a pass a fault or a kill ended (U1226).
 
     No waiting mends either, so no firing continues it, and a later firing
-    refused before its own pass keeps the record as it keeps a waiting one.
+    refused before its own pass keeps the record as it keeps a waiting one. A
+    fault is known by its reason, or, being an access refusal nothing expected,
+    by the traceback kept or the reason there is none.
     """
     if not record:
         return False
@@ -569,8 +572,11 @@ def _failed_pass(record: Mapping[str, Any] | None) -> bool:
         return True
     return (
         record.get("outcome") == STOPPED
-        and record.get("reason") == "internal-error"
         and bool(record.get("pass_run"))
+        and (
+            record.get("reason") == "internal-error"
+            or bool(record.get(faults.FILE_KEY) or record.get(faults.UNWRITTEN_KEY))
+        )
     )
 
 
@@ -632,19 +638,27 @@ def settle(
     ended, by the staging lock, ``lock`` when it is another installation's.
     """
     if record and record.get("outcome") == STARTED:
-        return _as_started(record, lock)
+        record = _as_started(record, lock)
+        if record[RUNNING_KEY] is not False:
+            return record
     if not record or not (record.get("outcome") in WAITS or _failed_pass(record)):
         return record
     if cfg is None:
         cfg = _config_or_none()
-    if _landed(cfg, record.get("land_name")):
+    name = record.get("land_name")
+    if not name and record.get("pass_run") and _failed_pass(record):
+        # It ended before its listing named the pass, whose name is its run's.
+        from cratekit.intake import beside  # noqa: PLC0415 - one spelling of a pass's name
+
+        name = beside.pass_name(str(record["pass_run"]))
+    if _landed(cfg, name):
         settled = dict(record)
         settled["was"] = record.get("outcome")
         settled["outcome"] = SETTLED
         settled["next"] = None
         settled["line"] = (
             f"{record.get('pass_line') or record.get('line')}; since then pass "
-            f"{record.get('land_name')} has landed, so nothing waits"
+            f"{name} has landed, so nothing waits"
         )
         return settled
     if record.get("outcome") == WAITING_GATE and record.get("gate_run"):
@@ -939,6 +953,7 @@ def _why(cause: Cause) -> dict[str, Any]:
     return {
         "cause": f"{cause.reason}: {cause.message}",
         faults.FILE_KEY: (cause.detail or {}).get(faults.FILE_KEY),
+        faults.UNWRITTEN_KEY: (cause.detail or {}).get(faults.UNWRITTEN_KEY),
     }
 
 
@@ -960,13 +975,14 @@ def _refused(
     its line and ``firing`` saying this firing was refused.
     """
     cause = error.cause
-    if last is not None and last.get("outcome") == STARTED:
-        # The firing that was running when this one began may have ended since,
-        # and its ending is never written over with its start (U1226).
-        try:
-            last = settle(read_status())
-        except ValueError:
-            pass
+    try:
+        # Another firing may have begun or ended since this one read the record,
+        # and what it wrote is never written over with what stood before (U1226).
+        standing = settle(read_status())
+    except ValueError:
+        standing = None
+    if standing is not None and standing.get("run_id") != firing.run_id:
+        last = standing
     if cause.reason == provider_gate.NIGHT:
         line_head = "refused: the night's provider budget"
     elif cause.reason == staging_lock.HELD:
@@ -1074,6 +1090,8 @@ def sync_night(ctx: Context) -> Envelope:
     except ValueError:
         # An unreadable record continues nothing; the folder check still guards.
         last = None
+    ended: Envelope | CratekitError | None = None
+    dispatched: tuple[int, dict[str, Any]] | None = None
     try:
         _no_answer(ctx)
         cfg = tail.load_config(_ORIGIN)
@@ -1128,11 +1146,17 @@ def sync_night(ctx: Context) -> Envelope:
                 met = faults.cause_of(exc, firing.run_id)
                 code, envelope = int(met.code), {"cause": met.to_json()}
             finally:
-                spent = night_budget.close_night(opened)
+                try:
+                    spent = night_budget.close_night(opened)
+                except Exception:  # noqa: BLE001 - how the pass ended is what is reported
+                    # The mark stands, so the next firing refuses over it, and
+                    # the line says the calls were not read (U1226).
+                    spent = None
                 firing.fields.update(
                     calls=spent,
                     spent_tonight=None if spent is None else opened.spent_before + spent,
                 )
+            dispatched = code, envelope
             # THE RECORD FIRST, so a firing stopped while it cuts still leaves
             # what the pass owes (U1040); then the phone's clips, bounded and
             # never fatal, and the record written again saying them. All of it
@@ -1143,11 +1167,19 @@ def sync_night(ctx: Context) -> Envelope:
             ended = _settled(ctx, firing, code, envelope, continued=pass_run)
             if retry is not None:
                 _retry_ended()
-    except CratekitError as exc:
-        raise _refused(firing, exc, last) from None
     except (Exception, SystemExit) as exc:  # noqa: BLE001 - a record is left whatever was raised
-        met = CratekitError(faults.cause_of(exc, firing.run_id))
-        raise _refused(firing, met, last) from None
+        met = (
+            exc if isinstance(exc, CratekitError)
+            else CratekitError(faults.cause_of(exc, firing.run_id))
+        )
+        if dispatched is None:
+            raise _refused(firing, met, last) from None
+        # PAST THE PASS NOTHING IS A REFUSAL OF IT (U1226): what the pass left on
+        # the record stays, and its own failure is the one reported.
+        if not isinstance(ended, CratekitError):
+            code, envelope = dispatched
+            unsaid = ended is None and envelope.get("cause")
+            ended = CratekitError(_cause_of(code, envelope)) if unsaid else met
     if isinstance(ended, CratekitError):
         raise ended
     return ended

@@ -22,6 +22,7 @@ from pathlib import Path
 import pytest
 
 from cratekit.cli import faults, gates, schedule, sync_land, sync_night
+from cratekit.cli import status as status_verb
 from cratekit.cli import tail as tail_chain
 from cratekit.core import config, staging_lock
 from cratekit.core.cause import refuse
@@ -189,6 +190,12 @@ def _credentials() -> dict[str, str]:
         "a named value": f"access_token={SECRET}&page=2",
         "an escaped one": f"client_secret%3D{SECRET}",
         "a long key with no name": f"rejected {KEY}",
+        "a quoted value cut short": f'{{"access_token": "{SECRET} ',
+        "a pair": f"('X-Made-Token', '{SECRET}')",
+        "quotes escaped once more": f'{{\\"sessionId\\": \\"{SECRET}\\"}}',
+        "an object's own form": f"Session(id='{SECRET}')",
+        "a device's code": f"device_code={SECRET}",
+        "a header folded": f"Cookie: a=1;\n  b={SECRET}",
     }
 
 
@@ -214,21 +221,30 @@ def test_no_credential_reaches_the_file_from_any_exception_in_the_chain(plain, s
     assert "test_no_credential_reaches_the_file" in kept, "the place it was raised was cut"
 
 
-@pytest.mark.parametrize("shape", ["an address's query", "a header", "a mapping", "a named value"])
+@pytest.mark.parametrize("access", [False, True])
+@pytest.mark.parametrize("shape", [
+    "an address's query", "a header", "a mapping", "a named value", "a key in a signed path",
+    "a long key with no name",
+])
 def test_no_named_credential_reaches_the_record_the_run_or_the_envelope(
-    machine, monkeypatch, tail, shape
+    machine, monkeypatch, tail, shape, access
 ):
+    """A refused path under it is said by its access, and its words are cut the same."""
     land._ready(machine, monkeypatch, "101")
-    monkeypatch.setattr(sync_land, "_missing", _raises(RuntimeError(_credentials()[shape])))
+    exc = RuntimeError(_credentials()[shape])
+    exc.__cause__ = PermissionError(13, "Permission denied", "/made/up") if access else None
+    monkeypatch.setattr(sync_land, "_missing", _raises(exc))
 
-    envelope = exited(drive(["sync", "night"]), ExitCode.INTERNAL)
+    _code, envelope = drive(["sync", "night"])
+
+    assert _status()["reason"] == ("path-permission-denied" if access else "internal-error")
 
     state = "".join(
         path.read_text(errors="replace")
         for path in config.state_path("run_state").parent.rglob("*")
         if path.is_file() and path.suffix in (".json", ".txt")
     )
-    assert SECRET not in json.dumps(envelope) + state
+    assert SECRET not in json.dumps(envelope) + state and KEY not in json.dumps(envelope) + state
     assert "RuntimeError" in state
 
 
@@ -246,6 +262,37 @@ def test_a_message_quoting_a_whole_answer_is_bounded(plain):
     path, _ = faults.keep(RuntimeError("word " * 100_000), "run-a")
     assert path.stat().st_size < 2 * faults.MAX_MESSAGE
     assert "more characters" in path.read_text()
+
+
+@pytest.mark.parametrize("before", ['{"access_token": "', "rejected "])
+def test_a_message_is_never_bounded_inside_a_credential(plain, before):
+    """Half a key has no longer a key's shape, so the bound falls before it."""
+    lead = "word " * (faults.MAX_MESSAGE // 5)
+    lead = lead[: faults.MAX_MESSAGE - len(before) - 12] + " " + before
+    path, _ = faults.keep(RuntimeError(lead + KEY + "00 and more"), "run-a")
+    assert KEY[:6] not in path.read_text()
+
+
+def test_a_long_traceback_keeps_its_end(plain, monkeypatch):
+    monkeypatch.setattr(faults, "MAX_CHARS", 100)
+    path, _ = faults.keep(KeyError("id"), "run-a")
+    assert "left out" not in path.read_text()
+    path, _ = faults.keep(RuntimeError("word " * 100 + "end"), "run-a")
+    text = path.read_text()
+    assert text.startswith("[the first ") and text.rstrip().endswith("end")
+
+
+def test_an_exception_that_cannot_say_itself_is_still_the_fault(machine, monkeypatch, tail):
+    class Mute(Exception):
+        def __str__(self):
+            raise ValueError("no words")
+
+    land._ready(machine, monkeypatch, "101")
+    monkeypatch.setattr(sync_land, "_missing", _raises(Mute()))
+    exited(drive(["sync", "night"]), ExitCode.INTERNAL)
+    record = _status()
+    assert record["step"] == sync_land.MISSING and record["pass_run"]
+    assert "Mute: its own words could not be read" in record["cause"]
 
 
 def test_only_the_newest_files_are_kept_and_nothing_else_is_removed(plain):
@@ -313,6 +360,35 @@ def test_a_run_record_that_cannot_be_written_is_a_warning_beside_the_fault(
     assert "run-unrecorded" in {one["code"] for one in envelope["warnings"]}
 
 
+@pytest.mark.parametrize("record", ["kept", "unwritten"])
+def test_a_night_whose_calls_cannot_be_closed_still_reports_its_pass(
+    machine, monkeypatch, tail, record
+):
+    """A full disk raises again after the pass, and the pass's own fault is the one reported."""
+    land._ready(machine, monkeypatch, "101")
+    monkeypatch.setattr(sync_land, "_missing", _raises(KeyError("id")))
+    monkeypatch.setattr(sync_night.night_budget, "close_night", _raises(OSError(28, "No space left")))
+    if record == "unwritten":
+        monkeypatch.setattr(sync_night, "_ended", _raises(OSError(28, "No space left")))
+
+    envelope = exited(drive(["sync", "night"]), ExitCode.INTERNAL)
+
+    assert envelope["cause"]["message"] == "KeyError: 'id'"
+    written = _status()
+    if record == "kept":
+        assert written["step"] == sync_land.MISSING and written["pass_run"]
+        assert "provider calls not read" in written["line"]
+    else:
+        assert written["outcome"] == sync_night.STARTED, "a refusal was written over the pass"
+
+
+def test_a_fault_after_a_quiet_pass_is_reported_and_leaves_its_record(plain, one_pass, monkeypatch):
+    monkeypatch.setattr(sync_night, "_cut_clips", _raises(KeyError("clip")))
+    envelope = exited(drive(["sync", "night"]), ExitCode.INTERNAL)
+    assert envelope["cause"]["message"] == "KeyError: 'clip'"
+    assert _status()["outcome"] == sync_night.NOTHING
+
+
 # A failed run is a run
 
 
@@ -326,7 +402,30 @@ def test_a_failed_pass_is_kept_as_a_run_and_run_show_says_why(machine, monkeypat
     assert state.failed["reason"] == "internal-error"
     assert Path(state.failed["fault_file"]).stem == run_id
     assert state.related_runs[sync_land.PASS_ROLE]
-    assert "KeyError" in _rows(["run", "show", run_id])["run.failed"]
+    shown = exited(drive(["run", "show", run_id]))["data"]
+    assert "KeyError" in {row["key"]: row["detail"] for row in shown["checks"]}["run.failed"]
+    assert shown["summary"]["failed"] == state.failed
+
+
+def test_a_run_that_goes_on_after_its_failure_reads_as_failed_no_longer(
+    machine, monkeypatch, tail
+):
+    land._ready(machine, monkeypatch, "101")
+    with monkeypatch.context() as broken:
+        broken.setattr(sync_land, "_missing", _raises(KeyError("id")))
+        run_id = exited(drive(["sync", "land"]), ExitCode.INTERNAL)["run_id"]
+    pass_run = gates.load(run_id).related_runs[sync_land.PASS_ROLE]
+    drive(["--run", run_id, "sync", "land", "--pass-run", pass_run])
+    assert gates.load(run_id).failed is None
+
+
+def test_another_verbs_refusal_is_not_kept_and_a_plain_read_keeps_no_traceback(plain, monkeypatch):
+    refused = drive(["run", "show", "no-such-run"])[1]
+    assert refused["cause"] and gates.load(refused["run_id"]).failed is None
+    kept = set(gates.run_dir().glob("*"))
+    monkeypatch.setattr(status_verb, "status", _raises(KeyError("id")))
+    exited(drive(["status"]), ExitCode.INTERNAL)
+    assert set(gates.run_dir().glob("*")) == kept and _files() == []
 
 
 def test_a_night_refused_before_its_pass_is_kept_as_a_run(plain, one_pass):
@@ -426,18 +525,19 @@ def test_a_killed_night_that_was_continuing_a_pass_is_continued_by_the_next(plai
 # The next night after each
 
 
-@pytest.mark.parametrize("ending", ["fault", "kill"])
+@pytest.mark.parametrize("ending", ["fault", "access", "kill"])
 def test_the_next_night_refused_beside_what_it_left_still_names_the_pass(
     machine, monkeypatch, tail, ending
 ):
     cfg, _script = land._ready(machine, monkeypatch, "101")
-    exc = KeyError("id") if ending == "fault" else _Killed()
+    denied = PermissionError(13, "Permission denied", "/made/up")
+    exc = {"fault": KeyError("id"), "access": denied, "kill": _Killed()}[ending]
     monkeypatch.setattr(sync_land, "_keep", _raises(exc))
     if ending == "kill":
         with pytest.raises(_Killed):
             drive(["sync", "night"])
     else:
-        exited(drive(["sync", "night"]), ExitCode.INTERNAL)
+        drive(["sync", "night"])
     before = _rows()
 
     envelope = exited(drive(["sync", "night"]), ExitCode.REFUSED_BY_POLICY)
@@ -447,7 +547,7 @@ def test_the_next_night_refused_beside_what_it_left_still_names_the_pass(
     rows = _rows()
     for key in ("sync.night.pass_run", "sync.night.next", "sync.night.outcome"):
         assert rows[key] == before[key], key
-    if ending == "fault":
+    if ending != "kill":
         assert rows["sync.night.fault_file"] == before["sync.night.fault_file"]
     assert "refused" in rows["sync.night.pass"] and "still owed" in rows["sync.night.pass"]
 
@@ -468,6 +568,19 @@ def test_what_a_fault_left_reads_as_settled_once_its_pass_has_landed(plain, monk
     assert sync_night.settle(record, plain) == record
     monkeypatch.setattr(sync_night, "_landed", lambda cfg, name: name == "p")
     assert sync_night.settle(record, plain)["outcome"] == sync_night.SETTLED
+
+
+@pytest.mark.parametrize("written", [
+    {"outcome": sync_night.STARTED, "run_id": "gone", "begun": "night x: started"},
+    {"outcome": sync_night.STOPPED, "reason": "internal-error"},
+])
+def test_a_pass_ended_before_its_listing_named_it_settles_by_its_run(plain, monkeypatch, written):
+    record = {"pass_run": "2026-01-01T00:00:00Z-made", "land_name": None, "line": "x", **written}
+    monkeypatch.setattr(
+        sync_night, "_landed", lambda cfg, name: name == "2026-01-01T000000Z-made_synced"
+    )
+    settled = sync_night.settle(record, plain)
+    assert settled["outcome"] == sync_night.SETTLED and settled["next"] is None
 
 
 def test_a_fault_in_the_nights_own_checks_leaves_a_record_with_its_file(plain, one_pass, monkeypatch):
@@ -494,6 +607,25 @@ def test_a_refused_firing_never_writes_a_night_that_ended_since_over_with_its_st
     drive(["sync", "night"])
     assert "never ended" not in _status()["line"]
     assert _status()["outcome"] == sync_night.REFUSED
+
+
+def test_a_refused_firing_never_writes_over_a_night_that_began_since(plain, one_pass, monkeypatch):
+    _write_status(line="night w: nothing new to land")
+
+    def begins_meanwhile(cfg):
+        _write_status(outcome=sync_night.STARTED, begun="night x: started", run_id="other", ended=None)
+        raise refuse("staging-held", "held", origin=("a",))
+
+    monkeypatch.setattr(sync_night, "_drives_mounted", begins_meanwhile)
+    drive(["sync", "night"])
+    assert json.loads(sync_night.status_path().read_text())["outcome"] == sync_night.STARTED
+
+
+def test_last_names_the_traceback_of_a_firing_refused_over_an_owed_pass(plain, one_pass, monkeypatch):
+    _write_status(outcome=sync_night.WAITING_GATE, line="waits", pass_run="p")
+    monkeypatch.setattr(sync_night, "_no_live_job", _raises(KeyError("id")))
+    exited(drive(["sync", "night"]), ExitCode.INTERNAL)
+    assert Path(_rows()["sync.night.firing.fault_file"]) in _files()
 
 
 # doctor
@@ -587,3 +719,25 @@ def test_a_night_record_from_before_reads_as_it_did(plain):
     assert rows["sync.night.pass"] == "as it was"
     assert not {"sync.night.step", "sync.night.cause", "sync.night.fault_file"} & set(rows)
     assert not sync_night._owed(_status())
+
+
+def test_doctor_says_a_night_that_cannot_run_is_late_too(on, plain, crate, monkeypatch):
+    """Its program is gone, so launchd fires it and nothing runs."""
+    _at_the_mac(monkeypatch, NIGHT_AT + timedelta(days=9))
+    monkeypatch.setattr(schedule, "crate_runs", lambda path: False)
+    assert "has not run since" in _doctor_row(plain).detail
+
+
+def test_doctor_reads_the_nights_record_and_lock_from_the_agents_own_state(on, plain, monkeypatch):
+    seen: list = []
+    monkeypatch.setattr(
+        sync_night, "settle", lambda record, cfg=None, *, lock=None: seen.append(lock) or record
+    )
+    schedule.night_trouble()
+    state = Path(schedule.read_agent().environment[config.ENV_STATE_DIR])
+    assert seen == [state / config.state_file(staging_lock.STATE_KEY).relative]
+
+
+def test_doctor_says_when_launchd_will_not_say_whether_the_night_is_on(on, plain, monkeypatch):
+    monkeypatch.setattr(schedule, "loaded", lambda: ("unknown", "no answer"))
+    assert "could not be read from launchd" in _doctor_row(plain).detail
