@@ -51,7 +51,8 @@ line on a branch commit, since the merge commit carries the one trailer.
 
 ## Comments are the protocol
 
-`board.py cloud` reads each card's comments and nothing else, so every comment
+`board.py cloud` reads the owner's comments on each card and nothing else
+(METHOD's Sharing the board), and yours post as the owner's, so every comment
 you post starts with one of these headings, exactly, and the harness footer
 marks it as yours:
 
@@ -73,7 +74,8 @@ The reader forgives markdown, emphasis and punctuation around a heading, so
 different word: a bare `Question`, or `Brainstorm notes`, is a heading it does
 not know, and a card under one is read as held, then as a session that died.
 Post with `gh api -X POST repos/<owner>/<repo>/issues/N/comments -F
-body=@file.md`. Phillip's comments, and `Answer from Phillip`, are read only
+body=@file.md`, and read a card's comments only with `board.py comments N`.
+Phillip's comments, and `Answer from Phillip`, are read only
 as answers to a `Brainstorm` or a `Question for Phillip`. A session that finds
 its card labelled `attended` or closed stops. A hold silent for eight hours is
 offered as `resume`, so post a `Progress` note at each phase: built, each
@@ -108,7 +110,7 @@ builder's on the card. If every lane is held, or nothing is takeable, say so
 in one line, tell the coordinator, and stop.
 
 Other builders share the board (METHOD's Sharing the board): before posting,
-read the card's comments, and if a `Started` or `Resumed` from another session
+read them with `board.py comments N`, and if a `Started` or `Resumed` from another session
 is still live (no later `Withdrawn`, `Landed` or `Needs the machine`, under
 eight hours old), pass over the card. **Then post `Started` on the card at
 once**, before reading anything else, and run `board.py cloud` again. If it now says
@@ -128,9 +130,10 @@ replaces the hold. Take the card in its state:
   see how far it got; otherwise start fresh from step 3.
 - `ready`: go to step 2.
 
-Read the brief with `board.py show N` and every comment on the card:
+Read the brief, and the owner's comments, oldest first, with these alone:
 
-    gh api repos/<owner>/<repo>/issues/N/comments --jq '.[] | "--- \(.created_at)\n\(.body)"'
+    .venv/bin/python scripts/board.py show N
+    .venv/bin/python scripts/board.py comments N
 
 ## 2. Classify the card
 

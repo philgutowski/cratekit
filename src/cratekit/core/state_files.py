@@ -411,9 +411,17 @@ STATE_FILES: tuple[StateFile, ...] = (
     ),
     _installation(
         "night_status", "night_status.json",
-        "The last night pass's status line and what it stopped on (U293), shown by doctor and "
+        "The last night pass's status line and what it stopped on (U293), written as it starts and "
+        "again as it ends, so a killed one reads as never ended (U1226), shown by doctor and "
         "sync night --last. It describes this installation's last unattended run; losing it loses "
         "only the line.",
+    ),
+    _installation(
+        "faults", "faults",
+        "The traceback of an exception nothing expected, one private file per run, credentials "
+        "cut (U1226), which that run's cause and sync night --last name. The newest 30 are kept. "
+        "It describes this installation's own runs; losing it loses only where a fault was raised.",
+        medium=Medium.DIRECTORY,
     ),
     _installation(
         "night_retry", "night_retry.json",
