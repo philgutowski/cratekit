@@ -327,11 +327,14 @@ def swipe_apply(ctx) -> Envelope:
     history, context, records, unreadable = _waiting(cfg, only_swipes=only_swipes)
     warnings = _unreadable(unreadable) + _undone(engine.undone_after_removal(history, records))
     if not engine.waiting_work(history, records, context):
+        ctx.run.withdraw(CONFIRM_GATE)
         return ctx.envelope(data=payload(engine.ApplyPlan()), outcome=Outcome.NO_OP, warnings=warnings)
     asked = _asked(cfg, records, remake=bool(getattr(ctx.args, "remake", False)), only_swipes=only_swipes)
     planned = _planned(cfg, history, context, asked, files=True)
     data = payload(planned)
     if not planned.anything:
+        # A run carried on past its gate with nothing left to do waits no more (U1235).
+        ctx.run.withdraw(CONFIRM_GATE)
         return ctx.envelope(data=data, outcome=Outcome.NO_OP, warnings=warnings)
     # BEFORE THE GATE, and again on the write handle.
     _preconditions(cfg)

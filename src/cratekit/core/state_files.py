@@ -292,6 +292,11 @@ class StateFile:
     #: matched set. Any may be absent (a checkpointed or non-WAL database), and a
     #: consumer must treat absence as normal.
     sidecars: tuple[Sidecar, ...] = ()
+    #: The SQLite database a DIRECTORY entry keeps its records in, by file name
+    #: (U1231). A files backup sends a whole copy of it and leaves the live files
+    #: out, so a store kept under the library without its name here is mirrored
+    #: file by file, and can be sent lacking a committed record.
+    store: str = ""
     #: True when this entry is an R35 and R36 decision store, a revocable set of
     #: suppressions ``core.review`` reads as one document. Declared here so the
     #: review module never keeps its own list (P3).
@@ -703,7 +708,8 @@ STATE_FILES: tuple[StateFile, ...] = (
         "LibraryConfig.db_outside_root_acknowledged_on constrains where it sits.",
         # The centre of the coupled set; outside effects are declared below.
         rollback_effects=(RollbackEffect.NONE,),
-        # The only SQLite database, so the only entry with sidecars (KTD21b).
+        # The only entry that is itself a SQLite database, so the only one with
+        # sidecars (KTD21b); a directory holding one names it in ``store``.
         sidecars=SQLITE_SIDECARS,
         fork=ForkAnswer.TRAVELS,
         fork_why=(
@@ -844,6 +850,7 @@ STATE_FILES: tuple[StateFile, ...] = (
         "re-asked elsewhere. COUPLED: a verdict becomes a decline R30 rolls back, or an item is "
         "queued and decided at once.",
         medium=Medium.DIRECTORY,
+        store="queue.db",
         # An item is a question, and asking one changes nothing outside.
         rollback_effects=(RollbackEffect.NONE,),
         fork=ForkAnswer.STARTS_EMPTY,
@@ -855,6 +862,7 @@ STATE_FILES: tuple[StateFile, ...] = (
         "history whole. NEVER_RESTORED: a phone drops its clips once its answers are read "
         "back, so a rollback would lose answers nobody can send again.",
         medium=Medium.DIRECTORY,
+        store="answers.db",
         fork=ForkAnswer.STARTS_EMPTY,
         fork_why=(
             "One person's judgment of their own library; the second person has answered "
