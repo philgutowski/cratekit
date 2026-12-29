@@ -677,3 +677,39 @@ The same reading holds after a sync since that followed the track and skipped Ti
 After a stop that skipped rekordbox such a track is followed (R-3052).
 
 **Closes when:** the finish of such a stop takes Tidal's order of two that changed sides since, whichever was moved, unless the stop's own moves may be why, driven through `sync pair`. No issue: a song order after a stopped sync, which the board bar keeps in the ledger.
+
+---
+
+## R-3214. After a sync pair stopped among its moves a second time, a sync that skips neither side and adds a track over an old list records that list as synced, and the half done order then goes into rekordbox
+
+**Found:** at the review of R-3124, #1949, 2026-12-26.
+
+**The mechanism.** R-3086 and R-3124 say which orders Tidal may stand in on what a sync that skipped a side keeps (`pairs.OrderLeft`). One that skipped neither records a snapshot instead, which ends the stop and lets go of all of it. An add moves nothing and is answered over the list the plan read, so where that was an old one the snapshot holds an order Tidal does not stand in, and the half done order, the new track last, reads as a person's at the next sync. R-3085 is a list in the order the stop was moving to, with nothing added.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-3124 and after. A pair synced as 1, 2, 3, 4, a first stop, and a second that left Tidal 4, 2, 1, 3; rekordbox put to 3, 2, 1, 4 with 5 new, last, and a sync that skipped neither side served 3, 2, 1, 4 until its add landed, with no sync that skipped Tidal before it or two: the next syncs leave both sides 4, 2, 1, 3, 5. No track is lost.
+
+**Closes when:** a sync that finishes a stopped order and only adds over a list that may be old records no snapshot from it, or keeps beside the snapshot the orders Tidal may stand in; driven through `sync pair`, with an order made on Tidal once a list shows the add still leading. Ledger only, by METHOD's rule of 2026-12-27 on song order findings: it takes a stopped sync first and no track is lost.
+
+---
+
+## R-3215. After a sync pair stopped among its moves once, two syncs that skip Tidal over an old list before a track is added still let the half done order into rekordbox
+
+**Found:** at the build of R-3124, #1949, 2026-12-26.
+
+**The mechanism.** R-3124 is this after a second stop, closed. `pair_plan._stop_left` says where a stop's moves can have left Tidal only where another stop came before it, since that card put a first stop alone out of scope. After one stop, two syncs that skipped Tidal keep the old list's order, and the add after them says nothing of where the moves had got.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-3124 and after. A pair synced as 1, 2, 3, 4; rekordbox put to 4, 3, 2, 1 and the sync stopped with Tidal at 2, 1, 3, 4 (also 3, 2, 1, 4); two syncs that skipped Tidal, served 1, 4, 2, 3 (also 3, 1, 4, 2); rekordbox put to that order with 5 new, last, and one sync that skipped rekordbox added it over the same list: the next syncs leave both sides 2, 1, 3, 4, 5. With one such sync before the add, or none, it stays right. No track is lost.
+
+**Closes when:** `_stop_left` says it after a first stop too, its last condition dropped, driven through `sync pair` with an order a person made on Tidal once a list shows the add still leading. Ledger only, by METHOD's rule of 2026-12-27 on song order findings: it takes a stopped sync first and no track is lost.
+
+---
+
+## R-3216. After a sync pair stopped among its moves a second time, an old list in the order that stop was going to is taken for its moves having landed where no sync knows Tidal had stood in that order, and the half done order still goes into rekordbox
+
+**Found:** at the merge of R-3124, #1949, with R-3085, #1906, 2026-12-28.
+
+**The mechanism.** R-3085 takes a list that shows the end of a stop's moves for their landing unless Tidal is known to have stood in that order before, and `pair_plan._stop_left` then says that order alone. Nothing knows it where a person put Tidal there and back between two syncs, or where both stops were recorded by a version from before R-3085, whose record does not say.
+
+**Measured cost.** Driven on fakes through `sync pair`, each the same before R-3124. A pair synced as 1, 2, 3, 4, a first stop that left Tidal 2, 1, 3, 4; Tidal put to 1, 4, 2, 3 and back with no sync between; a second stop on the way to 1, 4, 2, 3 that left 4, 2, 1, 3; syncs that skipped Tidal served 1, 4, 2, 3, then 5 added last over it: both sides end 4, 2, 1, 3, 5. With the older version's records: stopped on the way to 4, 3, 2, 1, then on the way back to 1, 2, 3, 4 with Tidal at 2, 3, 1, 4; one to three syncs that skipped Tidal served 1, 2, 3, 4, and 5 added over it: both sides end 2, 3, 1, 4, 5. No track is lost.
+
+**Closes when:** a list in that order within six hours of the last move no longer ends where the moves can have left Tidal, driven through `sync pair` with an order a person made on Tidal after it still leading. Ledger only, by METHOD's rule of 2026-12-27 on song order findings: it takes a stopped sync first and no track is lost.
