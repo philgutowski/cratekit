@@ -435,6 +435,11 @@ class Pair:
     #: replaced, until a snapshot says it anew. What a write recorded before then says of
     #: rekordbox describes the database replaced.
     forgotten: str = ""
+    #: U1238. The name the twin carries in rekordbox that a sync did not give it, so a person's,
+    #: which stands whatever the account's is named while the twin carries it.
+    own_name: str = ""
+    #: The account name a rename is giving the twin, from before its commit until it is recorded.
+    naming: str = ""
 
     @property
     def side_skipped(self) -> bool:
@@ -510,6 +515,10 @@ class Pair:
             record["counted"] = self.counted
         if self.forgotten:
             record["forgotten"] = self.forgotten
+        if self.own_name:
+            record["own_name"] = self.own_name
+        if self.naming:
+            record["naming"] = self.naming
         return record
 
     @property
@@ -830,6 +839,8 @@ class PairStore:
             matched=_matched(value.get("matched")),
             counted=counted,
             forgotten=forgotten,
+            own_name=str(value.get("own_name") or ""),
+            naming=str(value.get("naming") or ""),
         )
 
     def _stop_reading(self, account_id: str, value: Any) -> StopReading:
@@ -1027,6 +1038,14 @@ class PairStore:
             pairs[str(account_id)] = pair
             self._write(pairs)
             return pair
+
+    def named(self, account_id: str, *, name: str, own: str = "") -> Pair | None:
+        """Keep the account's name a twin was given or judged by, and ``own``, a person's for it (U1238)."""
+        return self._replace(account_id, name=str(name), own_name=str(own), naming="")
+
+    def naming(self, account_id: str, name: str) -> Pair | None:
+        """Note the account name a rename is about to give a twin, or ``""`` for none (U1238)."""
+        return self._replace(account_id, naming=str(name))
 
     def see(self, account_id: str, order: Sequence[str], *, at: str) -> Pair | None:
         """Keep one reading of a pending order's account playlist, read at ``at`` (U231).
