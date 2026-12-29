@@ -426,6 +426,8 @@ R-3082 names the same function for another cause, a stop before the reorder.
 
 **Closes when:** a removal of such a row on either side is taken as one for a row never replaced, driven through `sync pair`, and one whose match is not certain is still never read as a removal. An issue: a track a person took off comes back, and the pair is said synced.
 
+**Closed 2026-12-28, #1994.** Such a row is read as its track for which tracks each side held at the last sync, where one side has that track no more, the pair's record names the row alone for it and nothing else can be it (`pair_plan._stood_for`, `pairs.Pair.matched`, `docs/restart/r3195.md`), so it stays off both sides. `tests/test_sync_pair_replaced_off.py` and `tests/test_sync_pair_replaced_record.py` drive it, and the two tests named above have new ends there.
+
 ---
 
 ## R-3196. A row put in for one that was itself put in for another left in the collection, at a new place in rekordbox, goes where Tidal lists the track
@@ -437,6 +439,8 @@ R-3082 names the same function for another cause, a stop before the reorder.
 **Measured cost.** Driven on fakes through `sync pair`, the same on `main`: a pair synced as 1, 2, 3, 4; 9, of 4's recording, put in for 4 with 4 left in the collection, and synced; 8, of it too, put in for 9 at the front. The next sync put rekordbox to 1, 2, 3, 8. Put in for 4 at the front instead, 9 stays there. No track is lost.
 
 **Closes when:** the row a track was last matched to is kept beside its link, so the gone row is known as that track's, driven through `sync pair`. An issue: an order a person made in rekordbox is undone and the pair said synced.
+
+**Closed 2026-12-28, #1995.** The pair's record names the rows each track was read as (`pairs.Pair.matched`, R-3195), and one gone from the playlist since is read as that track for who changed the order alone, while it and the first row are still in the collection and the match is certain (`pair_plan._put_in_before`, `docs/restart/r3196.md`). `tests/test_sync_pair_replaced_moved.py` drives it.
 
 ---
 

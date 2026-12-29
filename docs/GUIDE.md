@@ -1288,7 +1288,7 @@ noted. A `crate swipe apply` pass, run by the swipe service or at the terminal,
 notes a disliked track's file gone to the Trash (R-2971), in the pass that took
 its row out or a later one that finished it, and a file given a genre, an energy
 band or a Peak mark chosen on the phone (R-2987). `crate tag set`, `tag rows`,
-`tag suggest`, `tag peak`, `analyze adopt`, the account's edits taken into
+`tag suggest`, `tag peak`, `tag energy`, `analyze adopt`, the account's edits taken into
 rekordbox by a sync pass, `intake unland` and `tag campaign`'s rows and suggest
 steps note theirs too (R-3000), each in its own session record. A command that keeps no such record
 notes its files in a journal of their own, `file_steps.jsonl` in the
@@ -3819,7 +3819,29 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   as one that stopped, was served a short list or skipped Tidal in a pair whose Tidal order
   is never written, nor after one that left a track it could not read in another place on
   each side, nor at the first sync of a pair by this version: there Tidal's order stands
-  as before, and the next move of the row is kept. Where Tidal's order
+  as before, and the next move of the row is kept. Taken out of rekordbox, such a row takes
+  its track off Tidal too, and with the track taken off Tidal the row leaves the rekordbox playlist, as
+  for a row never replaced: the one you replaced does not come back (R-3195). Nothing comes off
+  the other side where which row was the track's is not certain, and mostly what you took off comes
+  back there: the row was put in before the pair's first sync by this version, or before the rekordbox
+  database was replaced by an older one, another row of
+  the recording was in the playlist beside it at the last sync of both sides or a later one, whatever
+  its file says now, the track has several releases, the row you replaced is in the playlist again, another
+  row there now or at the last sync of both sides carries its ISRC, or had no track of its own at
+  that sync and has an ISRC that cannot be read, its file missing, the row no longer in your collection
+  or, for one put in since, no ISRC in it,
+  Tidal lists the track with no ISRC or another than the row's, Tidal's list was served short, a
+  stopped sync is still to be finished, or a sync since the last one of both sides found the track off
+  Tidal and could not say that you took it off: Tidal served a short list or no longer offered the
+  track, or did not say, or the row could not be matched. Nor, with the track taken off Tidal, where
+  the row you replaced has no ISRC or another, or the catalogue names several releases for the row put
+  in or no longer this one. Under the limits on its order above, a row put in for one that was itself put in, both of
+  those still in your collection, stays where you put it in rekordbox, and so does the first where you
+  put it back (R-3196). The last sync that recorded both sides had to have the one it replaces, with
+  its track's ISRC on it still, and one by this version had to see the first in the playlist. Not in a
+  pair whose Tidal order is never written while any track of it cannot be read, nor the first put back
+  there where a sync that skipped a side saw it before, nor in any pair where such a sync saw a third
+  row of the recording. Where Tidal's order
   leads and such a track keeps rekordbox's place, it goes in Tidal's order where every other track
   stands on the side of it rekordbox has it on, whether or not another such track
   follows Tidal. A track you added on Tidal ahead of it stays ahead of it, unless
@@ -5031,13 +5053,34 @@ does not hold the batch: it is filed, and its playlist kept and named after.
   rekordbox's Genre column keeps the old word until rekordbox reads the file
   again. The first organize after the
   mirror exists reads every difference as rekordbox's.
+- **A track Tidal moves to a new release is not one you took off** (U1242).
+  When the old release leaves a mirrored playlist and a track added there
+  carries the same ISRC, the two are one swap: nothing of the track changes,
+  nothing is taken off, added back or downloaded, and the mirror follows the
+  new release from then on. The gate counts these on a line of their own,
+  `mirror releases replaced by the service`, each named, and never among the
+  edits. If you also moved the new release to another band, genre or month,
+  that move is taken as usual.
+- **A track gone from Tidal that you may not have taken off keeps its genre and
+  energy**, its heart and its INBOX batch, and is named by `mirror-edits`: one
+  whose playlist lists its ISRC under another release, one beside a track you
+  do not hold whose title is like it (which is then not downloaded either),
+  and one Tidal no longer offers, cannot say it offers, or could not be asked
+  about. It stays kept on each playlist it left until that playlist lists it
+  again, whatever Tidal says of it later; only a track Tidal could not be asked
+  about is asked about again. If you did take it off, take it off in rekordbox
+  too. Any other removal is yours, and is taken.
+- **A run that would unfile more than `swipe.auto_apply_max_removals` tracks (50)
+  waits for you**: the gate says the count first, a yes recorded by a session
+  with no terminal is not taken (`organize-over-removal-limit`), and neither
+  side is written until you approve it in the menu bar app or at a terminal.
 - A genre folder's Peak playlist is mirrored like its bands, and an edit on
   Tidal never marks a track or moves a marked one: a track moved into
   `Deep House Peak`, and any edit of a track you marked Peak (moved to a
   band, to another genre's playlist, or taken off every genre playlist), is
   named on the gate as not taken and nothing is written, since no energy
-  level files a track into Peak and only `crate tag peak` sets or clears the
-  mark. A track with no mark that you dragged into a Peak playlist in
+  level files a track into Peak and only you set or clear the mark, with
+  `crate tag peak`, `crate tag energy` or an answer in Sift. A track with no mark that you dragged into a Peak playlist in
   rekordbox does move out by an edit that puts it in a band.
 - A track with a second genre (`tag second`) sits in two genre folders, and
   an edit in one leaves the other: a band move inside either changes the
@@ -5409,6 +5452,7 @@ Electronica / Other.
 | `tag measure [FOLDER] [--sample N] [--floor N] [--seed N]` | Measures how well a small model trained on the library's own tracks names a genre, beside `tag guess`'s rule and the commonest genre; writes no genre, only its report and its kept listening. |
 | `tag second GENRE \| --clear (--row ID \| --rows-file PATH \| --playlist PATH) [--leave ID]` | Sets or clears a second genre on chosen files, which files each track into that genre's folder too, in its own energy band; writes no row. |
 | `tag peak ROW... [--from-playlist PATH] [--clear] [--leave ID] [--rehearse]` | Marks chosen tracks Peak by hand, or clears the mark, on each file, and moves each track between its energy band and its genre's Peak playlist; writes file and tree, never an energy level. |
+| `tag energy low\|med\|high ROW... [--from-playlist PATH] [--leave ID] [--rehearse]` | Puts chosen tracks in Low, Med or High by hand: the nearest level inside the band and its hand mark on each file, any Peak mark taken off, and each track moved to that band's playlist; writes file and tree, never a genre. |
 | `taxonomy alias WORD GENRE [--folder]` | Saves an unplaced genre word as an alias of a genre folder and retags the files whose one genre is that word. |
 | `taxonomy folder WORD [--like GENRE]` | Makes the word a genre folder of its own with energy bands, copying family, tempo window and rating. |
 | `taxonomy upgrade` | Adds the classes, buckets, source vocabulary tables (`[vocabulary.discogs]`, `[vocabulary.deezer]`) and the Peak band (`[energy.peak]`) the shipped template has and your copy lacks, never changing one your copy holds. A table you hold gains only the rows shipped after it, and only for a word no row, alias or tagging rule of your copy answers and a folder it has. |
@@ -5619,17 +5663,40 @@ and the filing after a landing file a marked track Peak. `adopt move` moves a
 marked track from its level's band into Peak, and takes a marked track out of
 a Peak playlist only with its genre, when you gave it another one. Sift's
 Peak button marks a track as `crate tag peak` does, at `crate swipe apply`
-(U1126), and a phone's Low, Med or High answer on a marked track takes the
-mark off and files the track in that band, so the latest answer always says
-where it is.
+(U1126), and a phone's Low, Med or High answer or `crate tag energy` on a
+marked track takes the mark off and files the track in that band, so the latest
+answer always says where it is.
 
 A track you drag into a Peak playlist in rekordbox without marking it is
 never taken out by an automatic pass: `adopt move` names it as left. It is
-not protected from your own answers, though: a phone's band answer or an edit
-on the account that puts it in a band moves it there, and the next `route
+not protected from your own answers, though: a phone's band answer, `crate tag
+energy` or an edit on the account that puts it in a band moves it there, and the next `route
 resort` also adds it to its level's band. Mark it with `crate tag peak` to
 keep it Peak. A library set up before the band shipped gets it with
 `crate taxonomy upgrade`.
+
+**A band set by hand.** `crate tag energy low 1234 5678` puts the tracks named
+in Low, and `med` or `high` in that band; `--from-playlist "Sets / Warm Up"`
+takes every track of one playlist, which is only read, and `--leave ID` holds a
+row out. It is what a Low, Med or High answer in Sift does, from the terminal,
+for a track Sift does not deal again. Behind `tag.energy.confirm` it writes the
+energy level nearest the file's own inside the band, with the hand mark that
+keeps `analyze restamp` and a landing's analysis off it, takes a Peak mark off,
+and moves the track to that band's playlist in each genre folder that files it,
+out of any other place in the genre tree that routing does not file it into, in
+one write. The gate lists each playlist it leaves and joins. A track already in the band gets the mark alone. No genre, title,
+tempo, beat grid or key is written.
+
+A row that cannot be filed there is left whole and named with why, and the rest
+are written: gone from the collection, a file that cannot be found or read, no
+genre, a genre routing leaves out of the tree, a genre whose folder has no
+energy split, no level that files into the band, or the band's playlist not in
+the tree of a folder that files the track (`route resort` makes it) or there
+twice (settle that in rekordbox). Every write is rehearsed first, as `tag
+peak`'s is: run the same command with `--rehearse`, which moves the memberships
+on a copy and writes no file, then answer the gate; an apply with no equal
+rehearsal is refused `rehearsal-required`. `crate restore run` of its session
+puts the memberships back, and each file's level, hand mark and Peak mark.
 
 **A second genre folder.** A track can sit in a second genre folder of BY
 GENRE + ENERGY beside the one its genre names, with its energy band in each.
@@ -5878,7 +5945,7 @@ crate metadata mytags-vocals [--apply | --rehearse [--if-required]]
   it in `voxdetector`, and `analyze vocals --unscored` scores only the files
   `analyze run` measured that carry no `voxlevel`; a file `analyze adopt` stamped keeps a name with no head and
   is skipped by its mark. `analyze restamp` writes the energy tag alone. A
-  level you chose on the phone (U1024) carries a hand mark, and neither writes
+  level you chose on the phone (U1024) or with `tag energy` carries a hand mark, and neither writes
   over it: `analyze run` writes the rest, `analyze restamp` reports the file
   `set-by-hand`.
   Doctor's `install.extras` row says whether `analyze vocals` can run here;
@@ -6413,7 +6480,7 @@ days are dropped.
 **Restore** puts the database and its coupled state back to a recorded write
 session. It does not undo values written into audio files, with one
 exception: the title tag, key tag, `voxlevel` and `voxdetector` an `analyze adopt` session kept, and the
-genre and its hand mark a `tag set` session kept, and the Peak mark a `tag peak` session kept, are put back, for that session and for every session after it, committed or not, the
+genre and its hand mark a `tag set` session kept, and the Peak mark a `tag peak` session kept, and the energy level and marks a `tag energy` session kept, are put back, for that session and for every session after it, committed or not, the
 earliest kept value winning, before the restore says it finished. A file that
 does not take its old tags back is named and the restore ends refused under
 `restore-tags-unwritten`; run the same restore again once it can be written.
@@ -6738,6 +6805,7 @@ ceiling stop it met is named once (U1131).
 | `tag.set.confirm` | apply | `tag set` |
 | `tag.second.confirm` | apply | `tag second` |
 | `tag.peak.confirm` | apply | `tag peak` |
+| `tag.energy.confirm` | apply | `tag energy` |
 | `tag.campaign.approve` | apply | `tag campaign` |
 | `taxonomy.upgrade.apply` | approve | `taxonomy upgrade` |
 | `taxonomy.alias.apply` | approve | `taxonomy alias` |
@@ -7059,7 +7127,7 @@ wins over the profile's preset), `[taxonomy]`, `[naming]`, `[acquisition]`,
 | `swipe.new_days` | 30 (how far back Sift's New downloads reaches by Date Added, read on the Mac) |
 | `swipe.night_clips` | 500 (how many phone clips one `crate sync night` cuts, about a second each; the rest wait for the next run) |
 | `swipe.auto_apply` | false (true applies a phone's dislikes and favourites with nobody at the gate once the swiping has stopped for a minute, U994, U1229, and when rekordbox quits with the menu bar app running, U1012) |
-| `swipe.auto_apply_max_removals` | 50 (the most tracks a run or a phone's automatic Approve may remove with nobody at the gate; a plan that removes more waits for a person, and 0 makes every removal wait, U1235) |
+| `swipe.auto_apply_max_removals` | 50 (the most tracks a run or a phone's automatic Approve may remove with nobody at the gate; a plan that removes more waits for a person, and 0 makes every removal wait, U1235; and the most an `organize` a session approves may unfile, U1242) |
 
 Each `swipe` wait is a whole number of days from 1 to 3650. `swipe.like` is
 `keep` or `playlist`, `swipe.dislike` is `remove` or `mark`, and a phone's cap

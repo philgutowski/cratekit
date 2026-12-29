@@ -373,6 +373,34 @@ LATER_VERBS: tuple[Entry, ...] = (
             CLOUD_SYNC_UNREADABLE_GATE,
         ),
     ),
+    # ── An energy band set by hand (U1244) ──────────────────────────────────
+    Entry(
+        name="tag.energy",
+        summary=(
+            "put chosen rows in Low, Med or High by hand: the nearest level inside the band "
+            "and its hand mark on each file, any Peak mark taken off, and each track moved to "
+            "that band's playlist; writes file and tree"
+        ),
+        # In ``organize``, beside the writer it shares with a phone's band answer.
+        module="cratekit.organize.band_set_cli", builder="build", handler_key="tag.energy",
+        # No feature row or source script. Core, as ``tag.peak``.
+        emits=frozenset({"plan"}), output_schema="plan/1",
+        #: The file's level and marks, then the tree memberships in the same guarded session.
+        writes=frozenset({"files", "db_tree"}), destructive=True,
+        taxonomy_terms=("genre_energy",),
+        doctor_checks=(
+            "library.mounted", "rekordbox.closed", "rekordbox.pins", "library.paths_resolved",
+        ),
+        gates=(
+            GateSpec(
+                name="tag.energy.confirm", options=("apply", "abort"),
+                prompt="Put these tracks in this energy band, on their files and in rekordbox?",
+                #: Explicit (R34), for ``tag.rows.confirm``'s reason.
+                explicit=True, digest_source="plan",
+            ),
+            CLOUD_SYNC_UNREADABLE_GATE,
+        ),
+    ),
     # ── The needs genre backlog (U292) ──────────────────────────────────────
     Entry(
         name="tag.backlog",

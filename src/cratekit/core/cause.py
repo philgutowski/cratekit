@@ -1197,6 +1197,15 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         # An approved mark or clear a file did not take; raised after the others
         # were written, and a second run plans the rest.
         "tag-peak-unwritten": ExitCode.PRECONDITION,
+        # ── U1244's refusals, ``tag energy`` ──
+        # No row named, a playlist path that names no one playlist, a taxonomy
+        # that does not split energy into three bands.
+        "tag-energy-no-rows": ExitCode.PRECONDITION,
+        "tag-energy-playlist-unknown": ExitCode.PRECONDITION,
+        "tag-energy-no-bands": ExitCode.PRECONDITION,
+        # An approved band a file did not take; raised after the others were
+        # written, and a second run plans the rest.
+        "tag-energy-unwritten": ExitCode.PRECONDITION,
         # U327. A title tag or key tag ``analyze adopt`` could not write; the
         # row keeps its old title so title and file agree.
         "analyze-adopt-unwritten": ExitCode.PRECONDITION,

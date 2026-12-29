@@ -24,7 +24,7 @@ from cratekit.cli.registry import entry as declared_entry
 from cratekit.core import config, processes
 from cratekit.core.cause import Cause, CratekitError, Remediation, Scope
 from cratekit.core.exit_codes import ExitCode, Remedy
-from cratekit.core.session_ack import APP_ACTOR, PHONE_ACTOR_PREFIX
+from cratekit.core.session_ack import APP_ACTOR, PHONE_ACTOR_PREFIX, SESSION_ACTOR
 
 #: The run record's schema version, so a record is never migrated by guessing.
 RUN_SCHEMA_VERSION = 1
@@ -867,6 +867,12 @@ class Gates:
             return False
         actor = str(decision.actor)
         return actor == APP_ACTOR or actor.startswith(PHONE_ACTOR_PREFIX)
+
+    def answered_by_session(self, name: str) -> bool:
+        """Whether this run's recorded answer to gate ``name`` is a session's own, with no
+        person at it (U1242). Read as :meth:`answered_by_app` reads its own."""
+        decision = self.state.decisions.get(name)
+        return decision is not None and str(decision.actor) == SESSION_ACTOR
 
     def require(
         self,

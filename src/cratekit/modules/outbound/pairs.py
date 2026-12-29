@@ -16,7 +16,7 @@ playlists a made pair left behind, so nothing makes their partner again. A pair
 also holds the account's added dates (U202), a twin's hold (U221) and the
 readings an order waits on (U231, U234), and the order a sync with a side skipped,
 or one that stopped, left on each (R-3038, R-3044), with the orders it stood in
-before (R-3041). Still version 2: a copy that drops a
+before (R-3041), and the rows each track was read as (R-3195). Still version 2: a copy that drops a
 field it does not know costs a pair read by time, never a playlist made twice.
 
 Layer: modules.
@@ -78,6 +78,15 @@ def _id_map(value: Any, *, words: bool = False) -> bool:
     return isinstance(value, Mapping) and all(
         isinstance(k, str) and k and isinstance(v, str) and (words or v) for k, v in value.items()
     )
+
+
+def _matched(value: Any) -> Mapping[str, Mapping[str, str]]:
+    """The rows each track was read as (R-3195), or none where they do not read, which takes nothing off."""
+    if not isinstance(value, Mapping) or not all(
+        isinstance(track, str) and track and rows and _id_map(rows, words=True) for track, rows in value.items()
+    ):
+        return MappingProxyType({})
+    return MappingProxyType({track: MappingProxyType(dict(rows)) for track, rows in value.items()})
 
 
 @dataclass(frozen=True, slots=True)
@@ -412,6 +421,12 @@ class Pair:
     #: apart by an order made there, every track read, and rekordbox not written since. False
     #: too where no sync said, as in a record from before.
     order_told: bool = False
+    #: R-3195. The rows of the rekordbox side read as each account track's, by remote identifier,
+    #: each content id with the UUID its collection row had, so another given the same id is not
+    #: it. EVERY ROW ONCE READ SO IS KEPT WHILE IT STANDS, since a file cut short or an ISRC taken off
+    #: says nothing of whose it was, and a removal is read as the track's only off one named
+    #: alone. Said anew by each snapshot, and empty where none said, as in a record from before.
+    matched: Mapping[str, Mapping[str, str]] = field(default_factory=lambda: MappingProxyType({}))
     #: U1220. The highest update count of the rekordbox database anything here was remembered
     #: at. A database counting lower is an older copy put back. None where no write said, as in
     #: a record from before it was kept, which reads as it always did.
@@ -489,6 +504,8 @@ class Pair:
             record["put_before"] = list(self.put_before)
         if self.order_told:
             record["order_told"] = True
+        if self.matched:
+            record["matched"] = {track: dict(rows) for track, rows in sorted(self.matched.items())}
         if self.counted is not None:
             record["counted"] = self.counted
         if self.forgotten:
@@ -500,7 +517,12 @@ class Pair:
         """Whether anything here says what rekordbox held or how it stood (U1220)."""
         order = self.order_left
         return bool(
-            self.rekordbox is not None or self.owed or self.order_told or order is not None and order.rekordbox
+            self.rekordbox is not None
+            or self.owed
+            or self.order_told
+            or self.matched
+            or order is not None
+            and order.rekordbox
         )
 
     def without_rekordbox(self, at: str) -> Pair:
@@ -518,6 +540,7 @@ class Pair:
             rekordbox=None,
             owed=(),
             order_told=False,
+            matched=MappingProxyType({}),
             order_left=None if order is None else order.without_rekordbox(),
             counted=None,
             forgotten=at,
@@ -804,6 +827,7 @@ class PairStore:
             owed=tuple(owed),
             put_before=tuple(put_before),
             order_told=value.get("order_told", False),
+            matched=_matched(value.get("matched")),
             counted=counted,
             forgotten=forgotten,
         )
@@ -920,6 +944,7 @@ class PairStore:
         asked: Mapping[str, Mapping[str, str]] | None = None, owed: Sequence[str] = (),
         put_before: Sequence[str] = (),
         ways_before: Sequence[tuple[str, Way]] = (), order_told: bool = False,
+        matched: Mapping[str, Mapping[str, str]] | None = None,
     ) -> Pair:
         """Record what a side holds now that it was written. A side passed None is kept.
 
@@ -932,8 +957,9 @@ class PairStore:
         what is kept of the adds of writes before this one, and only with a side,
         as ``owed`` (R-3070) replaces the tracks held owed their place, ``ways_before``
         (R-3085) the ways the account's order went before it, ``order_told`` (R-3113)
-        what is held of the two orders and ``put_before`` (R-3131) the tracks an order
-        put before one not read.
+        what is held of the two orders, ``put_before`` (R-3131) the tracks an order put
+        before one not read and ``matched`` (R-3195) the rows each track was read as, which
+        one that does not say them lets go of.
         """
         with self._locked():
             pairs = self._load()
@@ -977,6 +1003,7 @@ class PairStore:
                 owed=tuple(owed) if moved else held.owed,
                 put_before=tuple(put_before) if moved else held.put_before,
                 order_told=bool(order_told) if moved else held.order_told,
+                matched=_matched(matched) if moved else held.matched,
                 # U1220. ONLY REKORDBOX'S OWN SIDE SAYS IT ANEW.
                 forgotten="" if rekordbox is not None else held.forgotten,
             )
@@ -1026,6 +1053,19 @@ class PairStore:
             return False
         self._replace(account_id, order_told=False)
         return True
+
+    def saw_rows(self, account_id: str, seen: Mapping[str, Mapping[str, str]]) -> None:
+        """Keep each row now read as a track's beside those its record names, before a sync writes (R-3195).
+
+        One that stops or skips a side records no snapshot, and what it read of a row is not read
+        again once that row's file or ISRC is changed. A TRACK WITH NO RECORD IS GIVEN NONE.
+        """
+        held = self.get(account_id)
+        if held is None:
+            return
+        now = {track: {**seen.get(track, {}), **rows} for track, rows in held.matched.items()}
+        if now != held.matched:
+            self._replace(account_id, matched=_matched(now))
 
     def leave_order(self, account_id: str, order: OrderLeft | None, ways: Sequence[Way]) -> Pair | None:
         """Keep the order a write that recorded no snapshot left on each side, or None, as :meth:`see` (R-3038).

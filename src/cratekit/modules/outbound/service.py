@@ -92,7 +92,9 @@ class PlaylistListing:
     when the provider gave none; ``listed`` how many track items the read
     returned, a repeat counted twice; ``declared`` the count the provider
     declares, ``None`` when it declares none; ``stale`` whether a read short of it
-    was served from before a recent change, so nothing may be written from it (R-2939).
+    was served from before a recent change, so nothing may be written from it (R-2939);
+    ``isrcs`` each track's recording code as the provider spells it, absent when it
+    gave none (U1242).
     """
 
     names: dict[str, tuple[str, str]] = field(default_factory=dict)
@@ -100,6 +102,7 @@ class PlaylistListing:
     listed: int = 0
     declared: int | None = None
     stale: bool = False
+    isrcs: dict[str, str] = field(default_factory=dict)
 
     @property
     def short(self) -> bool:

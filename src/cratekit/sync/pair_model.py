@@ -610,7 +610,7 @@ class UnreadMove:
     aliased: dict[str, str]
     canon: dict[str, str]
     #: R-3113. Each row put in for another its track's link still names, with the key it is read as
-    #: and that other row.
+    #: and that other row, or the one there now where this one is gone (R-3196).
     put_in: dict[str, tuple[str, str]] = field(default_factory=dict)
 
 
@@ -661,6 +661,13 @@ class PairPlan:
     names: dict[str, Named] = field(default_factory=dict)
     #: Remote id to content id for every key the plan resolved.
     content_of: dict[str, str] = field(default_factory=dict)
+    #: R-3195. The rows of the playlist read as each account track's now, by remote id, the one its
+    #: link names among them whether or not it stands there; and the UUID of each of those rows.
+    rows_for: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    row_marks: dict[str, str] = field(default_factory=dict)
+    #: R-3195. The account tracks this sync can say a person took off the account: gone from a list
+    #: served whole, a row here read as the track, and the service saying it offers it still.
+    person_took: tuple[str, ...] = ()
     #: ``ListingShortfall.block()`` when the account listing was short.
     withheld: dict[str, int] | None = None
     #: R-1264. Unread account tracks in listing order, named with what they lack.
