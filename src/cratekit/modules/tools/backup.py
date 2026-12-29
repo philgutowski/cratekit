@@ -1005,13 +1005,14 @@ def _full_commands(
             ),
         )
     ]
-    # A root told to move nothing sends the stores it holds and archives no other;
-    # any other full check names every store, so one made while it runs is sent.
+    # A root told to move nothing sends the stores it holds and archives no other.
+    # Any other full check that finds a store names them all, so one made while it
+    # runs is sent; one that finds none plans no send, which has nothing to take.
     there = backup_stores.present(cfg)
     every = backup_stores.names(cfg)
     commands.extend(backup_stores.commands(
         cfg, Command, MIRROR_STATS_ARGS, rclone=rclone, archive=archive,
-        send=there if move_nothing else every,
+        send=every if there and not move_nothing else there,
         gone=() if move_nothing else [store for store in every if store not in there],
     ))
     if archive_keep >= 0:
@@ -1486,6 +1487,14 @@ def run_backup(
                 break
 
         staging.close()
+        if (
+            failed is None and entry.commands and not dry_run
+            and entry.portion is backup_facts.Portion.FILES
+        ):
+            # Asked last, so a store first made during this run is no success.
+            made = staging.unsent()
+            if made:
+                failed = CommandResult(returncode=1, stderr=made)
         if stopped:
             # Said by whether the marker was written (review round one): the marker
             # follows the whole database, so a marked copy holds one, checked.

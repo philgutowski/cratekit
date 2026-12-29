@@ -6127,7 +6127,8 @@ what an older Cratekit sent of them is moved to the dated archive. A database
 that cannot be copied whole fails the files backup, naming it, after the music
 is sent and with no age recorded, since the backup would lack what is in it, and
 so does one that was there when the backup was planned and is gone when it is
-sent. A full check sends both again and archives the copies they replace; a quick
+sent, or one first made while a backup that had none to send was running; the
+next backup sends that one. A full check sends both again and archives the copies they replace; a quick
 run sends one only when what it holds changed.
 A restore that copies the mirror first folds such a helper file already at the
 target into its database, or renames it with `.set-aside` after its name when it cannot,
