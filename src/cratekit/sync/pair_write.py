@@ -284,6 +284,8 @@ def _unseen(
     was: Sequence[str],
     taken: Collection[str],
     listed: Sequence[str],
+    kept: Sequence[Any],
+    lets_go: Callable[[str, Sequence[str], bool], bool] = lambda *_said: False,
     *,
     skipped: bool,
 ) -> Any:
@@ -302,6 +304,9 @@ def _unseen(
     AND ONE KEPT AS MOVED STAYS SO AT A STOP where the whole list stands as an earlier one's own
     moves can have left it, no sync before them having skipped a side (R-3102). A sync that is
     ``skipped`` a side lets go of it as it did, though it kept it as it began.
+
+    ``kept`` is what the last such order said of them, and ``lets_go`` whether one is left out
+    (R-3108), asked its last known order and whether it was moved from there.
     """
     from cratekit.modules.outbound import pairs
 
@@ -313,7 +318,6 @@ def _unseen(
     unread = {named.remote_id for named in one.unread if named.key not in read and named.remote_id not in taken}
     readable = [track for track in listed if track not in unread]
     absent = set(was) - set(one.account_listed) if one.withheld else set()
-    kept = held.order_left.unseen if held.order_left is not None else ()
     earlier = {track: unseen for unseen in kept for track in unseen.tracks}
     # A TRACK LAST KNOWN ELSEWHERE THAN IT WAS LEFT stands there for one not read since,
     # so its move past that one is not lost as it reads and that one does not.
@@ -367,7 +371,7 @@ def _unseen(
         stood = [order]
         if before is None:
             stood.extend(map(last_known, ways))
-        moved = track in moved_before
+        moved, by_stop = track in moved_before, before is not None and before.by_stop
         if track in unread:
             # A write of ours since may have reordered the rest, so one is back only where that is sure.
             moved = all(
@@ -381,10 +385,11 @@ def _unseen(
                     pair_merge.moved_among(then, listed, (track,), readable, in_doubt=True) for then in stood
                 )
         if not moved and before is None and track in off:
-            known.setdefault((left_at, True), {})[track] = True
+            order, moved, by_stop = left_at, True, True
+        if lets_go(track, order, moved):
             continue
         if moved or track in absent or all(pair_merge.moved_among(order, place, (track,), unread) for place in places):
-            known.setdefault((order, before is not None and before.by_stop), {})[track] = moved
+            known.setdefault((order, by_stop), {})[track] = moved
     return tuple(
         pairs.Unseen(
             order,
@@ -395,6 +400,56 @@ def _unseen(
         for (order, by_stop), tracks in known.items()
         if tracks
     )
+
+
+
+def _leading(
+    one: PairPlan,
+    held: Any,
+    was: Sequence[str],
+    taken: Collection[str],
+    listed: Sequence[str],
+    now: Sequence[str],
+    unseen: Sequence[Any],
+    *,
+    skipped: bool,
+) -> Any:
+    """What :func:`_unseen` says without the moves already let lead, which lead over no order made since (R-3108).
+
+    WHERE THE ACCOUNT'S ORDER LED THIS SYNC, the one it keeps says where every track listed
+    stands, so a move made by then is in it. Not where rekordbox's led, though the move was
+    counted: no write took it. WHERE IT LED THE LAST SYNC, what was known to be moved by then is
+    let go too, whichever leads now. NOR IS ONE STILL MOVED that ``now``, the order kept, has
+    where it was last known, as a write of ours may have put it back, at a sync that skips a side
+    after one that did. With stops alone before it, theirs may have carried the rest past it (R-3102).
+    NOR, WITH A STOPPED WRITE IN HAND, one ``unseen`` does not say was moved, or names nowhere: judged
+    from the order kept as it was let go, where that write left the account would read as a later move of it. ONE NOT LISTED (``withheld``)
+    stands nobody knows where, so what was said of it stays, and one let go is not named again
+    there after a stop. Nor does a short listing say which of two changed places.
+    """
+    kept = held.order_left
+    absent = set(was) - set(one.account_listed) if one.withheld else set()
+    led = one.merged.leader == pair_merge.ACCOUNT
+    before: set[str] = set()
+    if kept is not None and kept.leader == pair_merge.ACCOUNT:
+        before = {track for order in kept.may_lead for track in order.moved}
+    said = {track for order in unseen for track in order.moved}
+    named = {track for order in unseen for track in order.tracks}
+    gone: set[str] = set()
+    if kept is not None and one.stop_ways:
+        gone = {track for order in kept.unseen for track in order.tracks}
+        gone -= {track for order in kept.may_lead for track in order.tracks}
+
+    def lets_go(track: str, known: Sequence[str], moved: bool) -> bool:
+        if track in absent:
+            return track in gone
+        if led or track in before:
+            return True
+        if one.stop_ways and track not in (said if moved else named) and (moved or not one.withheld):
+            return True
+        return skipped and held.side_skipped and moved and not pair_merge.moved_among(known, now, (track,), one.account_now)
+
+    return _unseen(one, held, was, taken, listed, kept.may_lead if kept is not None else (), lets_go, skipped=skipped)
 
 
 
@@ -504,7 +559,12 @@ def order_left(
             finished_at = stamp
     elif finished_at and pair_stopped.reordered(was, now):
         finished_at = stamp if one.stop_finished else ""
-    may_stand, added = _may_stand(one, held, was, now, moved=moved, asked=asking or account_after is not None)
+    may_stand, added, stop_left = _may_stand(
+        one, held, was, now, moved=moved, asked=asking or account_after is not None, proven=read and _since_moves(one, _sent_at(one, held))
+    )
+    held_unseen = held.order_left.unseen if held.order_left is not None else ()
+    unseen = _unseen(one, held, was, taken, listed, held_unseen, skipped=skipped)
+    leading = _leading(one, held, was, taken, listed, now, unseen, skipped=skipped)
     return pairs.OrderLeft(
         account=now,
         rekordbox=rekordbox,
@@ -514,12 +574,14 @@ def order_left(
         finished=finished,
         finished_at=finished_at,
         sent_at=sent_at,
-        unseen=_unseen(one, held, was, taken, listed, skipped=skipped),
+        unseen=unseen,
         owed=_owed(one, held, now, rekordbox),
         stops_alone=not skipped and (held.order_left is None or held.order_left.stops_alone),
         may_stand=may_stand,
         added=added,
         returned=_left_in_place(one, held, rekordbox) if skipped or held.side_skipped else (),
+        leading=None if leading == unseen else leading,
+        stop_left=stop_left,
     )
 
 
@@ -555,34 +617,78 @@ def _since_moves(one: PairPlan, sent_at: str | None) -> bool:
 
 
 def _may_stand(
-    one: PairPlan, held: Any, was: Sequence[str], now: Sequence[str], *, moved: bool, asked: bool
-) -> tuple[tuple[tuple[str, ...], ...], tuple[str, ...]]:
+    one: PairPlan, held: Any, was: Sequence[str], now: Sequence[str], *, moved: bool, asked: bool, proven: bool
+) -> tuple[tuple[tuple[str, ...], ...], tuple[str, ...], tuple[tuple[str, ...], ...]]:
     """The orders the account may stand in rather than ``now``, and the tracks whose adds left that in doubt (R-3086).
+
+    And the orders a second stop's moves can still have left it in, while nothing is added (R-3124).
 
     AN ADD ALONE MOVES NOTHING, and is answered with the list the plan read, the additions
     last. Finishing a stopped order, that list may be from before the order the account really
     holds, on which they land last too: the one last kept for it (``was``), or, after a stop no
-    sync kept one since, any its moves can have left. EACH LATER ADD LANDS ON THEM ALL, until
-    a list shows them in none of those (:func:`pair_stopped.told_since`).
+    sync kept one since, any its moves can have left. NOR DOES ONE KEPT FROM A LIST ALONE since
+    a second stop say which of those it is, so they are said again until a track is added, or
+    until a list is ``proven``, read too long after the last move to be from before it.
+    EACH LATER ADD LANDS ON THEM ALL, and a list with one in it ends the doubt over each it
+    does not show (:func:`pair_stopped.in_doubt`).
 
     SAID BEFORE THE ACCOUNT IS ASKED TOO, since the order kept then is that list's, and
-    nothing after it says which was kept before. NOTHING where moves were read back, or two
-    readings agreed on an order a person made since that one.
+    nothing after it says which was kept before. NOTHING where two readings agreed on an
+    order a person made since that one.
+
+    R-3123. NOR DO MOVES SENT BESIDE THE ADD SETTLE IT, planned from that list and read back
+    in one as old: each order in doubt is said as they leave it. NOT YET where moves were
+    sent and no track added, which no list holding one tells the end of.
     """
-    if moved or not (one.finishing_order or one.stop_finished and pair_stopped.shows(was, one.account_listed)):
-        return (), ()
+    if moved and not one.account_adds:
+        return (), (), ()
+    if not (one.finishing_order or one.stop_finished and pair_stopped.shows(was, one.account_listed)):
+        return (), (), ()
     kept = held.order_left
-    told = kept is None or pair_stopped.told_since(kept, (one.account_listed, *held.readings, *held.read_past))
-    orders, added = ((), ()) if told else (kept.may_stand, kept.added)
+    orders: tuple[tuple[str, ...], ...] = ()
+    if kept is not None:
+        orders = pair_stopped.in_doubt(kept, (one.account_listed, *held.readings, *held.read_past))
+    if _since_moves(one, _sent_at(one, held)):
+        # R-3123. THE TRACK IN IT OR NOT: with it taken off on both sides since, no other list would end the doubt.
+        orders = tuple(order for order in orders if pair_stopped.shows(order, one.account_listed))
+    added = kept.added if orders else ()
+    stop_left = () if proven else one.stop_left
     if asked and one.account_adds:
         there = (*one.account_listed, *one.account_adds)
+        # R-3123. ONE THE ORDER HOLDS ALREADY, asked for again, stays where it stands where the list is
+        # from before its add, and lands last where a person took it off since.
         orders = tuple(
-            pair_merge.appended(order, one.account_adds, there)
-            for order in one.stop_ways or (tuple(was), *orders)
+            pair_merge.appended(order, gone, there)
+            for order in one.stop_ways or (tuple(was), *stop_left, *orders)
+            for gone in ((), one.account_adds)
         )
-        added = pair_merge.distinct((*added, *one.account_adds))
+        added, stop_left = pair_merge.distinct((*added, *one.account_adds)), ()
+        if moved:
+            orders = _as_moved(one, now, orders)
+            # ONE A LIST FROM BEFORE THE MOVES HOLDS tells nothing of where they left the account.
+            # With none left, only a list read past those hours ends the doubt, or a whole sync.
+            before = {track for reading in (*held.readings, *held.read_past) for track in reading}
+            added = tuple(track for track in added if track not in before)
+        # Before the account answers, what it is left in holds them too, or one that differs in where
+        # they stand alone would read as the order left.
+        now = pair_merge.appended(now, (), one.account_adds)
     orders = tuple(order for order in dict.fromkeys(orders) if not pair_stopped.shows(now, order))
-    return orders, added if orders else ()
+    return orders, added if orders else (), stop_left
+
+
+
+def _as_moved(one: PairPlan, now: Sequence[str], orders: Iterable[Sequence[str]]) -> tuple[tuple[str, ...], ...]:
+    """Each of ``orders`` the account may have stood in as this write's moves leave it, ``now`` read back after them (R-3123).
+
+    Each holds every track the moves were planned over, and one no longer there is left out,
+    since a move is sent by its place.
+    """
+    held = set(now)
+    start = [track for track in pair_merge.appended(one.account_listed, (), one.account_adds) if track in held]
+    return tuple(
+        pair_stopped.carried(start, one.account_order or (), [track for track in order if track in held])
+        for order in orders
+    )
 
 
 

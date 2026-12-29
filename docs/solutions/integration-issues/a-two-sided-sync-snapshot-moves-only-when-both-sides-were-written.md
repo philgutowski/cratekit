@@ -241,6 +241,31 @@ right list. A list that holds the track is from after the add, and in none of th
 ends it. Asked instead whether it shows the order kept, one short of the track that tells two orders
 apart ended it wrongly, and one a person had since put in a third order never did.
 
+Moves sent beside the add do not settle it (R-3123), though read back they seem to: planned from that old
+list, they are read back in one as old. The trap is what they made of the order really there. The adapter
+sends a move by its place in the list it read and names no track, so there it moves whatever stands at that
+place: each order in doubt is taken through the same places (`pair_stopped.carried`), never through the same
+tracks. A later sync over the same old list asks for that track again, which is there already and stays where
+it is, so said as last it is once more an order nobody knows. That holds where the first add left no doubt
+too, and there the order kept differs from the old list in that track's place alone, so it must be held
+against the list with the track in it. But where a person took it off since, it does land last, so both
+are said: the first build said the old place alone, and the review drove an order nobody made into
+rekordbox through it. Nor may only a list holding the track end the doubt: with the track off both sides
+none ever comes, and an order a person made days later was undone, so a list six hours younger than every
+move sent, the bound R-3084 gives below, ends it too. Asked instead by when the order was finished, which an
+add with no moves may leave unsaid, it undid the order once R-3084 landed beside it. And a reading kept from
+before the moves ends nothing they left, though it holds a track added earlier. Moves sent with no track
+added leave the same doubt and are not said.
+
+Where a stop's moves can have left the account is lost sooner than that add (R-3124). Two syncs that
+skipped the account over the same old list agree on it, and the second keeps it as the order the account
+was left in, so the add after them named that list's order and none of the stop's. What is known of a
+stop is said again by each sync that learns nothing more (`OrderLeft.stop_left`), never only by the first,
+until the add takes it over. And the doubt then ends one order at a time: a list with the track in it that
+shows the account in one of them tells it is in none of the rest. Carried past a list that proves itself,
+the doubt undid a person's order: one read six hours after the last move, or in the order those moves end in
+where the account never stood before, is right, so it ends there and not at the add.
+
 Past those six hours a list does prove its age (R-3084), or a stop whose every move had landed, finished
 by a sync that sent none, would never start the hours at all. One asked for six hours after the last move ANY write sent
 is from after them all, whatever orders the account ever stood in. Three traps in that bound. A stop
@@ -530,6 +555,13 @@ moved, and takes it along at the row's next move, so the order is written on the
 write moves no track that reads, so finished as a stopped order it sends nothing and leaves the sides
 apart after all: stopped before its first move it is planned again from the kept order.
 
+That kept order is from before the stopped sync's own adds (R-3132, 2026-12-26). A row it added beside the
+first is in rekordbox's list there, not in the account's, and is not said to be owed anything, so it stood
+between the first and the unread track and both lost their place. The stop's own record has what is missing:
+the account as read back after the adds, and the order it owed. A row in the first and not in the kept order is
+its own add; one a person added on the account is in both. That holds only until another sync keeps an order: a row
+that one lacks may have been taken off by a person, and put back since it stands where they put it.
+
 The rule was then asked only beside a track not read, so one that read again by the next sync undid it
 (R-3133): merged as any other, with the account's order leading as the add left it. What is owed is the
 row's, not the unread track's, so it is asked beside whichever track the add left the row just behind,
@@ -571,3 +603,21 @@ beside it each gave a plan one more thing to read (R-3070, R-3096, R-3110), and 
 text or nearly so while the check went on asking the old question. So the plan and the check share the
 functions that answer it (`pair_plan.counted_move`, `pair_plan._stood_in`), and a random history is held to
 one rule: the check refuses exactly where a plan made at that moment would be led by Tidal.
+
+## And one a sync took is not one to keep (R-3108, 2026-12-26)
+
+R-3042 kept a track not read as moved since the sync could not know of the move. Once the account's order
+leads a sync, the order that sync keeps says where every track listed stands, the moved one too. Kept as
+moved too, the move led again over an order made in rekordbox after it (R-3108), and a later move on the
+account was judged against the place from before it (R-3109). So what a sync keeps of a track it could not
+read depends on what led it, not only on what it could read.
+
+Three traps. Counting is not leading: where rekordbox's order was still owed it leads all the same, no write
+took the move, and it must be kept. And one fact had two readers. The kept move also says a row is owed no
+place in rekordbox, so letting go of it gave a row half of an order nobody made. The two are kept apart
+now, `OrderLeft.unseen` for where a row is placed and `may_lead` for who leads, and only the second lets go.
+It took hundreds of random histories to show it once: every script of the finding ended right without it.
+And a move let go is judged next from the order kept as it was let go, so where a stopped write is in hand,
+what that write left on the account read as a later move. What may lead is therefore held within what is
+kept, and by both ways a track is kept there: said to be moved, or named with another that changed places
+with it, neither said to be the one moved. The first review found one way and the second the other.
