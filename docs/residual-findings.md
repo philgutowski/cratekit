@@ -1886,3 +1886,87 @@ A smaller neighbour: after a deletion, `inbox refill` by the account's name stil
 **Measured cost.** With one such record standing, a playlist a person deleted is made again by its next landing, and neither the gate nor the report says why. Not seen: the shape of the one merge on the real library was read off the card, not off its record.
 
 **Closes when:** the landing's screen names the record it could not read, or U1218's merge is the only writer and its shape is tested against the reader. Ledger only.
+
+---
+
+## R-3303. A playlist in a subfolder made again after an older database is put back returns in the top folder under its account name
+
+**Found:** at the review of #2002, U1220, 2026-12-29.
+
+**The mechanism.** The account keeps no subfolders, so a pair made from a playlist in a subfolder of a kept folder is named for both on the account. Made again from there after U1220, it goes in the top folder under that name.
+
+**Measured cost.** Driven in the review: a playlist Opener in GIG READY / Halloween returned as Halloween Opener in GIG READY, holding every track.
+
+**Closes when:** the pair keeps the subfolder it was made from and the playlist is made there again. Ledger only.
+
+---
+
+## R-3304. A track sync pair downloaded whose landing a restore undid waits with no verb named to land it again
+
+**Found:** at the review of #2002, U1220, 2026-12-29.
+
+**The mechanism.** `sync pair` queues a track the library lacks once, and reads its job as holding it for as long as the job did not fail, since a finished job is one downloaded and perhaps not landed yet. A restore to before the landing takes its row out of the collection and leaves the job finished, so every later sync says the track is queued and not in the library yet.
+
+**Measured cost.** Driven in the review with the row and the job set by hand: after `crate restore run`, two syncs planned nothing for the track. It stays on Tidal and in no rekordbox playlist. Since U1220 the restore, the sync and the guide say it waits until it is landed again. How to land it again was not driven, nor whether its file is still where the landing took it from.
+
+**Closes when:** the restore or the sync names each such track with the command that lands it again, or the sync queues again one whose landing the log says was undone. Earns an issue, since a sync cannot finish the pair by itself.
+
+---
+
+## R-3305. A twin or a hand pair whose rekordbox playlist an older database lacks stays paired to nothing
+
+**Found:** at the review of #2002, U1220, 2026-12-29.
+
+**The mechanism.** U1220 unpairs a playlist `sync pair` made itself where the database put back never held it, and a later sync makes it again. A twin and a pair made by hand are left out as holding no live playlist, as they are when a person deletes it.
+
+**Measured cost.** Driven in the review: `sync pair` leaves each out with a warning that is true, and `sync twins` answers that the twin is already paired and plans nothing. Nothing is lost on either side, and no verb of the two repairs it.
+
+**Closes when:** a pair left out this way says how to pair it again, or `sync twins` makes again a twin whose playlist is gone after its pair let go of rekordbox. Ledger only.
+
+---
+
+## R-3306. A row a restore brings back after its dislike was applied is offered to no phone again
+
+**Found:** at the build of #2002, U1220, 2026-12-29.
+
+**The mechanism.** Swipe answers survive a restore. An applied dislike's row can be back in the restored database, and the deck leaves out every row with a standing dislike, applied ones among them, so it is neither removed again nor offered.
+
+**Measured cost.** Not driven, read from `swipe/deck.py`. The row stays in the library until a person removes it by hand; nothing is removed for it.
+
+**Closes when:** a restore puts an applied answer whose row is back to waiting, or `swipe status` names such rows. Ledger only.
+
+---
+
+## R-3307. restore bare-metal recovers the playlist pairs newer than the database beside them and clears none
+
+**Found:** at the review of #2002, U1220, 2026-12-29.
+
+**The mechanism.** The mirror carries the pairs record and the database comes from a snapshot of its own day. `restore bare-metal` lets go of nothing, so the first `sync pair` on the replacement drive reads the pairs against an older database. The count each pair keeps since U1220 tells it, unless the pair was not synced since or the database has counted past it.
+
+**Measured cost.** Driven in the review with no count kept: the next sync took a track off the account. With a count the volume guard refused the sync first, so the state after a real setup on a new drive is not measured.
+
+**Closes when:** the recovery lets go of the rekordbox side of the pairs it laid down on the new drive. Earns an issue, since a track can leave the account, though one sync after U1220 gives each pair the count that tells it.
+
+---
+
+## R-3308. A database copy put back by hand is read as the one last synced once it has counted past it
+
+**Found:** at the build of #2002, U1220, 2026-12-29.
+
+**The mechanism.** A pair keeps the highest update count of the database it was remembered from, and a sync that finds the database counting fewer lets go of what the pair remembers of rekordbox. A copy put back by hand is therefore told only until rekordbox, or a verb that writes, has counted past that number. A small gap, one evening of rekordbox after a copy a day old, can close it before the next sync. A pair last synced before U1220 keeps no count, so a copy is never told for it. `crate restore run` is not affected, since it lets go by itself.
+
+**Measured cost.** `test_a_record_with_no_count_reads_as_it_always_did` drives the record with no count, which reads as it did before U1220. The passed count was not driven. The cost is the one #2002 names: each track added since the copy reads as taken out of rekordbox and is planned off the Tidal playlist, shown at `sync.pair.account` and written if approved. The guide says to use `crate restore run`, and to read that gate's removals after a copy by hand.
+
+**Closes when:** a sync can tell the two databases apart with no count to go by, such as by a membership the pair remembers that the database holds in no row at all, live or marked removed, once an attended check has read whether rekordbox marks a membership it takes off or deletes its row.
+
+---
+
+## R-3309. After a restore the account mirror reads a carried account edit as taken out of the library
+
+**Found:** at the build of #2002, U1220, 2026-12-29.
+
+**The mechanism.** The outbound ledger survives a restore, and each mirrored playlist in it keeps the tracks both sides last agreed on. An edit made on the account and carried into the library since the backup is in that list and on the account, and not in the restored database, so the mirror reads it as a removal made in rekordbox and plans it off. The state inventory answers `kept` for the ledger and says so.
+
+**Measured cost.** Not driven, read from `modules/outbound/mirror_edits.py`'s own rules. The playlist is Cratekit's own copy of the library's, and the mirror's gate names each track before it goes, so what is lost is the account edit, which the restore undid in the library too.
+
+**Closes when:** a restore lets go of what each mirrored playlist agreed on, as it does of the playlist pairs, or a decision that a mirror follows the restored library is written down. Ledger only.
