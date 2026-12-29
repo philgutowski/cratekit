@@ -195,6 +195,7 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
     'provider-cooldown',
     'provider-gate-held',
     'provider-night-budget',  # 2026-11-21, U293: the night pass's line joined.
+    'provider-no-answer',  # 2026-12-29, U1223: a call that met only silence joined.
     'pyrekordbox-pin-drift',
     'rating-scale-unknown',
     'rebuild-actor-required',

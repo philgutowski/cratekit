@@ -25,7 +25,7 @@ from cratekit.cli import faults, gates, schedule, sync_land, sync_night
 from cratekit.cli import status as status_verb
 from cratekit.cli import tail as tail_chain
 from cratekit.core import config, staging_lock
-from cratekit.core.cause import refuse
+from cratekit.core.cause import ProviderNoAnswer, refuse
 from cratekit.core.exit_codes import ExitCode
 from tests import test_sync_land as land
 from tests._sync_builders import exited
@@ -113,14 +113,16 @@ def test_a_fault_inside_a_steps_own_verb_keeps_that_verbs_traceback(plain, monke
     assert "LookupError: no such crate" in text and "stand_in" in text
 
 
-@pytest.mark.parametrize("raised", ["refusal", "exit"])
+@pytest.mark.parametrize("raised", ["refusal", "silence", "exit"])
 def test_every_other_ending_out_of_the_pass_keeps_it_too(machine, monkeypatch, tail, raised):
-    """A plain refusal keeps its own reason and no file, being no fault; a process exit is one."""
+    """A plain refusal, and a provider that never answered, keep their own reason and no
+    file, being no fault; a process exit is one."""
     land._ready(machine, monkeypatch, "101")
-    exc = (
-        refuse("staging-held", "another pass is staging", origin=("a",))
-        if raised == "refusal" else SystemExit(2)
-    )
+    exc, reason = {
+        "refusal": (refuse("staging-held", "another pass is staging", origin=("a",)), "staging-held"),
+        "silence": (ProviderNoAnswer("Tidal did not answer in time"), "provider-no-answer"),
+        "exit": (SystemExit(2), "internal-error"),
+    }[raised]
     monkeypatch.setattr(sync_land, "_missing", _raises(exc))
 
     drive(["sync", "night"])
@@ -128,7 +130,7 @@ def test_every_other_ending_out_of_the_pass_keeps_it_too(machine, monkeypatch, t
     record = _status()
     assert record["outcome"] == sync_night.STOPPED and record["pass_run"]
     assert record["step"] == sync_land.MISSING
-    assert record["reason"] == ("staging-held" if raised == "refusal" else "internal-error")
+    assert record["reason"] == reason
     assert bool(record["fault_file"]) is (raised == "exit") is bool(_files())
 
 

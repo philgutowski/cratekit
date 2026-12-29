@@ -2606,7 +2606,8 @@ leaves when a later mark that takes a playlist finds its track in the library
 refuses the mark, never read as empty. A track the provider refused is said
 with the track, the status and the address it asked, never the account's session
 identifier: the listing leaves out one an older version logged, and the next
-`sync mark` or `sync unmark` that writes the log takes it out of the file. A
+`sync mark` or `sync unmark` that writes the log takes it out of the file, as
+`crate repair records --apply` does out of every such record. A
 partial failure names what was taken,
 and a rerun does the rest. `sync unmark` lets go what the pass took, and puts
 back any title a pass's mark wrote before the prefix was retired, only where
@@ -3456,7 +3457,10 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   order made last in rekordbox still leads where you put rekordbox in the order Tidal stands in,
   or stood in before that sync wrote there, or where you have since taken out of rekordbox the
   track you moved, or every one it passed, that it held at the last sync that wrote both sides
-  (R-3104). With no sync you answered `skip` on before the stopped ones, all this holds however
+  (R-3104). The same holds where you answered `skip` on a later sync that was finishing that order
+  (R-3148), except where you have moved or added a track on Tidal since the stopped one: only the
+  order Tidal stands in now counts then, in every track both sides hold. With no sync you answered
+  `skip` on before the stopped ones, all this holds however
   many stopped in a row, rekordbox put in the order any of them found Tidal in or left it in among
   it, and the order the last of them owed is the one finished; but a track you move, or move again,
   after one of them had sent moves to Tidal does not lead (R-3102), nor one that a sync you
@@ -3595,9 +3599,12 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   there the row keeps rekordbox's place, by the rule below. A withdrawn track back
   last keeps its row's place once it reads too, and
   Tidal takes that place, a sync that skipped a side between them or not, as long as
-  you have moved nothing on either side since and no sync stopped part way (R-3099),
-  but for a row a sync that skipped rekordbox added and put before another such track:
-  the returned one's goes behind it.
+  you have moved nothing on either side since (R-3099), but for a row a sync that skipped
+  rekordbox added and put before another such track: the returned one's goes behind it.
+  Where a sync stopped part way after one that skipped a side, the row keeps its place too.
+  Once you have since moved a
+  track on Tidal, or one was off the playlist at a sync since and is back, by you or by
+  Tidal, the row may go where Tidal lists it instead (R-3150).
   Where rekordbox's
   order leads, rekordbox keeps its own place for it and Tidal takes that once it
   reads, unless a sync before then finds only such tracks moved on Tidal: Tidal's
@@ -4953,6 +4960,7 @@ crate report genres
 crate repair paths
 crate repair numbers [--playlist NAME] [--rehearse]
 crate repair rows [--rehearse]
+crate repair records [--apply]    # an old account credential, out of Cratekit's own records
 crate inbox rotate
 ```
 
@@ -5082,6 +5090,26 @@ crate inbox rotate
   rows after a removed track but leaves an older gap, and a playlist no
   write touches keeps the gaps older versions left, so run the repair once,
   and again whenever the doctor line counts one.
+- `repair records` looks through Cratekit's own records for an account
+  credential an older version kept: the address of a request the provider
+  refused, with the account's session identifier in it. Plainly it counts, for
+  each kind of record, how many hold one, and changes none of them. `--apply` takes
+  it out, keeps every other word of the address and the record, and counts
+  again. It prints counts and kinds alone, never a value, an address or a track.
+  - It rewrites why a job or a track failed, the job reports, the downloads'
+    quality records, the label sync record, the review queue, the leftovers
+    log, and any other record Cratekit rewrites under a lock. A database keeps
+    nothing in its unused space or its log afterwards.
+  - It names and leaves what a job was asked to do, an identity other records
+    use, a record a stored digest may cover, a log, a run record, a download's
+    saved tail, a file a stopped write left behind, and a file or folder it
+    cannot read. A drive that is away is said, never counted as clean.
+  - It refuses with nothing written while a job runs or another command holds a
+    record it would write; wait, then run it again. A run stopped part way
+    leaves every file readable, and the next one finishes.
+  - It never opens a backup, a snapshot, the rekordbox database or a music
+    file. A backup or snapshot taken before still holds what it held, and nothing
+    is signed out.
 - `inbox rotate` moves a batch older than `reports.intake_stale_days` (30)
   into `INBOX / Archive / <year>`, the year of the batch's creation, making
   the year folder when it is absent, and keeps it there for good: it removes
@@ -6655,6 +6683,7 @@ Read the refusal's reason and remedy before retrying, then `crate doctor`.
 | `provider-call-ceiling` | The command hit the provider call ceiling (`[provider] calls_per_command`, 500, or for the account mirror a sync pass plans, `[provider] mirror_calls`, 1,000). Run the printed command; `--calls N` raises it for one run, as `crate --calls N job resume JOB_ID`, with `--calls-per-hour` beside it when N is above the hour's budget, 1,500. |
 | `provider-budget` | The account has made as many provider calls in the last hour as this command may (`[provider] calls_per_hour`, 1,500, reads stopping at 1,125), counted across every command and copy. Wait until the time it names, then run it again or `crate job resume JOB_ID`; `crate --calls-per-hour N` raises the hour for one run. A `--calls` above the whole hour is refused the same way: lower it, or raise the hour with it. A `label sync` walk over every label refuses first when its estimate will not fit; ask one label with `--next --label NAME`, or one genre's labels with `--genre GENRE`. |
 | `provider-night-budget` | The night pass has made as many provider calls as its line allows, the lower of what is left of `[provider] night_calls` (1,200, noon to noon, counted across every process) and one command's ceiling (500), for the account mirror the pass plans last what is left of `night_calls` as the firing began, or what it spent cannot be read. A stop at the line needs nothing: the night pass's next firing continues it, or continue it at the Mac with `crate sync land --pass-run RUN`. A spend that cannot be read refuses every firing of that night and names the ledger and the gate's state file to look at; the next night starts afresh. |
+| `provider-no-answer`, or a message that Tidal did not answer in time | A call to Tidal met only silence, usually because the connection died, for example while the Mac slept: no connection within `[provider] connect_timeout_s` (10 seconds), or nothing for `read_timeout_s` (60). It is not a refusal and your sign in is not in question. The call ended and other commands can go on. A read had already been asked again where reads are, up to six times in all, so over a dead connection one read can take about six and a half minutes to say so, and a queued job, which goes on to its next track, that long for each. Check the connection, then run it again. Where the message says a change may have been made all the same, look at Tidal for it first: a playlist created twice is two playlists. An export whose new playlist got no answer stops there: delete the empty playlist if it was made, then resume the job. |
 | `staging-held` | Another pass is downloading into the staging folder (`sync land`, `label sync --go`, `intake land-set` or `sync night`), named in the message, or `crate schedule install` or `remove` is changing the night's schedule. Wait for it to end, then run this again. |
 | `schedule-launchctl-failed` | launchctl refused to load or unload the night pass's agent; its own words are in the message. An install that failed at the load leaves nothing installed, unless launchd may still hold the agent, when its plist is kept and the message says so; a bootout of the earlier agent that failed leaves it installed as it was. Read `crate schedule show`, then run the verb again. |
 | `schedule-agent-unusable` | The agent `crate schedule show` read cannot be read, its `crate` is gone, launchd holds it with no plist, or it is anything but the agent install writes; the message names each difference. `crate schedule install` replaces it; `crate schedule remove` takes it away. |
@@ -6773,6 +6802,8 @@ wins over the profile's preset), `[taxonomy]`, `[naming]`, `[acquisition]`,
 | `provider.night_calls` | 1200 (the night pass's budget, noon to noon, every firing) |
 | `provider.night_calls_per_hour` | 1000 (the hour the night pass holds the account to, room for a whole account mirror plan) |
 | `provider.mirror_calls` | 1000 (the account mirror a sync pass plans, or `calls_per_command` where higher, held to the hour's budget) |
+| `provider.connect_timeout_s` | 10 (seconds a Tidal call may take to connect, 1 to 120) |
+| `provider.read_timeout_s` | 60 (seconds a Tidal call may hear nothing, 1 to 120; an answer that keeps coming is never cut off) |
 | `labels.offer_per_sweep` | 10 |
 | `labels.new_playlist_age_days` | 30 |
 | `swipe.skip_days` | 7 |

@@ -35,6 +35,8 @@ from cratekit.core.cause import (
     Remediation,
     access_refusal,
     classified,
+    no_answer,
+    no_answer_cause,
     without_credentials,
 )
 from cratekit.core.exit_codes import Remedy
@@ -226,6 +228,11 @@ def cause_of(exc: BaseException, run_id: str, *, kept: bool = True) -> Cause:
             ),
             exc,
         )
+    silence = no_answer(exc)
+    if silence is not None:
+        # A provider call that met its limit on silence is said as one (U1223),
+        # an answer known and no fault, so it keeps no traceback either.
+        return no_answer_cause(silence, origin=("cli",))
     steps: tuple[str, ...] = ()
     detail: dict[str, str] = {}
     if kept:
