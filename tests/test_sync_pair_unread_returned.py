@@ -636,13 +636,11 @@ def test_a_track_put_beside_its_row_and_elsewhere_on_tidal_takes_the_row_nowhere
 
 
 @pytest.mark.parametrize("times", (1, 2))
-@pytest.mark.parametrize(
-    "gone, puts, moved", (("4", "12354", "54123"), ("34", "12354", "54123"), ("234", "15234", "52341"))
-)
-def test_one_a_skipped_sync_moved_itself_is_not_held_there(four, gone, puts, moved, times):
-    """With no title it goes behind 5, which goes first, so its place there is nobody's: Tidal's stands, as before.
+@pytest.mark.parametrize("gone, puts", (("4", "12354"), ("34", "12354"), ("234", "15234")))
+def test_a_track_put_before_it_and_first_on_tidal_carries_it_nowhere(four, gone, puts, times):
+    """R-3106. 5 goes first, and with no title each stays by the others, so the record knows it was left there.
 
-    At a second skipped sync that finds it there too, and for 3, left behind 2 while 4 was carried off.
+    It went behind 5, a place nobody gave it, and no record held it there.
     """
     _withdrawn(four, *gone)
     four.puts(*puts, add=("5",))
@@ -650,9 +648,26 @@ def test_one_a_skipped_sync_moved_itself_is_not_held_there(four, gone, puts, mov
     for _ in range(times):
         four.right()
         _skipping("account")
-        assert "".join(four.held) == moved
-        assert four.pair().order_left.returned == ()
+        assert "".join(four.held) == "51234"
+        assert four.pair().order_left.returned == tuple(f"t{one}" for one in gone)
     _reads_and_settles(four, "51234")
+
+
+def test_one_a_skipped_sync_moved_itself_is_not_held_there(four):
+    """With no place it goes behind 5, which goes behind 3, so its place there is nobody's: Tidal's stands, as before.
+
+    A sync that skipped rekordbox held 5 ahead of it there, so Tidal's side of 5 is not taken (R-3106).
+    """
+    _withdrawn(four, "2")
+    four.puts("1", "5", "2", "3", "4", add=("5",))
+    _back(four, "13542", "2")
+    _skipping("rekordbox")
+    assert four.pair().order_left.returned == ("t2",)
+    four.right()
+    _skipping("account")
+    assert "".join(four.held) == "13524"
+    assert four.pair().order_left.returned == ()
+    _reads_and_settles(four, "13542")
 
 
 def test_a_row_put_in_for_one_left_in_place_is_named_by_no_sync_that_skips_a_side(four):
@@ -665,7 +680,7 @@ def test_a_row_put_in_for_one_left_in_place_is_named_by_no_sync_that_skips_a_sid
     four.puts("1", "2", "3", "5", "9", add=("5",))
     _back(four, "51234", "4")
     _skipping("account")
-    assert four.held == ["5", "9", "1", "2", "3"] and four.pair().order_left.returned == ()
+    assert four.held == ["5", "1", "2", "3", "9"] and four.pair().order_left.returned == ()
     _reads_as(four, "51239", "51234")
 
 
@@ -1172,3 +1187,22 @@ def test_any_track_a_sync_read_the_list_without_leads_where_it_is_put_back(
     if not before:
         taken_off_and_put_back()
     _reads_and_settles(four, ends)
+
+
+# R-3115: rekordbox back in the last whole sync's order after a sync that skipped a side
+
+
+@pytest.mark.parametrize(
+    "gone, back, rows, tidal",
+    (("2", "1342", ("4231", "1234"), "1432"), ("2", "1342", ("4231", "1234"), "3142"), ("3", "1243", ("", "2134", "1234"), "4213")),
+)
+def test_one_the_service_put_last_is_owed_no_place_over_a_later_tidal_order(four, gone, back, rows, tidal):
+    _withdrawn(four, gone)
+    _back(four, back, gone)
+    for order in rows:
+        four.puts(*(order or four.held))
+        _skipping("rekordbox")
+    _on_tidal(four, tidal)
+    exited(sync())
+    assert "".join(four.held) == tidal
+    _reads_and_settles(four, tidal)

@@ -939,9 +939,11 @@ def _said_again(one: PairPlan, kept: Any) -> bool:
     from cratekit.sync import pair_write
 
     # R-3053. WHAT IS OWED IS NO DIFFERENCE where nothing else is one: a record from before it
-    # was kept says nothing of it, and a list served short only guesses at it anew.
+    # was kept says nothing of it, and a list served short only guesses at it anew. R-3108. NOR IS
+    # WHAT MAY LEAD where a list is short: one let go of that it leaves out stands where it was kept.
     said = kept.order_left
-    return replace(pair_write.order_left(one, kept), at=said.at, owed=said.owed) == said
+    again = replace(pair_write.order_left(one, kept), at=said.at, owed=said.owed)
+    return (replace(again, leading=said.leading) if one.withheld else again) == said
 
 
 def per_pair(planned: Plan, unsettled: frozenset[str] = frozenset()) -> list[dict[str, Any]]:
@@ -1021,7 +1023,7 @@ def facts(planned: Plan, unsettled: frozenset[str] = frozenset()) -> dict[str, A
     from cratekit.modules.outbound.pairs import REKORDBOX_SIDE
     shown: dict[str, Any] = {"pairs": len(planned.pairs)}
     for one in planned.pairs:
-        lead = "the account's" if one.merged.leader == pair_merge.ACCOUNT else "rekordbox's"
+        lead = "the account's" if (one.finish_led or one.merged.leader) == pair_merge.ACCOUNT else "rekordbox's"
         made = ""
         if one.place is not None:
             folder = {
@@ -1127,7 +1129,7 @@ def facts(planned: Plan, unsettled: frozenset[str] = frozenset()) -> dict[str, A
                 )
                 + (f", except that {behind}" if (behind := _goes_behind(one)) else "")
                 + (
-                    # R-3080. Beside those, one whose own place in rekordbox the new order has not.
+                    # R-3080. One that keeps rekordbox's place, which the new order has not.
                     f", and {len(one.unread_unplaced)} of them could not be placed in "
                     + ("the finished" if one.finishing_order else "the account's")
                     + f" order where rekordbox has them, so each goes behind the nearest track before "
@@ -1519,7 +1521,7 @@ def _warnings(planned: Plan) -> list[dict[str, str]]:
                             else ""
                         )
                         + (
-                            f"order follows {'the account' if one.merged.leader == pair_merge.ACCOUNT else 'rekordbox'})"
+                            f"order follows {'the account' if (one.finish_led or one.merged.leader) == pair_merge.ACCOUNT else 'rekordbox'})"
                             if one.finishing_order
                             else "a sync since skipped one side of the pair or stopped, so each side's "
                             "order is read against the one that sync left it in; order "

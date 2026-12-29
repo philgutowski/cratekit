@@ -608,7 +608,7 @@ def test_the_check_doubts_by_the_latest_write_and_leaves_unread_tracks_out(
     one = SimpleNamespace(
         target=SimpleNamespace(new=False), account_now=("a", "b"), account_adds=("d",),
         account_removes=(), unread=(SimpleNamespace(remote_id="u"),), finishing_order=False,
-        taken_off_there=(),
+        taken_off_there=(), unread_move=None,
     )
     when = _ago(hours).isoformat()
     marks = {"account": when} if wrote else {}
