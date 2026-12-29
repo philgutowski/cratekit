@@ -336,11 +336,11 @@ def test_a_catalogue_that_cannot_be_asked_keeps_the_track_and_records_nothing(wo
         raise refuse("provider-no-answer", "the provider did not answer")
 
     gone(world)
-    monkeypatch.setattr(world.account, "track_offered", down)
-    assert {one.outcome for one in decisions(world)} == {edits.HELD}
+    with monkeypatch.context() as patched:
+        patched.setattr(world.account, "track_offered", down)
+        assert {one.outcome for one in decisions(world)} == {edits.HELD}
     assert kept(world, LOW) == {}
     # Asked again on the next run, and answered there.
-    monkeypatch.undo()
     assert edits.UNFILE in {one.outcome for one in decisions(world)}
 
 
