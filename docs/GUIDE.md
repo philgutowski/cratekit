@@ -3635,7 +3635,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   put it back (R-3196). The last sync that recorded both sides had to have the one it replaces, with
   its track's ISRC on it still, and one by this version had to see the first in the playlist. Not in a
   pair whose Tidal order is never written while any track of it cannot be read, nor the first put back
-  there where a sync that skipped a side saw it before. Where Tidal's order
+  there where a sync that skipped a side saw it before, nor in any pair where such a sync saw a third
+  row of the recording. Where Tidal's order
   leads and such a track keeps rekordbox's place, it goes in Tidal's order where every other track
   stands on the side of it rekordbox has it on, whether or not another such track
   follows Tidal. A track you added on Tidal ahead of it stays ahead of it, unless

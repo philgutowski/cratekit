@@ -53,9 +53,20 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_replaced_moved.py", "tests/test_sync_pair_unread_replaced.py"]
 old = '''
-        if len(stood) == 1 and named'''
+        if len(stood) == 1 and stood'''
 new = '''
-        if stood and named'''
+        if stood and stood'''
+
+[[rows]]
+id = "R17_third_row"
+description = "_put_in_before: read so though a skipped sync saw a third row of the recording"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_moved.py", "tests/test_sync_pair_unread_replaced.py"]
+old = '''
+ and stood == before and'''
+new = '''
+ and'''
 
 [[rows]]
 id = "R6_named_once"

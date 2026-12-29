@@ -832,6 +832,20 @@ def test_nor_where_such_a_sync_saw_the_first_put_back(unordered):
     unordered.syncs("123", "123")
 
 
+@pytest.mark.parametrize("beside, then", (("71239", "8123"), ("17239", "1823")))
+def test_nor_where_such_a_sync_saw_a_third_row_of_it(replaced, beside, then):
+    """That one stood for the track in the order it left, so Tidal's order made since leads."""
+    _same_isrc(replaced.world, isrc("4"), "7")
+    replaced.world.account.catalog["7"] = "t4"
+    replaced.puts(*beside, add=("7",))
+    _on_tidal(replaced, "2134")
+    _skipping("rekordbox")
+    replaced.takes_off("rekordbox", "7")
+    _again(replaced, then)
+    exited(sync())
+    _all_stand(replaced, "2138")
+
+
 def test_put_in_for_one_a_second_release_was_linked_to_since_is_as_it_was(replaced):
     """The service withdrew that release again, and the row's link is its."""
     replaced.world.codes["t4d"] = isrc("4")

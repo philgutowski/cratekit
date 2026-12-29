@@ -2549,11 +2549,12 @@ def _put_in_before(
 ) -> dict[str, tuple[str, str]]:
     """Each row of the last snapshot (``members``) put in for another as :func:`_put_in_for`'s are, and gone since, with the key it was read as and the row there now (R-3196).
 
-    ONLY WHERE THE PAIR'S RECORD NAMES IT, of those members, alone for the track and for no other
-    (``matched``), and it carries the track's ISRC still, its collection row the same one, as the
-    row there now does and no other in the playlist (``certain``). NEVER WHERE THAT RECORD NAMES
-    THE LINKED ROW: it stood beside this one, or a sync that skipped a side saw it put in and may
-    have made the link. Nor one another release was linked to since, which it may have stood for.
+    ONLY WHERE THE PAIR'S RECORD NAMES IT for the track, for no other, and no third row beside it and
+    the one there now (``matched``), which a sync that skipped a side may have seen stand for the
+    track in the order it left. And where it carries the track's ISRC still, its collection row
+    the same one, as the row there now does and no other in the playlist (``certain``). NEVER WHERE
+    THAT RECORD NAMES THE LINKED ROW: it stood beside this one, or such a sync saw it put in and
+    may have made the link. Nor one another release was linked to since, which it may have stood for.
     """
     named = Counter(row for one in matched.values() for row in one)
     was: dict[str, str] = {}
@@ -2561,7 +2562,8 @@ def _put_in_before(
         if track not in links or links[track] in rows or remote_key(track) not in content_of:
             continue
         stood = [row for row in rows if row in members]
-        if len(stood) == 1 and named[stood[0]] == 1 and stood[0] not in links.values():
+        before = [row for row in rows if row != content_of[remote_key(track)]]
+        if len(stood) == 1 and stood == before and named[stood[0]] == 1 and stood[0] not in links.values():
             was[track] = stood[0]
     if not was:
         return {}
