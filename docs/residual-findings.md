@@ -2297,6 +2297,8 @@ R-2413 names the same writer for another reason, guards no test kills.
 
 **Closes when:** the menu bar app runs a refused backup again once the write ends. Ledger only.
 
+**Closed 2026-12-29, #2028.** A backup the app asked for and saw refused stays owed and is tried again after 5, 15, then every 60 minutes until one lands (`BackupWatch`, `docs/restart/u1243.md`); this reason is not among the ones it holds.
+
 ---
 
 ## R-3332. An apply the menu bar app starts is not tried again when a backup refuses it
@@ -2308,3 +2310,41 @@ R-2413 names the same writer for another reason, guards no test kills.
 **Measured cost.** The answers wait for the next phone's sync, a person's Approve or the next time rekordbox quits. None is lost. Not seen; read from the code.
 
 **Closes when:** the app runs the apply again once a backup it knows of ends. Ledger only.
+
+---
+
+## R-3333. A restore with no stamp does not say how many newer unfinished folders it stepped over
+
+**Found:** at the second review round of #2028, U1243, 2026-12-29.
+
+**The mechanism.** The default walk steps over folders that carry no marker, up
+to 47 of them since U1243 where it was 7, and `ResolvedSnapshot` carries only the
+stamp it chose. The plan and the gate name that stamp and say nothing of the
+newer folders above it.
+
+**Measured cost.** Driven over real folders: with 47 unmarked ones above it, the
+good snapshot is returned as a plain stamp. The stamp is a date, so a person
+reading the gate can see its age.
+
+**Closes when:** the restore's plan says how many newer folders carry no marker.
+Ledger only.
+
+---
+
+## R-3334. The app lets the database's backup age pass five days while the database has not changed
+
+**Found:** at the plan of #2028, U1243, 2026-12-29.
+
+**The mechanism.** A launch now owes a database backup only when the database
+changed since its last good one, and nothing else asks between two quits of
+rekordbox. With rekordbox unopened for five days the age passes the limit
+`session_ack.SESSION_MAX_BACKUP_AGE` sets, though that backup still holds the
+database as it is. Before U1243 a relaunch of the app happened to renew it.
+
+**Measured cost.** Read, not driven. The glance reads `backup-due` and a live
+write is refused until Back up now is clicked, which finds the database
+unchanged, uploads nothing and renews the age.
+
+**Closes when:** the app asks for the database once its age nears the limit, or
+the age rule counts an unchanged database as backed up. Ledger only: one click
+settles it.
