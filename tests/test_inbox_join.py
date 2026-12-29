@@ -439,7 +439,12 @@ def test_one_asked_for_by_name_is_made_again_once(inbox):
     acct._staged(inbox.cfg, inbox.silence, "Three")
     known = inbox_join.read(inbox.cfg).by_account[A]
     (job,) = [j for j in _jobs(inbox.cfg) if missing_cli.in_pass(j, missing_cli.synced_name(RUNS[1]))]
-    assert not inbox_join.asked_by_name(job.job_id, missing_cli.synced_name(RUNS[1]), known)
+    pass_name = missing_cli.synced_name(RUNS[1])
+    assert not inbox_join.asked_by_name(job.job_id, pass_name, known)
+    # Before that landing it was, and only by a run that can be read.
+    assert inbox_join.asked_by_name(job.job_id, pass_name, [])
+    gates.run_path(RUNS[1]).write_text("[]")
+    assert not inbox_join.asked_by_name(job.job_id, pass_name, [])
 
 
 def test_what_proves_a_persons_deletion():

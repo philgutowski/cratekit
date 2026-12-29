@@ -29,6 +29,7 @@ functions, since the landing imports it.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
@@ -379,7 +380,6 @@ def asked_by_name(job_id: str, pass_name: str, known: Sequence[Recorded]) -> boo
     (U1184), read off the command line of the run that queued the job, and only
     until that pass has landed it once. A run that cannot be read asked for nothing.
     """
-    from cratekit.cli import gates  # noqa: PLC0415 - read only for a playlist deleted
     from cratekit.intake import missing_cli  # noqa: PLC0415 - it imports the landing
 
     if not pass_name or any(pass_name == name for one in known for name, _job in one.landings):
@@ -388,11 +388,13 @@ def asked_by_name(job_id: str, pass_name: str, known: Sequence[Recorded]) -> boo
         job = jobs.get(store, job_id)
     if not missing_cli.in_pass(job, pass_name):
         return False
+    # The run's own file, which only the layer above this one has a reader for.
+    run = config.state_path("run_state") / f"{(job.payload or {}).get(missing_cli.RUN_ID)}.json"
     try:
-        argv = gates.load(str((job.payload or {}).get(missing_cli.RUN_ID) or "")).argv or ()
-    except (CratekitError, AttributeError, KeyError, TypeError, ValueError, OSError):
+        argv = json.loads(run.read_text())["argv"] or ()
+    except (KeyError, TypeError, ValueError, OSError):
         return False
-    return any(str(arg).split("=", 1)[0] == "--only" for arg in argv)
+    return isinstance(argv, (list, tuple)) and any(str(arg).split("=", 1)[0] == "--only" for arg in argv)
 
 
 # ---------------------------------------------------------------------------
