@@ -1951,6 +1951,8 @@ A smaller neighbour: after a deletion, `inbox refill` by the account's name stil
 
 **Closes when:** the recovery lets go of the rekordbox side of the pairs it laid down on the new drive. Earns an issue, since a track can leave the account, though one sync after U1220 gives each pair the count that tells it.
 
+**Closed 2026-12-29, #2067.** The recovery lets go of the rekordbox side of every pair it laid down on the new drive, by what `restore run` uses, and the record names the new drive from then on (`restore_cli._forget_recovered_pairs`, `PairStore.forget_rekordbox`, `docs/restart/r3307.md`). `tests/test_restore_cli.py` and `tests/test_sync_pair_after_restore.py` drive it, the latter through the sync after setup. What it leaves is R-3346, R-3347 and R-3348.
+
 ---
 
 ## R-3308. A database copy put back by hand is read as the one last synced once it has counted past it
@@ -2523,3 +2525,39 @@ that brings its account playlist a track makes it again. Nothing is lost.
 
 **Closes when:** the next run settles such a record against the library.
 Ledger only.
+
+---
+
+## R-3346. A pairs record a library kept on the replacement drive left there is read by the next sync as the recovered library's
+
+**Found:** at the second review of #2067, R-3307, 2026-12-29.
+
+**The mechanism.** A record names the volume it was written on. One left by a library that was kept on the replacement drive names that drive, and so does the configuration once `crate setup` records it, so `sync pair` accepts it. `restore bare-metal` lays the mirror's record over it where the mirror holds one. Where it holds none, the recovery leaves it alone, since it touches only what it laid down, and says to move it out before a sync.
+
+**Measured cost.** Driven in the review with the volume set by the probe to the drive's own: with no count kept the sync took one track off the account, named at its account gate, and with a count it took nothing. The warning said the sync would refuse it, which was corrected; the sync's reading was not changed.
+
+**Closes when:** a recovery refuses a drive that holds another library's state, or a record is told from this library's by more than its volume. Ledger only: it needs a mirror with no pairs, a drive that held a library with pairs from before U1220, and the warning and the gate passed over.
+
+---
+
+## R-3347. A recovery that fails to record the new drive after letting go of the pairs says nothing of them
+
+**Found:** at the review of #2067, R-3307, 2026-12-29.
+
+**The mechanism.** `restore bare-metal` lets go of the pairs inside its session and records the replacement drive's volume as the session closes. A write that fails there, as on a full disk, leaves the database down and the pairs let go of, and the bare `OSError` names neither.
+
+**Measured cost.** Driven in the review with the failure patched in, no producer driven. Nothing leaves the account. A person reads a failure with no word of the pairs, and a rerun, once the database is removed as the refusal of a rerun asks, does the whole again.
+
+**Closes when:** the failure of that last write is said as the recovery's own refusal, with what had landed. Ledger only.
+
+---
+
+## R-3348. After a recovery that put no database down the playlist pairs still name the lost drive, and sync pair refuses them
+
+**Found:** at the review of #2067, R-3307, 2026-12-29.
+
+**The mechanism.** Where rekordbox's database was never on the lost volume, `restore bare-metal` recovers the mirror alone and lets go of nothing, since no older database arrived. The pairs record it laid down names the lost drive's volume, and once `crate setup` records the new one a sync refuses the record as another library's, `sync-pair-store-unusable`. R-3307 has the record name the new drive only where a database landed.
+
+**Measured cost.** Driven in the review: the report says nothing of it, and after setup the sync refuses with "recorded against library". Nothing leaves the account: the pairs sync again once `library_id` in the record is the new drive's identity, which the refusal does not say in words.
+
+**Closes when:** a recovery has the record name the new drive in this layout too, keeping what each pair remembers. Ledger only: the live proof of the recovery was dropped, and this layout's database is alive. R-522 and R-2174 read `library_id` too, of a job and of an account binding, and are other defects.
