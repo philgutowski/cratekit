@@ -51,8 +51,6 @@ KEBAB_LITERALS = {
         'snapshot-name-invalid',
         'snapshot-settings',
         'snapshot-share',
-        'store-archive',  # 2026-12-29, U1231
-        'store-send',  # 2026-12-29, U1231
     ],
     'modules/tools/backup_record.py': ['utf-8'],  # 2026-11-21, U317
     'modules/tools/backup_rotation.py': [  # 2026-12-10, U1102
@@ -61,6 +59,10 @@ KEBAB_LITERALS = {
         'snapshot-rotation-failed',
         'snapshot-rotation-listing-failed',
         'snapshot-rotation-purge-failed',
+    ],
+    'modules/tools/backup_stores.py': [  # 2026-12-29, U1231
+        'store-archive',
+        'store-send',
     ],
     'modules/tools/mastering.py': [
         '24-bit',
