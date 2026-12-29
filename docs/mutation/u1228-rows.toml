@@ -1,0 +1,48 @@
+name = "u1228"
+pass_kind = "light"
+
+[[rows]]
+id = "S1_stats_a_sheet"
+description = "app.js SHEETS: Stats is no longer a sheet over the deck, so a deal landing under it is never drawn"
+file = "src/cratekit/swipe/web/app.js"
+surface = "user"
+tests = ["tests/test_swipe_web.py::test_every_sheet_is_in_the_one_list_the_deck_reads_and_the_cache_moved_for_u1228"]
+old = '''const SHEETS = new Set(["source", "history", "genres", "stats"]);'''
+new = '''const SHEETS = new Set(["source", "history", "genres"]);'''
+
+[[rows]]
+id = "S2_drawing_reads_the_list"
+description = "app.js renderDeck: the drawing names the screens by hand again, Stats left out"
+file = "src/cratekit/swipe/web/app.js"
+surface = "user"
+tests = ["tests/test_swipe_web.py::test_every_sheet_is_in_the_one_list_the_deck_reads_and_the_cache_moved_for_u1228"]
+old = '''  if (!deckShown()) return;'''
+new = '''  if (!["deck", "source", "history", "genres"].includes(app.dataset.screen)) return;'''
+
+[[rows]]
+id = "S3_clip_reads_the_list"
+description = "app.js resume: the clip names the screens by hand again, Stats left out, so it stays silent on return"
+file = "src/cratekit/swipe/web/app.js"
+surface = "user"
+tests = ["tests/test_swipe_web.py::test_every_sheet_is_in_the_one_list_the_deck_reads_and_the_cache_moved_for_u1228"]
+old = '''document.visibilityState === "hidden") || !deckShown()'''
+new = '''document.visibilityState === "hidden") || !["deck", "source", "history", "genres"].includes(app.dataset.screen)'''
+
+[[rows]]
+id = "S4_installed_app_updates"
+description = "sw.js CACHE: the shell cache keeps its old name, so an installed phone keeps the old page"
+file = "src/cratekit/swipe/web/sw.js"
+surface = "user"
+tests = ["tests/test_swipe_web.py::test_every_sheet_is_in_the_one_list_the_deck_reads_and_the_cache_moved_for_u1228"]
+old = '''const CACHE = "sift-shell-23";'''
+new = '''const CACHE = "sift-shell-22";'''
+
+[[rows]]
+id = "S5_stats_drawn_over_the_deck"
+description = "app.css: the deck is not kept under the Stats sheet by the stylesheet"
+file = "src/cratekit/swipe/web/app.css"
+surface = "user"
+tests = ["tests/test_swipe_web.py::test_every_sheet_is_in_the_one_list_the_deck_reads_and_the_cache_moved_for_u1228"]
+old = '''#app[data-screen="genres"] #screen-deck,
+#app[data-screen="stats"] #screen-deck { display: flex; }'''
+new = '''#app[data-screen="genres"] #screen-deck { display: flex; }'''

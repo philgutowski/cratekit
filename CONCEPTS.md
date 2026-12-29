@@ -314,6 +314,10 @@ counts calls and rate limits, and allows one call in flight. Settings are
 `[provider]`.
 - **Trip**: six consecutive rate limit answers, or a `Retry-After` at or above
   the cooldown; parks the job like an interrupt.
+- **Silence**: a call that cannot connect within `connect_timeout_s` (10) or
+  hears nothing for `read_timeout_s` (60) ends as `ProviderNoAnswer` and lets the
+  lock go (U1223). Never a limit on how long an answer takes, and after a write
+  never said as refused: it may have landed.
 - **Cooldown**: the window after a trip, in the gate's state file; every opener
   refuses until it lifts.
 - **Call ceiling**: most calls per `crate` invocation,
