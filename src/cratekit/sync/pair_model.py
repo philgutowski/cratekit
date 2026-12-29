@@ -626,6 +626,13 @@ class PairPlan:
     account_adds: tuple[str, ...] = ()
     account_removes: tuple[str, ...] = ()
     account_order: tuple[str, ...] | None = None
+    #: R-3131. The order the account is given instead where rekordbox is skipped, whose sync adds
+    #: a row last there and keeps the place it is owed (R-3081).
+    order_skipping: tuple[str, ...] | None = None
+    #: R-3131. Whether ``account_order`` puts a row this write adds before a track not read there.
+    adds_before: bool = False
+    #: R-3131. The account tracks this write's order, or one before it, put just before one not read.
+    put_before: tuple[str, ...] = ()
     #: Rekordbox rows the account has no track for, named with the reason.
     unmatched: tuple[Named, ...] = ()
     #: Account tracks the library lacks, by remote id, as the intake job freezes them.
@@ -673,9 +680,14 @@ class PairPlan:
     #: R-3044. Whether a later plan tells who changed the order from what this write leaves
     #: on each side: the account's order is written, and a sync has recorded the pair.
     order_judged: bool = False
+    #: R-3126. The order of the ``pairs.OrderLeft`` in the kept one's ``before`` this plan is
+    #: judged from, the account being read in it, or empty where it is judged from the kept one.
+    stood_before: tuple[str, ...] = ()
     #: R-3049. The orders a stopped write's own moves can have left the account in, empty where
     #: a sync since kept an order; and the one a stopped write began from.
     stop_ways: tuple[tuple[str, ...], ...] = ()
+    #: R-3124. Those of a stop after another, said still where each sync since kept only a list's.
+    stop_left: tuple[tuple[str, ...], ...] = ()
     stop_began: tuple[str, ...] = ()
     #: R-3085. Each way the account's order is known to have gone before this write, a list from
     #: which the provider may serve again, with when a snapshot let go of it, "" for one since.

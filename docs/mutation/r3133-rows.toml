@@ -1,0 +1,224 @@
+name = "r3133"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_never_asked"
+description = "plan_pair: only a track not read asks for the place"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_unread_place.py::test_a_row_a_skipped_sync_added_last_goes_before_it_once_it_reads",
+    "tests/test_sync_pair_unread_place.py::test_it_passes_a_track_with_no_row_once_either_reads",
+]
+old = '''        if late and (followed or again):
+'''
+new = '''        if late and followed:
+'''
+
+[[rows]]
+id = "R2_not_counted"
+description = "plan_pair: one that reads again is left out of those the row may go before"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_unread_place.py::test_a_row_a_skipped_sync_added_last_goes_before_it_once_it_reads",
+    "tests/test_sync_pair_unread_place.py::test_it_passes_a_track_with_no_row_once_either_reads",
+]
+old = '''{**again, **followed}, late | absent'''
+new = '''{**followed}, late | absent'''
+
+[[rows]]
+id = "R3_still_reads"
+description = "plan_pair: one that reads again stops the row passing, as any track that reads"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_unread_place.py::test_a_row_a_skipped_sync_added_last_goes_before_it_once_it_reads",
+    "tests/test_sync_pair_unread_place.py::test_it_passes_a_track_with_no_row_once_either_reads",
+]
+old = '''still = [one for one in account_now if alias(one) not in again]'''
+new = '''still = [one for one in account_now]'''
+
+[[rows]]
+id = "R4_any_reads"
+description = "plan_pair: every track that reads may be passed, moved between them since or not"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_unread_place.py::test_a_row_put_behind_it_in_rekordbox_since_stays_behind_once_it_reads",
+    "tests/test_sync_pair_unread_place.py::test_a_row_taken_off_in_rekordbox_since_comes_back_where_tidal_has_it",
+]
+old = '''again = {alias(one): one for one in reversed(account_now) if alias(one) in behind}'''
+new = '''again = {alias(one): one for one in reversed(account_now) if alias(one) not in late}'''
+
+[[rows]]
+id = "R5_merge_not_told"
+description = "plan_pair: the order is not handed to the merge where every track reads"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_unread_place.py::test_a_row_a_skipped_sync_added_last_goes_before_it_once_it_reads",
+    "tests/test_sync_pair_unread_place.py::test_it_passes_a_track_with_no_row_once_either_reads",
+]
+old = '''    if followed or keeping or stay or kept_before:
+'''
+new = '''    if followed or keeping or stay:
+'''
+
+[[rows]]
+id = "R6_unread_said"
+description = "plan_pair: the gate names a track not read that the row only passes on its way"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_unread_place.py::test_the_gate_names_only_a_track_the_row_was_put_just_before",
+    "tests/test_sync_pair_unread_place.py::test_nor_says_it_of_one_not_read_that_the_row_does_not_pass",
+]
+old = '''unread_behind=before_unread and'''
+new = '''unread_behind=bool(kept_before) and'''
+
+[[rows]]
+id = "R7_unread_unwritten"
+description = "plan_pair: Tidal is not written the place before a track still not read"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_unread_place.py::test_a_row_a_skipped_sync_added_last_stays_before_it",
+    "tests/test_sync_pair_unread_place.py::test_the_gate_says_tidals_order_puts_it_behind_the_row",
+]
+old = '''put_before = bool(kept_before) and'''
+new = '''put_before = False and'''
+
+[[rows]]
+id = "R8_short"
+description = "plan_pair: a sync served a short list does not ask, and writes rekordbox the order Tidal left"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_unread_place.py::test_a_list_served_short_once_it_reads_forgets_no_place",
+]
+old = '''as_key=as_key) if late else frozenset()'''
+new = '''as_key=as_key) if late and short is None else frozenset()'''
+
+[[rows]]
+id = "R9_past_one_ahead"
+description = "_left_behind: past a track rekordbox has ahead of the row"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_unread_place.py::test_one_that_read_all_along_moved_between_since_is_not_passed",
+]
+old = '''            if rows.get(one, len(rows)) < rows[key]:
+                break
+'''
+new = '''            if rows.get(one, len(rows)) < rows[key]:
+                continue
+'''
+
+[[rows]]
+id = "R10_the_nearest"
+description = "_left_behind: the nearest track alone"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_unread_place.py::test_a_row_a_skipped_sync_added_last_goes_before_it_once_it_reads",
+    "tests/test_sync_pair_unread_place.py::test_it_passes_a_track_with_no_row_once_either_reads",
+]
+old = '''                break
+            found.add((one, key))
+'''
+new = '''                break
+            found.add((one, key))
+            break
+'''
+
+[[rows]]
+id = "R11_no_row"
+description = "_left_behind: one rekordbox has no row for ends it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_unread_place.py::test_a_row_a_skipped_sync_added_last_goes_before_it_once_it_reads",
+    "tests/test_sync_pair_unread_place.py::test_it_passes_a_track_with_no_row_once_either_reads",
+]
+old = '''rows.get(one, len(rows)) < rows[key]'''
+new = '''rows.get(one, -1) < rows[key]'''
+
+[[rows]]
+id = "R12_put_behind_since"
+description = "_left_behind: a track the row was put behind in rekordbox since is one still"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_unread_place.py::test_a_row_put_behind_it_in_rekordbox_since_stays_behind_once_it_reads",
+    "tests/test_sync_pair_unread_place.py::test_a_row_taken_off_in_rekordbox_since_comes_back_where_tidal_has_it",
+]
+old = '''    return frozenset({one for one, _key in found} - since)
+'''
+new = '''    return frozenset({one for one, _key in found})
+'''
+
+[[rows]]
+id = "R13_a_guess_counts"
+description = "_left_behind: a place a sync gave a row it was not served is read as a person's"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_unread_place.py::test_a_place_a_short_list_gave_the_row_itself_moves_nothing",
+    "tests/test_sync_pair_unread_place.py::test_two_rows_added_together_are_not_parted_by_a_short_list_without_one",
+]
+old = '''    if any(alias(track) in late for one in kept.unseen for track in one.tracks):
+'''
+new = '''    if any(alias(track) in late for one in kept.unseen for track in one.moved):
+'''
+
+[[rows]]
+id = "R14_taken_off_since"
+description = "_left_behind: a row taken off in rekordbox since is put there all the same"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_unread_place.py::test_a_row_put_behind_it_in_rekordbox_since_stays_behind_once_it_reads",
+    "tests/test_sync_pair_unread_place.py::test_a_row_taken_off_in_rekordbox_since_comes_back_where_tidal_has_it",
+]
+old = '''now.get(key, len(now))}'''
+new = '''now.get(key, -1)}'''
+
+[[rows]]
+id = "R15_held_past_the_row"
+description = "plan_pair: a track kept in rekordbox's place goes behind the rows of the last whole sync alone"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_unread_place.py::test_a_row_put_before_one_whose_place_a_person_gave_goes_before_it_once_it_reads",
+    "tests/test_sync_pair_unread_place.py::test_a_row_the_add_left_last_carries_no_held_track_past_another",
+]
+old = '''                last=late,
+'''
+new = '''                last=(),
+'''
+
+[[rows]]
+id = "R16_held_weighs_with_it"
+description = "plan_pair: a row added last counts among the rows a kept track goes by"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_unread_place.py::test_a_row_put_before_one_whose_place_a_person_gave_goes_before_it_once_it_reads",
+    "tests/test_sync_pair_unread_place.py::test_a_row_the_add_left_last_carries_no_held_track_past_another",
+]
+old = '''                held_then=held_then,
+                # R-3133. One'''
+new = '''                held_then=held_then | late,
+                # R-3133. One'''
+
+[[rows]]
+id = "R17_any_row_behind"
+description = "_left_behind: a row that already stood behind the track in rekordbox reads as put there since"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_unread_place.py::test_two_rows_each_put_before_one_that_reads_again_go_before_their_own",
+]
+old = '''for one, key in found if now.get'''
+new = '''for one, _key in found for key in late if now.get'''

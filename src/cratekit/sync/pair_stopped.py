@@ -952,6 +952,21 @@ def finished(now: Sequence[str], target: Sequence[str]) -> tuple[str, ...]:
     return tuple(result)
 
 
+def carried(start: Sequence[str], order: Iterable[str], there: Sequence[str]) -> tuple[str, ...]:
+    """The order ``there`` as the moves planned from ``start`` toward ``order`` leave it (R-3123).
+
+    THE ADAPTER SENDS EACH BY ITS PLACE in the list it read, so where the account really
+    stands as ``there``, whatever is at that place moves, not the track that was meant.
+    The two hold as many tracks.
+    """
+    now, result = list(start), list(there)
+    for one in front_moves(now, order):
+        at = now.index(one)
+        now.insert(0, now.pop(at))
+        result.insert(0, result.pop(at))
+    return tuple(result)
+
+
 def reached(start: Sequence[str], target: Sequence[str], now: Sequence[str]) -> bool:
     """Whether the account's order ``now`` is one a write ordering ``start`` toward ``target`` left.
 
@@ -1134,25 +1149,27 @@ def reordered(kept: Sequence[str], now: Sequence[str]) -> bool:
     ]
 
 
-def told_since(kept: Any, readings: Iterable[Sequence[str]]) -> bool:
-    """Whether one of ``readings`` shows the account in none of the orders ``kept`` leaves in doubt, its adds landed (R-3086).
+def in_doubt(
+    kept: Any, readings: Iterable[Sequence[str]], orders: Iterable[tuple[str, ...]] | None = None
+) -> tuple[tuple[str, ...], ...]:
+    """The orders ``kept`` leaves in doubt that no list in ``readings`` tells the account is not in, its adds landed (R-3086).
 
-    ``kept`` is a ``pairs.OrderLeft``. ONLY A LIST HOLDING ONE OF ``kept.added`` is from after
-    those adds, so none before them tells which order they landed on. ONE IN ANY OTHER ORDER
-    TELLS, a person having moved the account since, and never one short of a track that would
-    tell two of them apart, since it shows both.
+    ``kept`` is a ``pairs.OrderLeft``, and ``orders`` those asked of where not its ``may_stand``
+    (R-3126). ONLY A LIST HOLDING ONE OF ``kept.added`` is from after those adds, so none before
+    them tells which order they landed on. ONE NOT SHOWING AN ORDER ENDS THE DOUBT OVER IT,
+    whether it shows another of them (R-3124) or a person moved the account since, and never one
+    short of a track that would tell two apart, since it shows both.
     """
     added = set(kept.added)
-    return any(
-        not added.isdisjoint(reading) and not any(shows(order, reading) for order in kept.may_stand)
-        for reading in readings
-    )
+    since = [reading for reading in readings if not added.isdisjoint(reading)]
+    asked = kept.may_stand if orders is None else orders
+    return tuple(order for order in asked if all(shows(order, reading) for reading in since))
 
 
 __all__ = [
     "Asked", "LeftOnBoth", "Owed", "StoppedWrite", "account_left", "adds_moved", "account_of", "asked_lately", "asked_row", "asked_rows",
-    "began_before", "doubted_since", "finished", "front_moves", "known_off", "last_sent", "left_on_both", "left_out", "may_be_from_before",
+    "began_before", "carried", "doubted_since", "finished", "front_moves", "in_doubt", "known_off", "last_sent", "left_on_both", "left_out", "may_be_from_before",
     "may_have_placed",
     "moving_step", "row_of", "shows", "ordering_step", "passed", "passed_by", "positions", "reached", "reordered", "stood_before",
-    "stopped_writes", "told_since", "went_since", "with_dates"
+    "stopped_writes", "went_since", "with_dates"
 ]
