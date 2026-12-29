@@ -23,6 +23,10 @@ removed: memberships and that one playlist node, never a track, a file or a
 row of the collection. Every removal is a change, so the verb is always
 rehearsed (U1092). The plan is taken again on the write handle.
 
+INBOX IS LEFT IN ORDER (U1248), by the landing's own step in the same commit,
+so the playlists made read on top and never under Analyze. Each row already in
+INBOX that moves is in the plan and its digest, a change to the rehearsal rule.
+
 Layer: modules. It opens no database of its own: the verb hands it a handle.
 """
 
@@ -30,7 +34,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -38,7 +42,16 @@ from cratekit.acquire import match_cli
 from cratekit.cli.output import digest_of
 from cratekit.core import config, convergence, rb_writer, session, taxonomy, tree_registry
 from cratekit.core.cause import Remedy, refuse
-from cratekit.intake import account_playlists, batch_name, ingest, native, refill, rotate
+from cratekit.intake import (
+    account_playlists,
+    batch_name,
+    inbox_join,
+    inbox_order,
+    ingest,
+    native,
+    refill,
+    rotate,
+)
 from cratekit.intake.set_playlist import Left
 from cratekit.write import trees
 
@@ -167,6 +180,11 @@ class SplitPlan:
     unplanned_left: tuple[tuple[str, Left], ...] = ()
     #: Each batch row's title, for the screen; never digested.
     titles: Mapping[str, str] = field(default_factory=dict, compare=False)
+    #: Each live INBOX row already there that the order moves, ``(playlist id, place now)`` (U1248).
+    inbox_moves: tuple[tuple[str, int], ...] = ()
+    #: What the order is read with: Archive's name, and :func:`inbox_join.raised`'s answer.
+    old_display: str | None = None
+    raised: Mapping[str, datetime] = field(default_factory=dict, compare=False)
     digest: str = ""
 
     def moved(self) -> tuple[str, ...]:
@@ -225,6 +243,8 @@ def identity(plan: SplitPlan) -> dict[str, Any]:
     }
     if plan.unplanned_left:
         found["unplanned_left"] = [[name, one.identity()] for name, one in plan.unplanned_left]
+    if plan.inbox_moves:
+        found["inbox_moves"] = [list(one) for one in plan.inbox_moves]
     return found
 
 
@@ -543,8 +563,28 @@ def plan_split(
         targets=targets,
         unplanned_left=emptied,
         titles=_titles(db, members),
+        old_display=inbox_order.archive_display(declared),
+        raised=inbox_join.raised(batch_name.records(cfg)),
     )
+    plan = replace(plan, inbox_moves=_inbox_moves(db, plan))
     return replace(plan, digest=digest_of(identity(plan)))
+
+
+def _inbox_moves(db: Any, plan: SplitPlan) -> tuple[tuple[str, int], ...]:
+    """Each row the split leaves in INBOX that putting it in order moves, none for a plan of nothing."""
+    if not plan.writes:
+        return ()
+    there = [
+        one
+        for _row, one in native.inbox_children(db, plan.root_id, plan.old_display, raised=plan.raised)
+        if not (plan.empties and one.playlist_id == plan.batch_playlist_id)
+    ]
+    top = max((one.seq for one in there), default=0)
+    made = [
+        inbox_order.Child(f"<new {at}>", inbox_order.SORTED, datetime.now(), top + at)
+        for at in range(1, 1 + sum(1 for one in plan.targets if not one.playlist_id))
+    ]
+    return inbox_order.moves(there, made)
 
 
 def native_members(db: Any, playlist_id: str) -> tuple[str, ...]:
@@ -633,8 +673,8 @@ def apply_split(
 
     The plan is taken again on this handle first and a moved digest refuses.
     The new playlists and their memberships, an adopted playlist brought to
-    order, the claimed rows out of the batch and an emptied batch removed, all
-    in one commit admitting a soft delete in the membership and playlist tables.
+    order, the claimed rows out of the batch, an emptied batch removed and INBOX
+    put in order, all in one commit admitting a soft delete in the membership and playlist tables.
     """
     watched = rotate.watched_roots(analysis_roots)
     registry = tree_registry.read(cfg)
@@ -680,6 +720,7 @@ def apply_split(
                 )
             else:
                 moved = rb_writer.remove_memberships(db, batch, plan.moved())
+            native.put_inbox_in_order(db, plan, anchor, plan.raised)
             rb_writer.commit_guarded(db, removals=REMOVALS)
         except BaseException:
             trees.rollback_quietly(db)

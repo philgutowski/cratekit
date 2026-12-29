@@ -433,6 +433,11 @@ def collection_facts(rows: native.NativePlan) -> dict[str, Any]:
             else "nothing, since no row is added"
         ),
     }
+    if rows.inbox_moves:
+        # U1248: at most these, since how many playlists the write makes is known only then.
+        facts["inbox order"] = "up to " + inbox_order.order_said(
+            rows.root_name, rows.inbox_moves, last=rows.old_display, bottom=native.ANALYZE
+        )
     if rows.set_job_id:
         facts["inbox playlist"] = rows.playlist
         if rows.batch_playlist_id:
@@ -1660,10 +1665,7 @@ def classify(rows: native.NativePlan) -> rehearsal_rule.Classified:
         if one.joined is not None and settled is not None:
             changed.extend(one.joined.changes(settled))
     # INBOX NEWEST FIRST (U1119): a row already in INBOX the new playlists push down.
-    changed.extend(
-        f"the playlist {key} already in INBOX at place {place} moves, as INBOX is put newest first"
-        for key, place in getattr(rows, "inbox_moves", ())
-    )
+    changed.extend(inbox_order.moves_said(getattr(rows, "inbox_moves", ())))
     changed.extend(getattr(rows, "filing_unread", ()))
     return rehearsal_rule.Classified(adds=adds, changes=len(changed), changed=tuple(changed))
 
