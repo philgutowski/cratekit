@@ -1,9 +1,9 @@
-"""Seams between packages, enforced as tests: the import rules (U296).
+"""Seams between packages, enforced as tests: the import rules (U296, U1227).
 
 U290 point 4: each feature module reaches the core only through a small named
 interface, and toggling a module off leaves nothing dangling.
-``tests/test_layering.py`` holds import direction; this holds reach. Four
-rules, each with a per package allowance under ``tests/ratchets/imports/``
+``tests/test_layering.py`` holds import direction between layers; this holds
+reach, and the direction between features, which share one layer. Four rules, each with a per package allowance under ``tests/ratchets/imports/``
 that only shrinks:
 
 1. **No private name crosses a package.**
@@ -26,6 +26,12 @@ And one ceiling: the count of distinct core names feature packages use may
 not grow. An allowance line is one crossing per package and name, so a split
 module adds no line, and since U331 every allowance is empty and a line put
 back fails. The script reads the lists below as literals.
+
+And one direction (U1227): a feature imports only from a feature below it in
+``PACKAGE_ORDER``. The imports that pointed up when it landed are listed under
+``tests/ratchets/direction/`` by module pair and name, beside the size of the
+largest circle of modules. Both only go down, and ``scripts/refactor_measure.py
+direction --refresh`` lowers both.
 """
 
 from __future__ import annotations
@@ -200,6 +206,17 @@ TOGGLE_HOMES = {
 #: envelope. No trade was open: it replaces no name a feature package used, and the
 #: alternative was a copy of the rule in acquire and another in sync.
 CORE_NAMES_CEILING = 442
+
+#: The feature packages from bottom to top (U1227): a feature may import only from one below
+#: it. It is the order with the fewest imports pointing the other way, measured by trying
+#: every order. A NEW PACKAGE GOES AT THE END, where it may import every feature and none
+#: below may import it; it moves down only when another feature must import it, to just below
+#: that one. The last five are imported by no feature, so they stand above all the rest.
+PACKAGE_ORDER = (
+    "deletion", "acquire", "adopt", "modules.reports", "modules.outbound", "intake", "modules",
+    "tagging", "analysis", "modules.tools", "label", "favorites", "sync", "export", "organize",
+    "swipe", "vocals", "backup", "master", "session", "setbuilder", "skills",
+)
 
 
 # ── Fixtures: a package of synthetic modules ─────────────────────────────────
@@ -763,6 +780,135 @@ def test_a_module_that_answers_for_any_name_has_every_attribute_counted():
     }
 
 
+# ── The direction between features (U1227) ───────────────────────────────────
+
+ORDER = ("intake", "sync", "swipe")
+SWIPE = "def files_removed(): ...\ndef other(): ...\n"
+UP = {"intake": ["intake.land > swipe.apply", "intake.land > swipe.apply files_removed"]}
+
+
+def _up(tree, order=ORDER) -> dict[str, list[str]]:
+    return _lines(measure.upward(tree, order))
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        pytest.param("from cratekit.swipe.apply import files_removed\n", id="at-the-top"),
+        pytest.param(
+            "def land():\n    from cratekit.swipe.apply import files_removed\n",
+            id="inside-a-function"),
+        pytest.param("from ..swipe.apply import files_removed\n", id="a-relative-import"),
+        pytest.param(
+            "from cratekit.swipe import apply\n\napply.files_removed()\n",
+            id="a-name-read-off-the-module"),
+    ])
+def test_an_import_of_a_feature_above_is_found_by_its_module_pair_and_its_name(source):
+    assert _up(_tree(intake__land=source, swipe__apply=SWIPE)) == UP
+
+
+@pytest.mark.parametrize(
+    "modules",
+    [
+        pytest.param(
+            {"swipe__apply": "from cratekit.intake.land import run\n", "intake__land": ""},
+            id="a-feature-below"),
+        pytest.param(
+            {"intake__land": "from cratekit.intake.plan import run\n", "intake__plan": ""},
+            id="its-own-feature"),
+        pytest.param(
+            {
+                "intake__land": "from cratekit.core.config import load\n",
+                "core__config": "from cratekit.swipe.apply import other\n",
+                "cli__main": "from cratekit.swipe.apply import other\n",
+                "swipe__apply": SWIPE,
+            },
+            id="core-and-the-shell-which-the-layers-hold"),
+        pytest.param(
+            {
+                "intake__land": (
+                    "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n"
+                    "    from cratekit.swipe import apply\n"
+                    "    from cratekit.swipe.apply import other\n\n"
+                    "def run(plan: apply.files_removed, then: other): ...\n"
+                ),
+                "swipe__apply": SWIPE,
+            },
+            id="a-type-only-import-and-what-an-annotation-reads-off-it"),
+    ])
+def test_an_import_that_points_down_or_never_runs_is_not_found(modules):
+    assert _up(_tree(**modules)) == {}
+
+
+def test_a_package_missing_from_the_order_fails_with_where_to_put_it_and_is_read_as_the_top():
+    tree = _tree(intake__land="from cratekit.karaoke.sing import go\n", karaoke__sing="",
+                 sync__run="", swipe__apply="", core__config="")
+    packages = [measure.package_of_path(path) for path in tree.sources]
+    (problem,) = measure.order_problems(packages, ORDER)
+    assert "the feature package karaoke is not in PACKAGE_ORDER" in problem
+    assert "Put it at the end, the top" in problem
+    assert list(_up(tree)) == ["intake"]
+    assert measure.order_problems(packages, (*ORDER, "karaoke")) == []
+
+
+def test_a_package_the_order_names_twice_or_that_is_gone_fails():
+    problems = measure.order_problems(["intake", "core"], ("intake", "sync", "intake"))
+    assert ["sync, which is not a feature package any more" in problems[0],
+            "intake more than once" in problems[1], len(problems)] == [True, True, 2]
+
+
+def _problems(found, allowed, circle=0, limit=0) -> list[str]:
+    counted = [{package: collections.Counter(lines) for package, lines in each.items()}
+               for each in (found, allowed)]
+    return measure.direction_problems(*counted, circle, limit)
+
+
+def test_the_list_holds_what_is_on_it_and_a_new_pair_or_a_new_name_fails_with_what_to_do():
+    assert _problems(UP, UP) == []
+    for allowed, new in (({}, UP["intake"]), ({"intake": UP["intake"][:1]}, UP["intake"][1:])):
+        (problem,) = _problems(UP, allowed)
+        assert problem.splitlines()[1:] == [f"  {line}" for line in new]
+        assert "Move what both need into the lower feature" in problem
+        assert "Never add a line to tests/ratchets/direction/" in problem
+
+
+def test_an_import_removed_and_left_on_the_list_fails_with_the_command_that_takes_it_off():
+    for found in ({}, {"intake": UP["intake"][:1]}):
+        (problem,) = _problems(found, UP)
+        assert problem.splitlines()[-1] == "  intake.land > swipe.apply files_removed"
+        assert f"Run `{measure.REFRESH}` and commit" in problem
+
+
+#: Three modules in a circle, one leg of it inside a function; ``sync.aside`` only looks in.
+CIRCLE = {
+    "intake__land": "def land():\n    from cratekit.swipe import apply\n",
+    "swipe__apply": "from cratekit.sync import run\n",
+    "sync__run": "from cratekit.intake import land\n",
+    "sync__aside": "from cratekit.sync import run\n",
+}
+
+
+def test_the_largest_circle_is_the_modules_that_all_reach_each_other():
+    circle = ["cratekit.intake.land", "cratekit.swipe.apply", "cratekit.sync.run"]
+    smaller = {"label__a": "from cratekit.label import b\n", "label__b": "from . import a\n"}
+    assert measure.largest_circle(_tree(**CIRCLE, **smaller)) == circle
+    back = "from cratekit.sync import aside\n"
+    grown = {**CIRCLE, "swipe__apply": CIRCLE["swipe__apply"] + back}
+    assert measure.largest_circle(_tree(**grown)) == sorted([*circle, "cratekit.sync.aside"])
+    typed = f"from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    {back}"
+    grown["swipe__apply"] = typed + CIRCLE["swipe__apply"]
+    assert measure.largest_circle(_tree(**grown)) == circle
+    assert measure.largest_circle(_tree(sync__aside=CIRCLE["sync__aside"], sync__run="")) == []
+
+
+def test_a_circle_one_larger_fails_and_one_smaller_asks_for_the_limit_to_be_lowered():
+    assert _problems({}, {}, circle=3, limit=3) == []
+    (larger,) = _problems({}, {}, circle=4, limit=3)
+    assert "has 4 modules, over the limit of 3" in larger and "only goes down" in larger
+    (smaller,) = _problems({}, {}, circle=2, limit=3)
+    assert "has 2 modules, under the limit of 3" in smaller and measure.REFRESH in smaller
+
+
 # ── The lists and the readings they depend on ────────────────────────────────
 
 
@@ -792,6 +938,7 @@ def test_the_script_reads_these_lists_from_this_file():
     assert rules.interface == CORE_INTERFACE
     assert rules.homes == TOGGLE_HOMES
     assert rules.names_ceiling == CORE_NAMES_CEILING
+    assert rules.order == PACKAGE_ORDER
 
 
 def test_the_script_reads_the_registry_as_the_package_declares_it():
@@ -910,7 +1057,7 @@ def test_no_package_crosses_a_seam_beyond_its_allowance():
     """All four rules and the ceiling over one reading, so the package is parsed once."""
     sources = measure.read_sources(REPO_ROOT, [measure.SOURCE])
     tree = measure.Tree(sources)
-    rules = measure.Rules(CORE_INTERFACE, TOGGLE_HOMES, CORE_NAMES_CEILING)
+    rules = measure.Rules(CORE_INTERFACE, TOGGLE_HOMES, CORE_NAMES_CEILING, PACKAGE_ORDER)
     verbs = [
         measure.Verb(entry.name, entry.module, entry.builder, entry.module_id)
         for entry in registry.landed_entries()
@@ -945,3 +1092,14 @@ def test_no_package_crosses_a_seam_beyond_its_allowance():
         f"of {CORE_NAMES_CEILING}. `scripts/refactor_measure.py imports --names` on "
         "main and on this branch lists both sets; use a name already there."
     )
+
+
+def test_no_feature_imports_a_feature_above_it_beyond_the_list_and_the_circle_has_not_grown():
+    """U1227. The list and the limit equal the tree, so neither can hold room to grow into."""
+    tree = measure.Tree(measure.read_sources(REPO_ROOT, [measure.SOURCE]))
+    found, circle = measure.upward(tree, PACKAGE_ORDER), measure.largest_circle(tree)
+    problems = measure.order_problems(map(measure.package_of_path, tree.sources), PACKAGE_ORDER)
+    problems += measure.direction_problems(
+        found, measure.read_allowances(REPO_ROOT, measure.DIRECTION_ALLOWANCES),
+        len(circle), measure.read_limit(REPO_ROOT))
+    assert not problems, "\n\n".join(problems)

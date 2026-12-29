@@ -1,6 +1,6 @@
 """Tests for ``scripts/refactor_measure.py``, the one measure of U290's refactor (U296).
 
-The line classifier, the file list, packages, outside names, and the six commands
+The line classifier, the file list, packages, outside names, and the seven commands
 end to end over a small repository in a temporary directory. Nothing reads the
 real tree: its numbers sit in the unit's record, and a second read would cost more.
 """
@@ -40,6 +40,7 @@ RULES = (
     'CORE_INTERFACE = ("config",)\n'
     'TOGGLE_HOMES = {"labels": ("cratekit.label",), "repair": ()}\n'
     "CORE_NAMES_CEILING = 3\n"
+    'PACKAGE_ORDER = ("sync", "label")\n'
 )
 REGISTRY = (
     "ENTRIES = (\n"
@@ -407,6 +408,45 @@ def test_prune_takes_a_package_and_never_a_path_to_another_directorys_file(repo)
     code, out = _run(repo, "prune", "../imports/sync")
     assert code == 2 and "../imports/sync: no allowance file by that name" in out
     assert seams.read_text() == before
+
+
+def _direct(repo: Path, limit: int, *lines: str) -> tuple[Path, Path]:
+    _allow(repo, measure.DIRECTION_ALLOWANCES, "sync", list(lines))
+    path = repo / measure.CIRCLE_LIMIT
+    path.write_text(f"# only goes down\n{limit}\n")
+    return repo / measure.DIRECTION_ALLOWANCES / "sync.txt", path
+
+
+PAIR = ("sync.cli > label.registry", "sync.cli > label.registry Registry")
+
+
+def test_direction_prints_what_points_up_and_the_circle_and_is_clean_on_its_list(repo):
+    _direct(repo, 0, *PAIR)
+    code, out = _run(repo, "direction")
+    assert code == 0 and "\n".join(PAIR) in out
+    assert "1 module pairs point up, over 1 names; the largest circle has 0 modules, its limit 0" in out
+    (repo / SOURCE / "label" / "registry.py").write_text("from cratekit.sync import cli\n")
+    code, out = _run(repo, "direction")
+    assert code == 1 and "  label.registry\n  sync.cli\n" in out and "over the limit of 0" in out
+
+
+def test_refresh_takes_what_is_gone_off_the_list_and_lowers_the_limit(repo):
+    kept, limit = _direct(repo, 4, *PAIR, "sync.cli > label.gone", "sync.cli > label.gone name")
+    code, out = _run(repo, "direction")
+    assert code == 1 and "still on the list" in out and "under the limit of 4" in out
+    code, out = _run(repo, "direction", "--refresh")
+    assert code == 0 and "sync.txt: 2 lines removed" in out and "4 lowered to 0" in out
+    assert kept.read_text() == "# what this file is\n# and how it shrinks\n" + "\n".join(PAIR) + "\n"
+    assert limit.read_text() == "# only goes down\n0\n"
+
+
+def test_refresh_adds_no_line_and_raises_no_limit(repo):
+    kept, limit = _direct(repo, 0)
+    (repo / SOURCE / "label" / "registry.py").write_text("from cratekit.sync import cli\n")
+    before = kept.read_text(), limit.read_text()
+    code, out = _run(repo, "direction", "--refresh")
+    assert (kept.read_text(), limit.read_text()) == before
+    assert code == 1 and PAIR[0] in out and "over the limit of 0" in out
 
 
 @pytest.mark.parametrize("command", ["lines", "duplicates"])

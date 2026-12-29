@@ -1,0 +1,31 @@
+# What adopt imports from a feature above it in PACKAGE_ORDER (U1227): a module pair, then each
+# name used over it. Lines only leave. After removing an import, run
+#   .venv/bin/python scripts/refactor_measure.py direction --refresh
+# A line is written by hand only to follow a module that was renamed or split.
+adopt.apply_cli > intake.rehearsal_rule
+adopt.apply_cli > intake.rehearsal_rule Requirement
+adopt.apply_cli > intake.rehearsal_verbs
+adopt.apply_cli > intake.rehearsal_verbs VERDICT_SKIPPED
+adopt.apply_cli > intake.rehearsal_verbs Verb
+adopt.apply_cli > intake.rehearsal_verbs assert_may_apply
+adopt.apply_cli > intake.rehearsal_verbs facts
+adopt.apply_cli > intake.rehearsal_verbs prove
+adopt.apply_cli > intake.rehearsal_verbs rehearse
+adopt.apply_cli > intake.rehearsal_verbs requirement
+adopt.apply_cli > intake.rehearsal_verbs skipped
+adopt.apply_cli > intake.rehearsal_verbs verdict
+adopt.filing_rule > intake.land_native
+adopt.filing_rule > intake.land_native gap_changes
+adopt.filing_rule > intake.rehearsal_rule
+adopt.filing_rule > intake.rehearsal_rule Classified
+adopt.move_cli > intake.rehearsal_rule
+adopt.move_cli > intake.rehearsal_rule Classified
+adopt.move_cli > intake.rehearsal_rule Requirement
+adopt.move_cli > intake.rehearsal_verbs
+adopt.move_cli > intake.rehearsal_verbs Verb
+adopt.move_cli > intake.rehearsal_verbs assert_may_apply
+adopt.move_cli > intake.rehearsal_verbs facts
+adopt.move_cli > intake.rehearsal_verbs prove
+adopt.move_cli > intake.rehearsal_verbs rehearse
+adopt.move_cli > intake.rehearsal_verbs requirement
+adopt.move_cli > intake.rehearsal_verbs verdict

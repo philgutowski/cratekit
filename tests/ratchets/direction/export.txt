@@ -1,0 +1,8 @@
+# What export imports from a feature above it in PACKAGE_ORDER (U1227): a module pair, then each
+# name used over it. Lines only leave. After removing an import, run
+#   .venv/bin/python scripts/refactor_measure.py direction --refresh
+# A line is written by hand only to follow a module that was renamed or split.
+export.set_proof > organize.account
+export.set_proof > organize.account intake_by_pass
+export.set_proof > organize.filing
+export.set_proof > organize.filing folder_of_each
