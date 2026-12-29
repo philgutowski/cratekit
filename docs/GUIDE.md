@@ -3802,7 +3802,29 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   as one that stopped, was served a short list or skipped Tidal in a pair whose Tidal order
   is never written, nor after one that left a track it could not read in another place on
   each side, nor at the first sync of a pair by this version: there Tidal's order stands
-  as before, and the next move of the row is kept. Where Tidal's order
+  as before, and the next move of the row is kept. Taken out of rekordbox, such a row takes
+  its track off Tidal too, and with the track taken off Tidal the row leaves the rekordbox playlist, as
+  for a row never replaced: the one you replaced does not come back (R-3195). Nothing comes off
+  the other side where which row was the track's is not certain, and mostly what you took off comes
+  back there: the row was put in before the pair's first sync by this version, or before the rekordbox
+  database was replaced by an older one, another row of
+  the recording was in the playlist beside it at the last sync of both sides or a later one, whatever
+  its file says now, the track has several releases, the row you replaced is in the playlist again, another
+  row there now or at the last sync of both sides carries its ISRC, or had no track of its own at
+  that sync and has an ISRC that cannot be read, its file missing, the row no longer in your collection
+  or, for one put in since, no ISRC in it,
+  Tidal lists the track with no ISRC or another than the row's, Tidal's list was served short, a
+  stopped sync is still to be finished, or a sync since the last one of both sides found the track off
+  Tidal and could not say that you took it off: Tidal served a short list or no longer offered the
+  track, or did not say, or the row could not be matched. Nor, with the track taken off Tidal, where
+  the row you replaced has no ISRC or another, or the catalogue names several releases for the row put
+  in or no longer this one. Under the limits on its order above, a row put in for one that was itself put in, both of
+  those still in your collection, stays where you put it in rekordbox, and so does the first where you
+  put it back (R-3196). The last sync that recorded both sides had to have the one it replaces, with
+  its track's ISRC on it still, and one by this version had to see the first in the playlist. Not in a
+  pair whose Tidal order is never written while any track of it cannot be read, nor the first put back
+  there where a sync that skipped a side saw it before, nor in any pair where such a sync saw a third
+  row of the recording. Where Tidal's order
   leads and such a track keeps rekordbox's place, it goes in Tidal's order where every other track
   stands on the side of it rekordbox has it on, whether or not another such track
   follows Tidal. A track you added on Tidal ahead of it stays ahead of it, unless
@@ -5011,6 +5033,27 @@ does not hold the batch: it is filed, and its playlist kept and named after.
   rekordbox's Genre column keeps the old word until rekordbox reads the file
   again. The first organize after the
   mirror exists reads every difference as rekordbox's.
+- **A track Tidal moves to a new release is not one you took off** (U1242).
+  When the old release leaves a mirrored playlist and a track added there
+  carries the same ISRC, the two are one swap: nothing of the track changes,
+  nothing is taken off, added back or downloaded, and the mirror follows the
+  new release from then on. The gate counts these on a line of their own,
+  `mirror releases replaced by the service`, each named, and never among the
+  edits. If you also moved the new release to another band, genre or month,
+  that move is taken as usual.
+- **A track gone from Tidal that you may not have taken off keeps its genre and
+  energy**, its heart and its INBOX batch, and is named by `mirror-edits`: one
+  whose playlist lists its ISRC under another release, one beside a track you
+  do not hold whose title is like it (which is then not downloaded either),
+  and one Tidal no longer offers, cannot say it offers, or could not be asked
+  about. It stays kept on each playlist it left until that playlist lists it
+  again, whatever Tidal says of it later; only a track Tidal could not be asked
+  about is asked about again. If you did take it off, take it off in rekordbox
+  too. Any other removal is yours, and is taken.
+- **A run that would unfile more than `swipe.auto_apply_max_removals` tracks (50)
+  waits for you**: the gate says the count first, a yes recorded by a session
+  with no terminal is not taken (`organize-over-removal-limit`), and neither
+  side is written until you approve it in the menu bar app or at a terminal.
 - A genre folder's Peak playlist is mirrored like its bands, and an edit on
   Tidal never marks a track or moves a marked one: a track moved into
   `Deep House Peak`, and any edit of a track you marked Peak (moved to a
@@ -7064,7 +7107,7 @@ wins over the profile's preset), `[taxonomy]`, `[naming]`, `[acquisition]`,
 | `swipe.new_days` | 30 (how far back Sift's New downloads reaches by Date Added, read on the Mac) |
 | `swipe.night_clips` | 500 (how many phone clips one `crate sync night` cuts, about a second each; the rest wait for the next run) |
 | `swipe.auto_apply` | false (true applies a phone's dislikes and favourites with nobody at the gate once the swiping has stopped for a minute, U994, U1229, and when rekordbox quits with the menu bar app running, U1012) |
-| `swipe.auto_apply_max_removals` | 50 (the most tracks a run or a phone's automatic Approve may remove with nobody at the gate; a plan that removes more waits for a person, and 0 makes every removal wait, U1235) |
+| `swipe.auto_apply_max_removals` | 50 (the most tracks a run or a phone's automatic Approve may remove with nobody at the gate; a plan that removes more waits for a person, and 0 makes every removal wait, U1235; and the most an `organize` a session approves may unfile, U1242) |
 
 Each `swipe` wait is a whole number of days from 1 to 3650. `swipe.like` is
 `keep` or `playlist`, `swipe.dislike` is `remove` or `mark`, and a phone's cap

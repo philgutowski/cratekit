@@ -150,6 +150,8 @@ class FakeAccount:
         self.withdrawn: set[str] = set()
         self.offer_unknown: set[str] = set()
         self.offers_asked: list[str] = []
+        #: U1242. Each track's recording code, as a listing gives it.
+        self.isrcs: dict[str, str] = {}
         #: What this account says about a row it does not match, by identity.
         self.reasons: dict[str, str] = {}
         #: The identities whose match this account says broke a tie (U208).
@@ -410,6 +412,7 @@ class FakeAccount:
                 for one in names
                 if (playlist_id, one) in self.added_at
             },
+            isrcs={one: self.isrcs[one] for one in names if one in self.isrcs},
             listed=len(listed),
             declared=None if playlist_id in self.undeclared else len(held),
         )

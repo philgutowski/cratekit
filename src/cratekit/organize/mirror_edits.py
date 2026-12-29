@@ -1671,7 +1671,8 @@ def add_step(
     # AN EDIT LEFT BEHIND BY A BATCH THAT WENT IS NAMED HERE TOO (R-2917), or this
     # line would say no playlist was changed over one that was.
     planned = replace(planned, named=(*planned.named, *reading.left_behind))
-    counts = planned.counts()
+    # A RELEASE THE SERVICE REPLACED IS NO EDIT AND ITS OWN COUNT (U1242).
+    counts = {**planned.counts(), "swaps": len(reading.swaps)}
     writes = bool(planned.changes)
     detail = (
         f"{counts[edits.MOVE]} track(s) moved, {counts[edits.FOLDER]} given another genre, "
@@ -1681,6 +1682,10 @@ def add_step(
         f"{counts['named']} edit(s) named and not taken"
         if writes or planned.named
         else "no mirrored playlist was changed on the account since the mirror last finished it"
+    ) + (
+        f"; {counts['swaps']} track(s) the service moved to a new release, followed and not an edit"
+        if counts["swaps"]
+        else ""
     )
     step = Step(
         key=KIND, title=TITLE, state=PLANNED if writes else NOTHING, detail=detail,

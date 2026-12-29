@@ -28,6 +28,7 @@ KEBAB_LITERALS = {
     # 2026-12-19, U1159: --if-writes ends a plan with nothing to write unasked.
     'organize/cli.py': [
         'internal-error', 'organize-area-refused', 'organize-nothing-to-write',
+        'organize-over-removal-limit',  # 2026-12-29, U1242
         'organize-rehearsed',  # 2026-12-22, U1194
         'organize-step-refused',
     ],
