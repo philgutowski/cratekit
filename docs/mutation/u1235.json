@@ -1,0 +1,788 @@
+{
+  "name": "u1235",
+  "pass_kind": "full",
+  "branch": "cloud/2017-removal-limit",
+  "head": "e588b5ccd",
+  "when": "2026-12-29 16:15 UTC",
+  "valid": true,
+  "invalid_reason": "",
+  "baseline_collected": 35747,
+  "baseline_exit": 1,
+  "pytest_runs": 43,
+  "state_guarded": "~/.config/cratekit (0 entries); ~/.local/state/cratekit (0 entries); the names directly under / (25)",
+  "reused_rows": 0,
+  "known_failures": 28,
+  "known_source": ".cloud-battery/baseline.txt",
+  "temp_place": "disk",
+  "temp_on_disk": 0,
+  "baseline_source": "read",
+  "baseline_note": "read from the battery's verdict, `.cloud-battery/verdict.json`, written by `cloud_battery.py compare` at 2026-12-29 16:15 UTC for commit `e588b5ccda7c`: the same commit on a clean tree, the same machine, checkout and interpreter, and the same known failures file",
+  "subset_baselines": 17,
+  "control": {
+    "id": "NULL_CONTROL",
+    "description": "Automatic control: append a comment line to src/cratekit/swipe/auto_apply.py. Semantically empty, so it must kill zero. Any death here means the measuring apparatus is broken, not the code.",
+    "file": "src/cratekit/swipe/auto_apply.py",
+    "kind": "null-control",
+    "surface": "maintainer",
+    "pairs_with": null,
+    "fingerprint": "8f792ba1df3a41a8",
+    "subset": null,
+    "subset_reason": "full suite",
+    "status": "zero",
+    "deaths": 0,
+    "collected": 35747,
+    "baseline_collected": 35747,
+    "collect_drift": false,
+    "collect_errors": [],
+    "killed": [],
+    "promoted": false,
+    "subset_deaths": null,
+    "note": "measured on the full suite",
+    "runs": 1,
+    "head_verified": true,
+    "old": "",
+    "new": "\n# mutation driver null control, restored automatically\n"
+  },
+  "rows": [
+    {
+      "id": "A1_fifty_waits",
+      "description": "_drive: a plan at the limit waits too",
+      "file": "src/cratekit/swipe/auto_apply.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "bc2532b875a54428",
+      "subset": [
+        "tests/test_swipe_removal_limit.py::test_fifty_removals_go_through_and_fifty_one_wait"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 2,
+      "baseline_collected": 2,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_removal_limit.py::test_fifty_removals_go_through_and_fifty_one_wait[50]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        if removals is None or removals > limit:\n",
+      "new": "        if removals is None or removals >= limit:\n"
+    },
+    {
+      "id": "A2_fifty_one_goes",
+      "description": "_drive: one over the limit goes",
+      "file": "src/cratekit/swipe/auto_apply.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "7092666b775491fd",
+      "subset": [
+        "tests/test_swipe_removal_limit.py::test_fifty_removals_go_through_and_fifty_one_wait"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 2,
+      "baseline_collected": 2,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_removal_limit.py::test_fifty_removals_go_through_and_fifty_one_wait[51]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        if removals is None or removals > limit:\n",
+      "new": "        if removals is None or removals > limit + 1:\n"
+    },
+    {
+      "id": "A3_unread_goes",
+      "description": "_drive: a count that cannot be read goes",
+      "file": "src/cratekit/swipe/auto_apply.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "6f9ddc5d1f533573",
+      "subset": [
+        "tests/test_swipe_removal_limit.py::test_a_count_that_cannot_be_read_waits_whatever_the_limit"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 6,
+      "collected": 6,
+      "baseline_collected": 6,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_removal_limit.py::test_a_count_that_cannot_be_read_waits_whatever_the_limit[a list cut short]",
+        "tests/test_swipe_removal_limit.py::test_a_count_that_cannot_be_read_waits_whatever_the_limit[an item that is no item]",
+        "tests/test_swipe_removal_limit.py::test_a_count_that_cannot_be_read_waits_whatever_the_limit[an item with no action]",
+        "tests/test_swipe_removal_limit.py::test_a_count_that_cannot_be_read_waits_whatever_the_limit[another plan's digest]",
+        "tests/test_swipe_removal_limit.py::test_a_count_that_cannot_be_read_waits_whatever_the_limit[no list]",
+        "tests/test_swipe_removal_limit.py::test_a_count_that_cannot_be_read_waits_whatever_the_limit[no plan shown]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        if removals is None or removals > limit:\n",
+      "new": "        if (removals or 0) > limit:\n"
+    },
+    {
+      "id": "A4_run_unlimited",
+      "description": "_unattended: the batch's, the app's and the carried on run hold no limit",
+      "file": "src/cratekit/swipe/auto_apply.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "abbb07dddac723ce",
+      "subset": [
+        "tests/test_swipe_removal_limit.py::test_no_way_in_without_a_person_goes_over_the_limit"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 5,
+      "collected": 5,
+      "baseline_collected": 5,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_removal_limit.py::test_no_way_in_without_a_person_goes_over_the_limit[a phone's batch]",
+        "tests/test_swipe_removal_limit.py::test_no_way_in_without_a_person_goes_over_the_limit[an Approve that is not a tap]",
+        "tests/test_swipe_removal_limit.py::test_no_way_in_without_a_person_goes_over_the_limit[an automatic Approve]",
+        "tests/test_swipe_removal_limit.py::test_no_way_in_without_a_person_goes_over_the_limit[the menu bar app]",
+        "tests/test_swipe_removal_limit.py::test_no_way_in_without_a_person_goes_over_the_limit[the waiting run carried on]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        limit=cfg.swipe.auto_apply_max_removals,\n",
+      "new": "        limit=None,\n"
+    },
+    {
+      "id": "A5_finish_uncounted",
+      "description": "REMOVING: a row a stopped pass left to finish is not counted",
+      "file": "src/cratekit/swipe/auto_apply.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "b0d3f477c852b33f",
+      "subset": [
+        "tests/test_swipe_removal_limit.py::test_a_row_a_stopped_pass_left_to_finish_counts_as_the_phone_counts_it"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_removal_limit.py::test_a_row_a_stopped_pass_left_to_finish_counts_as_the_phone_counts_it"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "frozenset({plan.OFFERED, FINISH})",
+      "new": "frozenset({plan.OFFERED})"
+    },
+    {
+      "id": "A6_every_item_counted",
+      "description": "_removals: count every item, so favourites hold a small removal back",
+      "file": "src/cratekit/swipe/auto_apply.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "4a76fe6247edcd34",
+      "subset": [
+        "tests/test_swipe_removal_limit.py::test_favourites_are_not_removals_so_one_removal_with_them_goes_through"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_removal_limit.py::test_favourites_are_not_removals_so_one_removal_with_them_goes_through"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "sum(one in REMOVING for one in actions)",
+      "new": "len(actions)"
+    },
+    {
+      "id": "A7_any_digest",
+      "description": "_removals: count a plan the answer is not bound to",
+      "file": "src/cratekit/swipe/auto_apply.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "62214d747780bd1e",
+      "subset": [
+        "tests/test_swipe_removal_limit.py::test_a_count_that_cannot_be_read_waits_whatever_the_limit"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 6,
+      "baseline_collected": 6,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_removal_limit.py::test_a_count_that_cannot_be_read_waits_whatever_the_limit[another plan's digest]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "not isinstance(shown, Mapping) or shown.get(\"digest\") != digest",
+      "new": "not isinstance(shown, Mapping)"
+    },
+    {
+      "id": "A8_cut_list",
+      "description": "_removals: count a list cut short",
+      "file": "src/cratekit/swipe/auto_apply.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "54627c95381cdc38",
+      "subset": [
+        "tests/test_swipe_removal_limit.py::test_a_count_that_cannot_be_read_waits_whatever_the_limit"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 6,
+      "baseline_collected": 6,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_removal_limit.py::test_a_count_that_cannot_be_read_waits_whatever_the_limit[a list cut short]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "not isinstance(items, list) or shown.get(\"count\") != len(items)",
+      "new": "not isinstance(items, list)"
+    },
+    {
+      "id": "A9_unnamed_action",
+      "description": "_removals: an item with no action counts as no removal",
+      "file": "src/cratekit/swipe/auto_apply.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "50a90815f2dcc878",
+      "subset": [
+        "tests/test_swipe_removal_limit.py::test_a_count_that_cannot_be_read_waits_whatever_the_limit"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 6,
+      "baseline_collected": 6,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_removal_limit.py::test_a_count_that_cannot_be_read_waits_whatever_the_limit[an item that is no item]",
+        "tests/test_swipe_removal_limit.py::test_a_count_that_cannot_be_read_waits_whatever_the_limit[an item with no action]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    if not all(isinstance(one, str) for one in actions):\n        return None\n",
+      "new": ""
+    },
+    {
+      "id": "A10_never_carried_on",
+      "description": "_unattended: every batch leaves a run of its own at the gate",
+      "file": "src/cratekit/swipe/auto_apply.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "4fd42e94a2610b7e",
+      "subset": [
+        "tests/test_swipe_removal_limit.py::test_more_swipes_keep_the_one_run_waiting_and_an_undo_within_the_limit_applies_it"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_removal_limit.py::test_more_swipes_keep_the_one_run_waiting_and_an_undo_within_the_limit_applies_it"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "verb=VERB if held is None else",
+      "new": "verb=VERB if held is None or held else"
+    },
+    {
+      "id": "A11_answered_carried_on",
+      "description": "_held: carry on a run a person already answered",
+      "file": "src/cratekit/swipe/auto_apply.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "a2de146ee887058d",
+      "subset": [
+        "tests/test_swipe_removal_limit.py::test_a_waiting_run_a_person_answered_is_not_carried_on"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_removal_limit.py::test_a_waiting_run_a_person_answered_is_not_carried_on"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": " and not one.get(\"answered\")),",
+      "new": "),"
+    },
+    {
+      "id": "A12_not_closed",
+      "description": "_approve: leave the waiting run at its gate after a person approved the plan",
+      "file": "src/cratekit/swipe/approve.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "31c312de0379521d",
+      "subset": [
+        "tests/test_swipe_removal_limit.py::test_a_tapped_approve_has_no_limit_and_closes_the_run_that_waited"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_removal_limit.py::test_a_tapped_approve_has_no_limit_and_closes_the_run_that_waited"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        auto_apply.close_held(cfg, mine)\n",
+      "new": "        pass\n"
+    },
+    {
+      "id": "A13_plain_words",
+      "description": "said: the history says no count and no limit",
+      "file": "src/cratekit/swipe/auto_apply.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "2a2d3941f511fa5c",
+      "subset": [
+        "tests/test_swipe_removal_limit.py::test_the_phone_the_glance_and_crate_status_say_how_many_and_the_limit"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_removal_limit.py::test_the_phone_the_glance_and_crate_status_say_how_many_and_the_limit"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        if last.reason == OVER_LIMIT and last.message:\n",
+      "new": "        if False:\n"
+    },
+    {
+      "id": "B1_approve_unlimited",
+      "description": "_approve: an Approve nobody tapped has no limit",
+      "file": "src/cratekit/swipe/approve.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "1e7c095ecf4604cf",
+      "subset": [
+        "tests/test_swipe_removal_limit.py::test_no_way_in_without_a_person_goes_over_the_limit"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 5,
+      "baseline_collected": 5,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_removal_limit.py::test_no_way_in_without_a_person_goes_over_the_limit[an Approve that is not a tap]",
+        "tests/test_swipe_removal_limit.py::test_no_way_in_without_a_person_goes_over_the_limit[an automatic Approve]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "over = None if by_hand else _over(",
+      "new": "over = None if True else _over("
+    },
+    {
+      "id": "B2_tap_limited",
+      "description": "_approve: a tapped Approve is held to the limit too",
+      "file": "src/cratekit/swipe/approve.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "5bfd5c194a1dcb25",
+      "subset": [
+        "tests/test_swipe_removal_limit.py::test_a_tapped_approve_has_no_limit_and_closes_the_run_that_waited"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_removal_limit.py::test_a_tapped_approve_has_no_limit_and_closes_the_run_that_waited"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "over = None if by_hand else _over(",
+      "new": "over = _over("
+    },
+    {
+      "id": "B3_approve_at_the_limit",
+      "description": "_over: a plan at the limit is over it",
+      "file": "src/cratekit/swipe/approve.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "e394dfcbacf3d2ea",
+      "subset": [
+        "tests/test_swipe_removal_limit.py::test_an_automatic_approve_within_the_limit_applies_as_before"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_removal_limit.py::test_an_automatic_approve_within_the_limit_applies_as_before"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "if removes > limit else None",
+      "new": "if removes >= limit else None"
+    },
+    {
+      "id": "B4_any_word_is_a_tap",
+      "description": "_approve route: anything sent as by_hand is a tap",
+      "file": "src/cratekit/swipe/service.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "0c65e6f2d06dc6ac",
+      "subset": [
+        "tests/test_swipe_removal_limit.py::test_no_way_in_without_a_person_goes_over_the_limit"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 5,
+      "baseline_collected": 5,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_removal_limit.py::test_no_way_in_without_a_person_goes_over_the_limit[an Approve that is not a tap]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "by_hand=sent.get(\"by_hand\") is True",
+      "new": "by_hand=bool(sent.get(\"by_hand\"))"
+    },
+    {
+      "id": "B5_old_limit_shown",
+      "description": "shown: the counts follow the limit the service started with",
+      "file": "src/cratekit/swipe/approve.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "2adaa98023fd7af3",
+      "subset": [
+        "tests/test_swipe_removal_limit.py::test_the_limit_changed_while_one_waits_is_the_one_the_next_run_reads"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 2,
+      "baseline_collected": 2,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_removal_limit.py::test_the_limit_changed_while_one_waits_is_the_one_the_next_run_reads[0-False]",
+        "tests/test_swipe_removal_limit.py::test_the_limit_changed_while_one_waits_is_the_one_the_next_run_reads[2-True]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "_over(planned, config.load().swipe.auto_apply_max_removals)",
+      "new": "_over(planned, cfg.swipe.auto_apply_max_removals)"
+    },
+    {
+      "id": "C1_reason_not_lifted",
+      "description": "facts: a hold that is past still says a person is needed, hiding the wait",
+      "file": "src/cratekit/swipe/status.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "363335fbf712510d",
+      "subset": [
+        "tests/test_swipe_removal_limit.py::test_an_apply_recorded_since_lifts_what_is_said_of_the_last_run"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_removal_limit.py::test_an_apply_recorded_since_lifts_what_is_said_of_the_last_run"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "None if lifted(conn) else _last_run(conn)",
+      "new": "_last_run(conn)"
+    },
+    {
+      "id": "C2_history_not_lifted",
+      "description": "_history: a hold that is past is still said beside each answer",
+      "file": "src/cratekit/swipe/service.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "5191b2ea762791de",
+      "subset": [
+        "tests/test_swipe_removal_limit.py::test_an_apply_recorded_since_lifts_what_is_said_of_the_last_run"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_removal_limit.py::test_an_apply_recorded_since_lifts_what_is_said_of_the_last_run"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "None if status.lifted(held.conn) else store.last_run(held)",
+      "new": "store.last_run(held)"
+    },
+    {
+      "id": "C3_wait_hides_the_hold",
+      "description": "_status: a run waiting its quiet minute hides the hold",
+      "file": "src/cratekit/swipe/service.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "f51e7bda1caa2c98",
+      "subset": [
+        "tests/test_swipe_removal_limit.py::test_a_held_run_and_a_run_waiting_for_the_swiping_to_stop_never_hide_each_other"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_removal_limit.py::test_a_held_run_and_a_run_waiting_for_the_swiping_to_stop_never_hide_each_other"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "and (found[\"reason\"] != status.NONE or found[\"blockers\"])",
+      "new": "and found[\"blockers\"]"
+    },
+    {
+      "id": "C4_older_store",
+      "description": "_over_limit: ask the new table of a run it holds nothing for",
+      "file": "src/cratekit/swipe/status.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "da9f5a7ddd2b5f24",
+      "subset": [
+        "tests/test_swipe_removal_limit.py::test_a_store_kept_before_the_limit_is_still_read"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_removal_limit.py::test_a_store_kept_before_the_limit_is_still_read"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "if _last_run(conn) != (WAITED, RUN_OVER_LIMIT) or lifted(conn):",
+      "new": "if lifted(conn):"
+    },
+    {
+      "id": "C5_gate_left_open",
+      "description": "swipe apply: a run carried on with nothing left keeps its gate open",
+      "file": "src/cratekit/swipe/apply_cli.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "73a7891291120611",
+      "subset": [
+        "tests/test_swipe_removal_limit.py::test_a_waiting_run_with_nothing_left_to_do_waits_no_more"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 2,
+      "baseline_collected": 2,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_removal_limit.py::test_a_waiting_run_with_nothing_left_to_do_waits_no_more[one the plan leaves]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        # A run carried on past its gate with nothing left to do waits no more (U1235).\n        ctx.run.withdraw(CONFIRM_GATE)\n",
+      "new": ""
+    },
+    {
+      "id": "D1_default",
+      "description": "SwipeConfig: 500 as shipped",
+      "file": "src/cratekit/core/config_schema.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "5dca13dcf1cff039",
+      "subset": [
+        "tests/test_swipe_removal_limit.py::test_the_limit_is_fifty_as_shipped_and_refused_unless_a_whole_number_from_zero",
+        "tests/test_swipe_removal_limit.py::test_fifty_removals_go_through_and_fifty_one_wait"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 3,
+      "baseline_collected": 3,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_removal_limit.py::test_fifty_removals_go_through_and_fifty_one_wait[51]",
+        "tests/test_swipe_removal_limit.py::test_the_limit_is_fifty_as_shipped_and_refused_unless_a_whole_number_from_zero"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "auto_apply_max_removals: int = 50\n",
+      "new": "auto_apply_max_removals: int = 500\n"
+    },
+    {
+      "id": "D2_below_zero",
+      "description": "config check: a limit below zero is taken",
+      "file": "src/cratekit/core/config_validate.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "c9417e12abee7e61",
+      "subset": [
+        "tests/test_swipe_removal_limit.py::test_the_limit_is_fifty_as_shipped_and_refused_unless_a_whole_number_from_zero"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_removal_limit.py::test_the_limit_is_fifty_as_shipped_and_refused_unless_a_whole_number_from_zero"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "isinstance(most, bool) or most < 0)",
+      "new": "isinstance(most, bool))"
+    }
+  ],
+  "dropped": []
+}

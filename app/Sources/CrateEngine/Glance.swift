@@ -218,6 +218,19 @@ public struct SwipeBlocker: Equatable, Sendable {
     }
 }
 
+/// What the last run with nobody at the gate would have removed, over the limit
+/// such a run is held to (U1235), so a person approves it.
+public struct SwipeOverLimit: Equatable, Sendable {
+    /// Nil when the engine could not count them.
+    public let remove: Int?
+    public let limit: Int
+
+    public init(remove: Int?, limit: Int) {
+        self.remove = remove
+        self.limit = limit
+    }
+}
+
 /// The swipe facts a paired phone reads as its status line: each phone's
 /// answers waiting, the last apply, and why answers wait.
 public struct SwipeFacts: Equatable, Sendable {
@@ -228,6 +241,8 @@ public struct SwipeFacts: Equatable, Sendable {
     public let reason: SwipeReason
     /// Every blocker holding them now (U1080); nil from an engine that reads none.
     public var blockers: [SwipeBlocker]? = nil
+    /// Set while they wait for removing more than may go unasked (U1235).
+    public var overLimit: SwipeOverLimit? = nil
 }
 
 /// How the last night pass ended, its fields as `crate sync night --last`
@@ -394,10 +409,14 @@ extension Glance {
         let blockers = try field.optionalMember("blockers")?.array().map { one in
             SwipeBlocker(code: try one.member("code").string(), known: try one.member("known").bool())
         }
+        let overLimit = try field.optionalMember("over_limit").flatMap { over in
+            try over.value.isNull ? nil : SwipeOverLimit(
+                remove: try over.member("remove").optionalInt(), limit: try over.member("limit").int())
+        }
         return SwipeFacts(
             waiting: waiting, lastApply: lastApply,
             reason: SwipeReason(rawValue: try field.member("reason").string()),
-            blockers: blockers)
+            blockers: blockers, overLimit: overLimit)
     }
 
     private static func nightPass(_ field: Field) throws -> NightPass {

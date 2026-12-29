@@ -1,0 +1,245 @@
+name = "u1235"
+pass_kind = "full"
+
+[[rows]]
+id = "A1_fifty_waits"
+description = "_drive: a plan at the limit waits too"
+file = "src/cratekit/swipe/auto_apply.py"
+surface = "user"
+tests = ["tests/test_swipe_removal_limit.py::test_fifty_removals_go_through_and_fifty_one_wait"]
+old = '''        if removals is None or removals > limit:
+'''
+new = '''        if removals is None or removals >= limit:
+'''
+
+[[rows]]
+id = "A2_fifty_one_goes"
+description = "_drive: one over the limit goes"
+file = "src/cratekit/swipe/auto_apply.py"
+surface = "user"
+tests = ["tests/test_swipe_removal_limit.py::test_fifty_removals_go_through_and_fifty_one_wait"]
+old = '''        if removals is None or removals > limit:
+'''
+new = '''        if removals is None or removals > limit + 1:
+'''
+
+[[rows]]
+id = "A3_unread_goes"
+description = "_drive: a count that cannot be read goes"
+file = "src/cratekit/swipe/auto_apply.py"
+surface = "user"
+tests = ["tests/test_swipe_removal_limit.py::test_a_count_that_cannot_be_read_waits_whatever_the_limit"]
+old = '''        if removals is None or removals > limit:
+'''
+new = '''        if (removals or 0) > limit:
+'''
+
+[[rows]]
+id = "A4_run_unlimited"
+description = "_unattended: the batch's, the app's and the carried on run hold no limit"
+file = "src/cratekit/swipe/auto_apply.py"
+surface = "user"
+tests = ["tests/test_swipe_removal_limit.py::test_no_way_in_without_a_person_goes_over_the_limit"]
+old = '''        limit=cfg.swipe.auto_apply_max_removals,
+'''
+new = '''        limit=None,
+'''
+
+[[rows]]
+id = "A5_finish_uncounted"
+description = "REMOVING: a row a stopped pass left to finish is not counted"
+file = "src/cratekit/swipe/auto_apply.py"
+surface = "user"
+tests = ["tests/test_swipe_removal_limit.py::test_a_row_a_stopped_pass_left_to_finish_counts_as_the_phone_counts_it"]
+old = '''frozenset({plan.OFFERED, FINISH})'''
+new = '''frozenset({plan.OFFERED})'''
+
+[[rows]]
+id = "A6_every_item_counted"
+description = "_removals: count every item, so favourites hold a small removal back"
+file = "src/cratekit/swipe/auto_apply.py"
+surface = "user"
+tests = ["tests/test_swipe_removal_limit.py::test_favourites_are_not_removals_so_one_removal_with_them_goes_through"]
+old = '''sum(one in REMOVING for one in actions)'''
+new = '''len(actions)'''
+
+[[rows]]
+id = "A7_any_digest"
+description = "_removals: count a plan the answer is not bound to"
+file = "src/cratekit/swipe/auto_apply.py"
+surface = "user"
+tests = ["tests/test_swipe_removal_limit.py::test_a_count_that_cannot_be_read_waits_whatever_the_limit"]
+old = '''not isinstance(shown, Mapping) or shown.get("digest") != digest'''
+new = '''not isinstance(shown, Mapping)'''
+
+[[rows]]
+id = "A8_cut_list"
+description = "_removals: count a list cut short"
+file = "src/cratekit/swipe/auto_apply.py"
+surface = "user"
+tests = ["tests/test_swipe_removal_limit.py::test_a_count_that_cannot_be_read_waits_whatever_the_limit"]
+old = '''not isinstance(items, list) or shown.get("count") != len(items)'''
+new = '''not isinstance(items, list)'''
+
+[[rows]]
+id = "A9_unnamed_action"
+description = "_removals: an item with no action counts as no removal"
+file = "src/cratekit/swipe/auto_apply.py"
+surface = "user"
+tests = ["tests/test_swipe_removal_limit.py::test_a_count_that_cannot_be_read_waits_whatever_the_limit"]
+old = '''    if not all(isinstance(one, str) for one in actions):
+        return None
+'''
+new = ''''''
+
+[[rows]]
+id = "A10_never_carried_on"
+description = "_unattended: every batch leaves a run of its own at the gate"
+file = "src/cratekit/swipe/auto_apply.py"
+surface = "user"
+tests = ["tests/test_swipe_removal_limit.py::test_more_swipes_keep_the_one_run_waiting_and_an_undo_within_the_limit_applies_it"]
+old = '''verb=VERB if held is None else'''
+new = '''verb=VERB if held is None or held else'''
+
+[[rows]]
+id = "A11_answered_carried_on"
+description = "_held: carry on a run a person already answered"
+file = "src/cratekit/swipe/auto_apply.py"
+surface = "user"
+tests = ["tests/test_swipe_removal_limit.py::test_a_waiting_run_a_person_answered_is_not_carried_on"]
+old = ''' and not one.get("answered")),'''
+new = '''),'''
+
+[[rows]]
+id = "A12_not_closed"
+description = "_approve: leave the waiting run at its gate after a person approved the plan"
+file = "src/cratekit/swipe/approve.py"
+surface = "user"
+tests = ["tests/test_swipe_removal_limit.py::test_a_tapped_approve_has_no_limit_and_closes_the_run_that_waited"]
+old = '''        auto_apply.close_held(cfg, mine)
+'''
+new = '''        pass
+'''
+
+[[rows]]
+id = "A13_plain_words"
+description = "said: the history says no count and no limit"
+file = "src/cratekit/swipe/auto_apply.py"
+surface = "user"
+tests = ["tests/test_swipe_removal_limit.py::test_the_phone_the_glance_and_crate_status_say_how_many_and_the_limit"]
+old = '''        if last.reason == OVER_LIMIT and last.message:
+'''
+new = '''        if False:
+'''
+
+[[rows]]
+id = "B1_approve_unlimited"
+description = "_approve: an Approve nobody tapped has no limit"
+file = "src/cratekit/swipe/approve.py"
+surface = "user"
+tests = ["tests/test_swipe_removal_limit.py::test_no_way_in_without_a_person_goes_over_the_limit"]
+old = '''over = None if by_hand else _over('''
+new = '''over = None if True else _over('''
+
+[[rows]]
+id = "B2_tap_limited"
+description = "_approve: a tapped Approve is held to the limit too"
+file = "src/cratekit/swipe/approve.py"
+surface = "user"
+tests = ["tests/test_swipe_removal_limit.py::test_a_tapped_approve_has_no_limit_and_closes_the_run_that_waited"]
+old = '''over = None if by_hand else _over('''
+new = '''over = _over('''
+
+[[rows]]
+id = "B3_approve_at_the_limit"
+description = "_over: a plan at the limit is over it"
+file = "src/cratekit/swipe/approve.py"
+surface = "user"
+tests = ["tests/test_swipe_removal_limit.py::test_an_automatic_approve_within_the_limit_applies_as_before"]
+old = '''if removes > limit else None'''
+new = '''if removes >= limit else None'''
+
+[[rows]]
+id = "B4_any_word_is_a_tap"
+description = "_approve route: anything sent as by_hand is a tap"
+file = "src/cratekit/swipe/service.py"
+surface = "user"
+tests = ["tests/test_swipe_removal_limit.py::test_no_way_in_without_a_person_goes_over_the_limit"]
+old = '''by_hand=sent.get("by_hand") is True'''
+new = '''by_hand=bool(sent.get("by_hand"))'''
+
+[[rows]]
+id = "B5_old_limit_shown"
+description = "shown: the counts follow the limit the service started with"
+file = "src/cratekit/swipe/approve.py"
+surface = "user"
+tests = ["tests/test_swipe_removal_limit.py::test_the_limit_changed_while_one_waits_is_the_one_the_next_run_reads"]
+old = '''_over(planned, config.load().swipe.auto_apply_max_removals)'''
+new = '''_over(planned, cfg.swipe.auto_apply_max_removals)'''
+
+[[rows]]
+id = "C1_reason_not_lifted"
+description = "facts: a hold that is past still says a person is needed, hiding the wait"
+file = "src/cratekit/swipe/status.py"
+surface = "user"
+tests = ["tests/test_swipe_removal_limit.py::test_an_apply_recorded_since_lifts_what_is_said_of_the_last_run"]
+old = '''None if lifted(conn) else _last_run(conn)'''
+new = '''_last_run(conn)'''
+
+[[rows]]
+id = "C2_history_not_lifted"
+description = "_history: a hold that is past is still said beside each answer"
+file = "src/cratekit/swipe/service.py"
+surface = "user"
+tests = ["tests/test_swipe_removal_limit.py::test_an_apply_recorded_since_lifts_what_is_said_of_the_last_run"]
+old = '''None if status.lifted(held.conn) else store.last_run(held)'''
+new = '''store.last_run(held)'''
+
+[[rows]]
+id = "C3_wait_hides_the_hold"
+description = "_status: a run waiting its quiet minute hides the hold"
+file = "src/cratekit/swipe/service.py"
+surface = "user"
+tests = ["tests/test_swipe_removal_limit.py::test_a_held_run_and_a_run_waiting_for_the_swiping_to_stop_never_hide_each_other"]
+old = '''and (found["reason"] != status.NONE or found["blockers"])'''
+new = '''and found["blockers"]'''
+
+[[rows]]
+id = "C4_older_store"
+description = "_over_limit: ask the new table of a run it holds nothing for"
+file = "src/cratekit/swipe/status.py"
+surface = "user"
+tests = ["tests/test_swipe_removal_limit.py::test_a_store_kept_before_the_limit_is_still_read"]
+old = '''if _last_run(conn) != (WAITED, RUN_OVER_LIMIT) or lifted(conn):'''
+new = '''if lifted(conn):'''
+
+[[rows]]
+id = "C5_gate_left_open"
+description = "swipe apply: a run carried on with nothing left keeps its gate open"
+file = "src/cratekit/swipe/apply_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_removal_limit.py::test_a_waiting_run_with_nothing_left_to_do_waits_no_more"]
+old = '''        # A run carried on past its gate with nothing left to do waits no more (U1235).
+        ctx.run.withdraw(CONFIRM_GATE)
+'''
+new = ''''''
+
+[[rows]]
+id = "D1_default"
+description = "SwipeConfig: 500 as shipped"
+file = "src/cratekit/core/config_schema.py"
+surface = "user"
+tests = ["tests/test_swipe_removal_limit.py::test_the_limit_is_fifty_as_shipped_and_refused_unless_a_whole_number_from_zero", "tests/test_swipe_removal_limit.py::test_fifty_removals_go_through_and_fifty_one_wait"]
+old = '''auto_apply_max_removals: int = 50
+'''
+new = '''auto_apply_max_removals: int = 500
+'''
+
+[[rows]]
+id = "D2_below_zero"
+description = "config check: a limit below zero is taken"
+file = "src/cratekit/core/config_validate.py"
+surface = "user"
+tests = ["tests/test_swipe_removal_limit.py::test_the_limit_is_fifty_as_shipped_and_refused_unless_a_whole_number_from_zero"]
+old = '''isinstance(most, bool) or most < 0)'''
+new = '''isinstance(most, bool))'''

@@ -62,6 +62,8 @@ def landings() -> tuple[list[dict[str, Any]], list[str]]:
         screen = waits.screen
         found.append({
             "run_id": state.run_id, "verb": state.verb, "gate": waits.gate,
+            # An answer recorded there that no longer fits the plan still waits (U1235).
+            "answered": waits.gate in state.decisions,
             "digest": screen.digest if screen is not None else None,
             "shown": screen.shown if screen is not None else None,
         })
@@ -116,7 +118,7 @@ def review_waiting(ctx: Any) -> Any:
 
     started = timestamp()
     done = auto_apply.attempt(
-        load_config(("swipe", "serve")), wiring(), verb=approve.VERB, answer=False,
+        load_config(("swipe", "serve")), wiring(), verb=approve.VERB, answer=False, limit=None,
     )
     summary = _summary(dataclasses.replace(done, started_at=started, ended_at=timestamp()))
     if done.outcome == auto_apply.AT_GATE:
