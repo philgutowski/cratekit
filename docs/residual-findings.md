@@ -2484,3 +2484,42 @@ A smaller neighbour: a landing that makes a copy and no INBOX playlist is proved
 **Measured cost.** Driven at the review: a confusing sentence and a count too high by the tracks landed before. Nothing is lost, and the next `sync pair` added every track.
 
 **Closes when:** the warning reads the rows earlier landings recorded for the playlist, and says which playlist the track is missing from. Ledger only.
+
+---
+
+## R-3344. A playlist the rotation removed, put back by a restore and then deleted by the person, is made again by the next landing
+
+**Found:** at the review of #2014, U1232, 2026-12-29.
+
+**The mechanism.** The rotation's session record names each playlist it removed,
+and `inbox_join.removals` reads it as Cratekit's own removal for good. A restore
+of an older library puts the playlist back and leaves that record standing, so
+when the person deletes it afterwards the deletion still reads as Cratekit's.
+A merge's record has read so since U1217.
+
+**Measured cost.** Driven with the restore imitated by SQL and its session
+record, not through the verb: the next landing that brings the account playlist
+a track makes one INBOX playlist the person had deleted. Nothing is lost.
+
+**Closes when:** a removal older than a later recovery is read as Cratekit's
+only while the row has not been marked removed since. Ledger only.
+
+R-3302 is about the same reader, `inbox_join.removals`, and a different case: a record it cannot read.
+
+---
+
+## R-3345. A rotation killed between naming its removals and its commit leaves a record naming a playlist that is still there
+
+**Found:** at the second review of #2014, U1232, 2026-12-29.
+
+**The mechanism.** `apply_rotation` writes the names of what it removes to the
+session record just before the commit, so a kill just after the commit never
+leaves a removal that reads as a person's. A kill between the two leaves the
+names with nothing removed. An ordinary refusal takes them back.
+
+**Measured cost.** Driven with a real kill: the playlist stays, and the next
+rotation plans it again. If the person deletes it by hand first, the next landing
+that brings its account playlist a track makes it again. Nothing is lost.
+
+**Closes when:** the next run settles such a record against the library.
+Ledger only.
