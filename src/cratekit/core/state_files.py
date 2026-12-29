@@ -1409,7 +1409,8 @@ STATE_FILES: tuple[StateFile, ...] = (
         fork_why="Account playlists paired with rekordbox ones, on the first person's account.",
         describes_database=DescribesDatabase.CLEARED,
         describes_why=(
-            "The restore lets go of the rekordbox side of every pair, and a sync does where "
+            "The restore, and a bare metal recovery on the drive it lands on, lets go of the "
+            "rekordbox side of every pair, and a sync does where "
             "the database counts fewer updates than the pair says, so a row the restored one "
             "lacks is never read as taken out and its track taken off the account."
         ),

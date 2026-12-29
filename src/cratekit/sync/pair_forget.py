@@ -6,7 +6,8 @@ is put back. Read against that database, the rekordbox half says a person took
 out every track added since, and the next sync would take each off the account.
 
 TWO THINGS LET GO OF IT, both through ``pairs.PairStore.forget_rekordbox``:
-``crate restore run`` once it replaced the live database, and a plan that
+``crate restore run`` once it replaced the live database, as ``crate restore
+bare-metal`` does on the drive it lands the snapshot's on, and a plan that
 finds the database counting fewer updates than when a pair was last
 remembered, which is a copy put back by hand. The count is rekordbox's own and
 never goes down, as :mod:`cratekit.write.row_baseline` reads it. A pair that
