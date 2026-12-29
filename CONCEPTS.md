@@ -533,8 +533,8 @@ with dates, rekordbox memberships, links). It moves only when both gates
 applied, every write landed and the account listed whole. No snapshot means a
 first sync, which only adds. Its rekordbox half is let go of when an older
 database is put back (U1220), by `restore run` or by the sync that reads the
-database's update count below the one the pair keeps, or a row stamped with a
-number no later than the last ones kept that was not there then (R-3308), so
+database's update count below the one the pair keeps, or a row stamped with one
+of the last numbers the sync before kept that was not there then (R-3308), so
 nothing is then read as taken out of rekordbox; its account half stays.
 
 *Avoid:* a database backup snapshot.

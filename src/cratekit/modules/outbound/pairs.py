@@ -590,11 +590,17 @@ class Stamps:
 
     EVERY row stamped above ``since`` and up to ``upto`` is in ``rows``. rekordbox gives each
     number of its one rising count out once, so any other there was written in another history.
+    A number naming no row had too many to keep, and any row may hold it.
     """
 
     since: int
     upto: int
     rows: Mapping[int, frozenset[str]]
+
+    def held(self, usn: int, row: str) -> bool:
+        """Whether ``row`` may have been stamped ``usn`` at the reading."""
+        rows = self.rows.get(usn)
+        return rows is not None and (not rows or row in rows)
 
     def to_json(self) -> dict[str, Any]:
         return {

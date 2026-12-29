@@ -6582,12 +6582,14 @@ which reads it the same way and says so under `sync-pair-rekordbox-forgotten`.
 It goes by rekordbox's own update count, which each pair keeps: a database that
 counts fewer than the pair says is an older one. A copy that has counted past
 that number is told by its rows (R-3308): rekordbox stamps each row it changes
-with a number it gives out once, so a row carrying one from before the last
-sync that the last sync did not find belongs to another copy, and every pair's
-rekordbox side is then let go of. It cannot be told where the copy holds no such
-row, as when the work since only took rows out, nor before the first sync that
-kept the numbers. So restore with `crate restore run`, and read the account
-gate's removals after a copy by hand.
+with a number it gives out once, and the last sync keeps which rows had the last
+numbers given out, about 500 rows. A row that carries one of those numbers and
+was not there belongs to another copy, and every pair's rekordbox side is then
+let go of. It cannot be told where the copy holds no such row, as when the work
+since only took rows out or changed one row over and over, where every number it
+shares with the last sync went there to a change of more than 64 rows at once,
+nor before the first sync that kept the numbers. So restore with `crate restore
+run`, and read the account gate's removals after a copy by hand.
 
 - `--from-backup` pulls the newest snapshot of this library's volume;
   `--snapshot STAMP` names one; `--snapshot-volume IDENTITY` accepts a

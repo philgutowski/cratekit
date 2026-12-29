@@ -355,37 +355,58 @@ def _unread() -> str:
 @pytest.mark.parametrize("asked", (_open, _unread))
 def test_a_number_given_out_whose_row_was_not_yet_stamped_is_no_sign(added, cfg, monkeypatch, asked):
     """rekordbox open as the sync read it, or not known closed, which may count before it writes the row."""
+    _plays(added)
     _counts_one_more(added)
     monkeypatch.setattr(pair_forget.rb_writer, "rekordbox_processes_running", asked)
     pair_forget.remember(cfg, [added.made])
     count = _pair(cfg, added.made).counted
-    assert pairs.PairStore(cfg)._document().stamps.upto == count - 1
+    assert pairs.PairStore(cfg)._document().stamps.upto == count - 2
     monkeypatch.setattr(pair_forget.rb_writer, "rekordbox_processes_running", lambda: "")
-    added.sql("UPDATE djmdPlaylist SET rb_local_usn = ? WHERE ID = ?", count, added.opener)
+    for number, content_id in ((count, "1"), (count - 1, "3")):
+        added.sql("UPDATE djmdContent SET rb_local_usn = ? WHERE ID = ?", number, content_id)
     _taken_off(added, "2")
     exited(sync())
     assert added.account.playlists[added.made] == ["t1", "t3", "t4"]
 
 
-def test_the_stamps_kept_stop_at_a_whole_number_and_say_nothing_below_it(added, cfg, monkeypatch):
-    """A change to many rows at once shares one number: kept whole or not at all."""
-    _plays(added, 2)
-    _rekordbox(added, "UPDATE djmdSongPlaylist SET rb_local_usn = :n WHERE PlaylistID = ?", added.opener)
-    _plays(added, 2)
-    monkeypatch.setattr(pair_forget, "STAMPS_KEPT", 5)
+def _renumbers(world) -> None:
+    """Every row of the playlist given one number, as renumbering a long one does (A240)."""
+    _rekordbox(world, "UPDATE djmdSongPlaylist SET rb_local_usn = :n WHERE PlaylistID = ?", world.opener)
+
+
+@pytest.mark.parametrize("back", (True, False), ids=("the-copy-is-told", "a-removal-goes"))
+def test_a_number_on_more_rows_than_are_kept_leaves_those_before_it(added, cfg, monkeypatch, back):
+    monkeypatch.setattr(pair_forget, "ROWS_A_NUMBER", 3)
+    _renumbers(added)
     pair_forget.remember(cfg, [added.made])
     kept, counted = pairs.PairStore(cfg)._document().stamps, _pair(cfg, added.made).counted
-    assert (kept.since, kept.upto, sorted(kept.rows)) == (counted - 2, counted, [counted - 1, counted])
+    assert kept.rows[counted] == frozenset() and (kept.since, kept.upto) == (0, counted)
+    if back:
+        _back_and_past(added)
+        envelope = exited(sync())
+        _nothing_left(added, envelope)
+        assert pair_forget.FORGOTTEN in _codes(envelope)
+        return
     _taken_off(added, "2")
     exited(sync())
     assert added.account.playlists[added.made] == ["t1", "t3", "t4"]
+
+
+def test_the_rows_kept_stop_at_a_whole_number_and_say_nothing_below_it(added, cfg, monkeypatch):
+    """Tracks played beyond what is kept, and a number half of whose rows there is room for."""
     monkeypatch.setattr(pair_forget, "STAMPS_KEPT", 6)
-    _rekordbox(added, "UPDATE djmdSongPlaylist SET rb_local_usn = :n WHERE PlaylistID = ?", added.opener)
+    _plays(added, 9)
+    pair_forget.remember(cfg, [added.made])
+    kept, counted = pairs.PairStore(cfg)._document().stamps, _pair(cfg, added.made).counted
+    assert (kept.since, sorted(kept.rows)) == (counted - 6, list(range(counted - 5, counted + 1)))
+    _renumbers(added)
     _plays(added, 3)
     pair_forget.remember(cfg, [added.made])
     kept, counted = pairs.PairStore(cfg)._document().stamps, _pair(cfg, added.made).counted
-    assert sorted(kept.rows) == [counted - 3, counted - 2, counted - 1, counted]
-    assert len(kept.rows[counted - 3]) == 3
+    assert (kept.since, sorted(kept.rows)) == (counted - 3, [counted - 2, counted - 1, counted])
+    _taken_off(added, "2")
+    exited(sync())
+    assert added.account.playlists[added.made] == ["t1", "t3", "t4"]
 
 
 # what the next sync does

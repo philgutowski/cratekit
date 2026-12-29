@@ -2101,6 +2101,11 @@ def pair_backfilled(cfg: config.Config, planned: Backfill, written: Written) -> 
             ),
         )
         marked += 1
+    # U1220. Which database those rows are of, so an older one put back is told from it. BEFORE THE
+    # RECORDS, since the first to see one put back lets go of what is recorded by then (R-3308).
+    pair_forget.remember(cfg, [made.account_id for made in written.twins])
+    for made in written.twins:
+        one = by_account[made.account_id]
         store.record(
             one.account_id,
             account=list(one.account) if one.whole else None,
@@ -2112,8 +2117,6 @@ def pair_backfilled(cfg: config.Config, planned: Backfill, written: Written) -> 
             links=dict(one.links),
             name=one.account_name,
         )
-    # U1220. Which database those rows are of, so an older one put back is told from it.
-    pair_forget.remember(cfg, [made.account_id for made in written.twins])
     return marked
 
 
