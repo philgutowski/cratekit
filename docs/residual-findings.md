@@ -2266,3 +2266,41 @@ R-2413 names the same writer for another reason, guards no test kills.
 **Measured cost.** On a disposable library a track moved from Low to High with a stand in for a move made in rekordbox was dealt `energy_band: low` with no hand answer, which the page marks "now" on Low while the track sits in High. A `vox` tag taken off by hand has the same shape and was not driven. rekordbox itself was not driven, since a cloud session never runs it. A track moved from Low to High by the account mirror was dealt `energy_band: high` with no hand answer, so the word is true but a screen reader hears "High, current, not checked by you", when a person did set it. The person may answer again, which does no harm. A band set at the Mac by `crate tag energy` (U1244) has that shape too, read from the source and not driven: the file carries the hand mark, `deal_cli.hand_energy` reads only the phone's answers and the Peak mark, so the band reads "now" and not "by hand". Before U1247 the word was "model", which named the file's level.
 
 **Closes when:** the deal carries the answer the track is really filed under, and whether a person set it, and the phone draws those, an old pack still drawing. It earns an issue as the product saying something false.
+
+---
+
+## R-3330. A backup can start between two write sessions of one apply made at the Mac
+
+**Found:** at the review of #2022, U1237, 2026-12-29.
+
+**The mechanism.** `crate swipe apply` answered in a terminal, or in the menu bar app's gate window, opens several guarded sessions, one after another, and the lock that keeps a backup off is held by each session and not by the whole run. A database portion waiting for the lock asks once a second and can take it in the gap. The next session then refuses `database-backup-running`. An answer that comes through the phone's service is held from the answer to the end (`cli/swipe_serve.dispatch`).
+
+**Measured cost.** Driven by the review with the timing forced; the natural odds are not measured. Let in after the first session, the run ended partly applied and the next apply finishes the rest. Let in after the third, it ended applied and the genre Favorites were not refreshed, which `crate favorites refresh` does.
+
+**Why not here.** The one place every such run passes, `run decide --continue`, also carries a restore, which nothing may refuse, so the lock is held by the verbs that need it and not there.
+
+**Closes when:** a run that writes in several sessions holds the lock from its first to its last. Ledger only.
+
+---
+
+## R-3331. A backup asked for during a write that lasts over two minutes is refused, not kept for later
+
+**Found:** at the build of #2022, U1237, 2026-12-29.
+
+**The mechanism.** A database portion waits `WAIT_SECONDS`, 120, for a guarded write to end (`modules/tools/backup_alone.py`), then refuses `session-lock-held`. A landing a phone approves holds backups off from the answer to the end of the landing, so a large one can outlast the wait. The backup is not queued again by itself.
+
+**Measured cost.** The last backup's age stands until the next backup: when rekordbox next quits, on the app's schedule, or by hand. Nothing half copied is sent.
+
+**Closes when:** the menu bar app runs a refused backup again once the write ends. Ledger only.
+
+---
+
+## R-3332. An apply the menu bar app starts is not tried again when a backup refuses it
+
+**Found:** at the build of #2022, U1237, 2026-12-29.
+
+**The mechanism.** `crate swipe serve --apply-waiting`, which the menu bar app runs when rekordbox quits, is one run and ends. Refused `database-backup-running`, it is kept as waiting, and only the running service asks for another a minute later (`auto_apply.Runner._again`). The app starts this apply before the backup it takes when rekordbox quits, so the two meet only when a backup was already under way.
+
+**Measured cost.** The answers wait for the next phone's sync, a person's Approve or the next time rekordbox quits. None is lost. Not seen; read from the code.
+
+**Closes when:** the app runs the apply again once a backup it knows of ends. Ledger only.
