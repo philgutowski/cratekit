@@ -458,9 +458,10 @@ def file_identity(cfg: config.Config, recorded: str) -> tuple[str, str]:
 
 
 def says_no_isrc(cfg: config.Config, recorded: str) -> bool:
-    """Whether the row's audio file was read whole and carries no ISRC (R-3195).
+    """Whether the row's audio file is there, opened, and shows no ISRC now (R-3195).
 
-    :func:`file_identity` answers empty for one that is not there or does not read, too.
+    :func:`file_identity` answers empty for one that is not there or does not open, too. It says nothing
+    of what the file carried before: a WAV or AIFF cut short opens and shows none, as one saved again does.
     """
     path = _audio_file(cfg, recorded)
     if path is None:

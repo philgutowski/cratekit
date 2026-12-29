@@ -426,6 +426,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             stood_for = _stood_for(
                 reader,
                 {member.content_id for member in base_members},
+                matched=held.matched,
                 links=links,
                 # A LINK SAYS WHOSE ROW IT IS NOW: one a sync that skipped a side recorded since
                 # says nothing of whose it was at the last whole one.
@@ -1194,6 +1195,10 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
 
     for remote_id in acquire:
         reader.asked.setdefault(remote_id, (target.key, name))
+    rows_for = _rows_for(
+        cfg, {**known, **links, **made}, live=live, content_of=content_of, rows=rows, identities=identities,
+        codes=codes,
+    )
     plan = PairPlan(
         target=target,
         name=name,
@@ -1217,6 +1222,8 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         links=made,
         names=names,
         content_of=content_of,
+        rows_for=rows_for,
+        row_marks=playlist_pair.marks(reader.db, {*rows, *(row for one in rows_for.values() for row in one)}),
         withheld=short.block() if short is not None else None,
         unread=tuple(
             Named(
@@ -2522,10 +2529,48 @@ def _put_in_for(
     return {matches[track]: (remote_key(track), links[track]) for track in certain(matches)}
 
 
+def _rows_for(
+    cfg: config.Config,
+    known: Mapping[str, str],
+    *,
+    live: Mapping[str, playlist_pair.Row],
+    content_of: Mapping[str, str],
+    rows: Mapping[str, playlist_pair.Row],
+    identities: Mapping[str, tuple[str, str]],
+    codes: Mapping[str, str],
+) -> dict[str, tuple[str, ...]]:
+    """Each ``known`` track's rows: the one its link names, the one matched to it here, and every
+    other of the playlist under its ISRC, as the account or that linked row says it (R-3195).
+
+    BESIDE A ROW OTHER THAN THE LINKED ONE, EACH WITH NO TRACK THAT COULD NOT BE READ TOO: it may be
+    that track's, and its file can come back since with no ISRC to say so.
+    """
+    under: dict[str, list[str]] = {}
+    for content_id, row in rows.items():
+        code = identities[content_id][0] if content_id in identities else match.isrc_token(row.isrc)
+        under.setdefault(code, []).append(content_id)
+    found = {}
+    replaced = []
+    for track, linked in known.items():
+        said = {codes.get(track, ""), match.isrc_token(live[linked].isrc) if linked in live else ""} - {""}
+        carrying = [one for code in said for one in under.get(code, ())]
+        found[track] = pair_merge.distinct((linked, content_of.get(remote_key(track), linked), *carrying))
+        if any(one in rows for one in found[track][1:]):
+            replaced.append(track)
+    if replaced:
+        unread = [
+            one for one in under.get("", ()) if one in identities and not pair_read.says_no_isrc(cfg, rows[one].path)
+        ]
+        for track in replaced:
+            found[track] = pair_merge.distinct((*found[track], *unread))
+    return found
+
+
 def _stood_for(
     reader: _Reader,
     members: Collection[str],
     *,
+    matched: Mapping[str, Mapping[str, str]],
     links: Mapping[str, str],
     linked: Collection[str],
     live: Mapping[str, playlist_pair.Row],
@@ -2541,20 +2586,24 @@ def _stood_for(
     """Each row put in for one still in the collection, with its track's key, where one side has that track no more (R-3195).
 
     Its track's link names the other row, so the removal of this one reads as of no track, and of
-    its track as an addition here. ONLY WHERE NOTHING ELSE CAN BE THE TRACK'S: the account held it
+    its track as an addition here. ONLY WHERE THE LAST SYNC'S RECORD NAMES THIS ROW as the track's, it
+    alone and for no other track (``matched``), AND NOTHING ELSE CAN BE THE TRACK'S: the account held it
     ``then``, the row its link names has that one release, and this row, gone from the playlist or
     matched to the track in it, alone carries its ISRC, here and among the ``members`` of the last
     sync, with no other track ``listed`` under it. So never with the linked row beside it. The
     account says that ISRC, or once the track is off it the row the link names, and then the
     catalogue names the track for this row, not ``tied``. ANOTHER ROW WHOSE ISRC CANNOT BE READ,
-    gone from the collection or its file not there, may be the track's, unless it was
-    ``linked`` to one of its own that the account held then. One whose ISRC was changed since that sync is read as it is now.
+    gone from the collection or its file not there, may be the track's, and so may one that says it has
+    none and was put in since, unless it was ``linked`` to one of its own that the account held then.
     """
     releases = Counter(links.values())
+    named = Counter(row for one in matched.values() for row in one)
     wanted: dict[str, str] = {}
     for track, row in links.items():
         key = remote_key(track)
-        if key not in then or releases[row] > 1 or (key in listed) == (key in content_of):
+        if len(matched.get(track, ())) != 1 or key not in then or releases[row] > 1:
+            continue
+        if (key in listed) == (key in content_of):
             continue
         code = codes.get(track, "") if key in listed else _code(reader.cfg, live[row])
         if list(on_account.get(code, ())) == ([track] if key in listed else []):
@@ -2568,14 +2617,18 @@ def _stood_for(
     either = {**rows, **gone}
     carriers = _carriers(reader.cfg, either, identities)
     if not all(
-        one in linked or pair_read.says_no_isrc(reader.cfg, either[one].path) for one in carriers.get("", ())
+        one in linked or one in members and pair_read.says_no_isrc(reader.cfg, either[one].path)
+        for one in carriers.get("", ())
     ):
         return {}
+    marks = playlist_pair.marks(reader.db, either)
     found = {}
     for key, code in wanted.items():
         carrying = carriers.get(code, set())
         row = next(iter(carrying), "")
         if len(carrying) != 1 or releases[row] or row in tied:
+            continue
+        if named[row] != 1 or matched[remote_of(key)].get(row) != marks[row]:
             continue
         if content_of[key] == row if key in content_of else row in gone:
             found[row] = key

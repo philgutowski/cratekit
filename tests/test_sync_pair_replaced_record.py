@@ -1,0 +1,328 @@
+"""R-3195: a removal is read of a row put in for another only where the pair's record names it alone. D1 applies."""
+
+from __future__ import annotations
+
+import json
+import wave
+from pathlib import Path
+
+import pytest
+
+from cratekit.core import tags
+from cratekit.modules.outbound import pairs
+from tests._sync_builders import exited
+from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
+from tests.test_rebuild import _release_process_locks as _release_process_locks  # noqa: PLC0414
+from tests.test_rebuild import cfg as cfg  # noqa: PLC0414
+from tests.test_rebuild import gates_pass as gates_pass  # noqa: PLC0414
+from tests.test_rebuild import library as library  # noqa: PLC0414
+from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
+from tests.test_sync_pair_discover import isrc, sync
+from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
+from tests.test_sync_pair_order_since import SIDES, _skipping
+from tests.test_sync_pair_order_since import four as four  # noqa: PLC0414
+from tests.test_sync_pair_replaced_moved import replaced as replaced  # noqa: PLC0414
+from tests.test_sync_pair_replaced_off import OFF, _ends
+from tests.test_sync_pair_two_stops import Twice
+from tests.test_sync_pair_two_stops import pair as pair  # noqa: PLC0414
+from tests.test_sync_pair_unread_first import _same_isrc
+from tests.test_sync_pair_unread_replaced import _held, _replaced
+
+
+def _wav(path: Path) -> None:
+    with wave.open(str(path), "wb") as out:
+        out.setnchannels(2)
+        out.setsampwidth(2)
+        out.setframerate(44100)
+        out.writeframes(bytes(44100))
+
+
+def _in_a_wav(pair: Twice, row: str) -> Path:
+    """The row's ISRC, 4's, in its file and nowhere else."""
+    audio = Path(pair.world.cfg.library.root) / "Music" / f"{row}.wav"
+    audio.parent.mkdir(parents=True, exist_ok=True)
+    _wav(audio)
+    assert tags.write_tags(audio, {"isrc": isrc("4")})
+    pair.world.sql("UPDATE djmdContent SET ISRC = '', FolderPath = ? WHERE ID = ?", str(audio), row)
+    return audio
+
+
+def _loses_its_isrc(pair: Twice, row: str, how: str) -> None:
+    audio = Path(pair.world.cfg.library.root) / "Music" / f"{row}.wav"
+    if how == "cut-short":
+        whole = audio.read_bytes()
+        audio.write_bytes(whole[: len(whole) // 2])
+    elif how == "saved-again-without-its-tags":
+        _wav(audio)
+    elif how == "gone":
+        audio.unlink()
+    elif how == "given-another":
+        _same_isrc(pair.world, isrc("6"), row)
+
+
+LOST = pytest.mark.parametrize("how", ("cut-short", "saved-again-without-its-tags", "gone", "given-another"))
+
+
+def _beside(pair: Twice, row: str, order: str) -> None:
+    """A second row of 4's recording is put in the playlist."""
+    _same_isrc(pair.world, isrc("4"), row)
+    pair.world.account.catalog[row] = "t4"
+    pair.puts(*order, add=(row,))
+
+
+def _nothing_came_off(pair: Twice, side: str, *, stands: str = "7") -> None:
+    if side == "rekordbox":
+        assert stands in pair.held and "t4" in pair.provider.members
+    else:
+        assert {stands, "9"} <= set(pair.held)
+
+
+def _document(pair: Twice) -> tuple[Path, dict]:
+    path = pairs.PairStore(pair.world.cfg).path
+    return path, json.loads(path.read_text())
+
+
+def _recorded(pair: Twice) -> dict[str, set[str]]:
+    return {track: set(rows) for track, rows in pair.pair().matched.items()}
+
+
+def _records(pair: Twice, matched) -> None:
+    """The record as written says these rows, or none where None."""
+    path, document = _document(pair)
+    for held in document["pairs"].values():
+        del held["matched"]
+        if matched is not None:
+            held["matched"] = matched
+    path.write_text(json.dumps(document))
+
+
+@pytest.fixture
+def two(four) -> Twice:
+    """7 put in for 4 and synced, its ISRC in its file alone, then 9 beside it, not synced."""
+    _replaced(four, "1237", new="7", stays=True)
+    _in_a_wav(four, "7")
+    exited(sync())
+    _held(four, "1237", "1234")
+    assert _recorded(four)["t4"] == {"7"}
+    _beside(four, "9", "12379")
+    return four
+
+
+@OFF
+@LOST
+@pytest.mark.parametrize("between", (False, True))
+def test_a_row_whose_file_lost_its_isrc_since_may_be_the_tracks(two, side, one, how, between):
+    """7 is the track's, whatever its file says now, and a sync after it lost it does not forget it."""
+    exited(sync())
+    _loses_its_isrc(two, "7", how)
+    if between:
+        two.puts(*"123795", add=("5",))
+        exited(sync())
+        assert _recorded(two)["t4"] == {"7", "9"}
+        two.right()
+    two.takes_off(side, one)
+    exited(sync())
+    _nothing_came_off(two, side)
+
+
+@OFF
+@LOST
+@pytest.mark.parametrize("last", ("skips-rekordbox", "skips-tidal", "stops"))
+def test_so_it_may_where_the_last_sync_to_read_it_was_not_whole(replaced, side, one, how, last):
+    """It recorded no snapshot, and still says what it read of 7, put in beside 9."""
+    _beside(replaced, "7", "123975")
+    _in_a_wav(replaced, "7")
+    replaced.puts(*"123975", add=("5",))
+    if last == "stops":
+        replaced.stopped_by(lands=False, add=1)
+    else:
+        _skipping("rekordbox" if last == "skips-rekordbox" else "account")
+    assert _recorded(replaced)["t4"] == {"7", "9"}
+    _loses_its_isrc(replaced, "7", how)
+    replaced.right()
+    if last == "stops":
+        exited(sync())
+        replaced.right()
+    replaced.takes_off(side, one)
+    exited(sync())
+    _nothing_came_off(replaced, side)
+
+
+@OFF
+@pytest.mark.parametrize("how", ("cut-short", "saved-again-without-its-tags", "gone"))
+def test_a_row_put_in_since_whose_isrc_is_not_read_may_be_the_tracks(replaced, side, one, how):
+    """No sync read it, so it is not known to be none of the track's."""
+    _beside(replaced, "7", "12397")
+    _in_a_wav(replaced, "7")
+    _loses_its_isrc(replaced, "7", how)
+    replaced.takes_off(side, one)
+    exited(sync())
+    assert "t4" in replaced.provider.members and "7" in replaced.held
+
+
+@OFF
+@pytest.mark.parametrize("before", ("beside", "put-in-with-it"))
+def test_a_row_no_sync_could_read_may_be_the_tracks(four, side, one, before):
+    """Its file comes back since with no ISRC, which says nothing of what it carried."""
+    if before == "beside":
+        _replaced(four, "1239", stays=True)
+        exited(sync())
+        four.right()
+        _beside(four, "7", "12397")
+    else:
+        _replaced(four, "1239", stays=True)
+        _beside(four, "7", "12397")
+    audio = _in_a_wav(four, "7")
+    audio.unlink()
+    exited(sync())
+    assert _recorded(four)["t4"] == {"7", "9"}
+    _wav(audio)
+    four.takes_off(side, one)
+    exited(sync())
+    _nothing_came_off(four, side)
+
+
+# What the record says, and where it is not to be trusted
+
+
+@OFF
+def test_one_put_beside_it_first_and_left_alone_later_is_its_tracks(four, side, one):
+    _beside(four, "9", "12349")
+    exited(sync())
+    assert _recorded(four)["t4"] == {"4", "9"}
+    four.takes_off("rekordbox", "4")
+    exited(sync())
+    _held(four, "1239", "1234")
+    assert _recorded(four)["t4"] == {"9"}
+    four.takes_off(side, one)
+    _ends(four, "123", "123")
+
+
+@OFF
+def test_one_put_in_for_one_put_in_is_its_tracks(replaced, side, one):
+    _replaced(replaced, "1238", old="9", new="8", stays=True)
+    exited(sync())
+    _held(replaced, "1238", "1234")
+    replaced.takes_off(side, "8" if side == "rekordbox" else one)
+    _ends(replaced, "123", "123")
+
+
+@OFF
+def test_a_track_added_with_its_row_since_is_as_the_others(four, side, one):
+    """A sync that brings the row in records it too."""
+    four.provider.members.append("t5")
+    exited(sync())
+    _held(four, "12345", "12345")
+    assert _recorded(four)["t5"] == {"5"}
+    _same_isrc(four.world, isrc("5"), "9")
+    four.world.account.catalog["9"] = "t5"
+    four.right()
+    four.takes_off("rekordbox", "5")
+    four.puts(*"12349", add=("9",))
+    exited(sync())
+    four.takes_off(side, "9" if side == "rekordbox" else "5")
+    _ends(four, "1234", "1234")
+
+
+@OFF
+@pytest.mark.parametrize(
+    "matched",
+    (
+        None,
+        [],
+        {"t4": ["9"]},
+        {"t4": {}},
+        {"t4": {"9": 1}},
+        {"t4": {"9": "", "8": ""}},
+        {"t4": {"8": ""}},
+        {"t4": {"9": ""}, "t3": {"9": ""}},
+        {"t4": {"9": "another-row"}},
+    ),
+)
+def test_with_no_record_that_names_it_alone_it_is_as_it_was(replaced, side, one, matched):
+    """None, as an older Cratekit leaves it, one that does not read, or one of two rows or two tracks."""
+    _records(replaced, matched)
+    replaced.takes_off(side, one)
+    _ends(replaced, "1234" if side == "rekordbox" else "1239", "1234")
+
+
+@OFF
+def test_a_sync_after_one_that_kept_no_record_does_not_make_it_up(two, side, one):
+    """An older Cratekit drops it, and which of the two was put in first is then not known."""
+    exited(sync())
+    _records(two, None)
+    _loses_its_isrc(two, "7", "saved-again-without-its-tags")
+    two.puts(*"123795", add=("5",))
+    exited(sync())
+    assert "t4" not in _recorded(two) and _recorded(two)["t5"] == {"5"}
+    two.right()
+    two.takes_off(side, one)
+    exited(sync())
+    _nothing_came_off(two, side)
+
+
+def test_a_pair_taken_apart_and_paired_again_keeps_none(replaced):
+    store = pairs.PairStore(replaced.world.cfg)
+    held = replaced.pair()
+    assert held.matched
+    store.unmark(held.account_id, held.rekordbox_id)
+    assert not store.mark(held.account_id, held.rekordbox_id, name=held.name).matched
+
+
+@OFF
+def test_a_playlist_named_again_keeps_it(replaced, side, one):
+    replaced.world.sql("UPDATE djmdPlaylist SET Name = 'Sample Second' WHERE ID = ?", replaced.rekordbox)
+    exited(sync())
+    replaced.takes_off(side, one)
+    _ends(replaced, "123", "123")
+
+
+@OFF
+def test_a_pairs_file_put_back_from_before_a_second_row_does_not_say_it_was_alone(replaced, side, one):
+    path, before = _document(replaced)
+    _beside(replaced, "7", "12397")
+    _in_a_wav(replaced, "7")
+    exited(sync())
+    path.write_text(json.dumps(before))
+    _loses_its_isrc(replaced, "7", "saved-again-without-its-tags")
+    replaced.takes_off(side, one)
+    exited(sync())
+    assert "t4" in replaced.provider.members and "7" in replaced.held
+
+
+@OFF
+def test_another_row_given_its_id_is_not_it(replaced, side, one):
+    """The first left the collection, and one made since stands under the same number."""
+    replaced.world.sql("UPDATE djmdContent SET UUID = 'made-since' WHERE ID = '9'")
+    replaced.takes_off(side, one)
+    _ends(replaced, "1234" if side == "rekordbox" else "1239", "1234")
+
+
+@pytest.mark.parametrize("skipped", SIDES)
+def test_nor_is_it_after_a_sync_that_skipped_a_side(replaced, skipped):
+    replaced.world.sql("UPDATE djmdContent SET UUID = 'made-since' WHERE ID = '9'")
+    replaced.puts(*"12395", add=("5",))
+    _skipping(skipped)
+    replaced.takes_off("rekordbox", "9")
+    exited(sync())
+    assert "4" in replaced.held and "t4" in replaced.provider.members
+
+
+def test_it_back_under_another_id_is_another_row(replaced):
+    """Taken out of the collection and brought in again, no sync has read it as the track's."""
+    replaced.takes_off("rekordbox", "9")
+    replaced.world.sql("UPDATE djmdContent SET rb_local_deleted = 1 WHERE ID = '9'")
+    _beside(replaced, "8", "1238")
+    replaced.takes_off("account", "4")
+    _ends(replaced, "1238", "1234")
+
+
+@OFF
+def test_once_a_sync_has_read_it_so_it_is_the_tracks_again(replaced, side, one):
+    replaced.takes_off("rekordbox", "9")
+    replaced.world.sql("UPDATE djmdContent SET rb_local_deleted = 1 WHERE ID = '9'")
+    _beside(replaced, "8", "1238")
+    exited(sync())
+    assert _recorded(replaced)["t4"] == {"8"}
+    replaced.takes_off(side, "8" if side == "rekordbox" else one)
+    _ends(replaced, "123", "123")

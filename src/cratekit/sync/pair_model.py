@@ -640,6 +640,10 @@ class PairPlan:
     names: dict[str, Named] = field(default_factory=dict)
     #: Remote id to content id for every key the plan resolved.
     content_of: dict[str, str] = field(default_factory=dict)
+    #: R-3195. The rows of the playlist read as each account track's now, by remote id, the one its
+    #: link names among them whether or not it stands there; and the UUID of each of those rows.
+    rows_for: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    row_marks: dict[str, str] = field(default_factory=dict)
     #: ``ListingShortfall.block()`` when the account listing was short.
     withheld: dict[str, int] | None = None
     #: R-1264. Unread account tracks in listing order, named with what they lack.
