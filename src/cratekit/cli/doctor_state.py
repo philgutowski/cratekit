@@ -1000,8 +1000,11 @@ def _check_night_pass(inputs: _Inputs) -> Finding:
     """The last night pass's one line (U293), what ``crate sync night`` left.
 
     A note in every state; an unreadable record is said, never shown as no pass.
+    Its words open ``warn:`` when the night is on and the last one never ended,
+    or none has run for more than a day past its hour (U1226), as the night's
+    version row does, since doctor has no warn and never fails over a night.
     """
-    from cratekit.cli import sync_night  # noqa: PLC0415 - the verb's own record
+    from cratekit.cli import schedule, sync_night  # noqa: PLC0415 - the verb's own record
 
     title = "the last night pass"
     try:
@@ -1022,11 +1025,15 @@ def _check_night_pass(inputs: _Inputs) -> Finding:
     else:
         # The latest firing's time, kept under ``firing`` after a refusal.
         firing = record.get("firing") if isinstance(record.get("firing"), dict) else {}
-        detail = f"{record['line']} (ended {firing.get('ended') or record.get('ended')})"
+        ended = firing.get("ended") or record.get("ended")
+        detail = str(record["line"]) + (f" (ended {ended})" if ended else "")
         # Every refused firing is kept under ``firing``, over an owed record too.
         if firing.get("reason") == config.VOLUME_NOT_MOUNTED and firing.get("next"):
             # A drive that was away is said with its act, which no access grant is (U982).
             detail += f"; {firing['next']}"
+    trouble = schedule.night_trouble()
+    if trouble:
+        detail = f"warn: {trouble}: {detail}"
     return Finding(key=NIGHT_CHECK, title=title, status=Status.INFO, detail=detail)
 
 

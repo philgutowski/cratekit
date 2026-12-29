@@ -16,6 +16,10 @@ refuses a third. In one state file under one lock the gate keeps:
 * **One driver at a time**: the lock is held for one call and at most one
   interval, a ``Retry-After`` wait is taken outside it, and a lock wait past
   :data:`LOCK_WAIT_S` plus one interval parks rather than hangs.
+* **A limit on silence (U1223)**: a call that cannot connect within
+  ``connect_timeout_s``, or hears nothing for ``read_timeout_s``, ends as
+  :class:`~cratekit.core.cause.ProviderNoAnswer` and lets the lock go. Never on
+  how long an answer that keeps coming takes.
 * **Counts**, written BEFORE the send, since a crash mid request is still a
   call the account saw.
 * **The call ceiling (U193)**: inside a :func:`command` scope a command stops
@@ -49,7 +53,14 @@ from pathlib import Path
 from typing import Any
 
 from cratekit.core import config
-from cratekit.core.cause import Cause, CratekitError, Remediation, Scope
+from cratekit.core.cause import (
+    Cause,
+    CratekitError,
+    ProviderNoAnswer,
+    Remediation,
+    Scope,
+    no_answer_cause,
+)
 from cratekit.core.exit_codes import Remedy
 
 #: The two declared state entries, installation scoped because the allowance
@@ -105,6 +116,13 @@ BUCKET_S = 60
 ACCOUNT = "account"
 IDENTITIES = (ACCOUNT,)
 
+#: The methods that ask and change nothing, so one with no answer left nothing in doubt.
+READS = frozenset({"GET", "HEAD", "OPTIONS"})
+
+#: Where ``timeout`` stands among the arguments after ``method`` and ``url``, in
+#: ``requests.Session.request``.
+_TIMEOUT_PLACE = 6
+
 #: This process's own spend across every gate it built, which the dispatcher
 #: reports as the run's.
 _PROCESS_CALLS = 0
@@ -130,6 +148,13 @@ class GateSettings:
     #: The account mirror's own ceiling (R-2817), read only by the pass that
     #: plans it and opens :func:`own_scope` at it.
     mirror_calls: int = field(default_factory=lambda: int(config.DEFAULT_PROVIDER_MIRROR_CALLS))
+    #: The limits on silence (U1223): to connect, and between two parts of an answer.
+    connect_timeout_s: float = field(
+        default_factory=lambda: float(config.DEFAULT_PROVIDER_CONNECT_TIMEOUT_S)
+    )
+    read_timeout_s: float = field(
+        default_factory=lambda: float(config.DEFAULT_PROVIDER_READ_TIMEOUT_S)
+    )
 
     @classmethod
     def from_config(cls, cfg: Any) -> GateSettings:
@@ -143,6 +168,8 @@ class GateSettings:
             calls_per_hour=int(provider.calls_per_hour),
             reserve_share=float(provider.reserve_share),
             mirror_calls=int(provider.mirror_calls),
+            connect_timeout_s=float(provider.connect_timeout_s),
+            read_timeout_s=float(provider.read_timeout_s),
         )
 
 
@@ -797,6 +824,52 @@ def _retry_after_of(response: Any, now: float) -> float:
 # The gate
 
 
+def _links(exc: BaseException) -> Iterator[BaseException]:
+    """``exc`` and every error it carries or was declared to come from, once each.
+
+    The HTTP library hands its transport's error on as an argument or a ``reason``.
+    Never by context, which may be an earlier call's.
+    """
+    seen: set[int] = set()
+    pending: list[Any] = [exc]
+    while pending:
+        one = pending.pop()
+        if not isinstance(one, BaseException) or id(one) in seen:
+            continue
+        seen.add(id(one))
+        yield one
+        pending.extend((*one.args, getattr(one, "reason", None), one.__cause__))
+
+
+def _silence(exc: Exception, method: object, url: object) -> ProviderNoAnswer | None:
+    """``exc`` as a call that met its limit on silence, or None for any other failure (U1223).
+
+    AN ANSWER THAT STOPS HALF WAY is named a connection error by the HTTP library, so
+    what it carries is read and not its name. The words quote no address, which
+    holds the account's session, and none of the digits or words a refusal is read by; nor
+    which limit, since a secure connection still being agreed waits on either.
+    """
+    from requests import exceptions as sent  # noqa: PLC0415 - only a failed call needs them
+    from urllib3 import exceptions as wire  # noqa: PLC0415
+
+    # A connection refused outright is a timeout only by its class's ancestry.
+    links = [one for one in _links(exc) if not isinstance(one, wire.NewConnectionError)]
+    if not any(isinstance(one, (sent.Timeout, wire.TimeoutError, TimeoutError)) for one in links):
+        return None
+    unconnected = any(
+        isinstance(one, (sent.ConnectTimeout, wire.ConnectTimeoutError)) for one in links
+    )
+    if unconnected:
+        return ProviderNoAnswer("Tidal did not answer in time: no connection was made")
+    said = "Tidal did not answer in time: nothing more came"
+    # A sign in changes nothing a person would look for.
+    if str(method).upper() in READS or str(url).rstrip("/").endswith("/token"):
+        return ProviderNoAnswer(said)
+    return ProviderNoAnswer(
+        f"{said}, so whether the change was made is not known", unknown=True
+    )
+
+
 class Gate:
     """The pacing gate over one provider account, shared across processes.
     ``clock`` and ``sleep`` are injectable so a suite drives every schedule."""
@@ -821,6 +894,8 @@ class Gate:
         #: The last park this gate raised and nothing has cleared since, for
         #: :meth:`raise_if_parked` after a tool that swallows exceptions.
         self._last_park: CratekitError | None = None
+        #: The last call that met its limit on silence with none answered since.
+        self._last_silence: ProviderNoAnswer | None = None
 
     # ── the state file ────────────────────────────────────────────────────
 
@@ -1079,6 +1154,14 @@ class Gate:
             raise self._last_park
         self.assert_open()
 
+    def raise_if_unanswered(self) -> None:
+        """Park when the last call met its limit on silence, for a tool that swallows it
+        and answers "no", which would read as a session no longer valid (U1223)."""
+        if self._last_silence is not None:
+            raise self._stopped(
+                no_answer_cause(self._last_silence, origin=("provider_gate",))
+            ) from self._last_silence
+
     def call(self, send: Callable[[], Any], *, identity: str = ACCOUNT) -> Any:
         """Make one provider call under the lock, paced, counted and watched.
 
@@ -1144,6 +1227,7 @@ class Gate:
         self._write(state)
 
         response = send()
+        self._last_silence = None
 
         if getattr(response, "status_code", None) == RATE_LIMIT_STATUS:
             now = self._clock()
@@ -1173,7 +1257,11 @@ class Gate:
     def attach(self, client: Any, *, identity: str = ACCOUNT) -> bool:
         """Route every request of the client's ``request_session`` through this
         gate under ``identity``, replacing ``request`` ON THE INSTANCE and only
-        once. False for a client with no such transport."""
+        once. False for a client with no such transport.
+
+        THE LIMIT ON SILENCE IS SET HERE (U1223), the one place every client's calls
+        pass, since the client sets none. A caller's own is kept.
+        """
         if identity not in IDENTITIES:
             raise ValueError(f"no provider identity is named {identity!r}")
         transport = getattr(client, "request_session", None)
@@ -1182,7 +1270,22 @@ class Gate:
         original = getattr(transport, "_cratekit_unpaced_request", None) or transport.request
 
         def gated(method: Any, url: Any, *args: Any, **kwargs: Any) -> Any:
-            return self.call(lambda: original(method, url, *args, **kwargs), identity=identity)
+            if len(args) <= _TIMEOUT_PLACE and kwargs.get("timeout") is None:
+                kwargs["timeout"] = (
+                    self.settings.connect_timeout_s, self.settings.read_timeout_s
+                )
+
+            def send() -> Any:
+                try:
+                    return original(method, url, *args, **kwargs)
+                except Exception as exc:
+                    silence = _silence(exc, method, url)
+                    if silence is None:
+                        raise
+                    self._last_silence = silence
+                    raise silence from exc
+
+            return self.call(send, identity=identity)
 
         transport._cratekit_unpaced_request = original
         transport._cratekit_gate = self

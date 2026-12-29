@@ -270,6 +270,11 @@ class StateFile:
     #: matched set. Any may be absent (a checkpointed or non-WAL database), and a
     #: consumer must treat absence as normal.
     sidecars: tuple[Sidecar, ...] = ()
+    #: The SQLite database a DIRECTORY entry keeps its records in, by file name
+    #: (U1231). A files backup sends a whole copy of it and leaves the live files
+    #: out, so a store kept under the library without its name here is mirrored
+    #: file by file, and can be sent lacking a committed record.
+    store: str = ""
     #: True when this entry is an R35 and R36 decision store, a revocable set of
     #: suppressions ``core.review`` reads as one document. Declared here so the
     #: review module never keeps its own list (P3).
@@ -406,9 +411,17 @@ STATE_FILES: tuple[StateFile, ...] = (
     ),
     _installation(
         "night_status", "night_status.json",
-        "The last night pass's status line and what it stopped on (U293), shown by doctor and "
+        "The last night pass's status line and what it stopped on (U293), written as it starts and "
+        "again as it ends, so a killed one reads as never ended (U1226), shown by doctor and "
         "sync night --last. It describes this installation's last unattended run; losing it loses "
         "only the line.",
+    ),
+    _installation(
+        "faults", "faults",
+        "The traceback of an exception nothing expected, one private file per run, credentials "
+        "cut (U1226), which that run's cause and sync night --last name. The newest 30 are kept. "
+        "It describes this installation's own runs; losing it loses only where a fault was raised.",
+        medium=Medium.DIRECTORY,
     ),
     _installation(
         "night_retry", "night_retry.json",
@@ -597,7 +610,8 @@ STATE_FILES: tuple[StateFile, ...] = (
         "LibraryConfig.db_outside_root_acknowledged_on constrains where it sits.",
         # The centre of the coupled set; outside effects are declared below.
         rollback_effects=(RollbackEffect.NONE,),
-        # The only SQLite database, so the only entry with sidecars (KTD21b).
+        # The only entry that is itself a SQLite database, so the only one with
+        # sidecars (KTD21b); a directory holding one names it in ``store``.
         sidecars=SQLITE_SIDECARS,
         fork=ForkAnswer.TRAVELS,
         fork_why=(
@@ -724,6 +738,7 @@ STATE_FILES: tuple[StateFile, ...] = (
         "re-asked elsewhere. COUPLED: a verdict becomes a decline R30 rolls back, or an item is "
         "queued and decided at once.",
         medium=Medium.DIRECTORY,
+        store="queue.db",
         # An item is a question, and asking one changes nothing outside.
         rollback_effects=(RollbackEffect.NONE,),
         fork=ForkAnswer.STARTS_EMPTY,
@@ -735,6 +750,7 @@ STATE_FILES: tuple[StateFile, ...] = (
         "history whole. NEVER_RESTORED: a phone drops its clips once its answers are read "
         "back, so a rollback would lose answers nobody can send again.",
         medium=Medium.DIRECTORY,
+        store="answers.db",
         fork=ForkAnswer.STARTS_EMPTY,
         fork_why=(
             "One person's judgment of their own library; the second person has answered "

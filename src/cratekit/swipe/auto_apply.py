@@ -1,7 +1,8 @@
 """A phone's sync applies its answers with nobody at the gate (U994).
 
 When ``swipe.auto_apply`` is on, ``crate swipe serve`` hands every recorded
-batch to a :class:`Runner`, which runs ``crate swipe apply --unattended`` once
+batch to a :class:`Runner`, which, once the answers stop coming, runs
+``crate swipe apply --unattended`` once
 and answers its gate as ``app``, the menu bar app's actor (U962). It is a
 CALLER of the run and gate machinery and nothing more: it mints the backup
 acknowledgment through the session's own ages rule, drives the verb through
@@ -20,6 +21,16 @@ answer, and the next batch tries again. A refusal the pass makes after rows
 have left or favourites were placed is kept as ``partly applied``, said so,
 and the next run finishes the rest.
 
+**When it starts** (U1229). A batch asks for a run, and the run starts once no
+new answer has come for :data:`QUIET_SECONDS`, and never later than
+:data:`LIMIT_SECONDS` after the first batch that asked, so a run of swipes is
+applied once and swiping that never pauses is applied all the same. Only the
+start moves: the wait is the :class:`Runner`'s, holds no lock, and nothing in the
+run knows of it. The answers are in the store before the run is asked for and
+are read from it when the run starts, so one that arrives during the wait is in
+it, one a person's Approve applied meanwhile is no longer waiting, and a service
+that dies in the wait leaves them all to the next sync.
+
 **One at a time.** A batch that arrives while a run is under way marks one
 more run, which starts when that one ends; two never run together, and a
 phone's Approve (U1010, :mod:`cratekit.swipe.approve`) takes the same lock,
@@ -37,8 +48,10 @@ the ``swipe serve`` verb's own layer; this names nothing of ``cli`` but
 
 from __future__ import annotations
 
+import math
 import sys
 import threading
+import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
@@ -52,6 +65,11 @@ from cratekit.swipe.apply import UNATTENDED_KINDS
 
 #: The verb, as the run records it, so ``--continue`` replays it unattended.
 VERB: tuple[str, ...] = ("swipe", "apply", "--unattended")
+
+#: How long no new answer has come before a run a batch asked for starts, and the
+#: longest one waits from the first batch that asked (U1229), in seconds.
+QUIET_SECONDS = 60.0
+LIMIT_SECONDS = 300.0
 
 #: The one gate this answers, and its one option it ever gives.
 GATE = "swipe.apply.confirm"
@@ -123,6 +141,8 @@ APPLIED_KINDS: frozenset[answers.Kind] = frozenset(
 BY_A_PERSON = "waits for a person to run crate swipe apply"
 #: A waiting answer's words before any unattended run has looked at it.
 NEXT_SYNC = "waits for the next sync"
+#: The same, while the run a batch asked for waits for the answers to stop (U1229).
+SOON = "waits for the swiping to stop for a minute, then it applies"
 
 
 def classify(cause: Cause) -> str:
@@ -286,23 +306,40 @@ def said(last: store.UnattendedRun | None, *, on: bool, kind: str) -> str | None
 
 @dataclass
 class Runner:
-    """At most one run at a time; a kick during one marks one more after it."""
+    """At most one run at a time, once the answers stop coming; a kick during one
+    marks one more after it."""
 
     cfg: config.Config
     run: Callable[[config.Config], Any]
     runs: int = 0
     #: Held for each run, and by a phone's Approve (U1010), so no two applies overlap.
     guard: threading.Lock = field(default_factory=threading.Lock)
+    #: The clock the wait is read off, never set back; a test moves its own.
+    clock: Callable[[], float] = time.monotonic
 
     def __post_init__(self) -> None:
-        self._lock = threading.Lock()
+        #: Notified when a stop ends the wait; a kick only ever puts the start off.
+        self._lock = threading.Condition()
         self._pending = False
         self._busy = False
+        self._running = False
+        self._ending = False
+        #: When the run asked for was first asked, and when an answer last came.
+        self._asked = self._latest = 0.0
         self._thread: threading.Thread | None = None
 
-    def kick(self) -> None:
-        """Ask for a run: one starts now, or the one under way is followed by one more."""
+    def kick(self, *, new: bool = True) -> None:
+        """Ask for a run once the answers stop, or for one more after the one under way.
+
+        ``new`` is whether the batch brought an answer not recorded before: one that
+        did puts the start off, up to the limit; one that did not only asks.
+        """
         with self._lock:
+            now = self.clock()
+            if not self._pending:
+                self._asked = self._latest = now
+            elif new:
+                self._latest = now
             self._pending = True
             if self._busy:
                 return
@@ -321,6 +358,10 @@ class Runner:
                 if not self._pending:
                     self._busy = False
                     return
+                while (left := self._until()) > 0:
+                    self._lock.wait(left)
+                self._running = True
+                # Under the lock a kick takes, so an answer that comes from here on asks again.
                 self._pending = False
             try:
                 with self.guard:
@@ -329,6 +370,26 @@ class Runner:
                 print(f"crate swipe serve: an unattended apply failed: {exc!r}", file=sys.stderr)
             finally:
                 self.runs += 1
+                with self._lock:
+                    self._running = False
+
+    def _until(self) -> float:
+        """The seconds until the run asked for starts, none once the service is stopping."""
+        if self._ending:
+            return 0.0
+        return min(self._latest + QUIET_SECONDS, self._asked + LIMIT_SECONDS) - self.clock()
+
+    @property
+    def waiting(self) -> bool:
+        """Whether the run asked for still waits for the answers to stop (U1229)."""
+        with self._lock:
+            return self._busy and not self._running
+
+    def starts_in(self) -> int | None:
+        """The whole seconds until the run asked for starts, or None when none waits,
+        for a phone to read the status again then (U1229)."""
+        with self._lock:
+            return max(1, math.ceil(self._until())) if self._busy and not self._running else None
 
     @property
     def busy(self) -> bool:
@@ -337,7 +398,11 @@ class Runner:
             return self._busy
 
     def join(self, timeout: float | None = None) -> None:
-        """Wait for the runs asked so far, for a test or a stopping service."""
+        """Wait for the runs asked so far, for a test or a stopping service, which ends
+        the wait for the answers to stop, now and for any run asked later."""
+        with self._lock:
+            self._ending = True
+            self._lock.notify_all()
         while True:
             with self._lock:
                 thread = self._thread
@@ -350,7 +415,7 @@ class Runner:
 
 
 __all__ = [
-    "APPLIED", "APPLIED_KINDS", "AT_GATE", "BACKUP", "BY_A_PERSON", "OFF", "PARTLY", "PARTLY_SAID", "GATE", "NEXT_SYNC", "NOTHING", "PLAN", "REHEARSAL",
-    "REKORDBOX", "Runner", "SAID", "STALE", "TRASH", "VERB", "VOLUME", "WAITED", "Wiring", "attempt",
+    "APPLIED", "APPLIED_KINDS", "AT_GATE", "BACKUP", "BY_A_PERSON", "LIMIT_SECONDS", "OFF", "PARTLY", "PARTLY_SAID", "GATE", "NEXT_SYNC", "NOTHING", "PLAN", "QUIET_SECONDS", "REHEARSAL",
+    "REKORDBOX", "Runner", "SAID", "SOON", "STALE", "TRASH", "VERB", "VOLUME", "WAITED", "Wiring", "attempt",
     "classify", "keep", "run_once", "said", "waited",
 ]

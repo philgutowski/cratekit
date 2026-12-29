@@ -6,9 +6,11 @@ so they are all measured the same way, and the two battery checks
 (``tests/test_duplication.py`` and ``tests/test_import_rules.py``) call these
 same functions, so the suite and the audit can never read two different things.
 
-Six commands, listed by ``--help``. Five are readings that write nothing:
-``lines``, ``duplicates``, ``imports``, ``outside`` and ``table``. ``prune``
-lowers the allowance files of the packages it is given, and can add no line.
+Seven commands, listed by ``--help``. Six are readings that write nothing:
+``lines``, ``duplicates``, ``imports``, ``direction``, ``outside`` and
+``table``. ``prune`` lowers the allowance files of the packages it is given,
+and ``direction --refresh`` the direction list and the circle's limit
+(U1227). Neither can add a line or raise a number.
 
 THE DEFINITIONS, each fixed here and nowhere else.
 
@@ -40,6 +42,12 @@ is gone never fails anything, so removing a copy or a crossing cannot fail
 another card's package; ``prune`` removes such lines and can add none. Every
 allowance has been empty since U329 and U331, and the rules' own tests now
 fail on any line in one.
+
+THE DIRECTION LIST (U1227) is held tighter, because it is not empty: a line
+whose import is gone fails until ``direction --refresh`` removes it. An
+UPWARD import is one from a feature package into a feature package above it in
+``PACKAGE_ORDER``, inside a function or not, and a type only import is none. A
+CIRCLE is a set of modules that each reach every other by such imports.
 
 Standard library only, and it imports nothing of Cratekit: the verb registry
 and the rules' own lists are read from source text. Every reading is of what
@@ -90,6 +98,11 @@ Found = dict[str, Lines]
 RATCHETS = "tests/ratchets"
 DUPLICATION_ALLOWANCES = f"{RATCHETS}/duplication"
 IMPORT_ALLOWANCES = f"{RATCHETS}/imports"
+DIRECTION_ALLOWANCES = f"{RATCHETS}/direction"
+#: One number under its comment lines, beside the lists so one command lowers both.
+CIRCLE_LIMIT = f"{DIRECTION_ALLOWANCES}/largest_circle.limit"
+DIRECTION = ".venv/bin/python scripts/refactor_measure.py direction"
+REFRESH = f"{DIRECTION} --refresh"
 #: Where the import rules keep their lists, read here as literals.
 IMPORT_RULES_TEST = "tests/test_import_rules.py"
 REGISTRY = f"{SOURCE}/cli/registry.py"
@@ -386,7 +399,8 @@ def over_allowance(found: Mapping[str, Lines], allowed: Mapping[str, Lines]) -> 
     """What each package holds beyond its allowance. Empty means the rule holds.
 
     Only an excess is reported. An allowance line with nothing found against
-    it is never a failure: the finding went away, which is the point.
+    it is no failure here: the finding went away, which is the point. The
+    direction list alone fails on one too (``direction_problems``).
     """
     out: Found = {}
     for package, counts in found.items():
@@ -984,6 +998,151 @@ def import_findings(tree: Tree, rules: Rules, verbs: Iterable[Verb]) -> Found:
     return dict(out)
 
 
+# ── The direction between features (U1227) ──────────────────────────────────
+
+
+def _short(module: str) -> str:
+    return module.split(".", 1)[-1]
+
+
+def upward(tree: Tree, order: Sequence[str]) -> Found:
+    """What each feature package imports from a feature package above it in ``order``.
+
+    One line for the pair of modules, ``sync.a > swipe.b``, and one more for
+    each name used over it, ``sync.a > swipe.b name``, so a new name over an
+    old pair is a new line. A package ``order`` does not hold is read as above
+    them all, where a new one belongs. A name read off a module that this file
+    also imports for typing alone is taken for an annotation's.
+    """
+    rank = {package: place for place, package in enumerate(order)}
+    top = len(rank)
+    out: Found = collections.defaultdict(collections.Counter)
+    for path, uses in tree.uses.items():
+        importer = package_of_path(path)
+        if importer in LOWER_PACKAGES:
+            continue
+        run = {use.target for use in uses if use.kind == "import" and not use.typing_only}
+        typed = {use.target for use in uses if use.typing_only} - run
+        for use in uses:
+            package = tree.package(use.target)
+            if use.typing_only or use.target in typed or package in LOWER_PACKAGES:
+                continue
+            if rank.get(package, top) <= rank.get(importer, top):
+                continue
+            pair = f"{_short(module_name(path))} > {_short(use.target)}"
+            out[importer][pair] = 1
+            if use.name is not None:
+                out[importer][f"{pair} {use.name}"] = 1
+    return dict(out)
+
+
+def largest_circle(tree: Tree) -> list[str]:
+    """The largest set of modules that each reach every other, sorted; empty when there is none.
+
+    By what the imports name: that ``a.b`` also runs ``a/__init__.py`` is not followed.
+
+    Kosaraju's two walks, neither of them recursive: the order the first
+    leaves each module in, then who reaches it, read in that order backwards.
+    """
+    onward: dict[str, set[str]] = {module: set() for module in tree.modules}
+    back: dict[str, set[str]] = {module: set() for module in tree.modules}
+    for path, uses in tree.uses.items():
+        module = module_name(path)
+        for use in uses:
+            if use.kind == "import" and not use.typing_only and use.target in onward:
+                onward[module].add(use.target)
+                back[use.target].add(module)
+
+    def walk(start: str, edges: Mapping[str, set[str]], seen: set[str]) -> list[str]:
+        seen.add(start)
+        left: list[str] = []
+        stack = [(start, iter(sorted(edges[start])))]
+        while stack:
+            module, following = stack[-1]
+            ahead = next((other for other in following if other not in seen), None)
+            if ahead is None:
+                left.append(module)
+                stack.pop()
+            else:
+                seen.add(ahead)
+                stack.append((ahead, iter(sorted(edges[ahead]))))
+        return left
+
+    seen: set[str] = set()
+    finished = [
+        module for start in sorted(onward) if start not in seen
+        for module in walk(start, onward, seen)
+    ]
+    seen = set()
+    circles = [walk(start, back, seen) for start in reversed(finished) if start not in seen]
+    largest = max(circles, key=len, default=[])
+    return sorted(largest) if len(largest) > 1 else []
+
+
+def order_problems(packages: Iterable[str], order: Sequence[str]) -> list[str]:
+    """Where ``order`` is not the feature packages, each once."""
+    features = set(packages) - LOWER_PACKAGES
+    return [
+        f"the feature package {package} is not in PACKAGE_ORDER ({IMPORT_RULES_TEST}). Put it at "
+        "the end, the top, where it may import every other feature and none below may import it"
+        for package in sorted(features - set(order))
+    ] + [
+        f"PACKAGE_ORDER names {package}, which is not a feature package any more; take it out"
+        for package in sorted(set(order) - features)
+    ] + [
+        f"PACKAGE_ORDER names {package} more than once"
+        for package, times in sorted(collections.Counter(order).items())
+        if times > 1
+    ]
+
+
+def direction_problems(
+    found: Mapping[str, Lines], allowed: Mapping[str, Lines], circle: int, limit: int
+) -> list[str]:
+    """What the list and the limit do not hold, each problem with what to do about it."""
+    new = [line for lines in over_allowance(found, allowed).values() for line in lines]
+    gone = [line for lines in over_allowance(allowed, found).values() for line in lines]
+    out: list[str] = []
+    if new:
+        out.append(
+            "a feature imports from a feature above it. Fix it: move what both need into the "
+            "lower feature, have the caller above hand it in, or, for an annotation alone, put it "
+            "under TYPE_CHECKING. Only where none can be done, and with the orchestrator's yes on "
+            f"the card, add the lines below to {DIRECTION_ALLOWANCES}/<the first package>.txt with "
+            "a dated # reason at its head; a module renamed or split needs no yes. The order is "
+            f"PACKAGE_ORDER in {IMPORT_RULES_TEST}:\n  " + "\n  ".join(sorted(new))
+        )
+    if gone:
+        out.append(
+            f"an import is gone and still on the list. Run `{REFRESH}` and commit what it "
+            f"changes under {DIRECTION_ALLOWANCES}/:\n  " + "\n  ".join(sorted(gone))
+        )
+    if circle > limit:
+        out.append(
+            f"the largest circle of modules that all reach each other has {circle} modules, over "
+            f"the limit of {limit} in {CIRCLE_LIMIT}, which only goes down. `{DIRECTION}` on "
+            "main and on this branch lists the modules in it. A new module joins when it is "
+            "imported from the circle and imports back into it: hand it what it needs instead"
+        )
+    if circle < limit:
+        out.append(
+            f"the largest circle of modules has {circle} modules, under the limit of {limit}. "
+            f"Run `{REFRESH}` and commit what it changes in {CIRCLE_LIMIT}"
+        )
+    return out
+
+
+def read_limit(root: Path) -> int:
+    """The largest circle's limit, or a ValueError that says how to settle the file."""
+    held = list(parse_allowance((root / CIRCLE_LIMIT).read_text(encoding="utf-8")).elements())
+    if len(held) != 1 or not held[0].isdecimal():
+        raise ValueError(
+            f"{CIRCLE_LIMIT} must hold one number under its comment lines. After a merge conflict "
+            f"keep the larger number, then run `{REFRESH}`"
+        )
+    return int(held[0])
+
+
 # ── The rules' lists, the verbs and the toggles, read from source text ──────
 
 
@@ -994,6 +1153,7 @@ class Rules:
     interface: tuple[str, ...]
     homes: dict[str, tuple[str, ...]]
     names_ceiling: int
+    order: tuple[str, ...]
 
 
 def _literal_assignments(source: str) -> dict[str, object]:
@@ -1016,7 +1176,7 @@ def _literal_assignments(source: str) -> dict[str, object]:
 
 
 def rules_from(test_source: str) -> Rules:
-    """The interface list, the toggle homes and the names ceiling, from the test.
+    """The interface list, the toggle homes, the names ceiling and the order, from the test.
 
     They live in ``tests/test_import_rules.py``, where the layer ladder's own
     lists live, and are read here as literals so there is one copy.
@@ -1026,6 +1186,7 @@ def rules_from(test_source: str) -> Rules:
         interface=tuple(found["CORE_INTERFACE"]),
         homes={toggle: tuple(owned) for toggle, owned in found["TOGGLE_HOMES"].items()},
         names_ceiling=int(found["CORE_NAMES_CEILING"]),
+        order=tuple(found["PACKAGE_ORDER"]),
     )
 
 
@@ -1518,6 +1679,57 @@ def prune_report(root: Path, packages: Sequence[str], out) -> int:
     return status
 
 
+def direction_report(root: Path, *, refresh: bool, out) -> int:
+    """The imports that point up and the largest circle. Exit 1 when the check would fail.
+
+    ``refresh`` first takes the lines that are gone off the list and lowers the
+    limit. It adds no line and raises no number, so what is new still stands.
+    Under an order that is itself wrong it says so and writes nothing, since a
+    line still true would read as gone.
+    """
+    _, tree, rules, _ = _load(root)
+    problems = order_problems(map(package_of_path, tree.sources), rules.order)
+    if problems:
+        print("\n".join(problems), file=out)
+        return 1
+    limit = read_limit(root)
+    found, circle = upward(tree, rules.order), largest_circle(tree)
+    if refresh:
+        for path in sorted((root / DIRECTION_ALLOWANCES).glob("*.txt")):
+            text = path.read_text(encoding="utf-8")
+            allowed = parse_allowance(text)
+            kept = pruned(found.get(path.stem, collections.Counter()), allowed)
+            if kept != allowed:
+                path.write_text(render_allowance(allowance_header(text), kept), encoding="utf-8")
+                removed = sum(allowed.values()) - sum(kept.values())
+                print(f"{path.relative_to(root)}: {removed} lines removed", file=out)
+        if len(circle) < limit:
+            path = root / CIRCLE_LIMIT
+            header = allowance_header(path.read_text(encoding="utf-8"))
+            lowered = collections.Counter([str(len(circle))])
+            path.write_text(render_allowance(header, lowered), encoding="utf-8")
+            print(f"{CIRCLE_LIMIT}: {limit} lowered to {len(circle)}", file=out)
+    else:
+        for package in rules.order:
+            for line in sorted(found.get(package, ())):
+                print(line, file=out)
+        print("\nthe largest circle:", file=out)
+        for module in circle:
+            print(f"  {_short(module)}", file=out)
+    pairs = sum(line.count(" ") == 2 for lines in found.values() for line in lines)
+    limit = read_limit(root)
+    print(
+        f"{pairs} module pairs point up, over {_total(found) - pairs} names; the largest circle "
+        f"has {len(circle)} modules, its limit {limit}",
+        file=out,
+    )
+    allowed = read_allowances(root, DIRECTION_ALLOWANCES)
+    problems = direction_problems(found, allowed, len(circle), limit)
+    for problem in problems:
+        print(f"\n{problem}", file=out)
+    return 1 if problems else 0
+
+
 # ── The command line ────────────────────────────────────────────────────────
 
 
@@ -1543,6 +1755,10 @@ def build_parser() -> argparse.ArgumentParser:
     imports.add_argument("--names", action="store_true", help="list every core name used")
     drive = "also drive rule four in a fresh interpreter; needs Cratekit importable"
     imports.add_argument("--drive", action="store_true", help=drive)
+
+    direction = commands.add_parser("direction", help="imports that point up, the largest circle")
+    lower = "take what is gone off the list and lower the circle's limit; adds nothing"
+    direction.add_argument("--refresh", action="store_true", help=lower)
 
     outside = commands.add_parser("outside", help="names of these files used outside them")
     outside.add_argument("files", nargs="+")
@@ -1580,6 +1796,8 @@ def main(argv: Sequence[str] | None = None, *, root: Path = REPO_ROOT, out=None)
         return 0
     if args.command == "imports":
         return imports_report(root, names=args.names, drive=args.drive, out=out)
+    if args.command == "direction":
+        return direction_report(root, refresh=args.refresh, out=out)
     if args.command == "outside":
         return outside_report(root, args.files, where=args.where, out=out)
     if args.command == "table":

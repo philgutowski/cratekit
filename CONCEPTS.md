@@ -314,6 +314,10 @@ counts calls and rate limits, and allows one call in flight. Settings are
 `[provider]`.
 - **Trip**: six consecutive rate limit answers, or a `Retry-After` at or above
   the cooldown; parks the job like an interrupt.
+- **Silence**: a call that cannot connect within `connect_timeout_s` (10) or
+  hears nothing for `read_timeout_s` (60) ends as `ProviderNoAnswer` and lets the
+  lock go (U1223). Never a limit on how long an answer takes, and after a write
+  never said as refused: it may have landed.
 - **Cooldown**: the window after a trip, in the gate's state file; every opener
   refuses until it lifts.
 - **Call ceiling**: most calls per `crate` invocation,
@@ -844,7 +848,9 @@ remote listing. A **skip** found no difference. The database's counterpart is
 a **snapshot** or **unchanged**, by a fingerprint of the database set's content
 and the settings and share folders' sizes and times. A record is removed
 before a transfer and written only after it completes, from two walks that
-agree; an entry they disagree on is a **doubt** that matches nothing.
+agree; an entry they disagree on is a **doubt** that matches nothing. A store
+Cratekit keeps in the state folder is in neither walk: its entry is the size and
+hash of the copy last sent, with no time (U1231).
 
 ### Census
 How many files outside the library's own state folder the last completed
@@ -942,9 +948,21 @@ together can form a window that was never there, which is a new copy.
 ### Allowance
 A file of lines, one per place a package may still hold something a rule
 forbids, under `tests/ratchets/`: one file per package for copied blocks and one
-for seam crossings. Every one is empty, the copied block allowances since
+for seam crossings. Every one of those is empty, the copied block allowances since
 U329 and the seam crossing ones since U331, and any line in one fails.
 `scripts/refactor_measure.py prune` removes lines and can add none.
+
+### Feature order
+The feature packages from bottom to top, `PACKAGE_ORDER` in
+`tests/test_import_rules.py` (U1227): a feature may import only from one below
+it. The imports that already pointed up are listed by module pair and name
+under `tests/ratchets/direction/`, a list that only shrinks and, unlike the
+other allowances, fails on a line whose import is gone.
+
+### Largest circle
+The largest set of modules that each reach every other by the imports that run,
+those inside functions included. Its size is held in
+`tests/ratchets/direction/largest_circle.limit`, which only goes down (U1227).
 
 ### Named interface
 The core modules a feature package may import, `CORE_INTERFACE` in
@@ -1254,7 +1272,16 @@ leaves one line, doctor's `sync.night`, that `--last` prints with its fields;
 its record carries `on_battery` where `pmset` answered, which `--last` prints as
 the latest firing's power at the start. A
 refused firing keeps a pass still owed; a wait whose pass has landed since, by
-its native landing's record, reads `settled`.
+its native landing's record, reads `settled`. The record is written as the pass
+begins and again as it ends (U1226), so a killed night reads `started` and never
+ended, told from a running one by the staging lock.
+
+### Fault
+An exception nothing expected, as a run's cause (`cli/faults.py`, U1226): reason
+`internal-error`, or the access it was refused, with its traceback in one
+private file under the installation's `faults`, credentials cut, that the cause
+names. The dispatcher and the sync pass both make one through `faults.cause_of`.
+A refusal is not a fault and keeps no file.
 
 ### Night schedule
 `crate schedule install`, `show` and `remove` (`cli/schedule.py`, U295): the
@@ -1661,7 +1688,7 @@ any row is removed; a favourite that cannot be placed refuses the whole pass.
 Each genre chosen on the phone (U1000) is written there too, by `tag set`'s own
 planner and writer, after the favourites and before any row leaves; a
 `verified` genre answer is a record only. With `swipe.auto_apply` on (U994),
-`swipe serve` runs it `--unattended` after each batch a phone sends, and
+`swipe serve` runs it `--unattended` once a phone's answers stop coming, and
 the menu bar app runs that same run when rekordbox quits (U1012, `swipe serve
 --apply-waiting`), the dislikes and favourites only, answering its gate as
 `app`; see Unattended apply. Any paired phone may also approve the whole plan, seeing its counts
@@ -1670,7 +1697,8 @@ only, answering as the phone (U1010, see Phone actor).
 ### Unattended apply
 The one write to the live database with no person at its gate (U994):
 `crate swipe apply --unattended`, started by `swipe serve` after a phone's
-batch when `swipe.auto_apply` is on, or by the menu bar app through `swipe
+batch when `swipe.auto_apply` is on, once no new answer has come for a minute
+and at most five minutes after the first (U1229), or by the menu bar app through `swipe
 serve --apply-waiting` when rekordbox quits with answers waiting on it alone
 (U1012), under the same rule. It mints the backup acknowledgment as
 `app` by the ages rule, answers `swipe.apply.confirm` as `app` bound to the

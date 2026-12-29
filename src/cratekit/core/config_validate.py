@@ -455,6 +455,21 @@ def _validate_provider(data: Mapping) -> list[str]:
             f"no value that switches its ceiling off; a pass run with --calls sets it "
             f"for that run."
         )
+    # U1223. The longest either may be is the wait another command gives the one call at
+    # a time lock; a call that meets both, or several addresses, can still outlast it.
+    for key, what in (
+        ("provider.connect_timeout_s", "a call to the streaming provider may take to connect"),
+        ("provider.read_timeout_s", "a call to the streaming provider may hear nothing"),
+    ):
+        value = _dig(data, key)
+        if value is not None and (
+            not isinstance(value, int) or isinstance(value, bool) or not 1 <= value <= 120
+        ):
+            problems.append(
+                f"{key} must be a whole number of seconds from 1 to 120 that {what} "
+                f"before it ends, found {value!r}. There is no value that switches the "
+                f"limit off."
+            )
     return problems
 
 
