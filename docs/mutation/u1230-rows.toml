@@ -178,9 +178,9 @@ file = "src/cratekit/swipe/left.py"
 surface = "user"
 tests = ["tests/test_swipe_shown.py::test_what_goes_away_counts_nothing_again"]
 old = '''
-    return any(held and held != then'''
+    return any(now[name] and now[name] != held'''
 new = '''
-    return any(held != then'''
+    return any(now[name] != held'''
 
 [[rows]]
 id = "F1_answers_changed"

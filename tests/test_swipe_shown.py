@@ -694,12 +694,10 @@ def test_an_unattended_removal_leaves_no_answer_of_its_row_for_a_person(unattend
 
 
 def test_a_pass_that_writes_leaves_what_was_said_of_the_other_rows_standing(unattended, tmp_path, offline):
-    """The pass wrote its own plan alone, so a genre left for its file is not counted again."""
+    """The pass wrote its own plan alone, so a dislike a playlist of yours keeps, which rests on
+    the database that pass wrote, is not counted again."""
     cfg = unattended
-    _send(cfg, ("3", K.GENRE, TECH.display, "track 3"))
-    _file(cfg, "3").unlink()
-    apply_cli.waiting_plan(cfg)
-    _send(cfg, ("1", K.DISLIKE, "", "track 1"))
+    _send(cfg, ("2", K.DISLIKE, "", "track 2"), ("1", K.DISLIKE, "", "track 1"))
     drive(["swipe", "serve", "--apply-waiting"])
     assert "1" not in _rows(cfg) and _count(cfg) == 0
 
