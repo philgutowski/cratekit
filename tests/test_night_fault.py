@@ -181,6 +181,8 @@ def _credentials() -> dict[str, str]:
         "a login in an address": f"https://someone:{SECRET}@api.example.com/v1",
         "a key in a signed path": f"https://cdn.example.com/{KEY}/0.flac",
         "a header": f"Authorization: Bearer {SECRET}",
+        "a header of several values": f"Cookie: theme=dark; plain={SECRET}",
+        "a header of another scheme": f"Authorization: OAuth {SECRET}",
         "a header in a mapping": f"{{'Cookie': 'a=1; b={SECRET}'}}",
         "a bearer alone": f"sent Bearer {SECRET}",
         "a mapping": f"{{'sessionId': '{SECRET}', 'page': 2}}",
