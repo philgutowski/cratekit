@@ -1703,3 +1703,56 @@ run; no backup failed and the copy was whole. A journal found gone and there
 again would refuse the archive as any path does.
 
 **Closes when:** the stores' excludes name `-journal` too. Ledger only.
+
+---
+
+## R-3291. A phone's batch that carries a held run on while a person approves that run in the app's window can save its older copy over the recorded answer
+
+**Found:** at the review of #2017, U1235, 2026-12-29.
+
+**The mechanism.** The service's lock covers its own run and the phones'
+Approves, not the menu bar app's process. The carried on run reads its record,
+rehearses, and saves it at its gate; an answer recorded in the app between the
+two is saved over.
+
+**Measured cost.** Driven interleaved in one process: the person's apply went
+through whole and the answers store names who applied it. The run's own record
+lost the answer, and its gate read as waiting until the next batch. Nothing was
+written twice.
+
+**Closes when:** a carried on run reads its record again before saving a gate,
+and leaves one answered meanwhile alone. Ledger only.
+
+---
+
+## R-3292. A run held over the removal limit stays listed at its gate after a person applies the same swipes through another run at the Mac, until the next batch
+
+**Found:** at the review of #2017, U1235, 2026-12-29.
+
+**The mechanism.** A phone's Approve answers the held run no once it has applied
+everything (`auto_apply.close_held`). The app's Review started again after the
+twelve hours it reuses a waiting run for, and `crate swipe apply` at a terminal,
+apply through a run of their own and leave the held one open.
+
+**Measured cost.** Driven for the Review: the removals are applied once, and
+`crate status` and the app still offer the first run. Answering it writes
+nothing, and the next batch withdraws its gate.
+
+**Closes when:** any `swipe apply` that applies closes the held run. Ledger only.
+
+---
+
+## R-3293. Review in the menu bar app opens the run held over the removal limit, which holds dislikes and favourites alone, so other answers need a second Review
+
+**Found:** at the review of #2017, U1235, 2026-12-29.
+
+**The mechanism.** Review opens the newest swipe apply run at its gate under
+twelve hours old. The held run is an unattended one, planned over dislikes and
+favourites; a Review of its own plans every kind.
+
+**Measured cost.** The engine half driven, the app's half read: with two dislikes
+and one vocals answer the held run shows two items, and the vocals answer waits
+for a second Review. A phone's Approve plans every kind at once.
+
+**Closes when:** the glance says which waiting run is unattended and Review
+starts its own past one, or Phillip says two are fine. Ledger only.
