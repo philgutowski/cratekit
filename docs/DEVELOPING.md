@@ -104,8 +104,8 @@ Nothing merges until all three are clean:
   Playwright could only skip them and no skip may be built outside
   `tests/_pending.py`, so a change to the screen runs them by hand,
   `node tests/browser/swipe_app.cjs --list` and then each name, and says so in
-  its record. A scenario waits for the state it needs, never for a time, and a
-  new sheet joins `SHEETS` in `app.js` and `SHEET_BUTTONS` in the scenarios
+  its record. A new or changed scenario waits for the state it needs, never for
+  a time, and a new sheet joins `SHEETS` in `app.js` and `SHEET_BUTTONS` in the scenarios
   (U1228). `SWIPE_SHOTS=<folder>` with the `screens` scenario writes a
   screenshot of each screen.
 - `scripts/analyze_stages.py` measures where an `analyze run` spends its

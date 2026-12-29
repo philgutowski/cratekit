@@ -574,7 +574,7 @@ def test_peak_is_the_fourth_energy_button_and_the_cache_moved_for_u1126() -> Non
 
 def test_every_sheet_is_in_the_one_list_the_deck_reads_and_the_cache_moved_for_u1228() -> None:
     """U1228: a sheet the page has is in ``SHEETS``, is drawn over the deck by the
-    stylesheet, and no other check in the script names the screens by hand.
+    stylesheet, and no other array in the script, nor a chain of comparisons, names one.
 
     The behaviour is held by the browser scenarios ``sheets_while_loading`` and
     ``sheets_away_and_back``.
@@ -590,7 +590,9 @@ def test_every_sheet_is_in_the_one_list_the_deck_reads_and_the_cache_moved_for_u
     for sheet in sheets:
         assert f'#app[data-screen="{sheet}"] #screen-deck' in css, sheet
         assert f'#app[data-screen="{sheet}"] #screen-{sheet}' in css, sheet
-    assert 'dataset.screen !== "' not in script, "a check naming the screens by hand"
+    assert 'dataset.screen !== "' not in script, "a chain of comparisons naming the screens by hand"
+    named = [found for found in re.findall(r"\[([^\[\]]*)\]", script) if sheets & set(re.findall(r'"(\w+)"', found))]
+    assert named == [listed], "a second array naming the sheets by hand"
     assert script.count("deckShown()") == 3, "defined once, read by the drawing and by the clip"
     worker = (WEB / "sw.js").read_text(encoding="utf-8")
     assert int(re.search(r'const CACHE = "sift-shell-(\d+)";', worker).group(1)) >= 23
