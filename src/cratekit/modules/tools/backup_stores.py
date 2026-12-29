@@ -14,8 +14,8 @@ the mirror, taken after the library's other files. What the mirror still holds
 of the side files goes to the dated archive first, since SQLite would replay a
 stale log onto the copy. A store that cannot be copied whole fails the portion.
 
-:mod:`cratekit.modules.tools.backup` is the module to import; this one is
-imported last there, because it reads that module's names.
+:mod:`cratekit.modules.tools.backup` imports this module and hands it what it
+needs of its own, so nothing here imports it back.
 """
 
 from __future__ import annotations
@@ -26,26 +26,25 @@ import os
 import sqlite3
 import tempfile
 import time
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from contextlib import closing, suppress
 from dataclasses import replace
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from cratekit.core import config
 from cratekit.modules.tools import backup_measure, backup_record
-from cratekit.modules.tools.backup import (
-    KIND_QUICK,
-    MIRROR_STATS_ARGS,
-    STORE_ARCHIVE,
-    STORE_SEND,
-    Command,
-    PortionPlan,
-)
+
+if TYPE_CHECKING:
+    from cratekit.modules.tools.backup import Command, PortionPlan
 
 #: The source a planned send names: the copies are taken as it runs, into a
 #: private folder that is gone after it, and the command as run names that one.
 COPIES = "<store copies>"
-#: The labels of this module's commands.
+#: The labels of this module's commands: the whole copies sent, and the archive
+#: of what the mirror holds of the stores' side files.
+STORE_SEND = "store-send"
+STORE_ARCHIVE = "store-archive"
 LABELS: frozenset[str] = frozenset({STORE_ARCHIVE, STORE_SEND})
 #: What the private folder the copies are taken into is named from.
 _PREFIX = "cratekit-stores-"
@@ -194,26 +193,28 @@ def present(cfg: config.Config) -> tuple[str, ...]:
 
 
 def commands(
-    cfg: config.Config, *, rclone: str, archive: str, send: Sequence[str], gone: Sequence[str]
+    cfg: config.Config, make: Callable[..., Command], stats: Sequence[str],
+    *, rclone: str, archive: str, send: Sequence[str], gone: Sequence[str],
 ) -> tuple[Command, ...]:
     """What sends ``send`` and archives ``gone``, with the side files of both
-    archived first: a copy beside another copy's log would be read through it."""
+    archived first: a copy beside another copy's log would be read through it.
+    ``make`` builds each command and ``stats`` is what every transfer reports by."""
     dest = str(cfg.backup.dest)
     listed = ("--files-from-raw", "-", "--no-traverse")
     out: list[Command] = []
     stale = (*sides(dict.fromkeys((*send, *gone))), *gone)
     if stale:
-        out.append(Command(
+        out.append(make(
             label=STORE_ARCHIVE,
-            argv=(rclone, "move", dest, archive, *listed, *MIRROR_STATS_ARGS),
+            argv=(rclone, "move", dest, archive, *listed, *stats),
             feed=backup_record.paths_list(stale),
         ))
     if send:
-        out.append(Command(
+        out.append(make(
             label=STORE_SEND,
             argv=(
                 rclone, "copy", COPIES, dest, *listed, "--ignore-times", "--backup-dir", archive,
-                *MIRROR_STATS_ARGS, *backup_measure.SENT_LOG_ARGS,
+                *stats, *backup_measure.SENT_LOG_ARGS,
             ),
             feed=backup_record.paths_list(send),
         ))
@@ -224,8 +225,9 @@ class Staging:
     """The copies one run sends, taken when the first store command is due and
     gone when it closes."""
 
-    def __init__(self, cfg: config.Config, entry: PortionPlan) -> None:
+    def __init__(self, cfg: config.Config, entry: PortionPlan, *, quick: bool) -> None:
         self._cfg = cfg
+        self._quick = quick
         self._entry = entry
         basis = entry.basis
         self._planned = basis.entries if isinstance(basis, backup_record.Walk) else {}
@@ -242,11 +244,10 @@ class Staging:
         root = self._cfg.library.root
         fed = backup_record.paths_from(command.feed)
         archiving = command.label == STORE_ARCHIVE
-        quick = self._entry.kind == KIND_QUICK
         stores = names(self._cfg)
         # A quick run archives what its walk found gone, so a store that is back
         # refuses as any other path does. A side file is not asked about.
-        gone = tuple(p for p in fed if p in stores) if archiving and quick else ()
+        gone = tuple(p for p in fed if p in stores) if archiving and self._quick else ()
         lost = backup_record.still_removed(root, self._entry.root_dev, gone)
         if lost:
             self.came_back = bool(gone)
@@ -323,6 +324,7 @@ def fold_target(cfg: config.Config, target: Path) -> None:
 
 
 __all__ = [
-    "COPIES", "LABELS", "SET_ASIDE", "Staging", "StoreUnread", "commands", "copy_whole",
-    "excludes", "fold_log", "fold_target", "names", "present", "settled", "sides", "walked",
+    "COPIES", "LABELS", "SET_ASIDE", "STORE_ARCHIVE", "STORE_SEND", "Staging", "StoreUnread",
+    "commands", "copy_whole", "excludes", "fold_log", "fold_target", "names", "present",
+    "settled", "sides", "walked",
 ]

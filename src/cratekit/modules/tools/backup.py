@@ -35,8 +35,9 @@ from cratekit.core.session import (
     rekordbox_processes_running,
     running_process_names,
 )
-from cratekit.modules.tools import backup_measure, backup_record
+from cratekit.modules.tools import backup_measure, backup_record, backup_stores
 from cratekit.modules.tools.backup_proof import EMPTIED_FLAG, _history, _unproven  # noqa: F401
+from cratekit.modules.tools.backup_stores import STORE_ARCHIVE, STORE_SEND
 
 #: Volume clutter no backup should carry: platform metadata and resource forks.
 VOLUME_EXCLUDES: tuple[str, ...] = (
@@ -74,10 +75,6 @@ QUICK_SEND = "quick-send"
 QUICK_RESEND = "quick-resend"
 QUICK_ARCHIVE = "quick-archive"
 QUICK_LABELS: frozenset[str] = frozenset({QUICK_SEND, QUICK_RESEND, QUICK_ARCHIVE})
-#: Either kind of run's own: the whole copies of the library's SQLite stores, and
-#: the archive of what the mirror holds of their side files (U1231).
-STORE_SEND = "store-send"
-STORE_ARCHIVE = "store-archive"
 #: A completed portion's ``kind``, the same words as ``backup_facts.KINDS``.
 KINDS = ("full", "quick", "skipped", "snapshot", "unchanged")
 KIND_FULL, KIND_QUICK, KIND_SKIPPED, KIND_SNAPSHOT, KIND_UNCHANGED = KINDS
@@ -965,7 +962,7 @@ def _quick_commands(
         feed = backup_record.paths_list(removed)
         commands.append(Command(label=QUICK_ARCHIVE, argv=moved, feed=feed))
     commands.extend(backup_stores.commands(
-        cfg, rclone=rclone, archive=archive,
+        cfg, Command, MIRROR_STATS_ARGS, rclone=rclone, archive=archive,
         send=sorted(stores & {*found.added, *found.changed, *found.rewritten, *found.doubted}),
         gone=sorted(stores & {*found.removed}),
     ))
@@ -1013,7 +1010,8 @@ def _full_commands(
     there = backup_stores.present(cfg)
     every = backup_stores.names(cfg)
     commands.extend(backup_stores.commands(
-        cfg, rclone=rclone, archive=archive, send=there if move_nothing else every,
+        cfg, Command, MIRROR_STATS_ARGS, rclone=rclone, archive=archive,
+        send=there if move_nothing else every,
         gone=() if move_nothing else [store for store in every if store not in there],
     ))
     if archive_keep >= 0:
@@ -1395,7 +1393,7 @@ def run_backup(
             _executed.append(command)
             return _run(command)
 
-        staging = backup_stores.Staging(cfg, entry)
+        staging = backup_stores.Staging(cfg, entry, quick=entry.kind == KIND_QUICK)
         for command in entry.commands:
             if command.label in backup_stores.LABELS:
                 due, stale = staging.ready(command)
@@ -1945,12 +1943,10 @@ def _ran(results: tuple[CommandResult, ...], plan: RestorePlan) -> tuple[Command
 # Whose a files destination is (U977), read by the plan above at call time.
 # Imported last for the same reason as the snapshot plans below.
 # The database portion's watch and the snapshot rotation (U1102), read by the
-# run above at call time, and the library's own stores (U1231), imported last
-# because each reads this module's names.
+# run above at call time, imported last because each reads this module's names.
 from cratekit.modules.tools import (  # noqa: E402
     backup_owner,  # noqa: E402
     backup_rotation,
-    backup_stores,
     backup_watch,
 )
 

@@ -119,8 +119,8 @@ description = "a store found removed and there again is archived over"
 file = "src/cratekit/modules/tools/backup_stores.py"
 surface = "user"
 tests = ["tests/test_backup_stores.py::test_a_store_found_removed_and_there_again_refuses"]
-old = '''if archiving and quick else ()'''
-new = '''if archiving and not quick else ()'''
+old = '''if archiving and self._quick else ()'''
+new = '''if archiving and not self._quick else ()'''
 
 [[rows]]
 id = "M14_came_back_keeps_record"
