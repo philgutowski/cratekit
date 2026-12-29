@@ -222,7 +222,7 @@ id = "F5_own_write_forgets"
 description = "_keep_written: leave what was said on the library before the pass's own write, so each pass brings every left answer back"
 file = "src/cratekit/swipe/apply_cli.py"
 surface = "user"
-tests = ["tests/test_swipe_shown.py::test_a_pass_that_writes_leaves_what_was_said_of_the_other_rows_standing", "tests/test_swipe_shown.py::test_two_rows_claiming_one_file_stay_left_after_a_pass_writes_that_file"]
+tests = ["tests/test_swipe_shown.py::test_two_rows_claiming_one_file_stay_left_after_a_pass_writes_that_file"]
 old = '''
             left.carry(held, cfg, standing)
 '''

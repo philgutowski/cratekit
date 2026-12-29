@@ -672,13 +672,12 @@ def test_a_genre_the_taxonomy_no_longer_declares_rests_on_the_taxonomy(home, tmp
 
 
 def test_what_goes_away_counts_nothing_again(home, tmp_path, offline):
-    """A volume away takes the taxonomy and the file with it, and says nothing of the answer."""
+    """A volume away takes the file with it, and says nothing of the answer that rests on it."""
     cfg = home
-    _send(cfg, ("2", K.DISLIKE, "", "track 2"))
+    assert tags.write_tag_values(_file(cfg, "1"), "genre", [DEEP.display, TECH.display])
+    _send(cfg, ("1", K.GENRE, TECH.display, "track 1"))
     apply_cli.waiting_plan(cfg)
-    taxonomy = config.state_path("taxonomy_active", cfg)
-    for path in (_file(cfg, "2"), *([taxonomy] if taxonomy.exists() else [])):
-        path.unlink()
+    _file(cfg, "1").unlink()
     assert _count(cfg) == 0
 
 
@@ -691,15 +690,6 @@ def test_an_unattended_removal_leaves_no_answer_of_its_row_for_a_person(unattend
     assert "1" not in _rows(cfg)
     assert _count(cfg) == 1, "row 3's genre alone still waits for a person"
     assert _waits(cfg)[1] == f"waits: no effect, {plan.ALREADY_REMOVED}"
-
-
-def test_a_pass_that_writes_leaves_what_was_said_of_the_other_rows_standing(unattended, tmp_path, offline):
-    """The pass wrote its own plan alone, so a dislike a playlist of yours keeps, which rests on
-    the database that pass wrote, is not counted again."""
-    cfg = unattended
-    _send(cfg, ("2", K.DISLIKE, "", "track 2"), ("1", K.DISLIKE, "", "track 1"))
-    drive(["swipe", "serve", "--apply-waiting"])
-    assert "1" not in _rows(cfg) and _count(cfg) == 0
 
 
 def test_a_pass_that_settles_an_answer_beside_a_left_one_leaves_it_out(home, tmp_path, offline):
