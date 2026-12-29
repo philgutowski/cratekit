@@ -800,7 +800,7 @@ def _by_an_alias(capture: Path) -> Path:
 )
 def test_a_write_keeps_the_snapshot_an_open_session_names_however_spelled(cfg, floored, spelled):
     made = _store(cfg, [1, 2, 3, 4, 5, 40, 50, 60])
-    _open_since(cfg, spelled(made[6]), days=50)
+    _open_since(cfg, spelled(made[6]), days=55)
 
     _write(cfg)
 
@@ -844,7 +844,7 @@ def test_a_start_with_no_offset_is_read_as_utc(cfg):
 
 def test_two_open_sessions_each_keep_their_own(cfg):
     made = _store(cfg, [1, 2, 3, 4, 5, 40, 50, 60, 70])
-    _open_since(cfg, made[7], days=60)
+    _open_since(cfg, made[7], days=65)
     _open_since(cfg, None, days=45)
 
     _after_write(cfg)

@@ -1,0 +1,247 @@
+name = "u1236"
+pass_kind = "full"
+
+[[rows]]
+id = "P1_refuses_on_any_open_session"
+description = "prune: the prune after a write no longer reads the holds, so any open session refuses it again"
+file = "src/cratekit/core/restore_retention.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py::test_a_write_prunes_behind_open_sessions_that_hold_nothing", "tests/test_snapshot_prune.py::test_a_write_keeps_the_snapshot_an_open_session_names_however_spelled"]
+old = '''    if owning is None and (hold_open_sessions or unattended):'''
+new = '''    if owning is None and hold_open_sessions:'''
+
+[[rows]]
+id = "P2_unread_record_let_through"
+description = "prune: an unreadable session record no longer refuses, so what it holds is deleted"
+file = "src/cratekit/core/restore_retention.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py::test_an_unreadable_record_refuses_the_whole_prune_after_a_write"]
+old = '''        if read.unread:
+            raise refuse('''
+new = '''        if False:
+            raise refuse('''
+
+[[rows]]
+id = "P3_holds_not_handed_on"
+description = "prune: the holds are read and dropped, so an open session's snapshot under an old mount goes"
+file = "src/cratekit/core/restore_retention.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py::test_a_write_keeps_the_snapshot_an_open_session_names_however_spelled", "tests/test_snapshot_prune.py::test_two_open_sessions_each_keep_their_own"]
+old = '''        holds = read.holds
+'''
+new = '''        holds = ()
+'''
+
+[[rows]]
+id = "P4_unreconciled_restore_let_through"
+description = "prune: a restore not seen to finish no longer refuses"
+file = "src/cratekit/core/restore_retention.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py::test_a_restore_not_seen_to_finish_keeps_the_capture_it_restores_from"]
+old = '''    reconcile.assert_converged(cfg)
+'''
+new = ''''''
+
+[[rows]]
+id = "P5_floor_dropped"
+description = "prune: the floor on age is not read, so snapshots from before it are deleted with nobody asked"
+file = "src/cratekit/core/restore_retention.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py::test_a_write_prunes_behind_open_sessions_that_hold_nothing"]
+old = '''        if floor is not None and entry.modified < floor:'''
+new = '''        if False and entry.modified < floor:'''
+
+[[rows]]
+id = "P6_floor_not_passed"
+description = "prune_after_write: the prune is asked for with no floor"
+file = "src/cratekit/core/restore_retention.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py::test_a_write_prunes_behind_open_sessions_that_hold_nothing"]
+old = '''                made_since=floor if floor is not None else AUTOMATIC_PRUNE_FLOOR,'''
+new = '''                made_since=floor,'''
+
+[[rows]]
+id = "P7_unread_protection_is_clean"
+description = "prune: protected snapshots that could not be read are reported as a clean prune"
+file = "src/cratekit/core/restore_retention.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py::test_a_protection_that_cannot_be_read_is_a_refusal_not_a_clean_prune"]
+old = '''    if unattended and decided.protection_unread:'''
+new = '''    if False and decided.protection_unread:'''
+
+[[rows]]
+id = "P8_no_way_back"
+description = "prune: the way back of a session naming no snapshot is not kept"
+file = "src/cratekit/core/restore_retention.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py::test_a_session_naming_no_snapshot_keeps_the_newest_one_made_before_it_began", "tests/test_snapshot_prune.py::test_a_session_whose_own_snapshot_is_gone_keeps_the_one_before_it"]
+old = '''    spared = _ways_back(decided, holds) if unattended else set()'''
+new = '''    spared = set()'''
+
+[[rows]]
+id = "P9_way_back_in_the_gated_prune"
+description = "prune: the way back is kept from the gated prune too, which showed it"
+file = "src/cratekit/core/restore_retention.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py::test_a_session_naming_no_snapshot_keeps_the_newest_one_made_before_it_began"]
+old = '''    spared = _ways_back(decided, holds) if unattended else set()'''
+new = '''    spared = _ways_back(decided, holds)'''
+
+[[rows]]
+id = "P10_spared_deleted"
+description = "prune: a spared snapshot is deleted all the same"
+file = "src/cratekit/core/restore_retention.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py::test_a_session_naming_no_snapshot_keeps_the_newest_one_made_before_it_began", "tests/test_snapshot_prune.py::test_two_open_sessions_each_keep_their_own"]
+old = '''        if entry.root in spared:
+            continue
+'''
+new = ''''''
+
+[[rows]]
+id = "W1_oldest_before"
+description = "_ways_back: the oldest snapshot before the session is kept, not the newest"
+file = "src/cratekit/core/restore_retention.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py::test_a_session_naming_no_snapshot_keeps_the_newest_one_made_before_it_began"]
+old = '''            kept.add(max(before, key=lambda entry: entry.modified).root)'''
+new = '''            kept.add(min(before, key=lambda entry: entry.modified).root)'''
+
+[[rows]]
+id = "W2_after_not_before"
+description = "_ways_back: the snapshots made after the session began are read as before it"
+file = "src/cratekit/core/restore_retention.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py::test_a_session_naming_no_snapshot_keeps_the_newest_one_made_before_it_began"]
+old = '''        before = [entry for entry in stored if entry.modified <= began.timestamp()]'''
+new = '''        before = [entry for entry in stored if entry.modified >= began.timestamp()]'''
+
+[[rows]]
+id = "W3_held_by_nobody_checked"
+description = "_ways_back: a session with its own snapshot keeps the one before it as well"
+file = "src/cratekit/core/restore_retention.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py::test_a_write_keeps_the_snapshot_an_open_session_names_however_spelled", "tests/test_snapshot_prune.py::test_two_open_sessions_each_keep_their_own"]
+old = '''        if any(hold.session_id in entry.held_by for entry in stored):
+            continue
+'''
+new = ''''''
+
+[[rows]]
+id = "W4_recorded_path_trusted"
+description = "_ways_back: a session naming a snapshot no longer in the store keeps nothing"
+file = "src/cratekit/core/restore_retention.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py::test_a_session_whose_own_snapshot_is_gone_keeps_the_one_before_it"]
+old = '''        if any(hold.session_id in entry.held_by for entry in stored):'''
+new = '''        if hold.recorded is not None:'''
+
+[[rows]]
+id = "W5_kept_newest_only_among_deleting"
+description = "_ways_back: only what the rule deletes is looked at, so an older snapshot is kept for a younger one already kept"
+file = "src/cratekit/core/restore_retention.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py::test_a_way_back_the_rule_already_keeps_spares_no_other", "tests/test_snapshot_prune.py::test_a_write_keeps_the_snapshot_an_open_session_names_however_spelled"]
+old = '''    stored = (*decided.keeping, *decided.deleting)'''
+new = '''    stored = decided.deleting'''
+
+[[rows]]
+id = "W6_unread_start_holds_nothing"
+description = "_ways_back: a start that cannot be read is passed over, so its way back is deleted"
+file = "src/cratekit/core/restore_retention.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py::test_a_session_that_does_not_say_when_it_began_refuses_the_whole_prune"]
+old = '''            raise refuse(
+                "internal-error",
+                f"open session {hold.session_id} does not say when it began "'''
+new = '''            continue
+            raise refuse(
+                "internal-error",
+                f"open session {hold.session_id} does not say when it began "'''
+
+[[rows]]
+id = "H1_name_alone_no_longer_holds"
+description = "_held_by: a snapshot recorded under another mount is not held by its name"
+file = "src/cratekit/core/restore_retention.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py::test_a_write_keeps_the_snapshot_an_open_session_names_however_spelled"]
+old = '''        if directory.name in (hold.recorded.name, hold.recorded.parent.name):'''
+new = '''        if False:'''
+
+[[rows]]
+id = "H2_file_under_another_mount"
+description = "_held_by: a file recorded under another mount no longer holds its snapshot"
+file = "src/cratekit/core/restore_retention.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py::test_a_write_keeps_the_snapshot_an_open_session_names_however_spelled"]
+old = '''        if directory.name in (hold.recorded.name, hold.recorded.parent.name):'''
+new = '''        if directory.name == hold.recorded.name:'''
+
+[[rows]]
+id = "H3_resolved_path_unread"
+description = "_held_by: an alias of the snapshot no longer holds it"
+file = "src/cratekit/core/restore_retention.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py::test_a_write_keeps_the_snapshot_an_open_session_names_however_spelled"]
+old = '''        if here in (named, named.parent):'''
+new = '''        if False:'''
+
+[[rows]]
+id = "H4_ended_sessions_hold"
+description = "open_session_holds: ended sessions hold as open ones do"
+file = "src/cratekit/core/restore_retention.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py::test_an_ended_session_keeps_nothing_from_the_prune_after_a_write"]
+old = '''        if not record.terminal
+    )'''
+new = '''    )'''
+
+[[rows]]
+id = "R1_refusal_not_recorded"
+description = "_record_pruned: the reason a prune refused is not kept in the write's record"
+file = "src/cratekit/core/session.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py::test_doctor_says_when_the_last_prune_after_a_write_refused_and_why"]
+old = '''"refused": refused}'''
+new = '''"refused": None}'''
+
+[[rows]]
+id = "R2_outcome_kept_only_when_it_deleted"
+description = "_record_pruned: a prune that deleted nothing leaves no note, so doctor never learns it refused"
+file = "src/cratekit/core/session.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py::test_doctor_says_when_the_last_prune_after_a_write_refused_and_why"]
+old = '''    if pruned:
+        record.detail[PRUNED_KEY] = [str(one) for one in pruned]
+'''
+new = '''    if not pruned:
+        return
+    record.detail[PRUNED_KEY] = [str(one) for one in pruned]
+'''
+
+[[rows]]
+id = "R3_oldest_prune_is_last"
+description = "_last_prune: the oldest prune is read as the last"
+file = "src/cratekit/core/restore_retention.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py::test_doctor_says_when_the_last_prune_after_a_write_refused_and_why"]
+old = '''    return max(named, key=lambda entry: entry.at, default=None)'''
+new = '''    return min(named, key=lambda entry: entry.at, default=None)'''
+
+[[rows]]
+id = "D1_refused_under_the_rule_reads_ok"
+description = "_check_snapshot_store: a refusal over a store within the rule reads OK and is unsaid"
+file = "src/cratekit/cli/doctor_state.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py::test_doctor_says_when_the_last_prune_after_a_write_refused_and_why", "tests/test_snapshot_prune.py::test_doctor_says_the_refusal_beside_whatever_else_it_says"]
+old = '''    if decided.held_back or refused:'''
+new = '''    if decided.held_back:'''
+
+[[rows]]
+id = "D2_refused_beside_a_backlog_unsaid"
+description = "_check_snapshot_store: a refusal is not said while snapshots are past the rule"
+file = "src/cratekit/cli/doctor_state.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py::test_doctor_says_the_refusal_beside_whatever_else_it_says"]
+old = '''deletes them at its gate{held}{refused}"'''
+new = '''deletes them at its gate{held}"'''
