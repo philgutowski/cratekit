@@ -191,6 +191,9 @@ NOT_DISCOVERED = "sync-pair-not-discovered"
 
 RELEASED = "sync-pair-released"
 
+#: U1220. A made pair unpaired since a restored database lacks its playlist, to be made again.
+MADE_AGAIN = "sync-pair-made-again"
+
 
 #: U202. Account playlists in a synced folder not made in rekordbox, and the
 #: calls between an addition and a removal, by time and with a time unknown.

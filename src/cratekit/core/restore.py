@@ -607,6 +607,13 @@ class RestoreOutcome:
         """Whether nothing is left open; an unreadable record counts as open."""
         return not self.outstanding and not self.outstanding_unreadable
 
+    @property
+    def replaced(self) -> tuple[Path, ...]:
+        """The files put back over what was live, none in a dry run (U1220)."""
+        if self.dry_run:
+            return ()
+        return tuple(step.target for step in self.performed if step.act is Act.REPLACE)
+
 
 def restorable_targets(cfg: config.Config) -> frozenset[Path]:
     """Every path a restore is allowed to touch, DERIVED, never listed.

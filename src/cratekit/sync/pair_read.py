@@ -15,7 +15,7 @@ from cratekit.core import config, jobs, locations, session, tags
 from cratekit.core.cause import CratekitError
 from cratekit.intake import cli as intake_cli
 from cratekit.intake import ingest
-from cratekit.sync import pair_stopped
+from cratekit.sync import pair_merge, pair_stopped
 from cratekit.sync.pair_model import (
     INTAKE_HANDLER,
     NEW,
@@ -50,15 +50,30 @@ def since_snapshot(held: Any, began: datetime) -> bool:
     return True
 
 
+def of_the_old_database(held: Any, at: datetime) -> bool:
+    """Whether what a write said of rekordbox ``at`` describes a database replaced since (U1220).
+
+    A moment held that does not read says nothing is known to be later than it.
+    """
+    from cratekit.favorites import placeholders
+
+    forgotten = getattr(held, "forgotten", "") if held is not None else ""
+    if not forgotten:
+        return False
+    then = placeholders.parse_hearted(forgotten)
+    return then is None or at <= then
+
+
 def asked_rows(records: Iterable[Any], account_id: str, held: Any) -> tuple[pair_stopped.Asked, ...]:
     """The tracks this pair's writes asked for since its snapshot and never knew to have landed (R-3026).
 
     AND THOSE ITS SNAPSHOT WAS TAKEN WITHOUT (R-3040), or that were answered as landed since it
-    (R-3057), which the pair keeps beside it.
+    (R-3057), which the pair keeps beside it. NONE ASKED FOR A ROW OF A DATABASE REPLACED SINCE
+    (U1220), whose row being gone would read as a person taking it off.
     """
     if not account_id or held is None:
         return ()
-    return pair_stopped.asked_beside(getattr(held, "asked", None) or {}) + pair_stopped.asked_rows(
+    every = pair_stopped.asked_beside(getattr(held, "asked", None) or {}) + pair_stopped.asked_rows(
         records,
         account_id=account_id,
         since=lambda at: since_snapshot(held, at),
@@ -66,6 +81,7 @@ def asked_rows(records: Iterable[Any], account_id: str, held: Any) -> tuple[pair
         made=STEP_MADE,
         asked=STEP_ASKED_ROWS,
     )
+    return tuple(one for one in every if not of_the_old_database(held, one.at))
 
 
 @dataclass
@@ -230,7 +246,16 @@ class _Reader:
             return None
         # R-3041. ONE FROM BEFORE THE SNAPSHOT is no order the account stood in since.
         write = replace(write, stops=tuple(one for one in write.stops if since_snapshot(held, one.at)))
-        if write.bases and not since_snapshot(held, write.bases[0].at):
+        if of_the_old_database(held, write.at):
+            # U1220. ITS ORDER IS STILL TO BE FINISHED ON THE ACCOUNT, which leads. What it says of
+            # rekordbox is of the database replaced, so nothing is folded and no reorder read from it.
+            owed = write.owed and replace(write.owed, rekordbox=(), leader=pair_merge.ACCOUNT)
+            return replace(
+                write, bases=(), written=False, rekordbox=(), leader=pair_merge.ACCOUNT, owed=owed, row_order=None
+            )
+        if write.bases and (
+            not since_snapshot(held, write.bases[0].at) or of_the_old_database(held, write.bases[0].at)
+        ):
             # R-3025. THE SNAPSHOT HAS PASSED WHAT THAT ONE LEFT, and is the base.
             return replace(write, bases=())
         return pair_stopped.with_dates(write, self.carried, new=NEW, made=STEP_MADE, dates=STEP_DATES)

@@ -54,7 +54,7 @@ from __future__ import annotations
 
 import os
 import stat
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Sequence
@@ -62,7 +62,7 @@ from typing import Any, Iterable, Mapping, Sequence
 from cratekit.cli.output import digest_of
 from cratekit.core import config, convergence, rb_writer, session, taxonomy, tree_registry
 from cratekit.core.cause import Remedy, refuse
-from cratekit.intake import batch_name, inbox_order, ingest, landing, native
+from cratekit.intake import batch_name, inbox_join, inbox_order, ingest, landing, native
 from cratekit.write import trees
 from cratekit.write.row_defaults import watched_roots
 
@@ -435,7 +435,8 @@ def _named_without_id(record: session.SessionRecord) -> list[tuple[str, str]]:
 class Landings:
     """What the landing records say about the batches they made."""
 
-    #: Each playlist a native landing named by identifier, and the day it first landed.
+    #: Each playlist a native landing named by identifier, and the day it first
+    #: landed, or last gained a later landing's tracks (U1217).
     by_id: dict[str, date]
     #: Each account playlist an intake file named, its latest landing day and batch folder.
     by_name: dict[str, tuple[date, str]]
@@ -443,6 +444,8 @@ class Landings:
     unreadable: int
     #: The session log could not be listed, so no record was read at all (U214).
     unlisted: bool = False
+    #: When each joined playlist last gained a landing's tracks (U1217), for the order.
+    raised: Mapping[str, datetime] = field(default_factory=dict)
 
     def unread(self) -> str:
         """Why a record may name a playlist none read names, ``""`` when every one was read."""
@@ -480,7 +483,9 @@ def landings(cfg: config.Config) -> Landings:
     """Every batch the landing records name, by identifier and by recorded name.
 
     A native record that committed nothing landed nothing, and the EARLIEST
-    landing of an identifier wins: a batch is as old as its first tracks. An
+    landing of an identifier wins: a batch is as old as its first tracks, but
+    an account playlist a later landing added tracks to is as old as that
+    landing (U1217), the date its place in INBOX is read by. An
     intake file's record counts once its import was proved, and the LATEST
     naming a name wins, for the reason the module gives.
     """
@@ -506,8 +511,10 @@ def landings(cfg: config.Config) -> Landings:
         for key in ids:
             if key not in by_id or landed < by_id[key]:
                 by_id[key] = landed
+    raised = inbox_join.raised(records)
+    by_id.update({key: moment.date() for key, moment in raised.items() if key in by_id})
     return Landings(
-        by_id=by_id, by_name=by_name, unreadable=len(unreadable), unlisted=unlisted
+        by_id=by_id, by_name=by_name, unreadable=len(unreadable), unlisted=unlisted, raised=raised
     )
 
 
@@ -591,6 +598,35 @@ def archive_kinds(children: Iterable[Any], display: str | None) -> dict[str, str
     kinds = {key: LEFT_ARCHIVE for key in named}
     kinds.update({key: LEFT_LEGACY if named else LEFT_ARCHIVE for key in legacy})
     return kinds
+
+
+def places(db: Any, root_id: str, display: str | None) -> dict[str, str]:
+    """Each folder an INBOX playlist of the landings' may sit in, by identifier, and its place.
+
+    INBOX itself, its Archive (or the Old it replaced) and that folder's
+    years. A folder of a person's own is none. What ``inbox_join.find`` is handed (U1217).
+    """
+    def folders(parent: str) -> list[Any]:
+        return [
+            row for row in db.get_playlist(ParentID=parent)
+            if rb_writer.is_folder(row) and not rb_writer.node_removed(row)
+        ]
+
+    found = {str(root_id): ""}
+    children = folders(str(root_id))
+    archives = archive_kinds(children, display)
+    for row in children:
+        if str(row.ID) not in archives:
+            continue
+        found[str(row.ID)] = str(row.Name)
+        found.update(
+            {
+                str(year.ID): f"{row.Name} / {year.Name}"
+                for year in folders(str(row.ID))
+                if year_of(str(year.Name)) is not None
+            }
+        )
+    return found
 
 
 #: Why each kind of node Archive and the Old folder hold is left where it is (U1120).
@@ -845,7 +881,7 @@ def plan_rotation(
         years=tuple(sorted(years.items(), reverse=True)),
         years_made=years_made,
     )
-    orders = _orders(db, children, held, planned, archive_row=archive_row)
+    orders = _orders(db, children, held, planned, archive_row=archive_row, raised=found.raised)
     planned = replace(planned, orders=orders)
     return replace(planned, digest=digest_of(identity(planned)))
 
@@ -871,6 +907,7 @@ def _orders(
     plan: RotationPlan,
     *,
     archive_row: Any,
+    raised: Mapping[str, datetime],
 ) -> tuple[Order, ...]:
     """INBOX, Archive and each year as the write leaves them: what moves out, in, then the order.
 
@@ -884,8 +921,10 @@ def _orders(
 
     def pinned(row: Any) -> inbox_order.Child:
         # THE LANDING'S READING, so the two orders agree: an Old beside Archive
-        # just above it (U1120).
-        one = inbox_order.child(row, first=native.ANALYZE, last=plan.archive_display)
+        # just above it (U1120), and one a landing added to by that day (U1217).
+        one = inbox_order.child(
+            row, first=native.ANALYZE, last=plan.archive_display, raised=raised
+        )
         # ARCHIVE PINNED LAST BY IDENTIFIER, so the Old renamed this run is too.
         return replace(one, role=inbox_order.LAST) if one.playlist_id == plan.archive_id else one
 
@@ -910,7 +949,7 @@ def _orders(
     for year, key in (*plan.years, *((y, new_year(y)) for y in plan.years_made)):
         rows = [] if key in made else _live_children(db, key)
         rows += [sources[pid] if pid in sources else db.get_playlist(ID=pid) for pid in joining.get(year, ())]
-        inside = [inbox_order.child(row) for row in rows]
+        inside = [inbox_order.child(row, raised=raised) for row in rows]
         order = inbox_order.target(inside)
         orders.append(
             Order(year_folder(year), plan.archive_place, key, order, _counted(inside, order, skip=moved))

@@ -1,0 +1,251 @@
+name = "u1217"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_abandoned_record"
+description = "_entries: a landing that was abandoned still names its playlist"
+file = "src/cratekit/intake/inbox_join.py"
+surface = "user"
+tests = ["tests/test_inbox_join.py::test_an_entry_that_does_not_name_a_live_landings_playlist_is_nobodys"]
+old = '''if record.workflow != ingest.INTAKE_WORKFLOW or record.state not in _STANDING:'''
+new = '''if record.workflow != ingest.INTAKE_WORKFLOW:'''
+
+[[rows]]
+id = "R2_newest_first"
+description = "_entries: the newest landing is read first, so the later piece is joined"
+file = "src/cratekit/intake/inbox_join.py"
+surface = "user"
+tests = ["tests/test_inbox_join.py::test_recorded_reads_every_pass_by_account_the_earliest_landed_first", "tests/test_inbox_join.py::test_of_two_live_pieces_the_earliest_landed_is_joined_and_the_gate_names_the_other"]
+old = '''key=lambda one: (one.started, one.session_id)):'''
+new = '''key=lambda one: (one.started, one.session_id), reverse=True):'''
+
+[[rows]]
+id = "R3_unread_record_trusted"
+description = "the records the finder is handed: one that cannot be read is passed over"
+file = "src/cratekit/intake/batch_name.py"
+surface = "user"
+tests = ["tests/test_inbox_join.py::test_the_finder_itself_refuses_a_record_it_cannot_read_unless_it_joins_nothing"]
+old = '''    if unreadable:
+        raise refuse(
+            "internal-error",
+            f"{session.unread_clause(unreadable, cfg)}, so no batch name'''
+new = '''    if False:
+        raise refuse(
+            "internal-error",
+            f"{session.unread_clause(unreadable, cfg)}, so no batch name'''
+
+[[rows]]
+id = "R4_deleted_joined"
+description = "find: a playlist a person deleted is joined"
+file = "src/cratekit/intake/inbox_join.py"
+surface = "user"
+tests = ["tests/test_inbox_join.py::test_one_a_person_deleted_is_never_made_again_and_its_track_is_in_no_batch"]
+old = '''if row is None or rb_writer.node_removed(row) or not'''
+new = '''if row is None or not'''
+
+[[rows]]
+id = "R5_moved_joined"
+description = "find: a playlist moved out of INBOX by hand is joined where it is"
+file = "src/cratekit/intake/inbox_join.py"
+surface = "user"
+tests = ["tests/test_inbox_join.py::test_one_moved_out_of_inbox_by_hand_is_left_alone_and_a_new_one_is_made", "tests/test_inbox_join.py::test_one_a_person_filed_in_a_folder_of_their_own_under_inbox_is_left_alone"]
+old = '''        if parent in places:
+            live.append(Found(one, str(getattr(row, "Name", "") or ""), parent, places[parent]))'''
+new = '''        if parent:
+            live.append(Found(one, str(getattr(row, "Name", "") or ""), parent, places.get(parent, "")))'''
+
+[[rows]]
+id = "R6_archive_unread"
+description = "places: Archive's years are not asked, so an archived one is made again"
+file = "src/cratekit/intake/rotate.py"
+surface = "user"
+tests = ["tests/test_inbox_join.py::test_an_archived_one_comes_back_to_inbox_and_is_joined_there"]
+old = '''                if year_of(str(year.Name)) is not None'''
+new = '''                if year_of(str(year.Name)) == 0'''
+
+[[rows]]
+id = "R7_hand_removed_back"
+description = "plan: a track taken off by hand is added back"
+file = "src/cratekit/intake/account_playlists.py"
+surface = "user"
+tests = ["tests/test_inbox_join.py::test_a_track_taken_off_by_hand_stays_off_and_is_named"]
+old = '''if here not in ids and (unread or row_keys(rows[one.position - 1]) & earlier):'''
+new = '''if here not in ids and unread:'''
+
+[[rows]]
+id = "R8_unread_job_adds_all"
+description = "plan: an earlier job not read adds every owned row"
+file = "src/cratekit/intake/account_playlists.py"
+surface = "user"
+tests = ["tests/test_inbox_join.py::test_an_earlier_job_that_cannot_be_read_adds_only_the_landings_files_and_says_so"]
+old = '''if here not in ids and (unread or row_keys(rows[one.position - 1]) & earlier):'''
+new = '''if here not in ids and row_keys(rows[one.position - 1]) & earlier:'''
+
+[[rows]]
+id = "R9_newly_owned_left_off"
+description = "plan: every listed row the playlist lacks is left off, the newly listed too"
+file = "src/cratekit/intake/account_playlists.py"
+surface = "user"
+tests = ["tests/test_inbox_join.py::test_a_track_the_library_already_held_joins_when_no_earlier_landing_listed_it"]
+old = '''if here not in ids and (unread or row_keys(rows[one.position - 1]) & earlier):'''
+new = '''if here not in ids:'''
+
+[[rows]]
+id = "R10_dropped_track_lost"
+description = "settle: a track the account no longer lists leaves the order"
+file = "src/cratekit/intake/inbox_join.py"
+surface = "user"
+tests = ["tests/test_inbox_join.py::test_a_track_the_account_dropped_is_kept_after_the_listed_ones"]
+old = '''        after = tuple(named[row] for row in playlist_pair.numbered(rows, wanted))'''
+new = '''        after = tuple(key for key in (named[row] for row in playlist_pair.numbered(rows, wanted)) if key in wanted)'''
+
+[[rows]]
+id = "R11_appended_not_ordered"
+description = "settle: new tracks go at the end, not in the account's place"
+file = "src/cratekit/intake/inbox_join.py"
+surface = "user"
+tests = ["tests/test_inbox_join.py::test_two_new_tracks_join_mid_list_in_the_accounts_order_and_no_second_playlist_is_made"]
+old = '''        after = tuple(named[row] for row in playlist_pair.numbered(rows, wanted))'''
+new = '''        after = tuple(named[row] for row, _key, _place in rows)'''
+
+[[rows]]
+id = "R12_deleted_comes_back"
+description = "deleted: no playlist is ever read as deleted by a person, so it is made again"
+file = "src/cratekit/intake/inbox_join.py"
+surface = "user"
+tests = ["tests/test_inbox_join.py::test_one_a_person_deleted_is_never_made_again_and_its_track_is_in_no_batch"]
+old = '''    return by_person and not removed.unread
+'''
+new = '''    return False
+'''
+
+[[rows]]
+id = "R13_persons_name_lost"
+description = "new_name: a name a person gave is replaced by the account's"
+file = "src/cratekit/intake/batch_name.py"
+surface = "user"
+tests = ["tests/test_inbox_join.py::test_a_name_a_person_gave_it_stays_through_every_later_landing"]
+old = '''    if was != given and not redated:'''
+new = '''    if was != given and form is None:'''
+
+[[rows]]
+id = "R14_report_unsaid"
+description = "deleted_facts: the gate screen warns of no deleted playlist, so the sync's report says nothing"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_inbox_join.py::test_the_syncs_own_report_names_the_deleted_playlist_and_what_it_gained"]
+old = '''**({"warnings": noted} if noted else {})'''
+new = '''**({"warnings": noted} if False else {})'''
+
+[[rows]]
+id = "R15_stale_not_asked"
+description = "recheck: the memberships are not read again before the write"
+file = "src/cratekit/intake/inbox_join.py"
+surface = "user"
+tests = ["tests/test_inbox_join.py::test_a_joined_playlist_changed_since_the_plan_refuses_before_anything_is_written"]
+old = '''            or now.memberships() != one.before
+'''
+new = ''
+
+[[rows]]
+id = "R16_own_removal_read_as_a_person"
+description = "deleted: a piece a merge removed, or a landing undone, reads as deleted by a person"
+file = "src/cratekit/intake/inbox_join.py"
+surface = "user"
+tests = ["tests/test_inbox_join.py::test_one_a_merge_removed_is_no_persons_deletion", "tests/test_inbox_join.py::test_one_whose_landing_was_undone_is_no_persons_deletion"]
+old = '''        if one.playlist_id in removed.merged or one.playlist_id in removed.undone:
+'''
+new = '''        if False:
+'''
+
+[[rows]]
+id = "R17_not_digested"
+description = "_playlist_identity: a joined playlist reads as a new one in the digest"
+file = "src/cratekit/intake/native.py"
+surface = "user"
+tests = ["tests/test_inbox_join.py::test_every_difference_of_a_join_is_in_the_digest_and_a_change_to_the_rule"]
+old = '''    if one.joined is not None and settled is not None:
+        identity["joined"]'''
+new = '''    if False and settled is not None:
+        identity["joined"]'''
+
+[[rows]]
+id = "R18_not_classified"
+description = "classify: a join is no change, so no rehearsal is asked"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_inbox_join.py::test_a_join_is_a_change_the_landings_classification_counts"]
+old = '''            changed.extend(one.joined.changes(settled))'''
+new = '''            pass'''
+
+[[rows]]
+id = "R19_record_without_added"
+description = "_joined_entry: the record does not name the rows the landing added"
+file = "src/cratekit/intake/native.py"
+surface = "user"
+tests = ["tests/test_inbox_join.py::test_the_record_names_the_joined_playlist_and_the_rows_this_landing_added", "tests/test_inbox_join.py::test_undoing_a_landing_that_joined_takes_out_only_what_it_added"]
+old = '''        inbox_join.ADDED_KEY: list(one.settled.adds),'''
+new = '''        inbox_join.ADDED_KEY: list(one.settled.after),'''
+
+[[rows]]
+id = "R20_not_raised"
+description = "_raised_now: a playlist this landing added to keeps its old place in INBOX"
+file = "src/cratekit/intake/native.py"
+surface = "user"
+tests = ["tests/test_inbox_join.py::test_a_joined_playlist_goes_to_the_top_and_a_rotation_leaves_it_there"]
+old = '''                one.playlist_id: began for one in written
+                if one.settled is not None and one.settled.adds'''
+new = '''                one.playlist_id: began for one in written
+                if one.settled is not None and not one.settled.adds'''
+
+[[rows]]
+id = "R21_rotation_order"
+description = "_orders: the rotation orders a joined playlist by its creation"
+file = "src/cratekit/intake/rotate.py"
+surface = "user"
+tests = ["tests/test_inbox_join.py::test_a_joined_playlist_goes_to_the_top_and_a_rotation_leaves_it_there"]
+old = '''            row, first=native.ANALYZE, last=plan.archive_display, raised=raised
+'''
+new = '''            row, first=native.ANALYZE, last=plan.archive_display
+'''
+
+[[rows]]
+id = "R22_rotation_age"
+description = "landings: a joined playlist is as old as its first landing"
+file = "src/cratekit/intake/rotate.py"
+surface = "user"
+tests = ["tests/test_inbox_join.py::test_its_age_counts_from_the_newest_landing_that_added_to_it"]
+old = '''    by_id.update({key: moment.date() for key, moment in raised.items() if key in by_id})
+'''
+new = ''
+
+[[rows]]
+id = "R23_moved_read_as_deleted"
+description = "deleted: one still live elsewhere does not stop the reading"
+file = "src/cratekit/intake/inbox_join.py"
+surface = "user"
+tests = ["tests/test_inbox_join.py::test_what_proves_a_persons_deletion"]
+old = '''        if not gone and not _folder_removed(db, row):
+            return False
+'''
+new = '''        if not gone and not _folder_removed(db, row):
+            continue
+'''
+
+[[rows]]
+id = "R24_owned_not_told_apart"
+description = "_joined_entry: a row the library already held is recorded as one the landing made"
+file = "src/cratekit/intake/native.py"
+surface = "user"
+tests = ["tests/test_inbox_join.py::test_an_owned_track_that_joined_is_recorded_apart_from_the_rows_the_landing_made"]
+old = '''    owned = [key for key in one.settled.adds if key not in made]'''
+new = '''    owned = [key for key in one.settled.adds if key in made]'''
+
+[[rows]]
+id = "R25_held_rows_added"
+description = "settle: a listed row the playlist already held counts as added by this landing"
+file = "src/cratekit/intake/inbox_join.py"
+surface = "user"
+tests = ["tests/test_inbox_join.py::test_undoing_a_landing_that_joined_takes_out_only_what_it_added"]
+old = '''        adds = tuple(key for key in wanted if key not in there)'''
+new = '''        adds = tuple(wanted)'''

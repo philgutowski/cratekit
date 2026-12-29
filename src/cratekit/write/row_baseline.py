@@ -168,13 +168,18 @@ def read_recorded(cfg: config.Config) -> Baseline:
     return Baseline(values=values, local_usn=usn)
 
 
+def update_count(db: Any) -> int:
+    """How many updates the database has counted, a number rekordbox only ever raises."""
+    return convergence.probe(db).local_usn
+
+
 def read(cfg: config.Config, db: Any) -> Baseline:
     """The baseline, judged against ``db``'s local update count: a count lower than
     the recorded one makes every row unjudged (the module docstring says why)."""
     recorded = read_recorded(cfg)
     if recorded.local_usn is None:
         return recorded
-    current = convergence.probe(db).local_usn
+    current = update_count(db)
     if current >= recorded.local_usn:
         return recorded
     return Baseline(values=recorded.values, local_usn=recorded.local_usn, went_backward=True)
@@ -190,7 +195,7 @@ def record(cfg: config.Config, db: Any, name: str, seen: Mapping[str, Any]) -> N
     """
     if name not in FIELDS:
         raise ValueError(f"{name!r} is not a baseline field; fields: {FIELDS}")
-    current = convergence.probe(db).local_usn
+    current = update_count(db)
     with config.exclusive_lock(config.state_path(LOCK_KEY, cfg)):
         was = read_recorded(cfg)
         backward = was.local_usn is not None and current < was.local_usn

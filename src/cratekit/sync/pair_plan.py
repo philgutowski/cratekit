@@ -250,6 +250,9 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         # R-3143. A track whose row rekordbox did not hold as that write read it was put there since.
         then = set(stopped_write.rekordbox)
         put_anew = {canon[row] for row, member in rekordbox.memberships() if row in canon and (row, member) not in then}
+        if pair_read.of_the_old_database(held, stopped_write.at):
+            # U1220. What it read there is not kept, and says nothing of who put a row there.
+            put_anew = set()
         _pending(reader, target, held, name, stopped_write, tuple(listed_order or account_now), put_anew=put_anew)
     # U225. When the stopped write committed rekordbox too, the bases are what
     # it left; otherwise neither moves (both or neither). A first sync has no
@@ -571,7 +574,11 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     def order_keys(content_ids: Sequence[str]) -> tuple[str, ...]:
         return _order_keys(content_ids, put_in, as_key=as_key)
 
-    if not first_sync and stopped_write is None:
+    if not first_sync and held.rekordbox is None and left is None and not order_kept:
+        # U1220. REKORDBOX'S ORDER IS NOT REMEMBERED AND THE ACCOUNT'S NEVER WRITTEN, so rekordbox's
+        # stands as it does on a first sync (R-1416), unless the account's changed since.
+        base = replace(base, order=pair_merge.Base(account=base_account, rekordbox=tuple(rekordbox_keys)))
+    elif not first_sync and stopped_write is None:
         # R-3070, R-3113. For who changed the order alone, never for which tracks each side held. THE
         # SNAPSHOT'S IS READ SO ONLY WHERE IT SAYS WHOSE ORDER IT IS, or one made on the account and
         # never taken, or a sync's own write to rekordbox, would read as an order made there.

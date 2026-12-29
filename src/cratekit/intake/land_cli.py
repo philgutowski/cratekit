@@ -606,16 +606,18 @@ def _intake_land(ctx) -> Envelope:
     target = landing.target_dir(cfg, batch)
     # WHICH ACCOUNT PLAYLIST ASKED FOR EACH FILE (U113), before the gate, so
     # the screen says where every file goes: the pass's jobs, or those named.
+    # NATIVELY A PLAYLIST AN EARLIER LANDING MADE IS JOINED (U1217), so its whole
+    # list is read; on the bridge a rerun still claims its new files alone.
+    medium = ingest.intake_medium(cfg)
     claims = (
-        account_playlists.split_jobs(cfg, named_jobs, planned.items)
+        account_playlists.split_jobs(cfg, named_jobs, planned.items, whole=medium.native)
         if named_jobs
-        else account_playlists.split(cfg, pass_name, planned.items)
+        else account_playlists.split(cfg, pass_name, planned.items, whole=medium.native)
     )
     # THE MEDIUM IS THE INTAKE TREE'S MODE (R-746), read through
     # ``ingest.intake_medium`` and no copy of it, so ``intake file`` cannot
     # choose by another rule (R-770). An unreachable root takes the xml path,
     # whose preflight names the library before the gate.
-    medium = ingest.intake_medium(cfg)
     declared, registry = medium.declared, medium.registry
     # THE SET PLAYLIST IS A DATABASE WRITE (U121), refused on the bridge before
     # the gate rather than quietly written nowhere, and so is a word without

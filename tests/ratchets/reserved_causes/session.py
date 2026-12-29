@@ -10,6 +10,9 @@ KEBAB_LITERALS = {
         'internal-error',
         'off-machine',
         'restore-flag-needs-pull',
+        # 2026-12-29, U1220: what a restore said of the playlist pairs' memory of the database.
+        'restore-pairs-forgotten',
+        'restore-pairs-not-forgotten',
         'restore-record-unusable',
         'restore-tags-unwritten',  # 2026-11-23, R-1924
         'restore-target-invalid',
