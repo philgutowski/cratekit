@@ -464,8 +464,6 @@ No track is lost. Of 1,225 random scripts of the review, each run with the readi
 
 **Closes when:** `_unread_followed` reads the rows there now by what they are matched to, and a snapshot left with a track not read says which tracks stand apart by whose order, driven through `sync pair`. Ledger only, by the board bar: it needs a track with no title or artist, and no track is lost.
 
-**Closed 2026-12-27, #1954.** A sync that skips neither side puts a row it adds before that track on Tidal as it adds it, whichever side leads (`pair_plan.plan_pair`, `PairPlan.adds_before`), and a stop before that order's first move keeps the row's place (`pair_plan._added_unsent`). One that skips rekordbox adds the row last as before. After two such stops in a row, and for a row added by a sync that finishes a stopped order, a move of it still takes the track along (`docs/restart/r3131.md`).
-
 ---
 
 ## R-3199. A row put in for another of its recording left in the collection, moved in rekordbox after a sync that wrote rekordbox and recorded no snapshot, or left an unread track apart, goes back where it was

@@ -108,7 +108,7 @@ passed_by(track, one.target, started)'''
 
 [[rows]]
 id = "R11_moved_since"
-description = "_last_still: one moved since counts as last"
+description = "_still_last: one moved since counts as last"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_added.py", "tests/test_sync_pair_unread_place.py"]
@@ -121,7 +121,7 @@ new = '''
 
 [[rows]]
 id = "R12_traded"
-description = "_last_still: two that traded places are both put there"
+description = "_still_last: two that traded places are both put there"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_added.py", "tests/test_sync_pair_unread_place.py"]
@@ -356,4 +356,17 @@ old = '''
 '''
 new = '''
             or True
+'''
+
+[[rows]]
+id = "R31_any_it_took_past"
+description = "_asked_before: a row a stop took past the track, others between, is placed too"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_unread.py", "tests/test_sync_pair_unread_place.py"]
+old = '''
+        asked.update(map(alias, _just_before(one.target, taken, unread, alias=alias)))
+'''
+new = '''
+        asked.update(taken)
 '''
