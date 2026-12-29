@@ -155,9 +155,8 @@ interface, seam crossing, toggle home and dangling verb.
   annotation needs, under `TYPE_CHECKING`, not counted. The layer test puts
   every feature in one layer, so before this nothing stopped each from reaching
   all the others, and by December 2026 one circle held 83 modules of ten
-  packages: none of them could be read, tested or moved without the rest. The
-  order is the one with the fewest imports pointing up. A new package goes at
-  the end, the top.
+  packages, each of which reaches all the rest. No order has fewer imports
+  pointing up than this one. A new package goes at the end, the top.
   - Today's imports that point up are listed in
     `tests/ratchets/direction/<package>.txt`, a line for each pair of modules
     and one for each name used over it. A new one fails, a new name over an
@@ -168,8 +167,8 @@ interface, seam crossing, toggle home and dangling verb.
   - **After removing such an import**, the check fails until the list and the
     limit follow. One command does both, and its changes are committed with
     the removal: `.venv/bin/python scripts/refactor_measure.py direction
-    --refresh`. A merge conflict under that directory is settled the same way:
-    take either side, then run it.
+    --refresh`. After a merge conflict under that directory, keep the
+    lines of both sides and the larger limit, then run it.
   - A line is written by hand only to follow a module that was renamed or
     split. A new part of a module in the circle joins it if it imports back
     into it, so hand the part what it needs.
