@@ -38,7 +38,7 @@ from typing import TYPE_CHECKING, Any
 # remediation is looked up in, not ``cratekit.core.exit_codes``.
 from cratekit.cli import exit_codes as reservations
 from cratekit.cli.output import Envelope, digest_of, from_cause, load_config
-from cratekit.core import analysis_store, config, rb_writer, restore, session
+from cratekit.core import analysis_store, config, preflight, rb_writer, restore, session
 from cratekit.core.cause import Cause, CratekitError, Outcome, Remediation, rebuilt
 from cratekit.core.exit_codes import Remedy
 
@@ -510,8 +510,10 @@ class RestoreReport:
 #: The warnings a restore gives on the playlist pairs (U1220).
 PAIRS_FORGOTTEN = "restore-pairs-forgotten"
 PAIRS_KEPT = "restore-pairs-not-forgotten"
-#: A recovery's alone (R-3307): the record it laid down could not be read.
+#: A recovery's alone (R-3307): the record on the new drive could not be read, and it names
+#: a volume that is not that drive.
 PAIRS_SET_ASIDE = "restore-pairs-set-aside"
+PAIRS_LEFT = "restore-pairs-of-another-volume"
 
 
 @dataclass(frozen=True)
@@ -519,18 +521,23 @@ class PairsForgotten:
     """How many playlist pairs' memory of the replaced database was let go of (U1220).
 
     ``trouble`` is why it could not be, or empty. ``set_aside`` is the name a record that
-    could not be read was moved to whole, ``trouble`` then saying why (R-3307).
+    could not be read was moved to whole, ``trouble`` then saying why, ``volume`` the new
+    drive's identity the record names since, and ``left`` why one names another (R-3307).
     """
 
     forgotten: int = 0
     trouble: str = ""
     set_aside: str = ""
+    volume: str = ""
+    left: str = ""
 
     def to_json(self) -> dict[str, Any]:
         return {
             "forgotten": self.forgotten,
             **({"trouble": self.trouble} if self.trouble else {}),
             **({"set_aside": self.set_aside} if self.set_aside else {}),
+            **({"volume": self.volume} if self.volume else {}),
+            **({"left": self.left} if self.left else {}),
         }
 
     def warnings(self) -> tuple[dict[str, str], ...]:
@@ -548,6 +555,12 @@ class PairsForgotten:
                         f"holds; one it no longer holds waits until it is landed again where a sync "
                         f"had queued it, and is queued for download where none had. A track taken off the account or a rekordbox playlist since the last sync "
                         f"this database holds may come back"
+                        + (
+                            f". The record is of the new drive from now on, so give crate setup "
+                            f"exactly --volume-id {self.volume}"
+                            if self.volume
+                            else ""
+                        )
                     ),
                 }
             )
@@ -556,7 +569,7 @@ class PairsForgotten:
                 {
                     "code": PAIRS_SET_ASIDE,
                     "message": (
-                        f"the playlist pairs record this recovery laid down could not be read "
+                        f"the playlist pairs record on the new drive could not be read "
                         f"({self.trouble}), so every pair was let go of and the record moved aside "
                         f"as {self.set_aside}, with all it holds: the next crate sync pair takes "
                         f"nothing off either side, and leaves out a playlist whose copy the other "
@@ -577,69 +590,73 @@ class PairsForgotten:
                     ),
                 }
             )
+        if self.left:
+            found.append({"code": PAIRS_LEFT, "message": self.left})
         return tuple(found)
 
 
-def _forget_pairs(cfg: config.Config) -> PairsForgotten:
+def _forget_pairs(cfg: config.Config, drive: str | None = None) -> PairsForgotten:
     """Let go of what each playlist pair remembers of the database just replaced (U1220).
 
     NOTHING OF THE ACCOUNT'S SIDE, which no restore changes. A pairs record that cannot be
     read or written never undoes a restore that landed: it is said, and the next sync refuses
     a record it cannot read and lets go by itself of a pair remembered from a later database.
+    ``drive`` is the volume a recovery put the record on (R-3307).
     """
     # Inside the function, as the session package names no outbound module at its import.
     from cratekit.modules.outbound import pairs  # noqa: PLC0415
 
     try:
-        return PairsForgotten(len(pairs.PairStore(cfg).forget_rekordbox()))
+        forgotten = pairs.PairStore(cfg).forget_rekordbox(drive=drive)
+        return PairsForgotten(len(forgotten), volume=drive or "")
     except CratekitError as error:
         return PairsForgotten(trouble=error.cause.message)
     except (config.ConfigError, OSError) as error:
         return PairsForgotten(trouble=f"{type(error).__name__}: {error}")
 
 
-def _pairs_on(cfg: config.Config) -> tuple[int, int, int] | None:
-    """What tells one playlist pairs record of this library from another put in its place."""
-    return _as_it_stands(config.state_path("playlist_pairs", cfg))
-
-
 def _forget_recovered_pairs(
-    cfg: config.Config, *, before: tuple[int, int, int] | None, another: str | None
+    cfg: config.Config, *, ours: Sequence[str | None], drive: str | None
 ) -> PairsForgotten | None:
     """What :func:`_forget_pairs` does, to the record a recovery laid down on the new drive (R-3307).
 
-    ``cfg`` is rooted at that drive. NEVER ANOTHER LIBRARY'S RECORD: one that stood there
-    ``before`` and that the mirror left alone is ``another`` volume's, where the state beside it
-    named one. One that cannot be read is moved aside rather than kept. None with no record.
+    ``cfg`` is rooted at that drive, whose identity is ``drive``. THE RECORD'S OWN VOLUME SAYS
+    WHOSE IT IS: one of none of ``ours`` was there before and is left as it was. Ours is of the
+    new drive from then on. One that cannot be read is moved aside. None with no record.
     """
     from cratekit.modules.outbound import pairs  # noqa: PLC0415
 
-    stands = _pairs_on(cfg)
-    if stands is None:
-        return None
-    if another is not None and stands == before:
-        return PairsForgotten(
-            trouble=(
-                f"the record was on the drive before this recovery and is of the library on "
-                f"volume {another}, so it was left as it was"
-            )
-        )
     store = pairs.PairStore(cfg)
+    if not store.path.exists():
+        return None
     try:
-        store.all()
+        whose = store.recorded_library()
+        if session.normalize_identity(whose) not in {session.normalize_identity(one) for one in ours if one}:
+            return PairsForgotten(
+                left=(
+                    f"the playlist pairs record on the new drive is of the library on volume "
+                    f"{whose}, not of the one recovered, so it was left as it was: move it out of "
+                    f"the library's state folder before crate sync pair, which refuses it there"
+                )
+            )
+        recorded = replace(cfg, library=replace(cfg.library, volume_id=whose))
+        pairs.PairStore(recorded).all()
     except CratekitError as error:
         why = (error.cause.detail or {}).get("problem", error.cause.message)
         try:
             return PairsForgotten(trouble=why, set_aside=store.set_aside().name)
         except (CratekitError, OSError) as failed:
             return PairsForgotten(trouble=f"{why}, and it could not be moved aside: {failed}")
-    return _forget_pairs(cfg)
-
-
-def _another_volume(found: str | None, *ours: str | None) -> str | None:
-    """``found`` where it names a volume that is none of ``ours``."""
-    known = {session.normalize_identity(one) for one in ours if one}
-    return found if found is not None and session.normalize_identity(found) not in known else None
+    found = _forget_pairs(recorded, drive)
+    if found.trouble or drive:
+        return found
+    return replace(
+        found,
+        left=(
+            f"the new drive reports no identity, so the playlist pairs record still names volume "
+            f"{whose}: crate sync pair refuses it until its library_id is the one given to crate setup"
+        ),
+    )
 
 
 def _is_live_database(cfg: config.Config, path: Path | str | None) -> bool:
@@ -647,20 +664,17 @@ def _is_live_database(cfg: config.Config, path: Path | str | None) -> bool:
     return path is not None and Path(path).resolve() == Path(rb_writer.live_db_path(cfg)).resolve()
 
 
-def _as_it_stands(path: Path) -> tuple[int, int, int] | None:
-    """What tells one file from another put in its place, None where there is none."""
-    try:
-        stat = path.stat()
-    except OSError:
-        return None
-    return stat.st_ino, stat.st_size, stat.st_mtime_ns
-
-
 def _database_as_it_stands(cfg: config.Config) -> tuple[tuple[int, int, int] | None, ...]:
     """What tells the live database from one put in its place: its file, and its log where that holds anything."""
-    live = Path(rb_writer.live_db_path(cfg))
-    found = (_as_it_stands(path) for path in (live, live.with_name(live.name + "-wal")))
-    return tuple(one if one is not None and one[1] else None for one in found)
+    live, found = Path(rb_writer.live_db_path(cfg)), []
+    for path in (live, live.with_name(live.name + "-wal")):
+        try:
+            stat = path.stat()
+        except OSError:
+            found.append(None)
+            continue
+        found.append((stat.st_ino, stat.st_size, stat.st_mtime_ns) if stat.st_size else None)
+    return tuple(found)
 
 
 @contextmanager
@@ -1254,8 +1268,8 @@ def recover_under_bare_metal_session(
             cfg, library=replace(cfg.library, root=decided.target, db_path=decided.database_target)
         )
         forget = partial(
-            _forget_recovered_pairs, before=_pairs_on(landed),
-            another=_another_volume(held.found_volume, cfg.library.volume_id, snapshot_volume),
+            _forget_recovered_pairs, ours=(cfg.library.volume_id, snapshot_volume),
+            drive=(identity_provider or preflight.default_identity_provider())(decided.target),
         )
         ran_labels: dict[str, tuple[str, ...]] = {MIRROR_HALF: (), DATABASE_HALF: ()}
         completed: list[str] = []

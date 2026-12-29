@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from cratekit.core import config, library_identity, restore, state_files
+from cratekit.core import config, library_identity, preflight, restore, session, state_files
 from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode
 from cratekit.modules.outbound import pairs
@@ -28,7 +28,7 @@ from tests.test_rebuild import _release_process_locks as _release_process_locks 
 from tests.test_rebuild import cfg as cfg  # noqa: PLC0414
 from tests.test_rebuild import gates_pass as gates_pass  # noqa: PLC0414
 from tests.test_rebuild import library as library  # noqa: PLC0414
-from tests.test_restore_cli import _gone, _recover, _Remote, _two_acts
+from tests.test_restore_cli import NEW_DRIVE, _gone, _recover, _Remote, _two_acts
 from tests.test_sync_pair import _codes, sync
 from tests.test_sync_pair_back import on_account
 from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
@@ -208,30 +208,37 @@ class _NewDrive(_Remote):
         return answered
 
 
-def _recovered(world, tmp_path) -> restore_cli.BareMetalReport:
-    """The volume lost, the library recovered onto another, and that one put where the library is read."""
+def _recovered(world, tmp_path, monkeypatch) -> restore_cli.BareMetalReport:
+    """The volume lost, the library recovered onto another, that one put where the library is read, and
+    the new drive recorded as setup records it: ``world.cfg`` then names it, as every read here does."""
     root = Path(world.cfg.library.root)
     kept = tmp_path / "remote"
     kept.mkdir()
     remote = _NewDrive(world, kept)
-    seams = _gone(world.cfg)
+    seams = _gone(world.cfg, identity_provider=lambda _path: NEW_DRIVE)
     (tmp_path / "replacement").mkdir()
     remotes = config.BackupConfig(remote="remote", dest="remote:mirror", archive_root="remote:archive", db_dest_root="remote:snapshots")
     report = _recover(replace(world.cfg, backup=remotes), tmp_path / "replacement", remote, **seams)
     (tmp_path / "replacement").rename(root)
-    # As setup records the new drive, whose identity the configuration then names.
-    library_identity.record_volume(world.cfg, world.cfg.library.volume_id)
+    assert library_identity.recorded_volume(world.cfg) == NEW_DRIVE
+    moved = replace(world.cfg, library=replace(world.cfg.library, volume_id=NEW_DRIVE))
+    monkeypatch.setattr(config, "load", lambda *_args, **_kwargs: moved)
+    monkeypatch.setattr(preflight, "default_identity_provider", lambda: (lambda _path: NEW_DRIVE))
+    session.record_acknowledgment(moved, terminal=lambda: True)
+    world.cfg = moved
     return report
 
 
 @pytest.mark.parametrize("count", ("kept", "none"))
-def test_a_recovery_clears_the_rekordbox_side_and_the_next_sync_takes_nothing_off(added, cfg, tmp_path, count):
+def test_a_recovery_clears_the_rekordbox_side_and_the_next_sync_takes_nothing_off(
+    added, cfg, tmp_path, monkeypatch, count
+):
     if count == "none":
         _edit(cfg, added.made, counted=None)
     before = _pair(cfg, added.made)
-    assert _recovered(added, tmp_path).pairs == restore_cli.PairsForgotten(1)
+    assert _recovered(added, tmp_path, monkeypatch).pairs == restore_cli.PairsForgotten(1, volume=NEW_DRIVE)
     assert added.held(added.opener) == ["1", "2", "3"]
-    after = _pair(cfg, added.made)
+    after = _pair(added.cfg, added.made)
     assert after.rekordbox is None and after.counted is None and after.forgotten
     assert after.account == before.account and after.links == before.links
     assert after.account_added == before.account_added and after.synced == before.synced
@@ -240,12 +247,12 @@ def test_a_recovery_clears_the_rekordbox_side_and_the_next_sync_takes_nothing_of
     assert pair_forget.FORGOTTEN in _codes(envelope)
 
 
-def test_a_sync_after_a_recovery_that_could_not_read_the_pairs_takes_nothing_off(added, cfg, tmp_path):
+def test_a_sync_after_a_recovery_that_could_not_read_the_pairs_takes_nothing_off(added, cfg, tmp_path, monkeypatch):
     _store(cfg).write_text("{")
-    assert _recovered(added, tmp_path).pairs.set_aside
+    assert _recovered(added, tmp_path, monkeypatch).pairs.set_aside
     exited(sync())
     assert added.account.playlists[added.made] == ALL
-    assert added.held(added.opener) == ["1", "2", "3"] and pairs.PairStore(cfg).all() == {}
+    assert added.held(added.opener) == ["1", "2", "3"] and pairs.PairStore(added.cfg).all() == {}
 
 
 # a copy put back by hand
