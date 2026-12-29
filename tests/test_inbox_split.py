@@ -11,19 +11,20 @@ from __future__ import annotations
 
 import contextlib
 import sqlite3
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import pytest
 
 from cratekit.acquire import match
 from cratekit.cli import jobs as cli_jobs
-from cratekit.core import config, jobs, session
+from cratekit.core import config, jobs, rb_writer, session, tree_registry
 from cratekit.core.exit_codes import ExitCode
-from cratekit.intake import account_playlists, native, refill, rotate, split, split_cli
+from cratekit.intake import account_playlists, inbox_join, native, refill, rotate, split, split_cli
 from cratekit.intake import cli as intake_cli
 from tests.cli_drive import drive
 from tests.test_inbox_refill import offline as offline  # noqa: PLC0414
-from tests.test_inbox_rotate import _handle
+from tests.test_inbox_rotate import DECLARED, OLD, _handle
 from tests.test_inbox_rotate import _two_acts as _gated
 from tests.test_intake_land_account_playlists_native import _owned, _stage
 from tests.test_intake_land_account_playlists_native import (
@@ -42,6 +43,8 @@ from tests.test_intake_land_native import native_library as native_library  # no
 from tests.test_intake_land_native import silence as silence  # noqa: PLC0414
 
 GATE = split_cli.APPROVE_GATE
+#: Today, as a rotation run beside the split reads it: every playlist here was made just now.
+DAY = date.today()
 #: The landing of no pass on the pinned day, and its INBOX playlist (U1162).
 BATCH = "2026-10-03 Downloads"
 BATCH_PLAYLIST = "Downloads oct 26"
@@ -131,6 +134,12 @@ def _inbox(cfg: config.Config, root_id: str) -> dict[str, list[str]]:
         "AND Name != ? ORDER BY Seq"
     )
     return {str(name): _live(cfg, str(one)) for one, name in _query(cfg, sql, root_id, native.ANALYZE)}
+
+
+def _order(cfg: config.Config, root_id: str) -> list[tuple[str, int]]:
+    """Every live child of INBOX by its place, Analyze and the folders among them."""
+    sql = "SELECT ID, Seq FROM djmdPlaylist WHERE ParentID = ? AND rb_local_deleted = 0 ORDER BY Seq, ID"
+    return [(str(one), int(seq)) for one, seq in _query(cfg, sql, root_id)]
 
 
 def _playlist_id(cfg: config.Config, root_id: str, name: str) -> str:
@@ -284,6 +293,94 @@ def test_a_split_of_a_batch_landed_by_hand_is_the_landing_it_would_have_been(
     assert refused["cause"]["detail"]["shown"]["batch"].startswith(BATCH_PLAYLIST)
     # A SECOND RUN finds no batch to split and refuses by name, writing nothing.
     _refused(_split_verb(ids), split.BATCH_UNFOUND)
+
+
+@pytest.mark.parametrize("stray", [False, True])
+def test_a_split_leaves_inbox_in_order_and_its_plan_names_each_row_that_moves(
+        native_library, silence, offline, stray):
+    """U1248: its playlists on top, a batch that stays under them, Archive and Analyze last."""
+    cfg, root_id = native_library
+    ids = _two_playlists(cfg, silence)
+    if stray:
+        _stage(cfg, silence, "Stray")
+    _landed(["intake", "land"])
+    with _handle(cfg) as handle:
+        archive = handle.create_playlist_folder(OLD, parent=handle.get_playlist(ID=root_id))
+        handle.session.commit()
+        archive_id = str(archive.ID)
+    batch_id = _playlist_id(cfg, root_id, BATCH_PLAYLIST)
+    analyze_id = _playlist_id(cfg, root_id, native.ANALYZE)
+    held = _live(cfg, analyze_id)
+    # The batch, the owned rows' own batch, Analyze, then the Archive made since.
+    now = [one for one, _seq in _order(cfg, root_id)]
+    owned_id = now[1]
+    assert now == [batch_id, owned_id, analyze_id, archive_id]
+    _code, rehearsed = drive([*_split_verb(ids), "--rehearse"])
+    _acted, refused = _split(ids)
+    shown = refused["cause"]["detail"]["shown"]
+    # With the batch gone the two made leave Archive at its place; with it kept, none stays.
+    kept = [batch_id] if stray else []
+    moved = [*kept, owned_id, *([archive_id] if stray else []), analyze_id]
+    assert shown["order"].startswith(f"{len(moved)} playlist(s) already in INBOX move, so it reads ")
+    assert shown["order"].endswith(f"newest first, then {OLD}, then {native.ANALYZE} last")
+    changed = rehearsed["data"]["totals"]["rehearsal"]["changed"]
+    assert [one for one in changed if one.startswith("the playlist ")] == [
+        f"the playlist {one} already in INBOX at place {now.index(one) + 1} moves, "
+        f"as INBOX is put newest first"
+        for one in now
+        if one in moved
+    ]
+    cuts, warm = _playlist_id(cfg, root_id, CUTS), _playlist_id(cfg, root_id, WARMUP)
+    wanted = [cuts, warm, *kept, owned_id, archive_id, analyze_id]
+    assert _order(cfg, root_id) == [(one, place) for place, one in enumerate(wanted, start=1)]
+    assert _live(cfg, analyze_id) == held and {"New1", "New2"} <= set(held)
+    # THE ROTATION READS THE SAME ORDER, so it has nothing to write.
+    with _handle(cfg) as handle:
+        plan = rotate.plan_rotation(
+            cfg, handle, declared=DECLARED, registry=tree_registry.read(cfg), today=DAY
+        )
+    assert not plan.repositioned
+
+
+def test_a_split_reads_a_playlist_a_later_landing_added_to_by_that_landing_as_the_rotation_does(
+        native_library, silence, offline, monkeypatch):
+    """U1217's day of a joined playlist, so a split and the rotation after it agree."""
+    cfg, root_id = native_library
+    ids = _two_playlists(cfg, silence)
+    _landed(["intake", "land"])
+    made = {}
+    with _handle(cfg) as handle:
+        for name, age in (("Older", 40), ("Newer", 20)):
+            row = handle.create_playlist(name, parent=handle.get_playlist(ID=root_id))
+            row.created_at = datetime.now() - timedelta(days=age)
+            handle.session.commit()
+            made[name] = str(row.ID)
+    joined = {made["Older"]: datetime.now() - timedelta(days=3)}
+    monkeypatch.setattr(inbox_join, "raised", lambda _records: dict(joined))
+    _split(ids)
+    order = [one for one, _seq in _order(cfg, root_id)]
+    assert order[-3:] == [made["Older"], made["Newer"], _playlist_id(cfg, root_id, native.ANALYZE)]
+
+
+def test_an_approval_of_a_split_never_covers_another_order_of_inbox(native_library, silence, offline):
+    cfg, root_id = native_library
+    ids = _two_playlists(cfg, silence)
+    _landed(["intake", "land"])
+    drive([*_split_verb(ids), "--rehearse"])
+    code, refused = drive(_split_verb(ids))
+    assert code == int(ExitCode.DECISION_REQUIRED), refused
+    run_id = refused["run_id"]
+    decided, _ = drive(["run", "decide", run_id, GATE, "apply", "--actor", "a-person"])
+    assert decided == int(ExitCode.OK)
+    # INBOX put in another order since the plan read it.
+    with _handle(cfg) as handle:
+        rows = [handle.get_playlist(ID=one) for one, _seq in reversed(_order(cfg, root_id))]
+        rb_writer.reorder_children(handle, handle.get_playlist(ID=root_id), rows)
+        handle.session.commit()
+    before = _order(cfg, root_id)
+    code, acted = drive(["--run", run_id, *_split_verb(ids)])
+    assert code != int(ExitCode.OK), acted
+    assert _order(cfg, root_id) == before
 
 
 def test_a_row_no_job_holds_stays_in_the_batch_and_is_named(native_library, silence, offline):
