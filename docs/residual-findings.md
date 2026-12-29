@@ -1228,3 +1228,43 @@ order made last in rekordbox in others, since a stop does not say whether a sync
 not the right end either.
 
 **Closes when:** the script above ends 1, 4, 2, 3 through `sync pair`, `test_nor_does_one_made_between_two_stops_that_the_second_ones_order_was_made_around` holding. Ledger only, by the board bar: it needs two stopped syncs, a skipped side and a track with no title, and no track is lost.
+
+---
+
+## R-3255. Where a track a stopped sync pair added is taken out of rekordbox and put back alone, an old list without it is still taken for the landing
+
+**Found:** at the build and the review of R-3143, #1969, 2026-12-27.
+
+**The mechanism.** R-3143 has a list lacking a track added since wait for a second reading, but where each track it lacks has a row put in rekordbox anew since the stop and the stop was moving no other track past another (`pair_stopped.may_be_from_before`, its `put_anew`). Taken off both sides and put back in rekordbox, which `tests/test_sync_pair_hidden_stop.py` holds, the list is the true one and the sync writes at once. Taken off rekordbox alone, Tidal still holds the track where the stop left it, and an old list looks the same.
+
+**Measured cost.** The same before R-3143 and after. Synced as 1, 2, 3, 4; rekordbox put to 1, 2, 5, 3, 4 with 5 new, the sync stopped at its first move, Tidal at 5, 1, 2, 3, 4; 5 taken out of rekordbox and put back at its place. With a list old at every read and the writes reaching Tidal, driven in six shapes, rekordbox kept 1, 2, 5, 3, 4 in each. With a fake that drops what is written over the old list, both sides end 5, 1, 2, 3, 4. Whether Tidal ever does that was not measured. Old from its start alone it ends right.
+
+**Closes when:** the list is told from one read after the track came off Tidal, with the tests above unchanged. Ledger only: it takes a stop, the row replaced by hand and an old list at every offset, and no provider was shown to end it wrong.
+
+---
+
+## R-3256. While a stopped sync pair waits over a list without a track added since, moving that track on Tidal to an order its moves passed through is undone or leaves the pair out
+
+**Found:** at the review of R-3143, #1969, 2026-12-27.
+
+**The mechanism.** R-3144 with a list that lacks the added track. The sync that read such a list used to record it, so any order made on Tidal after it led. Now it waits and the stop still stands, and an order the stop's own moves passed through is read as those moves half done (`pair_plan._pending`, `pair_plan._moved_since_stop`), which nothing in it tells from a person's.
+
+**Measured cost.** Driven on fakes through `sync pair`: a pair synced as 4, 3, 2, 1, then as 1, 2, 3, 4; rekordbox put to 5, 4, 3, 2, 1 with 5 new; the sync stopped; one sync served 4, 3, 2, 1; 5 then moved on Tidal to 4, 3, 2, 1, 5. Stopped at its first move, both sides end 5, 4, 3, 2, 1. Stopped at its last, the pair is left out and says so, rekordbox right. Before R-3143 both ended in the person's order. With no sync between the stop and the move, both ended as now before R-3143 too. Tidal put back to 1, 2, 3, 4, 5, the order those moves began from, leaves the pair out the same way. Any other place for 5 leads, where Tidal gives it a title. With none, 14 of the 16 shapes driven at the review undo the move, where before R-3143 the old list, recorded, let all 16 stand; with no old list served all 16 are undone, before and after.
+
+The same for a track a second stop added, whose place the first stop's moves do not name. Synced and stopped as above at the last move, then rekordbox put to 5, 4, 3, 2, 1, 6 with 6 new and stopped at that add; one sync served 4, 3, 2, 1; 6 then moved on Tidal to the front or to second: both sides end 5, 4, 3, 2, 1, 6, 4 of 4. Before R-3143 the person's order led, after a sync that took 5 out of rekordbox and sent 6 to Tidal again. With a sync that read Tidal as it stood in place of the old list, it leads before and after; with no sync between, it is undone before and after.
+
+**Closes when:** with R-3144 and R-3087. Ledger only: it takes a stop, an old list or the track taken off, and an order that is one of the stop's own.
+
+---
+
+## R-3257. After a stopped sync pair waited over an old list without a track added since, moving a track Tidal lists with no title there can bring the stop's half done order into rekordbox
+
+**Found:** at the early merge check of R-3143, #1969, 2026-12-29.
+
+**The mechanism.** The wait keeps the order the stop's moves end in as read and settled, as R-3085's does, while Tidal stands part way through them. A sync that then finds a track with no title moved asks whether the tracks that read stand off that order (`pair_plan._readable_moved`), and takes the half done order they stand in for one a person made. R-3138 is another loss of such a move. R-1449 and R-1451 name the same function and are other faults, of a pair held too long and of who leads.
+
+**Measured cost.** Driven on fakes through `sync pair`, on `main` with #1942 and with R-3143 beside it: a pair synced as 2, 4, 3, 1, then as 4, 2, 1, 3; rekordbox put to 2, 4, 5, 3, 1 with 5 new; the sync stopped at its second move, Tidal at 5, 3, 4, 2, 1; one sync served 2, 4, 3, 1, which waits; 1 listed with no title and put first on Tidal. Both sides end 5, 3, 4, 2, 1, the half done order. Without R-3143 both end 1, 5, 3, 4, 2, the person's, since the old list was recorded as synced. **`main` without R-3143 keeps the person's move in all 15 such shapes driven, a stop at each of three moves and 1, 2 or 4 put first or last. With R-3143, 9 of the 15 end with the other tracks in the half done order and one in the stop's order, and 5 as the person put it.** With no old list served all 15 end in the order the stop was sending, with it and without. Where Tidal had stood in the whole order, R-3085's wait does the same without R-3143. No track is lost.
+
+**The way to try.** `_readable_moved` answering no where the settled order is the stop's end and the tracks that read stand on the moves' way to it. No shape then ended half done, but most lose the person's move to the stop's order. It changes R-3085's rule, so it was not taken here.
+
+**Closes when:** a reading kept while a stop's landing waits is told apart from one Tidal was read to stand in, and a track with no title moved after it keeps its place, driven through `sync pair`. Ledger only, by the board bar: it takes a stopped sync, an old list and a track with no title, and no track is lost.
