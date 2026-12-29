@@ -665,10 +665,7 @@ def restore_under_one_session(
             dry_run=dry_run,
             process_lister=process_lister,
         )
-        if not outcome.dry_run and any(
-            step.act is restore.Act.REPLACE and _is_live_database(cfg, step.target)
-            for step in outcome.performed
-        ):
+        if any(_is_live_database(cfg, target) for target in outcome.replaced):
             again, before = _forget_pairs(cfg), arrived.get("pairs")
             # Both halves landed one after the other, so the count is of either.
             arrived["pairs"] = replace(again, forgotten=again.forgotten + (before.forgotten if before else 0))

@@ -23,7 +23,8 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any
 
-from cratekit.core import config, convergence, rb_writer
+from cratekit.core import config, rb_writer
+from cratekit.write import row_baseline
 
 if TYPE_CHECKING:
     from cratekit.modules.outbound import pairs
@@ -40,7 +41,7 @@ def current(store: pairs.PairStore, document: pairs.Document, db: Any) -> pairs.
     counts = [one.counted for one in document.pairs.values() if one.counted is not None]
     if not counts:
         return document
-    now = convergence.probe(db).local_usn
+    now = row_baseline.update_count(db)
     if max(counts) <= now:
         return document
     store.forget_rekordbox(above=now)
@@ -64,7 +65,7 @@ def remember(cfg: config.Config, account_ids: Iterable[str], db: Any = None) -> 
             rb_writer.live_db_path(cfg), require_closed=False, check_app_version=False, cfg=cfg
         )
     try:
-        usn = convergence.probe(db).local_usn
+        usn = row_baseline.update_count(db)
     finally:
         if own:
             rb_writer.close_db(db)

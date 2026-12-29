@@ -113,7 +113,7 @@ id = "W2_count_where_skipped"
 description = "a sync that skipped rekordbox keeps no count"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
-tests = ["tests/test_sync_pair_after_restore.py::test_what_a_sync_that_skipped_rekordbox_put_on_the_account_stays"]
+tests = ["tests/test_sync_pair_after_restore.py::test_an_order_kept_by_a_sync_that_skipped_a_side_leaves_the_accounts_to_lead"]
 old = '''            pair_forget.remember(cfg, [one.target.account_id])
 '''
 new = '''            pass
@@ -139,10 +139,10 @@ new = '''    return every'''
 
 [[rows]]
 id = "R2_stop_before"
-description = "a stop from before the clearing is folded into the bases"
+description = "a stop from before the clearing is still read for the order rekordbox led"
 file = "src/cratekit/sync/pair_read.py"
 surface = "user"
-tests = ["tests/test_sync_pair_after_restore.py::test_what_a_stopped_sync_put_on_the_account_stays_and_its_order_is_finished", "tests/test_sync_pair_after_restore.py::test_a_stopped_order_is_finished_on_the_account_and_not_the_restored_one"]
+tests = ["tests/test_sync_pair_after_restore.py::test_an_order_the_old_rekordbox_led_is_finished_and_the_restored_one_is_no_reorder"]
 old = '''        if of_the_old_database(held, write.at):'''
 new = '''        if False:'''
 
@@ -179,17 +179,17 @@ description = "a session's restore clears no pair"
 file = "src/cratekit/session/restore_cli.py"
 surface = "user"
 tests = ["tests/test_sync_pair_after_restore.py::test_a_restore_run_clears_the_rekordbox_side_and_the_next_sync_takes_nothing_off", "tests/test_restore_tags.py::test_a_file_that_cannot_be_written_is_named_and_the_run_is_not_ok"]
-old = '''        if not outcome.dry_run and any('''
-new = '''        if False and any('''
+old = '''        if any(_is_live_database(cfg, target) for target in outcome.replaced):'''
+new = '''        if False:'''
 
 [[rows]]
 id = "C2_dry_run_clears"
 description = "a dry run of a session's restore clears the pairs"
-file = "src/cratekit/session/restore_cli.py"
+file = "src/cratekit/core/restore.py"
 surface = "user"
 tests = ["tests/test_sync_pair_after_restore.py::test_a_dry_run_an_abort_and_a_failed_restore_leave_the_pairs_as_they_were"]
-old = '''        if not outcome.dry_run and any('''
-new = '''        if any('''
+old = '''        if self.dry_run:'''
+new = '''        if False:'''
 
 [[rows]]
 id = "C3_pull_target"

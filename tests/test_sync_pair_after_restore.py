@@ -351,6 +351,22 @@ def test_what_a_sync_that_skipped_rekordbox_put_on_the_account_stays(pair, how):
     _settled_as(pair, "1", "2", "3")
 
 
+@HOW
+@pytest.mark.parametrize("move", (1, 2))
+def test_an_order_the_old_rekordbox_led_is_finished_and_the_restored_one_is_no_reorder(pair, how, move):
+    pair.puts("1", "2", "3", "4", add=("3", "4"))
+    exited(sync())
+    held = _copy(pair.world)
+    pair.puts(*"4321")
+    _counts_one_more(pair.world)
+    pair.stopped_by(lands=True, move=move)
+    _replaced(pair, held, how)
+    for _ in range(4):
+        pair.right()
+        exited(sync())
+    _settled_as(pair, *"4321")
+
+
 def test_an_order_kept_by_a_sync_that_skipped_a_side_leaves_the_accounts_to_lead(pair):
     pair.puts("1", "2", "3", "4", add=("3", "4"))
     exited(sync())

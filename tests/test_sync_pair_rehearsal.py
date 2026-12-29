@@ -498,13 +498,16 @@ def test_a_rehearsal_of_part_of_a_plan_is_no_rehearsal_of_the_whole_for_another_
 ):
     w, other = _two_pairs(world, monkeypatch)
     database = Path(w.cfg.library.db_path)
-    before = database.read_bytes()
+    record = config.state_path("playlist_pairs", w.cfg)
+    before, held = database.read_bytes(), record.read_bytes()
     account = {key: list(value) for key, value in w.account.playlists.items()}
     run_id = _stopped_part_way(w)
     monkeypatch.setattr(rehearsal_rule, "fingerprint", lambda sources: "1" * 64)
     exited(rehearse_pair_run(run_id))
-    # THE LIBRARY AND THE ACCOUNT PUT BACK, as a restore would: the same plan again.
+    # THE LIBRARY, THE PAIRS AND THE ACCOUNT PUT BACK: the same plan again. The pairs too since
+    # U1220, or the older database's count lets go of what they remember of the later one.
     database.write_bytes(before)
+    record.write_bytes(held)
     w.account.playlists.clear()
     w.account.playlists.update(account)
     again = exited(drive(VERB), ExitCode.DECISION_REQUIRED)
@@ -512,6 +515,42 @@ def test_a_rehearsal_of_part_of_a_plan_is_no_rehearsal_of_the_whole_for_another_
         run_id
     ).offers[pair_cli.REKORDBOX_GATE], "not the same plan"
     assert _shown(again)["rehearsal_verdict"]["verdict"] == "none"
+
+
+def _rows_of(w, playlist_id: str) -> list[str]:
+    return [
+        str(row[0])
+        for row in w.sql(
+            "SELECT ContentID FROM djmdSongPlaylist WHERE PlaylistID = ? AND COALESCE(rb_local_deleted, 0) = 0",
+            playlist_id,
+        )
+    ]
+
+
+def test_an_older_database_beside_newer_pair_memory_plans_no_removal_and_puts_tracks_back(
+    world, monkeypatch
+):
+    """U1220: the test above as it was set up before, the pairs left at the later sync."""
+    w, other = _two_pairs(world, monkeypatch)
+    database = Path(w.cfg.library.db_path)
+    before = database.read_bytes()
+    account = {key: list(value) for key, value in w.account.playlists.items()}
+    run_id = _stopped_part_way(w)
+    monkeypatch.setattr(rehearsal_rule, "fingerprint", lambda sources: "1" * 64)
+    exited(rehearse_pair_run(run_id))
+    database.write_bytes(before)
+    w.account.playlists.clear()
+    w.account.playlists.update(account)
+
+    envelope = exited(sync(VERB))
+
+    assert envelope["data"]["totals"]["account_removed"] == 0
+    # The pair whose rekordbox half had landed: the track the older database lacks is put back
+    # there, and the one a person took off the account comes back, as its warning says it may.
+    assert sorted(w.account.playlists[SECOND]) == ["t4", "t5", "t6", "t7"]
+    assert sorted(_rows_of(w, other)) == ["4", "5", "6", "7"]
+    # The other was last remembered from that very database, so what was taken off it still is.
+    assert (w.held(), w.on_account()) == (["1", "3"], ["t1", "t3"])
 
 
 def test_a_rehearsal_under_a_run_whose_steps_cannot_be_read_says_so(world, monkeypatch):
