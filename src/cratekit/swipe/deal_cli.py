@@ -92,6 +92,8 @@ def _live_rows(db: Any) -> dict[str, Any]:
     The mapped columns are asked for, never raw text, so the creation time comes
     back as the time ``day_added`` reads a day off. A name is the linked row's
     whether or not that row is marked removed, as the binding's own properties read it.
+    The row's columns are all asked for, so which rows are live is read by
+    ``trees.soft_delete_marker`` alone and this names no marker of its own.
     """
     from pyrekordbox.db6 import tables
 
@@ -99,8 +101,7 @@ def _live_rows(db: Any) -> dict[str, Any]:
 
     row = tables.DjmdContent
     found = (
-        db.query(row.ID, row.Title, row.FolderPath, row.StockDate, row.created_at, row.ColorID,
-                 row.rb_local_deleted, tables.DjmdArtist.Name.label("ArtistName"),
+        db.query(*row.__table__.columns, tables.DjmdArtist.Name.label("ArtistName"),
                  tables.DjmdGenre.Name.label("GenreName"))
         .outerjoin(tables.DjmdArtist, tables.DjmdArtist.ID == row.ArtistID)
         .outerjoin(tables.DjmdGenre, tables.DjmdGenre.ID == row.GenreID)
