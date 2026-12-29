@@ -68,6 +68,9 @@ Each of these looked like the last one.
    order of `dev-ino:<device>:<inode>` as text, so a disk that gave out 9 and
    10 logged the same lines the other way round from one that gave 8 and 9
    (R-2947). The stage answers the nth inode claimed as n, padded.
+11. **A change time.** `crate status` says when the database last changed, the
+   later of its modification and change times (U1243), and item 6 can set only
+   the first. The stage answers the instant.
 
 ## What to do
 
@@ -75,11 +78,12 @@ A full battery runs with `--tb=no` and shows no message, so a failing equality
 test keeps the whole comparison, with its commit and time, in
 `.cloud-battery/behaviour-difference.txt` where that folder is. Read that first.
 
-Read the diff, find which of the ten it is, and if it is an eleventh, pin it
+Read the diff, find which of the eleven it is, and if it is a twelfth, pin it
 where Python reads it or record it as a capture's own word, in the stage
 (`tests/behaviour/__init__.py`) and never in the scenario. A pinned name asks
 whether the pins are on each time it is called, so a reference that outlives
 the scenario is the real thing again. Do not scrub a capture: what it holds
 is what the commands printed and wrote. A file's own times read back inside
 the command that wrote it are held still for those notes alone, and its change
-time nowhere; no shipped scenario records another.
+time for the database's in `crate status` alone; no shipped scenario records
+another.
