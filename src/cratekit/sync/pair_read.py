@@ -15,7 +15,7 @@ from cratekit.core import config, jobs, locations, session, tags
 from cratekit.core.cause import CratekitError
 from cratekit.intake import cli as intake_cli
 from cratekit.intake import ingest
-from cratekit.sync import pair_stopped
+from cratekit.sync import pair_merge, pair_stopped
 from cratekit.sync.pair_model import (
     INTAKE_HANDLER,
     NEW,
@@ -50,15 +50,30 @@ def since_snapshot(held: Any, began: datetime) -> bool:
     return True
 
 
+def of_the_old_database(held: Any, at: datetime) -> bool:
+    """Whether what a write said of rekordbox ``at`` describes a database replaced since (U1220).
+
+    A moment held that does not read says nothing is known to be later than it.
+    """
+    from cratekit.favorites import placeholders
+
+    forgotten = getattr(held, "forgotten", "") if held is not None else ""
+    if not forgotten:
+        return False
+    then = placeholders.parse_hearted(forgotten)
+    return then is None or at <= then
+
+
 def asked_rows(records: Iterable[Any], account_id: str, held: Any) -> tuple[pair_stopped.Asked, ...]:
     """The tracks this pair's writes asked for since its snapshot and never knew to have landed (R-3026).
 
     AND THOSE ITS SNAPSHOT WAS TAKEN WITHOUT (R-3040), or that were answered as landed since it
-    (R-3057), which the pair keeps beside it.
+    (R-3057), which the pair keeps beside it. NONE ASKED FOR A ROW OF A DATABASE REPLACED SINCE
+    (U1220), whose row being gone would read as a person taking it off.
     """
     if not account_id or held is None:
         return ()
-    return pair_stopped.asked_beside(getattr(held, "asked", None) or {}) + pair_stopped.asked_rows(
+    every = pair_stopped.asked_beside(getattr(held, "asked", None) or {}) + pair_stopped.asked_rows(
         records,
         account_id=account_id,
         since=lambda at: since_snapshot(held, at),
@@ -66,6 +81,7 @@ def asked_rows(records: Iterable[Any], account_id: str, held: Any) -> tuple[pair
         made=STEP_MADE,
         asked=STEP_ASKED_ROWS,
     )
+    return tuple(one for one in every if not of_the_old_database(held, one.at))
 
 
 @dataclass
@@ -230,7 +246,16 @@ class _Reader:
             return None
         # R-3041. ONE FROM BEFORE THE SNAPSHOT is no order the account stood in since.
         write = replace(write, stops=tuple(one for one in write.stops if since_snapshot(held, one.at)))
-        if write.bases and not since_snapshot(held, write.bases[0].at):
+        if of_the_old_database(held, write.at):
+            # U1220. ITS ORDER IS STILL TO BE FINISHED ON THE ACCOUNT, which leads. What it says of
+            # rekordbox is of the database replaced, so nothing is folded and no reorder read from it.
+            owed = write.owed and replace(write.owed, rekordbox=(), leader=pair_merge.ACCOUNT)
+            return replace(
+                write, bases=(), written=False, rekordbox=(), leader=pair_merge.ACCOUNT, owed=owed, row_order=None
+            )
+        if write.bases and (
+            not since_snapshot(held, write.bases[0].at) or of_the_old_database(held, write.bases[0].at)
+        ):
             # R-3025. THE SNAPSHOT HAS PASSED WHAT THAT ONE LEFT, and is the base.
             return replace(write, bases=())
         return pair_stopped.with_dates(write, self.carried, new=NEW, made=STEP_MADE, dates=STEP_DATES)
@@ -281,7 +306,17 @@ class _Reader:
         every: set[str] = set()
         for ids in self.mirrors.values():
             every.update(ids)
-        return landed_isrcs(self.cfg, self.db, every, read=self.mirror_codes)
+        found = landed_isrcs(self.cfg, self.db, every, read=self.mirror_codes)
+        rows = [one for ids in self.landed_outside.values() for one in ids]
+        return _both(found, _rows_by_code(self, rows))
+
+    @cached_property
+    def landed_outside(self) -> dict[str, tuple[str, ...]]:
+        """Each account playlist's landed rows that no INBOX playlist holds (U1217, U1239)."""
+        from cratekit.intake import inbox_join
+
+        records, _unread = session.scan_log(self.cfg)
+        return inbox_join.outside(records)
 
     def job_reports(
         self, job: jobs.Job, *, own: bool = True
@@ -349,8 +384,28 @@ class _Reader:
         Read only when a track a pair's job queued is still lacking, so a plan
         with none scans the log no further than its INBOX playlists' read.
         """
-        records, _unread = session.scan_log(self.cfg)
-        return landed_rows(records)
+        return landed_rows(self.records)
+
+    @cached_property
+    def records(self) -> tuple[session.SessionRecord, ...]:
+        return session.scan_log(self.cfg)[0]
+
+    @cached_property
+    def landings_undone(self) -> dict[str, Any]:
+        """ISRC to each landed file still there whose own row is gone (R-3304), by the file's code.
+
+        Read only when a track is lacking. Of two files carrying one code, one a live row
+        holds again, or else the later landing's.
+        """
+        from cratekit.intake import native, undone
+
+        found: dict[str, Any] = {}
+        details = [record.detail for record in self.records]
+        for one in undone.undone(self.cfg, self.db, details, rows_on=native.content_ids_for):
+            code = file_identity(self.cfg, str(one.path))[0]
+            if code and (one.row or not (code in found and found[code].row)):
+                found[code] = one
+        return found
 
     def landed_since(self, since: datetime | None) -> dict[str, tuple[str, ...]]:
         """ISRC to content ids, from the rows landed at or after ``since`` (U1090).
@@ -367,23 +422,7 @@ class _Reader:
                 if since is None or began is None or began >= since
             )
         )
-        unread = [content_id for content_id in named if content_id not in self.landed_row_codes]
-        if unread:
-            live = playlist_pair.content(self.db, unread)
-            for content_id in unread:
-                row = live.get(content_id)
-                if row is None:
-                    self.landed_row_codes[content_id] = ""
-                    continue
-                self.landed_row_codes[content_id] = (
-                    match.isrc_token(row.isrc) or file_identity(self.cfg, row.path)[0]
-                )
-        found: dict[str, list[str]] = {}
-        for content_id in named:
-            code = self.landed_row_codes.get(content_id, "")
-            if code:
-                found.setdefault(code, []).append(content_id)
-        return {code: tuple(ids) for code, ids in found.items()}
+        return _rows_by_code(self, named)
 
 
 #: The states a landing record stands in: what it wrote is still the library's.
@@ -450,20 +489,39 @@ def file_identity(cfg: config.Config, recorded: str) -> tuple[str, str]:
     Callers in sync write ``pair_read.file_identity``, so a suite that replaces
     it here reaches them; organize reads it through ``pair_cli`` (U304).
     """
+    path = _audio_file(cfg, recorded)
+    if path is None:
+        return "", ""
+    read = tags.read_tags(path, ("isrc", "album"))
+    return match.isrc_token(read["isrc"]), str(read["album"] or "").strip()
+
+
+def says_no_isrc(cfg: config.Config, recorded: str) -> bool:
+    """Whether the row's audio file is there, opened, and shows no ISRC now (R-3195).
+
+    :func:`file_identity` answers empty for one that is not there or does not open, too. It says nothing
+    of what the file carried before: a WAV or AIFF cut short opens and shows none, as one saved again does.
+    """
+    path = _audio_file(cfg, recorded)
+    if path is None:
+        return False
+    read, whole = tags.read_tags_noting(path, ("isrc",))
+    return whole and not match.isrc_token(read["isrc"])
+
+
+def _audio_file(cfg: config.Config, recorded: str) -> Path | None:
+    """The audio file a row records, or None where it is not there."""
     from cratekit.modules.outbound import source
 
     if not recorded:
-        return "", ""
+        return None
     resolved = locations.resolve_recorded_path(
         recorded, root=cfg.library.root, prefix_map=source.prefix_rules(cfg)
     )
     if resolved.path is None:
-        return "", ""
+        return None
     path = Path(resolved.path)
-    if not path.is_file():
-        return "", ""
-    read = tags.read_tags(path, ("isrc", "album"))
-    return match.isrc_token(read["isrc"]), str(read["album"] or "").strip()
+    return path if path.is_file() else None
 
 
 
@@ -561,8 +619,40 @@ def landed_isrcs(
 
 
 
+def _rows_by_code(reader: _Reader, named: Sequence[str]) -> dict[str, tuple[str, ...]]:
+    """ISRC to those of ``named`` carrying it, the database's or else the file's, each read once."""
+    unread = [content_id for content_id in named if content_id not in reader.landed_row_codes]
+    if unread:
+        live = playlist_pair.content(reader.db, unread)
+        for content_id in unread:
+            row = live.get(content_id)
+            if row is None:
+                reader.landed_row_codes[content_id] = ""
+                continue
+            reader.landed_row_codes[content_id] = (
+                match.isrc_token(row.isrc) or file_identity(reader.cfg, row.path)[0]
+            )
+    found: dict[str, list[str]] = {}
+    for content_id in named:
+        code = reader.landed_row_codes.get(content_id, "")
+        if code:
+            found.setdefault(code, []).append(content_id)
+    return {code: tuple(ids) for code, ids in found.items()}
+
+
+def _both(
+    first: Mapping[str, tuple[str, ...]], more: Mapping[str, tuple[str, ...]]
+) -> dict[str, tuple[str, ...]]:
+    """Two readings of ISRC to content ids as one, each row once."""
+    return {
+        code: tuple(dict.fromkeys((*first.get(code, ()), *more.get(code, ()))))
+        for code in (*first, *more)
+    }
+
+
 def _mirror_isrcs(reader: _Reader, account_id: str) -> dict[str, tuple[str, ...]]:
-    """ISRC to content ids, from the INBOX playlists landed for this account playlist."""
-    return landed_isrcs(
+    """ISRC to content ids, from what was landed for this account playlist, in INBOX or not."""
+    found = landed_isrcs(
         reader.cfg, reader.db, reader.mirrors.get(account_id, ()), read=reader.mirror_codes
     )
+    return _both(found, _rows_by_code(reader, reader.landed_outside.get(account_id, ())))

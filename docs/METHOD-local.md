@@ -52,8 +52,8 @@ else. **The `placeholder-track` skill is the exception**, decided by Phillip on
 whatever the ages. The menu bar app backs the database up each time it sees
 rekordbox quit and the files once a day from the time its Sync and night pass section
 keeps (U1102), so a sitting normally finds both ages fresh and runs no
-backup; its Library section says while one runs or what an owed one waits
-for. **The backup acknowledgment** is one
+backup; its Library section says while one runs, and for an owed one what it
+waits for, or why the last try failed and when the next is (U1243). **The backup acknowledgment** is one
 command since U184, `crate session ack --as session`, with no gate and no run
 left waiting; since U138 the verb accepts that answer with no controlling
 terminal and itself refuses unless both ages are under five days. Since
@@ -84,7 +84,7 @@ its gate showed, or `crate adopt move --rehearse`, before answering. `favorites
 refresh` and `backfill` read the same lines, `--rehearse --if-required`
 rehearsing only when the rule asks, and `favorites split` and `order` are
 always rehearsed (U1193), each by its own `--rehearse`. So are `tag rows`, `tag
-suggest` and `tag set` (U1179): run `crate --run RUN tag set GENRE --row ID
+suggest`, `tag set` (U1179) and `tag energy` (U1244): run `crate --run RUN tag set GENRE --row ID
 --rehearse`, the verb with its own flags under the run its gate showed, before
 answering. It writes the rows on a copy and no music file. `tag campaign`
 (U1195) takes the same step with its own answers and flags, and its rehearsal
@@ -113,7 +113,9 @@ phone sends stop coming for a minute (U1229), and the menu bar app runs the same
 rekordbox: `crate swipe verdicts --state applied` lists each answer applied,
 its `applied_by` naming the run, the actor (`app` for the service or the menu bar app) and the
 time; `crate swipe verdicts --state waiting` gives each waiting answer's
-`waits`, the reason the last unattended run waited; `crate run show RUN`
+`waits`, the reason the last unattended run waited, a plan that would remove more
+than `swipe.auto_apply_max_removals` (50) among them, which stays at its gate
+for a person (U1235); `crate run show RUN`
 reads that run's gate, `recorded by app`. A removal is undone as one a person
 approved: `crate restore list` names its session, and `crate restore run`
 takes that session back.

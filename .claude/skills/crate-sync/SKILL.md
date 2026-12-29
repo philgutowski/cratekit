@@ -165,7 +165,8 @@ For one playlist, `crate intake playlist REF --as-pass` (U1184) is the same
 pass, its envelope and its ways on `sync land`'s.
 
 It is an ordinary pass over those playlists, so everything below holds as
-written: their INBOX playlists, twins, marks and filing are a full pass's,
+written: their INBOX playlists (none for one that lives in a working folder,
+U1239), twins, marks and filing are a full pass's,
 and the next full pass does not take them again. Like every pass, it also
 lists and lands the tracks earlier taken playlists still owe, into their own
 INBOX playlists, and it leaves the downloads `crate organize` and `sync pair`
@@ -245,8 +246,8 @@ status:
   rekordbox or its agent was open when the tail ended (U1149); everything
   before is kept. Ask Phillip to quit rekordbox, confirm `rekordbox` and
   `rekordboxAgent` are both gone, then continue with the `--pass-run` command
-  its last step names; it downloads nothing again. A `job-driver-held` refusal
-  there is a backup running: wait for it, then continue the same way.
+  its last step names; it downloads nothing again. A `job-driver-held` or
+  `database-backup-running` refusal there is a backup running: wait for it, then continue the same way.
 - **It failed.** The refusal names the step and its remedy. Act on the remedy
   when a rule covers it, and continue the pass with the `--pass-run` command
   its steps name; otherwise stop, and report the step and its message.
@@ -347,7 +348,8 @@ is no second verb to remember: this step is part of every pass.
 **Why it may run before the analysis.** This step's rekordbox half and the
 visit both write the database, but neither reads what the other writes. The
 pair half writes playlists and their memberships alone: it adds, removes and
-renumbers the paired twins' memberships, and makes a plain playlist for an
+renumbers the paired twins' memberships, renames a twin whose account playlist
+was renamed (U1238), and makes a plain playlist for an
 account playlist made in a synced folder (U202). It writes no analysis file,
 no title, no key, tempo or vocal level, matches titles with their heads
 stripped, and never writes a playlist of Cratekit's own trees, so never
@@ -442,6 +444,9 @@ take it as any provider stop, after the hour.
 - **Holds stay held.** A twin's missing tracks held for Phillip's choice
   (U221) are never queued here, and this step never runs `crate sync
   release`. Name each twin with a hold and its count in the report.
+- **Names.** Name each twin renamed in the report, and each a
+  `sync-pair-name-kept` or `sync-pair-name-refused` warning names, with why
+  (U1238). Never rename one in rekordbox to settle it.
 
 A track the account lists that the library lacks is queued once, an `intake
 playlist` job under no run. **The next pass takes it** (a pass `--only`
@@ -464,14 +469,16 @@ names (U1107), using its `clears` command with `--actor session`: a pair run
 whose answers bind a plan that has since moved, which the pass already reads
 as finished and plans past.
 
-**Then the twins whose Tidal folder changed** (U1204), only while
-`outbound.twin_homes` in the configuration maps a folder, and after the pairs are answered,
+**Then the twins whose Tidal folder or name gives them another home** (U1204,
+U1219), only while `outbound.twin_homes` or `outbound.twin_name_homes` in the
+configuration maps something, and after the pairs are answered,
 since a pair's write changes the rows a move's plan names:
 
     crate --output json sync twins --moves
 
 It plans only the moves: a twin out of `Custom Playlists <year>` into the
-folder its Tidal folder is mapped to, or from one mapped folder to another
+folder its Tidal folder is mapped to or the top folder the first word of its
+Tidal name is mapped to, or from either into another mapped folder
 when its playlist moved on Tidal. With none owed it ends `no_op` and asks
 nothing. Otherwise it stops at `sync.twins.approve`, whose screen names each
 under `moves`, the folders it makes under `folders to make`, and each it
@@ -766,8 +773,9 @@ answer that run as step 5 answers a waiting run, after reading its screen,
 rather than planning another. With no run waiting, after an attended pass, run it yourself: `crate
 --output json inbox rotate --rehearse`, then `crate --output json inbox
 rotate`, read its plan (moves into `Archive / <year>` past 30 days, playlists
-filed into their years, nothing ever removed, and the rows repositioned so
-INBOX reads newest first), and answer
+filed into their years, archived playlists removed because another playlist
+holds every track of them or 90 days have passed, each named with why and never
+a track, and the rows repositioned so INBOX reads newest first), and answer
 `approve --actor session`. A waiting run whose plan was since applied by
 hand needs no answer: the next `--pairs` pass withdraws it (`withdrawn`), and
 so does `crate --run RUN_ID inbox rotate --if-writes`, which then plans nothing.

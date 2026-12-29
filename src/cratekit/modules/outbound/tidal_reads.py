@@ -533,14 +533,17 @@ class Reads:
             self._judged.add(playlist_id)
         names: dict[str, tuple[str, str]] = {}
         added: dict[str, str] = {}
+        isrcs: dict[str, str] = {}
         for identifier, track in zip(ids, tracks, strict=True):
             if not identifier or identifier in names:
                 continue
             names[identifier] = (_shown_artist(track), _title(track))
             if moment := _added_at(track):
                 added[identifier] = moment
+            if code := getattr(track, "isrc", None):
+                isrcs[identifier] = str(code)
         return service.PlaylistListing(
-            names=names, added=added, listed=len(ids), declared=declared, stale=stale
+            names=names, added=added, listed=len(ids), declared=declared, stale=stale, isrcs=isrcs
         )
 
     # ── folders (R-835) ─────────────────────────────────────────────────────

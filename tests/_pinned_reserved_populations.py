@@ -71,6 +71,7 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
     'collection-row-unmapped',
     'collection-unreadable',
     'config-unusable',
+    'converge-tree-unknown',  # 2026-12-29, U1225: converge --tree named a tree the registry lacks.
     'credential-index-unreadable',
     'credential-missing',
     'cutover-already-recorded',
@@ -81,6 +82,7 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
     'cutover-snapshot-missing',
     'cutover-tree-undeclared',
     'cutover-xml-pending',
+    'database-backup-running',  # 2026-12-29, U1237: a write refused beside a backup of the database.
     'database-open-failed',
     'db-schema-pin-drift',
     # 2026-11-25, U962: an app answer with no digest, and a digest the run does not offer.
@@ -306,6 +308,11 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
     'sync-unavailable-record-unusable',  # 2026-11-21, U320: the record of not found answers.
     'sync-watermark-unusable',
     'tag-folder-unwritten',  # 2026-10-31, U178: a file that would not take its genre.
+    # 2026-12-29, U1244: tag energy's refusals, a band set by hand on chosen files.
+    'tag-energy-no-bands',
+    'tag-energy-no-rows',
+    'tag-energy-playlist-unknown',
+    'tag-energy-unwritten',
     # 2026-12-16, U1125: tag peak's refusals, the Peak mark set or cleared on chosen files.
     'tag-peak-no-band',
     'tag-peak-no-rows',
@@ -350,7 +357,8 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
 # 2026-11-30, U977: backup-destination-foreign and backup-destination-unreadable joined them.
 # 2026-12-14, U1122: destination-too-small joined the mastering reservations.
 # 2026-12-14, U1123: split-invalid joined them.
-PINNED_RESERVED_CAUSE_COUNT = 35
+# 2026-12-29, U1237: backup-database-changed joined the backup reservations.
+PINNED_RESERVED_CAUSE_COUNT = 36
 
 #: What a package's file may define, and the table each one feeds:
 #: ``KEBAB_LITERALS`` (kebab-shaped literals per module), ``NAMED_WITHOUT_OWN``

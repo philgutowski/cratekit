@@ -616,7 +616,8 @@ def _unlistable(monkeypatch, name: str) -> None:
     real = os.scandir
 
     def scandir(path):
-        if Path(path).name == name:
+        # A folder being removed is listed by its descriptor, which has no name.
+        if not isinstance(path, int) and Path(path).name == name:
             raise PermissionError(f"{path} cannot be listed")
         return real(path)
 
@@ -836,7 +837,9 @@ def test_the_report_says_the_kind_what_changed_and_when_the_next_full_check_is_d
     third = _run_verb()
     said = _kind_said(third)
     assert said.startswith("this backup was a quick run"), said
-    assert "1 added, 0 changed, 0 rewritten, 0 removed" in said and "rclone sent 2" in said
+    assert "1 added, 0 changed, 0 rewritten, 0 removed" in said
+    # The track, the backup's fact file, and the lock its database portion names itself in (U1237).
+    assert "rclone sent 3" in said
     assert said.endswith("crate backup run --check")
 
 

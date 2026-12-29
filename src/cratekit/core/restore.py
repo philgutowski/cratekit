@@ -263,7 +263,8 @@ class Held:
     session that does not authorise the path they write, because a bare-metal
     lock once let a restore rewrite the library on a refused volume.
     ``authorises`` is the validated target or the library root, and is also
-    where the paths come from (:func:`_rooted`).
+    where the paths come from (:func:`_rooted`). ``volume`` is the identity a
+    bare-metal target's own drive reports, None where it reports none.
     """
 
     workflow: str
@@ -274,6 +275,7 @@ class Held:
     gates: session.Gates | None = None
     record: session.SessionRecord | None = None
     token: object | None = None
+    volume: str | None = None
 
     def guard(self) -> AbstractContextManager[Held]:
         return nullcontext(self)
@@ -358,6 +360,7 @@ def _issued(
     authorises: Path,
     gates: session.Gates | None = None,
     record: session.SessionRecord | None = None,
+    volume: str | None = None,
 ) -> Iterator[Held]:
     """Mint one :class:`Held`, register its token, and withdraw it on the way out.
 
@@ -374,6 +377,7 @@ def _issued(
         gates=gates,
         record=record,
         token=token,
+        volume=volume,
     )
     _ISSUED[id(token)] = (issued_by, str(authorises), str(lock.absolute()))
     try:
@@ -606,6 +610,13 @@ class RestoreOutcome:
     def converged(self) -> bool:
         """Whether nothing is left open; an unreadable record counts as open."""
         return not self.outstanding and not self.outstanding_unreadable
+
+    @property
+    def replaced(self) -> tuple[Path, ...]:
+        """The files put back over what was live, none in a dry run (U1220)."""
+        if self.dry_run:
+            return ()
+        return tuple(step.target for step in self.performed if step.act is Act.REPLACE)
 
 
 def restorable_targets(cfg: config.Config) -> frozenset[Path]:

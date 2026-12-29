@@ -6,7 +6,8 @@ the last night pass ended, and one ``attention`` word an icon can show. It is a
 projection of facts other verbs already compute, never a probe of its own:
 
 * ``backup`` is :func:`backup_facts.ages`, the call behind doctor's
-  ``backup.age.files`` and ``backup.age.database`` checks;
+  ``backup.age.files`` and ``backup.age.database`` checks, and for the database
+  when it last changed (U1243), so the app backs it up at launch only when it did;
 * ``rekordbox`` is :func:`processes.rekordbox_processes_running`, doctor's
   ``rekordbox.closed`` probe, where a scan that could not confirm absence is
   ``unknown``, never ``closed``;
@@ -34,6 +35,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Mapping, Sequence
+from contextlib import suppress
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -97,6 +99,27 @@ def _iso(moment: datetime | None) -> str | None:
 # ---------------------------------------------------------------------------
 
 
+def _database_changed_at(cfg: config.Config) -> str | None:
+    """When the rekordbox database last changed, or None when that could not be read (U1243).
+
+    The latest time on the database and its write ahead log, never the shared
+    memory index a reader writes, nor an empty log, which a reader makes. The
+    inode's change time counts beside the modification time, since a restore
+    can put an older file back under its old modification time.
+    """
+    try:
+        held = [config.state_path("rekordbox_db", cfg).stat()]
+        for log in config.sidecar_paths("rekordbox_db", cfg, restored_only=True):
+            with suppress(FileNotFoundError):
+                found = log.stat()
+                if found.st_size:
+                    held.append(found)
+        latest = max(max(one.st_mtime, one.st_ctime) for one in held)
+        return _iso(datetime.fromtimestamp(latest, timezone.utc))
+    except (OSError, OverflowError, ValueError):
+        return None
+
+
 def backup(cfg: config.Config, now: datetime) -> dict[str, Any]:
     """Each portion's ``{state, age_seconds, completed_at}``, off doctor's own reader.
 
@@ -118,7 +141,7 @@ def backup(cfg: config.Config, now: datetime) -> dict[str, Any]:
         ages = backup_facts.ages(cfg, now=now)
     except Exception as exc:  # noqa: BLE001 - every failure to read is said, never folded
         return _unreadable(exc)
-    return {
+    found: dict[str, Any] = {
         str(answer.portion): {
             "state": str(answer.state),
             "age_seconds": (
@@ -134,6 +157,8 @@ def backup(cfg: config.Config, now: datetime) -> dict[str, Any]:
         }
         for answer in ages
     }
+    found[str(backup_facts.Portion.DATABASE)]["changed_at"] = _database_changed_at(cfg)
+    return found
 
 
 def rekordbox_state(lister: processes.ProcessLister | None = None) -> str | dict[str, str]:

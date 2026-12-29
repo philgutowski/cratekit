@@ -464,7 +464,10 @@ inode bound (APFS only), rehearsed on a copy first (U1180).
 A playlist made on the streaming account (not hearts, a set or a label year). A
 landing of its pass gives it its own INBOX playlist named as on the account plus
 the landing's month and year, lower case (`Melodic and Deep dec 26`), mirroring it: every track the library holds, in account order.
-A track neither owned nor landed is LEFT and warned. Files still land in the one
+A later landing joins that playlist, found by identifier and never by name, and
+takes nothing off it (U1217), and one a person deleted is not made again. One whose
+rekordbox side lives in a **working folder**, a top level folder of the person's own
+such as `TOOLBOX`, gets none (U1239, `twins.Shut`). A track neither owned nor landed is LEFT and warned. Files still land in the one
 batch folder.
 
 ### Removed track
@@ -503,7 +506,9 @@ tree playlists, folders or smart playlists. A pair `sync pair` made itself is
 released when one side is gone, or its rekordbox playlist is moved where no
 pair is kept: the side left stays as it was, its partner is
 never made again, and an account playlist left so is never new to a sync pass
-(U1211).
+(U1211). One whose rekordbox playlist an older database put back never held is
+unpaired instead, and a later sync makes it in rekordbox again (U1220). A twin
+or a pair made by hand is left out and stays paired.
 
 *Avoid:* an export or an intake, which go one way.
 
@@ -528,7 +533,11 @@ it and does not queue it until `crate sync release ACCOUNT_ID` (or `--all`).
 Each side of a playlist pair as its last whole sync left it (account tracks
 with dates, rekordbox memberships, links). It moves only when both gates
 applied, every write landed and the account listed whole. No snapshot means a
-first sync, which only adds.
+first sync, which only adds. Its rekordbox half is let go of when an older
+database is put back (U1220), by `restore run`, by `restore bare-metal` on the
+new drive's record (R-3307) or by the sync that reads the
+database's update count below the one the pair keeps, so nothing is then read as
+taken out of rekordbox; its account half stays.
 
 *Avoid:* a database backup snapshot.
 
@@ -548,27 +557,44 @@ rekordbox change: the edit is carried once (U227), reading a queuing
 playlist never agreed as it stood at the queue (U230). Nor is the month a
 favourite put in `All Favorites` was placed in: kept beside it under `placed`,
 by the membership the write made, until the account's month holds it (U236).
+Nor is a release the service replaced an edit of anyone's: see Release swap.
 
 *Avoid:* a pair snapshot.
+
+### Release swap
+A track the streaming service moved to a new release of the same recording: the
+old one gone from a mirrored playlist read whole, and one added there with the
+ISRC of the old one's library row (U1242). `crate organize` follows it, the
+row's link and the mirror snapshot naming the new release, and clears nothing. One
+not certain, with no ISRC or a release the catalogue no longer offers, is kept
+and named for a person, and remembered on that mirrored playlist in the outbound
+ledger, under `kept`, until it lists the track again or rekordbox drops it too.
+
+*Avoid:* a relink, which is the mirror matching a row again itself (U1161).
 
 ### Rotation
 `crate inbox rotate`: moves INBOX batches older than
 `reports.intake_stale_days` into the `[intake_old]` node, `INBOX / Archive`,
-inside the folder of the batch's `created_at` year, made when absent, where
-it is **kept for good** (U1120): rotation removes no playlist, and
-`reports.intake_expired_days` is no longer read by it. A batch is a playlist
+inside the folder of the batch's `created_at` year, made when absent. An
+archived playlist a landing made is **removed** (U1232) once one playlist
+elsewhere holds every track of it, a **duplicate**, or
+`reports.intake_expired_days` after its newest landing; INBOX, the genre and
+label trees and the Favorites never count as elsewhere, and any doubt keeps it,
+listed. The session records each removal as Cratekit's own, so the account
+playlist's next landing makes a new INBOX playlist. A batch is a playlist
 a landing record names, or one ending `_inboxed`, or a default dated name with
 a batch folder; others are listed and left. Tracks are never removed. Native
 intake trees only. It migrates the tree itself: a playlist loose in Archive
 is filed into its year, a folder named `Old` is renamed Archive when there is
 none, and beside one its playlists are filed and the emptied Old is listed,
 never removed. It also leaves INBOX, Archive and each year **newest first**
-(U1119): in INBOX, Analyze first, every other playlist newest first by when
-it was created (a tie to the higher ID), Archive last, a folder of the
+(U1119): in INBOX, every playlist newest first by when it was created (a tie
+to the higher ID), then Archive, then Analyze last (U1248), a folder of the
 person's own keeping its place; Archive newest year first; each year newest
 first with no pins. Every write is rehearsed on a copy
 first. A sync pass with `--pairs` that ends with no landing waiting leaves it
-at its gate, and a landing puts INBOX in the same order in its own commit.
+at its gate, and a landing and `inbox split` each put INBOX in the same order
+in their own commit.
 A landing whose every row went to its own home (a placed heart, a filed label
 year) or an account playlist makes no batch (U1121), so it has nothing to rotate.
 
@@ -806,6 +832,15 @@ onto the fork), **starts empty** (its records name the first person's account,
 or would act on it) or is **left behind** (this machine, this drive's history,
 this library's backups). Installation entries are always left behind.
 
+### Database answer
+What a state entry a restore leaves in place says of the database it replaces,
+declared on `StateFile.describes_database` with the reason on `describes_why`
+(U1220): **nothing**, **past** (what was done at a time it names), **checked**
+(held against the database before anything acts on it), **cleared** (let go of by
+the restore, as the playlist pairs' rekordbox half is) or **kept** (still read as
+it was, the reason saying what that costs). A coupled entry has none, since it
+goes back with the database; a test refuses any other without one.
+
 ### Volume record
 The `volume_record` state entry: which volume this library's state belongs to.
 State on a volume of another identity is a **copy made without the fork**,
@@ -848,7 +883,9 @@ remote listing. A **skip** found no difference. The database's counterpart is
 a **snapshot** or **unchanged**, by a fingerprint of the database set's content
 and the settings and share folders' sizes and times. A record is removed
 before a transfer and written only after it completes, from two walks that
-agree; an entry they disagree on is a **doubt** that matches nothing.
+agree; an entry they disagree on is a **doubt** that matches nothing. A store
+Cratekit keeps in the state folder is in neither walk: its entry is the size and
+hash of the copy last sent, with no time (U1231).
 
 ### Census
 How many files outside the library's own state folder the last completed
@@ -1237,8 +1274,8 @@ acquires. A resume is a new drive.
 object a menu bar app reads, the two backup ages, `rekordbox` as `closed`,
 `open` or `unknown`, the running jobs, every run at a gate with `old` as
 `crate run retire` would read it, and the last night pass as `sync night
---last` reads it, and `swipe`, the phones' answers waiting, the last apply
-and why answers wait (`swipe/status.py`, U1009, the facts a phone's status
+--last` reads it, and `swipe`, the phones' answers waiting that a review can act on
+(U1230), the last apply and why answers wait (`swipe/status.py`, U1009, the facts a phone's status
 line reads), each from the reader the verb that owns it uses. Its
 **attention** is one word, the first of `fail` (a source unreadable, or a
 backup recorded ahead of now), `gate`, `running`, `backup-due` (a portion five
@@ -1433,7 +1470,7 @@ A tag beside a field a person set, named for the field with `hand` after it
 (`genrehand`, `TXXX:CratekitGenreHand`), holding the day it was set (U1025).
 Written by `tag set`, a `tag suggest --set` pick and a phone genre through
 `swipe apply`; the energy level's (`energyhand`, `TXXX:CratekitEnergyHand`) by
-a phone's energy band through `swipe apply` (U1024), which `analyze run` and
+a phone's energy band through `swipe apply` (U1024) and `tag energy` (U1244), which `analyze run` and
 `analyze restamp` then leave; every automatic writer of the field asks
 `write.hand_marks.is_hand_set` and leaves a marked file as `set-by-hand`. A
 mark that cannot be read counts as a mark. The field `peak` is nothing but its
@@ -1445,7 +1482,7 @@ The band above the last energy band in every bucket that splits by energy
 of `[energy] bands`: A HAND BAND, with no `max`, so no energy level files a
 track into it. A track is Peak when its file carries the peak hand mark, which
 `crate tag peak` and Sift's Peak answer at `crate swipe apply` set (U1126),
-`crate tag peak --clear` and a Sift Low, Med or High answer clear, and no
+`crate tag peak --clear`, `crate tag energy` and a Sift Low, Med or High answer clear, and no
 automatic pass writes;
 `routing.energy_sub(..., peak=True)` then answers the Peak sub whatever the
 level, which the mark never changes. It competes with the bands
@@ -1580,14 +1617,19 @@ kept under `mirror_plans`, so the answering run applies the approved plan.
 
 ### Custom playlist twin
 The rekordbox copy of a downloaded custom playlist (`sync/twins.py`,
-`crate sync twins`): named as on the account less any old `DOWNLOADED `, in
+`crate sync twins`): named as on the account less any old `DOWNLOADED `, and
+renamed with it unless a person named it in rekordbox (U1238), in
 `Custom Playlists <year>` beside INBOX, paired with the account playlist, or in
 its **home**, the rekordbox top level folder named as the account folder that
 lists the playlist (U1133, `twins.home_of`), or, for an account folder
 `outbound.twin_homes` maps, the folder of its name inside the rekordbox top
-folder it is mapped to, `GUEST / Guest Inbox` (a **mapped home**, U1204);
-`sync twins` also moves one already landed there, and from one mapped home to
-another when its account playlist changed folder. Never rotated. A playlist taken with every track already owned lands nothing, so its
+folder it is mapped to, `GUEST / Guest Inbox` (a **mapped home**, U1204), or,
+for a playlist whose account name starts with a word `outbound.twin_name_homes`
+maps, directly in the top folder that word names, `GUEST / guest_12` (a **name
+home**, U1219), a mapped folder winning over the word and the word over the
+account folder's own name;
+`sync twins` also moves one already landed there, and from a mapped or a name
+home to another mapped home when its account playlist changed folder. Never rotated. A playlist taken with every track already owned lands nothing, so its
 twin is made by its job, `crate sync twins --job` (U1116), which a night pass
 and the menu bar app's Sync plan at its gate for the app to answer (R-2667),
 unless a landing of the same pass claims it and makes its twin (U1139). A
@@ -1701,7 +1743,10 @@ serve --apply-waiting` when rekordbox quits with answers waiting on it alone
 (U1012), under the same rule. It mints the backup acknowledgment as
 `app` by the ages rule, answers `swipe.apply.confirm` as `app` bound to the
 digest its run offered, and waits, writing nothing, on any refusal before
-the write; the reason is said on the phone's History. Each applied answer
+the write, or when its plan would remove more tracks than
+`swipe.auto_apply_max_removals` (U1235, 50), the run then left at its gate for
+a person; the reason is said on the phone's History. The same limit holds a
+session's yes to an `organize` that would unfile more tracks (U1242). Each applied answer
 keeps its run, actor and time (`applied_by`).
 
 ### Phone cap

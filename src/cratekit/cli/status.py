@@ -12,10 +12,10 @@ the pass has landed.
 from __future__ import annotations
 
 import argparse
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from cratekit.cli import gates, output, registry
 from cratekit.cli.findings import Finding, Status
@@ -292,6 +292,30 @@ def _tree_findings(cfg: config.Config) -> list[Finding]:
     ]
 
 
+def _swipe_findings(glance: Mapping[str, Any]) -> list[Finding]:
+    """The phones' swipes held for removing more than may go with nobody at the gate (U1235)."""
+    held = glance.get("swipe")
+    over = held.get("over_limit") if isinstance(held, Mapping) else None
+    if not isinstance(over, Mapping):
+        return []
+    removes = over["remove"]
+    what = (
+        "how many tracks they would remove could not be read"
+        if removes is None
+        else f"they would remove {removes} track{'' if removes == 1 else 's'}, over the limit of "
+        f"{over['limit']} with nobody at the gate"
+    )
+    return [
+        Finding(
+            key="swipe.over-limit",
+            title="swipes waiting",
+            status=Status.INFO,
+            detail=f"a person approves them on a phone or at the Mac: {what}",
+            remedy=Remedy.ANSWER_DECISION,
+        )
+    ]
+
+
 def status(ctx: "Context") -> Envelope:
     # Here, so ``crate status --help`` loads none of what the glance reads.
     from cratekit.cli import status_glance  # noqa: PLC0415 - status's own assembly
@@ -307,7 +331,9 @@ def status(ctx: "Context") -> Envelope:
         timedelta(days=cfg.reports.open_gate_stale_days),
         runs=[] if isinstance(records, Exception) else records,
     )
-    findings = runs + _source_findings(cfg) + _tree_findings(cfg)
+    # One machine readable object an app shows (U960).
+    glance = status_glance.glance(cfg, runs=records)
+    findings = runs + _swipe_findings(glance) + _source_findings(cfg) + _tree_findings(cfg)
     data = {
         "checks": [finding.to_json() for finding in findings],
         "summary": {
@@ -317,8 +343,7 @@ def status(ctx: "Context") -> Envelope:
             "sources": sum(1 for f in findings if f.key.startswith("source.")),
             "trees": sum(1 for f in findings if f.key.startswith("tree.")),
             "library": str(cfg.library.root),
-            # One machine readable object an app shows (U960).
-            "glance": status_glance.glance(cfg, runs=records),
+            "glance": glance,
         },
     }
     if getattr(ctx.args, "owed", False):

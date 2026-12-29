@@ -28,9 +28,10 @@ KEBAB_LITERALS = {
         # 2026-12-29, U1226: the warning a failed run whose record could not be written is named under.
         'run-unrecorded',
     ],
+    # 2026-12-29, U1225: the refusal of a tree the registry does not hold.
+    'cli/converge.py': ['converge-tree-unknown', 'not-compared'],
     # 2026-12-29, U1226: the dispatcher's own conversion of an exception moved here.
     'cli/faults.py': ['config-unusable', 'internal-error', 'utf-8'],
-    'cli/converge.py': ['not-compared'],
     'cli/cutover.py': [
         'cutover-already-recorded',
         'cutover-root-unresolved',
@@ -62,6 +63,7 @@ KEBAB_LITERALS = {
     'cli/exit_codes.py': [
         'archive-holds-a-different-recording',
         'archive-verify-failed',
+        'backup-database-changed',  # 2026-12-29, U1237
         'backup-destination-foreign',  # 2026-11-30, U977.
         'backup-destination-unreadable',  # 2026-11-30, U977.
         'database-absent',
@@ -487,6 +489,7 @@ LITERAL_HOLDERS = {
         'internal-error',
         'module-extras-missing',
     ],
+    'cli/converge.py': ['converge-tree-unknown'],  # 2026-12-29, U1225
     'cli/faults.py': ['config-unusable', 'internal-error'],  # 2026-12-29, U1226
     'cli/cutover.py': [
         'cutover-already-recorded',
@@ -574,6 +577,7 @@ LITERAL_HOLDERS = {
 
 # 2026-12-01, U1004: cli/doctor.py left the set when crate status moved out of it.
 LITERAL_HOLDERS_WITH_INTEGER = frozenset({
+    'cli/converge.py',  # 2026-12-29, U1225
     'cli/verbs/tag_measure.py',  # 2026-12-22, U1203: the fewest tracks a floor may be.
     'cli/verbs/adopt_backfill.py',  # 2026-12-12, U1117: how many entries did not read back.
     'cli/gates.py',  # 2026-11-01, U186: the sibling window's twelve hours.

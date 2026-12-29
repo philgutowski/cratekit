@@ -59,7 +59,7 @@ const KIND_LABEL = {
 // An energy answer in words, as the history shows it.
 const ENERGY_WORDS = { low: "Low", medium: "Medium", high: "High", peak: "Peak" };
 // Peak (U1126) after High: the band only a person's mark files a track into, so the
-// Mac never deals it as the model's band and shows it chosen only by hand.
+// Mac never deals it as the band a track is filed in and shows it chosen only by hand.
 const ENERGY = ["low", "medium", "high", "peak"];
 
 let source = readSource();
@@ -214,37 +214,38 @@ function glowFrom(track) {
   img.src = track.coverUrl;
 }
 
+/** One Vocals or Energy button (U1247): the answer a person set reads "by hand", or
+ * "you" for one given on this phone. The answer the track is filed under is
+ * outlined in dashes unless it is the one chosen, and reads "now" only while nobody
+ * has set one by hand. */
+function renderAnswer(button, filed, hand, local, note = "") {
+  const value = button.dataset.value;
+  const now = filed === value && !hand;
+  button.classList.toggle("chosen", hand === value);
+  button.classList.toggle("model", filed === value);
+  $(".tag", button).textContent = hand === value ? (local ? "you" : "by hand") : now ? "now" : note;
+  if (now) button.setAttribute("aria-label", `${$("span", button).textContent}, current, not checked by you`);
+  else button.removeAttribute("aria-label");
+}
+
 function renderJudge(track) {
   const yes = $("#vocals-yes");
   const no = $("#vocals-no");
   for (const button of [yes, no]) {
-    const value = button.dataset.value;
-    const hand = track ? (track.handLocal || track.hand_vocals) : null;
-    button.classList.toggle("chosen", hand === value);
-    button.classList.toggle("model", Boolean(track) && track.vocals === value);
-    const tags = [];
-    if (track && track.vocals === value) tags.push("model");
-    if (hand === value) tags.push(track.handLocal ? "you" : "by hand");
-    $(".tag", button).textContent = tags.join(" · ");
+    renderAnswer(button, track ? track.vocals : null, track ? (track.handLocal || track.hand_vocals) : null,
+      Boolean(track && track.handLocal));
     button.disabled = !track;
   }
-  // Energy (U1023): the model's band marked, the hand answer chosen. A track whose
-  // bucket the Mac says does not split by energy takes none; one dealt with no
-  // word on the split (a pack from before U1023, a taxonomy the Mac could not
-  // read) takes one, with no model mark, since the Mac records it either way.
+  // Energy (U1023): the band the track is filed in marked, the hand answer chosen. A
+  // track whose bucket the Mac says does not split by energy takes none; one dealt
+  // with no word on the split (a pack from before U1023, a taxonomy the Mac could not
+  // read) takes one, with no band marked, since the Mac records it either way.
   const split = Boolean(track) && track.energy_split !== false;
   for (const value of ENERGY) {
     const button = $(`#energy-${value}`);
     if (!button) continue;
-    const hand = track ? (track.energyLocal || track.hand_energy) : null;
-    const model = split && track.energy_band === value;
-    button.classList.toggle("chosen", split && hand === value);
-    button.classList.toggle("model", model);
-    const tags = [];
-    if (model) tags.push("model");
-    if (split && hand === value) tags.push(track.energyLocal ? "you" : "by hand");
-    if (track && !split && value === "medium") tags.push("no split");
-    $(".tag", button).textContent = tags.join(" · ");
+    renderAnswer(button, split ? track.energy_band : null, split ? (track.energyLocal || track.hand_energy) : null,
+      Boolean(track && track.energyLocal), track && !split && value === "medium" ? "no split" : "");
     button.disabled = !split;
   }
   const group = $(".energy");
@@ -1108,12 +1109,27 @@ function statusLine(facts, now, fresh, asking = false) {
     return asking ? `No longer held: ${answers(mine)} waiting for your OK`
       : `No longer held: ${answers(mine)} to apply at the next sync`;
   }
+  // U1235: held for removing more than the Mac applies with nobody at its gate.
+  if (facts.reason === "needs_person" && facts.overLimit && (mine || asking)) return overLine(facts.overLimit, mine, asking);
   if (wait && asking && wait.asking) return wait.asking(mine);
   if (wait && mine) return wait.mine(mine);
   if (wait && facts.refused) return wait.alone;
   let line = lastLine(facts.last_apply, now);
   if (mine) line += `. ${answers(mine)} to apply at the next sync`;
   return line;
+}
+
+/** "3 answers waiting for your OK: 73 to delete, over the Mac's limit of 50" (U1235). */
+function overLine(over, mine, asking) {
+  const wait = WAITS.needs_person;
+  return `${asking ? wait.asking(mine) : wait.mine(mine)}: ${over.remove === null
+    ? "the Mac could not count the deletes" : `${over.remove} to delete, over the Mac's limit of ${over.limit}`}`;
+}
+
+// The Mac's {remove, limit}, or null when nothing is held over its limit, or an older Mac says none.
+function overLimitOf(sent) {
+  if (!sent || typeof sent !== "object" || !Number.isInteger(sent.limit)) return null;
+  return { remove: Number.isInteger(sent.remove) ? sent.remove : null, limit: sent.limit };
 }
 
 /** What the last apply did, and when. */
@@ -1125,6 +1141,8 @@ function lastLine(last, now) {
   if (last.removed) done.push(`${last.removed} deleted`);
   if (last.favourited) done.push(`${last.favourited} favourited`);
   if (last.genres) done.push(plural(Number(last.genres), "genre"));
+  if (last.vocals) done.push(plural(Number(last.vocals), "vocals answer"));
+  if (last.energy) done.push(plural(Number(last.energy), "energy band"));
   if (done.length) line += `: ${done.join(", ")}`;
   return line;
 }
@@ -1287,7 +1305,8 @@ async function refreshStatus({ auto = true } = {}) {
       waiting: Number(reply.waiting) || 0, applying: reply.applying === true,
       // U1080: kept only as the Mac sent it, a list, so an older Mac's reads as none sent.
       blockers: Array.isArray(reply.blockers) ? reply.blockers.filter((one) => one && typeof one === "object")
-        .map((one) => ({ code: String(one.code), known: one.known === true })) : null };
+        .map((one) => ({ code: String(one.code), known: one.known === true })) : null,
+      overLimit: overLimitOf(reply.over_limit) };
     heldStatus = { facts, readAt: Date.now() };
     try { localStorage.setItem(STATUS_KEY, JSON.stringify(heldStatus)); } catch { /* this page only */ }
     renderStatus(true);
@@ -1422,7 +1441,8 @@ function keptOutcome() {
 function renderApproval() {
   const shown = offered;
   const never = Boolean(shown && neverRemoves(shown));
-  const byHand = Boolean(shown && !never && !autoApprove());
+  // Over the Mac's limit an Approve is a person's tap, automatic or not (U1235).
+  const byHand = Boolean(shown && !never && (!autoApprove() || shown.overLimit));
   shownApproval = byHand ? shown : null;
   $("#auto-approve").checked = autoApprove();
   $("#approval").hidden = !shown;
@@ -1447,11 +1467,12 @@ async function refreshApproval(facts, { read = 0, auto = false } = {}) {
   try {
     const reply = await api.approval();
     if (reply.waiting !== true || typeof reply.digest !== "string" || !reply.digest) { hideApproval(); return; }
-    offered = { digest: reply.digest, counts: reply.counts || {}, mayRemove: reply.may_remove };
+    offered = { digest: reply.digest, counts: reply.counts || {}, mayRemove: reply.may_remove,
+      overLimit: overLimitOf(reply.over_limit) };
     renderApproval();
     $("#approve-button").disabled = false;
     if (auto && autoApprove() && !neverRemoves(offered) && (!autoSent || autoSent.digest !== offered.digest
-      || (autoSent.refused && read > autoSent.read))) {
+      || (autoSent.refused && read > autoSent.read && !offered.overLimit))) {
       autoSent = { digest: offered.digest, read, refused: false, pending: true };
       keepSent();
       approve(offered, { automatic: true });
@@ -1466,7 +1487,7 @@ async function approve(shown, { automatic = false } = {}) {
   $("#approve-button").disabled = true;
   const tried = autoSent;
   try {
-    const reply = await api.approve(shown.digest);
+    const reply = await api.approve(shown.digest, { byHand: !automatic });
     if (automatic && tried) {
       tried.pending = false;
       if (tried === autoSent) keepSent();

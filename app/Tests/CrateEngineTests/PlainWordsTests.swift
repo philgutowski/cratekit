@@ -146,7 +146,19 @@ final class PlainWordsTests: XCTestCase {
                              removed: 0, favourited: 2, genres: 1)
         XCTAssertEqual(said(week, phones: [Self.fixturePhone]),
                        MenuLine(.item, "Last applied 7 days ago by Fixture phone: 2 favourited, 1 genre set"))
-        let none = LastApply(at: "not a time", runId: "r-3", actor: "session", removed: 0, favourited: 0, genres: 0)
+        // U1225: a run that set only vocals, or only energy, says so.
+        let vocals = LastApply(at: "2025-12-30T12:00:00+00:00", runId: "r-4", actor: "app",
+                               removed: 0, favourited: 0, genres: 0, vocals: 1, energy: 0)
+        XCTAssertEqual(said(vocals), MenuLine(.item, "Last applied 2 days ago by the Mac app: 1 vocals answer set"))
+        let energy = LastApply(at: "2025-12-30T12:00:00+00:00", runId: "r-5", actor: "app",
+                               removed: 0, favourited: 0, genres: 0, vocals: 0, energy: 2)
+        XCTAssertEqual(said(energy), MenuLine(.item, "Last applied 2 days ago by the Mac app: 2 energy bands set"))
+        // An older crate counted neither, so nothing is claimed of what it does not say.
+        let older = LastApply(at: "2025-12-30T12:00:00+00:00", runId: "r-6", actor: "app",
+                              removed: 0, favourited: 0, genres: 0)
+        XCTAssertEqual(said(older), MenuLine(.item, "Last applied 2 days ago by the Mac app"))
+        let none = LastApply(at: "not a time", runId: "r-3", actor: "session",
+                             removed: 0, favourited: 0, genres: 0, vocals: 0, energy: 0)
         XCTAssertEqual(said(none), MenuLine(.item, "Last applied at a time that could not be read by a Cratekit session: nothing changed"))
         XCTAssertEqual(StatusMenu.lastApplyLines(one, phones: nil, at: Self.now).last?.kind, .detail)
     }

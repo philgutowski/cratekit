@@ -19,6 +19,8 @@ from cratekit.core import reconcile, restore, restore_tags, session, tags
 from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode
 from cratekit.intake import native
+from cratekit.modules.outbound import pairs
+from cratekit.session import restore_cli
 from cratekit.write import metadata
 from tests.cli_drive import drive
 from tests.test_analyze_adopt import (
@@ -184,8 +186,15 @@ def test_a_file_that_cannot_be_written_is_named_and_the_run_is_not_ok(
         return False if Path(path) == golf else real(path, fields, clear=clear)
 
     monkeypatch.setattr(tags, "write_tags", refuses_golf)
+    store = pairs.PairStore(cfg)
+    store.mark("account-1", "9", name="Opener")
+    store.record("account-1", account=["t1"], rekordbox=[pairs.Membership("1", "11")])
 
     envelope = _restore(adopted, expect=ExitCode.PRECONDITION)
+
+    # U1220. WHAT WENT WITH THE DATABASE IS SAID ON THE REFUSAL TOO.
+    assert store.get("account-1").rekordbox is None
+    assert restore_cli.PAIRS_FORGOTTEN in {one["code"] for one in envelope["warnings"]}
 
     cause = envelope["cause"]
     assert cause["reason"] == "restore-tags-unwritten"

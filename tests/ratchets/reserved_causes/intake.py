@@ -3,6 +3,20 @@
 Read and explained by ``tests/_pinned_reserved_populations.py``."""
 
 KEBAB_LITERALS = {
+    # 2026-12-29, U1232: a holding playlist that no longer holds the tracks at the write.
+    'intake/archive_removal.py': ['decision-stale'],
+    # 2026-12-29, U1217: the INBOX playlist a landing joins, moved or not as planned, and
+    # the verbs whose sessions explain a playlist gone.
+    'intake/inbox_join.py': [
+        'backup-restore',
+        'bare-metal-recovery',
+        'capture-restore',
+        'decision-stale',
+        'inbox-rotate',
+        'intake-unland',
+        'tree-rebuild',
+        'whitelist-violation',
+    ],
     # 2026-12-22, U1171: inbox split, its engine and its verb.
     'intake/split.py': [
         'decision-stale',
@@ -167,7 +181,10 @@ KEBAB_LITERALS = {
         'favorites-colour-held',
         'favorites-placed',
         'favorites-placement-skipped',
+        'intake-inbox-playlist-deleted',  # 2026-12-29, U1217
         'intake-land-archive-failed',
+        'intake-playlist-in-a-working-folder',  # 2026-12-29, U1239
+        'intake-working-folder-not-found',  # 2026-12-29, U1239
         'internal-error',
         'land-native',
         'rehearsal-required',  # 2026-12-09, U1092: an apply the rule requires a rehearsal for.
@@ -387,6 +404,8 @@ NAMED_WITH_OWN = {
 }
 
 LITERAL_HOLDERS = {
+    'intake/archive_removal.py': ['decision-stale'],  # 2026-12-29, U1232.
+    'intake/inbox_join.py': ['decision-stale', 'whitelist-violation'],
     # 2026-12-19, U1156: intake unland, its engine and its verb.
     'intake/unland.py': [
         'decision-stale', 'internal-error', 'snapshot-integrity-failed', 'unland-row-refused',

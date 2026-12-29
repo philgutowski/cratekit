@@ -124,12 +124,21 @@ STOPPED_UNREAD = "sync-pair-stopped-unread"
 LANDING_UNREAD = "sync-pair-landing-unread"
 
 
+#: R-3304. Account tracks whose landed file is in the library and whose row the
+#: database no longer holds, each named with the command that lands it again.
+LANDING_UNDONE = "sync-pair-landing-undone"
+
+
 #: U221. The gate's item for one of them.
 ON_HOLD_ACTION = "on-hold"
 
 
 #: R-1383. The gate's item for one of them.
 LANDING_UNREAD_ACTION = "landing-unread"
+
+
+#: R-3304. The gate's item for one of them, its reason the command.
+LANDING_UNDONE_ACTION = "landing-undone"
 
 
 #: U1112. Account tracks the service replaced with another release of the
@@ -190,6 +199,9 @@ NEW = "new:"
 NOT_DISCOVERED = "sync-pair-not-discovered"
 
 RELEASED = "sync-pair-released"
+
+#: U1220. A made pair unpaired since a restored database lacks its playlist, to be made again.
+MADE_AGAIN = "sync-pair-made-again"
 
 
 #: U202. Account playlists in a synced folder not made in rekordbox, and the
@@ -607,7 +619,7 @@ class UnreadMove:
     aliased: dict[str, str]
     canon: dict[str, str]
     #: R-3113. Each row put in for another its track's link still names, with the key it is read as
-    #: and that other row.
+    #: and that other row, or the one there now where this one is gone (R-3196).
     put_in: dict[str, tuple[str, str]] = field(default_factory=dict)
 
 
@@ -646,6 +658,9 @@ class PairPlan:
     #: R-1383. Missing tracks with an ISRC, held while an unreadable landing
     #: record may have brought them in.
     landing_unread: tuple[Named, ...] = ()
+    #: R-3304. Missing tracks whose landed file is still in the library with no
+    #: row, never queued, the reason of each the command that lands it again.
+    landing_undone: tuple[Named, ...] = ()
     #: Account tracks two live library rows carry, so no row is chosen.
     ambiguous: tuple[Named, ...] = ()
     #: U208. Rekordbox rows matched as one of several releases that all agree.
@@ -658,6 +673,13 @@ class PairPlan:
     names: dict[str, Named] = field(default_factory=dict)
     #: Remote id to content id for every key the plan resolved.
     content_of: dict[str, str] = field(default_factory=dict)
+    #: R-3195. The rows of the playlist read as each account track's now, by remote id, the one its
+    #: link names among them whether or not it stands there; and the UUID of each of those rows.
+    rows_for: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    row_marks: dict[str, str] = field(default_factory=dict)
+    #: R-3195. The account tracks this sync can say a person took off the account: gone from a list
+    #: served whole, a row here read as the track, and the service saying it offers it still.
+    person_took: tuple[str, ...] = ()
     #: ``ListingShortfall.block()`` when the account listing was short.
     withheld: dict[str, int] | None = None
     #: R-1264. Unread account tracks in listing order, named with what they lack.
@@ -794,6 +816,14 @@ class PairPlan:
     #: (:func:`cratekit.write.playlist_pair.held_moves`), so a later command
     #: of the run counts the changes the first command counted.
     held_moves: tuple[tuple[str, int, int], ...] = ()
+    #: U1238. Why a twin cannot take its account playlist's new name; the name it carries that
+    #: the pair keeps as a person's; and the one it would have had, said once.
+    name_refused: str = ""
+    name_own: str = ""
+    name_kept: str = ""
+    #: The account name a rename an earlier command noted left the twin with, ``""`` where that
+    #: rename never landed, None where none was noted.
+    name_landed: str | None = None
 
     @property
     def kept_off(self) -> tuple[str, ...]:
@@ -827,7 +857,7 @@ class PairPlan:
 
     @property
     def rekordbox_writes(self) -> bool:
-        return not self.change.empty
+        return bool(self.change.rename) or not self.change.empty
 
     def identity(self) -> dict[str, Any]:
         """What the gate's digest covers for this pair. Identifiers only, no path."""
@@ -892,6 +922,10 @@ class PairPlan:
                 {"held_moves": [list(one) for one in self.held_moves]}
                 if self.held_moves
                 else {}
+            ),
+            # U1238, ONLY FOR A RENAME, so every other pair digests as it did.
+            **(
+                {"rename": [self.change.named, self.change.rename]} if self.change.rename else {}
             ),
         }
 

@@ -7,11 +7,14 @@ and its counts, and the read through a connection that cannot write.
 from __future__ import annotations
 
 import sqlite3
+from pathlib import Path
 
 import pytest
 
-from cratekit.swipe import auto_apply, status, store
+from cratekit.swipe import answers, auto_apply, status, store
 from tests.test_swipe_deck import library  # noqa: F401 - the disposable library
+
+ROOT = Path(__file__).resolve().parent.parent
 
 #: A stamp each row carries; the reads order by it as text.
 AT = "2026-12-01T10:00:00Z"
@@ -23,13 +26,14 @@ def held(tmp_path):
         yield opened
 
 
-def answer(held, phone: str, kind: str, *, state: str = "waiting", value: str = "") -> int:
+def answer(held, phone: str, kind: str, *, state: str = "waiting", value: str = "",
+           row: str = "1") -> int:
     with held.immediate() as conn:
         made = conn.execute(
             "INSERT INTO answers (phone, answer_id, content_id, artist, title, location, kind, value, "
-            "phone_time, recorded_at, state) VALUES (?, ?, '1', 'a', 't', '/x.mp3', ?, ?, ?, ?, ?)",
+            "phone_time, recorded_at, state) VALUES (?, ?, ?, 'a', 't', '/x.mp3', ?, ?, ?, ?, ?)",
             (phone, f"{phone}-{kind}-{held.conn.execute('SELECT COUNT(*) FROM answers').fetchone()[0]}",
-             kind, value, AT, AT, state),
+             row, kind, value, AT, AT, state),
         )
     return int(made.lastrowid)
 
@@ -47,12 +51,13 @@ def ran(held, outcome: str, reason: str = "") -> None:
 
 
 def facts(held, *, on: bool = True, holding=list):
-    return status.facts(held.conn, on=on, holding=holding)
+    return status.facts(held.conn, cfg=None, on=on, holding=holding)
 
 
 def test_no_answers_and_no_apply_read_quiet(held):
     assert facts(held) == status.quiet() == {
-        "waiting": {}, "last_apply": None, "reason": "none", "blockers": []}
+        "waiting": {}, "last_apply": None, "reason": "none", "blockers": [],
+        "over_limit": None}
 
 
 def test_the_blockers_are_not_read_with_nothing_waiting(held):
@@ -78,9 +83,9 @@ def test_a_like_a_skip_and_an_undo_wait_for_nothing(held):
 
 def test_waiting_answers_are_counted_by_phone(held):
     answer(held, "p1", "dislike")
-    answer(held, "p1", "favorite")
+    answer(held, "p1", "favorite", row="2")
     answer(held, "p2", "dislike")
-    answer(held, "p2", "dislike", state="kept")
+    answer(held, "p2", "dislike", state="kept", row="3")
     assert facts(held)["waiting"] == {"p1": 2, "p2": 1}
 
 
@@ -127,9 +132,11 @@ def test_a_run_kept_as_off_needs_a_person(held):
     assert facts(held)["reason"] == status.NEEDS_PERSON
 
 
-@pytest.mark.parametrize("kind", ["vocals", "genre"])
-def test_only_a_vocals_answer_or_a_genre_waiting_needs_a_person(held, kind):
+@pytest.mark.parametrize("kind", ["vocals", "genre", "energy"])
+def test_only_a_vocals_answer_a_genre_or_an_energy_band_waiting_needs_a_person(held, kind):
+    """U1225: an energy answer read as nothing waiting, so the phone offered no Approve."""
     answer(held, "p1", kind)
+    assert facts(held)["waiting"] == {"p1": 1}
     assert facts(held)["reason"] == status.NEEDS_PERSON
     answer(held, "p1", "dislike")
     assert facts(held)["reason"] == status.NONE
@@ -141,8 +148,44 @@ def test_the_last_apply_counts_its_own_run_only(held):
         applied(held, answer(held, "p1", kind), "run-new", at="2026-12-01T09:00:00Z", actor="session")
     assert facts(held)["last_apply"] == {
         "at": "2026-12-01T09:00:00Z", "run_id": "run-new", "actor": "session",
-        "removed": 2, "favourited": 1, "genres": 1,
+        "removed": 2, "favourited": 1, "genres": 1, "vocals": 1, "energy": 0,
     }
+
+
+@pytest.mark.parametrize("kind,name", [("vocals", "vocals"), ("energy", "energy")])
+def test_an_apply_of_one_persons_kind_alone_says_what_it_set(held, kind, name):
+    """U1225: a run that set only energy, or only vocals, read as having changed nothing."""
+    for _ in range(2):
+        applied(held, answer(held, "p1", kind), "run-one", actor="session")
+    last = facts(held)["last_apply"]
+    counts = {key: last[key] for key in ("removed", "favourited", "genres", "vocals", "energy")}
+    assert counts == {**dict.fromkeys(counts, 0), name: 2}
+
+
+def test_every_kind_waiting_at_once_is_counted(held):
+    for row, kind in enumerate(answers.Kind):
+        answer(held, "p1", str(kind), row=str(row))
+    assert facts(held)["waiting"] == {"p1": 5}
+
+
+def test_no_kind_of_answer_is_missing_from_a_status_list():
+    """U1225: every kind an apply settles is counted waiting and counted applied, and a
+    new kind is either one of those or named here as one nothing applies."""
+    settled = {str(kind) for kind in auto_apply.APPLIED_KINDS}
+    assert set(status._COUNTED) == settled
+    assert set(status._COUNTS) == settled
+    assert len(set(status._COUNTS.values())) == len(settled), "two kinds share one count"
+    assert {str(kind) for kind in answers.Kind} - settled == {"like", "skip", "undo"}
+
+
+@pytest.mark.parametrize("reader,read", [
+    ("src/cratekit/swipe/web/app.js", "if (last.{})"),
+    ("app/Sources/CrateEngine/Glance.swift", 'ember("{}")'),
+    ("app/Sources/CrateEngine/StatusReading.swift", "last.{}"),
+])
+def test_the_phone_and_the_app_read_every_count_of_the_last_apply(reader, read):
+    text = (ROOT / reader).read_text(encoding="utf-8")
+    assert [name for name in status._COUNTS.values() if read.format(name) not in text] == []
 
 
 def test_the_read_is_quiet_and_creates_nothing_with_no_store(library):  # noqa: F811

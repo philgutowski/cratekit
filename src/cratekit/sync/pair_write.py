@@ -12,7 +12,7 @@ from cratekit.cli.output import timestamp
 from cratekit.core import analysis_store, config, jobs, rb_writer
 from cratekit.core.cause import CratekitError, refuse
 from cratekit.intake import cli as intake_cli
-from cratekit.sync import pair_held, pair_merge, pair_model, pair_stopped
+from cratekit.sync import pair_forget, pair_held, pair_merge, pair_model, pair_rename, pair_stopped
 from cratekit.sync.pair_model import (
     _ORIGIN,
     FOLDER_ADOPT,
@@ -83,7 +83,7 @@ class Done:
     def wrote(self) -> bool:
         written = self.rekordbox
         return bool(
-            (written and (written.added or written.removed or written.renumbered))
+            (written and (written.added or written.removed or written.renumbered or written.name))
             or self.account_added
             or self.unconfirmed
             or self.account_removed
@@ -147,8 +147,10 @@ def _record(
     store = pairs.PairStore(cfg)
     owed: tuple[str, ...] = ()
     order_told = False
+    matched: dict[str, dict[str, str]] = {}
     if whole and (held := store.get(one.target.account_id)) is not None:
         order_told = _order_told(one, held, account_after, rekordbox_after, told=told or held.order_told)
+        matched = _matched_now(one, held, rekordbox_after)
         if one.unread:
             owed = _owed_places(one, account_after, rekordbox_after, links={**held.links, **one.links})
     recorded = store.record(
@@ -166,7 +168,7 @@ def _record(
             else None
         ),
         links=one.links,
-        name=one.name,
+        name=pair_rename.recorded(store.get(one.target.account_id), one),
         kept_off=one.kept_off,
         returned=one.returned,
         # R-3040. WHAT A STOPPED WRITE'S OWN ADD MAY HAVE PUT THERE that the plan's list did
@@ -176,11 +178,34 @@ def _record(
         owed=owed,
         put_before=one.put_before,
         order_told=order_told,
+        matched=matched,
     )
     if whole:
         _let_go_passed(one.target.account_id, recorded.synced)
     return whole
 
+
+
+def _matched_now(
+    one: PairPlan, held: Any, rekordbox_after: Sequence[playlist_pair.Row]
+) -> dict[str, dict[str, str]]:
+    """Each account track's rows in the rekordbox side recorded now, those its record named among them (R-3195).
+
+    A TRACK WITH NO RECORD BEGINS ONE ONLY FROM THE ROW ITS LINK NAMES: any other may be a second row
+    of its recording, the first unread now. A row now another under the same id is read anew.
+    """
+    after = {row.content_id for row in rekordbox_after}.intersection(one.row_marks)
+    links = {**held.links, **one.links}
+    found = {}
+    for track in {*held.matched, *one.rows_for}:
+        was = held.matched.get(track, {})
+        if not was and links.get(track) not in after:
+            continue
+        kept = [row for row, mark in was.items() if one.row_marks.get(row) == mark]
+        rows = {row: one.row_marks[row] for row in (*kept, *one.rows_for.get(track, ())) if row in after}
+        if rows:
+            found[track] = rows
+    return found
 
 
 def _stand_as(
@@ -1255,6 +1280,8 @@ def apply_pair(
             one, written = _made_in_rekordbox(cfg, one, adds_only=adds_only)
             if written is None:
                 return done
+            # U1220. The account's gate may be left, and the pair is of this database all the same.
+            pair_forget.remember(cfg, [one.target.account_id])
             steps.mark(STEP_REKORDBOX, _landed(one.target.rekordbox_id, written.read_back))
             done.marked = True
             done.created_in_rekordbox = one.target.rekordbox_id
@@ -1285,6 +1312,24 @@ def apply_pair(
     else:
         pairs.PairStore(cfg).mark(one.target.account_id, one.target.rekordbox_id, name=one.name)
         done.marked = not one.target.marked
+        there = {content_id for content_id, _row in one.rekordbox_before}
+        told = {*one.account_listed, *one.person_took}
+        # U1220. ITS ROWS ARE THIS DATABASE'S, and a sync may stop before anything else is kept.
+        pair_forget.remember(cfg, [one.target.account_id])
+        pairs.PairStore(cfg).saw_rows(
+            one.target.account_id,
+            {
+                # AND THE LINKED ROW OF ONE OFF THE ACCOUNT, there or not, unless a person is known to have taken it
+                # off: withdrawn, no snapshot may say so, and offered again it would read as their removal
+                # (R-3095). Two rows named say nothing.
+                track: {
+                    row: one.row_marks[row]
+                    for row in rows
+                    if (row in there or track not in told) and row in one.row_marks
+                }
+                for track, rows in one.rows_for.items()
+            },
+        )
 
     # R-3044. A PAIR WHOSE ACCOUNT ORDER IS WRITTEN keeps it whether or not one did before.
     kept_before = _order_kept(cfg, one)
@@ -1303,9 +1348,12 @@ def apply_pair(
             try:
                 if one.rekordbox_writes:
                     # R-3113. BEFORE THE COMMIT, since what follows may record no snapshot.
-                    told = pairs.PairStore(cfg).doubt_order(one.target.account_id)
+                    told = not one.change.empty and pairs.PairStore(cfg).doubt_order(one.target.account_id)
                     _forget_asked(one.target.account_id, one.change.removes, cfg)
-                    with rb_writer.adds_only(db, adds_only):
+                    with (
+                        pair_rename.noted(pairs.PairStore(cfg), db, one),
+                        rb_writer.adds_only(db, adds_only),
+                    ):
                         written = playlist_pair.apply(
                             cfg,
                             db,
@@ -1313,11 +1361,13 @@ def apply_pair(
                             source=f"{PAIR_SOURCE}:{one.target.rekordbox_id}",
                             analysis_roots=analysis_store.watch_roots(cfg),
                         )
-                    playlist_pair.assert_read_back(written, one.change)
+                        playlist_pair.assert_read_back(written, one.change)
                     done.rekordbox = written
                     rekordbox_after = written.read_back
                 else:
                     rekordbox_after = playlist_pair.members(db, one.target.rekordbox_id)
+                # U1220. AS THE COMMIT LEFT IT, before anything is kept of it.
+                pair_forget.remember(cfg, [one.target.account_id], db)
             finally:
                 rb_writer.close_db(db)
             steps.mark(STEP_REKORDBOX, _landed(one.target.rekordbox_id, rekordbox_after))
@@ -1329,6 +1379,9 @@ def apply_pair(
     if account:
         from cratekit.modules.outbound import account as outbound_account
 
+        if not rekordbox:
+            # U1220. What the account's steps keep names rekordbox's rows too.
+            pair_forget.remember(cfg, [one.target.account_id])
         if not rekordbox and not ordered_before:
             _keep_order(cfg, one, rekordbox_after=rekordbox_after, keep=keeping, asking=True)
         # BEFORE THE FIRST ACCOUNT CALL (U210), so a continue reads the playlist
@@ -1436,7 +1489,10 @@ def rekordbox_half(cfg: config.Config, db: Any, pairs: Sequence[PairPlan]) -> di
     from cratekit.sync import pair_reverse
 
     roots = analysis_store.watch_roots(cfg)
-    said = {"made_in_rekordbox": 0, "pairs_written": 0, "added": 0, "removed": 0, "renumbered": 0}
+    said = {
+        "made_in_rekordbox": 0, "pairs_written": 0, "added": 0, "removed": 0, "renumbered": 0,
+        "renamed": 0,
+    }
     for one in pairs:
         if one.target.rekordbox_new:
             if one.home is None:
@@ -1461,6 +1517,7 @@ def rekordbox_half(cfg: config.Config, db: Any, pairs: Sequence[PairPlan]) -> di
         said["added"] += written.added
         said["removed"] += written.removed
         said["renumbered"] += written.renumbered
+        said["renamed"] += bool(written.name)
     return said
 
 

@@ -222,8 +222,9 @@ def test_two_swept_playlists_land_as_two_playlist_rows_under_their_exact_names(
     assert len(land._query(cfg, "SELECT ID FROM djmdContent WHERE Title = 'Two'")) == 1
 
 
-def test_a_second_landing_of_one_playlist_the_next_week_counts_within_its_month(
+def test_a_second_landing_of_one_playlist_joins_the_one_it_has_whatever_the_month(
         native_library, silence, monkeypatch):
+    """U1217: a pass that lists only the new track keeps the held one after it."""
     cfg, root_id = native_library
     swept(cfg, {"pl-a": ("Sunset Warmup", ("One",))})
     _stage(cfg, silence, "One")
@@ -234,18 +235,15 @@ def test_a_second_landing_of_one_playlist_the_next_week_counts_within_its_month(
     monkeypatch.setattr(batch_name, "today", lambda: date(2026, 10, 10))
     code, acted, _ = land._two_acts(_land(missing_cli.synced_name(run)))
     assert code == int(ExitCode.OK), acted
-    # U1091: the month alone does not tell the two passes apart, so the second takes `` 2``.
-    assert _inbox(cfg, root_id) == {
-        "Sunset Warmup oct 26": ["One"], "Sunset Warmup oct 26 2": ["Two"]
-    }
-    # A landing in the next month needs no counter.
+    assert _inbox(cfg, root_id) == {"Sunset Warmup oct 26": ["Two", "One"]}
+    # Nor does a landing in the next month make another.
     run = "2026-11-02T101500Z-ab12"
     swept(cfg, {"pl-a": ("Sunset Warmup", ("Three",))}, run_id=run)
     _stage(cfg, silence, "Three")
     monkeypatch.setattr(batch_name, "today", lambda: date(2026, 11, 2))
     code, acted, _ = land._two_acts(_land(missing_cli.synced_name(run)))
     assert code == int(ExitCode.OK), acted
-    assert _inbox(cfg, root_id)["Sunset Warmup nov 26"] == ["Three"]
+    assert _inbox(cfg, root_id) == {"Sunset Warmup oct 26": ["Three", "Two", "One"]}
 
 
 def test_a_file_no_account_playlist_claimed_stays_in_the_batch_playlist(native_library, silence):
@@ -336,13 +334,14 @@ def test_a_pass_batch_and_its_dated_playlists_move_together_and_stay_archived_to
         assert len({planned[name] for name in pass_playlists}) == 1, (age, planned)
     (moving,) = _plans(cfg, landed + timedelta(days=stale + 1))
     assert set(_actions(moving).values()) == {rotate.MOVE}
-    # Moved into Archive's year together, they stay there together for good (U1120).
+    # Moved into Archive's year together, they go together on their 90th day (U1232).
     with _opened(cfg, require_closed=True) as handle:
         done = rotate.apply_rotation(
             cfg, handle, moving, declared=land.DECLARED, analysis_roots=[Path(cfg.library.root)])
     assert len(done.moved) == 3 and not pass_playlists & set(_inbox(cfg, root_id))
-    (later,) = _plans(cfg, landed + timedelta(days=400))
-    assert not pass_playlists & set(_actions(later)) and not later.writes
+    before, after = _plans(cfg, landed + timedelta(days=89), landed + timedelta(days=90))
+    aged = {one.name for one in before.removals if one.holder is None}
+    assert not aged and {one.name for one in after.removals} == pass_playlists
 
 
 def test_the_gate_screen_names_each_playlist_as_the_bridge_does(native_library, silence):
@@ -442,17 +441,17 @@ def test_a_rerun_of_the_same_pass_adds_nothing_twice(native_library, silence, mo
     code, again = drive(_land())
     assert code == int(ExitCode.OK), again
     assert again["outcome"] == "no_op", again
-    # Late arrives and the same pass lands again: no second mirror.
+    # Late arrives and the same pass lands again: it joins the mirror (U1217).
     _stage(cfg, silence, "Late")
     later = _landed(cfg)
     inbox = _inbox(cfg, root_id)
-    assert inbox["Sunset Warmup oct 26"] == ["Held1", "New1"]
-    assert inbox["Sunset Warmup oct 26 2"] == ["Late"]
+    assert inbox["Sunset Warmup oct 26"] == ["Held1", "New1", "Late"]
+    assert "Sunset Warmup oct 26 2" not in inbox
     assert not _left(later)
 
 
-def test_a_rerun_is_read_from_the_record_of_this_pass_alone(native_library, silence):
-    """Another pass of the same account playlist mirrors it whole again, as its own landing."""
+def test_another_pass_of_the_playlist_joins_it_with_its_own_list(native_library, silence):
+    """U1217: the second pass's order first, and the track it no longer lists kept after."""
     cfg, root_id = native_library
     _owned(cfg, silence, ("Held1",))
     swept(cfg, {"pl-a": ("Sunset Warmup", ("Held1", "New1"))})
@@ -467,7 +466,8 @@ def test_a_rerun_is_read_from_the_record_of_this_pass_alone(native_library, sile
     _stage(cfg, silence, "New2")
     code, acted, _ = land._two_acts(_land(missing_cli.synced_name(run)))
     assert code == int(ExitCode.OK), acted
-    assert _inbox(cfg, root_id)["Sunset Warmup oct 26 2"] == ["Held1", "New2"]
+    assert _inbox(cfg, root_id)["Sunset Warmup oct 26"] == ["Held1", "New2", "New1"]
+    assert "Sunset Warmup oct 26 2" not in _inbox(cfg, root_id)
 
 
 def test_another_owned_row_is_another_plan():

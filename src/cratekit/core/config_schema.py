@@ -424,6 +424,11 @@ PAIR_SKIP_FOLDERS_KEY = "outbound.pair_skip_folders"
 TWIN_HOMES_KEY = "outbound.twin_homes"
 
 
+#: U1219. The word a playlist's name starts with whose twins live directly in a
+#: rekordbox top level folder, whichever account folder lists it.
+TWIN_NAME_HOMES_KEY = "outbound.twin_name_homes"
+
+
 #: U231. Whether ``crate sync pair`` keeps the account's order for every pair
 #: rather than only those whose rekordbox playlist is under GIG READY.
 PAIR_ORDER_EVERY_PAIR_KEY = "outbound.pair_order_every_pair"
@@ -450,6 +455,10 @@ class OutboundConfig:
     #: twins live under, ``{"Guest Inbox" = "GUEST"}``: a twin of a playlist in
     #: it goes in ``GUEST / Guest Inbox``. Empty, no folder is mapped.
     twin_homes: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
+    #: U1219. The first word of a playlist's name, case ignored, to the rekordbox
+    #: top level folder its twin lives directly in, ``{"guest" = "GUEST"}``.
+    #: ``twin_homes`` wins over it. Empty, no name is mapped.
+    twin_name_homes: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
 
 
 #: The recognition service's identify endpoint for the region most accounts are
@@ -631,6 +640,10 @@ class SwipeConfig:
     #: with nobody at the gate, once they stop coming (U1229). Off as shipped: the
     #: answers then wait for a person to run ``crate swipe apply``.
     auto_apply: bool = False
+    #: U1235. The most tracks a run with nobody at the gate may remove; a plan that
+    #: removes more waits for a person's Approve. Zero makes every removal wait.
+    #: ``crate organize`` holds a session's yes to it by what it would unfile (U1242).
+    auto_apply_max_removals: int = 50
     #: U1040. How many clips ``crate sync night`` cuts in one firing, the rest
     #: left for the next; about a second each, measured on a six minute file.
     night_clips: int = 500

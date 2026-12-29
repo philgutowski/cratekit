@@ -14,6 +14,7 @@ import json
 import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -208,6 +209,86 @@ def test_a_quiet_library_reads_ok(cfg):
     assert found["version"] == status_glance.VERSION
 
 
+# ═══ When the database last changed (U1243) ══════════════════════════════════
+
+
+def _database(cfg: config.Config, *, changed: datetime, monkeypatch) -> Path:
+    """A database whose two times are ``changed``: no call sets an inode's change time."""
+    path = config.state_path("rekordbox_db", cfg)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"made up")
+    _times(monkeypatch, {path: (changed, changed)})
+    return path
+
+
+def _times(monkeypatch, held: dict[Path, tuple[datetime, datetime]]) -> None:
+    """Answer ``stat`` for each path with its modification and change times."""
+    real = Path.stat
+
+    def stat(self, *args, **kwargs):
+        found = real(self, *args, **kwargs)
+        if self not in held:
+            return found
+        modified, changed = (moment.timestamp() for moment in held[self])
+        kept = {name: getattr(found, name) for name in dir(found) if name.startswith("st_")}
+        return SimpleNamespace(**{**kept, "st_mtime": modified, "st_ctime": changed})
+
+    monkeypatch.setattr(Path, "stat", stat)
+
+
+def _changed_at(cfg) -> str | None:
+    backed_up(cfg)
+    found = glance_of(cfg)["backup"]
+    assert "changed_at" not in found["files"]
+    return found["database"]["changed_at"]
+
+
+def test_the_glance_says_when_the_database_last_changed(cfg, monkeypatch):
+    _database(cfg, changed=NOW - 2 * DAY, monkeypatch=monkeypatch)
+    assert _changed_at(cfg) == (NOW - 2 * DAY).isoformat()
+
+
+def test_a_log_written_since_is_a_change_but_an_empty_one_and_the_index_are_not(cfg, monkeypatch):
+    database = _database(cfg, changed=NOW - 2 * DAY, monkeypatch=monkeypatch)
+    log, index = (database.with_name(database.name + suffix) for suffix in ("-wal", "-shm"))
+    old, new = (NOW - 2 * DAY,) * 2, (NOW - timedelta(hours=1),) * 2
+    log.write_bytes(b"")
+    index.write_bytes(b"an index a reader wrote")
+    _times(monkeypatch, {database: old, log: new, index: new})
+    assert _changed_at(cfg) == old[0].isoformat()
+    log.write_bytes(b"a change")
+    assert _changed_at(cfg) == new[0].isoformat()
+
+
+def test_an_older_database_put_back_reads_as_changed_when_it_was_put_back(cfg, monkeypatch):
+    database = _database(cfg, changed=NOW, monkeypatch=monkeypatch)
+    _times(monkeypatch, {database: (NOW - 30 * DAY, NOW - timedelta(hours=1))})
+    assert _changed_at(cfg) == (NOW - timedelta(hours=1)).isoformat()
+
+
+def test_a_change_is_the_later_of_the_two_times_on_one_file(cfg, monkeypatch):
+    """A file system that keeps no change time of its own still says when it was written."""
+    database = _database(cfg, changed=NOW, monkeypatch=monkeypatch)
+    _times(monkeypatch, {database: (NOW - timedelta(hours=1), NOW - 30 * DAY)})
+    assert _changed_at(cfg) == (NOW - timedelta(hours=1)).isoformat()
+
+
+@pytest.mark.parametrize("which", ["absent", "unreadable", "log unreadable"])
+def test_a_change_time_that_cannot_be_read_is_null_never_a_time(cfg, monkeypatch, which):
+    if which != "absent":
+        path = _database(cfg, changed=NOW - 2 * DAY, monkeypatch=monkeypatch)
+        refused = path if which == "unreadable" else path.with_name(path.name + "-wal")
+        real = Path.stat
+
+        def stat(self, *args, **kwargs):
+            if self == refused:
+                raise PermissionError(13, "not allowed", str(self))
+            return real(self, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "stat", stat)
+    assert _changed_at(cfg) is None
+
+
 def test_a_run_at_the_native_landing_gate_reads_gate_and_writes_the_database(cfg):
     backed_up(cfg)
     state = at_gate("intake.land", "intake.land.native")
@@ -305,7 +386,10 @@ def test_an_unknown_backup_age_reads_backup_due(cfg, missing):
         if portion is not missing:
             backup_facts.record(cfg, portion, completed_at=NOW - DAY, destination="/backups/x")
     found = glance_of(cfg)
+    # The database portion alone says when the database changed, null with none there.
+    changed = {"changed_at": None} if missing is backup_facts.Portion.DATABASE else {}
     assert found["backup"][str(missing)] == {
+        **changed,
         "state": "never-recorded", "age_seconds": None, "completed_at": None,
         "last_run": {"seconds": None, "sent": None, "sent_bytes": None},
     }
@@ -756,7 +840,8 @@ def test_no_answers_store_reads_a_quiet_swipe_and_creates_none(cfg):
 
     backed_up(cfg)
     found = glance_of(cfg)
-    assert found["swipe"] == {"waiting": {}, "last_apply": None, "reason": "none", "blockers": []}
+    assert found["swipe"] == {"waiting": {}, "last_apply": None, "reason": "none", "blockers": [],
+                              "over_limit": None}
     assert found["attention"] == status_glance.OK
     assert not swipe_store.store_path(cfg).parent.exists()
 

@@ -2,8 +2,9 @@
 
 U130. Reads one plain playlist with its live memberships in track order, and
 makes the one write a pair needs: memberships added, taken out, and numbered
-one through N over the live memberships. **MEMBERSHIPS ONLY. NO ROW OF THE
-COLLECTION IS MADE, CHANGED OR REMOVED**: a removal is a soft delete. The
+one through N over the live memberships. And the playlist's own name, where the
+account's changed (U1238). **NO ROW OF THE COLLECTION IS MADE, CHANGED OR
+REMOVED**: a removal is a soft delete. The
 session spine is called, not rebuilt, and the playlist is read again on the
 write handle first, so one whose memberships moved since the plan was
 approved refuses with nothing written.
@@ -189,6 +190,38 @@ def stamps(db: Any, playlist_id: str) -> dict[str, Stamp]:
     return found
 
 
+def name_of(db: Any, playlist_id: str) -> str:
+    """The name of one node of the playlist tree, empty when no row has the id."""
+    node = _node(db, playlist_id)
+    return "" if node is None else node[1]
+
+
+def parent_of(db: Any, playlist_id: str) -> str:
+    """The id of the folder a node sits in, one word for every way the top level is written."""
+    node = _node(db, playlist_id)
+    parent = "" if node is None else node[2]
+    return ROOT_PARENT if parent in rb_writer.ROOT_PARENT_SENTINELS else parent
+
+
+def names_beside(db: Any, playlist_id: str) -> frozenset[str]:
+    """The name of every other live node in the folder this one sits in (U1238)."""
+    from sqlalchemy import text
+
+    parent = parent_of(db, playlist_id)
+    found = db.session.execute(
+        text(
+            f"SELECT ID, Name, ParentID FROM {rb_writer.PLAYLIST_TABLE} "
+            f"WHERE COALESCE({rb_writer.SOFT_DELETE_COLUMN}, 0) = 0"
+        )
+    ).fetchall()
+    return frozenset(
+        _text(name)
+        for node_id, name, above in found
+        if _text(node_id) != str(playlist_id)
+        and (ROOT_PARENT if _text(above) in rb_writer.ROOT_PARENT_SENTINELS else _text(above)) == parent
+    )
+
+
 def content(db: Any, content_ids: Iterable[str]) -> dict[str, Row]:
     """The live content rows among ``content_ids``, by id, with their facts.
 
@@ -210,6 +243,20 @@ def content(db: Any, content_ids: Iterable[str]) -> dict[str, Row]:
         _text(one[0]): Row("", *map(_text, one))
         for one in db.session.execute(statement, {"ids": wanted}).fetchall()
     }
+
+
+def marks(db: Any, content_ids: Iterable[str]) -> dict[str, str]:
+    """The UUID of each live content row among ``content_ids``, which another given its id has not (R-3195)."""
+    from sqlalchemy import bindparam, text
+
+    wanted = sorted({str(one) for one in content_ids if str(one)})
+    if not wanted:
+        return {}
+    statement = text(
+        f"SELECT ID, UUID FROM {rb_writer.CONTENT_TABLE} "
+        f"WHERE ID IN :ids AND COALESCE({rb_writer.SOFT_DELETE_COLUMN}, 0) = 0"
+    ).bindparams(bindparam("ids", expanding=True))
+    return {_text(one[0]): _text(one[1]) for one in db.session.execute(statement, {"ids": wanted}).fetchall()}
 
 
 def rows_by_isrc(db: Any, fold) -> dict[str, tuple[str, ...]]:
@@ -253,9 +300,13 @@ class Change:
     adds: tuple[str, ...] = ()
     removes: tuple[str, ...] = ()
     order: tuple[str, ...] = ()
+    #: U1238. The name the plan read, and the one the playlist is given, both empty for none.
+    named: str = ""
+    rename: str = ""
 
     @property
     def empty(self) -> bool:
+        """Whether no membership is written, whatever the playlist's name is given."""
         return not self.adds and not self.removes and self.order == tuple(
             dict.fromkeys(content_id for content_id, _row in self.before)
         )
@@ -271,6 +322,8 @@ class Written:
     renumbered: int
     session_id: str
     read_back: tuple[Row, ...] = ()
+    #: U1238. The name read back after a rename, empty where none was planned.
+    name: str = ""
 
 
 def numbered(live: Iterable[tuple[str, str, int]], order: Sequence[str]) -> list[str]:
@@ -414,6 +467,15 @@ def apply(
             origin=_ORIGIN,
             detail={"playlist": change.playlist_id},
         )
+    if change.rename and (now.name != change.named or change.rename in names_beside(db, change.playlist_id)):
+        raise refuse(
+            "decision-stale",
+            f"the rekordbox playlist {change.named!r} ({change.playlist_id}) was renamed since the "
+            f"approved plan read it, or its folder holds the name {change.rename!r} now, so nothing "
+            f"was written to it; sync the pair again and approve what it shows now",
+            origin=_ORIGIN,
+            detail={"playlist": change.playlist_id, "name": change.named, "to": change.rename},
+        )
     held = content(db, change.adds)
     gone = [content_id for content_id in change.adds if content_id not in held]
     if gone:
@@ -429,6 +491,7 @@ def apply(
     added: list[str] = []
     removed: list[str] = []
     moved = 0
+    renamed = int(bool(change.rename))
     with (
         session.assert_gates(
             cfg, workflow=WORKFLOW, analysis_roots=watched, keep=session.Keep.RECORD
@@ -438,10 +501,15 @@ def apply(
         record, capture = trees.attached_capture(gates, cfg, db)
         try:
             playlist = db.get_playlist(ID=change.playlist_id)
-            removed = rb_writer.remove_memberships(db, playlist, change.removes)
-            added = rb_writer.add_memberships(db, playlist, change.adds)
-            db.session.flush()
-            moved = renumber(db, change.playlist_id, change.order)
+            if change.rename:
+                db.rename_playlist(playlist, change.rename)
+                db.session.flush()
+            # U1238. A RENAME ALONE NUMBERS NOTHING, a gap in the numbers included.
+            if not change.empty:
+                removed = rb_writer.remove_memberships(db, playlist, change.removes)
+                added = rb_writer.add_memberships(db, playlist, change.adds)
+                db.session.flush()
+                moved = renumber(db, change.playlist_id, change.order)
             # THE REMOVAL ADMITTED ONLY WHEN THE CHANGE REMOVES (U1095), so a
             # handle marked adds only carries a change that only adds.
             rb_writer.commit_guarded(
@@ -451,21 +519,33 @@ def apply(
             trees.rollback_quietly(db)
             if witness.landed:
                 _record_pair_commit(
-                    record, source, added=len(added), changed=len(removed) + moved, cfg=cfg
+                    record, source, added=len(added), changed=len(removed) + moved + renamed, cfg=cfg
                 )
             raise
-        _record_pair_commit(record, source, added=len(added), changed=len(removed) + moved, cfg=cfg)
-        if added or removed or moved:
+        _record_pair_commit(
+            record, source, added=len(added), changed=len(removed) + moved + renamed, cfg=cfg
+        )
+        if added or removed or moved or renamed:
             convergence.record_fingerprint(cfg, db)
         session_id = record.session_id
     return Written(
         playlist_id=change.playlist_id, added=len(added), removed=len(removed),
         renumbered=moved, session_id=session_id, read_back=members(db, change.playlist_id),
+        name=name_of(db, change.playlist_id) if change.rename else "",
     )
 
 
 def assert_read_back(written: Written, change: Change) -> None:
-    """Refuse an answer the database does not hold: the planned tracks, in order."""
+    """Refuse an answer the database does not hold: the planned tracks, in order, and the name."""
+    if written.name != change.rename:
+        raise refuse(
+            "session-committed-unverified",
+            f"the rekordbox playlist {change.playlist_id} read back from the database is named "
+            f"{written.name!r} and not {change.rename!r} as the plan named it; the commit landed in "
+            f"session {written.session_id} and this answer cannot be vouched for",
+            origin=_ORIGIN,
+            detail={"playlist_id": change.playlist_id, "planned": change.rename, "read": written.name},
+        )
     read = [row.content_id for row in written.read_back]
     wanted = list(dict.fromkeys(change.order))
     if list(dict.fromkeys(read)) != wanted:
@@ -490,6 +570,6 @@ def by_content(rows: Iterable[Row]) -> Mapping[str, Row]:
 
 __all__ = [
     "PLAIN_PLAYLIST", "ROOT_PARENT", "WORKFLOW", "Change", "Playlist", "Row", "Stamp", "Written",
-    "apply", "assert_read_back", "by_content", "content", "held_moves", "members", "numbered",
-    "read_playlist", "renumber", "rows_by_isrc", "stamps",
+    "apply", "assert_read_back", "by_content", "content", "held_moves", "marks", "members", "name_of",
+    "names_beside", "numbered", "parent_of", "read_playlist", "renumber", "rows_by_isrc", "stamps",
 ]

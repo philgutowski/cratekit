@@ -10,7 +10,7 @@ from typing import Any
 from cratekit.cli.output import digest_of
 from cratekit.core import config, jobs, rb_writer, session
 from cratekit.core.cause import CratekitError
-from cratekit.sync import pair_calls, pair_merge, pair_orders, playlists
+from cratekit.sync import pair_calls, pair_forget, pair_merge, pair_orders, pair_rename, playlists
 from cratekit.sync.pair_model import (
     AMBIGUOUS,
     AWAITING,
@@ -19,6 +19,8 @@ from cratekit.sync.pair_model import (
     FOLDER_ADOPT,
     FOLDER_CREATE,
     FOLDER_REUSE,
+    LANDING_UNDONE,
+    LANDING_UNDONE_ACTION,
     LANDING_UNREAD,
     LANDING_UNREAD_ACTION,
     LATER_CHANGE,
@@ -68,11 +70,16 @@ class Unpaired:
     made: bool = False
     #: Why a rekordbox side still there is let go: moved under a skipped folder (U198).
     why: str = ""
+    #: U1220. Its rekordbox playlist went with a database replaced since, by nobody's hand, so
+    #: the account's is not kept from being made there again.
+    again: bool = False
 
     def identity(self) -> dict[str, str]:
         block = {"account_id": self.account_id, "rekordbox_id": self.rekordbox_id}
         if self.made:
             block["gone"] = self.gone
+        if self.again:
+            block["again"] = "yes"
         return block
 
 
@@ -162,6 +169,9 @@ def plan(
     )
     reader: _Reader | None = None
     try:
+        # U1220. A COPY PUT BACK BY HAND leaves a memory of the database it replaced.
+        document = pair_forget.current(store_of_pairs, document, db)
+        held = document.pairs
         tops, catalog = scoped_tops(cfg, db)
         reader = _Reader(
             cfg=cfg,
@@ -248,6 +258,7 @@ def plan(
                             rekordbox_name=there.name if there is not None else "",
                             gone=REKORDBOX_SIDE,
                             made=True,
+                            again=there is None and bool(pair.forgotten),
                         )
                     )
                     continue
@@ -307,6 +318,7 @@ def plan(
         for one in planned:
             if one.rekordbox_writes and not one.target.rekordbox_new:
                 one.held_moves = playlist_pair.held_moves(db, one.change)
+        pair_rename.decide(db, held, planned, twin_name=playlists.untaken_name)
         stopped = ""
         if stop is not None:
             stopped = (
@@ -332,6 +344,7 @@ def plan(
         if "held_reads" in reader.__dict__:
             reader.held_reads.flush()
             reads_said = reader.held_reads.said(len(wanted))
+        reads_said += pair_forget.said(held.get(target.account_id) for target in wanted)
         found = Plan(
             tuple(planned),
             left_out,
@@ -422,6 +435,7 @@ def _discovered(cfg: config.Config, reader: _Reader, db: Any, document) -> tuple
         catalog=reader.catalog,
         sift=reader.sift,
         twin_tops=cfg.outbound.twin_homes.values(),
+        word_tops=cfg.outbound.twin_name_homes.values(),
     )
     listed = list(discovery.listed)
     if not discovery.found:
@@ -608,6 +622,7 @@ def _discovered_back(cfg: config.Config, reader: _Reader, db: Any, document) -> 
                 favorites=favorites,
                 skip=cfg.outbound.pair_skip_folders,
                 twin_homes=cfg.outbound.twin_homes,
+                twin_name_homes=cfg.outbound.twin_name_homes,
             )
             if isinstance(home, str):
                 left(account_id, title, folder, pair_discover.TAKEN, home)
@@ -681,6 +696,7 @@ def _items(one: PairPlan) -> list[dict[str, Any]]:
                 account_name=one.name,
             )
         )
+    items.extend(pair_rename.items(one))
     for content_id in one.change.removes:
         items.append(row("rekordbox", "remove", by_content.get(content_id)))
     for content_id in one.change.adds:
@@ -719,6 +735,8 @@ def _items(one: PairPlan) -> list[dict[str, Any]]:
         items.append(row("library", ON_HOLD_ACTION, named))
     for named in one.landing_unread:
         items.append(row("library", LANDING_UNREAD_ACTION, named))
+    for named in one.landing_undone:
+        items.append(row("library", LANDING_UNDONE_ACTION, named))
     for named in one.unmatched:
         items.append(row("account", "unmatched", named))
     for named in one.ambiguous:
@@ -791,6 +809,7 @@ def payload(planned: Plan) -> dict[str, Any]:
             "first": sum(1 for one in planned.pairs if one.first),
             "rekordbox_adds": count("rekordbox", "add"),
             "rekordbox_removes": count("rekordbox", "remove"),
+            "rekordbox_renames": count("rekordbox", pair_rename.ACTION),
             "account_adds": count("account", "add"),
             "account_removes": count("account", "remove"),
             # U1224. Tracks each side holds that change place, the fewest that have to move.
@@ -802,6 +821,8 @@ def payload(planned: Plan) -> dict[str, Any]:
             "on_hold": count("library", ON_HOLD_ACTION),
             # R-1383. Tracks an unread landing record may have brought in.
             "landing_unread": count("library", LANDING_UNREAD_ACTION),
+            # R-3304. Tracks whose landed file is there with no row.
+            "landing_undone": count("library", LANDING_UNDONE_ACTION),
             "unmatched": count("account", "unmatched"),
             "ambiguous": count("rekordbox", "ambiguous"),
             "unpaired": count("pairs", "unpair"),
@@ -859,7 +880,7 @@ WITHDRAWN_FACT = "kept, withdrawn by the service"
 #: The item actions that write a side or queue a track, and the item sides
 #: that only list (a merge's call, a playlist left out of discovery, a pair
 #: unpaired, which :func:`waiting` counts apart).
-_WRITES = frozenset({"add", "remove", "order", "create", "acquire"})
+_WRITES = frozenset({"add", "remove", "order", "create", "acquire", pair_rename.ACTION})
 _LISTED_ONLY = frozenset({"merge", "discovery", "account-discovery", "pairs"})
 
 
@@ -1006,6 +1027,8 @@ def per_pair(
                 "account_moves": pair_orders.account_moves(one, rekordbox=rekordbox),
                 "acquire": count("library", "acquire"),
                 "on_hold": len(one.on_hold),
+                # U1238, ONLY FOR A RENAME, on the gate whose side it is.
+                **({"renamed_to": one.change.rename} if rekordbox and one.change.rename else {}),
                 "writes": bool(
                     changes
                     or one.first
@@ -1158,7 +1181,7 @@ def facts(planned: Plan, unsettled: frozenset[str] = frozenset()) -> dict[str, A
                     # R-3043. Its order leads, so a linked row takes its place there.
                     f", except that rekordbox holds {len(one.unread_placed)} of them where "
                     + _rows_go(one)
-                    if one.unread_placed and one.rekordbox_writes
+                    if one.unread_placed and not one.change.empty
                     else ""
                 )
                 + (f", except that {behind}" if (behind := _goes_behind(one)) else "")
@@ -1207,6 +1230,7 @@ def facts(planned: Plan, unsettled: frozenset[str] = frozenset()) -> dict[str, A
                 if one.tied
                 else ""
             )
+            + pair_rename.said(one)
         )
     for gone in planned.unpaired:
         if gone.gone == REKORDBOX_SIDE:
@@ -1321,6 +1345,21 @@ def _warnings(planned: Plan) -> list[dict[str, str]]:
                 f"{listed(here)}"
             )
         said.append({"code": AWAITING, "message": "; ".join(parts)})
+    # Each once, however many pairs list it, since its command is run once.
+    undone = list({row.remote_id: row for one in planned.pairs for row in one.landing_undone}.values())
+    if undone:
+        said.append(
+            {
+                "code": LANDING_UNDONE,
+                "message": (
+                    f"{len(undone)} account track(s) were landed before and the rekordbox "
+                    f"database no longer holds their rows, as after a restore, while their "
+                    f"files are still in the library, so none is downloaded again; land each "
+                    f"with the command beside it, and the next crate sync pair puts it in its "
+                    f"rekordbox playlist: {listed(undone)}"
+                ),
+            }
+        )
     holding = [one for one in planned.pairs if one.on_hold]
     if holding:
         said.append(
@@ -1490,7 +1529,7 @@ def _warnings(planned: Plan) -> list[dict[str, str]]:
             for one, _named in unread
         )
         rows_go = sorted(
-            {_rows_go(one) for one, _named in unread if one.unread_placed and one.rekordbox_writes}
+            {_rows_go(one) for one, _named in unread if one.unread_placed and not one.change.empty}
         )
         said.append(
             {
@@ -1575,6 +1614,7 @@ def _warnings(planned: Plan) -> list[dict[str, str]]:
                 ),
             }
         )
+    said.extend(pair_rename.warnings(planned.pairs))
     if planned.landings_unread:
         waiting = [(one, named) for one in planned.pairs for named in one.landing_unread]
         said.append(

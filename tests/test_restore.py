@@ -24,6 +24,7 @@ from cratekit.core import (
     restore,
     session,
     snapshot,
+    state_files,
     tree_registry,
 )
 from cratekit.core.cause import CratekitError
@@ -1381,6 +1382,21 @@ def test_every_coupled_entry_declares_what_leaves_the_coupled_set(cfg):
         assert "rollback_effects" in fields, f"{key.value!r} declares no rollback effects"
         declared.add(key.value)
     assert declared == coupled
+
+
+def test_every_entry_that_survives_a_restore_says_what_it_holds_of_the_database(cfg):
+    """U1220: an unanswered one is how the playlist pairs came to describe a database long gone."""
+    for entry in state_files.STATE_FILES:
+        answer = entry.describes_database
+        if entry.snapshot is state_files.SnapshotRole.COUPLED:
+            assert answer is None and not entry.describes_why, f"{entry.key} goes back with the database"
+            continue
+        assert isinstance(answer, state_files.DescribesDatabase), (
+            f"{entry.key} survives a restore and does not say what it holds of the database"
+        )
+        assert bool(entry.describes_why) is (answer is not state_files.DescribesDatabase.NOTHING), (
+            f"{entry.key} must say what a restore does about it, or hold nothing of the database"
+        )
 
 
 def test_the_effect_set_a_restore_reconciles_is_the_set_the_inventory_declares(cfg):

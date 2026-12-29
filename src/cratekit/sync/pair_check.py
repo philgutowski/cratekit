@@ -11,7 +11,7 @@ from cratekit.acquire import listing as provider_listing
 from cratekit.core import config, rb_writer
 from cratekit.core.cause import CratekitError, refuse
 from cratekit.intake import cli as intake_cli
-from cratekit.sync import pair_merge, pair_plan, pair_stopped, unavailable
+from cratekit.sync import pair_merge, pair_plan, pair_rename, pair_stopped, unavailable
 from cratekit.sync.pair_model import (
     _ORIGIN,
     ACCOUNT_GATE,
@@ -604,6 +604,7 @@ def check(
                     catalog=catalog,
                     sift=pair_discover.sift_marks(cfg),
                     twin_tops=twin_homes.values(),
+                    word_tops=cfg.outbound.twin_name_homes.values(),
                 ).found
             }
         for one in todo:
@@ -626,6 +627,7 @@ def check(
                 now = pair_discover.home_of(
                     db, one.target.folder, one.target.title, tops=tops, favorites=favorites,
                     skip=skip, twin_homes=twin_homes,
+                    twin_name_homes=cfg.outbound.twin_name_homes,
                 )
                 if now != one.home:
                     moved.append(
@@ -662,6 +664,9 @@ def check(
                         ),
                     )
                 )
+                continue
+            if why := pair_rename.moved(db, one):
+                moved.append(Moved(REKORDBOX_SIDE, one.target.rekordbox_id, one.rekordbox_name, why))
                 continue
             if one.place is not None:
                 # A DISCOVERED PLAYLIST IS READ AS DISCOVERY READS IT NOW, still

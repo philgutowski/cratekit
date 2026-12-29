@@ -468,7 +468,7 @@ public enum StatusMenu {
         case .none: why = total > 0 ? MenuLine(.item, "They apply at the phone's next sync") : nil
         case .rekordboxOpen: why = MenuLine(.item, "They wait until rekordbox is closed")
         case .backupStale: why = MenuLine(.item, "They wait for a fresh backup")
-        case .needsPerson: why = MenuLine(.item, "They wait for your review")
+        case .needsPerson: why = MenuLine(.item, "They wait for your review" + (facts.overLimit.map(overLimit) ?? ""))
         case .unrecognised: why = MenuLine(.problem, "They wait for a reason this app does not know")
         }
         // A reason with nothing waiting is the last run's record, kept under Details.
@@ -479,6 +479,12 @@ public enum StatusMenu {
         return made
     }
 
+    /// Why a run nobody asked for left them to a person (U1235).
+    static func overLimit(_ over: SwipeOverLimit) -> String {
+        guard let remove = over.remove else { return ": how many tracks they would remove could not be read" }
+        return ": they would remove \(MenuSummary.count(remove, "track")), over the limit of \(over.limit) without you"
+    }
+
     /// A phone as a person knows it: its label, or its id said as such while
     /// the list is not read, or a phone no longer paired.
     static func phoneName(_ phone: String, _ phones: [PairedPhone]?) -> String {
@@ -486,7 +492,8 @@ public enum StatusMenu {
         return phones.first { $0.phone == phone }?.label ?? "a phone no longer paired"
     }
 
-    /// `Last applied 2 days ago by the Mac app: 1 removed`, zeros left out;
+    /// `Last applied 2 days ago by the Mac app: 1 removed`, zeros left out,
+    /// and nothing claimed of a run whose crate did not count every kind;
     /// the record's own line, run and instant included, under Details.
     static func lastApplyLines(_ last: LastApply, phones: [PairedPhone]?, at: Date) -> [MenuLine] {
         let when = MenuSummary.seconds(since: last.at, at: at).map(PlainWords.ago) ?? "at a time that could not be read"
@@ -494,13 +501,24 @@ public enum StatusMenu {
             last.removed > 0 ? "\(last.removed) removed" : nil,
             last.favourited > 0 ? "\(last.favourited) favourited" : nil,
             last.genres > 0 ? MenuSummary.count(last.genres, "genre") + " set" : nil,
+            set(last.vocals, "vocals answer"),
+            set(last.energy, "energy band"),
         ].compactMap { $0 }
-        let said = changed.isEmpty ? "nothing changed" : changed.joined(separator: ", ")
+        let nothing = last.vocals == nil || last.energy == nil ? "" : ": nothing changed"
+        let said = changed.isEmpty ? nothing : ": " + changed.joined(separator: ", ")
+        let vocals = last.vocals.map { ", vocals \($0)" } ?? ""
+        let energy = last.energy.map { ", energy \($0)" } ?? ""
         return [
-            MenuLine(.item, "Last applied \(when) by \(PlainWords.actor(last.actor, phones: phones)): \(said)"),
+            MenuLine(.item, "Last applied \(when) by \(PlainWords.actor(last.actor, phones: phones))\(said)"),
             MenuLine(.detail, "Last apply: \(last.at), by \(last.actor), run \(last.runId), removed \(last.removed), "
-                + "favourited \(last.favourited), genres \(last.genres)"),
+                + "favourited \(last.favourited), genres \(last.genres)\(vocals)\(energy)"),
         ]
+    }
+
+    /// `2 energy bands set`, nil at zero or where the crate did not count it.
+    private static func set(_ number: Int?, _ unit: String) -> String? {
+        guard let number, number > 0 else { return nil }
+        return MenuSummary.count(number, unit) + " set"
     }
 
     /// What holds the waiting answers now, each blocker the engine read live (U1080).

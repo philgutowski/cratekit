@@ -164,6 +164,9 @@ HOLDER_KEY = "holder"
 #: The ``detail`` key naming the captures the session's close pruned.
 PRUNED_KEY = "pruned_captures"
 
+#: The ``detail`` key saying when the close's prune ran, and why it refused (U1236).
+AUTOMATIC_PRUNE_KEY = "automatic_prune"
+
 #: What the writer's snapshot-protection scan reads, derived from the above.
 RUN_STATE_VOCABULARY = rb_writer.RunStateVocabulary(
     state_key=STATE_KEY,
@@ -508,14 +511,18 @@ def records(cfg: config.Config) -> tuple[SessionRecord, ...]:
 
 
 class Intent(StrEnum):
-    """What a destructive session is FOR. Two answers, differing on exactly one gate.
+    """What a destructive session is FOR, read by the few gates the answers differ on.
 
-    Not an override: every gate applies to both. A recovery skips only the
-    unresolved-session latch, whose own remedy is a restore.
+    Not an override. A recovery skips the two latches, whose own remedy it is,
+    reads no backup age, and is never refused for a backup copying the database.
+    ``BORROWED`` is a write that runs on the rebuild's engine and is no recovery,
+    ``route resort``'s (U1237): it skips the latches the engine asserts itself,
+    and is judged by the ages and refused beside a backup as any write is.
     """
 
     WRITE = "write"
     RECOVERY = "recovery"
+    BORROWED = "borrowed"
 
 
 class Keep(StrEnum):
@@ -617,17 +624,19 @@ def assert_gates(
 ) -> Iterator[Gates]:
     """The one entry point every destructive operation passes through (KTD24).
 
-    Volume, then acknowledgment, then lock, each with its own code, so a
-    refused session writes nothing. ``workflow`` is supplied since this layer
+    Volume, then acknowledgment, then lock, then no backup copying the database,
+    each with its own code, so a refused session writes nothing. ``workflow`` is supplied since this layer
     names no verb (D2), and reaches the log only with ``keep`` (R-375).
 
     ``keep=Keep.RECORD`` is owed by a body that takes a capture, since the log
     is what makes it an undo (R-12). The record opens here, between the lock
     and the analysis watch, so a watch refusal closes it abandoned.
 
-    ``intent=RECOVERY`` skips only the two latches, whose remedy is a recovery,
+    ``intent=RECOVERY`` skips only the two latches, whose remedy is a recovery, a
+    backup copying the database, which finds it changed and publishes no age (U1237),
     and the backup ages an ages rule acknowledgment is judged by at a write
-    (U1177), so the way back is never refused by an age.
+    (U1177), so the way back is never refused by an age. ``intent=BORROWED``
+    skips the two latches alone, which the engine it borrows asserts itself.
     ``analysis_roots`` arms the runtime half of R17's fifth surface: analysis
     files beneath them are fingerprinted and a moved one refuses. Empty by
     default, guarded against the unit that owes the roots (P5).
@@ -645,7 +654,7 @@ def assert_gates(
 
     belongs_to = getattr(volume, "observed_identity", None) or resolved.library.volume_id
     library_identity.assert_library_belongs_here(resolved, belongs_to)
-    if intent is not Intent.RECOVERY:
+    if intent is Intent.WRITE:
         assert_no_unresolved_session(resolved)
         # The unreconciled-restore latch, at the gate so no caller forgets it.
         reconcile.assert_converged(resolved)
@@ -661,7 +670,15 @@ def assert_gates(
     watched = list(analysis_roots)
     # One claimant, so the record names the process the lock names.
     claimant = holder or current_holder()
-    with session_lock(resolved, path=lock, holder=claimant) as held:
+    # Asked by a write alone, so a command that opens none does not load it.
+    from cratekit.core.backup_lock import held_by_write
+
+    # Held to the end of the session beside the lock, so no backup copies the
+    # database while this writes, and refused beside one that is (U1237).
+    with (
+        session_lock(resolved, path=lock, holder=claimant) as held,
+        held_by_write(resolved, recovery=intent is Intent.RECOVERY),
+    ):
         # A library made before the record existed gains it at its first
         # session, against the identity the gate just matched.
         library_identity.record_volume_if_absent(resolved, belongs_to, now=now)
@@ -726,22 +743,25 @@ def assert_gates(
         ):
             from cratekit.core import restore_retention
 
-            _record_pruned(record, restore_retention.prune_after_write(resolved, now=now), resolved)
+            pruned = restore_retention.prune_after_write(resolved, now=now)
+            _record_pruned(record, pruned.removed, pruned.refused, resolved, now=now)
 
 
 def _record_pruned(
-    record: SessionRecord, pruned: Sequence[Path], cfg: config.Config
+    record: SessionRecord, pruned: Sequence[Path], refused: str | None, cfg: config.Config,
+    *, now: datetime | None,
 ) -> None:
     """Say in the record which captures its close pruned (R-3001), so a rehearsal beside it
-    knows who took them. NEVER RAISES: the write has committed and the record is closed."""
-    if not pruned:
-        return
-    record.detail[PRUNED_KEY] = [str(one) for one in pruned]
+    knows who took them, and why a prune refused, which doctor reads (U1236). NEVER RAISES:
+    the write has committed and the record is closed."""
+    if pruned:
+        record.detail[PRUNED_KEY] = [str(one) for one in pruned]
+    record.detail[AUTOMATIC_PRUNE_KEY] = {"at": output.timestamp(now), "refused": refused}
     try:
         write_record(record, cfg)
     except Exception:  # noqa: BLE001 - the write it follows has committed
         logger.warning(
-            "session %s could not record the captures it pruned", record.session_id, exc_info=True
+            "session %s could not record its prune", record.session_id, exc_info=True
         )
 
 
@@ -857,10 +877,10 @@ def close_session(
     Closing is gated on convergence, since a restore can land while an
     ``awaiting-import`` session is open without the lock; abandoning is not,
     or a run could be neither finished nor given up. A RECOVERY closes
-    ungated. The volume is asserted first, since an unmounted library reads as
+    ungated, and so does a write that borrows its engine. The volume is asserted first, since an unmounted library reads as
     an empty reconciliation record.
     """
-    if state is SessionState.CLOSED and intent is not Intent.RECOVERY:
+    if state is SessionState.CLOSED and intent is Intent.WRITE:
         assert_volume_identity(
             cfg,
             identity_provider=identity_provider,

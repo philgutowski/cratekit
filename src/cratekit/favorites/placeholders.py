@@ -1,9 +1,10 @@
-"""The favourites playlists named once, on both sides (KTD7: no product imports).
+"""The favourites playlists named once, on both sides (KTD7: imports only the names below it).
 
 The account side: the source system's private quarter playlists, ``Favorites
 2026-Q2``, which the playlists source must tell from other account playlists
 by name. The rekordbox side: a heart filed in its UTC month's playlist,
-``2026-10``, or ``Undated``; :data:`QUARTER_LABEL` survives only for the split.
+``2026-10``, or ``Undated``, by the names :mod:`cratekit.modules.outbound.favorite_names`
+owns (U1232); :data:`QUARTER_LABEL` survives only for the split.
 
 Layer: modules.
 """
@@ -12,6 +13,8 @@ from __future__ import annotations
 
 import re
 from datetime import datetime, timezone
+
+from cratekit.modules.outbound.favorite_names import MONTH_LABEL, QUARTER_LABEL, UNDATED, is_filing
 
 #: The leading word every placeholder name carries, followed by its quarter.
 PLACEHOLDER_PREFIX = "Favorites "
@@ -23,16 +26,6 @@ BACKLOG = "(undated backlog)"
 PLACEHOLDER_NAME = re.compile(
     re.escape(PLACEHOLDER_PREFIX) + r"(?:" + r"\d{4}-Q[1-4]" + r"|" + re.escape(BACKLOG) + r")"
 )
-
-#: The rekordbox playlist a heart with no date goes to, the source system's name.
-UNDATED = "Undated"
-
-#: A whole quarter label as rekordbox carried it before U145, ``2026-Q4``, by
-#: ``fullmatch``. READ ONLY: nothing makes one any more.
-QUARTER_LABEL = re.compile(r"\d{4}-Q[1-4]")
-
-#: A whole month label as a placement names it, ``2026-10``, by ``fullmatch``.
-MONTH_LABEL = re.compile(r"\d{4}-(?:0[1-9]|1[0-2])")
 
 
 def as_utc(moment: datetime) -> datetime:
@@ -67,16 +60,6 @@ def parse_hearted(said: object) -> datetime | None:
         except ValueError:
             return None
     return None
-
-
-def is_filing(name: str) -> bool:
-    """Whether a playlist beside All Favorites files by date: a month, Undated, a quarter (U146)."""
-    text = str(name or "")
-    return (
-        text == UNDATED
-        or MONTH_LABEL.fullmatch(text) is not None
-        or QUARTER_LABEL.fullmatch(text) is not None
-    )
 
 
 #: Where each kind of child of the folder holding All Favorites reads, lower first (U180).

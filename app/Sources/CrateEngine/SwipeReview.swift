@@ -19,11 +19,13 @@ public enum SwipeReviewCall {
     public static let said: [String: String] = [
         "rekordbox-running": "rekordbox or its agent is running. Quit both, then review again.",
         "backup-not-fresh": "A backup is five days old or its age is unknown. Use Back up now in the window's Library section, then review again.",
+        "backup-running": "The Mac is backing up the rekordbox database, so nothing was shown to approve. Review again once it finishes, usually in a few minutes.",
         "volume-away": "The library's volume is not on the Mac. Connect it, then review again.",
         "rehearsal-refused": "The rehearsal on a copy of the library failed or differed, so nothing was shown to approve.",
         "plan-refused": "The plan refused, so nothing was shown to approve.",
         "plan-changed": "The plan changed while it was read. Review again.",
         "trash-unreachable": "The library volume's Trash cannot be written, so nothing was shown to approve.",
+        "over-removal-limit": "This would remove more tracks than may go without you.",
     ]
 }
 
@@ -60,7 +62,9 @@ public enum SwipeReviewOutcome: Equatable, Sendable {
             }
             self = .atGate(runId: run)
         case SwipeReviewCall.nothing:
-            self = .refused("Nothing waits to be applied now; a phone's Approve or the app may have applied it.")
+            // The engine names each answer that waits and no review can act on, with why (U1230).
+            let words = "Nothing waits to be applied now; a phone's Approve or the app may have applied it."
+            self = .refused(message.isEmpty ? words : "Nothing waits that a review can apply. \(message)")
         default:
             // The engine's own message follows the plain words, so its first step is never lost.
             let reason = summary?["reason"]?.stringValue ?? ""

@@ -19,8 +19,8 @@ revoked token gets one answer, 401, the same bytes for each.
 **Applying on its own** (U994). With ``swipe.auto_apply`` on, each batch
 recorded asks :class:`cratekit.swipe.auto_apply.Runner` for a run, which starts
 once the answers have stopped coming for a minute (U1229) and runs
-``crate swipe apply --unattended`` and answers its gate as ``app``, one run at a
-time. The history says beside each waiting answer why
+``crate swipe apply --unattended`` and answers its gate as ``app``,
+within ``swipe.auto_apply_max_removals`` (U1235), one run at a time. The history says beside each waiting answer why
 it waits, and beside each applied one who applied it, on which run and when. Wrong pairing
 codes are counted twice: in the store, where five spend a code, and here, where
 ten in ten minutes answer 429 to every exchange until the window passes.
@@ -68,6 +68,7 @@ from cratekit.swipe import (
     clips,
     deck,
     landing,
+    left,
     phones,
     rules,
     status,
@@ -475,13 +476,14 @@ class App:
         limit = _whole(query, "limit", HISTORY_DEFAULT, HISTORY_MAX)
         with store.open_store(self.cfg) as held:
             rows = store.phone_history(held, phone, limit)
-            last = store.last_run(held)
+            last = None if status.lifted(held.conn) else store.last_run(held)
             by = store.applied_by(held)
+            unacted = left.unacted(held.conn, self.cfg)
         shown = [{
             "id": r.answer.answer_id, "content_id": r.answer.content_id,
             "artist": r.answer.artist, "title": r.answer.title, "kind": str(r.answer.kind),
             "value": r.answer.value, "phone_time": r.answer.phone_time,
-            "state": str(r.state), "reason": self._reason(r, last, by),
+            "state": str(r.state), "reason": self._reason(r, last, by, unacted.get(r.arrival)),
         } for r in rows]
         return _reply(200, {"answers": shown})
 
@@ -489,11 +491,13 @@ class App:
         """Why answers wait, the last apply, and how many of this phone's wait (U1009)."""
         with store.open_store(self.cfg) as held:
             found = status.facts(
-                held.conn, on=self.runner is not None, holding=lambda: status.blockers(self.cfg))
+                held.conn, cfg=self.cfg, on=self.runner is not None, holding=lambda: status.blockers(self.cfg))
         return _reply(200, {
             "reason": found["reason"], "last_apply": found["last_apply"],
             # U1080: every blocker holding answers now, read live, beside the last run's reason.
             "blockers": found["blockers"],
+            # U1235: what the last run would have removed, over the limit with nobody at the gate.
+            "over_limit": found["over_limit"],
             "waiting": found["waiting"].get(phone, 0),
             # A run the last batch started may still be under way, or a phone's
             # Approve: the phone says so and reads again, never showing the run
@@ -513,7 +517,7 @@ class App:
         from cratekit.swipe import deal_cli
 
         with store.open_store(self.cfg) as held:
-            found = status.shares(held.conn, now=self._now(), waits=deal_cli.waits(self.cfg))
+            found = status.shares(held.conn, cfg=self.cfg, now=self._now(), waits=deal_cli.waits(self.cfg))
         return _reply(200, {
             "phone": found["phones"].get(phone, dict.fromkeys(status.SHARES, 0)),
             "phones": found["all"],
@@ -521,7 +525,7 @@ class App:
 
     def _approval(self, *, phone: str, **_ignored: Any) -> Response:
         """The counts of what waits at the apply gate and their digest (U1010), and whether
-        this phone may approve a removal (U1053); changes nothing."""
+        this phone may approve a removal (U1053); changes nothing of the library or an answer."""
         return _reply(200, {**approve.shown(self.cfg), "may_remove": approve.may_remove(self.cfg, phone)})
 
     def _approve(self, *, phone: str, body: bytes, **_ignored: Any) -> Response:
@@ -532,7 +536,8 @@ class App:
         if self.wiring is None:
             return _error(503, SERVICE_FAILED, "this service cannot apply, so nothing was approved")
         done = approve.approve(self.cfg, phone, sent.get("digest"), wiring=self.wiring,
-                               lock=self._one_apply, applied=self._applied)
+                               lock=self._one_apply, applied=self._applied,
+                               by_hand=sent.get("by_hand") is True)
         if done.outcome == approve.REVOKED:
             return _REFUSED
         if done.outcome in approve.HTTP:
@@ -547,6 +552,9 @@ class App:
             # The Mac's rules refused: the phone says why on its status line until it
             # next reads the status, since with the setting off nothing lifts it here.
             message = found.message or auto_apply.SAID.get(found.reason, "")
+            if found.reason == auto_apply.BACKING_UP and self.runner is not None:
+                # U1237: what a run with nobody at the gate may apply is tried again on its own.
+                self.runner.kick(new=False)
             return _reply(409, {"error": {"code": approve.WAITS, "message": message},
                                 "reason": approve.status_code(found.reason)})
         return _reply(200, {"outcome": done.outcome, "run_id": "" if found is None else found.run_id})
@@ -578,11 +586,12 @@ class App:
         return _reply(code, error)
 
     def _reason(self, row: answers.Recorded, last: store.UnattendedRun | None,
-                by: Mapping[int, store.AppliedBy]) -> str:
+                by: Mapping[int, store.AppliedBy], unacted: str | None = None) -> str:
         """The store's reason, or for a waiting answer why it waits, and for an applied
         one who applied it, on which run and when (U994)."""
         if row.state is answers.State.WAITING:
-            waits = auto_apply.said(last, on=self.runner is not None, kind=str(row.answer.kind))
+            waits = auto_apply.said(
+                last, on=self.runner is not None, kind=str(row.answer.kind), unacted=unacted)
             if waits == auto_apply.NEXT_SYNC and self.runner is not None and self.runner.waiting:
                 waits = auto_apply.SOON
             return row.reason if waits is None else waits

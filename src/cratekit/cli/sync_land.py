@@ -37,9 +37,9 @@ nothing, so the pass names it, of any pass, until its twin is paired, with
 on their own gates (U1116). With ``--pairs``, after the pair step, both are
 dispatched and left waiting at those gates for the menu bar app or a session
 to answer (R-2667, :mod:`cratekit.cli.sync_owned_step`). With ``--pairs``, and
-``outbound.twin_homes`` mapping a folder, such a pass's end also leaves ``sync
-twins --moves`` waiting at its gate when a twin's account playlist changed
-folder (U1204). With ``--pairs``, a
+``outbound.twin_homes`` or ``outbound.twin_name_homes`` mapping something, such a
+pass's end also leaves ``sync twins --moves`` waiting at its gate when a twin's
+account playlist names another home (U1204, U1219). With ``--pairs``, a
 pass that ends with no landing waiting at its gate, after its landing has
 landed or with nothing to land, also leaves ``inbox rotate`` waiting at its
 own gate, rehearsed, so INBOX keeps moving batches into Archive at 30 days and
@@ -215,7 +215,8 @@ def build(parser: argparse.ArgumentParser, entry: registry.Entry) -> None:
         metavar="PLAYLIST",
         help=(
             "take only this new account playlist, by its URL, its id or its exact name, "
-            "repeated for several: it lands with its INBOX playlist, twin and mark as a "
+            "repeated for several: it lands with its INBOX playlist, unless it lives in a "
+            "working folder, its twin and mark as a "
             "full pass lands it, every other new playlist is left for the next pass and "
             "named, and one the account does not list or the pass would not take "
             "refuses by name before anything is queued"
@@ -2214,8 +2215,9 @@ def _to_its_gate(ctx: Context, report: _Pass, cfg: config.Config, pairs: bool) -
         if pairs:
             with report.timed(PAIR):
                 _plan_owned(report)
-                # U1204. THE TWINS WHOSE HOME CHANGED, only while a folder is mapped.
-                if cfg.outbound.twin_homes:
+                # U1204. THE TWINS WHOSE HOME CHANGED, only while a folder or a
+                # word (U1219) is mapped.
+                if cfg.outbound.twin_homes or cfg.outbound.twin_name_homes:
                     sync_owned_step.plan_twin_moves(report)
                 # U1119. NO LANDING WAITS, so the rotation is planned on INBOX as
                 # it stands, and nothing answered later moves it under the plan.

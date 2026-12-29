@@ -19,7 +19,7 @@ any gate but the one it answers. The reason is kept in the
 answers store with the run, the phone's History reads it beside each waiting
 answer, and the next batch tries again. A refusal the pass makes after rows
 have left or favourites were placed is kept as ``partly applied``, said so,
-and the next run finishes the rest.
+and the next run finishes the rest, or waits on it where it is over the limit below.
 
 **When it starts** (U1229). A batch asks for a run, and the run starts once no
 new answer has come for :data:`QUIET_SECONDS`, and never later than
@@ -30,6 +30,22 @@ run knows of it. The answers are in the store before the run is asked for and
 are read from it when the run starts, so one that arrives during the wait is in
 it, one a person's Approve applied meanwhile is no longer waiting, and a service
 that dies in the wait leaves them all to the next sync.
+
+**Beside a backup** (U1237). A write is refused while a backup copies the
+database, so the wiring's ``dispatch`` asks that first, before a run rehearses
+anything and before an answer is recorded, and the run is kept as waiting. The
+:class:`Runner` then asks for one more a minute later, at most
+:data:`BACKUP_TRIES` in a row, through the wait a batch uses: each is a whole new
+run over the answers as they are then, so none is lost or applied twice. A service
+told to stop asks no more, and the next sync finds them waiting.
+
+**Over the limit** (U1235). A plan that would remove more tracks than
+``swipe.auto_apply_max_removals`` is never answered here: the run stays at its
+gate, kept with the count and the limit, until a person approves it on a phone
+or at the Mac, and the next batch carries that same run on over the plan as it
+is then, so one run waits, not one for each batch. The count is read off the
+gate the run stopped at, over the digest it would be answered on, and a count
+that cannot be read waits too.
 
 **One at a time.** A batch that arrives while a run is under way marks one
 more run, which starts when that one ends; two never run together, and a
@@ -60,8 +76,8 @@ from cratekit.cli.output import timestamp
 from cratekit.core import config, session
 from cratekit.core.cause import Cause, CratekitError, Remediation
 from cratekit.core.exit_codes import ExitCode, Remedy
-from cratekit.swipe import answers, store
-from cratekit.swipe.apply import UNATTENDED_KINDS
+from cratekit.swipe import answers, plan, store
+from cratekit.swipe.apply import FINISH, UNATTENDED_KINDS
 
 #: The verb, as the run records it, so ``--continue`` replays it unattended.
 VERB: tuple[str, ...] = ("swipe", "apply", "--unattended")
@@ -70,6 +86,9 @@ VERB: tuple[str, ...] = ("swipe", "apply", "--unattended")
 #: longest one waits from the first batch that asked (U1229), in seconds.
 QUIET_SECONDS = 60.0
 LIMIT_SECONDS = 300.0
+#: How many runs in a row are asked for again because a backup was copying the
+#: database (U1237): half an hour, where a backup of it takes minutes.
+BACKUP_TRIES = 30
 
 #: The one gate this answers, and its one option it ever gives.
 GATE = "swipe.apply.confirm"
@@ -91,6 +110,8 @@ AT_GATE = "at gate"
 #: Why a run waited, each said to the phone.
 REKORDBOX = "rekordbox-running"
 BACKUP = "backup-not-fresh"
+#: A backup was copying the database (U1237), which passes on its own.
+BACKING_UP = "backup-running"
 VOLUME = "volume-away"
 REHEARSAL = "rehearsal-refused"
 PLAN = "plan-refused"
@@ -98,11 +119,18 @@ PLAN = "plan-refused"
 STALE = "plan-changed"
 #: A leaving file's Trash this process cannot write, refused before a row left (U1036).
 TRASH = "trash-unreachable"
+#: The plan would remove more tracks than a run with nobody at the gate may (U1235).
+OVER_LIMIT = "over-removal-limit"
+
+#: The actions that take a track away, as the phone's and the gate's counts add them:
+#: a row leaving, and one a stopped pass left to finish, its file still to go.
+REMOVING: frozenset[str] = frozenset({plan.OFFERED, FINISH})
 
 _BY_REASON: Mapping[str, str] = {
     "rekordbox-running": REKORDBOX,
     "backup-acknowledgment-backup-too-old": BACKUP,
     "backup-facts-unreadable": BACKUP,
+    "database-backup-running": BACKING_UP,
     "library-volume-unmounted": VOLUME,
     "library-volume-mismatch": VOLUME,
     "decision-digest-mismatch": STALE,
@@ -113,18 +141,22 @@ _BY_REASON: Mapping[str, str] = {
 SAID: Mapping[str, str] = {
     REKORDBOX: "waits: rekordbox or its agent is running on the Mac; it applies at the next sync after rekordbox is quit",
     BACKUP: "waits: a backup is five days old or its age is unknown; it applies at the next sync after a backup",
+    BACKING_UP: "waits: the Mac is backing up the rekordbox database; it applies once that "
+    "finishes, within a minute or two of it or at the next sync",
     VOLUME: "waits: the library's volume is not on the Mac; it applies at the next sync once it is back",
     REHEARSAL: "waits: the rehearsal on a copy of the library failed or differed, so nothing was written",
     PLAN: "waits: the plan refused, so nothing was written",
     STALE: "waits: the plan changed while it was approved, so nothing was written",
     TRASH: "waits: the swipe service cannot reach the library volume's Trash, so nothing was "
     "removed; crate swipe serve --installed on the Mac names the fix",
+    OVER_LIMIT: "waits: the run would remove more tracks than may go with nobody at the gate; "
+    "approve it on a phone or at the Mac",
 }
 
 #: A waiting answer's words after a run that stopped part way.
 PARTLY_SAID = (
     "waits: the last run applied part of its plan and then stopped; the rest applies at the next "
-    "sync, and crate restore list names the session that was written"
+    "sync, or waits for your Approve if it is over the removal limit, and crate restore list names the session that was written"
 )
 
 #: The answers an applier settles: a person's run applies all five kinds, the
@@ -172,9 +204,10 @@ class Wiring:
     offered: Callable[[str, str], str | None]
     #: The menu bar app's actor (U962), spelled once, in ``core.session``.
     actor: str
-    #: U1187: every run that waits at a gate, each ``{run_id, verb, gate, digest, shown}``
-    #: off its kept current screen, and the runs whose record could not be read, for a
-    #: phone's Approve of a landing (:mod:`cratekit.swipe.landing`); None reads none.
+    #: U1187: every run that waits at a gate, each ``{run_id, verb, gate, digest, shown,
+    #: answered}`` off its kept current screen, and the runs whose record could not be read, for a
+    #: phone's Approve of a landing (:mod:`cratekit.swipe.landing`) and the run left over
+    #: the removal limit (U1235); None reads none.
     landings: Callable[[], tuple[Sequence[Mapping[str, Any]], Sequence[str]]] | None = None
 
 
@@ -189,6 +222,65 @@ def waited(cause: Cause, run_id: str | None) -> store.UnattendedRun:
         run_id=run_id or "", outcome=PARTLY if partly else WAITED, reason=why,
         message=cause.message,
     )
+
+
+def over_limit(run_id: str, removals: int | None, allowed: int) -> store.UnattendedRun:
+    """A plan held for a person: over the limit, or its removals not counted (U1235)."""
+    what = (
+        "how many tracks this would remove could not be read"
+        if removals is None
+        else f"this would remove {removals} track{'' if removals == 1 else 's'}, over the limit of "
+        f"{allowed} with nobody at the gate"
+    )
+    return store.UnattendedRun(
+        run_id=run_id, outcome=WAITED, reason=OVER_LIMIT, removals=removals, allowed=allowed,
+        message=f"{what}, so nothing was written; a person approves it on a phone or at the Mac",
+    )
+
+
+def _removals(asked: Any, digest: str) -> int | None:
+    """How many tracks the plan at the gate ``asked`` stopped at removes, or None when that
+    cannot be read off the whole plan ``digest`` names."""
+    shown = (asked.cause.detail or {}).get("shown")
+    if not isinstance(shown, Mapping) or shown.get("digest") != digest:
+        return None
+    items = shown.get("items")
+    if not isinstance(items, list) or shown.get("count") != len(items):
+        return None
+    actions = [one.get("action") if isinstance(one, Mapping) else None for one in items]
+    if not all(isinstance(one, str) for one in actions):
+        return None
+    return sum(one in REMOVING for one in actions)
+
+
+def _held(cfg: config.Config, wiring: Wiring) -> Mapping[str, Any] | None:
+    """The run an earlier batch left at its gate over the limit, as :attr:`Wiring.landings`
+    reads it, while it waits there with no answer; one a person answered is theirs."""
+    with store.open_store(cfg) as held:
+        run_id = store.held_run(held)
+    if run_id is None or wiring.landings is None:
+        return None
+    waiting, _unreadable = wiring.landings()
+    return next(
+        (one for one in waiting
+         if one.get("run_id") == run_id and one.get("gate") == GATE and not one.get("answered")),
+        None,
+    )
+
+
+def close_held(cfg: config.Config, wiring: Wiring) -> None:
+    """Answer a run left over the limit no, once an Approve applied all it planned, so no
+    screen offers it again (U1235). It writes nothing, and one it cannot answer is left
+    for the next batch, which carries it on."""
+    try:
+        held = _held(cfg, wiring)
+        if held is not None and held.get("digest"):
+            wiring.dispatch(
+                ["run", "decide", held["run_id"], GATE, "abort", "--actor", wiring.actor,
+                 "--expect-digest", held["digest"]]
+            )
+    except Exception as exc:  # noqa: BLE001 - what was approved is applied, whatever this finds
+        print(f"crate swipe serve: a waiting run was not closed: {exc!r}", file=sys.stderr)
 
 
 def _gate_of(envelope: Any) -> str | None:
@@ -213,12 +305,24 @@ def run_once(cfg: config.Config, *, wiring: Wiring) -> store.UnattendedRun:
     if not cfg.swipe.auto_apply:
         # Kept, so the phone is told a person applies what waits, not the next sync.
         return keep(cfg, store.UnattendedRun(outcome=OFF), started)
-    return keep(cfg, attempt(cfg, wiring), started)
+    return keep(cfg, _unattended(cfg, wiring), started)
+
+
+def _unattended(cfg: config.Config, wiring: Wiring) -> store.UnattendedRun:
+    """The one drive nobody asked for, held to the limit and carrying a waiting run on (U1235)."""
+    try:
+        held = _held(cfg, wiring)
+    except Exception as exc:  # noqa: BLE001 - kept as a wait, never lost
+        return waited(_cause_of(exc), None)
+    return attempt(
+        cfg, wiring, verb=VERB if held is None else ("--run", held["run_id"], *VERB),
+        limit=cfg.swipe.auto_apply_max_removals,
+    )
 
 
 def attempt(
-    cfg: config.Config, wiring: Wiring, *, verb: Sequence[str] = VERB, expect: str | None = None,
-    answer: bool = True,
+    cfg: config.Config, wiring: Wiring, *, limit: int | None, verb: Sequence[str] = VERB,
+    expect: str | None = None, answer: bool = True,
 ) -> store.UnattendedRun:
     """One drive as ``wiring.actor``, every refusal a wait, never raised.
 
@@ -226,10 +330,12 @@ def attempt(
     one its counts were read from (U1010), and the run must offer that one or
     nothing is written. Without it the run's own offer is answered, as U994's.
     With ``answer`` false the run is left at its gate, :data:`AT_GATE`, for a
-    person to answer in the app's gate window (U1078).
+    person to answer in the app's gate window (U1078). ``limit`` is the most tracks
+    the plan may remove and still be answered, named by every caller, None only where
+    a person answers or the plan was already held to it (U1235).
     """
     try:
-        return _drive(cfg, wiring, verb=verb, expect=expect, answer=answer)
+        return _drive(cfg, wiring, verb=verb, expect=expect, answer=answer, limit=limit)
     except CratekitError as exc:
         return waited(exc.cause, None)
     except Exception as exc:  # noqa: BLE001 - kept as a wait, never lost
@@ -252,6 +358,7 @@ def keep(cfg: config.Config, found: store.UnattendedRun, started: str) -> store.
 
 def _drive(
     cfg: config.Config, wiring: Wiring, *, verb: Sequence[str], expect: str | None, answer: bool,
+    limit: int | None,
 ) -> store.UnattendedRun:
     run = wiring.dispatch
     # The ages rule every time, never a valid record reused: an acknowledgment
@@ -269,6 +376,12 @@ def _drive(
     if not answer:
         # U1078: the person answers it in the gate window, bound to the digest shown there.
         return store.UnattendedRun(run_id=asked.run_id, outcome=AT_GATE)
+    if limit is not None:
+        # U1235: left at its gate. The answer below binds the digest counted here, and the
+        # verb plans again under it, so nothing that joins the plan since is ever removed.
+        removals = _removals(asked, offered)
+        if removals is None or removals > limit:
+            return over_limit(asked.run_id, removals, limit)
     done = run(
         ["run", "decide", asked.run_id, GATE, APPLY, "--actor", wiring.actor,
          "--expect-digest", offered, "--continue"]
@@ -286,12 +399,17 @@ def _unknown(envelope: Any) -> Cause:
     )
 
 
-def said(last: store.UnattendedRun | None, *, on: bool, kind: str) -> str | None:
+def said(
+    last: store.UnattendedRun | None, *, on: bool, kind: str, unacted: str | None = None
+) -> str | None:
     """What a phone shows beside one waiting answer, or None for an answer no
-    applier settles (a like, a skip, an undo), whose own reason stands."""
+    applier settles (a like, a skip, an undo), whose own reason stands.
+    ``unacted`` is why no pass writes anything for it (U1230), said before any wait."""
     found = answers.Kind(kind)
     if found not in APPLIED_KINDS:
         return None
+    if unacted:
+        return f"waits: {unacted}"
     if not on or found not in UNATTENDED_KINDS or (last is not None and last.outcome == OFF):
         return BY_A_PERSON
     if last is None or last.outcome == APPLIED:
@@ -299,6 +417,8 @@ def said(last: store.UnattendedRun | None, *, on: bool, kind: str) -> str | None
     if last.outcome == PARTLY:
         return PARTLY_SAID
     if last.outcome == WAITED:
+        if last.reason == OVER_LIMIT and last.message:
+            return f"waits: {last.message}"
         return SAID.get(last.reason, SAID[PLAN])
     # Nothing to apply: the plan left it, so nothing said is truer than a promise.
     return None
@@ -324,6 +444,8 @@ class Runner:
         self._busy = False
         self._running = False
         self._ending = False
+        #: Runs in a row a backup held off (U1237).
+        self._held_off = 0
         #: When the run asked for was first asked, and when an answer last came.
         self._asked = self._latest = 0.0
         self._thread: threading.Thread | None = None
@@ -363,15 +485,27 @@ class Runner:
                 self._running = True
                 # Under the lock a kick takes, so an answer that comes from here on asks again.
                 self._pending = False
+            done = None
             try:
                 with self.guard:
-                    self.run(self.cfg)
+                    done = self.run(self.cfg)
             except Exception as exc:  # noqa: BLE001 - one failed run never stops the service
                 print(f"crate swipe serve: an unattended apply failed: {exc!r}", file=sys.stderr)
             finally:
                 self.runs += 1
                 with self._lock:
                     self._running = False
+                    self._again(getattr(done, "reason", ""))
+
+    def _again(self, reason: str) -> None:
+        """Ask for one more run after one a backup held off (U1237), the lock held."""
+        if reason != BACKING_UP or self._held_off >= BACKUP_TRIES:
+            self._held_off = 0
+            return
+        self._held_off += 1
+        if not self._pending and not self._ending:
+            self._pending = True
+            self._asked = self._latest = self.clock()
 
     def _until(self) -> float:
         """The seconds until the run asked for starts, none once the service is stopping."""
@@ -415,7 +549,7 @@ class Runner:
 
 
 __all__ = [
-    "APPLIED", "APPLIED_KINDS", "AT_GATE", "BACKUP", "BY_A_PERSON", "LIMIT_SECONDS", "OFF", "PARTLY", "PARTLY_SAID", "GATE", "NEXT_SYNC", "NOTHING", "PLAN", "QUIET_SECONDS", "REHEARSAL",
-    "REKORDBOX", "Runner", "SAID", "SOON", "STALE", "TRASH", "VERB", "VOLUME", "WAITED", "Wiring", "attempt",
-    "classify", "keep", "run_once", "said", "waited",
+    "APPLIED", "APPLIED_KINDS", "AT_GATE", "BACKING_UP", "BACKUP", "BACKUP_TRIES", "BY_A_PERSON", "LIMIT_SECONDS", "OFF", "PARTLY", "PARTLY_SAID", "GATE", "NEXT_SYNC", "NOTHING", "OVER_LIMIT", "PLAN", "QUIET_SECONDS", "REHEARSAL",
+    "REKORDBOX", "REMOVING", "Runner", "SAID", "SOON", "STALE", "TRASH", "VERB", "VOLUME", "WAITED", "Wiring", "attempt",
+    "classify", "close_held", "keep", "over_limit", "run_once", "said", "waited",
 ]

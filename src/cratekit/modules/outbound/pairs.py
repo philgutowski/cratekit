@@ -16,7 +16,7 @@ playlists a made pair left behind, so nothing makes their partner again. A pair
 also holds the account's added dates (U202), a twin's hold (U221) and the
 readings an order waits on (U231, U234), and the order a sync with a side skipped,
 or one that stopped, left on each (R-3038, R-3044), with the orders it stood in
-before (R-3041). Still version 2: a copy that drops a
+before (R-3041), and the rows each track was read as (R-3195). Still version 2: a copy that drops a
 field it does not know costs a pair read by time, never a playlist made twice.
 
 Layer: modules.
@@ -78,6 +78,15 @@ def _id_map(value: Any, *, words: bool = False) -> bool:
     return isinstance(value, Mapping) and all(
         isinstance(k, str) and k and isinstance(v, str) and (words or v) for k, v in value.items()
     )
+
+
+def _matched(value: Any) -> Mapping[str, Mapping[str, str]]:
+    """The rows each track was read as (R-3195), or none where they do not read, which takes nothing off."""
+    if not isinstance(value, Mapping) or not all(
+        isinstance(track, str) and track and rows and _id_map(rows, words=True) for track, rows in value.items()
+    ):
+        return MappingProxyType({})
+    return MappingProxyType({track: MappingProxyType(dict(rows)) for track, rows in value.items()})
 
 
 @dataclass(frozen=True, slots=True)
@@ -222,6 +231,21 @@ class OrderLeft:
     leading: tuple[Unseen, ...] | None = None
     stop_left: tuple[tuple[str, ...], ...] = ()
     before: tuple[OrderLeft, ...] = ()
+
+    def without_rekordbox(self) -> OrderLeft:
+        """This with nothing said of rekordbox's rows, so the account's order leads (U1220).
+
+        ``leader`` stays empty on one that is the snapshot (R-3126), and ``returned`` goes,
+        since it says where rekordbox has those rows.
+        """
+        return replace(
+            self,
+            rekordbox=(),
+            leader=ACCOUNT_SIDE if self.leader else "",
+            owed=None,
+            returned=(),
+            before=tuple(one.without_rekordbox() for one in self.before),
+        )
 
     @property
     def may_lead(self) -> tuple[Unseen, ...]:
@@ -397,6 +421,25 @@ class Pair:
     #: apart by an order made there, every track read, and rekordbox not written since. False
     #: too where no sync said, as in a record from before.
     order_told: bool = False
+    #: R-3195. The rows of the rekordbox side read as each account track's, by remote identifier,
+    #: each content id with the UUID its collection row had, so another given the same id is not
+    #: it. EVERY ROW ONCE READ SO IS KEPT WHILE IT STANDS, since a file cut short or an ISRC taken off
+    #: says nothing of whose it was, and a removal is read as the track's only off one named
+    #: alone. Said anew by each snapshot, and empty where none said, as in a record from before.
+    matched: Mapping[str, Mapping[str, str]] = field(default_factory=lambda: MappingProxyType({}))
+    #: U1220. The highest update count of the rekordbox database anything here was remembered
+    #: at. A database counting lower is an older copy put back. None where no write said, as in
+    #: a record from before it was kept, which reads as it always did.
+    counted: int | None = None
+    #: U1220. When what this remembers of rekordbox was let go of, the database having been
+    #: replaced, until a snapshot says it anew. What a write recorded before then says of
+    #: rekordbox describes the database replaced.
+    forgotten: str = ""
+    #: U1238. The name the twin carries in rekordbox that a sync did not give it, so a person's,
+    #: which stands whatever the account's is named while the twin carries it.
+    own_name: str = ""
+    #: The account name a rename is giving the twin, from before its commit until it is recorded.
+    naming: str = ""
 
     @property
     def side_skipped(self) -> bool:
@@ -466,7 +509,51 @@ class Pair:
             record["put_before"] = list(self.put_before)
         if self.order_told:
             record["order_told"] = True
+        if self.matched:
+            record["matched"] = {track: dict(rows) for track, rows in sorted(self.matched.items())}
+        if self.counted is not None:
+            record["counted"] = self.counted
+        if self.forgotten:
+            record["forgotten"] = self.forgotten
+        if self.own_name:
+            record["own_name"] = self.own_name
+        if self.naming:
+            record["naming"] = self.naming
         return record
+
+    @property
+    def remembers_rekordbox(self) -> bool:
+        """Whether anything here says what rekordbox held or how it stood (U1220)."""
+        order = self.order_left
+        return bool(
+            self.rekordbox is not None
+            or self.owed
+            or self.order_told
+            or self.matched
+            or order is not None
+            and order.rekordbox
+        )
+
+    def without_rekordbox(self, at: str) -> Pair:
+        """This pair with nothing remembered of rekordbox, let go of ``at`` (U1220).
+
+        THE ACCOUNT'S SIDE STAYS WHOLE, since the account is as it was: what it held, its
+        dates, readings and orders, what it withdrew, and the ``asked`` tracks, which say what
+        a write put there and are read past ``at`` alone. ``links`` stay, a match being read
+        only while its row is there. NO REMOVAL IS READ FROM WHAT IS LEFT, since a track
+        rekordbox lacks is one it was never known to hold.
+        """
+        order = self.order_left
+        return replace(
+            self,
+            rekordbox=None,
+            owed=(),
+            order_told=False,
+            matched=MappingProxyType({}),
+            order_left=None if order is None else order.without_rekordbox(),
+            counted=None,
+            forgotten=at,
+        )
 
 
 #: The two sides a released playlist is recorded under.
@@ -711,6 +798,12 @@ class PairStore:
             raise refused("says which tracks an order put before another as something that is not ids")
         if not isinstance(value.get("order_told", False), bool):
             raise refused("says whether its orders are as they were made as something that is not yes or no")
+        counted = value.get("counted")
+        if counted is not None and type(counted) is not int:
+            raise refused("says the update count of the database it was read from as something that is not one")
+        forgotten = value.get("forgotten", "")
+        if not isinstance(forgotten, str):
+            raise refused("says when it let go of rekordbox as something that is not a time")
         return Pair(
             account_id=account_id,
             rekordbox_id=rekordbox_id,
@@ -743,6 +836,11 @@ class PairStore:
             owed=tuple(owed),
             put_before=tuple(put_before),
             order_told=value.get("order_told", False),
+            matched=_matched(value.get("matched")),
+            counted=counted,
+            forgotten=forgotten,
+            own_name=str(value.get("own_name") or ""),
+            naming=str(value.get("naming") or ""),
         )
 
     def _stop_reading(self, account_id: str, value: Any) -> StopReading:
@@ -769,16 +867,27 @@ class PairStore:
             after_at="" if after is None else after["at"],
         )
 
-    def _write(self, pairs: Mapping[str, Pair], document: Document | None = None) -> None:
+    def recorded_library(self) -> str:
+        """The volume the record says it is of, whichever library this store was opened for."""
+        _found, raw = config.read_json(self.path, self._unusable)
+        named = raw.get("library_id") if isinstance(raw, Mapping) else None
+        if not isinstance(named, str) or not named.strip():
+            raise self._unusable("it names no library")
+        return named
+
+    def _write(
+        self, pairs: Mapping[str, Pair], document: Document | None = None, *, drive: str | None = None
+    ) -> None:
         """Write the pairs, and the rest of the document as it was read or as given.
 
         The rest is READ AGAIN HERE when none is given, under the caller's lock,
-        so a write of the pairs alone never drops what another sync recorded.
+        so a write of the pairs alone never drops what another sync recorded. ``drive`` is the
+        volume the record is of from now on, this library's own where none is given.
         """
         rest = document if document is not None else self._document()
         payload: dict[str, Any] = {
             "version": PAIRS_VERSION,
-            "library_id": self.cfg.library.volume_id,
+            "library_id": drive or self.cfg.library.volume_id,
             "pairs": {key: pair.to_json() for key, pair in sorted(pairs.items())},
         }
         if rest.folders:
@@ -857,6 +966,7 @@ class PairStore:
         asked: Mapping[str, Mapping[str, str]] | None = None, owed: Sequence[str] = (),
         put_before: Sequence[str] = (),
         ways_before: Sequence[tuple[str, Way]] = (), order_told: bool = False,
+        matched: Mapping[str, Mapping[str, str]] | None = None,
     ) -> Pair:
         """Record what a side holds now that it was written. A side passed None is kept.
 
@@ -869,8 +979,9 @@ class PairStore:
         what is kept of the adds of writes before this one, and only with a side,
         as ``owed`` (R-3070) replaces the tracks held owed their place, ``ways_before``
         (R-3085) the ways the account's order went before it, ``order_told`` (R-3113)
-        what is held of the two orders and ``put_before`` (R-3131) the tracks an order
-        put before one not read.
+        what is held of the two orders, ``put_before`` (R-3131) the tracks an order put
+        before one not read and ``matched`` (R-3195) the rows each track was read as, which
+        one that does not say them lets go of.
         """
         with self._locked():
             pairs = self._load()
@@ -914,6 +1025,9 @@ class PairStore:
                 owed=tuple(owed) if moved else held.owed,
                 put_before=tuple(put_before) if moved else held.put_before,
                 order_told=bool(order_told) if moved else held.order_told,
+                matched=_matched(matched) if moved else held.matched,
+                # U1220. ONLY REKORDBOX'S OWN SIDE SAYS IT ANEW.
+                forgotten="" if rekordbox is not None else held.forgotten,
             )
             pairs[str(account_id)] = pair
             self._write(pairs)
@@ -935,6 +1049,14 @@ class PairStore:
             pairs[str(account_id)] = pair
             self._write(pairs)
             return pair
+
+    def named(self, account_id: str, *, name: str, own: str = "") -> Pair | None:
+        """Keep the account's name a twin was given or judged by, and ``own``, a person's for it (U1238)."""
+        return self._replace(account_id, name=str(name), own_name=str(own), naming="")
+
+    def naming(self, account_id: str, name: str) -> Pair | None:
+        """Note the account name a rename is about to give a twin, or ``""`` for none (U1238)."""
+        return self._replace(account_id, naming=str(name))
 
     def see(self, account_id: str, order: Sequence[str], *, at: str) -> Pair | None:
         """Keep one reading of a pending order's account playlist, read at ``at`` (U231).
@@ -962,6 +1084,19 @@ class PairStore:
         self._replace(account_id, order_told=False)
         return True
 
+    def saw_rows(self, account_id: str, seen: Mapping[str, Mapping[str, str]]) -> None:
+        """Keep each row now read as a track's beside those its record names, before a sync writes (R-3195).
+
+        One that stops or skips a side records no snapshot, and what it read of a row is not read
+        again once that row's file or ISRC is changed. A TRACK WITH NO RECORD IS GIVEN NONE.
+        """
+        held = self.get(account_id)
+        if held is None:
+            return
+        now = {track: {**seen.get(track, {}), **rows} for track, rows in held.matched.items()}
+        if now != held.matched:
+            self._replace(account_id, matched=_matched(now))
+
     def leave_order(self, account_id: str, order: OrderLeft | None, ways: Sequence[Way]) -> Pair | None:
         """Keep the order a write that recorded no snapshot left on each side, or None, as :meth:`see` (R-3038).
 
@@ -969,6 +1104,45 @@ class PairStore:
         where it is said last (R-3041).
         """
         return self._replace(account_id, order_left=order, order_ways=_latest(ways))
+
+    def count(self, account_id: str, usn: int) -> Pair | None:
+        """Say the database this pair is remembered from had counted ``usn`` updates, never lower than said (U1220)."""
+        held = self.get(account_id)
+        if held is None or held.counted is not None and held.counted >= usn:
+            return held
+        return self._replace(account_id, counted=int(usn))
+
+    def forget_rekordbox(self, *, above: int | None = None, drive: str | None = None) -> tuple[str, ...]:
+        """Let go of what every pair remembers of rekordbox, its database having been replaced (U1220).
+
+        ``above`` keeps to the pairs remembered from a database that had counted more updates
+        than that one, which an older copy put back by hand is told by. WHEN IS KEPT ON EACH, one
+        that remembered nothing too, since a write that stopped before then says what the old
+        database held. ``drive`` is the volume a recovery put the record on, which it is of from
+        this same write on, or every sync there would refuse it as another library's (R-3307).
+        Answers the account ids of those that did remember something.
+        """
+        with self._locked():
+            pairs = self._load()
+            going = [
+                one for one in pairs.values() if above is None or one.counted is not None and one.counted > above
+            ]
+            at = timestamp()
+            for one in going:
+                pairs[one.account_id] = one.without_rekordbox(at)
+            if going or drive:
+                self._write(pairs, drive=drive)
+            return tuple(sorted(one.account_id for one in going if one.remembers_rekordbox))
+
+    def set_aside(self) -> Path:
+        """Move the record aside with all it holds, for a recovery that cannot read it (R-3307).
+
+        THE NEXT SYNC THEN KNOWS NO PAIR, so it takes nothing off either side.
+        """
+        with self._locked():
+            aside = self.path.with_name(f"{self.path.name}.unreadable-{timestamp().replace(':', '')}")
+            self.path.replace(aside)
+            return aside
 
     def date(self, account_id: str, dates: Mapping[str, str]) -> Pair | None:
         """Keep the account's added dates beside the snapshot held, which stays as it was (R-3035).

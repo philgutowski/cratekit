@@ -58,8 +58,10 @@ KEBAB_LITERALS = {
     'swipe/serve_cli.py': ['swipe-serve-unavailable'],
     # 2026-12-01, U1009: U994's wait reasons, spelled so crate status loads no engine.
     # 2026-12-08, U1080: the volume refusals its live blockers read as the volume away.
+    # 2026-12-29, U1235: a plan over the removal limit, its wait reason.
     'swipe/status.py': [
-        'backup-not-fresh', 'library-volume-mismatch', 'library-volume-unmounted', 'rekordbox-running',
+        'backup-not-fresh', 'library-volume-mismatch', 'library-volume-unmounted',
+        'over-removal-limit', 'rekordbox-running',
     ],
     'swipe/service.py': [
         # 2026-12-29, U1229: 'swipe-deal-busy', a third deal told to try again.
@@ -79,13 +81,18 @@ KEBAB_LITERALS = {
     # waits, its wait reasons and its thread's name.
     'swipe/auto_apply.py': [
         'backup-acknowledgment-backup-too-old', 'backup-facts-unreadable', 'backup-not-fresh',
+        'backup-running',  # 2026-12-29, U1237
+        'database-backup-running',  # 2026-12-29, U1237
         'decision-digest-mismatch', 'internal-error', 'library-volume-mismatch',
-        'library-volume-unmounted', 'plan-changed', 'plan-refused', 'rehearsal-refused',
+        # 2026-12-29, U1235: a plan over the removal limit, its wait reason.
+        'library-volume-unmounted', 'over-removal-limit', 'plan-changed', 'plan-refused', 'rehearsal-refused',
         'rekordbox-running', 'swipe-auto-apply', 'trash-unavailable', 'trash-unreachable',
         'volume-away',
     ],  # 2026-12-01, U1036: a Trash the service cannot write, and its wait reason.
     'swipe/approve.py': [  # 2026-12-01, U1010: a phone's Approve joined.
-        'approval-not-allowed', 'approval-nothing-waits', 'approval-stale', 'approval-waits',
+        # 2026-12-29, U1235: a plan over the removal limit, refused to a phone nobody tapped.
+        'approval-not-allowed', 'approval-nothing-waits', 'approval-over-limit', 'approval-stale',
+        'approval-waits',
     ],
     'swipe/landing.py': [  # 2026-12-22, U1187: a phone's Approve of a landing joined.
         'decision-digest-mismatch', 'decision-stale', 'internal-error', 'landing-not-allowed',
@@ -135,6 +142,7 @@ LITERAL_HOLDERS = {
     # 2026-12-01, U994: the refusals the unattended apply classes as waits, and its own.
     'swipe/auto_apply.py': [  # U1010 adds the bound answer's refusal, read as plan-changed.
         'backup-acknowledgment-backup-too-old', 'backup-facts-unreadable',
+        'database-backup-running',  # 2026-12-29, U1237
         'decision-digest-mismatch', 'internal-error', 'library-volume-mismatch',
         'library-volume-unmounted', 'rekordbox-running', 'trash-unavailable',
     ],  # 2026-12-01, U1036: the Trash refusal, read as trash-unreachable.
@@ -163,7 +171,14 @@ NAMED_WITH_OWN = {
     'swipe/auto_apply.py': ['rekordbox-running'],
 }
 
+NAMED_WITH_INTEGER = frozenset({
+    # 2026-12-29, U1237: how many runs a backup may hold off, beside the refusal it reads.
+    'swipe/auto_apply.py',
+})
+
 LITERAL_HOLDERS_WITH_INTEGER = frozenset({
+    # 2026-12-29, U1237: how many runs a backup may hold off, beside the refusal it reads.
+    'swipe/auto_apply.py',
     'swipe/deal_cli.py',  # 2026-12-01, U986: the deal's default count beside its refusal.
     'swipe/phones.py',  # 2026-12-01, U993: the code's length and life beside a refusal.
     'swipe/service.py',  # 2026-12-01, U993: the routes' bounds and statuses.

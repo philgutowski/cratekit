@@ -785,7 +785,8 @@ def _pair_fields(summary: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _move_fields(summary: Mapping[str, Any]) -> dict[str, Any]:
-    """The pass's twins to move as the record keeps them (U1204); no field while no folder is mapped."""
+    """The pass's twins to move as the record keeps them (U1204); no field while neither
+    a folder nor a word (U1219) is mapped."""
     moves = summary.get(sync_owned_step.MOVES_KEY)
     if not isinstance(moves, Mapping):
         return {}
@@ -803,8 +804,11 @@ def _move_words(firing: _Firing) -> str:
         return "; the twins to move were not planned, the pass's twin_moves row says why"
     if state != sync_owned_step.WAITING:
         return ""
+    # U1219. A word is no folder of the account's, so with one mapped the line says both.
+    cfg = _config_or_none()
+    changed = "home" if cfg is not None and cfg.outbound.twin_name_homes else "folder"
     return (
-        f"; twins whose folder changed wait to move at {firing.fields['twin_moves_gate']} "
+        f"; twins whose {changed} changed wait to move at {firing.fields['twin_moves_gate']} "
         f"under run {firing.fields['twin_moves_run']}, nothing answered"
     )
 

@@ -44,6 +44,7 @@
         "backup": {
           "database": {
             "age_seconds": null,
+            "changed_at": null,
             "completed_at": "2026-01-03T12:00:00+00:00",
             "last_run": {
               "seconds": null,
@@ -93,6 +94,7 @@
         "swipe": {
           "blockers": [],
           "last_apply": null,
+          "over_limit": null,
           "reason": "none",
           "waiting": {}
         },

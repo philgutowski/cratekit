@@ -110,13 +110,7 @@ def waiting(history: Iterable[answers.Recorded]) -> tuple[answers.Recorded, ...]
 
 def replaced(history: Sequence[answers.Recorded]) -> tuple[answers.Recorded, ...]:
     """Every energy answer still waiting that is not its row's standing one, in arrival order."""
-    stands = {one.energy.arrival for one in answers.latest(history).values() if one.energy is not None}
-    return tuple(
-        one for one in history
-        if one.answer.kind is answers.Kind.ENERGY
-        and one.state is answers.State.WAITING
-        and one.arrival not in stands
-    )
+    return answers.replaced(history, answers.Kind.ENERGY)
 
 
 @dataclass(frozen=True, slots=True)
@@ -136,9 +130,7 @@ class EnergyPlan:
     @property
     def settled(self) -> tuple[plan.Planned, ...]:
         """The answers settled with their reason: no effect and kept, the replaced among them."""
-        return tuple(
-            one for one in (*self.answers, *self.replaced) if one.answer in (plan.NO_EFFECT, plan.KEPT)
-        )
+        return plan.settled(self.answers, self.replaced)
 
     @property
     def writes(self) -> bool:

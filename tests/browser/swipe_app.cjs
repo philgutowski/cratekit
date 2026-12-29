@@ -1630,7 +1630,7 @@ const scenarios = {
     await page.click("#approve-button");
     await page.waitForFunction(() => document.querySelector("#approval-counts").textContent
       === "Ready to apply: 3 to delete, 1 favourite, 2 genres");
-    assert.deepEqual(fake.approvals, [{ digest: "d1" }]);
+    assert.deepEqual(fake.approvals, [{ digest: "d1", by_hand: true }], "a tap says it is one (U1235)");
     // The Mac's rules refused: the status line says why, though the Mac's own status
     // reads a person is needed, until the next status read.
     fake.approveReplies.push([409, "approval-waits", "rekordbox_open"]);
@@ -1666,7 +1666,7 @@ const scenarios = {
     await page.waitForFunction(() => document.querySelector("#approval").hidden
       && /^Applied just now: 3 deleted, 1 favourited, 2 genres$/.test(document.querySelector("#mac-status").textContent));
     assert.equal(await page.$eval("#approval-note", (el) => el.textContent), "Approved: applied on the Mac, just now");
-    assert.deepEqual(fake.approvals, [{ digest: "d1" }, { digest: "d2" }, { digest: "d2" }, { digest: "d2" }]);
+    assert.deepEqual(fake.approvals, ["d1", "d2", "d2", "d2"].map((digest) => ({ digest, by_hand: true })));
     assert.ok(fake.log.filter((r) => r.path === "/api/v1/approve").every((r) => r.method === "POST"));
     return page;
   },
@@ -1681,12 +1681,12 @@ const scenarios = {
       await controlled(page);
       const now = await page.evaluate(() => Date.now());
       fake.status = { reason: "toString", waiting: 0, applying: false, last_apply: {
-        at: new Date(now - 5 * 60 * 1000).toISOString(), run_id: "r1", actor: "app", removed: 0, favourited: 1, genres: 1 } };
+        at: new Date(now - 5 * 60 * 1000).toISOString(), run_id: "r1", actor: "app", removed: 0, favourited: 0, genres: 0, vocals: 1, energy: 2 } };
       await startDeck(page);
-      await page.waitForFunction(() => document.querySelector("#mac-status").textContent === "Applied 5m ago: 1 favourited, 1 genre");
+      await page.waitForFunction(() => document.querySelector("#mac-status").textContent === "Applied 5m ago: 1 vocals answer, 2 energy bands");
       // U1048: with no Approve offered, the line is read in the Stats sheet, not on the deck.
       assert.equal(await page.$eval("#notice", (el) => getComputedStyle(el).display), "none");
-      assert.equal(await page.$eval("#stats-mac", (el) => el.textContent), "Applied 5m ago: 1 favourited, 1 genre");
+      assert.equal(await page.$eval("#stats-mac", (el) => el.textContent), "Applied 5m ago: 1 vocals answer, 2 energy bands");
       await packed(page, 40);
       fake.status = { reason: "backup_stale", waiting: 1, last_apply: null, applying: false };
       await swipe(page, "like");
@@ -1831,7 +1831,7 @@ const scenarios = {
     assert.equal(await page.$eval("#auto-approve", (el) => el.checked), false);
     await page.click("#approve-button");
     for (let i = 0; i < 50 && fake.approvals.length === sent; i += 1) await page.waitForTimeout(20);
-    assert.deepEqual(fake.approvals.slice(sent), [{ digest: "d3" }], "a tap sends it");
+    assert.deepEqual(fake.approvals.slice(sent), [{ digest: "d3", by_hand: true }], "a tap sends it");
     await shot(page, "auto-approve-stats");
     return page;
   },
@@ -1925,6 +1925,56 @@ const scenarios = {
     await send(page);
     for (let i = 0; i < 100 && !fake.approvals.length; i += 1) await page.waitForTimeout(20);
     assert.deepEqual(fake.approvals, [{ digest: "d2" }]);
+    return page;
+  },
+
+  async auto_approve_over_limit(browser) {
+    // U1235: a plan that removes more than the Mac applies unasked is sent on its own
+    // once and refused, and Stats then offers one Approve to tap though automatic is on;
+    // the tap says a person made it. A plan back within the limit goes on its own again.
+    const fake = new Fake();
+    const page = await open(browser, fake, { origin: SECURE });
+    await autoOn(page);
+    await controlled(page);
+    await startDeck(page);
+    await packed(page, 40);
+    const over = { remove: 73, limit: 50 };
+    fake.status = { reason: "needs_person", waiting: 2, last_apply: null, applying: false, blockers: [], over_limit: over };
+    fake.approval = { waiting: true, digest: "d1", over_limit: over, counts: { remove: 73, favourite: 0, genres: 0, vocals: 0 } };
+    fake.approveReplies.push([409, "approval-over-limit"]);
+    await swipe(page, "dislike");
+    await send(page);
+    for (let i = 0; i < 100 && !fake.approvals.length; i += 1) await page.waitForTimeout(20);
+    await page.waitForFunction(() => !document.querySelector("#approve-button").hidden
+      && !document.querySelector("#approve-button").disabled);
+    await swipe(page, "like");
+    await send(page);
+    await page.waitForTimeout(400);
+    assert.deepEqual(fake.approvals, [{ digest: "d1" }], "sent on its own once, never again while over the limit");
+    await deckShowsNoApproval(page, "over the limit");
+    await openStats(page);
+    assert.equal(await page.$eval("#auto-approve", (el) => el.checked), true, "automatic stays on");
+    assert.equal(await page.$eval("#stats-mac", (el) => el.textContent),
+      "2 answers waiting for your OK: 73 to delete, over the Mac's limit of 50");
+    await shot(page, "auto-approve-over-limit");
+    await page.click("#approve-button");
+    for (let i = 0; i < 100 && fake.approvals.length < 2; i += 1) await page.waitForTimeout(20);
+    assert.deepEqual(fake.approvals.slice(1), [{ digest: "d1", by_hand: true }], "the tap says a person made it");
+    await closeStats(page);
+    // The Mac could not count them: said so, never as none.
+    fake.status = { ...fake.status, over_limit: { remove: null, limit: 50 } };
+    fake.approval = { ...fake.approval, waiting: false, digest: null };
+    await swipe(page, "like");
+    await send(page);
+    await page.waitForFunction(() => document.querySelector("#mac-status").textContent
+      === "2 answers waiting on the Mac: the Mac could not count the deletes");
+    // Within the limit: no tap needed.
+    fake.status = { ...fake.status, over_limit: null };
+    fake.approval = { waiting: true, digest: "d2", over_limit: null, counts: { remove: 50, favourite: 0, genres: 0, vocals: 0 } };
+    await swipe(page, "like");
+    await send(page);
+    for (let i = 0; i < 100 && fake.approvals.length < 3; i += 1) await page.waitForTimeout(20);
+    assert.deepEqual(fake.approvals.slice(2), [{ digest: "d2" }]);
     return page;
   },
 
@@ -2927,6 +2977,96 @@ const scenarios = {
     return page;
   },
 
+  async answer_words(browser) {
+    // U1247: the answer a track is filed under reads "now" while nobody has set one by
+    // hand, a hand answer reads "by hand" or "you" alone, and no button says model.
+    const ids = ["vocals-yes", "vocals-no", "energy-low", "energy-medium", "energy-high", "energy-peak"];
+    const label = { "vocals-yes": "Vocals", "vocals-no": "No vocals", "energy-low": "Low", "energy-medium": "Med",
+      "energy-high": "High", "energy-peak": "Peak" };
+    const read = (page) => page.evaluate((all) => all.map((id) => {
+      const b = document.querySelector(`#${id}`);
+      return [id, b.querySelector(".tag").textContent, b.classList.contains("model"), b.getAttribute("aria-label"),
+        getComputedStyle(b).borderTopStyle];
+    }), ids);
+    // The words and the outlines a card should show; every other button shows neither.
+    const holds = async (page, words, outlined, why) => {
+      assert.deepEqual(await read(page), ids.map((id) => [id, words[id] || "", outlined.includes(id),
+        words[id] === "now" ? `${label[id]}, current, not checked by you` : null,
+        // A chosen button is drawn solid; the outline is dashed on the current answer beside it.
+        outlined.includes(id) && !["you", "by hand"].includes(words[id]) ? "dashed" : "solid"]), why);
+      assert.doesNotMatch(await page.evaluate(() => document.body.textContent), /\bmodel/i, why);
+    };
+    const dealt = async (given) => {
+      const page = await open(browser, new Fake({ address: () => given }));
+      await startDeck(page);
+      return page;
+    };
+    const filed = { vocals: "yes", energy_band: "medium" };
+    let page = await dealt(filed);
+    await holds(page, { "vocals-yes": "now", "energy-medium": "now" }, ["vocals-yes", "energy-medium"], "no hand answer");
+    // An answer given here: equal to the current one, then one that differs, then Peak.
+    await page.click("#vocals-yes");
+    await page.click("#energy-medium");
+    await holds(page, { "vocals-yes": "you", "energy-medium": "you" }, ["vocals-yes", "energy-medium"], "given here, equal");
+    await page.click("#vocals-no");
+    await page.click("#energy-low");
+    await holds(page, { "vocals-no": "you", "energy-low": "you" }, ["vocals-yes", "energy-medium"], "given here, differing");
+    await page.click("#energy-peak");
+    await holds(page, { "vocals-no": "you", "energy-peak": "you" }, ["vocals-yes", "energy-medium"], "Peak given here");
+    // Taken back, the current answer reads now again.
+    await page.click("#history-button");
+    await page.waitForSelector("#history-list .undo");
+    while (await page.$("#history-list .undo")) await page.click("#history-list .undo >> nth=0");
+    await page.click("#screen-history [data-close]");
+    await holds(page, { "vocals-yes": "now", "energy-medium": "now" }, ["vocals-yes", "energy-medium"], "both taken back");
+    await page.close();
+    for (const [given, words, outlined, why] of [
+      [{ hand_vocals: "yes", hand_energy: "medium" }, { "vocals-yes": "by hand", "energy-medium": "by hand" },
+        ["vocals-yes", "energy-medium"], "by hand, equal"],
+      [{ hand_vocals: "no", hand_energy: "high" }, { "vocals-no": "by hand", "energy-high": "by hand" },
+        ["vocals-yes", "energy-medium"], "by hand, differing"],
+      [{ hand_energy: "peak" }, { "vocals-yes": "now", "energy-peak": "by hand" }, ["vocals-yes", "energy-medium"], "Peak by hand"],
+      [{ energy_split: false }, { "vocals-yes": "now", "energy-medium": "no split" }, ["vocals-yes"], "no energy split"],
+      [{ energy_band: null }, { "vocals-yes": "now" }, ["vocals-yes"], "no band"],
+      [{ vocals: null, energy_band: undefined, energy_split: undefined, hand_vocals: undefined, hand_energy: undefined },
+        {}, [], "an old pack with none of the fields"],
+    ]) {
+      page = await dealt({ ...filed, ...given });
+      await holds(page, words, outlined, why);
+      await page.close();
+    }
+    return null;
+  },
+
+  async answer_words_fit(browser) {
+    // U1247: the longest word each button can show fits inside it at the phone's width, light and dark.
+    for (const scheme of ["light", "dark"]) {
+      for (const [name, given, longest] of [
+        ["now", { vocals: "no", energy_band: "medium" }, "now"],
+        ["by-hand", { vocals: "yes", energy_band: "medium", hand_vocals: "no", hand_energy: "peak" }, "by hand"],
+        ["no-split", { vocals: "yes", energy_split: false }, "no split"],
+      ]) {
+        const page = await open(browser, new Fake({ address: () => given }), { scheme });
+        await startDeck(page);
+        const drawn = await page.$$eval(".vocals .big, .energy .big", (all) => all.map((b) => {
+          const tag = b.querySelector(".tag");
+          const box = b.getBoundingClientRect();
+          const range = document.createRange();
+          range.selectNodeContents(tag);
+          const text = range.getBoundingClientRect();
+          return { text: tag.textContent, lines: range.getClientRects().length,
+            inside: !tag.textContent || (text.left >= box.left + 2 && text.right <= box.right - 2
+              && text.top >= box.top && text.bottom <= box.bottom) };
+        }));
+        assert.ok(drawn.some((one) => one.text === longest), `${name} is on a button`);
+        for (const one of drawn) assert.ok(one.inside && one.lines <= 1, `${name} ${scheme}: "${one.text}" fits its button`);
+        await shot(page, `answers-${name}-${scheme}`);
+        await page.close();
+      }
+    }
+    return null;
+  },
+
   async favourite_held(browser) {
     // U1063: a track the Mac dealt as a favourite shows the heart held, with its label.
     const fake = new Fake({ address: () => ({ favorite: true }) });
@@ -3102,7 +3242,8 @@ const scenarios = {
     await startDeck(page);
     assert.ok(await page.$eval("#energy-peak", (b) => b.classList.contains("chosen")));
     assert.match(await page.textContent("#energy-peak .tag"), /by hand/);
-    assert.match(await page.textContent("#energy-high .tag"), /model/, "the level's band is still the model's");
+    assert.equal(await page.textContent("#energy-high .tag"), "", "a person has set the band, so High is not said as current");
+    assert.ok(await page.$eval("#energy-high", (b) => b.classList.contains("model")), "the level's band keeps its outline");
     assert.ok(!(await page.$eval("#energy-high", (b) => b.classList.contains("chosen"))));
     return page;
   },

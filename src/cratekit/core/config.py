@@ -215,9 +215,8 @@ from cratekit.core.config_schema import (
 from cratekit.core.config_schema import (
     TOOLS_DIR_KEY as TOOLS_DIR_KEY,
 )
-from cratekit.core.config_schema import (
-    TWIN_HOMES_KEY as TWIN_HOMES_KEY,
-)
+from cratekit.core.config_schema import TWIN_HOMES_KEY as TWIN_HOMES_KEY
+from cratekit.core.config_schema import TWIN_NAME_HOMES_KEY as TWIN_NAME_HOMES_KEY
 from cratekit.core.config_schema import (
     OutboundConfig as OutboundConfig,
 )
@@ -1122,14 +1121,15 @@ def lock_within(
         os.close(fd)  # closing the descriptor releases the lock; the file stays
 
 
-def lock_now(path: Path) -> tuple[Any, bool]:
+def lock_now(path: Path, *, shared: bool = False) -> tuple[Any, bool]:
     """Open the lock file at ``path`` and take its lock without waiting.
 
     Returns the open handle, whose close releases the lock, and whether the lock
     was had. A lock held elsewhere is ``False`` with the handle open, so the
     caller can quote the holder's words from the file. Opened at 0600 through
     ``os.open``. A platform with no advisory locks reads as had. On any other
-    failure the handle is closed and the failure leaves as itself.
+    failure the handle is closed and the failure leaves as itself. ``shared``
+    takes the lock beside other shared holders, and never beside one alone.
     """
     mkdir_private(path.parent)
     handle = os.fdopen(os.open(path, os.O_CREAT | os.O_RDWR, PRIVATE_FILE_MODE), "r+")
@@ -1139,7 +1139,7 @@ def lock_now(path: Path) -> tuple[Any, bool]:
         except ImportError:  # pragma: no cover - POSIX only in practice
             return handle, True
         try:
-            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fcntl.flock(handle, (fcntl.LOCK_SH if shared else fcntl.LOCK_EX) | fcntl.LOCK_NB)
         except BlockingIOError:
             return handle, False
     except BaseException:

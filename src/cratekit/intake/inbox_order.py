@@ -1,10 +1,11 @@
 """The order INBOX and its Archive's years read in, newest batch on top (U1119, U1120).
 
 PURE: rows in, the target order out. A folder's LIVE children are ordered,
-removed rows never read. In INBOX, the playlist every landing fills with the
-rows awaiting analysis comes first and the Archive folder last; between them
-every ordinary playlist reads newest first by when it was created, a tie going
-to the higher identifier. A year of the Archive has no pins. A node
+removed rows never read. In INBOX every ordinary playlist reads newest first by
+when it was created, or, for one a later landing added tracks to, by that
+landing (U1217), a tie going to the higher identifier; then the Archive folder,
+and under it the playlist every landing fills with the rows awaiting analysis,
+a work list and not music to play (U1248). A year of the Archive has no pins. A node
 that is not an ordinary playlist (a folder other than Archive, a smart playlist, a
 row of no recorded kind) is never sorted among the batches: it keeps its slot.
 
@@ -16,16 +17,17 @@ each a gate left waiting. The identifier is the same before and after.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
 from cratekit.core import rb_writer
 
-#: What each live child is to the order: pinned first, pinned last, sorted, or held in its slot.
-FIRST = "first"
+#: What each live child is to the order: the Archive folder after every batch, the
+#: work list under it (U1248), sorted, or held in its slot.
 LAST = "last"
+BOTTOM = "bottom"
 SORTED = "sorted"
 HELD = "held"
 #: The Old folder beside Archive, read just above it until a person removes it (U1120).
@@ -38,7 +40,8 @@ class Child:
 
     playlist_id: str
     role: str
-    #: When it was created, naive and local, or None when the row records none.
+    #: When it was created, or last gained a landing's tracks (U1217), naive and
+    #: local, or None when the row records none.
     created: datetime | None
     #: Its position now, ``Seq``, 0 when the row records none.
     seq: int
@@ -83,13 +86,18 @@ def _identifier(playlist_id: str) -> tuple[int, int, str]:
     return (0, int(playlist_id), "") if playlist_id.isdigit() else (1, 0, playlist_id)
 
 
-def child(row: Any, *, first: str | None = None, last: str | None = None) -> Child:
-    """A live row as a :class:`Child`. ``first`` names the ordinary playlist pinned first,
-    ``last`` the folder pinned last, both by name; ``None`` pins nothing.
+def child(
+    row: Any, *, last: str | None = None, bottom: str | None = None,
+    raised: Mapping[str, datetime] | None = None,
+) -> Child:
+    """A live row as a :class:`Child`. ``last`` names the folder read after every batch,
+    ``bottom`` the ordinary playlist read under it; ``None`` pins nothing.
 
     A FOLDER NAMED :data:`LEGACY_OLD` beside a ``last`` of another name is the
     Archive's old name (U1120): it reads just above the folder pinned last, so a
     landing leaves INBOX in order whether the rotation has renamed it yet or not.
+    ``raised`` is when a playlist last gained a landing's tracks, by identifier,
+    :func:`inbox_join.raised`'s answer, which wins over an earlier creation.
     """
     name = str(getattr(row, "Name", "") or "")
     if rb_writer.is_folder(row):
@@ -100,10 +108,13 @@ def child(row: Any, *, first: str | None = None, last: str | None = None) -> Chi
         else:
             role = HELD
     elif rb_writer.is_plain_playlist(row):
-        role = FIRST if first is not None and name == first else SORTED
+        role = BOTTOM if bottom is not None and name == bottom else SORTED
     else:
         role = HELD
-    return Child(str(row.ID), role, _local(getattr(row, "created_at", None)), _number(row.Seq))
+    created, later = _local(getattr(row, "created_at", None)), (raised or {}).get(str(row.ID))
+    if later is not None and (created is None or later > created):
+        created = later
+    return Child(str(row.ID), role, created, _number(row.Seq))
 
 
 def current(children: Iterable[Child]) -> list[Child]:
@@ -120,18 +131,18 @@ def _age(one: Child) -> tuple[bool, datetime, tuple[int, int, str]]:
 def target(children: Sequence[Child]) -> tuple[str, ...]:
     """The identifiers in the order the folder should read, each once.
 
-    The pinned first in their current order, then the middle, then the folder
-    read before last, then the pinned last. In the middle a held child keeps its
-    index and the sorted ones fill the other indices newest first.
+    The middle, then the folder read before last, then the one pinned last, then
+    the bottom. In the middle a held child keeps its index and the sorted ones
+    fill the other indices newest first.
     """
     now = current(children)
-    first = [one for one in now if one.role == FIRST]
     before_last = [one for one in now if one.role == BEFORE_LAST]
     last = [one for one in now if one.role == LAST]
+    bottom = [one for one in now if one.role == BOTTOM]
     middle = [one for one in now if one.role in (SORTED, HELD)]
     ordered = iter(sorted((one for one in middle if one.role == SORTED), key=_age, reverse=True))
     placed = [one if one.role == HELD else next(ordered) for one in middle]
-    return tuple(one.playlist_id for one in (*first, *placed, *before_last, *last))
+    return tuple(one.playlist_id for one in (*placed, *before_last, *last, *bottom))
 
 
 def repositioned(children: Sequence[Child], order: Sequence[str]) -> tuple[str, ...]:
@@ -140,8 +151,32 @@ def repositioned(children: Sequence[Child], order: Sequence[str]) -> tuple[str, 
     return tuple(key for place, key in enumerate(order, start=1) if seq.get(key) != place)
 
 
+def moves(there: Sequence[Child], made: Sequence[Child]) -> tuple[tuple[str, int], ...]:
+    """Each child already there that ordering it with the ``made`` moves, ``(id, place now)``, by place."""
+    now = {one.playlist_id: one.seq for one in there}
+    changed = repositioned(there, target([*there, *made]))
+    return tuple(sorted(((key, now[key]) for key in changed if key in now), key=lambda one: (one[1], one[0])))
+
+
+def moves_said(moved: Iterable[tuple[str, int]]) -> list[str]:
+    """Each of :func:`moves` as a change to the rehearsal rule, in words (U1119)."""
+    return [
+        f"the playlist {key} already in INBOX at place {place} moves, as INBOX is put newest first"
+        for key, place in moved
+    ]
+
+
+def order_said(root: str, moved: Sequence[tuple[str, int]], *, last: str | None, bottom: str) -> str:
+    """What a gate says of the rows :func:`moves` names: how many, and how INBOX reads after (U1248)."""
+    archive = f", then {last}" if last else ""
+    return (
+        f"{len(moved)} playlist(s) already in {root} move, so it reads newest first{archive}, "
+        f"then {bottom} last"
+    )
+
+
 __all__ = [
-    "ARCHIVE", "BEFORE_LAST", "FIRST", "HELD", "LAST", "LEGACY_OLD", "SORTED", "Child",
+    "ARCHIVE", "BEFORE_LAST", "BOTTOM", "HELD", "LAST", "LEGACY_OLD", "SORTED", "Child",
     "archive_display",
-    "child", "current", "repositioned", "target",
+    "child", "current", "moves", "moves_said", "order_said", "repositioned", "target",
 ]

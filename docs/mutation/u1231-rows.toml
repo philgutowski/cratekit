@@ -1,0 +1,234 @@
+name = "u1231"
+pass_kind = "full"
+
+[[rows]]
+id = "M01_excludes_sides"
+description = "the stores' side files are walked and mirrored again"
+file = "src/cratekit/modules/tools/backup_stores.py"
+surface = "user"
+tests = ["tests/test_backup_stores.py::test_a_side_file_that_comes_or_goes_after_the_walk_never_fails_a_backup", "tests/test_backup_stores.py::test_a_side_file_gone_at_the_walk_and_back_before_the_archive_does_not_refuse", "tests/test_backup_stores.py::test_every_store_kept_under_the_library_is_named_by_the_inventory"]
+old = '''for path in (*stores, *sides(stores)))'''
+new = '''for path in stores)'''
+
+[[rows]]
+id = "M02_excludes_by_ending"
+description = "any -shm file is left out by its ending alone"
+file = "src/cratekit/modules/tools/backup_stores.py"
+surface = "user"
+tests = ["tests/test_backup_stores.py::test_any_other_path_that_came_back_still_refuses_the_archive"]
+old = '''    return tuple(f"/{path}" for path in (*stores, *sides(stores)))'''
+new = '''    return (*(f"/{path}" for path in (*stores, *sides(stores))), "*.db-shm")'''
+
+[[rows]]
+id = "M03_mirror_excludes"
+description = "the walk and the mirror no longer leave the live files out"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_backup_stores.py::test_a_side_file_gone_at_the_walk_and_back_before_the_archive_does_not_refuse", "tests/test_backup_stores.py::test_an_answer_only_the_write_ahead_file_holds_is_in_the_backed_up_copy"]
+old = '''        *_library_excludes(cfg), *write_snapshots(cfg), *backup_stores.excludes(cfg),'''
+new = '''        *_library_excludes(cfg), *write_snapshots(cfg),'''
+
+[[rows]]
+id = "M04_review_undeclared"
+description = "the review queue is not named on its inventory entry"
+file = "src/cratekit/core/state_files.py"
+surface = "user"
+tests = ["tests/test_backup_stores.py::test_the_review_queue_is_backed_up_the_same_way", "tests/test_backup_stores.py::test_every_store_kept_under_the_library_is_named_by_the_inventory"]
+old = '''        store="queue.db",
+'''
+new = ''''''
+
+[[rows]]
+id = "M05_copy_main_file_alone"
+description = "the store is copied as its main file, without the log"
+file = "src/cratekit/modules/tools/backup_stores.py"
+surface = "user"
+tests = ["tests/test_backup_stores.py::test_an_answer_only_the_write_ahead_file_holds_is_in_the_backed_up_copy", "tests/test_backup_stores.py::test_the_review_queue_is_backed_up_the_same_way"]
+old = '''        live.backup(copy, progress=waiting)'''
+new = '''        target.write_bytes(source.read_bytes())'''
+
+[[rows]]
+id = "M06_copy_unchecked"
+description = "a copy that fails SQLite's check is kept"
+file = "src/cratekit/modules/tools/backup_stores.py"
+surface = "user"
+tests = ["tests/test_backup_stores.py::test_a_copy_that_does_not_pass_the_check_is_refused"]
+old = '''    if found != ["ok"]:'''
+new = '''    if not found:'''
+
+[[rows]]
+id = "M07_lock_forever"
+description = "a store that stays locked is waited on for good"
+file = "src/cratekit/modules/tools/backup_stores.py"
+surface = "user"
+tests = ["tests/test_backup_stores.py::test_a_store_that_stays_locked_is_given_up_on"]
+old = '''if status != sqlite3.SQLITE_DONE and time.monotonic() > deadline:'''
+new = '''if status != sqlite3.SQLITE_DONE and remaining > total:'''
+
+[[rows]]
+id = "M08_unread_is_absent"
+description = "a store that cannot be looked at reads as gone"
+file = "src/cratekit/modules/tools/backup_stores.py"
+surface = "user"
+tests = ["tests/test_backup_stores.py::test_a_store_that_cannot_be_looked_at_is_never_read_as_gone"]
+old = '''        raise StoreUnread(f"{path.name} could not be read: {exc}") from exc'''
+new = '''        return False'''
+
+[[rows]]
+id = "M09_failed_copy_passed_over"
+description = "a store that cannot be copied is passed over in the run"
+file = "src/cratekit/modules/tools/backup_stores.py"
+surface = "user"
+tests = ["tests/test_backup_stores.py::test_a_store_that_cannot_be_copied_fails_the_backup_and_names_it"]
+old = '''            except StoreUnread as exc:
+                return None, str(exc)'''
+new = '''            except StoreUnread:
+                pass'''
+
+[[rows]]
+id = "M10_failed_copy_not_planned"
+description = "a store that cannot be copied is left out of the plan"
+file = "src/cratekit/modules/tools/backup_stores.py"
+surface = "user"
+tests = ["tests/test_backup_stores.py::test_a_store_that_cannot_be_copied_fails_the_backup_and_names_it"]
+old = '''    entries.update(dict.fromkeys(stores, backup_record.DOUBT))
+'''
+new = ''''''
+
+[[rows]]
+id = "M11_side_archive_dropped"
+description = "the mirror's old side files are left beside the new copy"
+file = "src/cratekit/modules/tools/backup_stores.py"
+surface = "user"
+tests = ["tests/test_backup_stores.py::test_the_side_files_an_older_build_sent_are_archived_before_the_copy_is_sent"]
+old = '''    stale = (*sides(dict.fromkeys((*send, *gone))), *gone)'''
+new = '''    stale = tuple(gone)'''
+
+[[rows]]
+id = "M12_gone_not_archived"
+description = "a store removed from the library stays on the mirror"
+file = "src/cratekit/modules/tools/backup_stores.py"
+surface = "user"
+tests = ["tests/test_backup_stores.py::test_a_store_removed_from_the_library_is_archived"]
+old = '''    stale = (*sides(dict.fromkeys((*send, *gone))), *gone)'''
+new = '''    stale = sides(dict.fromkeys((*send, *gone)))'''
+
+[[rows]]
+id = "M13_back_not_asked"
+description = "a store found removed and there again is archived over"
+file = "src/cratekit/modules/tools/backup_stores.py"
+surface = "user"
+tests = ["tests/test_backup_stores.py::test_a_store_found_removed_and_there_again_refuses"]
+old = '''if archiving and self._quick else ()'''
+new = '''if archiving and not self._quick else ()'''
+
+[[rows]]
+id = "M14_came_back_keeps_record"
+description = "a run its own check refused keeps a record"
+file = "src/cratekit/modules/tools/backup_stores.py"
+surface = "user"
+tests = ["tests/test_backup_stores.py::test_a_store_found_removed_and_there_again_refuses"]
+old = '''            self.came_back = bool(gone)'''
+new = '''            self.came_back = False'''
+
+[[rows]]
+id = "M15_device_unasked"
+description = "a store is sent from a root on another volume"
+file = "src/cratekit/modules/tools/backup_stores.py"
+surface = "user"
+tests = ["tests/test_backup_stores.py::test_a_store_is_sent_only_while_the_root_is_the_volume_walked"]
+old = '''backup_record.still_removed(root, self._entry.root_dev, gone)'''
+new = '''backup_record.still_removed(root, root.stat().st_dev, gone)'''
+
+[[rows]]
+id = "M16_made_since_archived"
+description = "a store made while a full check runs is not sent"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_backup_stores.py::test_a_store_made_while_a_full_check_runs_is_sent_and_not_archived"]
+old = '''send=every if there and not move_nothing else there,'''
+new = '''send=there,'''
+
+[[rows]]
+id = "M17_move_nothing_archives"
+description = "a root told to move nothing archives the stores it lacks"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_backup_stores.py::test_a_root_holding_only_a_store_archives_nothing_from_the_mirror"]
+old = '''        gone=() if move_nothing else [store for store in every if store not in there],'''
+new = '''        gone=[store for store in every if store not in there],'''
+
+[[rows]]
+id = "M18_plan_ignores_stores"
+description = "the walk is compared without the stores"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_backup_stores.py::test_an_answer_only_the_write_ahead_file_holds_is_in_the_backed_up_copy", "tests/test_backup_stores.py::test_a_store_nobody_answered_is_a_skip_and_an_answer_in_the_log_is_a_change"]
+old = '''        before = backup_stores.walked(
+            cfg, backup_record.walk(root, excludes, hash_paths=hashed)
+        )'''
+new = '''        before = backup_record.walk(root, excludes, hash_paths=hashed)'''
+
+[[rows]]
+id = "M19_record_forgets_stores"
+description = "the record keeps no entry for a store"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_backup_stores.py::test_a_store_nobody_answered_is_a_skip_and_an_answer_in_the_log_is_a_change", "tests/test_backup_stores.py::test_a_quick_run_that_sends_no_store_keeps_what_the_record_held_of_it"]
+old = '''                    **backup_stores.settled(cfg, basis.entries, stores),
+'''
+new = ''''''
+
+[[rows]]
+id = "M20_record_keeps_the_plan"
+description = "the record keeps the plan's reading and not the copy sent"
+file = "src/cratekit/modules/tools/backup_stores.py"
+surface = "user"
+tests = ["tests/test_backup_stores.py::test_the_copy_sent_is_the_one_counted_and_recorded"]
+old = '''    return {**{store: planned[store] for store in names(cfg) if store in planned}, **sent}'''
+new = '''    return {**sent, **{store: planned[store] for store in names(cfg) if store in planned}}'''
+
+[[rows]]
+id = "M21_made_in_the_run_passes"
+description = "a store first made while a backup runs is passed over"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_backup_stores.py::test_a_first_store_made_while_a_backup_runs_is_no_success_and_the_next_sends_it"]
+old = '''            made = staging.unsent()'''
+new = '''            made = ""'''
+
+[[rows]]
+id = "M22_vanished_store_passes"
+description = "a store planned and gone at the send is passed over"
+file = "src/cratekit/modules/tools/backup_stores.py"
+surface = "user"
+tests = ["tests/test_backup_stores.py::test_a_store_gone_between_the_plan_and_the_send_is_no_backup_that_succeeded"]
+old = '''                    elif store in self._planned:'''
+new = '''                    elif not store:'''
+
+[[rows]]
+id = "M23_failed_send_settled"
+description = "a store whose send failed keeps the entry it had"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_backup_stores.py::test_a_failed_send_of_a_store_is_sent_again_by_the_next_quick_run"]
+old = '''*fed.get(QUICK_RESEND, ()), *fed.get(STORE_SEND, ())'''
+new = '''*fed.get(QUICK_RESEND, ()),'''
+
+[[rows]]
+id = "M24_restore_folds_nothing"
+description = "a restore of the mirror leaves the target's log in place"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_backup_stores.py::test_a_restore_folds_only_when_it_copies_the_mirror_and_never_in_a_rehearsal"]
+old = '''            backup_stores.fold_target(cfg, plan.target)'''
+new = '''            pass'''
+
+[[rows]]
+id = "M25_restore_drops_the_log"
+description = "a log that cannot be folded is deleted"
+file = "src/cratekit/modules/tools/backup_stores.py"
+surface = "user"
+tests = ["tests/test_backup_stores.py::test_a_log_that_cannot_be_folded_is_set_aside_and_never_lost"]
+old = '''            os.replace(log, _free(log.with_name(log.name + SET_ASIDE)))'''
+new = '''            log.unlink()'''

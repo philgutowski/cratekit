@@ -373,6 +373,34 @@ LATER_VERBS: tuple[Entry, ...] = (
             CLOUD_SYNC_UNREADABLE_GATE,
         ),
     ),
+    # ── An energy band set by hand (U1244) ──────────────────────────────────
+    Entry(
+        name="tag.energy",
+        summary=(
+            "put chosen rows in Low, Med or High by hand: the nearest level inside the band "
+            "and its hand mark on each file, any Peak mark taken off, and each track moved to "
+            "that band's playlist; writes file and tree"
+        ),
+        # In ``organize``, beside the writer it shares with a phone's band answer.
+        module="cratekit.organize.band_set_cli", builder="build", handler_key="tag.energy",
+        # No feature row or source script. Core, as ``tag.peak``.
+        emits=frozenset({"plan"}), output_schema="plan/1",
+        #: The file's level and marks, then the tree memberships in the same guarded session.
+        writes=frozenset({"files", "db_tree"}), destructive=True,
+        taxonomy_terms=("genre_energy",),
+        doctor_checks=(
+            "library.mounted", "rekordbox.closed", "rekordbox.pins", "library.paths_resolved",
+        ),
+        gates=(
+            GateSpec(
+                name="tag.energy.confirm", options=("apply", "abort"),
+                prompt="Put these tracks in this energy band, on their files and in rekordbox?",
+                #: Explicit (R34), for ``tag.rows.confirm``'s reason.
+                explicit=True, digest_source="plan",
+            ),
+            CLOUD_SYNC_UNREADABLE_GATE,
+        ),
+    ),
     # ── The needs genre backlog (U292) ──────────────────────────────────────
     Entry(
         name="tag.backlog",
@@ -427,22 +455,22 @@ LATER_VERBS: tuple[Entry, ...] = (
     Entry(
         name="inbox.rotate",
         summary=(
-            "move stale INBOX batches into INBOX / Archive / <year>, kept there "
-            "for good, never a playlist or a track removed"
+            "move stale INBOX batches into INBOX / Archive / <year>, and remove an "
+            "archived playlist another holds whole or 90 days old, never a track"
         ),
         module="cratekit.intake.rotate_cli", builder="build", handler_key="inbox.rotate",
         # The half of the source's rotation the aging report left to a person.
         feature_rows=(20,), source_scripts=("dj-inbox-rotation",), emits=frozenset({"plan"}),
         output_schema="plan/1",
-        #: The tree only: intake playlist nodes moved, Old renamed, folders made (U1120).
+        #: The tree only: intake playlist nodes moved or removed, Old renamed, folders made (U1232).
         writes=frozenset({"db_tree"}), destructive=True, taxonomy_terms=("inbox", "inbox_old"),
         doctor_checks=("library.mounted", "rekordbox.closed", "rekordbox.pins"),
         gates=(
             GateSpec(
                 name="inbox.rotate.approve", options=("approve", "abort"),
                 prompt=(
-                    "Move these batches into Archive's years and file these, "
-                    "keeping every playlist and every track?"
+                    "Move these batches into Archive's years, file these and remove these "
+                    "archived playlists, keeping every track?"
                 ),
                 #: Explicit (R34): a move changes where a person finds a playlist.
                 explicit=True, digest_source="plan",
@@ -942,7 +970,8 @@ LATER_VERBS: tuple[Entry, ...] = (
         summary=(
             "give every downloaded custom playlist on the account its permanent "
             "twin in rekordbox's Custom Playlists <year> folder, or in the folder its "
-            "account folder names or is mapped to, paired to stay one list, and move a twin "
+            "account folder or the first word of its name is mapped to, or its account folder "
+            "names, paired to stay one list, and move a twin "
             "there once it has one"
         ),
         module="cratekit.sync.twins_cli", builder="build", handler_key="sync.twins",
