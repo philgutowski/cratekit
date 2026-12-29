@@ -1,0 +1,786 @@
+{
+  "name": "u1223",
+  "pass_kind": "full",
+  "branch": "cloud/2005-tidal-call-time-limit",
+  "head": "1db10e86d",
+  "when": "2026-12-29 14:21 UTC",
+  "valid": true,
+  "invalid_reason": "",
+  "baseline_collected": 35173,
+  "baseline_exit": 1,
+  "pytest_runs": 42,
+  "state_guarded": "~/.config/cratekit (0 entries); ~/.local/state/cratekit (0 entries); the names directly under / (25)",
+  "reused_rows": 0,
+  "known_failures": 28,
+  "known_source": ".cloud-battery/baseline.txt",
+  "temp_place": "disk",
+  "temp_on_disk": 0,
+  "baseline_source": "read",
+  "baseline_note": "read from the battery's verdict, `.cloud-battery/verdict.json`, written by `cloud_battery.py compare` at 2026-12-29 14:21 UTC for commit `1db10e86d3ae`: the same commit on a clean tree, the same machine, checkout and interpreter, and the same known failures file",
+  "subset_baselines": 16,
+  "control": {
+    "id": "NULL_CONTROL",
+    "description": "Automatic control: append a comment line to src/cratekit/core/provider_gate.py. Semantically empty, so it must kill zero. Any death here means the measuring apparatus is broken, not the code.",
+    "file": "src/cratekit/core/provider_gate.py",
+    "kind": "null-control",
+    "surface": "maintainer",
+    "pairs_with": null,
+    "fingerprint": "d32550bba20639ba",
+    "subset": null,
+    "subset_reason": "full suite",
+    "status": "zero",
+    "deaths": 0,
+    "collected": 35173,
+    "baseline_collected": 35173,
+    "collect_drift": false,
+    "collect_errors": [],
+    "killed": [],
+    "promoted": false,
+    "subset_deaths": null,
+    "note": "measured on the full suite",
+    "runs": 1,
+    "head_verified": true,
+    "old": "",
+    "new": "\n# mutation driver null control, restored automatically\n"
+  },
+  "rows": [
+    {
+      "id": "L1_no_limit",
+      "description": "attach: no limit is set, so a silent call waits for ever",
+      "file": "src/cratekit/core/provider_gate.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "b3e33d361c048ceb",
+      "subset": [
+        "tests/test_provider_no_answer.py::test_a_callers_own_limit_is_kept_and_every_other_call_gets_the_gates"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_provider_no_answer.py::test_a_callers_own_limit_is_kept_and_every_other_call_gets_the_gates"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "if len(args) <= _TIMEOUT_PLACE and kwargs.get(\"timeout\") is None:",
+      "new": "if False:"
+    },
+    {
+      "id": "L2_none_is_own",
+      "description": "attach: a caller's timeout of None is kept as its own limit",
+      "file": "src/cratekit/core/provider_gate.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "b3a66812e04435df",
+      "subset": [
+        "tests/test_provider_no_answer.py::test_a_callers_own_limit_is_kept_and_every_other_call_gets_the_gates"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_provider_no_answer.py::test_a_callers_own_limit_is_kept_and_every_other_call_gets_the_gates"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "kwargs.get(\"timeout\") is None:",
+      "new": "\"timeout\" not in kwargs:"
+    },
+    {
+      "id": "L3_own_replaced",
+      "description": "attach: a caller's own limit is replaced",
+      "file": "src/cratekit/core/provider_gate.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "f82e7a7a3c99f232",
+      "subset": [
+        "tests/test_provider_no_answer.py::test_a_callers_own_limit_is_kept_and_every_other_call_gets_the_gates",
+        "tests/test_provider_no_answer.py::test_a_callers_own_shorter_limit_ends_the_call"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 2,
+      "baseline_collected": 2,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_provider_no_answer.py::test_a_callers_own_limit_is_kept_and_every_other_call_gets_the_gates",
+        "tests/test_provider_no_answer.py::test_a_callers_own_shorter_limit_ends_the_call"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "if len(args) <= _TIMEOUT_PLACE and kwargs.get(\"timeout\") is None:",
+      "new": "if len(args) <= _TIMEOUT_PLACE:"
+    },
+    {
+      "id": "L4_positional",
+      "description": "attach: a limit given by position is given a second one",
+      "file": "src/cratekit/core/provider_gate.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "45f815141a5224bd",
+      "subset": [
+        "tests/test_provider_no_answer.py::test_a_callers_own_limit_is_kept_and_every_other_call_gets_the_gates"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_provider_no_answer.py::test_a_callers_own_limit_is_kept_and_every_other_call_gets_the_gates"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "if len(args) <= _TIMEOUT_PLACE and kwargs",
+      "new": "if kwargs"
+    },
+    {
+      "id": "L5_swapped",
+      "description": "attach: the two limits change places",
+      "file": "src/cratekit/core/provider_gate.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "a02aaa7706adf297",
+      "subset": [
+        "tests/test_provider_no_answer.py::test_a_callers_own_limit_is_kept_and_every_other_call_gets_the_gates"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_provider_no_answer.py::test_a_callers_own_limit_is_kept_and_every_other_call_gets_the_gates"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "self.settings.connect_timeout_s, self.settings.read_timeout_s\n",
+      "new": "self.settings.read_timeout_s, self.settings.connect_timeout_s\n"
+    },
+    {
+      "id": "L6_half",
+      "description": "_links: only the error itself is read, so half an answer is a connection error",
+      "file": "src/cratekit/core/provider_gate.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "064a116382e3123a",
+      "subset": [
+        "tests/test_provider_no_answer.py::test_a_call_that_meets_silence_ends_and_the_next_can_start"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 2,
+      "baseline_collected": 2,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_provider_no_answer.py::test_a_call_that_meets_silence_ends_and_the_next_can_start[half]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        pending.extend((*one.args, getattr(one, \"reason\", None), one.__cause__))",
+      "new": "        pending.extend(())"
+    },
+    {
+      "id": "L7_refused",
+      "description": "_silence: a connection refused outright reads as silence",
+      "file": "src/cratekit/core/provider_gate.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "cde567a468e96dca",
+      "subset": [
+        "tests/test_provider_no_answer.py::test_a_connection_refused_or_reset_is_not_silence"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_provider_no_answer.py::test_a_connection_refused_or_reset_is_not_silence"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "[one for one in _links(exc) if not isinstance(one, wire.NewConnectionError)]",
+      "new": "list(_links(exc))"
+    },
+    {
+      "id": "L8_context",
+      "description": "_links: an earlier call's silence in the context is read as this one's",
+      "file": "src/cratekit/core/provider_gate.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "3914509141513a75",
+      "subset": [
+        "tests/test_provider_no_answer.py::test_a_connection_refused_or_reset_is_not_silence"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_provider_no_answer.py::test_a_connection_refused_or_reset_is_not_silence"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "getattr(one, \"reason\", None), one.__cause__))",
+      "new": "getattr(one, \"reason\", None), one.__context__))"
+    },
+    {
+      "id": "L9_unconnected",
+      "description": "_silence: a call that never connected is said as one that may have changed something",
+      "file": "src/cratekit/core/provider_gate.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "28e5d159aee4e8d9",
+      "subset": [
+        "tests/test_provider_no_answer.py::test_a_provider_that_takes_no_connection_ends_at_the_other_limit"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_provider_no_answer.py::test_a_provider_that_takes_no_connection_ends_at_the_other_limit"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    if unconnected:\n",
+      "new": "    if False:\n"
+    },
+    {
+      "id": "K1_lock",
+      "description": "_held: the lock is kept when the call raises",
+      "file": "src/cratekit/core/provider_gate.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "0532c5ec1dd52b8d",
+      "subset": [
+        "tests/test_provider_no_answer.py::test_a_call_that_meets_silence_ends_and_the_next_can_start"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 2,
+      "baseline_collected": 2,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_provider_no_answer.py::test_a_call_that_meets_silence_ends_and_the_next_can_start[half]",
+        "tests/test_provider_no_answer.py::test_a_call_that_meets_silence_ends_and_the_next_can_start[silent]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "            yield\n        finally:\n            os.close(fd)",
+      "new": "            yield\n        except ZeroDivisionError:\n            os.close(fd)"
+    },
+    {
+      "id": "W1_write_known",
+      "description": "_silence: a write with no answer is not said as unknown",
+      "file": "src/cratekit/core/provider_gate.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "13f6503cc135cd34",
+      "subset": [
+        "tests/test_provider_no_answer.py::test_a_write_with_no_answer_says_it_may_have_been_made"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 3,
+      "collected": 3,
+      "baseline_collected": 3,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_provider_no_answer.py::test_a_write_with_no_answer_says_it_may_have_been_made[add]",
+        "tests/test_provider_no_answer.py::test_a_write_with_no_answer_says_it_may_have_been_made[move]",
+        "tests/test_provider_no_answer.py::test_a_write_with_no_answer_says_it_may_have_been_made[removal]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "not known\", unknown=True",
+      "new": "not known\", unknown=False"
+    },
+    {
+      "id": "W3_token",
+      "description": "_silence: a silent sign in is said as a change not known",
+      "file": "src/cratekit/core/provider_gate.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "415db4b87730549b",
+      "subset": [
+        "tests/test_provider_no_answer.py::test_a_silent_token_refresh_is_not_said_as_a_change"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_provider_no_answer.py::test_a_silent_token_refresh_is_not_said_as_a_change"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": " or str(url).rstrip(\"/\").endswith(\"/token\"):",
+      "new": ":"
+    },
+    {
+      "id": "W4_once",
+      "description": "provider_failure: a write sent once whose own read met silence says to resume",
+      "file": "src/cratekit/modules/outbound/account.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "fd77a5b214c125ab",
+      "subset": [
+        "tests/test_provider_no_answer.py::test_a_removal_or_a_move_with_no_answer_is_sent_once_and_said_as_not_known"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 4,
+      "baseline_collected": 4,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_provider_no_answer.py::test_a_removal_or_a_move_with_no_answer_is_sent_once_and_said_as_not_known[move-the-read-after-it]",
+        "tests/test_provider_no_answer.py::test_a_removal_or_a_move_with_no_answer_is_sent_once_and_said_as_not_known[removal-the-read-after-it]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "(once or getattr(exc, \"unknown\", False))",
+      "new": "getattr(exc, \"unknown\", False)"
+    },
+    {
+      "id": "W5_unknown",
+      "description": "provider_failure: an add with no answer says to resume",
+      "file": "src/cratekit/modules/outbound/account.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "abf7196d4d02365c",
+      "subset": [
+        "tests/test_provider_no_answer.py::test_an_add_with_no_answer_is_kept_as_may_have_landed"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 2,
+      "baseline_collected": 2,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_provider_no_answer.py::test_an_add_with_no_answer_is_kept_as_may_have_landed[the-write]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "(once or getattr(exc, \"unknown\", False))",
+      "new": "once"
+    },
+    {
+      "id": "W6_call_once",
+      "description": "_call: a write never sent again is not told apart",
+      "file": "src/cratekit/modules/outbound/tidal_account.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "36d7b744ba85100e",
+      "subset": [
+        "tests/test_provider_no_answer.py::test_a_removal_or_a_move_with_no_answer_is_sent_once_and_said_as_not_known"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 4,
+      "baseline_collected": 4,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_provider_no_answer.py::test_a_removal_or_a_move_with_no_answer_is_sent_once_and_said_as_not_known[move-the-read-after-it]",
+        "tests/test_provider_no_answer.py::test_a_removal_or_a_move_with_no_answer_is_sent_once_and_said_as_not_known[removal-the-read-after-it]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "once=not retries",
+      "new": "once=False"
+    },
+    {
+      "id": "W7_landed_nothing",
+      "description": "_landed_nothing: an add with no answer is said to have put nothing there",
+      "file": "src/cratekit/modules/outbound/tidal_account.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "b7e1448b9896054a",
+      "subset": [
+        "tests/test_provider_no_answer.py::test_an_add_with_no_answer_is_kept_as_may_have_landed"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 2,
+      "baseline_collected": 2,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_provider_no_answer.py::test_an_add_with_no_answer_is_kept_as_may_have_landed[the-read-after-it]",
+        "tests/test_provider_no_answer.py::test_an_add_with_no_answer_is_kept_as_may_have_landed[the-write]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    return isinstance(status, int) and 400",
+      "new": "    return status is None or 400"
+    },
+    {
+      "id": "W8_removal_again",
+      "description": "remove_tracks: a removal with no answer is sent again",
+      "file": "src/cratekit/modules/outbound/tidal_account.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "477276fc0d4be5a3",
+      "subset": [
+        "tests/test_provider_no_answer.py::test_a_removal_or_a_move_with_no_answer_is_sent_once_and_said_as_not_known"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 4,
+      "baseline_collected": 4,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_provider_no_answer.py::test_a_removal_or_a_move_with_no_answer_is_sent_once_and_said_as_not_known[removal-the-read-after-it]",
+        "tests/test_provider_no_answer.py::test_a_removal_or_a_move_with_no_answer_is_sent_once_and_said_as_not_known[removal-the-write]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "lambda: playlist.remove_by_indices(at), retries=0)",
+      "new": "lambda: playlist.remove_by_indices(at))"
+    },
+    {
+      "id": "W9_create_again",
+      "description": "create_playlist: a create with no answer is sent again",
+      "file": "src/cratekit/modules/outbound/tidal_account.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "229c4a5995f9f5a9",
+      "subset": [
+        "tests/test_provider_no_answer.py::test_a_create_with_no_answer_is_sent_once_and_said_as_not_known"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_provider_no_answer.py::test_a_create_with_no_answer_is_sent_once_and_said_as_not_known"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "lambda: self._session.user.create_playlist(name, \"\"), retries=0)",
+      "new": "lambda: self._session.user.create_playlist(name, \"\"))"
+    },
+    {
+      "id": "S1_login",
+      "description": "_authenticate: a login with no answer reads as a session no longer valid",
+      "file": "src/cratekit/acquire/vendored.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "b1c6a84b258bf4e1",
+      "subset": [
+        "tests/test_provider_no_answer.py::test_the_downloaders_login_with_no_answer_parks_and_a_refused_one_still_asks_for_a_sign_in"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 2,
+      "baseline_collected": 2,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_provider_no_answer.py::test_the_downloaders_login_with_no_answer_parks_and_a_refused_one_still_asks_for_a_sign_in[silent]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "            self._gate.raise_if_unanswered()\n",
+      "new": ""
+    },
+    {
+      "id": "S2_forgotten",
+      "description": "_send_now: a silence is kept after the provider answers",
+      "file": "src/cratekit/core/provider_gate.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "19c63eb39765a275",
+      "subset": [
+        "tests/test_provider_no_answer.py::test_a_silence_is_forgotten_once_the_provider_answers"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_provider_no_answer.py::test_a_silence_is_forgotten_once_the_provider_answers"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        self._last_silence = None\n\n        if getattr",
+      "new": "\n        if getattr"
+    },
+    {
+      "id": "S3_confirming",
+      "description": "_answers_now: a confirming lookup with no answer reads as a dead session",
+      "file": "src/cratekit/acquire/vendored.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "a7a44cbbcfd4e1e7",
+      "subset": [
+        "tests/test_provider_no_answer.py::test_a_confirming_lookup_with_no_answer_is_not_a_dead_session"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_provider_no_answer.py::test_a_confirming_lookup_with_no_answer_is_not_a_dead_session"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "isinstance(exc, (CratekitError, TimeoutError))",
+      "new": "isinstance(exc, CratekitError)"
+    },
+    {
+      "id": "B1_item",
+      "description": "_internal_item_cause: a silence is a defect to report",
+      "file": "src/cratekit/core/jobs_drive.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "31b01e81fea8d5c2",
+      "subset": [
+        "tests/test_provider_no_answer.py::test_a_silence_nothing_translated_has_its_own_reason_at_a_verb_and_at_an_item"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 2,
+      "baseline_collected": 2,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_provider_no_answer.py::test_a_silence_nothing_translated_has_its_own_reason_at_a_verb_and_at_an_item[False]",
+        "tests/test_provider_no_answer.py::test_a_silence_nothing_translated_has_its_own_reason_at_a_verb_and_at_an_item[True]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    if silence is not None:",
+      "new": "    if False:"
+    },
+    {
+      "id": "B2_verb",
+      "description": "_unhandled_cause: a silence is a defect to report",
+      "file": "src/cratekit/cli/__init__.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "5d7c6551df190afd",
+      "subset": [
+        "tests/test_provider_no_answer.py::test_a_silence_nothing_translated_has_its_own_reason_at_a_verb_and_at_an_item"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 2,
+      "baseline_collected": 2,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_provider_no_answer.py::test_a_silence_nothing_translated_has_its_own_reason_at_a_verb_and_at_an_item[False]",
+        "tests/test_provider_no_answer.py::test_a_silence_nothing_translated_has_its_own_reason_at_a_verb_and_at_an_item[True]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    if silence is not None:",
+      "new": "    if False:"
+    },
+    {
+      "id": "C1_range",
+      "description": "_validate_provider: a limit past the lock's wait is taken",
+      "file": "src/cratekit/core/config_validate.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "e1dc3636ddffd5d9",
+      "subset": [
+        "tests/test_provider_no_answer.py::test_a_limit_that_is_not_a_whole_number_from_1_to_120_is_refused"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 12,
+      "baseline_collected": 12,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_provider_no_answer.py::test_a_limit_that_is_not_a_whole_number_from_1_to_120_is_refused[121-connect_timeout_s]",
+        "tests/test_provider_no_answer.py::test_a_limit_that_is_not_a_whole_number_from_1_to_120_is_refused[121-read_timeout_s]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "not 1 <= value <= 120",
+      "new": "not 1 <= value <= 121"
+    },
+    {
+      "id": "X1_second_create",
+      "description": "export._create: a create with no answer fails its tracks, and the next batch creates again",
+      "file": "src/cratekit/modules/outbound/export.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "30936b9635db0bfd",
+      "subset": [
+        "tests/test_outbound_workers.py::test_an_export_whose_create_got_no_answer_makes_no_second_one"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_outbound_workers.py::test_an_export_whose_create_got_no_answer_makes_no_second_one"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "cause.reason != \"unavailable-transient\":",
+      "new": "cause.reason != \"\":"
+    }
+  ],
+  "dropped": []
+}

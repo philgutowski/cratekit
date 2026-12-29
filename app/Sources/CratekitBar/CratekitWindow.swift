@@ -54,6 +54,7 @@ final class DetailModel: ObservableObject {
 /// The window: every section, with colour status, the full detail ids and
 /// all for copying, and the menu's actions.
 struct DetailView: View {
+    @ObservedObject var opener: WindowOpener
     @ObservedObject var detail: DetailModel
     @ObservedObject var status: StatusModel
     @ObservedObject var sync: SyncModel
@@ -72,6 +73,9 @@ struct DetailView: View {
                     Label(summary.verdict, systemImage: summary.verdictSymbolName)
                         .font(.title2)
                         .foregroundStyle(colour(summary.tone))
+                    if opener.place == .hidden {
+                        Label(PlainWords.iconHidden, systemImage: "menubar.rectangle")
+                    }
                     ForEach(blocks) { block in
                         GroupBox(block.section.rawValue) {
                             VStack(alignment: .leading, spacing: 4) {
@@ -82,6 +86,7 @@ struct DetailView: View {
                         }
                         .id(block.section)
                     }
+                    Button("Quit Cratekit") { NSApplication.shared.terminate(nil) }
                 }
                 .padding(20)
                 .textSelection(.enabled)
@@ -90,6 +95,13 @@ struct DetailView: View {
             .onChange(of: detail.scroll) { reader.scrollTo($0.section, anchor: .top) }
         }
         .frame(minWidth: 520, minHeight: 480)
+        // Read again while the window is open, so the line goes once there is room.
+        .task {
+            while !Task.isCancelled {
+                opener.look()
+                try? await Task.sleep(nanoseconds: UInt64(IconWatch.interval * 1_000_000_000))
+            }
+        }
     }
 
     /// The sections with what the app itself knows added: the pass's progress
@@ -122,10 +134,14 @@ struct DetailView: View {
             ForEach(Array(summary.needsYou.enumerated()), id: \.offset) { _, action in
                 actionButton(action, in: section)
             }
-            // Every problem the verdict counts is listed below with its step (U1081).
-            if !Problems.of(status.state).isEmpty {
-                HStack {
-                    Button("Refresh") { Task { await status.refresh() } }
+            HStack {
+                // Reads what the menu reads when it opens (U1245).
+                Button("Refresh") {
+                    Task { await status.refresh() }
+                    Task { await swipe.refresh() }
+                }
+                // Every problem the verdict counts is listed below with its step (U1081).
+                if !Problems.of(status.state).isEmpty {
                     Button("Copy details") {
                         NSPasteboard.general.clearContents()
                         NSPasteboard.general.setString(
@@ -140,6 +156,9 @@ struct DetailView: View {
             if let action = summary.swipe { actionButton(action, in: section) }
             // More than the backup holds the answers: the backup is offered too (U1081).
             if let offer = MenuSummary.phonesBackup(status.state) { actionButton(offer, in: section) }
+            // All the menu's Phones submenu does, for an icon nobody can click (U1245).
+            if let address = summary.phoneAddress { CopyPhoneAddress(address: address) }
+            SwipeControls(model: swipe, waiting: status.swipeWaiting)
         case .sync:
             HStack(alignment: .top) {
                 Button(summary.sync) { sync.start(SyncAvailability.of(status.state), status: status) }
