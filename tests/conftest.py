@@ -15,6 +15,8 @@ tests that never meant to touch them.
 * ``_favourites_without_pink`` answers no pink rows (R-228).
 * ``_no_host_process_table`` reads the host as a machine with no rekordbox
   (U232); a test marked ``real_process_table`` keeps the real table.
+* ``_write_code_hashed_once`` answers the rehearsal rule's hash of the write code
+  once per session (U1222); a test marked ``write_code_changes`` reads it afresh.
 * The ``_no_live_*`` fixtures refuse each live service a test could reach.
 
 A test that reaches real config, a real library, a real keychain, a real
@@ -458,6 +460,41 @@ def _rehearsal_proven(request):
         yield
 
 
+#: The marker a test that changes the write code carries, to have it hashed afresh (U1222).
+WRITE_CODE_CHANGES = "write_code_changes"
+
+#: What the rehearsal rule's hash answered in this process, by the package's
+#: root and the sources asked of it. One process is one pytest worker's session.
+_write_code_hashes: dict[tuple[str, tuple[str, ...]], str] = {}
+
+
+@pytest.fixture(autouse=True)
+def _write_code_hashed_once(request):
+    """Hash the write code the rehearsal rule reads once per session (U1222).
+
+    The product reads about 256 files at each call, fourteen calls a paired sync
+    case, and the code under test does not move while the suite runs. The
+    product's own reading is untouched: this answers from what it first said. A
+    test marked ``write_code_changes`` reads the files at every call, and a root
+    pointed elsewhere is an entry of its own.
+    """
+    rule = _module_if_present("cratekit.intake.rehearsal_rule")
+    if rule is None or request.node.get_closest_marker(WRITE_CODE_CHANGES) is not None:
+        yield
+        return
+    product = rule.fingerprint
+
+    def once(sources) -> str:
+        asked = (str(rule.cratekit.__file__), tuple(sources))
+        if asked not in _write_code_hashes:
+            _write_code_hashes[asked] = product(sources)
+        return _write_code_hashes[asked]
+
+    with _own_patch() as monkeypatch:
+        monkeypatch.setattr(rule, "fingerprint", once)
+        yield
+
+
 #: The marker a test carries to keep the host's real process table (U232).
 REAL_PROCESS_TABLE = "real_process_table"
 
@@ -533,6 +570,11 @@ def pytest_configure(config):
         "markers",
         f"{REHEARSAL_UNPROVEN}: read the real record of a verb's live apply after an "
         "equal rehearsal, which every other test reads as proven by today's code (U1092)",
+    )
+    config.addinivalue_line(
+        "markers",
+        f"{WRITE_CODE_CHANGES}: hash the write code the rehearsal rule reads at every call, "
+        "which every other test reads as hashed once per session (U1222)",
     )
 
 
