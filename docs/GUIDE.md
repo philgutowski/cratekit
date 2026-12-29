@@ -5295,10 +5295,11 @@ crate inbox rotate
   the old one, so the next `route resort` adds nothing back; an `untagged`
   one moved within its folder keeps that folder's `with vox`, listed under
   `keeps untagged` on the gate, until it is tagged or taken out. With no vocal
-  calibration nothing is known of vocals, so a band changed on the account, by
-  an answer in Sift or by `tag energy` keeps the folder's `with vox` the track
-  holds and joins none (R-3325); a track moved to another genre still leaves
-  the old folder's. `route inbox`
+  calibration neither the score nor the tag is read, so a band changed on the
+  account, by an answer in Sift or by `tag energy` keeps the folder's `with vox`
+  the track holds and joins none (R-3325), a No vocals answer beside it taking
+  off the `vox` tag alone; a track moved to another genre still leaves the old
+  folder's. `route inbox`
   reads the tag before its gate and warns `inbox-vocal-untagged`, naming each
   intake file that clears the cut and whose row carries no `vox` tag; it goes
   in without `with vox` until `crate metadata mytags-vocals --apply` tags it

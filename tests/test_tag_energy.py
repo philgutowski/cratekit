@@ -661,3 +661,22 @@ def test_with_a_vocal_calibration_with_vox_is_read_as_before(banded, level, kept
     _applied("low", "1")
 
     assert _members(cfg, ids["Low"]) == {"1"} and _members(cfg, vox) == kept
+
+
+def test_with_no_vocal_calibration_both_genre_folders_keep_their_with_vox(banded):
+    cfg, _ids = banded
+    vox = _held_vocal(cfg)
+    afro = _afro(cfg, "Low", "High", "with vox")
+    assert tags.write_tags(_file(cfg, "1"), {"secondgenre": "Afro House"})
+    handle = rb_writer.open_db(cfg.library.db_path, unlock=False, cfg=cfg)
+    try:
+        for name in ("High", "with vox"):
+            handle.add_to_playlist(handle.get_playlist(ID=afro[name]), "1")
+        handle.session.commit()
+    finally:
+        rb_writer.close_db(handle)
+
+    _applied("low", "1")
+
+    assert _members(cfg, afro["Low"]) == {"1"} and _members(cfg, afro["High"]) == set()
+    assert (_members(cfg, vox), _members(cfg, afro["with vox"])) == ({"1"}, {"1"})

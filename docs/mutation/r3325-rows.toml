@@ -89,3 +89,14 @@ old = '''
     return sorted(pid for pid in found if pid is not None and pid in held)'''
 new = '''
     return sorted(pid for pid in found if pid is not None)'''
+
+[[rows]]
+id = "R9_one_folder_alone"
+description = "_vocal_held: keep the place of one genre folder alone where two file the track"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_tag_energy.py::test_with_no_vocal_calibration_both_genre_folders_keep_their_with_vox"]
+old = '''
+    return sorted(pid for pid in found if pid is not None and pid in held)'''
+new = '''
+    return sorted(pid for pid in found if pid is not None and pid in held)[:1]'''

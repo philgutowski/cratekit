@@ -1011,9 +1011,10 @@ def _vocal_held(
     the mirror keeps it too (R-2062); it never joins one, since only the tag
     files the vocal sub. The two derivations differ only in vocal places.
 
-    WITH NO CALIBRATION NOTHING IS KNOWN OF THE TRACK'S VOCALS (R-3325), which
-    is no reason to take it out: it is derived as a vocal track whatever its
-    score, so what it holds is kept, and what it does not hold is never joined.
+    WITH NO CALIBRATION NOTHING READS THE TRACK'S VOCALS (R-3325), which is no
+    reason to take it out: it is derived as a vocal track whatever its score, so
+    what it holds is kept, and what it does not hold is never joined. A No vocals
+    answer on the same pass takes off the tag alone, as one with no band does.
     """
     from cratekit.write import rebuild, routing_pass
 
