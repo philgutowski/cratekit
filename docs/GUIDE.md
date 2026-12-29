@@ -4808,8 +4808,11 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   same, and the lock screen's play plays even while the app is put away.
   Putting the app away pauses the clip, and coming back plays it again
   unless it was paused by hand.
-- **Vocals and genre.** Two large buttons, Vocals and No vocals, mark the
-  model's answer and any hand answer; a hand answer outranks the model from
+- **Vocals and genre.** Two large buttons, Vocals and No vocals. The answer the
+  track is filed under now, which nobody has checked, reads "now" in a dashed
+  outline. An answer you give reads "you", and one set by hand before reads "by
+  hand" (U1247); either way "now" goes, and the dashed outline stays on the answer
+  the track had. A hand answer outranks the one it had from
   the moment the Mac records it, and `crate swipe apply` sets the tag. The genre button verifies the genre with
   a tap; the button beside it opens every genre folder to choose another,
   the non electronic ones included (U1065): each genre bucket in the
@@ -4825,15 +4828,15 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   a folder that only another genre's word reaches, since choosing it would
   write that other genre. Neither button moves the card on.
 - **Energy.** Four buttons, Low, Med, High and Peak, sit under Vocals: the band
-  the model's energy level files the track in within its genre folder is
-  marked, and a tap records your band, held offline and undoable like a
-  vocals answer, without moving the card on. Peak (U1126) is never the
-  model's, since no level files a track there; a track whose file carries the
+  the track's energy level files it in within its genre folder reads "now" in a
+  dashed outline until a band is set by hand, and a tap records your band, marked "you", held offline and undoable like a
+  vocals answer, without moving the card on. Peak (U1126) never
+  reads "now", since no level files a track there; a track whose file carries the
   Peak mark shows it chosen "by hand". A genre folder with no energy
   split, one that files by source genre instead, or a taxonomy whose energy is
   not three bands, shows all four greyed, marked "no split". When the Mac could
   not read its taxonomy, or the track was carried from before this button
-  existed, they stay live with no band marked. The Mac keeps the answer, the
+  existed, they stay live with no band reading "now". The Mac keeps the answer, the
   latest standing per track, and `crate swipe verdicts` lists it waiting for a
   person: `crate swipe apply`, or a phone's Approve, moves the track to that
   band (U1024), or for Peak marks it Peak, and the unattended run leaves it
