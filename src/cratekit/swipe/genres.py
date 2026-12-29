@@ -98,9 +98,7 @@ class GenrePlan:
     @property
     def settled(self) -> tuple[plan.Planned, ...]:
         """The genre answers settled with their reason: no effect and kept, the replaced among them."""
-        return tuple(
-            one for one in (*self.answers, *self.replaced) if one.answer in (plan.NO_EFFECT, plan.KEPT)
-        )
+        return plan.settled(self.answers, self.replaced)
 
     @property
     def writes(self) -> bool:
