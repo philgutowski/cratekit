@@ -4284,6 +4284,37 @@ def test_a_stop_before_its_first_move_forgets_no_place_of_one_moved_up(four, rek
     _ends(four, ends, ends, ends)
 
 
+@pytest.mark.parametrize("skipped", ((), ("account",), ("rekordbox",)))
+@pytest.mark.parametrize("rekordbox", ("skip", "apply"))
+@pytest.mark.parametrize("rows", ("465132", "456132"))
+def test_one_moved_up_and_one_a_stop_added_beside_it_since_both_stay_before_it(four, rows, rekordbox, skipped):
+    """R-3132's stop, which added 5 last on Tidal and sent it no move, beside a row that is not last there."""
+    _moved_behind(four)
+    four.puts(*rows, add=("5",))
+    _stops_before_a_move(four, rekordbox=rekordbox)
+    four.right()
+    for side in skipped:
+        _skipping(side)
+    _ends(four, rows, rows, rows)
+
+
+@pytest.mark.parametrize("tidal, ends", (("41632", "46132"), ("34162", "34612"), ("64132", "64132"), ("14632", "14632")))
+def test_one_moved_up_goes_before_one_that_reads_by_then_too(four, tidal, ends):
+    """R-3133, of a row that is not last on Tidal."""
+    _moved_behind(four)
+    _on_tidal(four, tidal)
+    _reads(four)
+    _ends(four, ends, ends, ends)
+
+
+def test_one_that_reads_by_then_put_between_two_moved_up_stays_there(four):
+    """1 was put between 5 and 6 on Tidal while it did not read, and 6 is not put before it again."""
+    _moved_behind(four, "456132", left="415632")
+    _on_tidal(four, "451632")
+    _reads(four)
+    _ends(four, "451632", "451632", "451632")
+
+
 def test_the_gate_says_tidals_order_puts_it_behind_one_moved_up(four):
     _moved_behind(four)
     assert BEHIND in _gate(four)
