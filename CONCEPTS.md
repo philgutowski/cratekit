@@ -572,9 +572,13 @@ ledger, under `kept`, until it lists the track again or rekordbox drops it too.
 ### Rotation
 `crate inbox rotate`: moves INBOX batches older than
 `reports.intake_stale_days` into the `[intake_old]` node, `INBOX / Archive`,
-inside the folder of the batch's `created_at` year, made when absent, where
-it is **kept for good** (U1120): rotation removes no playlist, and
-`reports.intake_expired_days` is no longer read by it. A batch is a playlist
+inside the folder of the batch's `created_at` year, made when absent. An
+archived playlist a landing made is **removed** (U1232) once one playlist
+elsewhere holds every track of it, a **duplicate**, or
+`reports.intake_expired_days` after its newest landing; INBOX, the genre and
+label trees and the Favorites never count as elsewhere, and any doubt keeps it,
+listed. The session records each removal as Cratekit's own, so the account
+playlist's next landing makes a new INBOX playlist. A batch is a playlist
 a landing record names, or one ending `_inboxed`, or a default dated name with
 a batch folder; others are listed and left. Tracks are never removed. Native
 intake trees only. It migrates the tree itself: a playlist loose in Archive

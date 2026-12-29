@@ -398,6 +398,35 @@ def test_one_a_merge_removed_is_no_persons_deletion(inbox):
     _comes_back(inbox)
 
 
+@pytest.mark.parametrize("held", [True, False])
+def test_one_the_rotation_removed_from_the_archive_gets_a_new_playlist(inbox, held):
+    """U1232, U1217: gone for its copy elsewhere or for its age, a new track makes it a new one."""
+    from cratekit.core import tree_registry
+
+    made = _first(inbox, "One")
+    inbox.moves(WARMUP, inbox.folder(ARCHIVE, "2026"))
+    if not held:
+        # Its permanent copy gone, so its age alone removes it.
+        land._execute(
+            inbox.cfg, "UPDATE djmdPlaylist SET rb_local_deleted = 1 WHERE Name = 'Sunset Warmup'")
+    later = date.today() + timedelta(days=0 if held else 200)
+    with acct._opened(inbox.cfg, require_closed=True) as db:
+        plan = rotate.plan_rotation(
+            inbox.cfg, db, declared=land.DECLARED, registry=tree_registry.read(inbox.cfg), today=later)
+        (one,) = plan.removals
+        assert (one.playlist_id, one.holder is not None) == (made, held)
+        assert not held or one.holder.name == "Sunset Warmup"
+        rotate.apply_rotation(
+            inbox.cfg, db, plan, declared=land.DECLARED,
+            analysis_roots=[Path(inbox.cfg.library.root)])
+    # Known by its identifier alone, whatever time its row carries.
+    land._execute(
+        inbox.cfg, "UPDATE djmdPlaylist SET updated_at = '2020-01-01 00:00:00.000 +00:00' "
+        "WHERE ID = ?", made)
+    _comes_back(inbox)
+    assert inbox.id_of(WARMUP) != made
+
+
 def test_one_the_old_rotation_removed_for_its_age_is_no_persons_deletion(inbox):
     made = _first(inbox, "One")
     began = datetime.now().astimezone()
@@ -538,6 +567,12 @@ def test_what_proves_a_persons_deletion():
     for shape in ({}, None, [{"keep": "", "pieces": ["7"]}], [{"keep": "8", "pieces": [{}]}]):
         unread = inbox_join.removals([_other({"inbox_merge": shape})])
         assert unread.unread and not inbox_join.deleted(Library(), both, unread), shape
+    # The rotation's own shape (U1232): one kept elsewhere, and one gone for its age.
+    rotated = inbox_join.removals([_other({"inbox_merge": {"groups": [
+        {"keep": "9", "pieces": [{"id": "7", "name": "Name"}]},
+        {"keep": None, "expired": True, "pieces": [{"id": "8", "name": "Name"}]}]}})])
+    assert rotated.merged == {"7", "8"} and not rotated.unread
+    assert not inbox_join.deleted(Library(p7=1, p8=1), both, rotated)
     # Only a library put back after its newest landing explains one not there at all.
     after, before = datetime(2030, 1, 1), datetime(2020, 1, 1)
     assert not inbox_join.deleted(Library(), both, inbox_join.Removals(recovered=(after,)))

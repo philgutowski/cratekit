@@ -334,13 +334,14 @@ def test_a_pass_batch_and_its_dated_playlists_move_together_and_stay_archived_to
         assert len({planned[name] for name in pass_playlists}) == 1, (age, planned)
     (moving,) = _plans(cfg, landed + timedelta(days=stale + 1))
     assert set(_actions(moving).values()) == {rotate.MOVE}
-    # Moved into Archive's year together, they stay there together for good (U1120).
+    # Moved into Archive's year together, they go together on their 90th day (U1232).
     with _opened(cfg, require_closed=True) as handle:
         done = rotate.apply_rotation(
             cfg, handle, moving, declared=land.DECLARED, analysis_roots=[Path(cfg.library.root)])
     assert len(done.moved) == 3 and not pass_playlists & set(_inbox(cfg, root_id))
-    (later,) = _plans(cfg, landed + timedelta(days=400))
-    assert not pass_playlists & set(_actions(later)) and not later.writes
+    before, after = _plans(cfg, landed + timedelta(days=89), landed + timedelta(days=90))
+    aged = {one.name for one in before.removals if one.holder is None}
+    assert not aged and {one.name for one in after.removals} == pass_playlists
 
 
 def test_the_gate_screen_names_each_playlist_as_the_bridge_does(native_library, silence):

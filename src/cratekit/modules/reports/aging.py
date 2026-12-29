@@ -10,9 +10,9 @@ LOOKS old. This report bands every intake grouping by the date in its own name.
   thresholds; the one exception is a folder the caller names as kept, below.
 - An intake flow that is absent refuses rather than reading as one that is
   empty, since both would otherwise render as "nothing to do".
-- A grouping under a folder the caller names as kept for good, directly below
+- A grouping under a folder the caller names as kept, directly below
   the intake display (INBOX's Archive and its years since U1120), is banded ``kept``: never stale, expired or failed, since the
-  rotation put it there to stay and no action on it remains.
+  rotation put it there and removes it by its own rule (U1232), so no action on it remains.
 - There is no ledger: the report is a pure function of the names, the
   thresholds and today's date, and writes nothing. A decision that must outlive
   a process belongs in the review queue.
@@ -110,7 +110,7 @@ class AgingReport:
     stale: tuple[Grouping, ...] = ()
     current: tuple[Grouping, ...] = ()
     undated: tuple[Grouping, ...] = ()
-    #: Under a folder kept for good (INBOX / Archive and its years), dated or not.
+    #: Under a folder the caller names as kept (INBOX / Archive and its years), dated or not.
     kept: tuple[Grouping, ...] = ()
 
     @property

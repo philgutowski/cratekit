@@ -82,9 +82,10 @@ display = "INBOX"
 
 # The folder inside the intake flow a stale batch is archived into (U111, U1120):
 # `crate inbox rotate` moves a batch older than reports.intake_stale_days into
-# the folder of its year here, Archive / 2026, and keeps it for good: nothing
-# here is ever removed, nor any track. A copy that still says "Old" is read as
-# Archive. Optional; delete the section and the rotation refuses by name.
+# the folder of its year here, Archive / 2026, and removes the playlist once one
+# playlist elsewhere holds every track of it, or reports.intake_expired_days
+# after its newest landing (U1232), never a track. A copy that still says "Old"
+# is read as Archive. Optional; delete the section and the rotation refuses by name.
 [intake_old]
 id = "inbox_old"
 display = "Archive"
