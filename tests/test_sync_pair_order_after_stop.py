@@ -2089,6 +2089,23 @@ def test_a_list_read_past_the_hours_ends_the_doubt_though_the_track_is_off(four,
     _settled_as(four, *"4321")
 
 
+def test_a_list_read_past_the_hours_ends_the_doubt_of_an_earlier_add_though_that_sync_moves_tracks(four):
+    """The hours count from the moves sent before that list was read, never from its own."""
+    _finished(four)
+    _on_tidal(four, "2134")
+    four.puts(*"21345", add=("5",))
+    _adds_five(four)
+    assert _may_stand(four) == ["43215"]
+    four.takes_off("rekordbox", "5")
+    four.takes_off("account", "5")
+    _hours_on(four, 7)
+    assert _five_goes_over(four, "2134", "62134", add="6") == "62134" and _may_stand(four) == []
+    _hours_on(four, 14)
+    _on_tidal(four, "64321")
+    _twice(four)
+    _settled_as(four, *"64321")
+
+
 def _answered_later(pair: Twice, hours: float) -> None:
     """A sync planned now, rekordbox applied and Tidal skipped, its gates answered at ``hours``."""
     answers = {pair_cli.REKORDBOX_GATE: "apply", pair_cli.ACCOUNT_GATE: "skip"}
@@ -2478,6 +2495,31 @@ def test_a_track_whose_add_leaves_no_doubt_is_not_said_with_the_next(four):
         _skipping("rekordbox")
     assert _tidal(four) == "213456" and _may_stand(four) == ["432156", "543216"]
     assert four.pair().order_left.added == ("t6",)
+
+
+@pytest.mark.parametrize("hours", (0, 7))
+@pytest.mark.parametrize("order, there", (("53214", "54213"), ("35214", "45213")))
+def test_so_is_the_one_moves_planned_from_that_list_made_of_a_half_done_order(four, order, there, hours):
+    """R-3123 beside R-3124: the add after those syncs was moved too."""
+    _half_done(four)
+    _keeps_an_old_list(four, "3214")
+    assert _stop_left(four)
+    assert _five_goes_over(four, "3214", order) == there and there in _may_stand(four)
+    assert _stop_left(four) == []
+    _hours_on(four, hours)
+    _stays(four, order)
+
+
+def test_an_add_moved_over_a_list_read_past_the_hours_lands_on_no_half_done_order(four):
+    """That list says the second stop's move never landed, counted from that move, never from the add's own."""
+    _half_done(four)
+    _keeps_an_old_list(four, "3214")
+    assert _stop_left(four)
+    _hours_on(four, 7)
+    assert _five_goes_over(four, "3214", "53214") and _may_stand(four) == []
+    _on_tidal(four, "54213")
+    _twice(four)
+    _settled_as(four, *"54213")
 
 
 # ── R-3085: an old list in the order the stop was moving Tidal to ────────────

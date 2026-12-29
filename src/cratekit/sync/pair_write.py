@@ -648,7 +648,7 @@ def _may_stand(
     orders: tuple[tuple[str, ...], ...] = ()
     if kept is not None:
         orders = pair_stopped.in_doubt(kept, (one.account_listed, *held.readings, *held.read_past))
-    if proven:
+    if _since_moves(one, _sent_at(one, held)):
         # R-3123. THE TRACK IN IT OR NOT: with it taken off on both sides since, no other list would end the doubt.
         orders = tuple(order for order in orders if pair_stopped.shows(order, one.account_listed))
     added = kept.added if orders else ()
