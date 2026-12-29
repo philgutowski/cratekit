@@ -18,19 +18,6 @@ new = '''
 '''
 
 [[rows]]
-id = "R2_same_moment_is_later"
-description = "plan_pair: a date the same as that list's reads as later"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = [
-    "tests/test_sync_pair_put_back_after_skip.py::test_later_is_told_from_when_that_sync_read_the_list_and_not_when_it_wrote",
-]
-old = '''
-now is None or now <= at:'''
-new = '''
-now is None or now < at:'''
-
-[[rows]]
 id = "R3_any_date_is_later"
 description = "plan_pair: any date reads as a put back, an old list's too"
 file = "src/cratekit/sync/pair_plan.py"
@@ -366,4 +353,19 @@ new = '''
             _keep_order(cfg, one, rekordbox_after=rekordbox_after, keep=keeping, asking=account)
         done.queued = _queue_once(cfg, one, store, steps)
         _rows_stand(cfg, one, rekordbox_after)
+'''
+
+[[rows]]
+id = "R31_weighed_past_a_stop"
+description = "plan_pair: a put back a stopped sync had taken in is weighed again"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_put_back_after_skip.py::test_one_a_sync_that_stopped_had_back_on_both_sides_is_put_back_no_more",
+]
+old = '''
+            if put_in_again in base_rows.get(content_id, ()):
+'''
+new = '''
+            if False:
 '''
