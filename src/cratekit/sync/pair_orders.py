@@ -24,8 +24,12 @@ from cratekit.cli.output import timestamp
 from cratekit.core import config
 from cratekit.core.cause import CratekitError, refuse
 from cratekit.sync import held_plan, pair_merge
-from cratekit.sync.pair_model import _ORIGIN, STEPS_UNWRITTEN, Named, PairPlan
 from cratekit.write import playlist_pair
+
+#: ``pair_model.PairPlan`` and its ``Named``, by name alone: that module is in the largest
+#: circle of modules, which importing it here would join (U1227).
+PairPlan = Any
+Named = Any
 
 #: The declared state directory, one file per pair and run.
 STATE_KEY = "pair_orders"
@@ -101,13 +105,16 @@ def _short(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()[:16]
 
 
-def keep(run_id: str, pairs: Sequence[PairPlan], *, rekordbox: bool, account: bool) -> int:
+def keep(
+    run_id: str, pairs: Sequence[PairPlan], *, rekordbox: bool, account: bool,
+    reason: str, origin: str,
+) -> int:
     """Keep both sides' orders of each pair a written side moves tracks of, and say how many are kept.
 
     NO ORDER IS WRITTEN OVER: a continue may plan again over lists the run moved
     part of, or a person has reordered since, and its orders go in a second file
-    beside the first. One that cannot be kept refuses the write, called before
-    anything is written.
+    beside the first. One that cannot be kept refuses the write as ``reason`` of
+    ``origin``, called before anything is written.
     """
     for one in pairs:
         moves = {
@@ -125,7 +132,7 @@ def keep(run_id: str, pairs: Sequence[PairPlan], *, rekordbox: bool, account: bo
             # A lone surrogate in a title is written as its JSON escape.
             config.atomic_write_bytes(payload.encode(errors="backslashreplace") + b"\n", where)
         except OSError as exc:
-            raise _unkept(run_id, exc) from None
+            raise _unkept(run_id, exc, reason, origin) from None
     held = {one.name.rsplit(".", 2)[0] for one in folder().glob("*.json")}
     return sum(f"{run_id}.{_short(one.target.key)}" in held for one in pairs)
 
@@ -134,9 +141,9 @@ def _account_had(one: PairPlan) -> tuple[str, ...]:
     return tuple(one.account_before or one.account_listed or one.account_now)
 
 
-def _unkept(run_id: str, exc: OSError) -> CratekitError:
+def _unkept(run_id: str, exc: OSError, reason: str, origin: str) -> CratekitError:
     return refuse(
-        STEPS_UNWRITTEN,
+        reason,
         f"the order the pairs of run {run_id} have now could not be kept "
         f"({type(exc).__name__}: {exc}), so nothing was written rather than an order moved "
         f"that no record holds",
@@ -144,7 +151,7 @@ def _unkept(run_id: str, exc: OSError) -> CratekitError:
             "make Cratekit's state directory writable, then run crate sync pair again and "
             "answer both gates over the plan it shows",
         ),
-        origin=_ORIGIN,
+        origin=origin,
         detail={"run_id": run_id, "error": f"{type(exc).__name__}: {exc}"},
     )
 

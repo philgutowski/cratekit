@@ -93,7 +93,7 @@ file = "src/cratekit/sync/pair_orders.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_counts.py::test_an_order_that_cannot_be_kept_stops_the_sync_with_nothing_written"]
 old = '''        except OSError as exc:
-            raise _unkept(run_id, exc) from None
+            raise _unkept(run_id, exc, reason, origin) from None
 '''
 new = '''        except OSError:
             continue

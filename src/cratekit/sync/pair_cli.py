@@ -107,6 +107,7 @@ from cratekit.sync.pair_check import (
     refused_stale,
 )
 from cratekit.sync.pair_model import (
+    _ORIGIN,
     ACCOUNT_GATE,
     AMBIGUOUS,
     APPLY,
@@ -1000,7 +1001,8 @@ def sync_pair(ctx) -> Envelope:
                     calls["check"] = _spent() - before
             # U1224. BEFORE THE FIRST MOVE, or the order a person had goes with the held plan.
             orders_kept = pair_orders.keep(
-                run_id, planned.pairs, rekordbox=on_rekordbox, account=on_account
+                run_id, planned.pairs, rekordbox=on_rekordbox, account=on_account,
+                reason=STEPS_UNWRITTEN, origin=_ORIGIN,
             )
             if steps is not None:
                 try:
