@@ -4811,8 +4811,8 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
 - **Vocals and genre.** Two large buttons, Vocals and No vocals. The answer the
   track is filed under now, which nobody has checked, reads "now" in a dashed
   outline. An answer you give reads "you", and one set by hand before reads "by
-  hand" (U1247); either way "now" goes, and the dashed outline stays on the answer
-  the track had. A hand answer outranks the one it had from
+  hand" (U1247); either way "now" goes, and where you gave the other answer the dashed
+  outline stays on the one the track had. A hand answer outranks the one it had from
   the moment the Mac records it, and `crate swipe apply` sets the tag. The genre button verifies the genre with
   a tap; the button beside it opens every genre folder to choose another,
   the non electronic ones included (U1065): each genre bucket in the
