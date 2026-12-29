@@ -38,8 +38,9 @@ if TYPE_CHECKING:
 #: The frozen record's own schema version, raised whenever the record gains a
 #: field, so an older record is planned afresh rather than read with that field
 #: lost: 9 since R-3004 froze each playlist's removals not answered for, 10 since
-#: U1242 kept the releases the service replaced.
-VERSION = 10
+#: U1242 kept the releases the service replaced, 11 since U1246 kept what ``--folder``
+#: named and left out.
+VERSION = 11
 
 #: How long a frozen plan is kept once another is written.
 KEPT_DAYS = 7
@@ -96,22 +97,25 @@ def _library_json(library: Any) -> dict[str, Any]:
     def rows(source: Any) -> list[list[str]]:
         return [[one.content_id, one.title, one.artist, one.isrc, one.path, one.added] for one in source.rows]
 
+    def folder_json(folder: Any) -> dict[str, Any]:
+        return {
+            "name": folder.name,
+            # THE NODE IDS THE TIE READ (U1160), so the apply ties as the gate did.
+            "node_id": folder.node_id,
+            "playlists": [
+                {"name": one.name, "rows": rows(one), "node_id": one.node_id} for one in folder.playlists
+            ],
+            "retire": folder.retire,
+            "present": sorted(folder.present),
+            "edits": folder.edits,
+            "unmirrored": [list(one) for one in folder.unmirrored],
+        }
+
     return {
-        "folders": [
-            {
-                "name": folder.name,
-                # THE NODE IDS THE TIE READ (U1160), so the apply ties as the gate did.
-                "node_id": folder.node_id,
-                "playlists": [
-                    {"name": one.name, "rows": rows(one), "node_id": one.node_id} for one in folder.playlists
-                ],
-                "retire": folder.retire,
-                "present": sorted(folder.present),
-                "edits": folder.edits,
-                "unmirrored": [list(one) for one in folder.unmirrored],
-            }
-            for folder in library.folders
-        ],
+        "folders": [folder_json(one) for one in library.folders],
+        # WHAT ``--folder`` NAMED AND LEFT OUT (U1246), so an answer applies neither more nor less.
+        "named": list(library.named),
+        "left": [folder_json(one) for one in library.left],
         "refused": {name: cause.to_json() for name, cause in sorted(library.refused.items())},
         "favorites": library.favorites,
         "inbox": library.inbox,
@@ -123,30 +127,32 @@ def _library_of(data: Mapping[str, Any]) -> Any:
     from cratekit.modules.outbound import mirror
     from cratekit.organize import account_mirror
 
+    def folder_of(folder: Mapping[str, Any]) -> mirror.Folder:
+        return mirror.Folder(
+            name=str(folder["name"]),
+            playlists=tuple(
+                mirror.Source(
+                    name=str(source["name"]),
+                    rows=tuple(
+                        mirror.Row(*map(str, (cid, title, artist, isrc, path, added)))
+                        for cid, title, artist, isrc, path, added in source["rows"]
+                    ),
+                    # A PLAN FROZEN BEFORE U1160 carries no node id, which ties by name.
+                    node_id=str(source.get("node_id") or ""),
+                )
+                for source in folder["playlists"]
+            ),
+            node_id=str(folder.get("node_id") or ""),
+            retire=_flag(folder["retire"]),
+            present=_titles(folder["present"]),
+            edits=_rule(folder["edits"]),
+            unmirrored=_unmirrored(folder["unmirrored"]),
+        )
+
     return account_mirror.Library(
-        folders=tuple(
-            mirror.Folder(
-                name=str(folder["name"]),
-                playlists=tuple(
-                    mirror.Source(
-                        name=str(source["name"]),
-                        rows=tuple(
-                            mirror.Row(*map(str, (cid, title, artist, isrc, path, added)))
-                            for cid, title, artist, isrc, path, added in source["rows"]
-                        ),
-                        # A PLAN FROZEN BEFORE U1160 carries no node id, which ties by name.
-                        node_id=str(source.get("node_id") or ""),
-                    )
-                    for source in folder["playlists"]
-                ),
-                node_id=str(folder.get("node_id") or ""),
-                retire=_flag(folder["retire"]),
-                present=_titles(folder["present"]),
-                edits=_rule(folder["edits"]),
-                unmirrored=_unmirrored(folder["unmirrored"]),
-            )
-            for folder in data["folders"]
-        ),
+        folders=tuple(map(folder_of, data["folders"])),
+        named=tuple(sorted(_titles(data["named"]))),
+        left=tuple(map(folder_of, data["left"])),
         refused={str(name): Cause.from_json(cause) for name, cause in data["refused"].items()},
         favorites=str(data["favorites"]),
         inbox=str(data["inbox"]),

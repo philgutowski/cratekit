@@ -211,7 +211,7 @@ def tie(folders: Sequence[Any], recorded: Mapping[str, ledger.MirrorFolder]) -> 
                 else _ambiguous(
                     folder.name,
                     f"the mirror recorded as {folder.name!r} is of another rekordbox folder, "
-                    f"renamed, which takes it this run",
+                    f"renamed, which takes it once that one is mirrored",
                     "run the mirror again once that rename lands to mirror this folder",
                 )
             )

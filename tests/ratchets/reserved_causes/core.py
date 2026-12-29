@@ -183,6 +183,7 @@ KEBAB_LITERALS = {
         'mytag-category-template-missing',
         'no-evidence',
         'no-snapshot-available',
+        'organize-folder-unknown', 'organize-folder-usage',  # 2026-12-29, U1246
         'outbound-account-unbound',
         'outbound-export-required',
         'outbound-item-absent',

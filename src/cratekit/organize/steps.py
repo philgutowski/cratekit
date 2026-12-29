@@ -142,6 +142,8 @@ def planned_step(
 
 #: The fact a narrowed area shows in front of its steps (U137).
 ONLY_FACT = "only these steps"
+#: The fact naming the mirrored folders ``--folder`` narrowed the mirror to (U1246).
+FOLDERS_FACT = "only these mirrored folders"
 
 
 def selection(kinds: tuple[str, ...], only: frozenset[str] | None) -> tuple[str, ...] | None:
@@ -168,6 +170,10 @@ class Area:
     cause: Cause | None = None
     #: The step kinds ``--only`` selected (U137), or ``None`` for every step.
     only: tuple[str, ...] | None = None
+    #: The mirrored folders ``--folder`` named (U1246), none for every one.
+    folders: tuple[str, ...] = ()
+    #: What the area says beside its steps' own warnings.
+    warnings: list[dict[str, str]] = field(default_factory=list)
     #: Every removal a planned step would make, one line each (U143), shown on
     #: the gate in place of the line that says nothing is removed.
     deletes: list[str] = field(default_factory=list)
@@ -198,13 +204,16 @@ class Area:
 
         A NARROWED AREA NAMES ITS SELECTION (U137), so an answer over the steps
         ``--only`` chose is never read as one over the whole area; with no
-        selection the key is absent and the full digest stays as it was.
+        selection the key is absent and the full digest stays as it was. So with the
+        folders ``--folder`` named (U1246).
         """
         identity: dict[str, Any] = {
             "kind": "organize", "area": self.name, "steps": [step.identity() for step in self.steps]
         }
         if self.only is not None:
             identity["only"] = list(self.only)
+        if self.folders:
+            identity["folders"] = list(self.folders)
         return identity
 
     def digest(self) -> str:
@@ -320,6 +329,6 @@ def area_check(area: Area) -> dict[str, Any]:
 
 
 __all__ = [
-    "APPLIED", "FAILED", "LISTED", "NOTHING", "ONLY_FACT", "PLANNED", "REFUSED", "Area", "Step",
+    "APPLIED", "FAILED", "FOLDERS_FACT", "LISTED", "NOTHING", "ONLY_FACT", "PLANNED", "REFUSED", "Area", "Step",
     "area_check", "check", "held_back", "planned_step", "refused", "selection",
 ]
