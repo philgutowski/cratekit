@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 
 from cratekit.core import config, restore, state_files
-from cratekit.core.cause import CratekitError
+from cratekit.core.cause import CratekitError, refuse
 from cratekit.core.exit_codes import ExitCode
 from cratekit.modules.outbound import pairs
 from cratekit.session import restore_cli
@@ -344,10 +344,19 @@ def test_a_copy_is_told_by_a_number_the_last_deletion_before_the_sync_had_taken(
     assert pair_forget.FORGOTTEN in _codes(exited(sync()))
 
 
-def test_a_number_given_out_whose_row_was_not_yet_stamped_is_no_sign(added, cfg, monkeypatch):
-    """rekordbox open as the sync read it, which may count before it writes the row."""
+def _open() -> str:
+    return "rekordbox"
+
+
+def _unread() -> str:
+    raise refuse("rekordbox-running", "a process could not be read", origin=("tests", "pairs"))
+
+
+@pytest.mark.parametrize("asked", (_open, _unread))
+def test_a_number_given_out_whose_row_was_not_yet_stamped_is_no_sign(added, cfg, monkeypatch, asked):
+    """rekordbox open as the sync read it, or not known closed, which may count before it writes the row."""
     _counts_one_more(added)
-    monkeypatch.setattr(pair_forget.rb_writer, "rekordbox_processes_running", lambda: "rekordbox")
+    monkeypatch.setattr(pair_forget.rb_writer, "rekordbox_processes_running", asked)
     pair_forget.remember(cfg, [added.made])
     count = _pair(cfg, added.made).counted
     assert pairs.PairStore(cfg)._document().stamps.upto == count - 1

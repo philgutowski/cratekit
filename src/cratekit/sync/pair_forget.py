@@ -31,7 +31,8 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any
 
-from cratekit.core import config, processes, rb_writer
+from cratekit.core import config, rb_writer
+from cratekit.core.cause import CratekitError
 from cratekit.write import row_baseline
 
 if TYPE_CHECKING:
@@ -68,7 +69,7 @@ def _rows(db: Any, since: int, upto: int, limit: int = -1) -> list[tuple[int, st
     from sqlalchemy import text
 
     found: list[tuple[int, str]] = []
-    with rb_writer._no_autoflush(db.session):
+    with db.session.no_autoflush:
         tables = db.session.execute(
             text(
                 "SELECT m.name FROM sqlite_master m WHERE m.type = 'table' AND m.name GLOB 'djmd*' AND "
@@ -88,9 +89,10 @@ def _rows(db: Any, since: int, upto: int, limit: int = -1) -> list[tuple[int, st
 def _maybe_open() -> bool:
     """Whether rekordbox or its agent is running, or could not be told not to be."""
     try:
-        return bool(rb_writer.rekordbox_processes_running())
-    except processes.AbsenceUnconfirmed:
+        rb_writer.assert_rekordbox_closed("reading what the database stamped last up to its count")
+    except CratekitError:
         return True
+    return False
 
 
 def _stamped(db: Any, now: int) -> pairs.Stamps:
