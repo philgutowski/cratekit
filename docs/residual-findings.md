@@ -1268,3 +1268,51 @@ The same for a track a second stop added, whose place the first stop's moves do 
 **The way to try.** `_readable_moved` answering no where the settled order is the stop's end and the tracks that read stand on the moves' way to it. No shape then ended half done, but most lose the person's move to the stop's order. It changes R-3085's rule, so it was not taken here.
 
 **Closes when:** a reading kept while a stop's landing waits is told apart from one Tidal was read to stand in, and a track with no title moved after it keeps its place, driven through `sync pair`. Ledger only, by the board bar: it takes a stopped sync, an old list and a track with no title, and no track is lost.
+
+---
+
+## R-3258. A withdrawn track a sync read the list without, back last before or after a stop, still ends last in rekordbox too
+
+**Found:** at R-3150's build and its review, #1976, 2026-12-27.
+
+**The mechanism.** `pair_plan._held_beside` keeps no row beside a stopped sync where a list read since the last whole one was without a track that is back now. It cannot tell a track Tidal withdrew again from one a person took off and put back last, so Tidal's order leads, as before R-3150. The same goes for one first back after a sync that skipped a side while it was still withdrawn, and for one missing from a short list a stopped sync kept.
+
+**Measured cost.** Synced as 1, 2, 3, 4; 3 withdrawn and back last with no title over a skipped sync, 5 put first and that sync stopped, 3 withdrawn again over another skipped sync, then back last and read: both sides end 5, 1, 2, 4, 3 and not 5, 1, 2, 3, 4. A place in the order, no track or row.
+
+**Closes when:** the record says which side of the two took it off. Ledger only, by METHOD's rule on sync order findings.
+
+---
+
+## R-3259. A withdrawn track a person moves on Tidal after a stop and puts back last, with no sync between, keeps its old place in rekordbox
+
+**Found:** at the review of R-3150, #1976, 2026-12-27.
+
+**The mechanism.** The check docs/residuals/r3150-a-list-read-without-it-leaves-it-last.md names tells a person's place by the lists syncs read since. A move made and undone between two of them is on no list, so the row stays where rekordbox has it, as it does with no stop (R-3099).
+
+**Measured cost.** 3 back last over a skipped sync, 5 put first and that sync stopped at its move, 3 put first on Tidal and then last again, 3 read: both sides end 5, 1, 2, 3, 4, where before R-3150 they ended 5, 1, 2, 4, 3. A place in the order, no track or row.
+
+**Closes when:** never by the list alone, which shows no such move. Ledger only, by METHOD's rule on sync order findings.
+
+---
+
+## R-3260. A track a stopped sync added last on Tidal, put elsewhere there by a person, goes to its place in rekordbox beside a withdrawn track
+
+**Found:** at the review of R-3150, #1976, 2026-12-27.
+
+**The mechanism.** The sync that finishes a stopped one sends the order it was asked for, and a move of the track it added itself reads as its own unfinished move.
+
+**Measured cost.** 3 withdrawn and back last over a skipped sync, 5 put between 3 and 4 in rekordbox, that sync stopped at its add, 5 put first on Tidal: both sides end 1, 2, 3, 5, 4. Before R-3150 they ended 1, 2, 5, 4, 3, the move of 5 undone too. A place in the order, no track or row.
+
+**Closes when:** a stop's own add found where neither its add nor its moves put it reads as a person's. Ledger only, by METHOD's rule on sync order findings.
+
+---
+
+## R-3261. A track a person took off Tidal and put back beside a held row, or the held one itself, gives way to rekordbox's order after a sync that skipped a side
+
+**Found:** at the review of R-3150, #1976, 2026-12-27.
+
+**The mechanism.** `pair_plan._held_since` reads the order the last skipped sync kept and not the ones before it, so a track off Tidal at one of them and back since reads as unmoved. Beside a stopped sync R-3150 asks every list read since; with no stop nothing does.
+
+**Measured cost.** Synced as 1, 2, 3, 4; 2 and 3 withdrawn and back last over a skipped sync; 4 taken off Tidal, a sync with rekordbox skipped, 4 put back second, then 2 and 3 read: both sides end 1, 2, 3, 4 and not 1, 4, 2, 3. The same with the withdrawn track itself taken off and put back last. A place in the order, no track or row.
+
+**Closes when:** `_held_since` asks the same lists `_held_beside` does. Ledger only, by METHOD's rule on sync order findings.
