@@ -50,10 +50,12 @@ _ORIGIN = ("cli.record_cleanup",)
 NEVER_OPENED = frozenset({"rekordbox_db", "snapshots"})
 
 #: The kinds of file read as text. Anything else in a folder is counted as not opened.
-_TEXT_SUFFIXES = frozenset({".json", ".jsonl", ".toml", ".md", ".log", ".txt", ".lock"})
+_TEXT_SUFFIXES = frozenset(
+    {".json", ".jsonl", ".toml", ".md", ".log", ".txt", ".lock", ".tmp"}
+)
 
-#: The file ``config.atomic_write_bytes`` leaves when it is killed before its rename.
-_TORN = re.compile(r"tmp[a-z0-9_]{8}\.tmp")
+#: What every writer here ends the name of the file it renames with, so a killed one leaves it.
+_TORN = ".tmp"
 
 #: The place such files beside the single records are counted under.
 TORN_FILES = "unfinished_writes"
@@ -360,7 +362,7 @@ def _traces(conn: sqlite3.Connection, path: Path) -> int:
         return (raw - _addresses(afresh.serialize())).total()
 
 
-def _count_database(place: Place, path: Path, spec: _Database) -> None:
+def _count_database(place: Place, path: Path, spec: _Database, *, again: int = 2) -> None:
     try:
         if not path.exists():
             return
@@ -374,6 +376,9 @@ def _count_database(place: Place, path: Path, spec: _Database) -> None:
                 place.add((), dict.fromkeys((*found.kept, *found.taken), OTHER_BUILD))
                 return
             traces = _traces(conn, path)
+    except sqlite3.DatabaseError if again else ():
+        # A command that began writing as it was read; its log is there now to read by.
+        return _count_database(place, path, spec, again=again - 1)
     except _UNREADABLE:
         place.unread += 1
         return
@@ -429,14 +434,13 @@ def _count_folder(place: Place, root: Path, own: _Database | None) -> None:
 
     for folder, inner, names in os.walk(root, onerror=refused):
         # A linked folder is not entered, so it is said.
-        place.unopened += sum(1 for name in inner if (Path(folder) / name).is_symlink())
+        place.unopened += sum(1 for name in inner if os.path.islink(Path(folder) / name))
         for name in sorted(names):
             path = Path(folder) / name
             if own is not None and folder == str(root) and name.startswith(own.filename):
                 continue
-            if path.is_symlink() or not (
-                path.suffix in _TEXT_SUFFIXES or _TORN.fullmatch(name)
-            ):
+            # Asked through ``os.path``, which answers in a folder that may not be searched.
+            if os.path.islink(path) or path.suffix not in _TEXT_SUFFIXES:
                 place.unopened += 1
                 continue
             owned = _job_of(place.key, path.relative_to(root)) is not None
@@ -463,7 +467,7 @@ def _count_torn(place: Place, folders: set[Path]) -> None:
             place.unread += 1
             continue
         for name in names:
-            if _TORN.fullmatch(name):
+            if name.endswith(_TORN):
                 _count_file(place, folder / name, writable=False)
 
 

@@ -503,10 +503,13 @@ def test_a_file_that_cannot_be_read_is_named_and_the_rest_is_cleaned(cfg):
 
 
 @pytest.mark.parametrize("key", ["review_queue", "job_queue", "acquired_quality"])
-def test_a_folder_that_cannot_be_entered_is_named_and_the_rest_is_counted(cfg, tmp_path, key):
+@pytest.mark.parametrize("mode", [0, 0o600])  # neither listed nor searched, and listed alone
+def test_a_folder_that_cannot_be_entered_is_named_and_the_rest_is_counted(
+    cfg, tmp_path, key, mode
+):
     _everywhere(cfg)
     shut = config.state_path(key, cfg)
-    shut.chmod(0)
+    shut.chmod(mode)
     try:
         summary = _run()
         _code, words = drive_human(["repair", "records"])
@@ -517,9 +520,24 @@ def test_a_folder_that_cannot_be_entered_is_named_and_the_rest_is_counted(cfg, t
     assert "could not be read" in words and str(tmp_path) not in words
 
 
-def test_what_a_killed_write_left_is_counted_and_named(cfg):
+def test_a_database_a_command_began_to_write_as_it_was_read_is_read_again(cfg, monkeypatch):
+    _everywhere(cfg)
+    before, rows, failed = _run(), record_cleanup._rows, []
+
+    def torn_once(conn, spec):
+        if not failed:
+            failed.append(spec)
+            raise sqlite3.DatabaseError("database disk image is malformed")
+        return rows(conn, spec)
+
+    monkeypatch.setattr(record_cleanup, "_rows", torn_once)
+    assert _run()["places"] == before["places"] and failed
+
+
+@pytest.mark.parametrize("name", ["tmpab12_cd3.tmp", ".beside.json.tmp", "record.json.tmp"])
+def test_what_a_killed_write_left_is_counted_and_named(cfg, name):
     """A write killed before its rename leaves its bytes under a name of its own."""
-    beside = _leftovers(cfg).with_name("tmpab12_cd3.tmp")
+    beside = _leftovers(cfg).with_name(name)
     beside.write_text(json.dumps({"why": SAID}), encoding="utf-8")
     inside = _quality("job-1", why="fine").with_name("tmpab12_cd4.tmp")
     inside.write_text(SAID, encoding="utf-8")
