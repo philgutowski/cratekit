@@ -18,13 +18,12 @@ from __future__ import annotations
 
 import functools
 import shlex
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from cratekit.core import config, locations, rb_writer
-from cratekit.intake import native
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,12 +48,21 @@ class Undone:
         return f"{' - '.join(one for one in (self.artist, self.title) if one)}: {self.command}"
 
 
-def undone(cfg: config.Config, db: Any, details: Iterable[Mapping[str, Any]]) -> tuple[Undone, ...]:
-    """Every such file the session records' ``details`` name, by path, the later landing's words kept."""
+def undone(
+    cfg: config.Config,
+    db: Any,
+    details: Iterable[Mapping[str, Any]],
+    *,
+    rows_on: Callable[[Any, config.Config, list[Path]], Mapping[str, str]],
+) -> tuple[Undone, ...]:
+    """Every such file the session records' ``details`` name, by path, the later landing's words kept.
+
+    ``rows_on`` is ``native.content_ids_for``, handed in so this module joins no import circle.
+    """
     from cratekit.deletion import library  # noqa: PLC0415 - deletion is toggleable
 
     details = tuple(details)
-    if not any(native.LANDED_ROWS_KEY in one for one in details):
+    if not any(library.LANDED_ROWS_KEY in one for one in details):
         return ()
     identity = library.database_identity(db)
     held = _uuids(db)
@@ -81,7 +89,7 @@ def undone(cfg: config.Config, db: Any, details: Iterable[Mapping[str, Any]]) ->
         named[path] = columns
         if read.latest.get(recorded, content_id) not in read.lost:
             again.add(path)
-    rows = native.content_ids_for(db, cfg, list(named))
+    rows = rows_on(db, cfg, list(named))
     return tuple(
         Undone(
             path=path,

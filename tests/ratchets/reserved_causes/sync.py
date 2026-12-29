@@ -66,6 +66,7 @@ KEBAB_LITERALS = {
     'sync/pair_model.py': [
         'intake-list-unusable',
         'label-playlist-unreadable',
+        'landing-undone',  # 2026-12-29, R-3304.
         'landing-unread',
         'on-hold',
         'opening-track-unsure',  # 2026-12-23, R-2964.

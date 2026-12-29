@@ -649,7 +649,9 @@ def _landings_undone(cfg: config.Config) -> LandingsUndone:
         if not any(native.LANDED_ROWS_KEY in record.detail for record in records):
             return LandingsUndone(trouble=said)
         with rb_writer.read_only_copy(rb_writer.live_db_path(cfg), cfg=cfg) as copy:
-            found = undone.undone(cfg, copy, [record.detail for record in records])
+            found = undone.undone(
+                cfg, copy, [record.detail for record in records], rows_on=native.content_ids_for
+            )
     except CratekitError as error:
         return LandingsUndone(trouble=error.cause.message)
     except Exception as error:  # noqa: BLE001 - the restore landed whatever this read met

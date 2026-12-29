@@ -294,7 +294,9 @@ def test_a_file_landed_again_is_named_by_no_later_restore(pair):
 def _undone(pair) -> list[Path]:
     details = [record.detail for record in session.records(pair.cfg)]
     with rb_writer.read_only_copy(pair.cfg.library.db_path, cfg=pair.cfg) as copy:
-        return [one.path for one in undone.undone(pair.cfg, copy, details)]
+        return [one.path for one in undone.undone(
+            pair.cfg, copy, details, rows_on=native.content_ids_for
+        )]
 
 
 @pytest.mark.parametrize("beside", (True, False), ids=("another-row-stands", "its-playlist-stands"))
@@ -336,7 +338,7 @@ def test_a_dry_run_names_no_landing(pair):
 def test_landings_that_cannot_be_read_are_said_and_the_restore_still_lands(pair, monkeypatch, how):
     landing, file = pair.lands()
     if how == "failed":
-        def failing(*_args):
+        def failing(*_args, **_named):
             raise RuntimeError("no such table")
 
         monkeypatch.setattr(undone, "undone", failing)

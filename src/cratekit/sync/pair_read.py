@@ -387,10 +387,11 @@ class _Reader:
         Read only when a track is lacking. Of two files carrying one code, one a live row
         holds again, or else the later landing's.
         """
-        from cratekit.intake import undone
+        from cratekit.intake import native, undone
 
         found: dict[str, Any] = {}
-        for one in undone.undone(self.cfg, self.db, [record.detail for record in self.records]):
+        details = [record.detail for record in self.records]
+        for one in undone.undone(self.cfg, self.db, details, rows_on=native.content_ids_for):
             code = file_identity(self.cfg, str(one.path))[0]
             if code and (one.row or not (code in found and found[code].row)):
                 found[code] = one
