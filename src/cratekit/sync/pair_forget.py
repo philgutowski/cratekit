@@ -85,7 +85,8 @@ def said(held: Iterable[Any]) -> tuple[tuple[str, str], ...]:
             f"the rekordbox database was replaced by an older one since {len(names)} pair(s) were "
             f"last synced, so what each remembered of rekordbox was let go of: a track a playlist "
             f"there lacks is put back from the collection and taken off no account playlist, one "
-            f"whose landing was undone waits until it is landed again, and one taken off either "
-            f"side since the last sync that database holds may come back: " + "; ".join(names),
+            f"the collection no longer holds waits until it is landed again where a sync had "
+            f"queued it, and one taken off either side since the last sync that database holds "
+            f"may come back: " + "; ".join(names),
         ),
     )

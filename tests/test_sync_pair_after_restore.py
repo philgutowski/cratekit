@@ -403,12 +403,16 @@ def test_an_order_the_old_rekordbox_led_is_finished_and_the_restored_one_is_no_r
     _settled_as(pair, *"4321")
 
 
-@pytest.mark.parametrize("stops", (1, 2))
+@pytest.mark.parametrize("stops", ("one", "two", "one-since"))
 def test_a_stop_from_before_says_nothing_of_rekordbox_and_all_it_did_of_the_account(pair, monkeypatch, stops):
+    store = pairs.PairStore(pair.world.cfg)
     _first_wrote_rekordbox(pair)
-    if stops == 2:
-        pairs.PairStore(pair.world.cfg).forget_rekordbox()
+    if stops == "one-since":
+        store.forget_rekordbox()
+    if stops != "one":
         pair.stopped_by(lands=True, rekordbox="skip", move=1)
+    if stops != "one-since":
+        store.forget_rekordbox()
     read = []
     real = pair_read._Reader.stopped_write
 
@@ -417,16 +421,14 @@ def test_a_stop_from_before_says_nothing_of_rekordbox_and_all_it_did_of_the_acco
         read.append((before, real(self, account_id, held)))
         return read[-1][1]
 
-    if stops == 1:
-        pairs.PairStore(pair.world.cfg).forget_rekordbox()
     monkeypatch.setattr(pair_read._Reader, "stopped_write", kept)
     pair.right()
     exited(sync())
     before, after = read[0]
     assert before.bases and after.bases == ()
-    if stops == 2:
+    if stops == "one-since":
         return
-    assert before.written and before.rekordbox
+    assert before.rekordbox and (before.written if stops == "one" else before.row_order)
     assert (after.written, after.rekordbox, after.row_order, after.leader) == (False, (), None, "account")
     assert after.owed is None or (after.owed.rekordbox, after.owed.leader) == ((), "account")
     assert after == replace(

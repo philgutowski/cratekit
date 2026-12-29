@@ -215,7 +215,7 @@ description = "a restore that failed with the database replaced leaves the pairs
 file = "src/cratekit/session/restore_cli.py"
 surface = "user"
 tests = ["tests/test_restore_cli.py::test_a_pull_that_replaced_the_database_and_then_failed_lets_go_of_the_pairs_and_says_so", "tests/test_sync_pair_after_restore.py::test_a_restore_that_fails_with_the_database_already_replaced_lets_go_and_says_so"]
-old = '''        if dry_run or _database_as_it_stands(cfg) == before:'''
+old = '''        if _database_as_it_stands(cfg) == before:'''
 new = '''        if True:'''
 
 [[rows]]
@@ -224,8 +224,8 @@ description = "a restore that failed before the database moved clears the pairs"
 file = "src/cratekit/session/restore_cli.py"
 surface = "user"
 tests = ["tests/test_sync_pair_after_restore.py::test_a_dry_run_an_abort_and_a_failed_restore_leave_the_pairs_as_they_were"]
-old = '''        if dry_run or _database_as_it_stands(cfg) == before:'''
-new = '''        if dry_run:'''
+old = '''        if _database_as_it_stands(cfg) == before:'''
+new = '''        if False:'''
 
 [[rows]]
 id = "W4_made_uncounted"

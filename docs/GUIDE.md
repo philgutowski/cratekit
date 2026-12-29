@@ -6338,13 +6338,14 @@ pair holds of the account is; the answer's `playlist_pairs` total counts the
 pairs and a `restore-pairs-forgotten` warning says so. The next `sync pair`
 takes no track off either side for one a rekordbox playlist lacks, puts it back
 there from the collection, and remembers the pair anew. A track whose landing
-the restore undid is in no collection, so it stays on Tidal and waits until it
-is landed again. A track taken off Tidal or a rekordbox playlist since the last
+the restore undid is in no collection, so it stays on Tidal: it waits until it
+is landed again where a sync had queued it, and is queued for download where
+none had. A track taken off Tidal or a rekordbox playlist since the last
 sync that database holds may come back, so take it off again after that sync. A
 refused or dry run, one with `--target`, and one that failed with the database
 as it was clear nothing. One that failed after the database was replaced, as
-when a file beside it would not copy, clears them all the same and its refusal
-says so. A pairs record that cannot be read or written is named under
+when a file beside it would not copy, or after its log was cleared, clears them
+all the same and its refusal says so. A pairs record that cannot be read or written is named under
 `restore-pairs-not-forgotten`, the restore standing: repair it before the next
 `sync pair`. A copy of the database put back by hand is told by its update
 count, which each pair keeps since U1220: a database that counts fewer than the

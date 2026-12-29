@@ -796,6 +796,18 @@ def test_a_pull_that_replaces_no_live_database_leaves_the_pairs_as_they_were(cfg
     assert store.path.read_bytes() == before
 
 
+@pytest.mark.parametrize("held", (b"", b"a commit not yet in the database"), ids=("empty", "holding"))
+def test_a_failed_pull_that_cleared_the_log_lets_go_only_where_it_held_something(cfg, acked, held):
+    """U1220: what a log held is in no database once it is cleared."""
+    store = _remembered(cfg)
+    before = store.path.read_bytes()
+    live = Path(cfg.library.db_path)
+    live.with_name(live.name + "-wal").write_bytes(held)
+    cause = _refusal(_one_session, cfg, _failing)
+    assert ("The database had changed before that" in cause.message) is bool(held)
+    assert (store.path.read_bytes() == before) is not bool(held)
+
+
 def test_a_pull_that_landed_lets_go_of_the_pairs_though_the_other_half_refuses(cfg, acked, record, monkeypatch):
     """U1220: the database was replaced all the same."""
     store = _remembered(cfg)
@@ -804,8 +816,9 @@ def test_a_pull_that_landed_lets_go_of_the_pairs_though_the_other_half_refuses(c
         raise OSError("the drive went away")
 
     monkeypatch.setattr(restore, "run", refused)
-    with pytest.raises(OSError):
+    with pytest.raises(OSError) as raised:
         _one_session(cfg, _pulls_the_database(cfg), session_id=record.session_id)
+    assert "1 playlist pair(s) let go" in "".join(raised.value.__notes__)
     assert store.get("account-1").rekordbox is None
 
 
