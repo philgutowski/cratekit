@@ -161,8 +161,8 @@ class Asked:
 class Owed:
     """The order a later stop owed while it finished an earlier one that stands (R-3020).
 
-    ``start``, ``target``, ``leader`` and ``rekordbox`` are the later write's, as a
-    :class:`StoppedWrite` holds them.
+    ``start``, ``target``, ``leader``, ``rekordbox`` and ``written`` are the later write's, as
+    a :class:`StoppedWrite` holds them.
     """
 
     run_id: str
@@ -171,6 +171,7 @@ class Owed:
     leader: str
     rekordbox: tuple[tuple[str, str], ...]
     row_order: tuple[str, ...] | None = None
+    written: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -865,7 +866,7 @@ def _with_owed(write: StoppedWrite, finishing: Iterable[StoppedWrite]) -> Stoppe
     if not later:
         return write
     last = max(later, key=lambda one: one.at)
-    owed = Owed(last.run_id, last.start, last.target, last.leader, last.rekordbox, last.row_order)
+    owed = Owed(last.run_id, last.start, last.target, last.leader, last.rekordbox, last.row_order, last.written)
     return replace(write, owed=owed)
 
 
