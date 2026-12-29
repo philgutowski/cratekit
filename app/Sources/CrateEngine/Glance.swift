@@ -202,6 +202,10 @@ public struct LastApply: Equatable, Sendable {
     public let removed: Int
     public let favourited: Int
     public let genres: Int
+    /// The vocals answers and energy bands it set, nil from a crate before
+    /// U1225, which counted neither.
+    public var vocals: Int? = nil
+    public var energy: Int? = nil
 }
 
 /// One thing that stops waiting answers applying right now, read live at the
@@ -405,7 +409,9 @@ extension Glance {
             actor: try lastField.member("actor").string(),
             removed: try lastField.member("removed").int(),
             favourited: try lastField.member("favourited").int(),
-            genres: try lastField.member("genres").int())
+            genres: try lastField.member("genres").int(),
+            vocals: try lastField.optionalMember("vocals")?.int(),
+            energy: try lastField.optionalMember("energy")?.int())
         let blockers = try field.optionalMember("blockers")?.array().map { one in
             SwipeBlocker(code: try one.member("code").string(), known: try one.member("known").bool())
         }

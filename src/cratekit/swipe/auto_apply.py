@@ -383,12 +383,17 @@ def _unknown(envelope: Any) -> Cause:
     )
 
 
-def said(last: store.UnattendedRun | None, *, on: bool, kind: str) -> str | None:
+def said(
+    last: store.UnattendedRun | None, *, on: bool, kind: str, unacted: str | None = None
+) -> str | None:
     """What a phone shows beside one waiting answer, or None for an answer no
-    applier settles (a like, a skip, an undo), whose own reason stands."""
+    applier settles (a like, a skip, an undo), whose own reason stands.
+    ``unacted`` is why no pass writes anything for it (U1230), said before any wait."""
     found = answers.Kind(kind)
     if found not in APPLIED_KINDS:
         return None
+    if unacted:
+        return f"waits: {unacted}"
     if not on or found not in UNATTENDED_KINDS or (last is not None and last.outcome == OFF):
         return BY_A_PERSON
     if last is None or last.outcome == APPLIED:

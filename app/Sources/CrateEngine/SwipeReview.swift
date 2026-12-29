@@ -61,7 +61,9 @@ public enum SwipeReviewOutcome: Equatable, Sendable {
             }
             self = .atGate(runId: run)
         case SwipeReviewCall.nothing:
-            self = .refused("Nothing waits to be applied now; a phone's Approve or the app may have applied it.")
+            // The engine names each answer that waits and no review can act on, with why (U1230).
+            let words = "Nothing waits to be applied now; a phone's Approve or the app may have applied it."
+            self = .refused(message.isEmpty ? words : "Nothing waits that a review can apply. \(message)")
         default:
             // The engine's own message follows the plain words, so its first step is never lost.
             let reason = summary?["reason"]?.stringValue ?? ""

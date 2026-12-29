@@ -22,7 +22,7 @@ from typing import Any
 from cratekit.cli.output import Envelope, timestamp
 from cratekit.core import active_taxonomy, config
 from cratekit.core.cause import Outcome, refuse
-from cratekit.swipe import answers, store
+from cratekit.swipe import answers, left, store
 
 _ORIGIN = ("swipe", "cli")
 
@@ -130,6 +130,7 @@ def verdicts(ctx: Any) -> Envelope:
         rows = store.history(held)
         by = store.applied_by(held)
         last = store.last_run(held)
+        unacted = left.unacted(held.conn, cfg)
         labels = {one.phone: one.name for one in phones.listed(held)}
     replaced = answers.reversals(rows)
     on = cfg.swipe.auto_apply
@@ -144,7 +145,8 @@ def verdicts(ctx: Any) -> Envelope:
             "queue": QUEUE,
             "items": [
                 {
-                    **_shown(r, by, auto_apply.said(last, on=on, kind=str(r.answer.kind))),
+                    **_shown(r, by, auto_apply.said(
+                        last, on=on, kind=str(r.answer.kind), unacted=unacted.get(r.arrival))),
                     **_named(r, labels, replaced.get(r.arrival)),
                 }
                 for r in shown
