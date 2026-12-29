@@ -1,0 +1,219 @@
+name = "r3308"
+pass_kind = "light"
+
+[[rows]]
+id = "F1_rows_unread"
+description = "a copy that counted past the pair is taken for the one remembered"
+file = "src/cratekit/sync/pair_forget.py"
+surface = "user"
+tests = ["tests/test_sync_pair_after_restore.py::test_a_copy_that_counted_past_the_pair_is_told_by_its_rows", "tests/test_sync_pair_after_restore.py::test_rows_that_say_so_let_go_of_every_pair_one_with_no_count_too"]
+old = '''    if _stamped_again(document.stamps, db):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "F2_only_those_above"
+description = "rows that say so let go only of the pairs counted past the database"
+file = "src/cratekit/sync/pair_forget.py"
+surface = "user"
+tests = ["tests/test_sync_pair_after_restore.py::test_a_copy_that_counted_past_the_pair_is_told_by_its_rows", "tests/test_sync_pair_after_restore.py::test_rows_that_say_so_let_go_of_every_pair_one_with_no_count_too"]
+old = '''        store.forget_rekordbox()
+'''
+new = '''        store.forget_rekordbox(above=row_baseline.update_count(db))
+'''
+
+[[rows]]
+id = "F3_first_to_see_says_nothing"
+description = "a verb that plans no pair keeps the copy's rows over the sign"
+file = "src/cratekit/sync/pair_forget.py"
+surface = "user"
+tests = ["tests/test_sync_pair_after_restore.py::test_a_verb_that_plans_no_pair_and_sees_the_copy_first_leaves_the_sign_told"]
+old = '''        current(store, document, db)
+'''
+new = ''''''
+
+[[rows]]
+id = "F4_nothing_kept"
+description = "no stamp is kept as a pair is remembered"
+file = "src/cratekit/sync/pair_forget.py"
+surface = "user"
+tests = ["tests/test_sync_pair_after_restore.py::test_a_copy_that_counted_past_the_pair_is_told_by_its_rows", "tests/test_sync_pair_after_restore.py::test_a_copy_is_told_by_a_number_the_last_deletion_before_the_sync_had_taken"]
+old = '''    store.stamped(stamps)
+'''
+new = ''''''
+
+[[rows]]
+id = "F5_open_unasked"
+description = "rekordbox open is read as closed"
+file = "src/cratekit/sync/pair_forget.py"
+surface = "user"
+tests = ["tests/test_sync_pair_after_restore.py::test_a_number_given_out_whose_row_was_not_yet_stamped_is_no_sign"]
+old = '''    is_open = _maybe_open()
+'''
+new = '''    is_open = False
+'''
+
+[[rows]]
+id = "F6_reaches_the_last_row"
+description = "what is kept never reaches the count"
+file = "src/cratekit/sync/pair_forget.py"
+surface = "user"
+tests = ["tests/test_sync_pair_after_restore.py::test_a_copy_is_told_by_a_number_the_last_deletion_before_the_sync_had_taken"]
+old = '''    is_open = _maybe_open()
+'''
+new = '''    is_open = True
+'''
+
+[[rows]]
+id = "F7_unread_is_closed"
+description = "a process scan that could not say is read as closed"
+file = "src/cratekit/sync/pair_forget.py"
+surface = "user"
+tests = ["tests/test_sync_pair_after_restore.py::test_a_number_given_out_whose_row_was_not_yet_stamped_is_no_sign"]
+old = '''        return True
+    return False
+'''
+new = '''        return False
+    return False
+'''
+
+[[rows]]
+id = "F8_part_of_a_number"
+description = "the number the cut falls on is read as whole"
+file = "src/cratekit/sync/pair_forget.py"
+surface = "user"
+tests = ["tests/test_sync_pair_after_restore.py::test_the_rows_kept_stop_at_a_whole_number_and_say_nothing_below_it"]
+old = '''            since = usn
+'''
+new = '''            since = usn - 1
+'''
+
+[[rows]]
+id = "F9_limit_one_short"
+description = "a table with more numbers than are kept is read as whole"
+file = "src/cratekit/sync/pair_forget.py"
+surface = "user"
+tests = ["tests/test_sync_pair_after_restore.py::test_the_rows_kept_stop_at_a_whole_number_and_say_nothing_below_it"]
+old = '''numbers=STAMPS_KEPT + 1'''
+new = '''numbers=STAMPS_KEPT'''
+
+[[rows]]
+id = "F10_later_rows_too"
+description = "a row stamped since the reading is a sign"
+file = "src/cratekit/sync/pair_forget.py"
+surface = "user"
+tests = ["tests/test_sync_pair_after_restore.py::test_a_track_taken_off_in_rekordbox_goes_off_the_account_with_every_row_since_stamped_later"]
+old = '''rb_local_usn <= :upto"'''
+new = '''rb_local_usn <= :upto + 1000"'''
+
+[[rows]]
+id = "F12_one_table"
+description = "only the playlist rows are read"
+file = "src/cratekit/sync/pair_forget.py"
+surface = "user"
+tests = ["tests/test_sync_pair_after_restore.py::test_a_copy_that_counted_past_the_pair_is_told_by_its_rows", "tests/test_sync_pair_after_restore.py::test_a_copy_is_told_by_a_number_the_last_deletion_before_the_sync_had_taken"]
+old = '''GLOB 'djmd*''''
+new = '''GLOB 'djmdSongPlaylist''''
+
+[[rows]]
+id = "F13_cut_number_read"
+description = "the number the cut left out is read as a sign"
+file = "src/cratekit/sync/pair_forget.py"
+surface = "user"
+tests = ["tests/test_sync_pair_after_restore.py::test_the_rows_kept_stop_at_a_whole_number_and_say_nothing_below_it"]
+old = '''WHERE rb_local_usn > :since'''
+new = '''WHERE rb_local_usn >= :since'''
+
+[[rows]]
+id = "F14_long_list_fills_it"
+description = "a number on more rows than are kept takes all the room"
+file = "src/cratekit/sync/pair_forget.py"
+surface = "user"
+tests = ["tests/test_sync_pair_after_restore.py::test_a_number_on_more_rows_than_are_kept_leaves_those_before_it"]
+old = '''many[usn] if many[usn] <= ROWS_A_NUMBER else 1'''
+new = '''many[usn]'''
+
+[[rows]]
+id = "P4_number_alone"
+description = "a number held then says enough, whatever row holds it now"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_after_restore.py::test_a_copy_that_counted_past_the_pair_is_told_by_its_rows", "tests/test_sync_pair_after_restore.py::test_a_copy_is_told_by_a_number_the_last_deletion_before_the_sync_had_taken"]
+old = '''(not rows or row in rows)'''
+new = '''True'''
+
+[[rows]]
+id = "P5_unnamed_is_a_sign"
+description = "a number that names no row reads any row as a sign"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_after_restore.py::test_a_number_on_more_rows_than_are_kept_leaves_those_before_it"]
+old = '''(not rows or row in rows)'''
+new = '''row in rows'''
+
+[[rows]]
+id = "T1_recorded_first"
+description = "sync twins records its twins before it remembers the database"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_sync_twins.py::test_the_backfill_first_to_see_a_copy_put_back_keeps_the_twin_it_made"]
+old = '''    pair_forget.remember(cfg, [made.account_id for made in written.twins])
+    for made in written.twins:
+        one = by_account[made.account_id]
+        store.record(
+            one.account_id,
+            account=list(one.account) if one.whole else None,
+            rekordbox=(
+                [pairs.Membership(row.content_id, row.row_id) for row in made.read_back]
+                if one.whole
+                else None
+            ),
+            links=dict(one.links),
+            name=one.account_name,
+        )
+'''
+new = '''    for made in written.twins:
+        one = by_account[made.account_id]
+        store.record(
+            one.account_id,
+            account=list(one.account) if one.whole else None,
+            rekordbox=(
+                [pairs.Membership(row.content_id, row.row_id) for row in made.read_back]
+                if one.whole
+                else None
+            ),
+            links=dict(one.links),
+            name=one.account_name,
+        )
+    pair_forget.remember(cfg, [made.account_id for made in written.twins])
+'''
+
+[[rows]]
+id = "P1_not_written"
+description = "a write of the record drops the stamps"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_after_restore.py::test_a_copy_that_counted_past_the_pair_is_told_by_its_rows", "tests/test_sync_pair_after_restore.py::test_a_copy_is_told_by_a_number_the_last_deletion_before_the_sync_had_taken"]
+old = '''        if rest.stamps is not None:
+'''
+new = '''        if False:
+'''
+
+[[rows]]
+id = "P2_kept_after"
+description = "letting go keeps the replaced database's stamps"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_after_restore.py::test_rows_that_say_so_let_go_of_every_pair_one_with_no_count_too"]
+old = '''replace(document, stamps=None)'''
+new = '''document'''
+
+[[rows]]
+id = "P3_malformed_is_none"
+description = "stamps that do not read are none"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_after_restore.py::test_stamps_that_are_not_a_record_of_them_refuse_it"]
+old = '''            raise self._unusable("the rows its database had last stamped are not a record of them")
+'''
+new = '''            return None
+'''
