@@ -372,7 +372,7 @@ account lists the track settles it, or, where that add did not land, the first
 pass six hours after that write.
 Otherwise it stops at `sync.pair.rekordbox`, whose screen is the whole plan:
 `cause.detail.shown` carries `pairs to sync` (each twin and account
-playlist with its adds, removes, queues and holds), `left out` (a pair the
+playlist with its adds, removes, tracks that change place, queues and holds), `left out` (a pair the
 account read stale, its paged read lagging a write or its tracks served from
 before a recent change, short of the count or as long as it, is named there and left
 for the next sync, never merged over, as is a pair synced in the last six hours whose
@@ -857,8 +857,8 @@ One message, in this order, and nothing before it except a stop:
    rows with no vocal reading and their state, the rows cleared from
    INBOX / Analyze, and, after the visit's background route, each row it
    left owed a Dynamic run or a run on the standard's fields.
-3. **The pairs.** From step 4: the pairs synced and what each side gained
-   and lost, each twin with a hold and its count, each pair left for the
+3. **The pairs.** From step 4: the pairs synced and what each side gained,
+   lost and moved, where the earlier orders are kept when any moved, each twin with a hold and its count, each pair left for the
    next sync and why, and each track queued for download, saying it waits for
    the next pass, or that this pass took it (`pair_downloads_taken`).
    Then each twin moved to another folder (`sync twins --moves`), from where
