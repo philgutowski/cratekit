@@ -412,6 +412,31 @@ def test_a_copy_is_told_by_a_number_the_last_deletion_before_the_sync_had_taken(
     assert pair_forget.FORGOTTEN in _codes(exited(sync()))
 
 
+def test_a_later_reading_with_rekordbox_open_takes_nothing_from_what_is_kept(added, cfg, monkeypatch):
+    _plays(added)
+    added.copy = _copy(added, "later.db")
+    _plays(added)
+    pair_forget.remember(cfg, [added.made])
+    kept = pairs.PairStore(cfg)._document().stamps
+    monkeypatch.setattr(pair_forget.rb_writer, "rekordbox_processes_running", _open)
+    pair_forget.remember(cfg, [added.made])
+    monkeypatch.setattr(pair_forget.rb_writer, "rekordbox_processes_running", lambda: "")
+    assert pairs.PairStore(cfg)._document().stamps == kept
+    _back_and_past(added, by=1)
+    assert pair_forget.FORGOTTEN in _codes(exited(sync()))
+
+
+def test_stamps_past_the_databases_count_go_though_no_pair_says_a_count(added, cfg):
+    """A pair unpaired since took its count with it, and what is kept is of a later database all the same."""
+    _edit(cfg, added.made, counted=None)
+    _plays(added)
+    pair_forget.remember(cfg, ["another-playlist"])
+    _put_back(added, added.copy)
+    pair_forget.remember(cfg, ["another-playlist"])
+    count = added.sql("SELECT int_1 FROM agentRegistry WHERE registry_id = 'localUpdateCount'")[0][0]
+    assert pairs.PairStore(cfg)._document().stamps.upto == count
+
+
 def _open() -> str:
     return "rekordbox"
 

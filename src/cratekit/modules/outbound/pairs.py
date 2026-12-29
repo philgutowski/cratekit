@@ -1225,10 +1225,14 @@ class PairStore:
         return self._replace(account_id, counted=int(usn))
 
     def stamped(self, stamps: Stamps) -> None:
-        """Keep what the database the pairs are remembered from has stamped, in place of what was (R-3308)."""
+        """Keep what the database the pairs are remembered from has stamped, in place of what was (R-3308).
+
+        Never one that reaches less far, as a reading with rekordbox open may: what is held stays true.
+        """
         with self._locked():
             document = self._document()
-            if document.stamps != stamps:
+            held = document.stamps
+            if held is None or held != stamps and held.upto <= stamps.upto:
                 self._write(document.pairs, replace(document, stamps=stamps))
 
     def forget_rekordbox(self, *, above: int | None = None, drive: str | None = None) -> tuple[str, ...]:
@@ -1251,7 +1255,7 @@ class PairStore:
             at = timestamp()
             for one in going:
                 pairs[one.account_id] = one.without_rekordbox(at)
-            if going or drive:
+            if going or drive or document.stamps is not None:
                 self._write(pairs, replace(document, stamps=None), drive=drive)
             return tuple(sorted(one.account_id for one in going if one.remembers_rekordbox))
 

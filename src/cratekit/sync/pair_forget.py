@@ -62,6 +62,8 @@ def current(store: pairs.PairStore, document: pairs.Document, db: Any) -> pairs.
         store.forget_rekordbox()
         return store._document()
     counts = [one.counted for one in document.pairs.values() if one.counted is not None]
+    if document.stamps is not None:
+        counts.append(document.stamps.upto)
     if not counts:
         return document
     now = row_baseline.update_count(db)

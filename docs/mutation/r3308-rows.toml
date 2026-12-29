@@ -188,6 +188,37 @@ new = '''    for made in written.twins:
 '''
 
 [[rows]]
+id = "P6_reaches_less_far"
+description = "a reading with rekordbox open replaces one that reached further"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_after_restore.py::test_a_later_reading_with_rekordbox_open_takes_nothing_from_what_is_kept"]
+old = '''            if held is None or held != stamps and held.upto <= stamps.upto:
+'''
+new = '''            if held != stamps:
+'''
+
+[[rows]]
+id = "F15_stale_stays"
+description = "stamps past the database's count stay where no pair says one"
+file = "src/cratekit/sync/pair_forget.py"
+surface = "user"
+tests = ["tests/test_sync_pair_after_restore.py::test_stamps_past_the_databases_count_go_though_no_pair_says_a_count"]
+old = '''        counts.append(document.stamps.upto)
+'''
+new = '''        pass
+'''
+
+[[rows]]
+id = "P7_stale_stays"
+description = "letting go of no pair keeps the stamps of a later database"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_after_restore.py::test_stamps_past_the_databases_count_go_though_no_pair_says_a_count"]
+old = '''if going or drive or document.stamps is not None:'''
+new = '''if going or drive:'''
+
+[[rows]]
 id = "P1_not_written"
 description = "a write of the record drops the stamps"
 file = "src/cratekit/modules/outbound/pairs.py"
