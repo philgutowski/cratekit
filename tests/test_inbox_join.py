@@ -428,6 +428,35 @@ def test_one_the_rotation_removed_from_the_archive_gets_a_new_playlist(inbox, he
     assert inbox.id_of(WARMUP) != made
 
 
+@pytest.mark.parametrize("stopped", ["_record_rotation_commit", "_read_back"])
+def test_a_rotation_stopped_after_its_commit_still_reads_as_cratekits_removal(
+        inbox, monkeypatch, stopped):
+    """U1232: killed before its record, or stopped after it, what it named is no person's deletion."""
+    from cratekit.core import tree_registry
+
+    made = _first(inbox, "One")
+    inbox.moves(WARMUP, inbox.folder(ARCHIVE, "2026"))
+
+    def killed(*_args, **_kwargs):
+        raise KeyboardInterrupt
+    with acct._opened(inbox.cfg, require_closed=True) as db, monkeypatch.context() as at:
+        plan = rotate.plan_rotation(
+            inbox.cfg, db, declared=land.DECLARED, registry=tree_registry.read(inbox.cfg),
+            today=date.today())
+        assert [one.playlist_id for one in plan.removals] == [made]
+        at.setattr(rotate, stopped, killed)
+        with pytest.raises(KeyboardInterrupt):
+            rotate.apply_rotation(
+                inbox.cfg, db, plan, declared=land.DECLARED,
+                analysis_roots=[Path(inbox.cfg.library.root)])
+    (record,) = [r for r in session.records(inbox.cfg) if r.workflow == rotate.WORKFLOW]
+    assert record.state == session.SessionState.ABANDONED
+    land._execute(
+        inbox.cfg, "UPDATE djmdPlaylist SET updated_at = '2020-01-01 00:00:00.000 +00:00' "
+        "WHERE ID = ?", made)
+    _comes_back(inbox)
+
+
 def test_one_the_old_rotation_removed_for_its_age_is_no_persons_deletion(inbox):
     made = _first(inbox, "One")
     began = datetime.now().astimezone()

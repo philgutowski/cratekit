@@ -473,6 +473,12 @@ class Landings:
     unlisted: bool = False
     #: When each joined playlist last gained a landing's tracks (U1217), for the order.
     raised: Mapping[str, datetime] = field(default_factory=dict)
+    #: The newest landing that names a playlist, by either key, whatever it added,
+    #: the day a removal counts from (U1232); a move into Archive keeps ``by_id``'s.
+    newest: Mapping[str, date] = field(default_factory=dict)
+    #: When the first landing that names a playlist, or a name, began, naive and local.
+    first: Mapping[str, datetime] = field(default_factory=dict)
+    first_by_name: Mapping[str, datetime] = field(default_factory=dict)
 
     def unread(self) -> str:
         """Why a record may name a playlist none read names, ``""`` when every one was read."""
@@ -520,14 +526,18 @@ def landings(cfg: config.Config) -> Landings:
     unlisted = session.log_unlisted(unreadable, cfg)
     by_id: dict[str, date] = {}
     by_name: dict[str, tuple[date, str]] = {}
+    newest: dict[str, date] = {}
+    first: dict[str, datetime] = {}
+    first_by_name: dict[str, datetime] = {}
     for record in records:
         if record.workflow != native.WORKFLOW:
             continue
-        landed = _local_date(record.started)
-        if landed is None:
+        landed, began = _local_date(record.started), inbox_join.local_moment(record.started)
+        if landed is None or began is None:
             continue
         if session.IMPORT_VERIFIED_KEY in record.detail:
             for name, batch in _named_without_id(record):
+                first_by_name[name] = min(began, first_by_name.get(name, began))
                 if name not in by_name or landed >= by_name[name][0]:
                     by_name[name] = (landed, batch)
         ids = _named_ids(record)
@@ -538,10 +548,13 @@ def landings(cfg: config.Config) -> Landings:
         for key in ids:
             if key not in by_id or landed < by_id[key]:
                 by_id[key] = landed
+            newest[key] = max(landed, newest.get(key, landed))
+            first[key] = min(began, first.get(key, began))
     raised = inbox_join.raised(records)
     by_id.update({key: moment.date() for key, moment in raised.items() if key in by_id})
     return Landings(
-        by_id=by_id, by_name=by_name, unreadable=len(unreadable), unlisted=unlisted, raised=raised
+        by_id=by_id, by_name=by_name, unreadable=len(unreadable), unlisted=unlisted, raised=raised,
+        newest=newest, first=first, first_by_name=first_by_name,
     )
 
 
@@ -940,7 +953,7 @@ def _judged(
     BY THE ONE CLASSIFIER, so what INBOX calls a batch is what Archive removes.
     The rest of the library is read only when a year holds one.
     """
-    batches: list[tuple[Batch, tuple[str, ...]]] = []
+    batches: list[tuple[Batch, tuple[str, ...], str]] = []
     left: list[Left] = []
     for year, key in sorted(years.items(), reverse=True):
         for row in _live_children(db, key):
@@ -950,7 +963,11 @@ def _judged(
             if isinstance(one, Left):
                 left.append(one)
             else:
-                batches.append((one, _members(db, row)))
+                newest = found.newest.get(one.playlist_id, one.landed)
+                if newest > one.landed:
+                    one = replace(one, landed=newest, age_days=(today - newest).days)
+                members = _members(db, row)
+                batches.append((one, members or (), _by_hand(row, one, found, members)))
     if not batches:
         return [], left
     unread = found.unread()
@@ -965,21 +982,46 @@ def _judged(
         paired=paired,
     )
     archived = []
-    for one, members in batches:
-        action, why, holder = rule.of(one.playlist_id, one.landed, members)
+    for one, members, by_hand in batches:
+        action, why, holder = rule.of(one.playlist_id, one.landed, members, doubt=by_hand)
         archived.append(archive_removal.Archived(one, members, action, why, holder))
     archived.sort(key=lambda one: (-one.batch.age_days, one.name, one.playlist_id))
     return archived, left
 
 
-def _members(db: Any, playlist: Any) -> tuple[str, ...]:
-    """Every live membership's content row, in the playlist's own order."""
+def _by_hand(row: Any, one: Batch, found: Landings, members: tuple[str, ...] | None) -> str:
+    """Why an archived playlist the classifier knows is still kept in doubt, empty when nothing is (U1232).
+
+    ONE THERE BEFORE THE FIRST LANDING THAT NAMES IT WAS MADE BY A PERSON: a
+    landing that finds a playlist of its batch's name lands into it, and its
+    record names that playlist as one it made.
+    """
+    if members is None:
+        return "a track of it names no row of the collection"
+    first = (
+        found.first_by_name.get(one.name) if one.recognised_by == BY_RECORDED_NAME
+        else found.first.get(one.playlist_id)
+    )
+    if first is None:
+        return ""
+    created = inbox_join.row_moment(getattr(row, "created_at", None))
+    if created is None:
+        return "it does not say when it was made, so it may be one made by hand"
+    # A record's stamp may drop the part of a second its rows keep, never add one.
+    if created < first:
+        return "it was there before the first landing that names it, so it reads as made by hand"
+    return ""
+
+
+def _members(db: Any, playlist: Any) -> tuple[str, ...] | None:
+    """Every live membership's content row, in the playlist's own order, None when one names none."""
     songs = [
         song for song in db.get_playlist_songs(PlaylistID=str(playlist.ID))
         if not rb_writer.membership_removed(song)
     ]
     songs.sort(key=lambda song: (int(getattr(song, "TrackNo", 0) or 0), str(song.ID)))
-    return tuple(str(song.ContentID) for song in songs)
+    rows = tuple(str(song.ContentID or "") for song in songs)
+    return rows if all(rows) else None
 
 
 #: What a year folder with nothing left in it is said to be (U1232).
@@ -1153,9 +1195,6 @@ def _record_rotation_commit(
     """
     if created <= 0 and changed <= 0:
         return
-    if plan.removals:
-        # AS CRATEKIT'S OWN, by playlist, for the finder a landing asks (U1217, U1232).
-        record.detail[inbox_join.MERGE_KEY] = archive_removal.recorded(plan.removals)
     change = session.TreeChange(tree=plan.tree_id, created=created, updated=changed)
     session.record_commit(record, plan.tree_id, session.ChangeSummary((change,)), cfg)
 
@@ -1341,12 +1380,20 @@ def apply_rotation(
                 db, before, moved=moved, removed=[one.playlist_id for one in plan.removals],
                 created=created, renamed=renamed,
             )
+            if plan.removals:
+                # AS CRATEKIT'S OWN, by playlist, for the finder a landing asks (U1217,
+                # U1232), and ON DISK BEFORE THE COMMIT, so a run killed just after it
+                # never leaves a removal that reads as a person's.
+                record.detail[inbox_join.MERGE_KEY] = archive_removal.recorded(plan.removals)
+                session.write_record(record, cfg)
             rb_writer.commit_guarded(
                 db, removals=archive_removal.REMOVALS if plan.removals else ()
             )
         except BaseException:
             trees.rollback_quietly(db)
-            if witness.landed:
+            if not witness.landed:
+                record.detail.pop(inbox_join.MERGE_KEY, None)
+            else:
                 _record_rotation_commit(record, plan, len(created), changed, cfg)
             raise
 

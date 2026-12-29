@@ -14,13 +14,15 @@ collection row, by the writer and the guard ``inbox split`` removes an emptied
 batch with (:data:`REMOVALS`).
 
 WHAT NEVER COUNTS AS THAT ONE PLAYLIST is what is not a person's to keep it in:
-anything under INBOX, the genre tree, the label tree, the Favorites and their
-months, the playlist of sets and long tracks, another app's folder, a smart
-playlist, and one in a folder that is no longer there (:func:`elsewhere`).
+anything under INBOX, the genre tree, the label tree, the Favorites and any
+playlist named as a month of them, the playlist of sets and long tracks, another
+app's folder, a smart playlist, and one in a folder that is no longer there
+(:func:`elsewhere`).
 
 EVERY DOUBT KEEPS THE PLAYLIST, listed with the reason: a session record that
-cannot be read may name a later landing, and one paired with an account
-playlist is the pair's. One holding no track is no duplicate and waits its days.
+cannot be read may name a later landing, one paired with an account playlist is
+the pair's, and one there before the first landing that names it is a person's.
+One holding no track is no duplicate and waits its days.
 
 THE HOLDING PLAYLIST IS READ AGAIN AT THE WRITE (:func:`assert_still_held`),
 from SQL once the removal is pending on the handle, inside the session lock.
@@ -173,8 +175,8 @@ def _nodes(db: Any) -> dict[str, _Node]:
     return {
         str(key): _Node(
             str(name or ""), str(parent if parent is not None else ""),
-            attribute is not None and int(attribute) == 1,
-            attribute is not None and int(attribute) == 0,
+            str(attribute) == "1",
+            str(attribute) == "0",
             marker is not None and not marker,
             str(key) in foreign,
         )
@@ -189,8 +191,8 @@ def _shut(
 
     A tree by the root it adopted, and at the top of the tree by its name too,
     since one still on the xml bridge has no root recorded. THE FAVORITES by the
-    playlist every favourite is in and the folder it sits in, or, when that is
-    the top of the tree, the months beside it.
+    playlist every favourite is in and the folder it sits in, and by a month's
+    name wherever one sits, since that playlist may be gone or renamed.
     """
     from cratekit.modules.outbound import favorite_names  # noqa: PLC0415 - outbound is toggleable
     from cratekit.write import genre_favorites  # noqa: PLC0415 - as above
@@ -212,18 +214,12 @@ def _shut(
         folded = _folded(node.name)
         if node.foreign or (node.at_top and folded in named):
             found.add(key)
-        if not node.plain or not node.live or folded not in favourites:
+        if not node.plain or not node.live:
             continue
-        found.add(key)
-        if folded != source:
-            continue
-        if not node.at_top:
+        if folded in favourites or favorite_names.is_filing(node.name):
+            found.add(key)
+        if folded == source and not node.at_top:
             found.add(node.parent)
-            continue
-        found |= {
-            other for other, one in nodes.items()
-            if one.at_top and one.plain and favorite_names.is_filing(one.name)
-        }
     return frozenset(found)
 
 
@@ -265,7 +261,7 @@ def elsewhere(
     rows = db.session.execute(
         text(
             f"SELECT PlaylistID, ContentID FROM {rb_writer.MEMBERSHIP_TABLE} "
-            f"WHERE {rb_writer.SOFT_DELETE_COLUMN} = 0"
+            f"WHERE {rb_writer.SOFT_DELETE_COLUMN} = 0 AND ContentID IS NOT NULL"
         )
     ).all()
     for playlist_id, content_id in rows:
@@ -291,11 +287,18 @@ class Rule:
     #: Each playlist paired with an account playlist, by row.
     paired: frozenset[str] = frozenset()
 
-    def of(self, playlist_id: str, landed: date, members: Sequence[str]) -> tuple[str, str, Holder | None]:
-        """Whether a playlist goes, why, and for a duplicate the playlist that holds its tracks."""
+    def of(
+        self, playlist_id: str, landed: date, members: Sequence[str], *, doubt: str = ""
+    ) -> tuple[str, str, Holder | None]:
+        """Whether a playlist goes, why, and for a duplicate the playlist that holds its tracks.
+
+        ``doubt`` is why this one alone is kept, empty when nothing stands in the way.
+        """
         age = (self.today - landed).days
-        if self.doubt:
-            return STAY, self.doubt, None
+        if self.doubt or doubt:
+            return STAY, self.doubt or doubt, None
+        if age < 0:
+            return STAY, f"its newest landing is dated {landed.isoformat()}, after today", None
         if playlist_id in self.paired:
             return STAY, "it is paired with an account playlist, so it is the pair's", None
         holder = self.elsewhere.holding(members)
@@ -359,7 +362,9 @@ def recorded(removals: Iterable[Archived]) -> dict[str, Any]:
         "groups": [
             {
                 "keep": one.holder.playlist_id if one.holder is not None else None,
-                "pieces": [{"id": one.playlist_id, "name": one.name}],
+                "pieces": [
+                    {"id": one.playlist_id, "name": one.name, inbox_join.ROWS_KEY: list(one.members)}
+                ],
                 **({} if one.holder is not None else {inbox_join.EXPIRED_KEY: True}),
             }
             for one in removals

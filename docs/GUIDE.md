@@ -5446,12 +5446,12 @@ crate inbox rotate
   playlist elsewhere holds every track of it, at any age, or
   `reports.intake_expired_days` (90) have passed since its newest landing.
   A playlist in INBOX or its Archive, in the genre or the label tree, of the
-  Favorites, `Sets and Long Tracks`, another app's, a smart one, or one in a
+  Favorites, named as a month of them, `Sets and Long Tracks`, another app's, a smart one, or one in a
   deleted folder never counts as that one. Only the playlist goes: every track
   stays in the collection and in every other playlist. The screen names each
   one, why, and the playlist that holds its tracks, which is read again as the
-  removal is written. One you made by hand, one with no date, one paired with an
-  account playlist, and every one while a session record cannot be read, is
+  removal is written. One you made by hand, one that was there before the first
+  landing that names it, one with no date, one paired with an account playlist, and every one while a session record cannot be read, is
   kept and listed; so is a year folder left empty, which you may delete in
   rekordbox. A batch it moves on one run is judged on the next. When the
   account playlist of a removed one gains a track later, its landing makes a

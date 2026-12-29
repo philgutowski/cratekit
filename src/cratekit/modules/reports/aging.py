@@ -252,8 +252,9 @@ def intake_aging(
     """Band every intake grouping by age. Reads a document, writes nothing.
 
     ``today`` has no default, so the answer never depends on the wall clock.
-    ``kept`` names the folders under the intake flow whose groupings stay for
-    good (U1120's Archive), each banded ``kept`` whatever its age or date.
+    ``kept`` names the folders under the intake flow whose groupings are the
+    rotation's to keep or remove (Archive, U1120, U1232), each banded ``kept``
+    whatever its age or date.
     """
     expired, stale, current, undated, kept_here = [], [], [], [], []
     for grouping in intake_groupings(view, intake=intake, today=today):
