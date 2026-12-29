@@ -108,8 +108,11 @@ def _since_shown(state: gates.RunState, gate: dict[str, Any] | None) -> dict[str
     from cratekit.organize import cli as organize
 
     command = tuple(shlex.split(gate["continue"]))
-    said = organize.since_shown(state.run_id, command)
-    return gate if said is None else {**gate, "shown": {**gate["shown"], said[0]: said[1]}}
+    if (said := organize.since_shown(state.run_id, command)) is None:
+        return gate
+    fact, words = said
+    shown = {name: one for name, one in gate["shown"].items() if name != fact}
+    return {**gate, "shown": {**shown, fact: words} if words else shown}
 
 
 def waiting_gate(state: gates.RunState) -> dict[str, Any] | None:

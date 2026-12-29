@@ -5020,14 +5020,16 @@ each because a folder left out has a say in it:
 
 - A track that moved in rekordbox from a named folder to one left out stays on its
   old playlist on Tidal, said by name on that folder's step, and an INBOX batch's
-  playlist holding one is not removed. A track that moved the other way is added,
-  and the playlist left out that still lists it is named.
+  playlist holding one is not removed. So does a track you took out of a named genre
+  that no genre folder you named holds, while a genre folder is left out. A track that
+  moved the other way is added, and the playlist left out that still lists it is named.
 - With any genre folder left out, an edit you made on Tidal to a named genre playlist
   is held as you made it, since where else you put the track is not read. Taken in by
   `mirror-edits` or a full organize, it lands as ever. An edit you had made on a genre
-  playlist left out, of a track that same run moved, is held and named by the next full
-  organize, since which came later is not known: file it in rekordbox where you want
-  it, or undo it on Tidal. One you make after that run is taken as ever.
+  playlist left out, of a track that same run moved, is neither taken nor undone: the
+  next full organize names it and leaves both sides, on every run, until you file it in
+  rekordbox where you want it or undo it on Tidal. One you make after that run is taken
+  as ever.
 - A release Tidal replaced that a folder left out holds too is followed by the next
   full mirror, and nothing of it changes until then.
 - A track Tidal refused is not checked again while a folder left out was refused it

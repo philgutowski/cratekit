@@ -9,9 +9,12 @@ plans those left out as if this one had not been.
 WHAT NEEDS A FOLDER LEFT OUT TO BE TOLD IS NOT DONE. Where a person put a track
 taken off a genre playlist is told by reading every genre folder, so with one left
 out each such edit is held as the account has it, its snapshot's word kept
-(:func:`_edited`). A track the library moved to a folder left out stays where the
-account lists it, or it would be on neither, and an INBOX playlist holding one is
-not removed (:func:`_moves`). Each is named on its folder's step.
+(:func:`decided`). A track the library moved to a folder left out stays where the
+account lists it, or it would be on neither, and so does one in no genre folder the
+run covers; an INBOX playlist holding one is not removed (:func:`_moves`). Each is
+named on its folder's step. And each track the run moved is remembered, since an edit
+of it on a genre folder left out was not read: the next run that reads them all holds
+it, neither taken nor undone.
 
 A LIBRARY WRITTEN AFTER THE PLAN BEGAN is told by :func:`differs`, over what the
 mirror copies, so a write that touches none of it is not said.
@@ -60,14 +63,12 @@ _MOVED_UNREAD = (
 class Scope:
     """What a run that leaves folders out holds as the account has it."""
 
-    #: Each account track the library moved to a folder left out, to that folder's
-    #: playlists, none of which lists it yet.
-    staying: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+    #: By named folder, each account track that left it and stays: to the playlists left
+    #: out it moved to that do not list it yet, or to none when no genre folder named holds it.
+    staying: Mapping[str, Mapping[str, tuple[str, ...]]] = field(default_factory=dict)
     #: Each account track a playlist left out still lists though its rekordbox one
     #: does not hold it, to those playlists.
     behind: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
-    #: Every track a person changed on a named genre playlist, a genre folder left out.
-    edited: frozenset[str] = frozenset()
     #: Each account track, as its library row names it.
     said: Mapping[str, str] = field(default_factory=dict)
 
@@ -167,74 +168,88 @@ def scope(
     """
     if not library.left:
         return None
-    staying, behind = _moves(library, recorded, remote_of)
+    staying, behind = _moves(library, recorded, remote_of, listings)
     said = {
         remote_of[row.content_id]: " - ".join(filter(None, (row.artist, row.title))) or "a track"
         for folder in (*library.left, *library.folders) for source in folder.playlists for row in source.rows
         if remote_of.get(row.content_id)
     }
-    return Scope(staying, behind, _edited(library, recorded, listings), said)
+    return Scope(staying, behind, said)
 
 
-def _files(folder: Any) -> bool:
-    """Whether a track is in one such folder at a time as it is filed: the genre folders and INBOX.
-
-    Favorites and WIP hold a track beside its genre, so joining one is no move.
-    """
+def _is_genre(folder: Any) -> bool:
+    """Whether a folder files a track by its genre: Favorites, INBOX and WIP hold it beside that."""
     from cratekit.modules.outbound import mirror_edits as edits
 
-    return folder.edits not in (edits.FAVORITES, edits.WIP)
+    return folder.edits not in (edits.FAVORITES, edits.INBOX, edits.WIP)
+
+
+def _base(mine: Any, listing: Any) -> frozenset[str]:
+    """What the mirror last left on one recorded playlist, its own unanswered writes read in."""
+    from cratekit.modules.outbound import mirror_edits as edits
+
+    if listing is None:
+        return mine.agreed or frozenset()
+    if mine.agreed is None:
+        return frozenset(listing.names)
+    return edits.agreed_with(
+        mine.agreed, mine.unconfirmed, listing.names, listing.added, removing=mine.removing, short=listing.short
+    )
 
 
 def _moves(
-    library: Any, recorded: Mapping[str, Any], remote_of: Mapping[str, str]
-) -> tuple[dict[str, tuple[str, ...]], dict[str, tuple[str, ...]]]:
-    """The tracks moved to a folder left out, and those a playlist left out still lists."""
+    library: Any, recorded: Mapping[str, Any], remote_of: Mapping[str, str], listings: Mapping[str, Any]
+) -> tuple[dict[str, dict[str, tuple[str, ...]]], dict[str, tuple[str, ...]]]:
+    """The tracks each named folder keeps on the account, and those a playlist left out still lists.
+
+    EACH PLAYLIST A TRACK MOVED TO IS JUDGED BY ITS OWN SNAPSHOT, and each folder by its
+    own rows: a batch, or a second genre, holding the track too says nothing of the move.
+    """
+    from cratekit.modules.outbound import mirror_edits as edits
 
     def tracks(source: Any) -> set[str]:
         return {remote_of[row.content_id] for row in source.rows if remote_of.get(row.content_id)}
 
-    here = {one for folder in library.folders if _files(folder) for source in folder.playlists for one in tracks(source)}
-    going: dict[str, list[str]] = {}
+    def all_of(folders: Iterable[Any]) -> set[str]:
+        return {one for folder in folders for source in folder.playlists for one in tracks(source)}
+
+    genres: dict[str, list[str]] = {}
+    batches: dict[str, list[str]] = {}
+    missing: set[tuple[str, str]] = set()
     still: dict[str, list[str]] = {}
-    listed: set[str] = set()
-    for folder in filter(_files, library.left):
+    for folder in library.left:
+        if folder.edits in (edits.FAVORITES, edits.WIP):
+            continue
+        to = genres if _is_genre(folder) else batches
         holds = {source.name: tracks(source) for source in folder.playlists}
         held = recorded.get(folder.name)
-        for title, entry in sorted(held.playlists.items()) if held is not None else ():
-            on = entry.agreed or frozenset()
-            listed |= on
-            for one in on - holds.get(title, set()):
-                still.setdefault(one, []).append(title)
+        on = {title: entry.agreed or frozenset() for title, entry in held.playlists.items()} if held else {}
         for title, wanted in sorted(holds.items()):
-            for one in wanted - here:
-                going.setdefault(one, []).append(title)
-    # ONE A PLAYLIST LEFT OUT LISTS ALREADY is on the account there, so it is taken off here.
-    return (
-        {one: tuple(titles) for one, titles in going.items() if one not in listed},
-        {one: tuple(titles) for one, titles in still.items()},
-    )
-
-
-def _edited(library: Any, recorded: Mapping[str, Any], listings: Mapping[str, Any]) -> frozenset[str]:
-    """Every track the account's genre playlists changed since their snapshots, when a genre folder is left out."""
-    from cratekit.modules.outbound import mirror_edits as edits
-
-    if not _genre_left(library):
-        return frozenset()
-    found: set[str] = set()
+            for one in wanted:
+                to.setdefault(one, []).append(title)
+                if one not in on.get(title, ()):
+                    missing.add((one, title))
+        for title, listed in sorted(on.items()):
+            for one in listed - holds.get(title, set()):
+                still.setdefault(one, []).append(title)
+    filed = all_of(filter(_is_genre, library.folders))
+    partial = _genre_left(library)
+    staying: dict[str, dict[str, tuple[str, ...]]] = {}
     for folder in library.folders:
-        held = recorded.get(folder.name) if folder.edits == edits.GENRE else None
-        for mine in held.playlists.values() if held is not None else ():
-            listing = listings.get(mine.remote_id)
-            if listing is None or listing.stale or mine.agreed is None:
+        held = recorded.get(folder.name)
+        if held is None or folder.edits in (edits.FAVORITES, edits.WIP):
+            continue
+        by_genre = _is_genre(folder)
+        left = {one for mine in held.playlists.values() for one in _base(mine, listings.get(mine.remote_id))}
+        for one in left - all_of((folder,)):
+            if not by_genre and one in filed:
                 continue
-            base = edits.agreed_with(
-                mine.agreed, mine.unconfirmed, listing.names, listing.added,
-                removing=mine.removing, short=listing.short,
-            )
-            found |= base ^ frozenset(listing.names)
-    return frozenset(found)
+            to = genres.get(one) or (batches.get(one, []) if by_genre else [])
+            waits = tuple(title for title in to if (one, title) in missing)
+            # IN NO GENRE FOLDER THIS RUN COVERS, a person may have put it on one left out.
+            if waits or (by_genre and partial and one not in genres and one not in filed):
+                staying.setdefault(folder.name, {})[one] = waits
+    return staying, {one: tuple(titles) for one, titles in still.items()}
 
 
 def unheard(library: Any, recorded: Mapping[str, Any]) -> tuple[Any, ...]:
@@ -307,8 +322,7 @@ def settled_since(found: Any, recorded: Mapping[str, Any], read: Iterable[Any], 
 
 
 def decided(
-    found: Any, library: Any, recorded: Mapping[str, Any], read: Sequence[Any] = (),
-    names: Mapping[str, str] | None = None,
+    found: Any, library: Any, recorded: Mapping[str, Any], read: Sequence[Any], names: Mapping[str, str]
 ) -> Any:
     """The edit rule's answer with every edit a folder left out has a say in held, and none queued it knows.
 
@@ -319,7 +333,7 @@ def decided(
     from cratekit.modules.outbound import mirror_edits as edits
 
     partial = _genre_left(library)
-    moved = {} if partial else _moved_unread(recorded, names or {})
+    moved = {} if partial else _moved_unread(recorded, names)
     if not library.left and not moved:
         return found
     known = {
@@ -333,28 +347,29 @@ def decided(
     def one_of(decision: Any) -> Any:
         if partial and decision.tree == edits.GENRE:
             return held(decision, f"; {_EDIT_HELD}")
-        if decision.tree == edits.GENRE and decision.outcome in edits.CARRIED:
+        added = set(decision.account) - set(decision.was)
+        if decision.tree == edits.GENRE and (
+            decision.outcome in edits.CARRIED or (added and decision.outcome == edits.REKORDBOX)
+        ):
             if at := _maybe_before(decision, moved, read):
                 return held(decision, _MOVED_UNREAD.format(at=at))
         return replace(decision, acquire=decision.acquire and decision.track not in known)
 
-    return replace(found, decisions=tuple(map(one_of, found.decisions)))
+    ruled = tuple(map(one_of, found.decisions))
+    return replace(found, decisions=ruled, holds=edits.holds_of(read, ruled))
 
 
 def holds(said: Scope | None, folder: Any, found: Mapping[str, Any] | None) -> Mapping[str, Any] | None:
     """One named folder's holds by title, with what this run holds since folders are left out."""
     from cratekit.modules.outbound import mirror_edits as edits
 
-    if said is None:
-        return found
-    edited = said.edited if folder.edits == edits.GENRE else frozenset()
-    keep = edited | (frozenset(said.staying) if _files(folder) else frozenset())
+    keep = frozenset(said.staying.get(folder.name, ())) if said is not None else frozenset()
     if not keep:
         return found
     held = dict(found or {})
     for source in folder.playlists:
         was = held.get(source.name, edits.Hold())
-        held[source.name] = edits.Hold(keep=was.keep | keep, skip=was.skip | edited, stay=was.stay | edited)
+        held[source.name] = replace(was, keep=was.keep | keep)
     return held
 
 
@@ -365,12 +380,17 @@ def planned(
     if said is None:
         return plan, ()
     lines: list[str] = []
+    staying = said.staying.get(plan.name, {})
 
     def stays(tracks: Iterable[str], title: str) -> list[str]:
-        moved = sorted(set(tracks) & set(said.staying), key=lambda one: (said.said.get(one, ""), one))
+        moved = sorted(set(tracks) & set(staying), key=lambda one: (said.said.get(one, ""), one))
         lines.extend(
-            f"{said.said.get(one, one)} stays on {title!r} on the account, since it moved to "
-            f"{', '.join(map(repr, said.staying[one]))}, which this run leaves out"
+            f"{said.said.get(one, one)} stays on {title!r} on the account, since "
+            + (
+                f"it moved to {', '.join(map(repr, staying[one]))}, which this run leaves out"
+                if staying[one]
+                else "no genre folder this run covers holds it, and those left out are not read"
+            )
             for one in moved
         )
         return moved

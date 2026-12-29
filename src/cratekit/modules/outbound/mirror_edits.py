@@ -453,7 +453,7 @@ def decide(
         *_decide_each(mine(WIP), owner, known, tree=WIP),
     ]
     decisions = [_doubted(one, kept or {}, beside or {}) for one in decisions]
-    return Decided(decisions=tuple(decisions), holds=_holds(playlists, decisions))
+    return Decided(decisions=tuple(decisions), holds=holds_of(playlists, decisions))
 
 
 def _doubted(one: Decision, kept: Mapping[tuple[str, str], str], beside: Mapping[str, str]) -> Decision:
@@ -878,7 +878,7 @@ def _later(
     )
 
 
-def _holds(playlists: Sequence[Mirrored], decisions: Iterable[Decision]) -> dict[str, Hold]:
+def holds_of(playlists: Sequence[Mirrored], decisions: Iterable[Decision]) -> dict[str, Hold]:
     """Each playlist's hold: every carried or held track of its own tree, as the account has it.
 
     An INBOX edit holds its own batch alone (U204), and a WIP edit its own playlist (U959).
@@ -954,5 +954,5 @@ __all__ = [
     "ADDITIONS", "AGREED", "ASKED_WITHIN", "CARRIED", "FAVORITES", "FAVOURITE", "FOLDER", "GENRE", "HELD",
     "INBOX", "JOIN", "LEAVE", "MOVE", "NOT_READ", "REKORDBOX", "REMOVALS", "SERVED_STALE", "TREES", "UNFAVOURITE",
     "UNCONFIRMED_FOR", "UNFILE", "WIP", "Decided", "Decision", "Hold", "Mirrored", "Place", "agreed_after",
-    "agreed_with", "decide", "moment", "placed_after", "unconfirmed_after",
+    "agreed_with", "decide", "holds_of", "moment", "placed_after", "unconfirmed_after",
 ]

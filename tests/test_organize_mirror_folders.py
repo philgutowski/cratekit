@@ -9,6 +9,7 @@ from dataclasses import replace
 import pytest
 
 from cratekit.cli import gates
+from cratekit.cli.verbs import runs
 from cratekit.core import config
 from cratekit.core.cause import CratekitError, refuse
 from cratekit.core.exit_codes import ExitCode
@@ -301,6 +302,47 @@ def test_a_track_of_two_genres_that_changed_band_is_not_said_to_have_moved_to_th
     assert "this run leaves out" not in area.steps[0].detail
 
 
+def _refile(world, source: tuple[str, str], to: tuple[str, str] | None, at: str = "2026-11-05 10:00:00.000 +00:00") -> None:
+    """Track 1 moved in rekordbox from one genre playlist, its batch and its months left; ``to`` none takes it out."""
+    world.sql(
+        "UPDATE djmdSongPlaylist SET rb_local_deleted = 1 WHERE ContentID = '1' AND PlaylistID = ?",
+        world.playlists[source],
+    )
+    if to is not None:
+        world.sql(
+            "INSERT INTO djmdSongPlaylist (ID, PlaylistID, ContentID, TrackNo, rb_local_deleted, created_at, "
+            "updated_at) VALUES ('refiled', ?, '1', 1, 0, ?, ?)", world.playlists[to], at, at,
+        )
+
+
+@pytest.mark.parametrize("named", [("Deep House",), ("Deep House", "INBOX")])
+def test_a_moved_track_still_in_its_batch_stays_and_is_said(library_world, named):
+    """The batch lists it too, which says nothing of the genre playlist it moved to."""
+    world = library_world
+    _refile(world, ("Deep House", "Low"), ("Tech House", "High"))
+    step = _steps(_apply(_plan(world, *named)))["mirror:Deep House"]
+    assert world.held("Deep House Low") == ["r1"] and "moved to 'Tech House High'" in step.detail
+    _apply(_plan(world, run_id="full"))
+    assert world.held("Deep House Low") == [] and world.held("Tech House High") == ["r1"]
+
+
+def test_a_moved_track_of_two_genres_stays_and_is_said(world):
+    world.mirror(folder("Techno", Low=(1, 2)), folder("Soul", Low=(1,)), folder("House", Low=(3,)))
+    _apply(_plan(world))
+    world.mirror(folder("Techno", Low=(2,)), folder("Soul", Low=(1,)), folder("House", Low=(3, 1)))
+    (step,) = _apply(_plan(world, "Techno")).steps
+    assert world.held("Techno Low") == ["r1", "r2"] and "moved to 'House Low'" in step.detail
+
+
+def test_a_track_out_of_every_genre_stays_while_a_genre_folder_is_not_read(library_world):
+    """A person may have put it on the one left out, where a full run would hold it."""
+    world = library_world
+    world.put_in("Tech House Med", "r1", at="2026-11-09T10:00:00+00:00")
+    _refile(world, ("Deep House", "Low"), None)
+    step = _steps(_apply(_plan(world, "Deep House")))["mirror:Deep House"]
+    assert world.held("Deep House Low") == ["r1"] and "no genre folder this run covers holds it" in step.detail
+
+
 @pytest.mark.parametrize("rule", [edits.FAVORITES, edits.WIP])
 def test_a_track_put_in_favorites_or_wip_did_not_leave_its_genre_for_it(rule):
     genre, other = folder("Techno", Low=(2,)), replace(folder("Beside", Low=(1,)), edits=rule)
@@ -329,11 +371,44 @@ def test_an_inbox_playlist_whose_batch_left_is_kept_while_a_track_of_it_moved_to
     assert world.held("Tech House High") == ["r1"]
 
 
+def test_a_track_that_stays_is_kept_beside_one_a_person_put_there():
+    said = mirror_scope.Scope(staying={"Techno": {"r1": ("Soul Low",)}})
+    found = mirror_scope.holds(said, folder("Techno", Low=(2,)), {"Techno Low": edits.Hold(keep=frozenset({"r9"}))})
+    assert found["Techno Low"].keep == {"r1", "r9"}
+
+
+def test_a_batch_playlist_not_listed_whole_is_kept_by_its_snapshot():
+    plan = mirror.FolderPlan(name="INBOX", folder_id="f1", folder_action=mirror.ADOPT, playlists=(), retire=(("Gone", "p1"),))
+    entry = ledger.MirrorPlaylist(name="Gone", remote_id="p1", agreed=frozenset({"r1"}))
+    recorded = ledger.MirrorFolder(name="INBOX", playlists={"Gone": entry})
+    said = mirror_scope.Scope(staying={"INBOX": {"r1": ("Tech House High",)}})
+    kept, (line,) = mirror_scope.planned(said, plan, recorded, {})
+    assert kept.retire == () and "moved to 'Tech House High'" in line
+
+
 # An edit made on the account, with a genre folder left out
 
 
 def _identities(area: Area) -> dict:
     return {step.key: step.identity() for step in area.steps}
+
+
+def test_an_edit_beside_a_track_that_stays_is_held_too_and_reads_the_same_after(library_world):
+    """One playlist holds both: a track a person put on it, and one moved to the folder left out."""
+    world = library_world
+    _refile(world, ("Deep House", "Low"), ("Tech House", "High"))
+    world.put_in("Deep House Low", "r2")
+    _apply(_plan(world, "Deep House"))
+    assert world.held("Deep House Low") == ["r1", "r2"] and agreed(world, "Deep House Low") == {"r1"}
+
+
+def test_an_add_of_the_mirrors_own_never_confirmed_is_no_edit(library_world):
+    """Read as an edit it would be held, and the snapshot never take it (R-2986)."""
+    world = library_world
+    ledger.record_mirror_unconfirmed(world.cfg, "Deep House", "Deep House High", ["r2"])
+    world.put_in("Deep House High", "r2")
+    shared = account_mirror.Shared(world.cfg, lambda: world.account, _run("Deep House"))
+    assert shared.reading().decided.decisions == ()
 
 
 def test_an_edit_across_two_genres_is_held_and_the_full_run_reads_it_as_if_no_named_one_ran(library_world):
@@ -393,6 +468,18 @@ def test_an_edit_a_named_run_could_not_read_is_never_taken_as_the_later_one(libr
     assert _full(world, "again")["r1"].outcome == edits.HELD
     world.take_off("Tech House Med", "r1")
     assert "r1" not in _full(world, "settled") and "partial" not in _record(world.cfg)["Deep House"]
+
+
+def test_a_later_edit_a_named_run_could_not_read_is_neither_lost_nor_taken(library_world):
+    """A full run alone takes it as the later; after a named run it is held and named."""
+    world = library_world
+    _refile(world, ("Deep House", "Low"), ("Tech House", "High"), "2026-11-01 10:00:00.000 +00:00")
+    world.take_off("Deep House Low", "r1")
+    world.put_in("Deep House High", "r1", at="2026-11-09T10:00:00+00:00")
+    _apply(_plan(world, "Tech House"))
+    assert _full(world)["r1"].outcome == edits.HELD
+    assert world.held("Deep House High") == world.held("Tech House High") == ["r1"]
+    assert world.places("1") == {("Tech House", "High")}
 
 
 @pytest.mark.parametrize("later", ["dated after it", "taken off where it put it"])
@@ -640,6 +727,30 @@ def test_a_write_landing_while_the_plan_is_made_is_said_on_the_gate_it_shows(cra
     code, again = _again(refused["run_id"], ONLY_MIRROR)
     assert code == ASKED
     assert mirror_scope.CHANGED_FACT not in again["cause"]["detail"]["shown"]
+
+
+def test_a_library_put_back_as_planned_is_no_longer_said_to_have_changed(crate, monkeypatch):
+    """The gate's own words were of the library as it stood then, so the read made now replaces them."""
+    cfg = crate[0]
+    _settled(monkeypatch)
+    real, reads = account_mirror.read_library, []
+
+    def read(cfg, **how):
+        reads.append(1)
+        found = real(cfg, **how)
+        return replace(found, folders=found.folders[1:]) if len(reads) == 2 else found
+
+    monkeypatch.setattr(account_mirror, "read_library", read)
+    refused = _refused(ONLY_MIRROR, ACCOUNT_GATE)
+    assert mirror_scope.CHANGED_FACT in refused["cause"]["detail"]["shown"]
+    assert mirror_scope.CHANGED_FACT not in _shown(refused["run_id"])["shown"]
+    _made_after(cfg)
+    assert mirror_scope.CHANGED_FACT in _shown(refused["run_id"])["shown"]
+
+
+def test_another_gate_read_again_reads_no_library():
+    gate = {"name": "organize.rekordbox.approve", "shown": {"steps": 1}, "continue": "crate organize"}
+    assert runs._since_shown(None, gate) is gate
 
 
 def test_a_library_that_cannot_be_read_again_is_never_said_to_be_unchanged(crate, monkeypatch):

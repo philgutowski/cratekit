@@ -505,7 +505,8 @@ def since_shown(run_id: str, command: tuple[str, ...]) -> tuple[str, str] | None
     """The fact a waiting account gate gains when it is read again (U1246), or ``None``.
 
     ``command`` plans the run again in place. A run whose frozen plan cannot be read
-    is planned again before anything of it applies, so there is nothing to compare.
+    is planned again before anything of it applies, so there is nothing to compare. The
+    words are ``""`` for a library that stands as planned, which drops the fact.
     """
     from cratekit.modules.outbound import shell
 
@@ -514,8 +515,7 @@ def since_shown(run_id: str, command: tuple[str, ...]) -> tuple[str, str] | None
     except CratekitError as exc:
         return mirror_scope.CHANGED_FACT, mirror_scope.unread(exc.cause)
     frozen, _why = mirror_frozen.load(cfg, run_id)
-    said = _library_said(cfg, frozen.library, command) if frozen is not None else ""
-    return (mirror_scope.CHANGED_FACT, said) if said else None
+    return (mirror_scope.CHANGED_FACT, _library_said(cfg, frozen.library, command)) if frozen is not None else None
 
 
 def _named(kinds: tuple[str, ...], only: frozenset[str] | None) -> bool:
