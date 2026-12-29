@@ -1,0 +1,107 @@
+name = "u1248"
+pass_kind = "full"
+
+[[rows]]
+id = "O1_analyze_above_archive"
+description = "target: read the work list above the Archive folder, not under it"
+file = "src/cratekit/intake/inbox_order.py"
+surface = "user"
+tests = ["tests/test_inbox_order.py::test_wherever_analyze_is_it_goes_last_once_and_a_second_reading_moves_nothing", "tests/test_inbox_order.py::test_the_batches_read_newest_first_then_the_archive_folder_then_analyze", "tests/test_inbox_rotate_order.py::test_analyze_on_top_moves_down_once_its_row_and_tracks_as_they_were"]
+old = '''(*placed, *before_last, *last, *bottom))'''
+new = '''(*placed, *bottom, *before_last, *last))'''
+
+[[rows]]
+id = "O2_analyze_on_top"
+description = "target: read the work list first, the order before this unit"
+file = "src/cratekit/intake/inbox_order.py"
+surface = "user"
+tests = ["tests/test_inbox_order.py::test_wherever_analyze_is_it_goes_last_once_and_a_second_reading_moves_nothing", "tests/test_inbox_order.py::test_the_batches_read_newest_first_then_the_archive_folder_then_analyze", "tests/test_inbox_rotate_order.py::test_analyze_on_top_moves_down_once_its_row_and_tracks_as_they_were"]
+old = '''(*placed, *before_last, *last, *bottom))'''
+new = '''(*bottom, *placed, *before_last, *last))'''
+
+[[rows]]
+id = "O3_moves_drop_what_is_made"
+description = "moves: order what is there without what is made, so a plan names the wrong rows"
+file = "src/cratekit/intake/inbox_order.py"
+surface = "user"
+tests = ["tests/test_inbox_order.py::test_moves_names_only_what_was_there_by_its_place_now_beside_what_is_made", "tests/test_inbox_split.py::test_a_split_leaves_inbox_in_order_and_its_plan_names_each_row_that_moves"]
+old = '''repositioned(there, target([*there, *made]))'''
+new = '''repositioned(there, target(there))'''
+
+[[rows]]
+id = "L1_landing_drops_the_pin"
+description = "inbox_children: name no playlist for the bottom, so a landing and a split sort Analyze by its age"
+file = "src/cratekit/intake/native.py"
+surface = "user"
+tests = ["tests/test_intake_land_inbox_order.py::test_a_landing_over_analyze_on_top_moves_it_down_and_keeps_its_row_and_its_tracks", "tests/test_inbox_split.py::test_a_split_leaves_inbox_in_order_and_its_plan_names_each_row_that_moves"]
+old = '''last=old_display, bottom=ANALYZE, raised=raised)'''
+new = '''last=old_display, raised=raised)'''
+
+[[rows]]
+id = "L2_plan_reads_a_made_analyze_as_a_batch"
+description = "inbox_moves: read an Analyze the landing makes as a batch on top, so the plan names rows the write never moves"
+file = "src/cratekit/intake/native_plan.py"
+surface = "user"
+tests = ["tests/test_intake_land_inbox_order.py::test_a_landing_that_makes_analyze_and_no_batch_moves_no_row_already_there"]
+old = '''"<new analyze>", inbox_order.BOTTOM,'''
+new = '''"<new analyze>", inbox_order.SORTED,'''
+
+[[rows]]
+id = "R1_rotation_drops_the_pin"
+description = "_orders: name no playlist for the bottom, so a rotation sorts Analyze by its age"
+file = "src/cratekit/intake/rotate.py"
+surface = "user"
+tests = ["tests/test_inbox_rotate_order.py::test_analyze_on_top_moves_down_once_its_row_and_tracks_as_they_were"]
+old = '''last=plan.archive_display, bottom=native.ANALYZE, raised=raised'''
+new = '''last=plan.archive_display, raised=raised'''
+
+[[rows]]
+id = "S1_split_leaves_the_order"
+description = "apply_split: never put INBOX in order, so its new playlists sit under Analyze"
+file = "src/cratekit/intake/split.py"
+surface = "user"
+tests = ["tests/test_inbox_split.py::test_a_split_leaves_inbox_in_order_and_its_plan_names_each_row_that_moves"]
+old = '''            native.put_inbox_in_order(db, plan, anchor, plan.raised)
+'''
+new = ''''''
+
+[[rows]]
+id = "S2_split_digest_leaves_out_the_moves"
+description = "identity: leave the rows that move out of the digest, so an approval covers another order"
+file = "src/cratekit/intake/split.py"
+surface = "user"
+tests = ["tests/test_inbox_split.py::test_an_approval_of_a_split_never_covers_another_order_of_inbox"]
+old = '''    if plan.inbox_moves:
+'''
+new = '''    if False:
+'''
+
+[[rows]]
+id = "S3_split_counts_the_emptied_batch"
+description = "_inbox_moves: count the batch the split removes among the rows it moves"
+file = "src/cratekit/intake/split.py"
+surface = "user"
+tests = ["tests/test_inbox_split.py::test_a_split_leaves_inbox_in_order_and_its_plan_names_each_row_that_moves"]
+old = '''        if not (plan.empties and one.playlist_id == plan.batch_playlist_id)
+'''
+new = ''''''
+
+[[rows]]
+id = "S4_split_forgets_a_joined_day"
+description = "plan_split: read no later landing's day, so a split and the rotation after it disagree"
+file = "src/cratekit/intake/split.py"
+surface = "user"
+tests = ["tests/test_inbox_split.py::test_a_split_reads_a_playlist_a_later_landing_added_to_by_that_landing_as_the_rotation_does"]
+old = '''        raised=inbox_join.raised(batch_name.records(cfg)),
+'''
+new = ''''''
+
+[[rows]]
+id = "S5_split_moves_are_no_change"
+description = "classify: leave the rows that move out of the changes the rehearsal rule and the gate count"
+file = "src/cratekit/intake/split_cli.py"
+surface = "user"
+tests = ["tests/test_inbox_split.py::test_a_split_leaves_inbox_in_order_and_its_plan_names_each_row_that_moves"]
+old = '''    changed.extend(inbox_order.moves_said(plan.inbox_moves))
+'''
+new = ''''''
