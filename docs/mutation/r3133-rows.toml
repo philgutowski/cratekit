@@ -149,7 +149,7 @@ id = "R15_held_past_the_row"
 description = "plan_pair: a track kept in rekordbox's place goes behind the rows of the last whole sync alone"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_returned.py"]
+tests = ["tests/test_sync_pair_unread_place.py"]
 old = '''            last=late,
 '''
 new = '''            last=(),
@@ -160,7 +160,7 @@ id = "R16_held_weighs_with_it"
 description = "plan_pair: a row added last counts among the rows a kept track goes by"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_returned.py"]
+tests = ["tests/test_sync_pair_unread_place.py"]
 old = '''            held_then=held_then,
             # R-3133. One'''
 new = '''            held_then=held_then | late,
