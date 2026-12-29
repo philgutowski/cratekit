@@ -1579,6 +1579,8 @@ the next sync or a minute after the last. Ledger only.
 
 **Closes when:** the next sync keeps a track Tidal dates later than the sync that took its row out, driven through `sync pair`. An issue: a track a person put back leaves both playlists.
 
+**Closed 2026-12-29, #2057.** The pair says which rows a sync took out of rekordbox itself, with when that sync asked Tidal for its list (`pairs.Pair.rows_out`), and a track Tidal dates later than that is read as put back (`pair_plan.plan_pair`). It was lost only where the last whole sync held no date of the track, as of one it put on Tidal itself; `docs/restart/r3281.md`. `tests/test_sync_pair_put_back_after_skip.py` drives it.
+
 ---
 
 ## R-3282. Where Tidal withdrew three tracks, one of them first missed by a sync that skipped a side, a row R-3099 kept in rekordbox's place goes where Tidal lists it once all are back
@@ -1915,6 +1917,8 @@ A smaller neighbour: after a deletion, `inbox refill` by the account's name stil
 
 **Closes when:** the restore or the sync names each such track with the command that lands it again, or the sync queues again one whose landing the log says was undone. Earns an issue, since a sync cannot finish the pair by itself.
 
+**Closed 2026-12-29, #2066.** The landed file is still in the library with no row, and `crate intake file FILE` adds it again. `crate restore run` names each such file with that command, `crate sync pair` each its pairs list, and neither downloads it again.
+
 ---
 
 ## R-3305. A twin or a hand pair whose rekordbox playlist an older database lacks stays paired to nothing
@@ -1962,6 +1966,8 @@ A smaller neighbour: after a deletion, `inbox refill` by the account's name stil
 **Measured cost.** `test_a_record_with_no_count_reads_as_it_always_did` drives the record with no count, which reads as it did before U1220. The passed count was not driven. The cost is the one #2002 names: each track added since the copy reads as taken out of rekordbox and is planned off the Tidal playlist, shown at `sync.pair.account` and written if approved. The guide says to use `crate restore run`, and to read that gate's removals after a copy by hand.
 
 **Closes when:** a sync can tell the two databases apart with no count to go by, such as by a membership the pair remembers that the database holds in no row at all, live or marked removed, once an attended check has read whether rekordbox marks a membership it takes off or deletes its row.
+
+**Closed 2026-12-29 at #2068.** The attended reading the entry waits on was already made: sitting 84 (A86, `docs/cutover.md`) read that rekordbox deletes a playlist row outright, live or flagged, so a membership in no form is what an ordinary removal leaves and is no sign. A row stamped with a number the last sync had read past is one, and lets go of every pair (`docs/restart/r3308.md`). What it cannot tell is a residual of its own, filed with it.
 
 ---
 
@@ -2164,3 +2170,143 @@ A sync that skipped one side and wrote the other keeps 9, seen withdrawn or not,
 **Measured cost.** Read off the code, not driven. One track downloaded a second time, seen at the landing as a duplicate. It needs a call that failed and a release replaced between the same two runs.
 
 **Closes when:** `find` also reads an unconfirmed add its playlist lacks as gone, or the case is seen. Ledger only.
+
+---
+
+## R-3325. With no vocal calibration on the machine, a band set by hand also takes the track out of its folder's with vox playlist
+
+**Found:** at the review of #2029, U1244, 2026-12-29.
+
+**The mechanism.** `mirror_edits._refile` derives where a track belongs with
+the vocal threshold it is given. With no calibration file that is None, the
+derivation places nothing in `with vox`, and the playlist the track is held in
+reads as one routing does not file it into, so it is left. Beside a threshold
+the same track keeps it. The function was there before this unit, and the
+phone's band answers write by it too.
+
+**Measured cost.** Driven on a fixture library by the reviewer: a track in Deep
+House / High and `with vox`, no calibration file, set to Low by `tag energy`,
+left both. The gate lists the playlist among those it leaves and a restore puts
+it back, but a phone's answer applied at a sync has nobody reading it, and
+`converge` then reports the tree matching with vocals not compared. The
+membership was placed by the fixture; its likely source is a drag by hand or a
+calibration file lost with a machine.
+
+**Closes when:** `_refile` leaves a held vocal place alone where the threshold
+is None, as `untagged` does for a library with no vox tag, with a test through
+`tag energy` and one through a phone's answer.
+
+R-2854 names the same function for another reason, the tools folder it does not read.
+
+---
+
+## R-3326. A restore of a swipe apply session puts back the memberships and the Peak mark of a phone's band answer, and not the energy level or its hand mark
+
+**Found:** at the build of #2029, U1244, 2026-12-29.
+
+**The mechanism.** `mirror_edits.write` keeps each file's Peak mark in the
+session record for every change that sets or clears it. The energy level and
+its hand mark are kept only where the caller hands them in as `kept`, which
+`tag energy` does (U1244) and `swipe/energies.py` does not.
+
+**Measured cost.** Read from the code and not driven through a restore. After
+one, a file keeps the level and mark the phone's answer gave it while its row
+sits in the band it left, and the next `route resort` adds the row to the hand
+band's playlist too. `docs/GUIDE.md` names the tags a restore puts back, and
+does not claim this one.
+
+**Closes when:** `apply_energies` hands the same `kept` list in, with a restore
+test. Ledger only: nothing is lost, and the restore says what it covers.
+
+---
+
+## R-3327. A phone's energy answer still waiting to apply replaces a band set later at the Mac with tag energy
+
+**Found:** at the build of #2029, U1244, 2026-12-29.
+
+**The mechanism.** `swipe/energies.py` plans every recorded answer it has not
+applied against the file's level as it stands, and asks nothing of the day on
+the file's hand mark. A phone answer given before the `tag energy` run and
+applied after it is planned as a fresh move.
+
+**Measured cost.** Driven on a fixture library: a track answered Low on the
+phone, then given a level in High with today's hand mark, was filed back into
+Low by the next `swipe apply`, level and mark with it. Both values were set by
+a person, so no automatic pass overrode one, and running `tag energy` again
+puts the later choice back.
+
+**Closes when:** an answer older than the file's hand mark is reported as
+passed over and not applied. The mark holds a day and not a time, so two on
+one day need a rule of their own. Ledger only: it takes both routes for one
+track between two syncs.
+
+---
+
+## R-3328. tag energy over two rows that name one Peak marked file writes the file for the first and then says the second's kept its level and marks
+
+**Found:** at the review of #2029, U1244, 2026-12-29.
+
+**The mechanism.** Both rows are planned with the Peak mark the file carried.
+The first write takes it off, so `mirror_edits._write_tags` finds the mark moved
+at the second and does not write it, and the run refuses `tag-energy-unwritten`
+in words that say the file kept its level and marks. A file with no Peak mark is
+written for both.
+
+**Measured cost.** Driven by the reviewer on a fixture given two rows on one
+path: one untrue sentence, and a second run, which finished the job. No verb is
+known to make two rows on one file.
+
+**Closes when:** a file named by two rows of one plan is written once and both
+rows move, or the refusal says what the file reads. Ledger only.
+
+R-2413 names the same writer for another reason, guards no test kills.
+
+---
+
+## R-3329. Sift says now on the answer the file's level gives, so a track moved by hand in rekordbox reads now on the wrong band, and one moved on the account is spoken as not checked by you
+
+**Found:** at the review of #2032, U1247, 2026-12-29.
+
+**The mechanism.** The deal sends `vocals` and `energy_band` from the levels in the track's file. Neither reads the playlist that holds the track or its My Tag, and the deal says nothing of a band a person set anywhere but on a phone. The phone draws both as the current answer.
+
+**Measured cost.** On a disposable library a track moved from Low to High with a stand in for a move made in rekordbox was dealt `energy_band: low` with no hand answer, which the page marks "now" on Low while the track sits in High. A `vox` tag taken off by hand has the same shape and was not driven. rekordbox itself was not driven, since a cloud session never runs it. A track moved from Low to High by the account mirror was dealt `energy_band: high` with no hand answer, so the word is true but a screen reader hears "High, current, not checked by you", when a person did set it. The person may answer again, which does no harm. A band set at the Mac by `crate tag energy` (U1244) has that shape too, read from the source and not driven: the file carries the hand mark, `deal_cli.hand_energy` reads only the phone's answers and the Peak mark, so the band reads "now" and not "by hand". Before U1247 the word was "model", which named the file's level.
+
+**Closes when:** the deal carries the answer the track is really filed under, and whether a person set it, and the phone draws those, an old pack still drawing. It earns an issue as the product saying something false.
+
+---
+
+## R-3330. A backup can start between two write sessions of one apply made at the Mac
+
+**Found:** at the review of #2022, U1237, 2026-12-29.
+
+**The mechanism.** `crate swipe apply` answered in a terminal, or in the menu bar app's gate window, opens several guarded sessions, one after another, and the lock that keeps a backup off is held by each session and not by the whole run. A database portion waiting for the lock asks once a second and can take it in the gap. The next session then refuses `database-backup-running`. An answer that comes through the phone's service is held from the answer to the end (`cli/swipe_serve.dispatch`).
+
+**Measured cost.** Driven by the review with the timing forced; the natural odds are not measured. Let in after the first session, the run ended partly applied and the next apply finishes the rest. Let in after the third, it ended applied and the genre Favorites were not refreshed, which `crate favorites refresh` does.
+
+**Why not here.** The one place every such run passes, `run decide --continue`, also carries a restore, which nothing may refuse, so the lock is held by the verbs that need it and not there.
+
+**Closes when:** a run that writes in several sessions holds the lock from its first to its last. Ledger only.
+
+---
+
+## R-3331. A backup asked for during a write that lasts over two minutes is refused, not kept for later
+
+**Found:** at the build of #2022, U1237, 2026-12-29.
+
+**The mechanism.** A database portion waits `WAIT_SECONDS`, 120, for a guarded write to end (`modules/tools/backup_alone.py`), then refuses `session-lock-held`. A landing a phone approves holds backups off from the answer to the end of the landing, so a large one can outlast the wait. The backup is not queued again by itself.
+
+**Measured cost.** The last backup's age stands until the next backup: when rekordbox next quits, on the app's schedule, or by hand. Nothing half copied is sent.
+
+**Closes when:** the menu bar app runs a refused backup again once the write ends. Ledger only.
+
+---
+
+## R-3332. An apply the menu bar app starts is not tried again when a backup refuses it
+
+**Found:** at the build of #2022, U1237, 2026-12-29.
+
+**The mechanism.** `crate swipe serve --apply-waiting`, which the menu bar app runs when rekordbox quits, is one run and ends. Refused `database-backup-running`, it is kept as waiting, and only the running service asks for another a minute later (`auto_apply.Runner._again`). The app starts this apply before the backup it takes when rekordbox quits, so the two meet only when a backup was already under way.
+
+**Measured cost.** The answers wait for the next phone's sync, a person's Approve or the next time rekordbox quits. None is lost. Not seen; read from the code.
+
+**Closes when:** the app runs the apply again once a backup it knows of ends. Ledger only.

@@ -1,0 +1,77 @@
+name = "u1241"
+pass_kind = "light"
+
+[[rows]]
+id = "W1_since_floor"
+description = "rekordbox_rows: list a playlist made before the time as well, so an old one of a person's reads as the sitting's"
+file = "scripts/sitting_playlists.py"
+surface = "user"
+tests = ["tests/test_sitting_playlists.py::test_only_a_live_playlist_made_since_is_listed_with_its_folder_and_live_tracks"]
+old = '''            if rb_writer.is_folder(row) or (latest is not None and latest < since):'''
+new = '''            if rb_writer.is_folder(row):'''
+
+[[rows]]
+id = "W2_named_is_not_made"
+description = "Records.about: read any record naming a playlist as its maker, so a landing that read an account test buries it"
+file = "scripts/sitting_playlists.py"
+surface = "user"
+tests = ["tests/test_sitting_playlists.py::test_a_record_that_began_later_names_it_and_did_not_make_it", "tests/test_sitting_playlists.py::test_a_landing_that_took_an_account_playlist_is_not_its_maker_and_ties_the_copy"]
+old = '''                found["made_by" if going else "named_by"].append(self._said(record))'''
+new = '''                found["made_by"].append(self._said(record))'''
+
+[[rows]]
+id = "W3_track_identifier"
+description = "ID_KEYS: read a track's identifier as a playlist's, so a run that names a track is a maker"
+file = "scripts/sitting_playlists.py"
+surface = "user"
+tests = ["tests/test_sitting_playlists.py::test_a_run_going_that_names_no_playlist_is_shown_and_is_not_a_maker"]
+old = '''ID_KEYS = frozenset({"id", "playlist_id", "playlist", "source_id", "account"})'''
+new = '''ID_KEYS = frozenset({"id", "playlist_id", "playlist", "source_id", "account", "content_id"})'''
+
+[[rows]]
+id = "W4_unread_record_said"
+description = "listing: say nothing of a session record that could not be read, so no record reads as certain"
+file = "scripts/sitting_playlists.py"
+surface = "user"
+tests = ["tests/test_sitting_playlists.py::test_an_unreadable_record_is_said_and_every_no_record_is_qualified"]
+old = '''    if records.unread:
+        unread.append('''
+new = '''    if False:
+        unread.append('''
+
+[[rows]]
+id = "W5_account_unread_said"
+description = "listing: drop the account's failure, so an account not reached reads as one with nothing new"
+file = "scripts/sitting_playlists.py"
+surface = "user"
+tests = ["tests/test_sitting_playlists.py::test_an_account_not_reached_is_said_and_rekordbox_is_still_listed"]
+old = '''            unread.append(_why("the account's playlists", exc))'''
+new = '''            _why("the account's playlists", exc)'''
+
+[[rows]]
+id = "W6_tied_copy"
+description = "_copies: forget the landing's tie, so the INBOX copy of an account test, dated by the landing, is not beside it"
+file = "scripts/sitting_playlists.py"
+surface = "user"
+tests = ["tests/test_sitting_playlists.py::test_a_landing_that_took_an_account_playlist_is_not_its_maker_and_ties_the_copy"]
+old = '''            if not (same or tied or other["name"].casefold() == row["name"].casefold()):'''
+new = '''            if not (same or other["name"].casefold() == row["name"].casefold()):'''
+
+[[rows]]
+id = "W7_record_form_names_none"
+description = "_line: print the folder and name in the public form too"
+file = "scripts/sitting_playlists.py"
+surface = "user"
+tests = ["tests/test_sitting_playlists.py::test_the_record_form_carries_no_name_and_a_kept_listing_prints_the_same"]
+old = '''    name = "" if public else f"{row['folder']} / {row['name']}, "'''
+new = '''    name = f"{row['folder']} / {row['name']}, "'''
+
+[[rows]]
+id = "W8_account_created"
+description = "account_playlists: leave out the created time, so every account playlist reads as made at no recorded time"
+file = "src/cratekit/label/tidal_catalogue.py"
+surface = "user"
+tests = ["tests/test_label_tidal_catalogue.py::test_the_account_listing_says_when_each_playlist_was_made_and_none_when_it_does_not"]
+old = '''                    created=_stamp(getattr(playlist, "created", None)),
+'''
+new = ''''''

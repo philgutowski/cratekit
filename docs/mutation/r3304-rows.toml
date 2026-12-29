@@ -1,0 +1,164 @@
+name = "r3304"
+pass_kind = "full"
+
+[[rows]]
+id = "U1_lost"
+description = "landed_absences: the rows of a landing rolled back are not given"
+file = "src/cratekit/deletion/library.py"
+surface = "user"
+tests = ["tests/test_sync_pair_landing_undone.py::test_a_queued_track_is_named_by_the_restore_and_each_sync_and_the_command_lands_it", "tests/test_sync_pair_landing_undone.py::test_a_track_no_sync_queued_is_not_downloaded_beside_its_file_before_or_after_the_command"]
+old = '''
+            lost.update((content_id, dict(columns)) for content_id, columns in absent)
+'''
+new = '''
+            lost.update(())
+'''
+
+[[rows]]
+id = "U2_recorded_removal"
+description = "undone: a row a recorded removal took reads as undone"
+file = "src/cratekit/intake/undone.py"
+surface = "user"
+tests = ["tests/test_sync_pair_landing_undone.py::test_a_row_a_recorded_removal_took_is_none_after_a_restore"]
+old = '''
+        present=held.keys() | taken,
+'''
+new = '''
+        present=held.keys(),
+'''
+
+[[rows]]
+id = "U3_playlists"
+description = "undone: a landing whose own playlist stands reads as rolled back"
+file = "src/cratekit/intake/undone.py"
+surface = "user"
+tests = ["tests/test_sync_pair_landing_undone.py::test_a_row_removed_by_hand_from_a_landing_that_stands_is_none"]
+old = '''
+        playlist_held=lambda one: one in playlists(),
+'''
+new = '''
+        playlist_held=lambda one: False,
+'''
+
+[[rows]]
+id = "P1_named"
+description = "plan_pair: a lacking track with its landed file there is queued, or waits as queued"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_landing_undone.py::test_a_queued_track_is_named_by_the_restore_and_each_sync_and_the_command_lands_it", "tests/test_sync_pair_landing_undone.py::test_a_track_no_sync_queued_is_not_downloaded_beside_its_file_before_or_after_the_command"]
+old = '''
+        if land_again := _undone(reader, tracks.get(remote_id)):
+'''
+new = '''
+        if land_again := None:
+'''
+
+[[rows]]
+id = "P2_landed_again"
+description = "_owned: a row that holds the file again is not the track's"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_landing_undone.py::test_of_two_files_with_one_code_the_one_a_row_holds_again_is_the_track"]
+old = '''
+            held = reader.landed_since(None).get(codes[remote_id]) or ((again.row,) if again.row else ())
+'''
+new = '''
+            held = reader.landed_since(None).get(codes[remote_id])
+'''
+
+[[rows]]
+id = "P3_two_files"
+description = "landings_undone: the later file with the code wins over one a row holds again"
+file = "src/cratekit/sync/pair_read.py"
+surface = "user"
+tests = ["tests/test_sync_pair_landing_undone.py::test_of_two_files_with_one_code_the_one_a_row_holds_again_is_the_track"]
+old = '''
+            if code and (one.row or not (code in found and found[code].row)):
+'''
+new = '''
+            if code:
+'''
+
+[[rows]]
+id = "R1_dry_run"
+description = "perform_restore: the landings are read where the database was not replaced"
+file = "src/cratekit/session/restore_cli.py"
+surface = "user"
+tests = ["tests/test_sync_pair_landing_undone.py::test_a_dry_run_names_no_landing"]
+old = '''
+    if report.pairs is not None:
+        landings = _landings_undone(cfg)
+        data["totals"]["landings_undone"] = landings.to_json()
+        warnings = (*report.pairs.warnings(), *landings.warnings())
+'''
+new = '''
+    if True:
+        landings = _landings_undone(cfg)
+        data["totals"]["landings_undone"] = landings.to_json()
+        warnings = (*(report.pairs.warnings() if report.pairs else ()), *landings.warnings())
+'''
+
+[[rows]]
+id = "R2_landed_again"
+description = "_landings_undone: a file a row holds again is named"
+file = "src/cratekit/session/restore_cli.py"
+surface = "user"
+tests = ["tests/test_sync_pair_landing_undone.py::test_a_file_landed_again_is_named_by_no_later_restore"]
+old = '''
+    lost = [one for one in found if not one.row]
+'''
+new = '''
+    lost = list(found)
+'''
+
+[[rows]]
+id = "R4_unread"
+description = "_landings_undone: session records that do not read are not said"
+file = "src/cratekit/session/restore_cli.py"
+surface = "user"
+tests = ["tests/test_sync_pair_landing_undone.py::test_landings_that_cannot_be_read_are_said_and_the_restore_still_lands"]
+old = '''
+        said = session.unread_clause(unread, cfg) if unread else ""
+'''
+new = '''
+        said = ""
+'''
+
+[[rows]]
+id = "U5_taken_out_since"
+description = "undone: a file landed again whose later row was taken out reads as undone"
+file = "src/cratekit/intake/undone.py"
+surface = "user"
+tests = ["tests/test_sync_pair_landing_undone.py::test_a_file_landed_again_whose_later_row_was_taken_out_is_none"]
+old = '''
+            again.add(path)
+'''
+new = '''
+            pass
+'''
+
+[[rows]]
+id = "P5_another_row"
+description = "_owned: another landed row of the track's code is not asked for"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_landing_undone.py::test_a_track_another_landed_row_holds_is_that_row_and_names_no_second"]
+old = '''
+            held = reader.landed_since(None).get(codes[remote_id]) or ((again.row,) if again.row else ())
+'''
+new = '''
+            held = (again.row,) if again.row else ()
+'''
+
+[[rows]]
+id = "R5_moved_alone"
+description = "warnings: a restore whose undone files were all moved says nothing of them"
+file = "src/cratekit/session/restore_cli.py"
+surface = "user"
+tests = ["tests/test_sync_pair_landing_undone.py::test_a_file_moved_since_is_counted_and_the_same_command_lands_it_where_it_is"]
+old = '''
+        if self.moved:
+'''
+new = '''
+        if self.files and self.moved:
+'''

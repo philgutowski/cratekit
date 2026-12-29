@@ -1,0 +1,369 @@
+name = "r3281"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_rule_off"
+description = "plan_pair: no row a sync took out itself is read, as before"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_put_back_after_skip.py::test_a_track_put_back_after_the_sync_that_took_its_row_out_stays",
+    "tests/test_sync_pair_put_back_after_skip.py::test_later_is_told_from_when_that_sync_read_the_list_and_not_when_it_wrote",
+]
+old = '''
+        for content_id, said in held.rows_out.items():
+'''
+new = '''
+        for content_id, said in ():
+'''
+
+[[rows]]
+id = "R3_any_date_is_later"
+description = "plan_pair: any date reads as a put back, an old list's too"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_put_back_after_skip.py::test_with_no_later_date_it_goes_as_before",
+    "tests/test_sync_pair_put_back_after_skip.py::test_later_is_told_from_when_that_sync_read_the_list_and_not_when_it_wrote",
+]
+old = '''
+if at is None or now is None or now <= at:'''
+new = '''
+if at is None or now is None:'''
+
+[[rows]]
+id = "R5_no_removal_of_theirs"
+description = "plan_pair: a person's own removal since is not weighed"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_put_back_after_skip.py::test_a_row_a_person_put_in_again_and_took_out_since_is_theirs",
+    "tests/test_sync_pair_put_back_after_skip.py::test_another_row_of_the_recording_put_in_and_taken_out_is_theirs_too",
+]
+old = '''
+rekordbox_removed[key] = max([at, *_taken'''
+new = '''
+rekordbox_removed[key] = min([at, *_taken'''
+
+[[rows]]
+id = "R6_gone_with_no_moment"
+description = "plan_pair: a row a sync put in again that went with nothing to say when is kept"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_put_back_after_skip.py::test_a_row_there_again_at_a_skipped_sync_and_taken_out_since_goes_off_tidal",
+]
+old = '''
+not in (None, said.get(_pairs.ROW_GONE)) and'''
+new = '''
+not in (None, said.get(_pairs.ROW_GONE), put_in_again) and'''
+
+[[rows]]
+id = "R7_the_syncs_put_in_as_theirs"
+description = "plan_pair: a row a sync put in again reads as a person's addition"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_put_back_after_skip.py::test_one_taken_off_tidal_again_after_a_sync_put_its_row_in_goes",
+    "tests/test_sync_pair_put_back_after_skip.py::test_nor_does_one_refused_make_a_row_a_sync_put_in_a_persons",
+]
+old = '''
+            and row_ids != {held.rows_out.get(content_id, {}).get(_pairs.ROW_BACK)}
+'''
+new = ''
+
+[[rows]]
+id = "R9_the_syncs_own_as_theirs"
+description = "_taken_out_since: one a sync took out is read as a person's"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_put_back_after_skip.py::test_one_put_back_twice_over_skipped_syncs_stays",
+    "tests/test_sync_pair_put_back_after_skip.py::test_later_is_told_from_when_that_sync_read_the_list_and_not_when_it_wrote",
+]
+old = '''
+ is not None and one.row_id not in own
+'''
+new = '''
+ is not None
+'''
+
+[[rows]]
+id = "R10_no_moment_guard"
+description = "_taken_out_since: a removal with no moment is weighed as one"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_put_back_after_skip.py::test_a_removal_rekordbox_kept_no_moment_for_keeps_the_track",
+]
+old = '''
+        if one.removed and one.updated is not None and one.row_id not in own'''
+new = '''
+        if one.removed and one.row_id not in own'''
+
+[[rows]]
+id = "R11_that_row_alone"
+description = "_taken_out_since: another row of the recording is not read"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_put_back_after_skip.py::test_another_row_of_the_recording_put_in_and_taken_out_is_theirs_too",
+]
+old = '''
+    its = {content_id, *(one for one, row in rows.items() if _code(reader.cfg, row) in said)}
+'''
+new = '''
+    its = {content_id}
+'''
+
+[[rows]]
+id = "R13_no_other_row_said"
+description = "plan_pair: the row now a track's in the noted one's place is not said"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_put_back_after_skip.py::test_one_a_sync_saw_stand_as_another_row_is_no_row_a_sync_took_out",
+    "tests/test_sync_pair_put_back_after_skip.py::test_a_row_a_sync_put_in_for_the_one_it_took_out_is_no_persons",
+]
+old = '''
+        rows_out_as_another={} if base is None else {'''
+new = '''
+        rows_out_as_another={} if True else {'''
+
+[[rows]]
+id = "R15_never_said"
+description = "_taking_out: a sync does not say which rows it takes out"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_put_back_after_skip.py::test_a_track_put_back_after_the_sync_that_took_its_row_out_stays",
+    "tests/test_sync_pair_put_back_after_skip.py::test_a_sync_that_failed_just_after_its_commit_took_the_row_out_all_the_same",
+]
+old = '''
+    pairs.PairStore(cfg).took_out(one.target.account_id, rows, at=one.read_at)
+'''
+new = ''
+
+[[rows]]
+id = "R16_said_of_a_refused_write"
+description = "_taking_out: a write that never landed is not unsaid"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_put_back_after_skip.py::test_a_write_refused_before_its_commit_took_nothing_out",
+    "tests/test_sync_pair_put_back_after_skip.py::test_nor_does_one_refused_make_a_row_a_sync_put_in_a_persons",
+]
+old = '''
+            _rows_stand(cfg, one, playlist_pair.members(db, one.target.rekordbox_id))
+'''
+new = '''
+            pass
+'''
+
+[[rows]]
+id = "R17_never_dropped"
+description = "apply_pair: with rekordbox skipped a row there again is not dropped"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_put_back_after_skip.py::test_a_row_there_again_at_a_skipped_sync_and_taken_out_since_goes_off_tidal",
+]
+old = '''
+        _rows_stand(cfg, one, None)
+'''
+new = '''
+        pass
+'''
+
+[[rows]]
+id = "R18_as_before_the_write"
+description = "_rows_stand: the rows are read as they stood before the write"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_put_back_after_skip.py::test_one_taken_off_tidal_again_after_a_sync_put_its_row_in_goes",
+    "tests/test_sync_pair_put_back_after_skip.py::test_what_is_kept_of_a_row_is_dropped_once_it_stands_and_with_the_database",
+]
+old = '''
+        one.rekordbox_before if rows is None else [(row.content_id, row.row_id) for row in rows],
+'''
+new = '''
+        one.rekordbox_before,
+'''
+
+[[rows]]
+id = "R19_put_in_reads_as_a_persons"
+description = "rows_stand: a row a sync put in again is dropped"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_put_back_after_skip.py::test_what_is_kept_of_a_row_is_dropped_once_it_stands_and_with_the_database",
+    "tests/test_sync_pair_put_back_after_skip.py::test_one_taken_off_tidal_again_after_a_sync_put_its_row_in_goes",
+]
+old = '''
+if len(ids) == 1 and (row in put or ids[0]'''
+new = '''
+if len(ids) == 1 and (ids[0]'''
+
+[[rows]]
+id = "R21_kept_past_a_snapshot"
+description = "PairStore.record: a snapshot does not let go of them"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_put_back_after_skip.py::test_one_put_back_and_synced_then_taken_out_of_rekordbox_goes_off_tidal",
+]
+old = '''
+rows_out=MappingProxyType({}) if moved else held.rows_out,'''
+new = '''
+rows_out=held.rows_out,'''
+
+[[rows]]
+id = "R23_kept_past_a_restore"
+description = "Pair.without_rekordbox: a restore does not let go of them"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_after_restore.py::test_what_is_let_go_of_is_rekordboxs_and_everything_the_account_said_stays",
+    "tests/test_sync_pair_put_back_after_skip.py::test_what_is_kept_of_a_row_is_dropped_once_it_stands_and_with_the_database",
+]
+old = '''
+            rows_out=MappingProxyType({}),
+            order_left=None if order'''
+new = '''
+            order_left=None if order'''
+
+[[rows]]
+id = "R26_the_linked_row_unread"
+description = "_taken_out_since: a removal of the row the track's link names is not weighed"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_put_back_after_skip.py::test_the_row_its_link_names_put_in_and_taken_out_by_hand_is_theirs",
+]
+old = '''
+ in (key, row_key(one.content_id))}'''
+new = '''
+ == row_key(one.content_id)}'''
+
+[[rows]]
+id = "R27_put_in_reads_as_an_addition"
+description = "plan_pair: a row a sync put in for the one it took out reads as an addition"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_put_back_after_skip.py::test_a_row_a_sync_put_in_for_the_one_it_took_out_is_no_persons",
+]
+old = '''
+            if own and key in base_account and key not in base_rekordbox and'''
+new = '''
+            if False and'''
+
+[[rows]]
+id = "R28_dropped_with_no_row_there"
+description = "rows_stand: a row whose track another row is goes though neither is there"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_put_back_after_skip.py::test_one_another_row_stood_for_stays_past_a_sync_that_wrote_no_row",
+]
+old = '''
+            elif not ids:
+'''
+new = '''
+            elif not ids and noted not in as_another:
+'''
+
+[[rows]]
+id = "R29_an_interrupt_leaves_it_said"
+description = "_taking_out: an interrupt before the commit leaves the rows said"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_put_back_after_skip.py::test_a_write_refused_before_its_commit_took_nothing_out",
+]
+old = '''
+    except BaseException:
+'''
+new = '''
+    except Exception:
+'''
+
+[[rows]]
+id = "R30_only_past_the_queue"
+description = "apply_pair: what stands is read only once the queue is written"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_put_back_after_skip.py::test_nor_is_a_row_put_in_by_a_sync_that_failed_after_its_commit_a_persons",
+]
+old = '''
+        _rows_stand(cfg, one, rekordbox_after)
+        if not ordered_before:
+            _keep_order(cfg, one, rekordbox_after=rekordbox_after, keep=keeping, asking=account)
+        done.queued = _queue_once(cfg, one, store, steps)
+'''
+new = '''
+        if not ordered_before:
+            _keep_order(cfg, one, rekordbox_after=rekordbox_after, keep=keeping, asking=account)
+        done.queued = _queue_once(cfg, one, store, steps)
+        _rows_stand(cfg, one, rekordbox_after)
+'''
+
+[[rows]]
+id = "R31_weighed_past_a_stop"
+description = "plan_pair: a put back a stopped sync had taken in is weighed again"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_put_back_after_skip.py::test_one_a_sync_that_stopped_had_back_on_both_sides_is_put_back_no_more",
+]
+old = '''
+            if put_in_again != said.get(_pairs.ROW_GONE) and put_in_again in base_rows.get(content_id, ()):
+'''
+new = '''
+            if False:
+'''
+
+[[rows]]
+id = "R32_theirs_past_it_unread"
+description = "plan_pair: a row a person put in past the one a sync put in is no addition"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_put_back_after_skip.py::test_a_row_a_person_put_in_past_the_one_a_sync_put_in_is_theirs",
+]
+old = '''
+ and track_rows.get(key, set()) <= {own}
+'''
+new = '''
+
+'''
+
+[[rows]]
+id = "R33_matched_row_unread"
+description = "plan_pair: another row put in for that track by a person is not read as its"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_put_back_after_skip.py::test_a_row_a_person_put_in_past_the_one_a_sync_put_in_is_theirs",
+]
+old = '''
+, *content_of.items()):
+'''
+new = '''
+,):
+'''
+
+[[rows]]
+id = "R34_taken_out_since_the_stop"
+description = "plan_pair: a put back while a sync took out the row a stopped one put in is not weighed"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_put_back_after_skip.py::test_one_put_back_while_a_later_sync_takes_its_row_out_stays",
+]
+old = '''
+            if put_in_again != said.get(_pairs.ROW_GONE) and put_in_again in'''
+new = '''
+            if put_in_again in'''

@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
@@ -1353,6 +1354,7 @@ def apply_pair(
                     _forget_asked(one.target.account_id, one.change.removes, cfg)
                     with (
                         pair_rename.noted(pairs.PairStore(cfg), db, one),
+                        _taking_out(cfg, db, one),
                         rb_writer.adds_only(db, adds_only),
                     ):
                         written = playlist_pair.apply(
@@ -1373,9 +1375,12 @@ def apply_pair(
                 rb_writer.close_db(db)
             steps.mark(STEP_REKORDBOX, _landed(one.target.rekordbox_id, rekordbox_after))
         # BEFORE THE QUEUE TOO, which can fail with rekordbox written.
+        _rows_stand(cfg, one, rekordbox_after)
         if not ordered_before:
             _keep_order(cfg, one, rekordbox_after=rekordbox_after, keep=keeping, asking=account)
         done.queued = _queue_once(cfg, one, store, steps)
+    else:
+        _rows_stand(cfg, one, None)
 
     if account:
         from cratekit.modules.outbound import account as outbound_account
@@ -1454,6 +1459,37 @@ def apply_pair(
     steps.let_go()
     return done
 
+
+
+@contextmanager
+def _taking_out(cfg: config.Config, db: Any, one: PairPlan) -> Iterator[None]:
+    """Keep which rows the commit inside takes out of rekordbox, and not of one that never landed (R-3281).
+
+    BEFORE THE COMMIT, or a kill after it leaves the row's going to be read as a person's.
+    """
+    from cratekit.modules.outbound import pairs
+
+    rows = {row: row_id for row, row_id in one.rekordbox_before if row in one.change.removes}
+    pairs.PairStore(cfg).took_out(one.target.account_id, rows, at=one.read_at)
+    try:
+        yield
+    except BaseException:
+        with suppress(Exception):
+            # AS THE DATABASE HAS THEM, since the commit may have landed and what followed raised.
+            _rows_stand(cfg, one, playlist_pair.members(db, one.target.rekordbox_id))
+        raise
+
+
+def _rows_stand(cfg: config.Config, one: PairPlan, rows: Sequence[playlist_pair.Row] | None) -> None:
+    """Let go of what is kept of each row a sync took out that stands again (R-3281), as the plan read them where ``rows`` is None."""
+    from cratekit.modules.outbound import pairs
+
+    pairs.PairStore(cfg).rows_stand(
+        one.target.account_id,
+        one.rekordbox_before if rows is None else [(row.content_id, row.row_id) for row in rows],
+        put=one.change.adds,
+        as_another=one.rows_out_as_another,
+    )
 
 
 def _leave_pending(

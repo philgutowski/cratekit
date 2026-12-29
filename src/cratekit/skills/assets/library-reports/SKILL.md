@@ -135,7 +135,7 @@ crate report intake-aging /path/to/export.xml --as-of 2026-08-01
 
 Five bands, expired, stale, current, undated, and kept, and every grouping lands
 in exactly one. A grouping in INBOX's Archive or its years, or in an `Old` the
-next rotation moves into Archive, is kept for good by the rotation, so it is
+next rotation moves into Archive, is the rotation's to keep or to remove, so it is
 banded kept whatever its age or date and never failed. The two day counts come from configuration and from nowhere else,
 so there is no hardcoded policy to fall back on and the report cannot quietly run
 against a threshold nobody chose.

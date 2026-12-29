@@ -393,10 +393,10 @@ def test_a_name_dated_by_its_month_word_alone_is_said_to_be_at_most_its_age(conf
 
 
 def test_a_batch_kept_in_archive_is_never_failed_while_one_loose_in_inbox_goes_stale(library):
-    """Archive and its years are kept for good (U1120), so nothing there expires.
+    """The report bands Archive and its years kept, so nothing there expires (U1120).
 
-    The config still carries ``reports.intake_expired_days``, as one written
-    before U1120 does, and loads; a batch loose in INBOX still bands by it.
+    The rotation removes what is old there by its own rule (U1232); a batch
+    loose in INBOX still bands by ``reports.intake_expired_days``.
     """
     cfg = config.from_dict(
         {
@@ -454,5 +454,5 @@ def test_a_batch_kept_in_archive_is_never_failed_while_one_loose_in_inbox_goes_s
         "no date at all",
         "2026-01-02 legacy",
     }
-    assert all(check["detail"].endswith(", kept for good") for check in kept)
+    assert all(check["detail"].endswith(", in the archive") for check in kept)
     assert all(check.get("remedy") in (None, "") for check in kept)

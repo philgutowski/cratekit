@@ -165,7 +165,8 @@ For one playlist, `crate intake playlist REF --as-pass` (U1184) is the same
 pass, its envelope and its ways on `sync land`'s.
 
 It is an ordinary pass over those playlists, so everything below holds as
-written: their INBOX playlists, twins, marks and filing are a full pass's,
+written: their INBOX playlists (none for one that lives in a working folder,
+U1239), twins, marks and filing are a full pass's,
 and the next full pass does not take them again. Like every pass, it also
 lists and lands the tracks earlier taken playlists still owe, into their own
 INBOX playlists, and it leaves the downloads `crate organize` and `sync pair`
@@ -772,8 +773,9 @@ answer that run as step 5 answers a waiting run, after reading its screen,
 rather than planning another. With no run waiting, after an attended pass, run it yourself: `crate
 --output json inbox rotate --rehearse`, then `crate --output json inbox
 rotate`, read its plan (moves into `Archive / <year>` past 30 days, playlists
-filed into their years, nothing ever removed, and the rows repositioned so
-INBOX reads newest first), and answer
+filed into their years, archived playlists removed because another playlist
+holds every track of them or 90 days have passed, each named with why and never
+a track, and the rows repositioned so INBOX reads newest first), and answer
 `approve --actor session`. A waiting run whose plan was since applied by
 hand needs no answer: the next `--pairs` pass withdraws it (`withdrawn`), and
 so does `crate --run RUN_ID inbox rotate --if-writes`, which then plans nothing.

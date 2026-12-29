@@ -1,4 +1,6 @@
-"""U111, U1120: ``crate inbox rotate`` moves stale batches into Archive's years, removing none.
+"""U111, U1120: ``crate inbox rotate`` moves stale batches into Archive's years.
+
+What it removes of Archive (U1232) is ``test_inbox_archive_removal``'s.
 
 The content and membership tables are read from SQL before and after, since the
 verb's one promise beyond its plan is that no track moves. D1 applies.
@@ -119,7 +121,8 @@ def _node(
         make = handle.create_playlist_folder if folder else handle.create_playlist
         row = make(name, parent=parent)
         if age is not None:
-            row.created_at = datetime.combine(TODAY - timedelta(days=age), datetime.min.time())
+            row.created_at = datetime.combine(
+                TODAY - timedelta(days=age), datetime.min.time().replace(hour=13))
         for content_id in tracks:
             handle.add_to_playlist(row, content_id)
         handle.session.commit()
@@ -136,7 +139,7 @@ def _stale_set(cfg: config.Config, root_id: str) -> str:
 
 def _genre_playlist(cfg: config.Config) -> str:
     """A playlist outside INBOX holding every track, as BY GENRE + ENERGY would."""
-    folder = cutover_fixtures.add_folder(cfg, "genre tree")
+    folder = cutover_fixtures.add_folder(cfg, DECLARED.tree.display)
     return _node(cfg, "House Low", under=folder, tracks=tuple(t.content_id for t in TRACKS))
 
 
@@ -303,10 +306,14 @@ def test_the_forty_and_the_hundred_move_the_one_hundred_twenty_is_filed_and_noth
     assert record.state is session.SessionState.CLOSED
     assert record.sources == {INTAKE: "committed"}
     assert record.snapshot_path
-    # THE NEXT RUN DOES NOTHING: what is in Archive stays there for good.
+    # THE NEXT RUN MOVES NOTHING, and removes the two past their 90 days (U1232).
     acted, _ = _rotated(VERB)
-    assert acted["outcome"] == "no_op"
     assert "move" not in _by_action(acted) and "file" not in _by_action(acted)
+    assert _by_action(acted)["remove"] == ["a batch named by hand", "2026-06-25T101010Z-1_inboxed"]
+    assert _content(cfg) == content_before
+    # AND THE ONE AFTER IT DOES NOTHING.
+    acted, _ = _rotated(VERB)
+    assert acted["outcome"] == "no_op" and "remove" not in _by_action(acted)
     assert rotate_cli.NOTHING_TO_ROTATE in [w["code"] for w in acted["warnings"]]
 
 
@@ -326,9 +333,9 @@ def test_archive_is_created_once_a_second_run_plans_nothing_and_still_asks_and_i
     acted, refused = _rotated(VERB)
     assert acted["outcome"] == "no_op"
     assert refused["cause"]["detail"]["gate"] == GATE
-    # Archive and its year, which the first run made, named left (U214, U1120).
+    # The batch it moved, and Archive and its year, which the first run made, named (U214, U1120).
     shown = [(item["action"], item["playlist"]) for item in acted["data"]["items"]]
-    assert shown == [(rotate_cli.LEAVE, OLD), (rotate_cli.LEAVE, "2026")]
+    assert shown == [("keep in archive", "2026-08-20 Set"), (rotate_cli.LEAVE, OLD), (rotate_cli.LEAVE, "2026")]
     assert (acted["data"]["totals"]["move"], acted["data"]["totals"]["file"]) == (0, 0)
     assert (_content(cfg), _memberships(cfg)) == (content, members)
     assert _nodes(cfg) == nodes
@@ -548,8 +555,8 @@ def test_the_judge_refuses_every_change_the_plan_does_not_explain(after, expecte
     assert len(violations) == 1 and expected in violations[0], violations
 
 
-def test_the_rotations_commit_admits_no_node_marker_and_no_membership_marker():
-    """U1120: the rotation asks its commit to admit no removal, so either marker is refused."""
+def test_a_commit_that_admits_no_removal_refuses_either_marker():
+    """U1120, U1232: a rotation that plans no removal asks its commit to admit none."""
     removal = {rb_writer.SOFT_DELETE_COLUMN, "updated_at"}
 
     def judged(table: str) -> list[str]:
@@ -557,7 +564,6 @@ def test_the_rotations_commit_admits_no_node_marker_and_no_membership_marker():
     for table in (rb_writer.PLAYLIST_TABLE, rb_writer.MEMBERSHIP_TABLE):
         refused = judged(table)
         assert len(refused) == 1 and table in refused[0], refused
-    assert not hasattr(rotate, "REMOVALS") and not hasattr(rotate, "REMOVE")
 
 
 def _removal_callers() -> dict[str, list[str]]:
@@ -584,11 +590,11 @@ def _removal_callers() -> dict[str, list[str]]:
     return found
 
 
-def test_only_the_month_split_asks_its_commit_to_admit_a_removed_playlist():
+def test_only_the_two_splits_and_the_rotation_ask_their_commit_to_admit_a_removed_playlist():
     """The playlist table is in the removable set, so who names it is held here.
 
-    The rotation named it until U1120, which retired its removal; the INBOX
-    split names it too (U1171), for the one batch playlist it empties.
+    The INBOX split names it (U1171), for the one batch playlist it empties, and
+    the rotation the same value (U1232), only when its plan removes one.
     """
     assert _removal_callers() == {
         "core/rb_writer.py": ["removals", "removals"],
@@ -603,6 +609,7 @@ def test_only_the_month_split_asks_its_commit_to_admit_a_removed_playlist():
         # U1171. The split takes rows out of a batch and removes it once emptied,
         # behind its explicit gate and always rehearsed.
         "intake/split.py": ["REMOVALS"],
+        "intake/rotate.py": ["archive_removal.REMOVALS if plan.removals else ()"],
         "organize/mirror_edits.py": ["(rb_writer.MEMBERSHIP_TABLE,)"],
         # U1003. Liked and Disliked, behind swipe apply's explicit gate.
         "swipe/marks.py": ["(rb_writer.MEMBERSHIP_TABLE,)"],

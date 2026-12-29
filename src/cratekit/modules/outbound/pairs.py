@@ -16,7 +16,9 @@ playlists a made pair left behind, so nothing makes their partner again. A pair
 also holds the account's added dates (U202), a twin's hold (U221) and the
 readings an order waits on (U231, U234), and the order a sync with a side skipped,
 or one that stopped, left on each (R-3038, R-3044), with the orders it stood in
-before (R-3041), and the rows each track was read as (R-3195). Still version 2: a copy that drops a
+before (R-3041), the rows each track was read as (R-3195) and those a sync took out itself
+(R-3281). Beside them too, the rows of the rekordbox database last stamped (R-3308). Still
+version 2: a copy that drops a
 field it does not know costs a pair read by time, never a playlist made twice.
 
 Layer: modules.
@@ -42,6 +44,11 @@ PAIRS_VERSION = 2
 READ_VERSIONS = (1, 2)
 
 _ORIGIN = ("outbound", "pairs")
+
+#: What a pair keeps of a row a sync took out itself (R-3281).
+ROW_AT = "at"
+ROW_BACK = "back"
+ROW_GONE = "gone"
 
 
 def _ids(value: Any) -> bool:
@@ -437,9 +444,14 @@ class Pair:
     #: the row's ISRC can be asked once a row has left the collection. NEVER THE LINKED ROW ITSELF,
     #: whose file merely imported again reads the same (R-3112). Replaced by each snapshot.
     put_in: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
+    #: R-3281. Each content row a sync took out of rekordbox itself since the snapshot: when that sync
+    #: had asked for the account's list that lacked its track, the membership it took out, and once a
+    #: sync put the row in again, the one it gave it (:data:`ROW_AT`, :data:`ROW_GONE`,
+    #: :data:`ROW_BACK`). One a person put in is dropped. Cleared once the snapshot moves.
+    rows_out: Mapping[str, Mapping[str, str]] = field(default_factory=lambda: MappingProxyType({}))
     #: U1220. The highest update count of the rekordbox database anything here was remembered
     #: at. A database counting lower is an older copy put back. None where no write said, as in
-    #: a record from before it was kept, which reads as it always did.
+    #: a record from before it was kept, which goes with any other let go of.
     counted: int | None = None
     #: U1220. When what this remembers of rekordbox was let go of, the database having been
     #: replaced, until a snapshot says it anew. What a write recorded before then says of
@@ -523,6 +535,8 @@ class Pair:
             record["matched"] = {track: dict(rows) for track, rows in sorted(self.matched.items())}
         if self.put_in:
             record["put_in"] = dict(self.put_in)
+        if self.rows_out:
+            record["rows_out"] = {row: dict(said) for row, said in sorted(self.rows_out.items())}
         if self.counted is not None:
             record["counted"] = self.counted
         if self.forgotten:
@@ -542,6 +556,7 @@ class Pair:
             or self.owed
             or self.order_told
             or self.matched
+            or self.rows_out
             or order is not None
             and order.rekordbox
         )
@@ -563,6 +578,7 @@ class Pair:
             order_told=False,
             matched=MappingProxyType({}),
             put_in=MappingProxyType({}),
+            rows_out=MappingProxyType({}),
             order_left=None if order is None else order.without_rekordbox(),
             counted=None,
             forgotten=at,
@@ -605,6 +621,32 @@ class Released:
     rekordbox: frozenset[str] = frozenset()
 
 
+@dataclass(frozen=True, slots=True)
+class Stamps:
+    """The rows of the rekordbox database last stamped, each under its update count (R-3308).
+
+    EVERY row stamped above ``since`` and up to ``upto`` is in ``rows``. rekordbox gives each
+    number of its one rising count out once, so any other there was written in another history.
+    A number naming no row had too many to keep, and any row may hold it.
+    """
+
+    since: int
+    upto: int
+    rows: Mapping[int, frozenset[str]]
+
+    def held(self, usn: int, row: str) -> bool:
+        """Whether ``row`` may have been stamped ``usn`` at the reading."""
+        rows = self.rows.get(usn)
+        return rows is not None and (not rows or row in rows)
+
+    def to_json(self) -> dict[str, Any]:
+        return {
+            "since": self.since,
+            "upto": self.upto,
+            "rows": {str(usn): sorted(rows) for usn, rows in sorted(self.rows.items())},
+        }
+
+
 @dataclass
 class Document:
     """The whole pairs document as read: the pairs and what U198 records beside them."""
@@ -613,6 +655,8 @@ class Document:
     folders: dict[str, MadeFolder] = field(default_factory=dict)
     misses: dict[str, Miss] = field(default_factory=dict)
     released: Released = field(default_factory=Released)
+    #: R-3308. What the database the pairs were last remembered from had stamped, or None.
+    stamps: Stamps | None = None
 
 
 class PairStore:
@@ -664,6 +708,23 @@ class PairStore:
             folders=self._folders(raw.get("folders", {})),
             misses=self._misses(raw.get("misses", {})),
             released=self._released(raw.get("released", {})),
+            stamps=self._stamps(raw.get("stamps")),
+        )
+
+    def _stamps(self, raw: Any) -> Stamps | None:
+        if raw is None:
+            return None
+        rows = raw.get("rows") if isinstance(raw, Mapping) else None
+        if (
+            not isinstance(rows, Mapping)
+            or not all(type(raw.get(end)) is int for end in ("since", "upto"))
+            or not all(usn.isdecimal() and _ids(held) for usn, held in rows.items())
+        ):
+            raise self._unusable("the rows its database had last stamped are not a record of them")
+        return Stamps(
+            since=raw["since"],
+            upto=raw["upto"],
+            rows=MappingProxyType({int(usn): frozenset(held) for usn, held in rows.items()}),
         )
 
     def _folders(self, raw: Any) -> dict[str, MadeFolder]:
@@ -811,6 +872,11 @@ class PairStore:
             raise refused("says which tracks an order put before another as something that is not ids")
         if not isinstance(value.get("order_told", False), bool):
             raise refused("says whether its orders are as they were made as something that is not yes or no")
+        rows_out = value.get("rows_out") or {}
+        if not isinstance(rows_out, Mapping) or not all(
+            row and _id_map(said) and ROW_AT in said for row, said in rows_out.items()
+        ):
+            raise refused("says which rows a sync took out as something that is not rows")
         counted = value.get("counted")
         if counted is not None and type(counted) is not int:
             raise refused("says the update count of the database it was read from as something that is not one")
@@ -851,6 +917,7 @@ class PairStore:
             order_told=value.get("order_told", False),
             matched=_matched(value.get("matched")),
             put_in=_put_in(value.get("put_in")),
+            rows_out=MappingProxyType({row: dict(said) for row, said in rows_out.items()}),
             counted=counted,
             forgotten=forgotten,
             own_name=str(value.get("own_name") or ""),
@@ -881,16 +948,27 @@ class PairStore:
             after_at="" if after is None else after["at"],
         )
 
-    def _write(self, pairs: Mapping[str, Pair], document: Document | None = None) -> None:
+    def recorded_library(self) -> str:
+        """The volume the record says it is of, whichever library this store was opened for."""
+        _found, raw = config.read_json(self.path, self._unusable)
+        named = raw.get("library_id") if isinstance(raw, Mapping) else None
+        if not isinstance(named, str) or not named.strip():
+            raise self._unusable("it names no library")
+        return named
+
+    def _write(
+        self, pairs: Mapping[str, Pair], document: Document | None = None, *, drive: str | None = None
+    ) -> None:
         """Write the pairs, and the rest of the document as it was read or as given.
 
         The rest is READ AGAIN HERE when none is given, under the caller's lock,
-        so a write of the pairs alone never drops what another sync recorded.
+        so a write of the pairs alone never drops what another sync recorded. ``drive`` is the
+        volume the record is of from now on, this library's own where none is given.
         """
         rest = document if document is not None else self._document()
         payload: dict[str, Any] = {
             "version": PAIRS_VERSION,
-            "library_id": self.cfg.library.volume_id,
+            "library_id": drive or self.cfg.library.volume_id,
             "pairs": {key: pair.to_json() for key, pair in sorted(pairs.items())},
         }
         if rest.folders:
@@ -912,6 +990,8 @@ class PairStore:
                 ACCOUNT_SIDE: sorted(rest.released.account),
                 REKORDBOX_SIDE: sorted(rest.released.rekordbox),
             }
+        if rest.stamps is not None:
+            payload["stamps"] = rest.stamps.to_json()
         config.atomic_write_bytes(
             (json.dumps(payload, indent=2, sort_keys=True) + "\n").encode("utf-8"),
             self.path,
@@ -1030,6 +1110,7 @@ class PairStore:
                 order_told=bool(order_told) if moved else held.order_told,
                 matched=_matched(matched) if moved else held.matched,
                 put_in=_put_in(put_in) if moved else held.put_in,
+                rows_out=MappingProxyType({}) if moved else held.rows_out,
                 # U1220. ONLY REKORDBOX'S OWN SIDE SAYS IT ANEW.
                 forgotten="" if rekordbox is not None else held.forgotten,
             )
@@ -1101,6 +1182,48 @@ class PairStore:
         if now != held.matched:
             self._replace(account_id, matched=_matched(now))
 
+    def took_out(self, account_id: str, rows: Mapping[str, str], *, at: str) -> None:
+        """Keep that a sync takes ``rows`` out of rekordbox itself, each with its membership (R-3281).
+
+        ``at`` is when it asked for the account's list, which lacked them. One a sync had put in again
+        keeps the moment it first went, since a list may be an old one, and its membership till it is gone.
+        """
+        held = self.get(account_id)
+        if held is None or not at:
+            return
+        gone = {}
+        for row, row_id in rows.items():
+            said = held.rows_out.get(row, {})
+            own = {ROW_BACK: row_id} if said.get(ROW_BACK) == row_id else {}
+            gone[row] = {ROW_AT: said.get(ROW_AT, at), ROW_GONE: row_id, **own}
+        if gone:
+            self._replace(account_id, rows_out=MappingProxyType({**held.rows_out, **gone}))
+
+    def rows_stand(
+        self, account_id: str, there: Collection[tuple[str, str]], *, put: Collection[str] = (),
+        as_another: Mapping[str, str] = MappingProxyType({}),
+    ) -> None:
+        """Let go of each row kept so that rekordbox holds again, ``there`` its content and row ids (R-3281).
+
+        ONE A SYNC ``put`` IN AGAIN IS KEPT WITH ITS MEMBERSHIP, which is no person's addition while it
+        stands. ``as_another`` names the row now their track's for those another is: put in by a sync
+        it is kept in their place, and put in by a person neither is.
+        """
+        held = self.get(account_id)
+        if held is None or not held.rows_out:
+            return
+        now = {}
+        for noted, said in held.rows_out.items():
+            stands = {content_id for content_id, _row_id in there}
+            row = as_another.get(noted, noted) if noted not in stands else noted
+            ids = [row_id for content_id, row_id in there if content_id == row]
+            if len(ids) == 1 and (row in put or ids[0] == said.get(ROW_BACK)):
+                now[row] = {ROW_AT: said[ROW_AT], ROW_BACK: ids[0]}
+            elif not ids:
+                now[noted] = said
+        if now != held.rows_out:
+            self._replace(account_id, rows_out=MappingProxyType(now))
+
     def leave_order(self, account_id: str, order: OrderLeft | None, ways: Sequence[Way]) -> Pair | None:
         """Keep the order a write that recorded no snapshot left on each side, or None, as :meth:`see` (R-3038).
 
@@ -1116,25 +1239,51 @@ class PairStore:
             return held
         return self._replace(account_id, counted=int(usn))
 
-    def forget_rekordbox(self, *, above: int | None = None) -> tuple[str, ...]:
+    def stamped(self, stamps: Stamps) -> None:
+        """Keep what the database the pairs are remembered from has stamped, in place of what was (R-3308).
+
+        Never one that reaches less far, as a reading with rekordbox open may: what is held stays true.
+        """
+        with self._locked():
+            document = self._document()
+            held = document.stamps
+            if held is None or held != stamps and held.upto <= stamps.upto:
+                self._write(document.pairs, replace(document, stamps=stamps))
+
+    def forget_rekordbox(self, *, above: int | None = None, drive: str | None = None) -> tuple[str, ...]:
         """Let go of what every pair remembers of rekordbox, its database having been replaced (U1220).
 
         ``above`` keeps to the pairs remembered from a database that had counted more updates
-        than that one, which an older copy put back by hand is told by. WHEN IS KEPT ON EACH, one
+        than that one, which an older copy put back by hand is told by, and to those that say no count,
+        which may be from it as well (R-3308). WHEN IS KEPT ON EACH, one
         that remembered nothing too, since a write that stopped before then says what the old
-        database held. Answers the account ids of those that did remember something.
+        database held. Its stamps go too (R-3308). ``drive`` is the volume a recovery put the
+        record on, which it is of from this same write on, or every sync there would refuse it as
+        another library's (R-3307).
+        Answers the account ids of those that did remember something.
         """
         with self._locked():
-            pairs = self._load()
+            document = self._document()
+            pairs = document.pairs
             going = [
-                one for one in pairs.values() if above is None or one.counted is not None and one.counted > above
+                one for one in pairs.values() if above is None or one.counted is None or one.counted > above
             ]
             at = timestamp()
             for one in going:
                 pairs[one.account_id] = one.without_rekordbox(at)
-            if going:
-                self._write(pairs)
+            if going or drive or document.stamps is not None:
+                self._write(pairs, replace(document, stamps=None), drive=drive)
             return tuple(sorted(one.account_id for one in going if one.remembers_rekordbox))
+
+    def set_aside(self) -> Path:
+        """Move the record aside with all it holds, for a recovery that cannot read it (R-3307).
+
+        THE NEXT SYNC THEN KNOWS NO PAIR, so it takes nothing off either side.
+        """
+        with self._locked():
+            aside = self.path.with_name(f"{self.path.name}.unreadable-{timestamp().replace(':', '')}")
+            self.path.replace(aside)
+            return aside
 
     def date(self, account_id: str, dates: Mapping[str, str]) -> Pair | None:
         """Keep the account's added dates beside the snapshot held, which stays as it was (R-3035).

@@ -520,7 +520,7 @@ def _recorded_playlists(record: session.SessionRecord) -> tuple[str, ...]:
 
 def _joined_rows(record: session.SessionRecord) -> list[Any]:
     """The rows one landing added to the INBOX playlists it joined, or made for one a
-    person deleted (U1217)."""
+    person deleted (U1217) or one that lives in a working folder (U1239)."""
     joined = [
         entry
         for entry in record.detail.get(native.INBOX_PLAYLISTS_KEY) or ()
@@ -528,7 +528,11 @@ def _joined_rows(record: session.SessionRecord) -> list[Any]:
     ]
     return [
         one
-        for entry in (*joined, *(record.detail.get(inbox_join.DELETED_KEY) or ()))
+        for entry in (
+            *joined,
+            *(record.detail.get(inbox_join.DELETED_KEY) or ()),
+            *(record.detail.get(inbox_join.WORKING_KEY) or ()),
+        )
         for one in entry.get(inbox_join.ADDED_KEY) or ()
     ]
 
