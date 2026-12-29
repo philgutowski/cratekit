@@ -1,14 +1,16 @@
-"""R-3041, R-3061, R-3086, R-3124: once a sync that skipped a side finished a stopped order's moves, a person's order since leads. D1 applies."""
+"""R-3041, R-3061, R-3086, R-3123, R-3124: once a sync that skipped a side finished a stopped order's moves, a person's order since leads. D1 applies."""
 
 from __future__ import annotations
 
 import json
+from collections import Counter
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
 
 from cratekit.core.cause import CratekitError
+from cratekit.core.exit_codes import ExitCode
 from cratekit.modules.outbound import pairs, tidal_account
 from cratekit.sync import (
     pair_cli,
@@ -20,13 +22,15 @@ from cratekit.sync import (
     unavailable,
 )
 from tests import test_sync_pair, test_sync_pair_discover
-from tests._sync_builders import exited, failed
+from tests._sync_builders import exited, failed, pair_decide
+from tests.cli_drive import drive
 from tests.test_outbound_failed_add_read_back import lost
 from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_rebuild import _release_process_locks as _release_process_locks  # noqa: PLC0414
 from tests.test_rebuild import cfg as cfg  # noqa: PLC0414
 from tests.test_rebuild import gates_pass as gates_pass  # noqa: PLC0414
 from tests.test_rebuild import library as library  # noqa: PLC0414
+from tests.test_sync_pair import VERB
 from tests.test_sync_pair import sync as gated
 from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
 from tests.test_sync_pair_discover import sync
@@ -1816,7 +1820,8 @@ def test_an_order_before_leads_where_the_adds_own_sync_took_a_persons_or_sent_on
         if "t5" not in four.provider.members:
             four.right()
             _skipping("rekordbox")
-    assert "t5" in four.provider.members and _may_stand(four) == []
+    # R-3123. The moves over an old list would have left 5, 4, 3, 2, 1, which 4, 3, 2, 1, 5 is not.
+    assert "t5" in four.provider.members and _may_stand(four) == ([] if there == "2431" else ["54321"])
     _on_tidal(four, last)
     _twice(four)
     _settled_as(four, *last)
@@ -1900,8 +1905,8 @@ def test_an_order_tidal_may_stand_in_that_is_no_list_of_tracks_is_refused(four):
             store.get("pl-1")
 
 
-@pytest.mark.parametrize("read", ("4321", "2134"))
-def test_adding_over_an_old_list_asks_tidal_for_what_adding_over_a_right_one_does(four, monkeypatch, read):
+def _counted(monkeypatch) -> list[str]:
+    """Each request made of Tidal from now on, by name."""
     asked: list[str] = []
 
     def counted(cls, name: str) -> None:
@@ -1916,12 +1921,317 @@ def test_adding_over_an_old_list_asks_tidal_for_what_adding_over_a_right_one_doe
     counted(MovingClient, "playlist")
     for name in ("tracks", "add", "move_by_indices", "remove_by_indices"):
         counted(MovingPlaylist, name)
+    return asked
+
+
+@pytest.mark.parametrize("read", ("4321", "2134"))
+def test_adding_over_an_old_list_asks_tidal_for_what_adding_over_a_right_one_does(four, monkeypatch, read):
+    asked = _counted(monkeypatch)
     _finished(four)
     four.puts(*read, "5", add=("5",))
     _on_tidal(four, read)
     asked.clear()
     _skipping("rekordbox")
     assert "t5" in four.provider.members and sorted(asked) == ["add", "playlist", "playlist", "tracks"]
+
+
+@pytest.mark.parametrize("read", ("4321", "2134"))
+def test_so_does_adding_and_moving_there(four, monkeypatch, read):
+    asked = _counted(monkeypatch)
+    _finished(four)
+    four.puts("5", *read, add=("5",))
+    _on_tidal(four, read)
+    asked.clear()
+    _skipping("rekordbox")
+    assert four.provider.members[0] == "t5"
+    # As many as before R-3123.
+    assert Counter(asked) == {"add": 1, "move_by_indices": 1, "playlist": 4, "tracks": 5}
+
+
+# ── a track added over an old list and moved there (R-3123) ─────────────────
+
+
+def _five_goes_over(pair: Twice, old: str, order: str, *, add: str = "5") -> str:
+    """A sync that skipped rekordbox, served ``old``, adds a track and moves it to where rekordbox has it; Tidal since.
+
+    Each move is sent by its place in the list read, so it moves whatever Tidal really has there.
+    """
+    really, sent = [*pair.provider.members, *(f"t{one}" for one in add)], len(pair.provider.moves)
+    pair.puts(*order, add=tuple(add))
+    _on_tidal(pair, old)
+    for _ in range(3):  # Bounded, as _adds_over_an_old_list is.
+        if f"t{add[-1]}" not in pair.provider.members:
+            pair.right()
+            _skipping("rekordbox")
+    assert _tidal(pair) == order and len(pair.provider.moves) > sent
+    for (at,), to, _tag in pair.provider.moves[sent:]:
+        really.insert(to, really.pop(at))
+    pair.provider.members[:] = really
+    return _tidal(pair)
+
+
+@pytest.mark.parametrize("hours", (0, 7))
+@pytest.mark.parametrize(
+    "old, order, there",
+    (("2134", "52134", "54321"), ("3214", "35214", "45321"), ("2134", "21534", "43521"), ("2134", "21354", "43251")),
+)
+def test_the_order_moves_planned_from_an_old_list_made_is_nobodys(four, old, order, there, hours):
+    """The card, its first: left both sides 5, 4, 3, 2, 1, which no one made. The rest send moves that name another track."""
+    _finished(four)
+    assert _five_goes_over(four, old, order) == there and there in _may_stand(four)
+    _hours_on(four, hours)
+    _stays(four, order)
+
+
+@pytest.mark.parametrize("hours", (0, 7))
+@pytest.mark.parametrize("second", ("apply", "skip"))
+@pytest.mark.parametrize(
+    "old, order, there", (("1234", "51234", "54213"), ("3214", "53214", "54213"), ("3214", "35214", "45213"))
+)
+def test_so_is_the_one_they_made_of_a_second_stops_half_done_order(four, second, old, order, there, hours):
+    _half_done(four, second)
+    assert _five_goes_over(four, old, order) == there and there in _may_stand(four)
+    _hours_on(four, hours)
+    _stays(four, order)
+
+
+def test_so_is_the_one_they_made_beside_a_removal(four):
+    """3 taken off in the same sync."""
+    _finished(four)
+    four.takes_off("rekordbox", "3")
+    four.puts(*"5214", add=("5",))
+    _on_tidal(four, "2134")
+    _skipping("rekordbox")
+    assert _tidal(four) == "5214" and _may_stand(four) == ["5421"]
+    _on_tidal(four, "5421")
+    _stays(four, "5214")
+
+
+def _more_over_a_list_without_five(pair: Twice, old: str, order: str) -> str:
+    """5 is on Tidal, and a sync served ``old``, which lacks it, adds the rest of ``order``; Tidal since."""
+    more, sent = sorted(set(order) - {*old, "5"}), len(pair.provider.moves)
+    really = [*pair.provider.members, *(f"t{one}" for one in more)]
+    pair.puts(*order, add=tuple(more))
+    pair.provider.members[:] = [f"t{one}" for one in old]
+    for _ in range(3):
+        if f"t{more[-1]}" not in pair.provider.members:
+            pair.right()
+            _skipping("rekordbox")
+    assert _tidal(pair) == order
+    for (at,), to, _tag in pair.provider.moves[sent:]:
+        really.insert(to, really.pop(at))
+    pair.provider.members[:] = really
+    return _tidal(pair)
+
+
+@pytest.mark.parametrize("order, there", (("6521347", "1654327"), ("2134567", "5432167"), ("5261347", "1564327")))
+def test_two_more_added_over_the_same_old_list_leave_the_first_where_the_moves_put_it(four, order, there):
+    """That list lacks 5, so it is asked for again and stays where it is. Taken as last, that order led."""
+    _finished(four)
+    assert _five_goes_over(four, "2134", "52134") == "54321"
+    assert _more_over_a_list_without_five(four, "2134", order) == there and there in _may_stand(four)
+    _stays(four, order)
+
+
+@pytest.mark.parametrize(
+    "first, order, there",
+    (("43521", "435621", "431652"), ("54321", "543216", "154326"), ("54321", "432156", "543216")),
+)
+def test_so_it_is_where_the_first_was_added_over_a_right_list(four, first, order, there):
+    """No order was in doubt then, and the one kept has 5 where that sync moved it."""
+    _finished(four)
+    assert _five_goes_over(four, "4321", first) == first and _may_stand(four) == []
+    assert _more_over_a_list_without_five(four, "4321", order) == there and there in _may_stand(four)
+    _stays(four, order)
+
+
+@pytest.mark.parametrize(
+    "order, there", (("21345", "43215"), ("32145", "43215"), ("52134", "54321"), ("25134", "45321"))
+)
+@pytest.mark.parametrize("was", ("54321", "43521"))
+def test_a_track_taken_off_tidal_and_added_again_over_an_old_list_is_last_there(four, was, order, there):
+    """The order kept has it where a person had put it, and a list without it may be an old one or a right one."""
+    _finished(four)
+    four.right()
+    four.provider.members[:] = [f"t{one}" for one in was]
+    _twice_skipping(four)
+    four.takes_off("account", "5")
+    really, sent = ["t4", "t3", "t2", "t1", "t5"], len(four.provider.moves)
+    four.puts(*order, add=("5",))
+    four.provider.members[:] = [f"t{one}" for one in order if one != "5"]
+    _adds_five(four)
+    assert _tidal(four) == order
+    for (at,), to, _tag in four.provider.moves[sent:]:
+        really.insert(to, really.pop(at))
+    four.provider.members[:] = really
+    assert _tidal(four) == there and there in _may_stand(four)
+    _stays(four, order)
+
+
+@pytest.mark.parametrize("order", ("52134", "25134", "21345"))
+@pytest.mark.parametrize("skipped", SIDES)
+def test_a_list_read_past_the_hours_ends_the_doubt_though_the_track_is_off(four, skipped, order):
+    """5 taken off both sides again, no list with it would ever come. The last order is an add with no moves."""
+    _finished(four)
+    _on_tidal(four, "2134")
+    four.puts(*order, add=("5",))
+    _adds_five(four)
+    assert _may_stand(four)
+    four.takes_off("rekordbox", "5")
+    four.takes_off("account", "5")
+    _hours_on(four, 7)
+    four.right()
+    _skipping(skipped)
+    assert _may_stand(four) == []
+    _hours_on(four, 14)
+    _on_tidal(four, "4321")
+    _twice(four)
+    _settled_as(four, *"4321")
+
+
+def test_a_list_read_past_the_hours_ends_the_doubt_of_an_earlier_add_though_that_sync_moves_tracks(four):
+    """The hours count from the moves sent before that list was read, never from its own."""
+    _finished(four)
+    _on_tidal(four, "2134")
+    four.puts(*"21345", add=("5",))
+    _adds_five(four)
+    assert _may_stand(four) == ["43215"]
+    four.takes_off("rekordbox", "5")
+    four.takes_off("account", "5")
+    _hours_on(four, 7)
+    assert _five_goes_over(four, "2134", "62134", add="6") == "62134" and _may_stand(four) == []
+    _hours_on(four, 14)
+    _on_tidal(four, "64321")
+    _twice(four)
+    _settled_as(four, *"64321")
+
+
+def _answered_later(pair: Twice, hours: float) -> None:
+    """A sync planned now, rekordbox applied and Tidal skipped, its gates answered at ``hours``."""
+    answers = {pair_cli.REKORDBOX_GATE: "apply", pair_cli.ACCOUNT_GATE: "skip"}
+    code, said = drive([*VERB])
+    _hours_on(pair, hours)
+    while code == ExitCode.DECISION_REQUIRED:
+        gate = said["cause"]["detail"]["gate"]
+        exited(pair_decide([said["run_id"], gate, answers[gate], "--actor", "a-person"]))
+        code, said = drive(["--run", said["run_id"], *VERB])
+    assert code == ExitCode.OK
+
+
+@pytest.mark.parametrize("order, there", (("52134", "54321"), ("25134", "45321")))
+def test_a_list_read_within_the_hours_and_applied_past_them_ends_no_doubt(four, order, there):
+    """The gates were answered six hours after an old list was planned from."""
+    _finished(four)
+    assert _five_goes_over(four, "2134", order) == there
+    _hours_on(four, 1)
+    four.right()
+    four.provider.members[:] = ["t2", "t1", "t3", "t4"]
+    _answered_later(four, 7)
+    four.provider.members[:] = [f"t{one}" for one in there]
+    _twice(four)
+    _stays(four, order)
+
+
+def test_a_track_asked_for_again_that_a_reading_before_the_moves_holds_ends_no_doubt(four):
+    """5 last over an old list, Tidal read right with 5 there, then 5 alone asked again and moved over the old list."""
+    _half_done(four)
+    _five_lands_over(four, "1234")
+    four.right()
+    _skipping("account")
+    really, sent = ["t4", "t2", "t1", "t3", "t5"], len(four.provider.moves)
+    four.puts(*"51234")
+    four.provider.members[:] = ["t1", "t2", "t3", "t4"]
+    _adds_five(four)
+    for (at,), to, _tag in four.provider.moves[sent:]:
+        really.insert(to, really.pop(at))
+    four.provider.members[:] = really
+    assert _tidal(four) == "54213" in _may_stand(four) and four.pair().order_left.added == ()
+    _twice(four)
+    _stays(four, "51234")
+
+
+@pytest.mark.parametrize("first, order, there", (("15234", "512346", "345216"), ("12345", "612345", "542136")))
+def test_a_reading_from_before_the_moves_does_not_end_the_doubt_they_leave(four, first, order, there):
+    """5 went over an old list, a sync that skipped Tidal read it right, then 6 over the old list again."""
+    _half_done(four)
+    if first == "12345":
+        _five_lands_over(four, "1234")
+    else:
+        _five_goes_over(four, "1234", first)
+    four.right()
+    _skipping("account")
+    assert _more_over_a_list_without_five(four, "1234", order) == there and there in _may_stand(four)
+    _twice(four)  # Two readings agree on where Tidal stands first.
+    _stays(four, order)
+
+
+def _five_goes_there(pair: Twice) -> None:
+    """The same sync over the right list: Tidal and rekordbox were both put to 2, 1, 3, 4, and 5 goes first."""
+    _finished(pair)
+    _on_tidal(pair, "2134")
+    pair.puts(*"52134", add=("5",))
+    _adds_five(pair)
+    assert _tidal(pair) == "52134" and _may_stand(pair) == ["54321"]
+
+
+@pytest.mark.parametrize("hours", (0, 7))
+@pytest.mark.parametrize("last", ("43215", "43521", "24513", "35214"))
+def test_an_order_made_on_tidal_once_a_track_was_added_and_moved_over_a_right_list_leads(four, last, hours):
+    _five_goes_there(four)
+    _hours_on(four, hours)
+    _on_tidal(four, last)
+    _twice(four)
+    _settled_as(four, *last)
+
+
+@pytest.mark.parametrize("hours", (0, 7))
+@pytest.mark.parametrize("between", ("skipped", "whole"))
+def test_once_a_list_shows_where_the_moves_left_tidal_the_order_in_doubt_is_a_persons(four, between, hours):
+    _five_goes_there(four)
+    four.right()
+    _skipping("rekordbox") if between == "skipped" else exited(sync())
+    _hours_on(four, hours)
+    _on_tidal(four, "54321")
+    _twice(four)
+    _settled_as(four, *"54321")
+
+
+@pytest.mark.parametrize("since", ("15234", "23415"))
+def test_an_order_made_in_rekordbox_over_the_one_the_moves_made_leads(four, since):
+    _finished(four)
+    _five_goes_over(four, "2134", "52134")
+    four.puts(*since)
+    _stays(four, since)
+
+
+def test_a_track_moved_on_tidal_over_the_order_the_moves_made_leads(four):
+    _finished(four)
+    assert _five_goes_over(four, "2134", "52134") == "54321"
+    _on_tidal(four, "45321")
+    _twice(four)
+    _settled_as(four, *"45321")
+
+
+def test_moves_sent_with_no_track_added_leave_no_order_in_doubt(four):
+    """No list would end it."""
+    _finished(four)
+    _on_tidal(four, "2134")
+    four.puts(*"1342")
+    _twice_skipping(four)
+    assert _tidal(four) == "1342" and _may_stand(four) == [] == list(four.pair().order_left.added)
+
+
+def test_moves_sent_over_an_order_in_doubt_end_the_doubt(four):
+    """Tidal is known to have left it, so put back there past the hours it is a person's."""
+    _finished(four)
+    assert _five_goes_over(four, "2134", "52134") == "54321"
+    four.right()
+    _skipping("rekordbox")
+    assert _tidal(four) == "52134" and _may_stand(four) == []
+    _hours_on(four, 7)
+    _on_tidal(four, "54321")
+    _twice(four)
+    _settled_as(four, *"54321")
 
 
 # ── after syncs that kept an old list's order alone (R-3124) ─────────────────
@@ -2185,6 +2495,31 @@ def test_a_track_whose_add_leaves_no_doubt_is_not_said_with_the_next(four):
         _skipping("rekordbox")
     assert _tidal(four) == "213456" and _may_stand(four) == ["432156", "543216"]
     assert four.pair().order_left.added == ("t6",)
+
+
+@pytest.mark.parametrize("hours", (0, 7))
+@pytest.mark.parametrize("order, there", (("53214", "54213"), ("35214", "45213")))
+def test_so_is_the_one_moves_planned_from_that_list_made_of_a_half_done_order(four, order, there, hours):
+    """R-3123 beside R-3124: the add after those syncs was moved too."""
+    _half_done(four)
+    _keeps_an_old_list(four, "3214")
+    assert _stop_left(four)
+    assert _five_goes_over(four, "3214", order) == there and there in _may_stand(four)
+    assert _stop_left(four) == []
+    _hours_on(four, hours)
+    _stays(four, order)
+
+
+def test_an_add_moved_over_a_list_read_past_the_hours_lands_on_no_half_done_order(four):
+    """That list says the second stop's move never landed, counted from that move, never from the add's own."""
+    _half_done(four)
+    _keeps_an_old_list(four, "3214")
+    assert _stop_left(four)
+    _hours_on(four, 7)
+    assert _five_goes_over(four, "3214", "53214") and _may_stand(four) == []
+    _on_tidal(four, "54213")
+    _twice(four)
+    _settled_as(four, *"54213")
 
 
 # ── R-3085: an old list in the order the stop was moving Tidal to ────────────

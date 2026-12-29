@@ -1626,6 +1626,11 @@ def _since_finished(
 
     if pair_stopped.shows(kept.account, reading):
         return True
+    doubted = pair_stopped.in_doubt(kept, (*held.readings, *held.read_past))
+    if any(pair_stopped.shows(order, reading) for order in doubted):
+        # R-3086, R-3123. NOR IS ONE IT MAY HAVE BEEN LEFT IN by a sync that added over an old list,
+        # however long since: it is where the account stands, not a list served late.
+        return False
     snapshot = tuple(held.account or ())
     ways = [(snapshot, snapshot), *held.order_ways, *((one.start, _toward(one)) for one in write.stops)]
     # A LIST HOLDING A TRACK THAT CAME LATER is from after an order without it.
@@ -1633,10 +1638,6 @@ def _since_finished(
     known = any(
         here <= {*start, *end} and pair_stopped.reached(start, end, reading) for start, end in ways
     )
-    if not known:
-        # R-3086. NOR IS ONE IT MAY HAVE BEEN LEFT IN by a sync that only added over an old list.
-        doubted = pair_stopped.in_doubt(kept, (*held.readings, *held.read_past))
-        known = any(pair_stopped.shows(order, reading) for order in doubted)
     old_until = _old_until(kept) if whole else None
     if known and (old_until is None or pair_model._now() < old_until):
         return False

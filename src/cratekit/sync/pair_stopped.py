@@ -952,6 +952,21 @@ def finished(now: Sequence[str], target: Sequence[str]) -> tuple[str, ...]:
     return tuple(result)
 
 
+def carried(start: Sequence[str], order: Iterable[str], there: Sequence[str]) -> tuple[str, ...]:
+    """The order ``there`` as the moves planned from ``start`` toward ``order`` leave it (R-3123).
+
+    THE ADAPTER SENDS EACH BY ITS PLACE in the list it read, so where the account really
+    stands as ``there``, whatever is at that place moves, not the track that was meant.
+    The two hold as many tracks.
+    """
+    now, result = list(start), list(there)
+    for one in front_moves(now, order):
+        at = now.index(one)
+        now.insert(0, now.pop(at))
+        result.insert(0, result.pop(at))
+    return tuple(result)
+
+
 def reached(start: Sequence[str], target: Sequence[str], now: Sequence[str]) -> bool:
     """Whether the account's order ``now`` is one a write ordering ``start`` toward ``target`` left.
 
@@ -1149,7 +1164,7 @@ def in_doubt(kept: Any, readings: Iterable[Sequence[str]]) -> tuple[tuple[str, .
 
 __all__ = [
     "Asked", "LeftOnBoth", "Owed", "StoppedWrite", "account_left", "adds_moved", "account_of", "asked_lately", "asked_row", "asked_rows",
-    "began_before", "doubted_since", "finished", "front_moves", "in_doubt", "known_off", "last_sent", "left_on_both", "left_out", "may_be_from_before",
+    "began_before", "carried", "doubted_since", "finished", "front_moves", "in_doubt", "known_off", "last_sent", "left_on_both", "left_out", "may_be_from_before",
     "may_have_placed",
     "moving_step", "row_of", "shows", "ordering_step", "passed", "passed_by", "positions", "reached", "reordered", "stood_before",
     "stopped_writes", "went_since", "with_dates"

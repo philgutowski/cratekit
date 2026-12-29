@@ -560,7 +560,7 @@ def order_left(
     elif finished_at and pair_stopped.reordered(was, now):
         finished_at = stamp if one.stop_finished else ""
     may_stand, added, stop_left = _may_stand(
-        one, held, was, now, moved=moved, asked=asking or account_after is not None, proven=read and _since_moves(one, sent_at)
+        one, held, was, now, moved=moved, asked=asking or account_after is not None, proven=read and _since_moves(one, _sent_at(one, held))
     )
     held_unseen = held.order_left.unseen if held.order_left is not None else ()
     unseen = _unseen(one, held, was, taken, listed, held_unseen, skipped=skipped)
@@ -633,26 +633,62 @@ def _may_stand(
     does not show (:func:`pair_stopped.in_doubt`).
 
     SAID BEFORE THE ACCOUNT IS ASKED TOO, since the order kept then is that list's, and
-    nothing after it says which was kept before. NOTHING where moves were read back, or two
-    readings agreed on an order a person made since that one.
+    nothing after it says which was kept before. NOTHING where two readings agreed on an
+    order a person made since that one.
+
+    R-3123. NOR DO MOVES SENT BESIDE THE ADD SETTLE IT, planned from that list and read back
+    in one as old: each order in doubt is said as they leave it. NOT YET where moves were
+    sent and no track added, which no list holding one tells the end of.
     """
-    if moved or not (one.finishing_order or one.stop_finished and pair_stopped.shows(was, one.account_listed)):
+    if moved and not one.account_adds:
+        return (), (), ()
+    if not (one.finishing_order or one.stop_finished and pair_stopped.shows(was, one.account_listed)):
         return (), (), ()
     kept = held.order_left
     orders: tuple[tuple[str, ...], ...] = ()
     if kept is not None:
         orders = pair_stopped.in_doubt(kept, (one.account_listed, *held.readings, *held.read_past))
+    if _since_moves(one, _sent_at(one, held)):
+        # R-3123. THE TRACK IN IT OR NOT: with it taken off on both sides since, no other list would end the doubt.
+        orders = tuple(order for order in orders if pair_stopped.shows(order, one.account_listed))
     added = kept.added if orders else ()
     stop_left = () if proven else one.stop_left
     if asked and one.account_adds:
         there = (*one.account_listed, *one.account_adds)
+        # R-3123. ONE THE ORDER HOLDS ALREADY, asked for again, stays where it stands where the list is
+        # from before its add, and lands last where a person took it off since.
         orders = tuple(
-            pair_merge.appended(order, one.account_adds, there)
+            pair_merge.appended(order, gone, there)
             for order in one.stop_ways or (tuple(was), *stop_left, *orders)
+            for gone in ((), one.account_adds)
         )
         added, stop_left = pair_merge.distinct((*added, *one.account_adds)), ()
+        if moved:
+            orders = _as_moved(one, now, orders)
+            # ONE A LIST FROM BEFORE THE MOVES HOLDS tells nothing of where they left the account.
+            # With none left, only a list read past those hours ends the doubt, or a whole sync.
+            before = {track for reading in (*held.readings, *held.read_past) for track in reading}
+            added = tuple(track for track in added if track not in before)
+        # Before the account answers, what it is left in holds them too, or one that differs in where
+        # they stand alone would read as the order left.
+        now = pair_merge.appended(now, (), one.account_adds)
     orders = tuple(order for order in dict.fromkeys(orders) if not pair_stopped.shows(now, order))
     return orders, added if orders else (), stop_left
+
+
+
+def _as_moved(one: PairPlan, now: Sequence[str], orders: Iterable[Sequence[str]]) -> tuple[tuple[str, ...], ...]:
+    """Each of ``orders`` the account may have stood in as this write's moves leave it, ``now`` read back after them (R-3123).
+
+    Each holds every track the moves were planned over, and one no longer there is left out,
+    since a move is sent by its place.
+    """
+    held = set(now)
+    start = [track for track in pair_merge.appended(one.account_listed, (), one.account_adds) if track in held]
+    return tuple(
+        pair_stopped.carried(start, one.account_order or (), [track for track in order if track in held])
+        for order in orders
+    )
 
 
 

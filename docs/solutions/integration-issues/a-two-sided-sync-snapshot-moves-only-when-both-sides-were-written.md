@@ -241,6 +241,22 @@ right list. A list that holds the track is from after the add, and in none of th
 ends it. Asked instead whether it shows the order kept, one short of the track that tells two orders
 apart ended it wrongly, and one a person had since put in a third order never did.
 
+Moves sent beside the add do not settle it (R-3123), though read back they seem to: planned from that old
+list, they are read back in one as old. The trap is what they made of the order really there. The adapter
+sends a move by its place in the list it read and names no track, so there it moves whatever stands at that
+place: each order in doubt is taken through the same places (`pair_stopped.carried`), never through the same
+tracks. A later sync over the same old list asks for that track again, which is there already and stays where
+it is, so said as last it is once more an order nobody knows. That holds where the first add left no doubt
+too, and there the order kept differs from the old list in that track's place alone, so it must be held
+against the list with the track in it. But where a person took it off since, it does land last, so both
+are said: the first build said the old place alone, and the review drove an order nobody made into
+rekordbox through it. Nor may only a list holding the track end the doubt: with the track off both sides
+none ever comes, and an order a person made days later was undone, so a list six hours younger than every
+move sent, the bound R-3084 gives below, ends it too. Asked instead by when the order was finished, which an
+add with no moves may leave unsaid, it undid the order once R-3084 landed beside it. And a reading kept from
+before the moves ends nothing they left, though it holds a track added earlier. Moves sent with no track
+added leave the same doubt and are not said.
+
 Where a stop's moves can have left the account is lost sooner than that add (R-3124). Two syncs that
 skipped the account over the same old list agree on it, and the second keeps it as the order the account
 was left in, so the add after them named that list's order and none of the stop's. What is known of a

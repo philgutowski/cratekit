@@ -3492,15 +3492,17 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   is known to have stood in since the last whole sync, or on the way between two of those, waits
   longer, since Tidal can serve that again: for six hours after the sync that finished the moves it
   is not read as yours, and the order that sync left stands, or the one you put rekordbox in since.
-  Nor, where the sync that finished the moves or one after it only added a track to Tidal, is the
-  order Tidal stood in before, that track last, since the list Tidal answered with may have been an
-  older one (R-3086): the order you made in rekordbox stands. Nor, after a second stop, is the half
+  Nor, where the sync that finished the moves or one after it added a track to Tidal, is the
+  order Tidal stood in before, that track last (R-3086), or, where that sync moved tracks too, as those
+  moves leave that order (R-3123), since the list Tidal answered with may have been an
+  older one: the order you made in rekordbox stands, however long since. Nor, after a second stop, is the half
   done order its moves left Tidal in, that track last, where the sync that added it skipped rekordbox,
   however many that skipped Tidal were served an older list before it (R-3124). It is yours if one of
   those kept an order it read six hours or more after that stop's last move, or the order its moves end
   in where Tidal is not known to have stood in it before. Once a sync that skipped no side, or
   rekordbox alone, has read Tidal with that track in any other order, that order before is yours too
-  if you put it back.
+  if you put it back. So it is once one more than six hours after a sync last moved a track on Tidal
+  has read Tidal in any other order, that track taken off again or not.
   Past six hours it is yours too, once two readings from after them agree (R-3061). The six hours
   start again at a later sync that moves tracks on Tidal or takes another order from it. Where every
   move of the stop had landed, so the sync that finished them moved nothing on Tidal itself, or where
