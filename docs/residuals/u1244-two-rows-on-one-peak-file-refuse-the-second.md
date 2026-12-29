@@ -16,3 +16,5 @@ known to make two rows on one file.
 
 **Closes when:** a file named by two rows of one plan is written once and both
 rows move, or the refusal says what the file reads. Ledger only.
+
+R-2413 names the same writer for another reason, guards no test kills.
