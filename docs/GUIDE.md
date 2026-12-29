@@ -3814,7 +3814,13 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   Tidal and could not say that you took it off: Tidal served a short list or no longer offered the
   track, or did not say, or the row could not be matched. Nor, with the track taken off Tidal, where
   the row you replaced has no ISRC or another, or the catalogue names several releases for the row put
-  in or no longer this one. Where Tidal's order
+  in or no longer this one. Under the limits on its order above, a row put in for one that was itself put in, both of
+  those still in your collection, stays where you put it in rekordbox, and so does the first where you
+  put it back (R-3196). The last sync that recorded both sides had to have the one it replaces, with
+  its track's ISRC on it still, and one by this version had to see the first in the playlist. Not in a
+  pair whose Tidal order is never written while any track of it cannot be read, nor the first put back
+  there where a sync that skipped a side saw it before, nor in any pair where such a sync saw a third
+  row of the recording. Where Tidal's order
   leads and such a track keeps rekordbox's place, it goes in Tidal's order where every other track
   stands on the side of it rekordbox has it on, whether or not another such track
   follows Tidal. A track you added on Tidal ahead of it stays ahead of it, unless

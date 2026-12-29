@@ -440,6 +440,8 @@ R-3082 names the same function for another cause, a stop before the reorder.
 
 **Closes when:** the row a track was last matched to is kept beside its link, so the gone row is known as that track's, driven through `sync pair`. An issue: an order a person made in rekordbox is undone and the pair said synced.
 
+**Closed 2026-12-28, #1995.** The pair's record names the rows each track was read as (`pairs.Pair.matched`, R-3195), and one gone from the playlist since is read as that track for who changed the order alone, while it and the first row are still in the collection and the match is certain (`pair_plan._put_in_before`, `docs/restart/r3196.md`). `tests/test_sync_pair_replaced_moved.py` drives it.
+
 ---
 
 ## R-3197. A row put in for another of its recording left in the collection, moved in rekordbox after a sync pair stopped among the moves it sent to Tidal, goes back where it was
