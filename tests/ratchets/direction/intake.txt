@@ -1,0 +1,143 @@
+# What intake imports from a feature above it in PACKAGE_ORDER (U1227): a module pair, then each
+# name used over it. Lines only leave. After removing an import, run
+#   .venv/bin/python scripts/refactor_measure.py direction --refresh
+# A line is written by hand to follow a module renamed or split, or on the orchestrator's yes
+# with a dated reason here.
+intake.account_playlists > favorites.placeholders
+intake.account_playlists > favorites.placeholders month_label
+intake.account_playlists > favorites.placeholders parse_hearted
+intake.account_playlists > label.catalogue
+intake.account_playlists > label.catalogue resolve
+intake.account_playlists > sync.playlists
+intake.account_playlists > sync.playlists account_names
+intake.account_playlists > sync.playlists recorded_as
+intake.candidates > label.catalogue
+intake.candidates > label.catalogue TRACK_SEARCH_PAGE
+intake.cli > export.set_cli
+intake.cli > export.set_cli apply_planned
+intake.cli > export.set_cli plan_from_wanted
+intake.cli > export.set_cli set_name
+intake.cli > export.set_cli unmatched_warnings
+intake.cli > favorites.placeholders
+intake.cli > favorites.placeholders parse_hearted
+intake.cli > label.catalogue
+intake.cli > label.catalogue Catalogue
+intake.cli > label.catalogue HeartsShortfall
+intake.cli > label.catalogue ListingShortfall
+intake.cli > label.catalogue PlaylistReferenceInvalid
+intake.cli > label.catalogue playlist_id
+intake.cli > label.catalogue resolve
+intake.cli > label.cli
+intake.cli > label.cli favourite_tracks_or_refuse
+intake.cli > label.cli playlist_listing_judged
+intake.cli > label.cli playlist_listing_or_refuse
+intake.cli > sync.playlists
+intake.cli > sync.playlists account_names
+intake.land_cli > export.set_cli
+intake.land_cli > export.set_cli plan_archive_named
+intake.land_cli > export.set_cli set_name
+intake.land_cli > swipe.clips
+intake.land_cli > swipe.clips Source
+intake.land_cli > swipe.clips_cli
+intake.land_cli > swipe.clips_cli MODULE_OFF
+intake.land_cli > swipe.clips_cli Unattended
+intake.land_cli > swipe.clips_cli cut_for
+intake.land_native > export.set_cli
+intake.land_native > export.set_cli apply_archive
+intake.land_native > favorites.backfill
+intake.land_native > favorites.backfill BackfillPlan
+intake.land_native > favorites.backfill Backfilled
+intake.land_native > favorites.backfill apply
+intake.land_native > favorites.backfill assert_read_back
+intake.land_native > favorites.backfill landing_facts
+intake.land_native > favorites.backfill owned_in_library
+intake.land_native > favorites.backfill payload
+intake.land_native > favorites.backfill plan_owned
+intake.land_native > favorites.colour
+intake.land_native > favorites.colour PINK_COLOUR_MISSING
+intake.land_native > favorites.placement
+intake.land_native > favorites.placement SOURCE_MISSING
+intake.land_native > favorites.placement source_name
+intake.land_native > sync.twins
+intake.land_native > sync.twins absent_said
+intake.land_native > sync.twins pair_landed
+intake.land_native > sync.twins plan_landing
+intake.land_native > sync.twins read_places
+intake.land_native > sync.twins shut_for
+intake.land_native > sync.twins twin_name
+intake.missing_cli > export.set_cli
+intake.missing_cli > export.set_cli name_of
+intake.missing_cli > export.set_left_out
+intake.missing_cli > export.set_left_out close
+intake.missing_cli > export.set_left_out on_set
+intake.missing_cli > label.catalogue
+intake.missing_cli > label.catalogue Catalogue
+intake.missing_cli > label.catalogue resolve
+intake.missing_cli > sync.leftovers
+intake.missing_cli > sync.leftovers UNUSABLE
+intake.missing_cli > sync.leftovers to_download
+intake.missing_cli > sync.mark_cli
+intake.missing_cli > sync.mark_cli held_back
+intake.native > favorites.placement
+intake.native > favorites.placement Home
+intake.native > favorites.placement PLACED_KEY
+intake.native > favorites.placement Placed
+intake.native > favorites.placement RECORD_KEY
+intake.native > favorites.placement place
+intake.native > sync.twins
+intake.native > sync.twins RECORD_KEY
+intake.native > sync.twins recheck_landing
+intake.native > sync.twins write_landing
+intake.native_plan > favorites.colour
+intake.native_plan > favorites.colour Held
+intake.native_plan > favorites.colour sort_rows
+intake.native_plan > favorites.placement
+intake.native_plan > favorites.placement SOURCE_MISSING
+intake.native_plan > favorites.placement members
+intake.native_plan > favorites.placement month_found
+intake.native_plan > favorites.placement read_pink
+intake.native_plan > favorites.placement resolve_home
+intake.one_recording > analysis.decode
+intake.one_recording > analysis.decode DecodeFailed
+intake.one_recording > analysis.decode DecoderMissing
+intake.one_recording > analysis.decode pcm_digest
+intake.playlist_add_cli > favorites.placement
+intake.playlist_add_cli > favorites.placement source_name
+intake.playlist_add_cli > favorites.spine
+intake.playlist_add_cli > swipe.marks
+intake.playlist_add_cli > swipe.marks NAMES
+intake.playlist_add_cli > swipe.marks ROLES
+intake.playlist_add_cli > swipe.store
+intake.playlist_add_cli > swipe.store open_store
+intake.playlist_add_cli > swipe.store read_context
+intake.playlist_add_cli > swipe.store store_path
+intake.redate > export.set_common
+intake.redate > export.set_common names_for_job
+intake.redate > export.set_common set_name
+intake.redate > export.set_rename
+intake.redate > export.set_rename standing_mark
+intake.redate > sync.playlists
+intake.redate > sync.playlists is_swept_name
+intake.redate > sync.playlists untaken_name
+intake.redate_cli > export.set_common
+intake.redate_cli > export.set_common before_failing
+intake.redate_cli > export.set_common failed
+intake.rehearsal > swipe.apply
+intake.rehearsal > swipe.apply files_removed
+intake.rehearsal_scoped > swipe.store
+intake.rehearsal_scoped > swipe.store store_path
+intake.rekordbox_check > analysis.agreement
+intake.rekordbox_check > analysis.agreement camelot_from_scale_name
+intake.rekordbox_check > analysis.agreement round_half_up
+intake.set_playlist > export.set_common
+intake.set_playlist > export.set_common plain_words
+intake.unland > sync.removed
+intake.unland > sync.removed IN_YOURS
+intake.unland > sync.removed Keeping
+intake.unland > sync.removed OFFERED
+intake.unland > sync.removed Removed
+intake.unland > sync.removed UNMEASURED
+intake.unland > sync.removed commit_removal
+intake.unland > sync.removed in_yours
+intake.unland > sync.removed keep_nodes
+intake.unland > sync.removed memberships
