@@ -14,6 +14,10 @@ raised once every approved step has run, naming the steps that did write.
 none named is not planned, asked or written. THE MIRROR'S PLAN IS FROZEN ON
 THE RUN THAT SHOWS ITS GATE (R-1031) and rebuilt from that record on the run
 that answers. ``--rematch`` asks the provider again about every unmatched row.
+``--folder NAME`` beside ``--only mirror`` alone narrows the mirror to the folders it
+names (U1246, :mod:`cratekit.organize.mirror_scope`). A LIBRARY WRITTEN SINCE THE
+PLAN BEGAN IS SAID, on the gate, by ``crate run show`` and on the answer's result,
+and the answer still applies what its gate showed (R-2809).
 
 A PLAN THAT UNFILES MORE THAN 50 TRACKS WAITS FOR A PERSON (U1242), at
 ``swipe.auto_apply_max_removals`` (U1235): a session's yes is not taken, neither
@@ -46,9 +50,25 @@ from cratekit.core.cause import Cause, CratekitError, Outcome, Remediation, rebu
 from cratekit.core.exit_codes import ExitCode, Remedy
 from cratekit.intake import rehearsal_scoped, rehearsal_verbs, rotate_cli
 from cratekit.modules.outbound import mirror_edits
-from cratekit.organize import account, account_mirror, rehearsed, rekordbox
+from cratekit.organize import (
+    account,
+    account_mirror,
+    mirror_frozen,
+    mirror_scope,
+    rehearsed,
+    rekordbox,
+)
 from cratekit.organize import mirror_edits as carry
-from cratekit.organize.steps import FAILED, LISTED, Area, area_check, check, held_back, selection
+from cratekit.organize.steps import (
+    FAILED,
+    FOLDERS_FACT,
+    LISTED,
+    Area,
+    area_check,
+    check,
+    held_back,
+    selection,
+)
 
 #: The two gates, one per area. Looked up on ``ctx.entry.gates`` by name.
 REKORDBOX_GATE = "organize.rekordbox.approve"
@@ -113,6 +133,15 @@ def build(parser, entry) -> None:
         help=(
             "plan, ask and write only this kind of step; repeat it for more. An "
             "area with no step named is not asked. One of: " + ", ".join(KINDS)
+        ),
+    )
+    parser.add_argument(
+        "--folder", dest="folder", action="append", default=None, metavar="NAME",
+        help=(
+            "with --only mirror alone, mirror only this folder: a genre folder, Favorites, "
+            "INBOX or WIP by its name; repeat it for more. The folders left out are not read "
+            "on the account, written or recorded, and a track that moved to one stays where "
+            "it is until that folder is mirrored too"
         ),
     )
     parser.add_argument(
@@ -270,6 +299,7 @@ def _report(areas: list[Area], *, report: bool, answers: dict[str, str | None]) 
 def _warnings(areas: list[Area]) -> list[dict[str, str]]:
     found: list[dict[str, str]] = []
     for area in areas:
+        found.extend(area.warnings)
         if area.cause is not None:
             found.append(
                 {"code": "organize-area-refused", "message": f"{area.name}: {area.cause.message}"}
@@ -431,6 +461,63 @@ def _unasked(ctx, areas: list[Area], names: list[str]) -> Envelope:
     return ctx.envelope(data=data, outcome=Outcome.NO_OP, warnings=warnings)
 
 
+def _folders(ctx, only: frozenset[str] | None) -> tuple[str, ...]:
+    """The folders ``--folder`` named (U1246), refused beside any step but the mirror."""
+    folders = mirror_scope.names(getattr(ctx.args, "folder", None) or ())
+    if folders and only != {account_mirror.MIRROR}:
+        raise refuse(
+            mirror_scope.USAGE_REASON,
+            "--folder narrows the account mirror, so it is given with --only mirror and no other "
+            "step, and nothing was planned",
+            steps=("give --only mirror beside --folder, and run any other step on its own",),
+            origin=_ORIGIN, detail={"folders": list(folders), "only": sorted(only or ())},
+        )
+    return folders
+
+
+def _written_since(ctx, cfg, shared: account_mirror.Shared, run: account_mirror.Run, area: Area) -> None:
+    """Say on the area that the library was written since its plan began (U1246)."""
+    if not run.record or not area.wants(account_mirror.MIRROR):
+        return
+    argv = ctx.gate.state.argv or (VERB,)
+    command = ("crate", *argv) if run.decided else ("crate", "--run", run.run_id, *argv)
+    try:
+        library = shared.reading().library
+    except CratekitError:
+        # Its step says why, and there is no plan to compare.
+        return
+    said = _library_said(cfg, library, command, answered=run.decided)
+    if said:
+        area.facts[mirror_scope.CHANGED_FACT] = said
+        if run.decided:
+            area.warnings.append({"code": mirror_scope.CHANGED, "message": f"{area.name}: {said}"})
+
+
+def _library_said(cfg, library: Any, command: tuple[str, ...], *, answered: bool = False) -> str:
+    try:
+        moved = account_mirror.moved_since(cfg, library)
+    except CratekitError as exc:
+        return mirror_scope.unread(exc.cause)
+    return mirror_scope.changed(moved, command, answered=answered)
+
+
+def since_shown(run_id: str, command: tuple[str, ...]) -> tuple[str, str] | None:
+    """The fact a waiting account gate gains when it is read again (U1246), or ``None``.
+
+    ``command`` plans the run again in place. A run whose frozen plan cannot be read
+    is planned again before anything of it applies, so there is nothing to compare. The
+    words are ``""`` for a library that stands as planned, which drops the fact.
+    """
+    from cratekit.modules.outbound import shell
+
+    try:
+        cfg = shell.load_config("organize.cli")
+    except CratekitError as exc:
+        return mirror_scope.CHANGED_FACT, mirror_scope.unread(exc.cause)
+    frozen, _why = mirror_frozen.load(cfg, run_id)
+    return (mirror_scope.CHANGED_FACT, _library_said(cfg, frozen.library, command)) if frozen is not None else None
+
+
 def _named(kinds: tuple[str, ...], only: frozenset[str] | None) -> bool:
     """Whether ``--only`` named any of these kinds, or named nothing at all."""
     return selection(kinds, only) != ()
@@ -449,6 +536,7 @@ def organize(ctx) -> Envelope:
     rehearse = bool(getattr(ctx.args, "rehearse", False))
     chosen = getattr(ctx.args, "only", None)
     only = frozenset(chosen) if chosen else None
+    folders = _folders(ctx, only)
     membership = cfg.membership()
     # THE REGISTRY IS READ ONLY FOR A STEP THAT USES IT: every account step
     # may, and on the database side only the author's own, for a home.
@@ -466,7 +554,7 @@ def organize(ctx) -> Envelope:
     run = account_mirror.Run(
         run_id=state.run_id, record=not (report or rehearse),
         decided=not (report or rehearse) and ACCOUNT_GATE in state.decisions,
-        rematch=bool(getattr(ctx.args, "rematch", False)),
+        rematch=bool(getattr(ctx.args, "rematch", False)), folders=folders,
     )
     # ONE READ HANDLE FOR THE WHOLE REPORT (U267), and only for the report,
     # which writes nothing; closed in the ``finally`` on every way out.
@@ -495,6 +583,9 @@ def organize(ctx) -> Envelope:
                 cfg, available=membership.available, followed=followed, unfollowed=unfollowed,
                 only=only, run=run, shared=shared, one_read=one_read,
             )
+            if remote.folders:
+                remote.facts[FOLDERS_FACT] = ", ".join(remote.folders)
+            _written_since(ctx, cfg, shared, run, remote)
             counted = _mirror_counts(remote)
             if counted:
                 remote.facts[MIRROR_COUNTS_FACT] = counted
@@ -542,5 +633,5 @@ def organize(ctx) -> Envelope:
 __all__ = [
     "ACCOUNT_GATE", "CALLS_FACT", "INBOX_UNREAD_STEP", "KINDS", "MIRROR_COUNTS_FACT",
     "NOTHING_TO_WRITE", "OVER_LIMIT", "REHEARSED", "REKORDBOX_GATE", "UNFILED_FACT", "VERB", "build",
-    "organize",
+    "organize", "since_shown",
 ]

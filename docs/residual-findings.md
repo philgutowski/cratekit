@@ -1579,6 +1579,8 @@ the next sync or a minute after the last. Ledger only.
 
 **Closes when:** the next sync keeps a track Tidal dates later than the sync that took its row out, driven through `sync pair`. An issue: a track a person put back leaves both playlists.
 
+**Closed 2026-12-29, #2057.** The pair says which rows a sync took out of rekordbox itself, with when that sync asked Tidal for its list (`pairs.Pair.rows_out`), and a track Tidal dates later than that is read as put back (`pair_plan.plan_pair`). It was lost only where the last whole sync held no date of the track, as of one it put on Tidal itself; `docs/restart/r3281.md`. `tests/test_sync_pair_put_back_after_skip.py` drives it.
+
 ---
 
 ## R-3282. Where Tidal withdrew three tracks, one of them first missed by a sync that skipped a side, a row R-3099 kept in rekordbox's place goes where Tidal lists it once all are back
@@ -1915,6 +1917,8 @@ A smaller neighbour: after a deletion, `inbox refill` by the account's name stil
 
 **Closes when:** the restore or the sync names each such track with the command that lands it again, or the sync queues again one whose landing the log says was undone. Earns an issue, since a sync cannot finish the pair by itself.
 
+**Closed 2026-12-29, #2066.** The landed file is still in the library with no row, and `crate intake file FILE` adds it again. `crate restore run` names each such file with that command, `crate sync pair` each its pairs list, and neither downloads it again.
+
 ---
 
 ## R-3305. A twin or a hand pair whose rekordbox playlist an older database lacks stays paired to nothing
@@ -1962,6 +1966,8 @@ A smaller neighbour: after a deletion, `inbox refill` by the account's name stil
 **Measured cost.** `test_a_record_with_no_count_reads_as_it_always_did` drives the record with no count, which reads as it did before U1220. The passed count was not driven. The cost is the one #2002 names: each track added since the copy reads as taken out of rekordbox and is planned off the Tidal playlist, shown at `sync.pair.account` and written if approved. The guide says to use `crate restore run`, and to read that gate's removals after a copy by hand.
 
 **Closes when:** a sync can tell the two databases apart with no count to go by, such as by a membership the pair remembers that the database holds in no row at all, live or marked removed, once an attended check has read whether rekordbox marks a membership it takes off or deletes its row.
+
+**Closed 2026-12-29 at #2068.** The attended reading the entry waits on was already made: sitting 84 (A86, `docs/cutover.md`) read that rekordbox deletes a playlist row outright, live or flagged, so a membership in no form is what an ordinary removal leaves and is no sign. A row stamped with a number the last sync had read past is one, and lets go of every pair (`docs/restart/r3308.md`). What it cannot tell is a residual of its own, filed with it.
 
 ---
 

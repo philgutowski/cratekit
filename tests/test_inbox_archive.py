@@ -1,8 +1,8 @@
-"""U1120: an archived INBOX batch is kept for good in ``INBOX / Archive / <year>``, never removed.
+"""U1120: a stale INBOX batch moves into ``INBOX / Archive / <year>``.
 
-Phillip decided on 2026-12-12 that Old is called Archive, that Archive holds one
-folder per year with the batches inside, and that the rotation removes nothing.
-Every tree here is read back from SQL.
+Phillip decided on 2026-12-12 that Old is called Archive and that Archive holds
+one folder per year with the batches inside. What the rotation removes of it
+(U1232) is ``test_inbox_archive_removal``'s. Every tree here is read back from SQL.
 """
 
 from __future__ import annotations
@@ -113,12 +113,12 @@ def test_batches_from_two_years_make_two_year_folders_the_newer_year_first(nativ
         "2025-12-20 Winter": 2025, "2026-08-20 Set": 2026}
 
 
-def test_a_batch_in_archive_for_400_days_is_neither_removed_nor_planned(native_library):
+def test_a_batch_in_archive_for_80_days_that_nothing_else_holds_is_not_planned(native_library):
     cfg, root_id = native_library
     archive = _node(cfg, ARCHIVE, under=root_id, folder=True)
     year = _node(cfg, "2025", under=archive, folder=True)
-    old = _batch(cfg, "2025-08-29 Long gone", year, 400, "t1", "t2")
-    _record_landing(cfg, old, "2025-08-29 Long gone", TODAY - timedelta(days=400))
+    old = _batch(cfg, "2025-08-29 Long gone", year, 80, "t1", "t2")
+    _record_landing(cfg, old, "2025-08-29 Long gone", TODAY - timedelta(days=80))
     content, members, nodes = _content(cfg), _memberships(cfg), _nodes(cfg)
     plan = _plan(cfg)
     assert not plan.writes and plan.moves == () and plan.filed == ()
@@ -129,7 +129,7 @@ def test_a_batch_in_archive_for_400_days_is_neither_removed_nor_planned(native_l
     assert acted["outcome"] == "no_op"
     assert (_content(cfg), _memberships(cfg), _nodes(cfg)) == (content, members, nodes)
     assert _live(cfg, year) == [("2025-08-29 Long gone", old)]
-    # THE ENGINE CANNOT REMOVE: the commit admits no removal, so a node marker is refused.
+    # A PLAN OF NO REMOVAL CANNOT REMOVE: its commit admits none, so a node marker is refused.
     with _handle(cfg) as handle:
         setattr(handle.get_playlist(ID=old), rb_writer.SOFT_DELETE_COLUMN, 1)
         with pytest.raises(rb_writer.RekordboxUnavailable) as raised:
@@ -172,15 +172,17 @@ def test_old_with_no_archive_is_renamed_archive_holding_its_years_and_nothing_is
     assert _names(cfg, _child(cfg, old, "2026")) == ["2026-06-01 June"]
     assert _removed_rows(cfg) == removed
     assert (_content(cfg), _memberships(cfg)) == (content, members)
-    # A SECOND RUN finds Archive by name and plans nothing.
-    assert not _plan(cfg).writes
+    # A SECOND RUN finds Archive by name, and judges the two it filed by their age (U1232).
+    again = _plan(cfg)
+    assert not (again.renamed_from or again.moves or again.filed or again.repositioned)
+    assert [one.name for one in again.removals] == ["2025-11-02 Autumn", "2026-06-01 June"]
 
 
 def test_old_beside_archive_has_its_playlists_filed_and_is_listed_never_removed(old_folder):
     cfg, root_id, old, ids = old_folder
     archive = _node(cfg, ARCHIVE, under=root_id, folder=True)
     year = _node(cfg, "2026", under=archive, folder=True)
-    already = _batch(cfg, "2026-03-01 March", year, (TODAY - date(2026, 3, 1)).days, "t3")
+    already = _batch(cfg, "2026-08-01 August", year, (TODAY - date(2026, 8, 1)).days, "t3")
     plan = _plan(cfg)
     assert plan.renamed_from is None and plan.archive_id == archive
     assert {one.name: one.place for one in plan.filed} == {
@@ -191,7 +193,7 @@ def test_old_beside_archive_has_its_playlists_filed_and_is_listed_never_removed(
     shown = [(one["action"], one["playlist"]) for one in acted["data"]["items"]]
     assert (rotate_cli.LEAVE, inbox_order.LEGACY_OLD) in shown
     assert _names(cfg, archive) == ["2026", "2025"]
-    assert _names(cfg, year) == ["2026-06-01 June", "2026-03-01 March"]
+    assert _names(cfg, year) == ["2026-08-01 August", "2026-06-01 June"]
     assert _live(cfg, _child(cfg, archive, "2025")) == [("2025-11-02 Autumn", ids["2025"])]
     # Old is still there, live, holding only what is not a playlist to file.
     name, parent, deleted, _attribute = _node_row(cfg, old)
@@ -331,23 +333,12 @@ def test_the_judge_admits_a_rename_of_its_one_row_and_nothing_beside_it():
     assert "['Attribute']" in kind
 
 
-def test_a_config_still_carrying_intake_expired_days_loads_and_doctor_names_it_once(machine):
+def test_doctor_no_longer_says_the_rotation_reads_no_expired_days(machine):
+    """U1232 reads ``reports.intake_expired_days`` again, so U1120's note about it went."""
     from cratekit.cli import doctor
     from cratekit.core import config
     from tests.test_doctor import probes
-    text = config.config_path().read_text(encoding="utf-8")
-    assert "intake_expired_days = 90" in text
-    loaded = config.load()
-    assert loaded.reports.intake_stale_days == 30
-    report = doctor.run(loaded, probes=probes())
-    said = [one for one in report.findings if "intake_expired_days" in one.detail]
-    assert [one.key for one in said] == ["config.present"]
-    assert said[0].detail.count("intake_expired_days") == 1
-    assert "no longer read by the rotation" in said[0].detail
-    # WITHOUT IT, nothing is said.
-    stripped = "\n".join(line for line in text.splitlines() if "intake_expired_days" not in line)
-    config.config_path().write_text(stripped + "\n", encoding="utf-8")
-    config.reset_cache()
+    assert "intake_expired_days = 90" in config.config_path().read_text(encoding="utf-8")
     report = doctor.run(config.load(), probes=probes())
     assert not [one for one in report.findings if "intake_expired_days" in one.detail]
 

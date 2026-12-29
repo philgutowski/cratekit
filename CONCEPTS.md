@@ -465,7 +465,9 @@ A playlist made on the streaming account (not hearts, a set or a label year). A
 landing of its pass gives it its own INBOX playlist named as on the account plus
 the landing's month and year, lower case (`Melodic and Deep dec 26`), mirroring it: every track the library holds, in account order.
 A later landing joins that playlist, found by identifier and never by name, and
-takes nothing off it (U1217), and one a person deleted is not made again. A track neither owned nor landed is LEFT and warned. Files still land in the one
+takes nothing off it (U1217), and one a person deleted is not made again. One whose
+rekordbox side lives in a **working folder**, a top level folder of the person's own
+such as `TOOLBOX`, gets none (U1239, `twins.Shut`). A track neither owned nor landed is LEFT and warned. Files still land in the one
 batch folder.
 
 ### Removed track
@@ -532,9 +534,11 @@ Each side of a playlist pair as its last whole sync left it (account tracks
 with dates, rekordbox memberships, links). It moves only when both gates
 applied, every write landed and the account listed whole. No snapshot means a
 first sync, which only adds. Its rekordbox half is let go of when an older
-database is put back (U1220), by `restore run` or by the sync that reads the
-database's update count below the one the pair keeps, so nothing is then read as
-taken out of rekordbox; its account half stays.
+database is put back (U1220), by `restore run`, by `restore bare-metal` on the
+new drive's record (R-3307) or by the sync that reads the database's update
+count below the one the pair keeps, or a row stamped with one of the last
+numbers the sync before kept that was not there then (R-3308), so nothing is
+then read as taken out of rekordbox; its account half stays.
 
 *Avoid:* a database backup snapshot.
 
@@ -572,9 +576,13 @@ ledger, under `kept`, until it lists the track again or rekordbox drops it too.
 ### Rotation
 `crate inbox rotate`: moves INBOX batches older than
 `reports.intake_stale_days` into the `[intake_old]` node, `INBOX / Archive`,
-inside the folder of the batch's `created_at` year, made when absent, where
-it is **kept for good** (U1120): rotation removes no playlist, and
-`reports.intake_expired_days` is no longer read by it. A batch is a playlist
+inside the folder of the batch's `created_at` year, made when absent. An
+archived playlist a landing made is **removed** (U1232) once one playlist
+elsewhere holds every track of it, a **duplicate**, or
+`reports.intake_expired_days` after its newest landing; INBOX, the genre and
+label trees and the Favorites never count as elsewhere, and any doubt keeps it,
+listed. The session records each removal as Cratekit's own, so the account
+playlist's next landing makes a new INBOX playlist. A batch is a playlist
 a landing record names, or one ending `_inboxed`, or a default dated name with
 a batch folder; others are listed and left. Tracks are never removed. Native
 intake trees only. It migrates the tree itself: a playlist loose in Archive

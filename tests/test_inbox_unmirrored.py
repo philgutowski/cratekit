@@ -207,7 +207,8 @@ def test_a_session_log_that_cannot_be_listed_is_never_read_as_no_record(native_l
     assert plan.log_unlisted is True
     listed = (
         "the session log could not be listed, so a batch a record in it names was "
-        "aged from its playlist's creation date"
+        "aged from its playlist's creation date, and nothing is removed from the archive "
+        "until every one can be read"
     )
     assert [one["message"] for one in rotate_cli.records_warnings(plan)] == [listed]
     _area, step = _organized_rotation(cfg)
@@ -470,5 +471,5 @@ def test_a_version_four_frozen_plan_is_planned_afresh(installed):
     frozen, said = _frozen_as(installed, "2026-11-05T00:00:00Z-cd34", edit)
     # 8 since R-2986, which froze the unconfirmed adds beside U236's placements;
     # a version 4 record is still refused.
-    assert mirror_frozen.VERSION == 10
+    assert mirror_frozen.VERSION == 11
     assert frozen is None and "version 4" in said

@@ -178,6 +178,8 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
     'module-extras-missing',
     'mytag-category-template-missing',
     'no-evidence',
+    'organize-folder-unknown',  # 2026-12-29, U1246: organize --folder names no mirrored folder.
+    'organize-folder-usage',  # 2026-12-29, U1246: --folder beside another step.
     'outbound-account-unbound',
     'outbound-export-required',
     'outbound-item-absent',

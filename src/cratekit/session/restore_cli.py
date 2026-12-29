@@ -27,7 +27,7 @@ it toggled off.
 from __future__ import annotations
 
 import shlex
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from functools import partial
@@ -510,20 +510,36 @@ class RestoreReport:
 #: The warnings a restore gives on the playlist pairs (U1220).
 PAIRS_FORGOTTEN = "restore-pairs-forgotten"
 PAIRS_KEPT = "restore-pairs-not-forgotten"
+#: A recovery's alone (R-3307): the record on the new drive could not be read, and it stands
+#: there as no sync should read it.
+PAIRS_SET_ASIDE = "restore-pairs-set-aside"
+PAIRS_LEFT = "restore-pairs-left"
 
 
 @dataclass(frozen=True)
 class PairsForgotten:
     """How many playlist pairs' memory of the replaced database was let go of (U1220).
 
-    ``trouble`` is why it could not be, or empty.
+    ``trouble`` is why it could not be, or empty. ``set_aside`` is the name a record that
+    could not be read was moved to whole, ``trouble`` then saying why, ``volume`` the new
+    drive's identity the record names since, and ``left`` what to do of one that stands
+    there as no sync should read it (R-3307).
     """
 
     forgotten: int = 0
     trouble: str = ""
+    set_aside: str = ""
+    volume: str = ""
+    left: str = ""
 
     def to_json(self) -> dict[str, Any]:
-        return {"forgotten": self.forgotten, **({"trouble": self.trouble} if self.trouble else {})}
+        return {
+            "forgotten": self.forgotten,
+            **({"trouble": self.trouble} if self.trouble else {}),
+            **({"set_aside": self.set_aside} if self.set_aside else {}),
+            **({"volume": self.volume} if self.volume else {}),
+            **({"left": self.left} if self.left else {}),
+        }
 
     def warnings(self) -> tuple[dict[str, str], ...]:
         """What the report says of it, nothing where no pair remembered anything."""
@@ -537,13 +553,33 @@ class PairsForgotten:
                         f"rekordbox database this restore replaced, and kept all they hold of the "
                         f"account: the next crate sync pair takes no track off the account for one "
                         f"this database lacks. It puts back in rekordbox each its collection still "
-                        f"holds; one it no longer holds waits until it is landed again where a sync "
-                        f"had queued it, and is queued for download where none had. A track taken off the account or a rekordbox playlist since the last sync "
+                        f"holds; one it no longer holds stays on the account, and that sync names it with "
+                        f"the command that lands it again where its landed file is in the library, and "
+                        f"otherwise leaves it to the download a sync queued, or queues one. A track taken off the account or a rekordbox playlist since the last sync "
                         f"this database holds may come back"
+                        + (
+                            f". The record is of the new drive from now on, so give crate setup "
+                            f"exactly --volume-id {self.volume}"
+                            if self.volume
+                            else ""
+                        )
                     ),
                 }
             )
-        if self.trouble:
+        if self.set_aside:
+            found.append(
+                {
+                    "code": PAIRS_SET_ASIDE,
+                    "message": (
+                        f"the playlist pairs record on the new drive could not be read "
+                        f"({self.trouble}), so every pair was let go of and the record moved aside "
+                        f"as {self.set_aside}, with all it holds: the next crate sync pair takes "
+                        f"nothing off either side, and leaves out a playlist whose copy the other "
+                        f"side already holds until the two are paired again"
+                    ),
+                }
+            )
+        elif self.trouble and not self.left:
             found.append(
                 {
                     "code": PAIRS_KEPT,
@@ -556,25 +592,179 @@ class PairsForgotten:
                     ),
                 }
             )
+        if self.left:
+            found.append({"code": PAIRS_LEFT, "message": self.left})
         return tuple(found)
 
 
-def _forget_pairs(cfg: config.Config) -> PairsForgotten:
+def _forget_pairs(cfg: config.Config, drive: str | None = None) -> PairsForgotten:
     """Let go of what each playlist pair remembers of the database just replaced (U1220).
 
     NOTHING OF THE ACCOUNT'S SIDE, which no restore changes. A pairs record that cannot be
     read or written never undoes a restore that landed: it is said, and the next sync refuses
     a record it cannot read and lets go by itself of a pair remembered from a later database.
+    ``drive`` is the volume a recovery put the record on (R-3307).
     """
     # Inside the function, as the session package names no outbound module at its import.
     from cratekit.modules.outbound import pairs  # noqa: PLC0415
 
     try:
-        return PairsForgotten(len(pairs.PairStore(cfg).forget_rekordbox()))
+        forgotten = pairs.PairStore(cfg).forget_rekordbox(drive=drive)
+        return PairsForgotten(len(forgotten), volume=drive or "")
     except CratekitError as error:
         return PairsForgotten(trouble=error.cause.message)
     except (config.ConfigError, OSError) as error:
         return PairsForgotten(trouble=f"{type(error).__name__}: {error}")
+
+
+def _forget_recovered_pairs(
+    cfg: config.Config, *, ours: Sequence[str | None], drive: str | None
+) -> PairsForgotten | None:
+    """What :func:`_forget_pairs` does, to the record a recovery laid down on the new drive (R-3307).
+
+    ``cfg`` is rooted at that drive, whose identity is ``drive``. THE RECORD'S OWN VOLUME SAYS
+    WHOSE IT IS: one of none of ``ours`` is left as it was, and said, since one that names this
+    very drive is read by the next sync as this library's. Ours is of the new drive from then
+    on. One that cannot be read is moved aside. None with no record.
+    """
+    from cratekit.modules.outbound import pairs  # noqa: PLC0415
+
+    store = pairs.PairStore(cfg)
+    if not store.path.exists():
+        return None
+    try:
+        whose = store.recorded_library()
+        if session.normalize_identity(whose) not in {session.normalize_identity(one) for one in ours if one}:
+            return PairsForgotten(
+                left=(
+                    f"the playlist pairs record on the new drive names volume {whose}, not the "
+                    f"drive that was lost, so it was left as it was: move it out of the library's "
+                    f"state folder before crate sync pair, which refuses a record of another "
+                    f"volume and reads one that names this drive as this library's, taking off "
+                    f"the account what it says was taken out of rekordbox"
+                )
+            )
+        recorded = replace(cfg, library=replace(cfg.library, volume_id=whose))
+        pairs.PairStore(recorded).all()
+    except CratekitError as error:
+        why = (error.cause.detail or {}).get("problem", error.cause.message)
+        try:
+            return PairsForgotten(trouble=why, set_aside=store.set_aside().name)
+        except (CratekitError, OSError) as failed:
+            return PairsForgotten(
+                trouble=f"{why}, and it could not be moved aside: {failed}",
+                left=(
+                    f"the playlist pairs record on the new drive could be neither read ({why}) nor "
+                    f"moved aside ({failed}): crate sync pair refuses it until it is moved out of "
+                    f"the library's state folder"
+                ),
+            )
+    found = _forget_pairs(recorded, drive)
+    if found.trouble:
+        return replace(
+            found,
+            left=(
+                f"the playlist pairs record on the new drive could not be rewritten "
+                f"({found.trouble}), so it still holds what it remembers of the lost database: run "
+                f"no crate sync pair before the recovery is run again, which needs the database "
+                f"it put down removed first"
+            ),
+        )
+    if drive:
+        return found
+    return replace(
+        found,
+        left=(
+            f"the new drive reports no identity, so the playlist pairs record still names volume "
+            f"{whose}: crate sync pair refuses it until its library_id is the one given to crate setup"
+        ),
+    )
+
+
+#: The warnings a restore gives on the landings it undid (R-3304).
+LANDINGS_UNDONE = "restore-landings-undone"
+LANDINGS_UNREAD = "restore-landings-unread"
+
+
+@dataclass(frozen=True)
+class LandingsUndone:
+    """Each landed file still in the library whose row this database does not hold (R-3304).
+
+    ``moved`` counts those not found where their landing put them, and ``trouble`` is why
+    some or all could not be told, or empty.
+    """
+
+    files: tuple[Any, ...] = ()
+    moved: int = 0
+    trouble: str = ""
+
+    def to_json(self) -> dict[str, Any]:
+        return {
+            "files": [
+                {"artist": one.artist, "title": one.title, "file": str(one.path), "command": one.command}
+                for one in self.files
+            ],
+            "moved": self.moved,
+        }
+
+    def warnings(self) -> tuple[dict[str, str], ...]:
+        found: list[dict[str, str]] = []
+        said: list[str] = []
+        if self.files:
+            said.append(
+                f"{len(self.files)} landed file(s) are in the library with no row in this "
+                f"rekordbox database, and no landing takes them again by itself; land each "
+                f"you want back with the command beside it: "
+                + "; ".join(one.said() for one in self.files)
+            )
+        if self.moved:
+            said.append(
+                f"{self.moved} landed file(s) with no row in this rekordbox database were not found "
+                f"where their landing put them; one that was moved is landed by crate intake file "
+                f"FILE on where it is now, and a crate sync pair may download its track again"
+            )
+        if said:
+            found.append({"code": LANDINGS_UNDONE, "message": "; ".join(said)})
+        if self.trouble:
+            found.append(
+                {
+                    "code": LANDINGS_UNREAD,
+                    "message": (
+                        f"which landed files this rekordbox database holds no row for could not be "
+                        f"read whole ({self.trouble}), so one may be in the library and not named here"
+                    ),
+                }
+            )
+        return tuple(found)
+
+
+def _landings_undone(cfg: config.Config) -> LandingsUndone:
+    """The landings the database just put back does not hold, read on a copy of it.
+
+    A FAILURE HERE IS SAID AND NEVER RAISED, since the restore has landed.
+    """
+    # Inside the function, as the session package names no intake module at its import.
+    from cratekit.intake import native, undone  # noqa: PLC0415
+
+    try:
+        records, unread = session.scan_log(cfg)
+        said = session.unread_clause(unread, cfg) if unread else ""
+        if not any(native.LANDED_ROWS_KEY in record.detail for record in records):
+            return LandingsUndone(trouble=said)
+        with rb_writer.read_only_copy(rb_writer.live_db_path(cfg), cfg=cfg) as copy:
+            found = undone.undone(
+                cfg, copy, [record.detail for record in records], rows_on=native.content_ids_for
+            )
+    except CratekitError as error:
+        return LandingsUndone(trouble=error.cause.message)
+    except Exception as error:  # noqa: BLE001 - the restore landed whatever this read met
+        return LandingsUndone(trouble=f"{type(error).__name__}: {error}")
+    lost = [one for one in found if not one.row]
+    return LandingsUndone(
+        files=tuple(one for one in lost if one.there),
+        moved=sum(1 for one in lost if not one.there),
+        trouble=said,
+    )
 
 
 def _is_live_database(cfg: config.Config, path: Path | str | None) -> bool:
@@ -596,13 +786,15 @@ def _database_as_it_stands(cfg: config.Config) -> tuple[tuple[int, int, int] | N
 
 
 @contextmanager
-def _pairs_let_go_on_a_failure(cfg: config.Config) -> Iterator[None]:
+def _pairs_let_go_on_a_failure(
+    cfg: config.Config, forget: Callable[[config.Config], PairsForgotten | None] = _forget_pairs
+) -> Iterator[None]:
     """Let go of the pairs' memory where a restore REPLACED the database and then failed (U1220).
 
     A transfer beside the database's own, or a step after it, can fail with the database already
     another one, and the next sync would read each track it lacks as taken out. So can one that
     cleared a log holding what was not yet in the database. A failure that left the database as
-    it was, and so every dry run, leaves the pairs as they were.
+    it was, and so every dry run, leaves the pairs as they were. ``forget`` lets go of them.
     """
     before = _database_as_it_stands(cfg)
     try:
@@ -610,7 +802,8 @@ def _pairs_let_go_on_a_failure(cfg: config.Config) -> Iterator[None]:
     except BaseException as error:
         if _database_as_it_stands(cfg) == before:
             raise
-        said = " ".join(one["message"] for one in _forget_pairs(cfg).warnings())
+        forgotten = forget(cfg)
+        said = " ".join(one["message"] for one in (forgotten.warnings() if forgotten else ()))
         if not said:
             raise
         if not isinstance(error, CratekitError):
@@ -822,8 +1015,12 @@ def perform_restore(ctx) -> Envelope:
         include_mirror=ctx.args.include_mirror,
         target=target,
     )
-    warnings = report.pairs.warnings() if report.pairs is not None else ()
-    answered = ctx.envelope(data=_performed(report, offered), warnings=warnings)
+    data, warnings = _performed(report, offered), ()
+    if report.pairs is not None:
+        landings = _landings_undone(cfg)
+        data["totals"]["landings_undone"] = landings.to_json()
+        warnings = (*report.pairs.warnings(), *landings.warnings())
+    answered = ctx.envelope(data=data, warnings=warnings)
     if report.outcome is None or not report.outcome.file_tags.unwritten:
         return answered
     # A DRY RUN THAT FINDS A FILE IT COULD NOT PUT BACK REFUSES AS THE RUN WOULD,
@@ -992,6 +1189,8 @@ class BareMetalReport:
     snapshot: str | None = None
     recorded_volume: str | None = None
     database_elsewhere: Path | None = None
+    #: R-3307. What was let go of on the new drive, or None where nothing there called for it.
+    pairs: PairsForgotten | None = None
 
 
 def rerun_step(database_target: Path) -> str:
@@ -1147,7 +1346,9 @@ def recover_under_bare_metal_session(
     ``held.authorises`` the only target path. rekordbox is asked about again
     before the database half, hours after the plan asked. A database that was
     never on the lost volume is not recovered; the mirror half runs alone. A
-    rehearsal passes the same gates.
+    rehearsal passes the same gates. What the playlist pairs the mirror brought
+    remember of the lost database is let go of, as ``restore run`` does, once
+    the snapshot's is down (R-3307).
     """
     from cratekit.modules.tools import backup
 
@@ -1174,48 +1375,58 @@ def recover_under_bare_metal_session(
         except backup.BackupRefused as exc:
             raise _refused(exc) from exc
         elsewhere = _database_elsewhere(cfg)
+        # THE NEW DRIVE'S OWN PATHS, so no record of this machine's is ever opened (R-3307).
+        landed = replace(
+            cfg, library=replace(cfg.library, root=decided.target, db_path=decided.database_target)
+        )
+        forget = partial(
+            _forget_recovered_pairs, ours=(cfg.library.volume_id, snapshot_volume),
+            drive=held.volume,
+        )
         ran_labels: dict[str, tuple[str, ...]] = {MIRROR_HALF: (), DATABASE_HALF: ()}
         completed: list[str] = []
-        for half, portion in _halves(decided):
-            if half == DATABASE_HALF and elsewhere is not None:
-                continue
-            try:
-                if half == DATABASE_HALF:
-                    try:
-                        running = backup.rekordbox_processes_running(lister=process_lister)
-                    except session.AbsenceUnconfirmed as exc:
-                        raise _absence_unconfirmed(
-                            exc, completed, decided, dry_run=dry_run
-                        ) from exc
-                    if running:
-                        raise backup.BackupRefused(
-                            backup.Refusal.REKORDBOX_RUNNING,
-                            f"{', '.join(running)} started while the mirror was "
-                            f"arriving, and restoring a database underneath a "
-                            f"live rekordbox replaces the file it holds open.",
-                        )
-                ran = backup.run_restore(
-                    portion,
-                    cfg,
-                    dry_run=dry_run,
-                    gates=held.guard,
-                    **_seam("runner", runner),
+        with _pairs_let_go_on_a_failure(landed, forget):
+            for half, portion in _halves(decided):
+                if half == DATABASE_HALF and elsewhere is not None:
+                    continue
+                try:
+                    if half == DATABASE_HALF:
+                        try:
+                            running = backup.rekordbox_processes_running(lister=process_lister)
+                        except session.AbsenceUnconfirmed as exc:
+                            raise _absence_unconfirmed(
+                                exc, completed, decided, dry_run=dry_run
+                            ) from exc
+                        if running:
+                            raise backup.BackupRefused(
+                                backup.Refusal.REKORDBOX_RUNNING,
+                                f"{', '.join(running)} started while the mirror was "
+                                f"arriving, and restoring a database underneath a "
+                                f"live rekordbox replaces the file it holds open.",
+                            )
+                    ran = backup.run_restore(
+                        portion,
+                        cfg,
+                        dry_run=dry_run,
+                        gates=held.guard,
+                        **_seam("runner", runner),
+                    )
+                except backup.BackupRefused as exc:
+                    raise _half_failed(
+                        exc, half, completed=tuple(completed), decided=decided, dry_run=dry_run
+                    ) from exc
+                # One result per command or a hard failure.
+                ran_labels[half] = tuple(
+                    command.label for command, _result in zip(portion.commands, ran, strict=True)
                 )
-            except backup.BackupRefused as exc:
-                raise _half_failed(
-                    exc, half, completed=tuple(completed), decided=decided, dry_run=dry_run
-                ) from exc
-            # One result per command or a hard failure.
-            ran_labels[half] = tuple(
-                command.label for command, _result in zip(portion.commands, ran, strict=True)
-            )
-            completed.append(half)
+                completed.append(half)
+        forgotten = None if dry_run or elsewhere is not None else forget(landed)
         return BareMetalReport(
             target=decided.target, database_target=decided.database_target,
             mirror=ran_labels[MIRROR_HALF], database=ran_labels[DATABASE_HALF], dry_run=dry_run,
             absent=decided.absent_sidecars if elsewhere is None else (),
             snapshot=decided.snapshot, recorded_volume=decided.recorded_volume,
-            database_elsewhere=elsewhere,
+            database_elsewhere=elsewhere, pairs=forgotten,
         )
 
 
@@ -1244,6 +1455,7 @@ def _recovered(report: BareMetalReport) -> dict[str, Any]:
             "database_target": str(report.database_elsewhere or report.database_target),
             # A boolean, not a slug shaped word, which would join the pinned census.
             "database_was_on_the_lost_volume": report.database_elsewhere is None,
+            **({"playlist_pairs": report.pairs.to_json()} if report.pairs is not None else {}),
         },
         "chunk": None,
     }
@@ -1262,7 +1474,8 @@ def perform_bare_metal(ctx) -> Envelope:
         dry_run=ctx.args.dry_run, snapshot=ctx.args.snapshot,
         snapshot_volume=ctx.args.snapshot_volume,
     )
-    return ctx.envelope(data=_recovered(report))
+    warnings = report.pairs.warnings() if report.pairs is not None else ()
+    return ctx.envelope(data=_recovered(report), warnings=warnings)
 
 
 __all__ = [

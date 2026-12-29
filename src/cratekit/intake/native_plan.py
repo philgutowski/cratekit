@@ -351,7 +351,7 @@ def inbox_moves(db: Any, plan: NativePlan) -> tuple[tuple[str, int], ...]:
         one for _row, one in native.inbox_children(db, plan.root_id, plan.old_display, raised=raised)
     ]
     now = {one.playlist_id: one.seq for one in found}
-    makes = sum(1 for one in plan.playlists if not one.deleted) - len(joins) + (
+    makes = sum(1 for one in plan.playlists if one.in_inbox) - len(joins) + (
         0 if plan.batch_playlist_id or native.batch_playlist_named(db, plan, plan.root_id) else 1
     )
     top = max(now.values(), default=0)

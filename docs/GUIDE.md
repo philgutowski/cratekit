@@ -1002,8 +1002,8 @@ With `--pairs`, a pass that ends with no landing waiting at its gate (its
 landing has landed, or there was nothing to land) also leaves `crate inbox
 rotate --if-writes` waiting at `inbox.rotate.approve` under a run of its own,
 rehearsed under that run with `--rehearse` and shown again (U1119), so a batch
-moves into `Archive / <year>` at 30 days and stays there for good (U1120)
-with nobody typing the verb.
+moves into `Archive / <year>` at 30 days, and an archived playlist that another
+one holds whole, or 90 days old, goes (U1232), with nobody typing the verb.
 `data.summary.rotate` says what came of it, as an owned entry does, and the
 `sync.land.rotate` row is info while it waits and a warning when it could
 not be planned or its rehearsal failed. A rotation with nothing to write asks
@@ -1207,7 +1207,8 @@ them under `pair_downloads_taken`.
   pass with one filter, handed to `sync all --only` before anything is
   queued: the named playlists are queued, downloaded, rehearsed and landed as
   a full pass takes them, so each gets its INBOX playlist in the month form
-  (`<name> dec 26`), its custom playlist twin and its mark, `organize --only
+  (`<name> dec 26`), unless it lives in a working folder (U1239, below), its
+  custom playlist twin and its mark, `organize --only
   marks` files them, and the next full pass does not offer them again. A
   playlist the account does not list, a name two of its playlists share, and
   one the pass would not take (already marked, taken by an earlier pass, held
@@ -1224,7 +1225,7 @@ them under `pair_downloads_taken`.
   last step names the rest to run again, or says none is left. Every way on
   a stopped `--only` pass prints keeps its `--only`, never a full pass. As every pass does, its listing also takes the tracks earlier
   taken playlists still owe (U1113), which land in those playlists' own INBOX
-  playlists. `data.summary.only` names the playlists it took under `taken` and those it
+  playlists, or in none for one that lives in a working folder. `data.summary.only` names the playlists it took under `taken` and those it
   left under `left`, as its `sync.land.sync` row does. Such a pass plans no other source, and leaves
   the downloads `crate organize` or `sync pair` queued for the next full
   pass, saying so. `--pass-run` alone continues it from its own jobs, without
@@ -1839,7 +1840,8 @@ crate match run /path/to/tracklist.txt
   queues the job with the warning `intake-playlist-unnamed` (U1205).
 - `intake playlist REF --as-pass` (U1184) takes one new account playlist as a
   sync pass of one. It is `crate sync land --only REF`, whole: the playlist
-  lands with its INBOX playlist, its twin and its mark, the run stops at the
+  lands with its INBOX playlist, unless it lives in a working folder (U1239),
+  its twin and its mark, the run stops at the
   landing's gate, and no job is queued by hand. REF is the playlist's URL, its
   id or its exact name on the account. The run is `sync land`'s once the pass
   starts: its record, its envelope, a refusal's included, and the ways on it
@@ -2248,7 +2250,8 @@ asked again. `crate sync land --pass-run` names the same way
 but rehearses and asks again. Whether the name is still free is asked again
 at the write. A plan made on a later day says so in the gate screen's `names
 dated` line. A landing of no pass, a label run's included, is dated today. A
-pass that swept your own account playlists also gives each its own INBOX
+pass that swept your own account playlists also gives each, but one that
+lives in a working folder (U1239, below), its own INBOX
 playlist, named as on the account with the landing's month and year at the
 end, lower case: `Melodic and Deep dec 26`. One whose name INBOX or the
 batch's own playlist already takes gets `Melodic and Deep dec 26 2`, an account
@@ -2284,7 +2287,8 @@ tracks go into no batch playlist either. They still join the collection, INBOX
 report name the playlist and what it gained. One Cratekit removed itself, or
 one gone because a landing was undone or an older library was put back, was not
 deleted by you, and there the landing makes a new one. `crate intake playlist
-REF --as-pass` on a playlist it can take still makes one. Where an account playlist
+REF --as-pass` on a playlist it can take still makes one, unless the playlist
+lives in a working folder, below. Where an account playlist
 already has two INBOX playlists from before this rule, the earliest landed is
 joined and the gate names the others. The gate shows each joined playlist with
 its tracks before, added and after, and any rename or return, all of them
@@ -2297,6 +2301,26 @@ not the landing's to remove, so take it off the playlist in rekordbox.
 `inbox split`, below, still makes its own playlists, and an
 intake tree on the xml bridge joins nothing: a second landing there still gets
 ` 2`.
+
+**A playlist that lives in a working folder stays out of INBOX** (U1239). A
+working folder is a top level rekordbox folder of your own, `TOOLBOX`, `GIG
+READY` or `WIP` say, and any folder in it. When the playlist an account
+playlist is paired with sits in one, or its permanent copy lands in one with
+this landing, the landing makes no INBOX playlist for it and joins none it has
+from before, which stays as it is and ages out. Its new tracks go into no batch
+playlist. They still join the collection, INBOX / Analyze and their genre, and
+reach the playlist itself: in the same landing when it makes the copy, else at
+the next `crate sync pair`. The gate names each under `kept out of INBOX` with
+where it lives and what it gained, and the sync's report says the same. It is
+read from the pair, never from the title. `Custom Playlists <year>`, a folder
+`outbound.twin_homes` or `outbound.twin_name_homes` names and a Cratekit tree
+are no working folders, and a playlist at rekordbox's root is in none: those
+keep their INBOX playlist. Where the paired playlist or its folder is gone from
+rekordbox, or the pairs cannot be read, the INBOX playlist is made as before
+and the landing says why (`intake-working-folder-not-found`). With the pairs
+unread it makes no permanent copy either, since the playlist may have one;
+`crate sync twins` makes it once they can be read. The xml bridge knows no
+pairs, so a landing there still makes one.
 
 **Land account playlists taken by hand as a pass lands them** (U1171). For a
 new account playlist not taken yet, `crate intake playlist REF --as-pass`
@@ -3218,7 +3242,8 @@ crate sync pair ACCOUNT_ID --rekordbox PLAYLIST_ID
 crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half on a copy
 ```
 
-- A custom account playlist lands as an INBOX playlist, which rotates into INBOX / Archive.
+- A custom account playlist lands as an INBOX playlist, which rotates into INBOX / Archive,
+  unless it lives in a working folder (U1239, above).
   Its **twin** is the permanent copy in `Custom Playlists <year>`. A landing
   writes the twin itself; `sync twins` makes one for every downloaded (taken)
   playlist already in a year folder on the account. `sync twins --job`
@@ -3360,7 +3385,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   and is added, never queued again. A track a pair's own job queued joins
   the pair at the next `sync pair` once any crate landing since brings it
   in, found by its file's ISRC, so a job driven by hand with `intake land
-  --manifest` and no `--pass` is enough; leave the job open until then. When one side added and the other removed between syncs, the later change
+  --manifest` and no `--pass` is enough; leave the job open until then. A track whose landing a
+  restore undid is named with the command that lands its file again, and never queued beside it (R-3304). When one side added and the other removed between syncs, the later change
   wins; with either time unknown the track stays and is named. After an older database is put back
   nothing is taken off either side for a track it lacks (U1220, under Restore). A track both sides held at the last whole
   sync, taken off both and put back in rekordbox, is put on Tidal by the next one, and where that sync skipped rekordbox
@@ -3378,6 +3404,11 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   Tidal dates it later than that run's plan read it (R-3065). A new sync then keeps it where Tidal had dated it by the last whole sync; with no
   date recorded then, it may take the track off once more. The refusal holds with no stop too, for one put back between the gates
   and the write. With no date on either side the run takes it off again, as its gates showed.
+  A track you take off Tidal, and put back there after a sync that skipped Tidal, or stopped, took its row out of rekordbox,
+  stays on both sides where Tidal dates it later than that sync read the playlist, whether or not Tidal had dated it by the
+  last whole sync (R-3281). With no date, or an earlier one, it is taken off Tidal again. Where its row was in rekordbox
+  again since, put there by you or by a sync, and you took it out again, the later of the two changes wins; where a sync that
+  skipped rekordbox came between, the track may come back, and taken out once more it stays out.
   A track new since the last whole sync, put on Tidal by a sync that skipped rekordbox and taken off on Tidal since, comes
   out of the rekordbox playlist too (R-3067), so long as its row there is the one that sync put on Tidal: taken out and added again since, it is an addition of yours and goes back on Tidal. Tidal can
   serve an old list for hours, so where the list may be from before that add, the row stays and the track is put on
@@ -5046,6 +5077,7 @@ crate organize --report
 crate organize --rehearse         # the rekordbox side on a copy, recorded
 crate organize
 crate organize --only file
+crate organize --only mirror --folder "Deep House"   # one mirrored folder, repeat it for more
 ```
 
 One plan per side, one explicit gate each: `organize.rekordbox.approve`, then
@@ -5061,6 +5093,34 @@ which withdraws nothing. The account gate's `mirror counts` names each
 mirrored folder's playlists made, removed and renamed, tracks added and taken
 off, and rows unmatched, and its `calls to continue` the `--calls` the apply needs:
 what the plan spent and a call a write, half again.
+
+`--only mirror --folder NAME`, repeatable, mirrors only the folders you name: a
+genre folder, `Favorites`, `INBOX` or `WIP` (U1246). With any other step it is
+refused, and so is a name that is not mirrored, which lists those that are. The
+gate says which folders its plan covers, and an answer continued over other folders
+is refused. The folders left out are not read on Tidal, written or recorded, and the
+next full mirror plans them as if this run had not been. Some things wait for it,
+each because a folder left out has a say in it:
+
+- A track that moved in rekordbox from a named folder to one left out stays on its
+  old playlist on Tidal, said by name on that folder's step, and an INBOX batch's
+  playlist holding one is not removed. So does a track you took out of a named genre
+  that no genre folder you named holds, while a genre folder is left out. A track that
+  moved the other way is added, and the playlist left out that still lists it is named.
+- With any genre folder left out, an edit you made on Tidal to a named genre playlist
+  is held as you made it, since where else you put the track is not read. Taken in by
+  `mirror-edits` or a full organize, it lands as ever. An edit you had made on a genre
+  playlist left out, of a track that same run moved, is neither taken nor undone: the
+  next full organize names it and leaves both sides, on every run, until you move it in
+  rekordbox to where you want it or, if it is there already, undo it on Tidal. One you
+  make after that run and before the full one can be held the same way.
+- A release Tidal replaced that a folder left out holds too is followed by the next
+  full mirror. But where the track moved to a named folder and Tidal still took the old
+  release there, both releases stay, named by each full organize with nothing downloaded,
+  until you settle it on Tidal: take the new one off the playlist the track left, then
+  put it in place of the old one. In the other order the track moves back in rekordbox.
+- A track Tidal refused is not checked again while a folder left out was refused it
+  too, or holds it.
 
 The rekordbox side is always rehearsed (U1194): its gate shows the verdict on
 the rehearsals kept, and once both gates are answered an approved plan with no
@@ -5185,7 +5245,11 @@ does not hold the batch: it is filed, and its playlist kept and named after.
   so make the change to the batch in rekordbox if you want it, then delete the
   playlist on Tidal.
 - An answer given on a later run applies the plan you were shown; a change
-  on Tidal since refuses as stale.
+  on Tidal since refuses as stale. A change in rekordbox since the plan began does
+  not: the account gate says so when it is shown, `crate run show` says so when the
+  gate is read again, and the answer's result warns `organize-library-changed`,
+  each naming the folders that differ and the command that plans it again (U1246).
+  A library that could not be read again is said to be unread, never unchanged.
 - `--rematch` asks the provider again about rows the mirror remembers as
   unmatched.
 - A track the mirror added whose landing Tidal did not confirm, or whose folder
@@ -5394,10 +5458,21 @@ crate inbox rotate
 - `inbox rotate` moves a batch older than `reports.intake_stale_days` (30),
   counted from the last landing that added tracks to it,
   into `INBOX / Archive / <year>`, the year of the batch's creation, making
-  the year folder when it is absent, and keeps it there for good: it removes
-  no playlist and never a track (U1120). `reports.intake_expired_days` is no
-  longer read by it, and `crate doctor` says so once while your config still
-  carries it. It moves the old layout over by itself: a playlist loose in
+  the year folder when it is absent. It then removes an archived playlist
+  that a landing made, never a track, for one of two reasons (U1232): one
+  playlist elsewhere holds every track of it, at any age, or
+  `reports.intake_expired_days` (90) have passed since its newest landing.
+  A playlist in INBOX or its Archive, in the genre or the label tree, of the
+  Favorites, named as a month of them, `Sets and Long Tracks`, another app's, a smart one, or one in a
+  deleted folder never counts as that one. Only the playlist goes: every track
+  stays in the collection and in every other playlist. The screen names each
+  one, why, and the playlist that holds its tracks, which is read again as the
+  removal is written. One you made by hand, one that was there before the first
+  landing that names it, one with no date, one paired with an account playlist, and every one while a session record cannot be read, is
+  kept and listed; so is a year folder left empty, which you may delete in
+  rekordbox. A batch it moves on one run is judged on the next. When the
+  account playlist of a removed one gains a track later, its landing makes a
+  new INBOX playlist. The rotation also moves the old layout over by itself: a playlist loose in
   Archive is filed into its year, a folder named `Old` under INBOX is renamed
   `Archive` when there is none, and when both are there Old's playlists are
   filed into Archive's years and the emptied Old is listed for you to remove
@@ -5932,7 +6007,8 @@ files are kept, and the gate counts such landings as `landings read as rolled
 back` while one holds a removal no review has offered or taken as history. A
 landing that made no playlist of its own (every track went to All Favorites
 and a month, or a label year, already there, U1121; it joined a batch
-playlist already there; or a set landed into its playlist from before) has
+playlist already there; a set landed into its playlist from before; or every
+track was for a paired playlist in a working folder, U1239) has
 nothing left to show it stood once every track is gone, and nothing tells a
 removal of its tracks from a restore that took them: its files are kept too,
 and the gate counts such landings apart as `landings with no playlist of
@@ -6566,21 +6642,38 @@ pair holds of the account is; the answer's `playlist_pairs` total counts the
 pairs and a `restore-pairs-forgotten` warning says so. The next `sync pair`
 takes no track off either side for one a rekordbox playlist lacks, puts it back
 there from the collection, and remembers the pair anew. A track whose landing
-the restore undid is in no collection, so it stays on Tidal: it waits until it
-is landed again where a sync had queued it, and is queued for download where
-none had. A track taken off Tidal or a rekordbox playlist since the last
+the restore undid is in no collection, so it stays on Tidal. Its landed file is
+still in the library, since a restore moves no music, and is never downloaded
+beside it (R-3304). The restore names each such file with the command that lands
+it again, `crate intake file FILE`, under `restore-landings-undone` and in the
+answer's `landings_undone` total, with how many were not found where their
+landing put them, and each `sync pair` names those its pairs
+list under `sync-pair-landing-undone` until you run it; the sync after that puts
+the track in its rekordbox playlist. `intake land` refuses the folder, since the
+library owns it. A file moved since is only counted: run the same command on
+where it is now. A track whose file is not where its landing put it waits where
+a sync had queued it, and is queued for download where none had. A track another
+landed row holds is that row, and its undone file is named by the restore alone. Landings that could not be read are
+said under `restore-landings-unread`, the restore standing. A track taken off Tidal or a rekordbox playlist since the last
 sync that database holds may come back, so take it off again after that sync. A
 refused or dry run, one with `--target`, and one that failed with the database
 as it was clear nothing. One that failed after the database was replaced, as
 when a file beside it would not copy, or after its log was cleared, clears them
 all the same and its refusal says so. A pairs record that cannot be read or written is named under
 `restore-pairs-not-forgotten`, the restore standing: repair it before the next
-`sync pair`. A copy of the database put back by hand is told by its update
-count, which each pair keeps since U1220: a database that counts fewer than the
-pair says is read the same way, by the sync itself, which says so under
-`sync-pair-rekordbox-forgotten`. It cannot be told once rekordbox or a verb has
-counted past that number, nor for a pair not synced since U1220, so restore with
-`crate restore run`, and read the account gate's removals after a copy by hand.
+`sync pair`. A copy of the database put back by hand is told by the sync itself,
+which reads it the same way and says so under `sync-pair-rekordbox-forgotten`.
+It goes by rekordbox's own update count, which each pair keeps: a database that
+counts fewer than the pair says is an older one. A copy that has counted past
+that number is told by its rows (R-3308): rekordbox stamps each row it changes
+with a number it gives out once, and the last sync keeps which rows had the last
+numbers given out, about 500 rows. A row that carries one of those numbers and
+was not there belongs to another copy, and every pair's rekordbox side is then
+let go of. It cannot be told where the copy holds no such row, as when the work
+since only took rows out or changed one row over and over, where every number it
+shares with the last sync went there to a change of more than 64 rows at once,
+nor before the first sync that kept the numbers. So restore with `crate restore
+run`, and read the account gate's removals after a copy by hand.
 
 - `--from-backup` pulls the newest snapshot of this library's volume;
   `--snapshot STAMP` names one; `--snapshot-volume IDENTITY` accepts a
@@ -6598,7 +6691,27 @@ counted past that number, nor for a pair not synced since U1220, so restore with
   with nobody at a terminal. If it stops in the database half, remove the
   database file and the companions the refusal names, nothing else, and run
   it again; a mirror half that stopped needs nothing removed. A recovery that
-  completes records the recovered state as the new drive's. Afterwards run `crate doctor` and
+  completes records the recovered state as the new drive's. The playlist pairs
+  the mirror brought may be newer than the snapshot's database, so once it is
+  down the recovery lets go of their rekordbox side as `restore run` does
+  (R-3307), on the new drive alone, with the same `playlist_pairs` total and
+  `restore-pairs-forgotten` warning, and has the record name the new drive, or
+  `sync pair` would refuse it as another library's. Give setup below exactly the
+  identity that total carries as `volume`. It
+  does so too when it fails with the database already down. A pairs record it
+  cannot read is moved aside there, whole, and named under
+  `restore-pairs-set-aside`: `sync pair` then takes nothing off either side, and
+  leaves out each playlist whose copy the other side holds until the two are
+  paired again. A record that names neither the lost drive nor the volume
+  `--snapshot-volume` named is left as it was, under `restore-pairs-left`: move it
+  out of the state folder before `sync pair`, which refuses one of another volume
+  and would act on one that names the new drive, as a library kept on it before
+  left there. The same warning says when the record could not be rewritten, so the
+  recovery is to be run again, and when the new drive reports no identity for it
+  to name. A dry run,
+  and a database that was never on the lost drive, change no pair, so in that
+  layout the record still names the lost drive and `sync pair` refuses it once
+  setup records the new one. Afterwards run `crate doctor` and
   `crate setup --library-root PATH --volume-id ID` to record the new drive,
   then `crate converge`. The mirror and the archive root still carry the
   lost drive's marker, so setup refuses `backup-destination-foreign` and
@@ -6821,7 +6934,8 @@ ceiling stop it met is named once (U1131).
   short, the first items of each list and a count of the rest, and says so
   with the command that shows it whole. A gate that opened before screens were
   kept says it has none to show and names that command, `crate --run RUN_ID
-  VERB ...`.
+  VERB ...`. On `organize`'s account gate it also reads the library, and adds
+  `library written since this plan began` when a mirrored folder changed (U1246).
 - A run that ended on an error nothing expected is kept with why (U1226), and
   so is every `sync land` and `sync night` that failed: `crate run show
   RUN_ID` says when, the reason and the words, and `data.summary.failed` names
@@ -7164,7 +7278,7 @@ wins over the profile's preset), `[taxonomy]`, `[naming]`, `[acquisition]`,
 | `backup.db_dest_root` | unset, an rclone `remote:path` |
 | `backup.exclude` | unset, folders under the library root the files backup never sends (U1124) |
 | `reports.intake_stale_days` | 30 |
-| `reports.intake_expired_days` | 90 (the intake aging report's expired band only, for a playlist under INBOX outside its Archive; one in INBOX / Archive or an `Old` not yet moved over reads as kept, and the rotation no longer reads it, U1120) |
+| `reports.intake_expired_days` | 90 (the days after its newest landing at which `inbox rotate` removes a playlist from INBOX / Archive, U1232, and the intake aging report's expired band for one under INBOX outside its Archive; the report reads one in Archive, or in an `Old` not yet moved over, as kept) |
 | `reports.open_gate_stale_days` | 7 |
 | `gates.rehearsal_threshold` | 300 (a plan holding more items is rehearsed on a copy even when it only adds; 0 rehearses every plan) |
 | `outbound.export_stale_days` | 7 (past this age an export's plan says it is old; never a refusal) |

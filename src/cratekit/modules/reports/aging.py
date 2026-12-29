@@ -10,9 +10,9 @@ LOOKS old. This report bands every intake grouping by the date in its own name.
   thresholds; the one exception is a folder the caller names as kept, below.
 - An intake flow that is absent refuses rather than reading as one that is
   empty, since both would otherwise render as "nothing to do".
-- A grouping under a folder the caller names as kept for good, directly below
+- A grouping under a folder the caller names as kept, directly below
   the intake display (INBOX's Archive and its years since U1120), is banded ``kept``: never stale, expired or failed, since the
-  rotation put it there to stay and no action on it remains.
+  rotation put it there and removes it by its own rule (U1232), so no action on it remains.
 - There is no ledger: the report is a pure function of the names, the
   thresholds and today's date, and writes nothing. A decision that must outlive
   a process belongs in the review queue.
@@ -110,7 +110,7 @@ class AgingReport:
     stale: tuple[Grouping, ...] = ()
     current: tuple[Grouping, ...] = ()
     undated: tuple[Grouping, ...] = ()
-    #: Under a folder kept for good (INBOX / Archive and its years), dated or not.
+    #: Under a folder the caller names as kept (INBOX / Archive and its years), dated or not.
     kept: tuple[Grouping, ...] = ()
 
     @property
@@ -252,8 +252,9 @@ def intake_aging(
     """Band every intake grouping by age. Reads a document, writes nothing.
 
     ``today`` has no default, so the answer never depends on the wall clock.
-    ``kept`` names the folders under the intake flow whose groupings stay for
-    good (U1120's Archive), each banded ``kept`` whatever its age or date.
+    ``kept`` names the folders under the intake flow whose groupings are the
+    rotation's to keep or remove (Archive, U1120, U1232), each banded ``kept``
+    whatever its age or date.
     """
     expired, stale, current, undated, kept_here = [], [], [], [], []
     for grouping in intake_groupings(view, intake=intake, today=today):

@@ -306,7 +306,17 @@ class _Reader:
         every: set[str] = set()
         for ids in self.mirrors.values():
             every.update(ids)
-        return landed_isrcs(self.cfg, self.db, every, read=self.mirror_codes)
+        found = landed_isrcs(self.cfg, self.db, every, read=self.mirror_codes)
+        rows = [one for ids in self.landed_outside.values() for one in ids]
+        return _both(found, _rows_by_code(self, rows))
+
+    @cached_property
+    def landed_outside(self) -> dict[str, tuple[str, ...]]:
+        """Each account playlist's landed rows that no INBOX playlist holds (U1217, U1239)."""
+        from cratekit.intake import inbox_join
+
+        records, _unread = session.scan_log(self.cfg)
+        return inbox_join.outside(records)
 
     def job_reports(
         self, job: jobs.Job, *, own: bool = True
@@ -374,8 +384,28 @@ class _Reader:
         Read only when a track a pair's job queued is still lacking, so a plan
         with none scans the log no further than its INBOX playlists' read.
         """
-        records, _unread = session.scan_log(self.cfg)
-        return landed_rows(records)
+        return landed_rows(self.records)
+
+    @cached_property
+    def records(self) -> tuple[session.SessionRecord, ...]:
+        return session.scan_log(self.cfg)[0]
+
+    @cached_property
+    def landings_undone(self) -> dict[str, Any]:
+        """ISRC to each landed file still there whose own row is gone (R-3304), by the file's code.
+
+        Read only when a track is lacking. Of two files carrying one code, one a live row
+        holds again, or else the later landing's.
+        """
+        from cratekit.intake import native, undone
+
+        found: dict[str, Any] = {}
+        details = [record.detail for record in self.records]
+        for one in undone.undone(self.cfg, self.db, details, rows_on=native.content_ids_for):
+            code = file_identity(self.cfg, str(one.path))[0]
+            if code and (one.row or not (code in found and found[code].row)):
+                found[code] = one
+        return found
 
     def landed_since(self, since: datetime | None) -> dict[str, tuple[str, ...]]:
         """ISRC to content ids, from the rows landed at or after ``since`` (U1090).
@@ -392,23 +422,7 @@ class _Reader:
                 if since is None or began is None or began >= since
             )
         )
-        unread = [content_id for content_id in named if content_id not in self.landed_row_codes]
-        if unread:
-            live = playlist_pair.content(self.db, unread)
-            for content_id in unread:
-                row = live.get(content_id)
-                if row is None:
-                    self.landed_row_codes[content_id] = ""
-                    continue
-                self.landed_row_codes[content_id] = (
-                    match.isrc_token(row.isrc) or file_identity(self.cfg, row.path)[0]
-                )
-        found: dict[str, list[str]] = {}
-        for content_id in named:
-            code = self.landed_row_codes.get(content_id, "")
-            if code:
-                found.setdefault(code, []).append(content_id)
-        return {code: tuple(ids) for code, ids in found.items()}
+        return _rows_by_code(self, named)
 
 
 #: The states a landing record stands in: what it wrote is still the library's.
@@ -605,8 +619,40 @@ def landed_isrcs(
 
 
 
+def _rows_by_code(reader: _Reader, named: Sequence[str]) -> dict[str, tuple[str, ...]]:
+    """ISRC to those of ``named`` carrying it, the database's or else the file's, each read once."""
+    unread = [content_id for content_id in named if content_id not in reader.landed_row_codes]
+    if unread:
+        live = playlist_pair.content(reader.db, unread)
+        for content_id in unread:
+            row = live.get(content_id)
+            if row is None:
+                reader.landed_row_codes[content_id] = ""
+                continue
+            reader.landed_row_codes[content_id] = (
+                match.isrc_token(row.isrc) or file_identity(reader.cfg, row.path)[0]
+            )
+    found: dict[str, list[str]] = {}
+    for content_id in named:
+        code = reader.landed_row_codes.get(content_id, "")
+        if code:
+            found.setdefault(code, []).append(content_id)
+    return {code: tuple(ids) for code, ids in found.items()}
+
+
+def _both(
+    first: Mapping[str, tuple[str, ...]], more: Mapping[str, tuple[str, ...]]
+) -> dict[str, tuple[str, ...]]:
+    """Two readings of ISRC to content ids as one, each row once."""
+    return {
+        code: tuple(dict.fromkeys((*first.get(code, ()), *more.get(code, ()))))
+        for code in (*first, *more)
+    }
+
+
 def _mirror_isrcs(reader: _Reader, account_id: str) -> dict[str, tuple[str, ...]]:
-    """ISRC to content ids, from the INBOX playlists landed for this account playlist."""
-    return landed_isrcs(
+    """ISRC to content ids, from what was landed for this account playlist, in INBOX or not."""
+    found = landed_isrcs(
         reader.cfg, reader.db, reader.mirrors.get(account_id, ()), read=reader.mirror_codes
     )
+    return _both(found, _rows_by_code(reader, reader.landed_outside.get(account_id, ())))
