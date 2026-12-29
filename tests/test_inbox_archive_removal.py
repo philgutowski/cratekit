@@ -207,9 +207,18 @@ def test_another_inbox_or_archive_playlist_never_counts(shelf):
     key = shelf.archived(WARMUP, 20, "t1")
     shelf.archived("Sunset Warmup sep 26", 40, "t1")
     _node(shelf.cfg, "Sunset Warmup nov 26", under=shelf.root_id, tracks=("t1",))
-    picks = _node(shelf.cfg, "Lisa picks", under=shelf.root_id, folder=True)
+    picks = _node(shelf.cfg, "Set picks", under=shelf.root_id, folder=True)
     _node(shelf.cfg, "Picked", under=picks, tracks=("t1",))
     assert not shelf.goes(key)
+
+
+def test_the_inbox_the_plan_reads_is_known_by_its_row_whatever_its_name(shelf):
+    held = shelf.holds("Warmups", "t1")
+    with _handle(shelf.cfg) as db:
+        for root, counts in ((shelf.root_id, True), (shelf.top("TOOLBOX"), False)):
+            found = archive_removal.elsewhere(
+                db, declared=DECLARED, registry=tree_registry.read(shelf.cfg), root_id=root)
+            assert (held in found.holders) is counts
 
 
 def test_a_playlist_nobody_can_see_or_a_smart_one_never_counts(shelf):

@@ -32,10 +32,10 @@ new = '''return max(found, key'''
 
 [[rows]]
 id = "R4_inbox_counts"
-description = "_shut: another playlist of INBOX or its Archive counts"
+description = "_shut: the INBOX the plan reads is not known by its row"
 file = "src/cratekit/intake/archive_removal.py"
 surface = "user"
-tests = ["tests/test_inbox_archive_removal.py::test_another_inbox_or_archive_playlist_never_counts"]
+tests = ["tests/test_inbox_archive_removal.py::test_the_inbox_the_plan_reads_is_known_by_its_row_whatever_its_name"]
 old = '''found = {str(root_id)}'''
 new = '''found = set()'''
 
