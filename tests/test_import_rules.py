@@ -868,8 +868,9 @@ def test_the_list_holds_what_is_on_it_and_a_new_pair_or_a_new_name_fails_with_wh
     for allowed, new in (({}, UP["intake"]), ({"intake": UP["intake"][:1]}, UP["intake"][1:])):
         (problem,) = _problems(UP, allowed)
         assert problem.splitlines()[1:] == [f"  {line}" for line in new]
-        assert "Move what both need into the lower feature" in problem
-        assert "Never add a line to tests/ratchets/direction/" in problem
+        assert "move what both need into the lower feature" in problem
+        assert "add the lines below to tests/ratchets/direction/" in problem.splitlines()[0]
+        assert "with the orchestrator's yes on the card" in problem.splitlines()[0]
 
 
 def test_an_import_removed_and_left_on_the_list_fails_with_the_command_that_takes_it_off():

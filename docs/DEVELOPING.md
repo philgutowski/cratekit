@@ -169,8 +169,10 @@ interface, seam crossing, toggle home and dangling verb.
     the removal: `.venv/bin/python scripts/refactor_measure.py direction
     --refresh`. After a merge conflict under that directory, keep the
     lines of both sides and the larger limit, then run it.
-  - A line is written by hand only to follow a module that was renamed or
-    split. A new part of a module in the circle joins it if it imports back
+  - A line is written by hand to follow a module that was renamed or split.
+    A new import that no other way can serve is added only with the
+    orchestrator's yes on the card, with a dated reason among the `#` lines at
+    the head of the file. A new part of a module in the circle joins it if it imports back
     into it, so hand the part what it needs.
 - A feature package reaches a core module in one of three ways (U331): the
   module is on `CORE_INTERFACE` and is imported itself; a listed module

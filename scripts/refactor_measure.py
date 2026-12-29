@@ -1105,11 +1105,12 @@ def direction_problems(
     out: list[str] = []
     if new:
         out.append(
-            f"a feature imports from a feature above it in PACKAGE_ORDER ({IMPORT_RULES_TEST}), "
-            "inside a function or not. Move what both need into the lower feature, or have the "
-            "caller above hand it in; an import only an annotation needs goes under "
-            f"TYPE_CHECKING. Never add a line to {DIRECTION_ALLOWANCES}/, except to write a line "
-            "it holds again where a module was renamed or split:\n  " + "\n  ".join(sorted(new))
+            "a feature imports from a feature above it. Fix it: move what both need into the "
+            "lower feature, have the caller above hand it in, or, for an annotation alone, put it "
+            "under TYPE_CHECKING. Only where none can be done, and with the orchestrator's yes on "
+            f"the card, add the lines below to {DIRECTION_ALLOWANCES}/<the first package>.txt with "
+            "a dated # reason at its head; a module renamed or split needs no yes. The order is "
+            f"PACKAGE_ORDER in {IMPORT_RULES_TEST}:\n  " + "\n  ".join(sorted(new))
         )
     if gone:
         out.append(
