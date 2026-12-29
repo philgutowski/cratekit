@@ -13,10 +13,12 @@ from types import MappingProxyType, SimpleNamespace
 import pytest
 
 from cratekit.core import config, rb_writer, session
+from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode
-from cratekit.intake import inbox_join, land_cli, land_native, native, rekordbox_check
+from cratekit.intake import inbox_join, land_cli, land_native, native, native_plan, rekordbox_check
 from cratekit.modules.outbound import pairs
 from cratekit.sync import twins
+from tests import test_delete_landed_removed as removals
 from tests import test_inbox_join as joins
 from tests import test_intake_land_account_playlists_native as acct
 from tests import test_intake_land_native as land
@@ -181,6 +183,19 @@ def _landed_alone(inbox, target: Path, toolbox: str) -> session.SessionRecord:
     return _newest(inbox.cfg)
 
 
+def test_the_copy_proves_the_landing_stood_so_its_removed_track_is_offered(inbox, monkeypatch):
+    """With no INBOX playlist made, the copy is what no database from before the landing holds."""
+    _make(inbox.cfg, "TOOLBOX", folder=True)
+    _account(monkeypatch, **{TOOLS: "TOOLBOX"})
+    inbox.lands({TOOLS: ("Warm Up Grooves", ("One",))}, "One")
+    assert _newest(inbox.cfg).detail[native.LANDED_ROWS_KEY]["playlists"] == [
+        inbox.id_of("Warm Up Grooves")]
+    removals._deletion_on(inbox.cfg, monkeypatch)
+    removals._baseline(inbox.cfg)
+    removals._remove_outright(inbox.cfg, inbox.content("One"))
+    assert removals._shown(removals._gated())["offered"] == 1
+
+
 # Not a working folder
 
 @pytest.mark.parametrize(
@@ -199,6 +214,18 @@ def test_a_year_folder_and_a_folder_a_setting_names_keep_the_inbox_playlist(
     assert inbox.reads() == {"Deep Cuts oct 26": ["One"]}
     assert "kept out of INBOX" not in shown and "warnings" not in shown
     assert _said(acted, land_native.INBOX_UNHOMED) == []
+
+
+def test_a_new_playlist_whose_copy_goes_to_a_folder_a_setting_names_keeps_its_inbox_one(
+        inbox, monkeypatch):
+    """``GUEST / TOOLBOX`` is there already, and its top folder is what the setting names."""
+    home = _make(inbox.cfg, "TOOLBOX", parent=_make(inbox.cfg, "GUEST", folder=True), folder=True)
+    _configured(inbox.cfg, monkeypatch, twin_homes={"TOOLBOX": "GUEST"})
+    _account(monkeypatch, **{TOOLS: "TOOLBOX"})
+    _acted, shown = inbox.lands({TOOLS: ("Warm Up Grooves", ("One",))}, "One")
+    assert inbox.reads() == {"Warm Up Grooves oct 26": ["One"]}
+    assert _held(inbox.cfg, home) == {"Warm Up Grooves": ["One"]}
+    assert "kept out of INBOX" not in shown
 
 
 def test_one_at_the_root_or_under_a_cratekit_tree_keeps_the_inbox_playlist(inbox):
@@ -245,16 +272,41 @@ def test_a_landing_holding_every_kind_gives_inbox_only_the_ones_with_no_working_
         SET, TOOLS]
 
 
-def test_jobs_named_outright_land_past_a_hand_made_playlist_of_the_name(inbox):
+@pytest.mark.parametrize("named", ["Harbour Night oct 26", "Harbour Night"])
+def test_jobs_named_outright_land_past_a_hand_made_playlist_of_the_name(inbox, named):
     """No INBOX playlist is planned, so one a person made of the name is not in the way."""
     from tests.test_inbox_split import _hand_jobs
 
     _paired(inbox, SET, "Harbour Night", GIG)
-    acct._made(inbox.cfg, inbox.root_id, "Harbour Night oct 26")
+    acct._made(inbox.cfg, inbox.root_id, named)
     jobs = _hand_jobs(inbox.cfg, {SET: ("Harbour Night", ("One",))})
     acct._staged(inbox.cfg, inbox.silence, "One")
     _acted, shown = inbox.land(["intake", "land", "--jobs", *jobs])
-    assert inbox.reads() == {"Harbour Night oct 26": []} and len(shown["kept out of INBOX"]) == 1
+    assert inbox.reads() == {named: []} and len(shown["kept out of INBOX"]) == 1
+
+
+def test_a_batch_takes_the_name_of_one_kept_out(inbox):
+    """The name it is claimed under is written nowhere, so two of one name are no defect."""
+    kept = native.PlaylistPlan(
+        name="Loose Ends", account=SET, members=(), working=f"{GIG} / Loose Ends")
+    plan = SimpleNamespace(
+        playlist="Loose Ends", makes_batch=lambda: True, playlists=(kept,),
+        playlist_named_free=False, root_id=inbox.root_id)
+    with acct._opened(inbox.cfg) as db:
+        native.assert_names_still_free(db, plan)
+        with pytest.raises(CratekitError):
+            native.assert_names_still_free(
+                db, SimpleNamespace(**{**vars(plan), "playlists": (replace(kept, working=""),)}))
+
+
+def test_one_that_gained_nothing_new_is_on_the_gate_and_warns_of_nothing(inbox):
+    acct._owned(inbox.cfg, inbox.silence, ("Held",))
+    _paired(inbox, SET, "Harbour Night", GIG)
+    acted, shown = inbox.lands({SET: ("Harbour Night", ("Held",))}, "Loose")
+    assert inbox.reads()[acct.INBOX_BATCH] == ["Loose"]
+    assert shown["kept out of INBOX"] == [
+        f"Harbour Night (lives in {GIG} / Harbour Night; 0 new track(s))"]
+    assert _said(acted, land_native.INBOX_WORKING) == []
 
 
 # The real playlist gone, or the pairs unread
@@ -265,11 +317,15 @@ def _gone(inbox, table_id: str) -> None:
         f"UPDATE djmdPlaylist SET {rb_writer.SOFT_DELETE_COLUMN} = 1 WHERE ID = ?", table_id)
 
 
-@pytest.mark.parametrize("what", ["playlist", "folder", "row"])
+@pytest.mark.parametrize("what", ["playlist", "folder", "row", "folder row", "kind"])
 def test_one_whose_real_playlist_is_gone_gets_its_inbox_playlist_and_why(inbox, what):
     row = _paired(inbox, SET, "Harbour Night", GIG)
     if what == "row":
         land._execute(inbox.cfg, "DELETE FROM djmdPlaylist WHERE ID = ?", row)
+    elif what == "folder row":
+        land._execute(inbox.cfg, "DELETE FROM djmdPlaylist WHERE ID = ?", inbox.id_of(GIG))
+    elif what == "kind":
+        land._execute(inbox.cfg, "UPDATE djmdPlaylist SET Attribute = 1 WHERE ID = ?", row)
     else:
         _gone(inbox, row if what == "playlist" else inbox.id_of(GIG))
     acted, shown = inbox.lands({SET: ("Harbour Night", ("One",))}, "One")
@@ -277,8 +333,18 @@ def test_one_whose_real_playlist_is_gone_gets_its_inbox_playlist_and_why(inbox, 
     assert "kept out of INBOX" not in shown
     (said,) = _said(acted, land_native.INBOX_UNHOMED)
     assert "Harbour Night keeps an INBOX playlist, Harbour Night oct 26, since" in said
-    assert ("the folder that held" if what == "folder" else "it is paired with is gone") in said
+    assert {"playlist": "it is paired with is gone", "row": "it is paired with is gone",
+            "kind": "is no ordinary playlist"}.get(what, "the folder that held") in said
     assert _said({"warnings": shown["warnings"]}, land_native.INBOX_UNHOMED) == [said]
+
+
+def test_one_deleted_from_inbox_whose_real_playlist_is_gone_too_is_said_once_as_deleted(inbox):
+    joins._first(inbox, "One")
+    joins._deletes(inbox, joins.WARMUP)
+    _gone(inbox, pairs.PairStore(inbox.cfg).get(joins.A).rekordbox_id)
+    acted, _shown = inbox.lands({joins.A: ("Sunset Warmup", ("One", "Two"))}, "Two")
+    assert inbox.reads() == {} and _said(acted, land_native.INBOX_UNHOMED) == []
+    assert len(_said(acted, land_native.INBOX_DELETED)) == 1
 
 
 def test_pairs_that_cannot_be_read_land_every_inbox_playlist_and_make_no_copy(inbox, monkeypatch):
@@ -341,6 +407,19 @@ def test_a_landing_with_one_in_a_working_folder_only_adds(inbox):
         playlists=(native.PlaylistPlan(
             name="Harbour Night", account=SET, members=(), working=f"{GIG} / Harbour Night"),))
     assert land_native.classify(plan).changes == 0
+
+
+def test_one_kept_out_pushes_no_inbox_playlist_down(inbox):
+    joins._first(inbox, "One")
+    kept = native.PlaylistPlan(
+        name="Harbour Night", account=SET, members=(), working=f"{GIG} / Harbour Night")
+    plan = SimpleNamespace(
+        root_id=inbox.root_id, old_display=None, raised={}, playlists=(kept,),
+        batch_playlist_id="a batch there already", to_add=lambda: (), analyze_playlist_id="")
+    with acct._opened(inbox.cfg) as db:
+        assert native_plan.inbox_moves(db, plan) == ()
+        made = SimpleNamespace(**{**vars(plan), "playlists": (replace(kept, working=""),)})
+        assert native_plan.inbox_moves(db, made)
 
 
 def test_rows_no_inbox_playlist_holds_are_read_off_standing_landings_alone():

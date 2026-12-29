@@ -165,7 +165,8 @@ For one playlist, `crate intake playlist REF --as-pass` (U1184) is the same
 pass, its envelope and its ways on `sync land`'s.
 
 It is an ordinary pass over those playlists, so everything below holds as
-written: their INBOX playlists, twins, marks and filing are a full pass's,
+written: their INBOX playlists (none for one that lives in a working folder,
+U1239), twins, marks and filing are a full pass's,
 and the next full pass does not take them again. Like every pass, it also
 lists and lands the tracks earlier taken playlists still owe, into their own
 INBOX playlists, and it leaves the downloads `crate organize` and `sync pair`

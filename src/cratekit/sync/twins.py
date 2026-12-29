@@ -281,9 +281,12 @@ class Shut:
             return "", "the rekordbox playlist it is paired with is gone"
         if not found.plain:
             return "", f"{found.name!r}, which it is paired with in rekordbox, is no ordinary playlist"
-        above = [db.get_playlist(ID=node) for node, _name in found.ancestors]
-        top = str(getattr(above[-1], "ParentID", None) or "") if above else ""
-        if any(row is None or rb_writer.node_removed(row) for row in above) or (
+        rows = [
+            db.get_playlist(ID=node)
+            for node in (playlist_id, *(node for node, _name in found.ancestors))
+        ]
+        top = str(getattr(rows[-1], "ParentID", None) or "")
+        if any(row is None or rb_writer.node_removed(row) for row in rows) or (
             top and top not in rb_writer.ROOT_PARENT_SENTINELS
         ):
             return "", f"the folder that held {found.name!r}, its rekordbox playlist, is gone"
