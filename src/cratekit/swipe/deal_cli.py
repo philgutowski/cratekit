@@ -4,8 +4,10 @@
 kind and live track count. ``deal`` gives a phone its next tracks by
 :func:`cratekit.swipe.deck.order`, from the whole library, one playlist or New
 downloads, the tracks added in the last ``swipe.new_days`` days (U1068), and
-records what it dealt beside the answers. Each dealt track carries the model's
-vocals answer and its energy band (U1023) beside the standing hand answers, and
+records what it dealt beside the answers. Each dealt track carries the
+vocals answer and the energy band (U1023) the library files it under, read by
+:mod:`cratekit.swipe.placed` (R-3329) and else as its file says, beside the
+answers a person set, and
 the day it was added to the library, which ``--order`` may deal by (U1046), and
 whether it is a favourite now, Pink, Blue or Purple or in All Favorites (U1063, U1066). Both read the database through
 ``rb_writer.read_only_copy`` and nothing else, and neither writes anything but
@@ -26,7 +28,7 @@ from typing import Any
 from cratekit.cli.output import Envelope
 from cratekit.core import active_taxonomy, config, rb_writer, routing, tags, taxonomy
 from cratekit.core.cause import CratekitError, refuse
-from cratekit.swipe import answers, deck, store
+from cratekit.swipe import answers, deck, placed, store
 from cratekit.swipe.cli import QUEUE
 
 _ORIGIN = ("swipe", "deal")
@@ -295,21 +297,30 @@ def energy_of(
     return answers.BAND_VALUES[bands.index(sub.id)], True
 
 
-def hand_energy(standing: answers.Recorded | None, *, peaked: bool) -> str | None:
+def hand_energy(
+    standing: answers.Recorded | None, *, peaked: bool, held: str | None = None,
+    marked: str | None = None,
+) -> str | None:
     """The energy band the phone shows chosen by hand (U1023), with Peak (U1126).
 
-    An answer still waiting is shown as sent. Otherwise a file that carries the
-    Peak mark is shown ``peak``, however the mark was set, since the mark is
-    where the track is filed; a Peak answer whose mark is gone shows nothing,
-    and any other answer shows as before.
+    An answer still waiting is shown as sent. ``held`` is the band playlist that
+    holds the track and ``marked`` the band of a file whose level carries the hand
+    mark (R-3329): where one holds it, that band is by hand when the mark or the
+    settled answer names it, and Peak always, since only a person files a track
+    there; a mark or an answer it contradicts says nothing.
+
+    With no band playlist to go by, a file that carries the Peak mark is shown
+    ``peak``, however the mark was set, then the marked level's band; a Peak answer
+    whose mark is gone shows nothing, and any other answer shows as before.
     """
     if standing is not None and standing.state is answers.State.WAITING:
         return standing.answer.value
+    settled = None if standing is None else standing.answer.value
+    if held is not None:
+        return held if held in (answers.PEAK, marked, settled) else None
     if peaked:
         return answers.PEAK
-    if standing is None or standing.answer.value == answers.PEAK:
-        return None
-    return standing.answer.value
+    return marked or (None if settled == answers.PEAK else settled)
 
 
 def _cut(cfg: config.Config) -> float | None:
@@ -379,12 +390,14 @@ def deal_items(
             }
             for cid, row in live.items() if cid in scope
         }
-    now = datetime.now(timezone.utc)
-    with store.open_store(cfg) as held:
-        chosen, left, standing = store.deal(
-            held, phone=phone, rows=facts, now=now, waits=waits(cfg),
-            count=count, seed=seed, released=released, sort=order, present=present,
-            added={cid: fact["added"] for cid, fact in facts.items() if fact["added"]})
+        now = datetime.now(timezone.utc)
+        with store.open_store(cfg) as held:
+            chosen, left, standing = store.deal(
+                held, phone=phone, rows=facts, now=now, waits=waits(cfg),
+                count=count, seed=seed, released=released, sort=order, present=present,
+                added={cid: fact["added"] for cid, fact in facts.items() if fact["added"]})
+        # The copy is still open, so only the tracks dealt are looked up (R-3329).
+        library = placed.read(cfg, db, declared, chosen)
     cut = _cut(cfg)
     items = []
     for content_id in chosen:
@@ -393,16 +406,20 @@ def deal_items(
         path = _track_file(cfg, fact["location"])
         band, split = energy_of(
             declared, fact["genre"], tags.read_energy_from_file(path) if path else None)
+        filed = library.band(declared, content_id, fact["genre"]) if declared and split else None
+        marked = band if path and band and tags.read_tag(path, "energyhand") else None
         # The Peak mark is read wherever the buttons are live (U1126), the split
         # unknown included, so a marked track never reads as unmarked there.
         peaked = bool(tags.read_tag(path, "peakhand")) if path and split is not False else False
         items.append({
             "content_id": content_id, **fact,
-            "vocals": _model_vocals(path, cut),
-            "hand_vocals": hand.vocals.answer.value if hand and hand.vocals else None,
-            "energy_band": band,
+            "vocals": library.vocals(content_id, _model_vocals(path, cut)),
+            "hand_vocals": library.hand_vocals(content_id, hand.vocals if hand else None),
+            # Peak is said by hand alone, so its track keeps the band of its level here.
+            "energy_band": band if filed in (None, answers.PEAK) else filed,
             "energy_split": split,
-            "hand_energy": hand_energy(hand.energy if hand else None, peaked=peaked),
+            "hand_energy": hand_energy(
+                hand.energy if hand else None, peaked=peaked, held=filed, marked=marked),
             "favorite": content_id in favoured,
         })
     return items, left

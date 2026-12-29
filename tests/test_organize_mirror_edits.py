@@ -338,6 +338,17 @@ def test_a_move_within_a_genre_keeps_the_genre_and_moves_the_energy_to_the_neare
     assert machine.genre_row("1") == GENRES["Deep House"]
 
 
+def test_a_band_moved_on_the_account_is_the_one_a_phone_is_dealt_as_now(machine):
+    from cratekit.swipe import deal_cli
+    machine.take_off("Deep House Low", "r1")
+    machine.put_in("Deep House High", "r1")
+    machine.run()
+    items, _left = deal_cli.deal_items(machine.cfg, "phone-a", count=9, playlist=None, seed=1)
+    (dealt,) = [one for one in items if one["content_id"] == "1"]
+    assert (dealt["energy_band"], dealt["hand_energy"]) == ("high", None)
+    assert tags.read_tag(machine.files["1"], "energyhand") is None, "nothing says a person chose it"
+
+
 def test_a_move_to_unsorted_clears_the_energy(machine):
     machine.take_off("Deep House Med", "r2")
     machine.put_in("Deep House Unsorted", "r2")
