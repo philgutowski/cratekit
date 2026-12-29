@@ -571,7 +571,7 @@ def _word_home(
     folder = _find_worded(db, worded.word, top, year)
     why = (
         _shut_why(folder.folder_id, top, shut)
-        or _marked_why(worded.word, top, shut, config.TWIN_NAME_HOMES_KEY)
+        or _marked_why(worded.word, top, shut, "outbound.twin_name_homes")
         or folder.why
     )
     if not why and shut.favorites and shut.favorites in folder.held:
@@ -592,7 +592,7 @@ def _find_worded(db: Any, word: str, top: str, year: str | int) -> Folder:
     return replace(folder, folder_id=node, held=_live_children(db, node))
 
 
-def _marked_why(name: str, top: str, shut: Shut, setting: str = config.TWIN_HOMES_KEY) -> str:
+def _marked_why(name: str, top: str, shut: Shut, setting: str = "outbound.twin_homes") -> str:
     """Why a mapped name an invisible mark hides something in is no folder to make, or ``""`` (U1204)."""
     from cratekit.sync import removed
 

@@ -71,7 +71,7 @@ description = "_word_home: drop the invisible mark refusal"
 file = "src/cratekit/sync/twins.py"
 surface = "user"
 tests = ["tests/test_twin_name_homes.py::test_a_top_that_is_never_a_home_is_refused_held_or_not_yet_made"]
-old = '''        or _marked_why(worded.word, top, shut, config.TWIN_NAME_HOMES_KEY)
+old = '''        or _marked_why(worded.word, top, shut, "outbound.twin_name_homes")
 '''
 new = ''''''
 
