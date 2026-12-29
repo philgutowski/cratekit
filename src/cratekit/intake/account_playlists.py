@@ -12,7 +12,8 @@ landing planned and nothing else, since ``acquire download`` stamps no id and
 staging holds partial downloads; a row only something close answers claims
 nothing. Owned tracks are mirrored too (U128, R-905), by their report's
 library files; anything else is LEFT and named. A rerun of a pass mirrors
-nothing twice. The hearts are tied the same way (U120), dated from the job's
+nothing twice, and natively a later landing joins the INBOX playlist the
+account playlist has (U1217, ``inbox_join``), so its claim is read whole. The hearts are tied the same way (U120), dated from the job's
 frozen row, and an owned heart joins too (U146).
 
 Layer: modules.
@@ -475,6 +476,7 @@ def claims(
     *,
     template: Any = None,
     mirrored: Iterable[str] = (),
+    whole: bool = False,
 ) -> tuple[Claim, ...]:
     """Each source's members in the account playlist's order, sources that hold none left out.
 
@@ -483,6 +485,8 @@ def claims(
     any other row is LEFT with why (U128). A file two rows answer is one
     member, at the first row's place. A playlist in ``mirrored`` holds only
     the new files and lists nothing left, since the earlier landing named them.
+    ``whole`` reads it like any other instead, for the landing that joins the
+    playlist that one made (U1217), and claims nothing for it without a new file.
     """
     if not found or not files:
         return ()
@@ -504,7 +508,7 @@ def claims(
                         seen.add(path)
                         members.append(_member(row, file=path))
                 continue
-            if rerun:
+            if rerun and not whole:
                 continue
             if row.state != OWNED:
                 left.append(_left(row, SUPPRESSED if row.state == SUPPRESSED else NOT_BROUGHT))
@@ -515,18 +519,44 @@ def claims(
             if row.paths not in seen:
                 seen.add(row.paths)
                 members.append(_member(row))
-        if members:
+        if members and not (rerun and all(one.file is None for one in members)):
             claimed.append(
-                Claim(source=source, members=tuple(members), left=() if rerun else tuple(left))
+                Claim(
+                    source=source, members=tuple(members),
+                    left=() if rerun and not whole else tuple(left),
+                )
             )
     return tuple(claimed)
 
 
-def split(cfg: config.Config, pass_name: str | None, files: Sequence[Path]) -> tuple[Claim, ...]:
+def one_each(claimed: Sequence[Claim]) -> tuple[Claim, ...]:
+    """One claim per account playlist, the newest job's list, the older jobs' files after it (U1217).
+
+    Two jobs of one account playlist landed together would otherwise make it
+    two INBOX playlists.
+    """
+    found: dict[str, Claim] = {}
+    for one in claimed:
+        older = found.pop(one.source.playlist_id, None)
+        if older is not None:
+            mine = set(one.files)
+            last = max(len(one.source.rows), *(member.position for member in one.members))
+            more = [member for member in older.members if member.file not in (None, *mine)]
+            one = replace(one, members=(
+                *one.members,
+                *(replace(member, position=last + at) for at, member in enumerate(more, start=1)),
+            ))
+        found[one.source.playlist_id] = one
+    return tuple(found.values())
+
+
+def split(
+    cfg: config.Config, pass_name: str | None, files: Sequence[Path], *, whole: bool = False
+) -> tuple[Claim, ...]:
     """What each playlist of the account the pass swept holds of this landing.
 
     Nothing for a landing given no pass, whose files nobody can trace to a
-    playlist, and nothing for a plan of no files.
+    playlist, and nothing for a plan of no files. ``whole`` as :func:`claims`.
     """
     if not pass_name or not files:
         return ()
@@ -538,6 +568,7 @@ def split(cfg: config.Config, pass_name: str | None, files: Sequence[Path]) -> t
         files,
         template=match_cli.library_template(cfg),
         mirrored=mirrored(cfg, pass_name),
+        whole=whole,
     )
 
 
@@ -843,7 +874,8 @@ def mirrored_jobs(cfg: config.Config, job_ids: Iterable[str]) -> frozenset[str]:
 
 
 def split_jobs(
-    cfg: config.Config, named: Sequence[tuple[jobs.Job, str]], files: Sequence[Path]
+    cfg: config.Config, named: Sequence[tuple[jobs.Job, str]], files: Sequence[Path], *,
+    whole: bool = False,
 ) -> tuple[Claim, ...]:
     """What each job named outright holds of this landing, :func:`split`'s rule (U1171)."""
     if not named or not files:
@@ -853,4 +885,5 @@ def split_jobs(
         files,
         template=match_cli.library_template(cfg),
         mirrored=mirrored_jobs(cfg, [job.job_id for job, _name in named]),
+        whole=whole,
     )

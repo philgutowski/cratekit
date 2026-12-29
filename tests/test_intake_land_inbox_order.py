@@ -155,7 +155,8 @@ def test_the_plan_names_a_row_any_count_of_new_playlists_moves_not_only_the_most
     # An account playlist and the batch playlist at most: with both, X stays at
     # 4; with one, it moves to 3, so it is named.
     plan = SimpleNamespace(
-        root_id=root_id, old_display=OLD, playlists=("an account playlist",),
+        root_id=root_id, old_display=OLD, raised={},
+        playlists=(native.PlaylistPlan("an account playlist", "pl-a", ()),),
         batch_playlist_id="", playlist="2026-12-12 not there", analyze_playlist_id=analyze,
         to_add=lambda: ("a row",),
     )

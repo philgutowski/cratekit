@@ -286,15 +286,23 @@ def test_the_digest_names_every_row_so_another_row_is_another_plan():
 
 def test_a_same_pass_twin_recorded_since_u128_is_not_taken_for_the_mirror(
         native_library, silence, offline):
-    """A later landing of the same pass makes ``Name 2`` with the same account and pass keys."""
+    """A landing before U1217 made ``Name 2`` for a pass's late file, with the same account and pass keys."""
     cfg, root_id = native_library
     _owned(cfg, silence, ("Held1",))
     swept(cfg, {"pl-a": (ACCOUNT, ("Held1", "New1", "Late"))})
     _stage(cfg, silence, "New1")
     _landed(cfg)
+    mirror_id = _playlist_id(cfg, INBOX_NAME)
     _stage(cfg, silence, "Late")
     _landed(cfg)
-    twin_id = _playlist_id(cfg, f"{INBOX_NAME} 2")
+    twin_id = _new_playlist(cfg, f"{INBOX_NAME} 2", root_id)
+    late = _query(cfg, "SELECT ID FROM djmdContent WHERE Title = 'Late'")[0][0]
+    with _handle(cfg) as handle:
+        rb_writer.add_memberships(handle, handle.get_playlist(ID=twin_id), [str(late)])
+        rb_writer.commit_guarded(handle)
+    newest = max(session.records(cfg), key=lambda one: one.started)
+    second = session.log_path(newest.session_id, cfg)
+    second.write_text(second.read_text().replace(f'"id": "{mirror_id}"', f'"id": "{twin_id}"'))
     assert _live_members(cfg, twin_id) == ["Late"]
     playlist_id = _emptied(cfg)
     acted, refused = _acted()

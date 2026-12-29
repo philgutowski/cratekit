@@ -14,6 +14,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any, Callable, Iterable, TypeVar
 
+from cratekit.acquire import match_cli
 from cratekit.cli.output import Envelope, approving_actor, digest_of
 from cratekit.core import analysis_store, config, jobs, rb_writer, session
 from cratekit.core.cause import CratekitError, Outcome, Remedy, refuse
@@ -22,6 +23,7 @@ from cratekit.intake import (
     batch_name,
     drift,
     filing,
+    inbox_join,
     inbox_order,
     ingest,
     label_filing,
@@ -197,7 +199,8 @@ def _plan(identity: dict[str, Any], items: list, count: int) -> dict[str, Any]:
 
 
 def split_facts(
-    entries: list[tuple[str, str, int, int]], rest: int, *, left: int = 0, homed: int = 0
+    entries: list[tuple[str, str, int, int]], rest: int, *, left: int = 0, homed: int = 0,
+    joined: Mapping[int, str] | None = None,
 ) -> dict[str, Any]:
     """The account playlists on a gate screen, each by the name it lands as (U113).
 
@@ -205,14 +208,21 @@ def split_facts(
     what the batch playlist keeps, ``left`` the rows no INBOX playlist holds,
     and ``homed`` the unclaimed rows the batch leaves to their own home
     (U1121), which only the native medium places. ONE WORDING FOR BOTH MEDIA.
+    ``joined`` words the entries, by place, that join the INBOX playlist they
+    have (U1217), which only the native medium does.
     """
+    said = joined or {}
     facts: dict[str, Any] = {
         "account playlists": [
-            f"{name} ({count} file(s)"
-            + (f", {owned} already in the library" if owned else "")
+            f"{name} ("
+            + (
+                said[at]
+                if at in said
+                else f"{count} file(s)" + (f", {owned} already in the library" if owned else "")
+            )
             + ")"
             + (f", the account's {account}" if account and name != account else "")
-            for name, account, count, owned in entries
+            for at, (name, account, count, owned) in enumerate(entries)
         ],
         "batch playlist holds": (
             f"{rest} file(s) no account playlist claimed"
@@ -472,10 +482,19 @@ def _native_shown(rows: native.NativePlan, *, folder: Path, target: Path) -> dic
     if rows.playlists:
         claimed = {str(t) for one in rows.playlists for t in one.targets}
         rest = rows.batch_targets()
+        settled = [one.settled() for one in rows.playlists]
         shown.update(
             split_facts(
-                [(one.name, one.account_name, len(one.members), one.owned) for one in rows.playlists],
+                [
+                    (each.name if each else one.name, one.account_name, len(one.members), one.owned)
+                    for one, each in zip(rows.playlists, settled, strict=True)
+                ],
                 len(rest),
+                joined={
+                    at: one.joined.said(each)
+                    for at, (one, each) in enumerate(zip(rows.playlists, settled, strict=True))
+                    if one.joined is not None and each is not None
+                },
                 left=sum(len(one.left) for one in rows.playlists) + len(rows.unplanned_left),
                 homed=sum(1 for one in dict.fromkeys(rows.homed) if one not in claimed),
             )
@@ -618,6 +637,7 @@ def _native_reported(payload: dict, landed: landing.LandedNative) -> dict:
             "action": PLAYLIST, "playlist": written.name, "id": written.playlist_id,
             "account": written.account, "count": written.tracks, "tree": collection.tree_id,
             "session": session_id,
+            **({"joined": True, "added": len(written.settled.adds)} if written.settled else {}),
         }
         for written in collection.playlists
     )
@@ -1016,16 +1036,28 @@ def native_planner(
                 leftovers = native.leftover_set_inbox(
                     reads, db, set_job_id, root_id, inbox_name, keep_id=batch_playlist_id
                 )
-            if claims and getattr(ctx.args, "job_ids", None):
+            # THE INBOX PLAYLIST EACH ACCOUNT PLAYLIST HAS (U1217), by the records.
+            landed = inbox_join.read(reads, strict=bool(claims))
+            wanted = account_playlists.one_each(claims)
+            display = inbox_order.archive_display(declared)
+            root_id = native.anchored_intake_root(db, tree_id, registry)
+            joins = {
+                account: found for one in wanted
+                if (account := one.source.playlist_id) in landed.by_account
+                and (found := inbox_join.find(db, root_id, landed.by_account[account], display=display))
+            }
+            if wanted and getattr(ctx.args, "job_ids", None):
                 # A PLAYLIST OF THE NAME MADE BY HAND IS NEVER DOUBLED (U1171).
                 from cratekit.intake import split as inbox_split  # noqa: PLC0415 - the verb's engine
 
                 inbox_split.refuse_hand_made(
-                    reads, db, native.anchored_intake_root(db, tree_id, registry), claims
+                    reads, db, root_id,
+                    [one for one in wanted if one.source.playlist_id not in joins],
                 )
             split, emptied = _native_split(
-                db, cfg, claims, tree_id=tree_id, registry=registry, batch=inbox_name, target=target,
+                db, cfg, wanted, root_id=root_id, batch=inbox_name, target=target,
                 reserved=(without,) if without and set_job is None else (),
+                joins=joins, records=reads,
             )
             # EACH UNPAIRED ACCOUNT PLAYLIST'S TWIN (U149), on this handle.
             from cratekit.favorites import backfill, placement  # noqa: PLC0415 - toggleable
@@ -1063,7 +1095,7 @@ def native_planner(
                 set_job_id=set_job_id, inbox_leftovers=leftovers,
                 inbox_found_by_name=inbox_found_by_name, labels=label_plan(db, files),
                 twins=landing_twins,
-                old_display=inbox_order.archive_display(declared),
+                old_display=display, raised=landed.raised,
                 # THE BATCH NAMED FOR WHAT IT HOLDS (U1121), never a set's.
                 batch_without_hearts=without if set_job is None else "",
             )
@@ -1140,10 +1172,11 @@ def landed_warnings(
 
 
 def _native_split(
-    db, cfg: config.Config, claims: tuple[account_playlists.Claim, ...], *, tree_id: str,
-    registry, batch: str, target: Path, reserved: tuple[str, ...] = (),
+    db, cfg: config.Config, claims: tuple[account_playlists.Claim, ...], *, root_id: str,
+    batch: str, target: Path, reserved: tuple[str, ...] = (),
+    joins: Mapping[str, inbox_join.Found], records: config.Config,
 ) -> tuple[tuple[native.PlaylistPlan, ...], tuple[tuple[str, account_playlists.Left], ...]]:
-    """Each account playlist named against the database's INBOX, on the write handle.
+    """Each account playlist joined to the INBOX playlist it has, or named against INBOX, on the write handle.
 
     Numbered past ``batch`` and every name ``reserved``, the name the batch
     takes once its hearts went home (U1162), so no two share a name whichever
@@ -1152,30 +1185,70 @@ def _native_split(
     AND EACH OWNED TRACK'S ROW FOUND BY PATH ON THE SAME HANDLE (U128), so the
     digest names the rows the apply adds. Answers the playlists and the left
     rows of the ones left holding nothing.
+
+    ``joins`` is the live INBOX playlist each account playlist has (U1217), whose
+    claim takes that playlist's name and rows; the others are named past every
+    name those take too, so a claim that joins none is planned as it was before
+    any joined. ``records`` is the library whose jobs and files are read.
     """
     if not claims:
         return (), ()
-    held = (*native.inbox_held(db, native.anchored_intake_root(db, tree_id, registry)), *reserved)
-    named = account_playlists.named(claims, held, batch=batch)
+    held = [*native.inbox_held(db, root_id), *reserved]
+    given: dict[str, tuple[str, str]] = {}
+    for claim in claims:
+        account = claim.source.playlist_id
+        if account in joins:
+            given[account] = inbox_join.new_name(
+                joins[account], claim.source.name, [*held, batch]
+            )
+            held.append(given[account][0])
+    fresh = iter(account_playlists.named(
+        [one for one in claims if one.source.playlist_id not in joins], held, batch=batch
+    ))
+    named = tuple(
+        replace(
+            account_playlists.named([one], (), batch="")[0], name=given[one.source.playlist_id][0]
+        )
+        if one.source.playlist_id in joins
+        else next(fresh)
+        for one in claims
+    )
     names = {Path(path).name for one in named for member in one.members for path in member.paths}
     resolved, emptied = account_playlists.resolve_owned(
         cfg, named, native.candidate_rows(db, names)
     )
-    return (
-        tuple(
+    earlier = inbox_join.Earlier(records)
+    rows = {one.source.playlist_id: one.source.rows for one in claims}
+    planned: list[native.PlaylistPlan] = []
+    for claimed in resolved:
+        joined = None
+        if claimed.playlist_id in joins:
+            found = joins[claimed.playlist_id]
+            on_rows = native.content_ids_for(db, cfg, [target / one.name for one in claimed.files])
+            claimed, joined = inbox_join.plan(
+                records, db, found, claimed, rows[claimed.playlist_id],
+                listed=earlier.of(claimed.playlist_id, found.recorded),
+                landing={
+                    one: on_rows[str(target / one.name)]
+                    for one in claimed.files if str(target / one.name) in on_rows
+                },
+                given=given[claimed.playlist_id][1],
+                template=match_cli.library_template(records),
+            )
+        planned.append(
             native.PlaylistPlan(
                 name=claimed.name, account=claimed.playlist_id, account_name=claimed.account_name,
-                left=claimed.left, job_id=claimed.job_id, members=tuple(
-                    native.PlaylistMember(target=target / member.file.name, member=member)
+                left=claimed.left, job_id=claimed.job_id, joined=joined, members=tuple(
+                    native.PlaylistMember(
+                        target=target / member.file.name, member=member, content_id=member.row
+                    )
                     if member.file is not None
                     else native.PlaylistMember(content_id=member.row, member=member)
                     for member in claimed.members
                 ),
             )
-            for claimed in resolved
-        ),
-        emptied,
-    )
+        )
+    return tuple(planned), emptied
 
 
 def _apply_landing_archive(cfg, archived) -> list[dict[str, str]]:
@@ -1478,7 +1551,9 @@ def classify(rows: native.NativePlan) -> rehearsal_rule.Classified:
     gaps would move (R-2585, ``rows.gaps``), and so in each playlist the filing
     after it files into, its genre Favorites among them, with each part of that
     filing that could not be read before it runs (U1096), and each row already in
-    INBOX that putting INBOX newest first moves (U1119). A file whose target
+    INBOX that putting INBOX newest first moves (U1119), and each INBOX playlist
+    an account playlist already has that the landing adds to, orders, renames or
+    brings back from Archive (U1217). A file whose target
     is occupied is neither: the move asks again at the move and refuses it
     alone, never replacing what is there. Any other write the landing makes is
     to a row or playlist it made, and the guarded writer's adds only mark
@@ -1510,6 +1585,11 @@ def classify(rows: native.NativePlan) -> rehearsal_rule.Classified:
                 for month in hearts.creates
             )
     changed.extend(gap_changes(rows.gaps))
+    # EVERY JOINED PLAYLIST IT WRITES (U1217): its rows, name, place and order.
+    for one in getattr(rows, "playlists", ()):
+        settled = one.settled()
+        if one.joined is not None and settled is not None:
+            changed.extend(one.joined.changes(settled))
     # INBOX NEWEST FIRST (U1119): a row already in INBOX the new playlists push down.
     changed.extend(
         f"the playlist {key} already in INBOX at place {place} moves, as INBOX is put newest first"

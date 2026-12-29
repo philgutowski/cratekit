@@ -43,6 +43,8 @@ from cratekit.intake.native import (
 from cratekit.write import metadata, metadata_cli, numbers, routing_pass, row_link, trees
 
 if TYPE_CHECKING:
+    from datetime import datetime
+
     from cratekit.favorites import colour as colour_mod
     from cratekit.intake.account_playlists import Left
 
@@ -152,6 +154,7 @@ def plan_rows(
     set_job_id: str = "", inbox_leftovers: Sequence[str] = (), inbox_found_by_name: bool = False,
     labels: label_filing.LabelPlan | None = None, twins: Sequence[Any] = (),
     old_display: str | None = None, batch_without_hearts: str = "",
+    raised: Mapping[str, datetime] | None = None,
 ) -> NativePlan:
     """Plan one row per file and one playlist, against the open database.
 
@@ -268,7 +271,7 @@ def plan_rows(
         drift_cut=drift_cut, dyn_blocked=dyn_blocked,
         twins=tuple(one for one in twins if one.account_id in written_for),
         analyze_playlist_id=str(found.ID) if found is not None else "",
-        old_display=old_display,
+        old_display=old_display, raised=dict(raised or {}),
     )
     planned = replace(planned, gaps=gap_closing(db, planned))
     planned = replace(planned, inbox_moves=inbox_moves(db, planned))
@@ -299,8 +302,9 @@ def added_to(db: Any, plan: NativePlan) -> tuple[str, ...]:
     name under the root; Analyze when a row is added; All Favorites and every
     month the hearts go to, under the folder or beside a source at the root;
     the set's playlist, recorded or by name under its folder; each label year
-    playlist. An account playlist and a twin are always made, so they hold no
-    row yet. A WIDER NET COUNTS MORE, NEVER LESS: a playlist named here that
+    playlist. A twin and a new account playlist are made, so they hold no row
+    yet, and a joined one (U1217) is numbered whole by its own write, which the
+    plan names beside it. A WIDER NET COUNTS MORE, NEVER LESS: a playlist named here that
     the write then leaves alone only asks a rehearsal it did not need.
     """
     found: list[Any] = []
@@ -333,16 +337,30 @@ def inbox_moves(db: Any, plan: NativePlan) -> tuple[tuple[str, int], ...]:
     count from none to all is read and a row any of them moves is named. A
     WIDER NET COUNTS MORE, NEVER LESS, as :func:`added_to` says.
     """
-    from datetime import datetime
+    from datetime import datetime  # noqa: PLC0415 - beside its one use
 
-    found = [one for _row, one in native.inbox_children(db, plan.root_id, plan.old_display)]
+    stamp = datetime.now()
+    joins = {
+        one.joined.playlist_id: settled
+        for one in plan.playlists
+        if one.joined is not None and (settled := one.settled()) is not None
+    }
+    raised = {**plan.raised, **{key: stamp for key, one in joins.items() if one.adds}}
+    found = [
+        one for _row, one in native.inbox_children(db, plan.root_id, plan.old_display, raised=raised)
+    ]
     now = {one.playlist_id: one.seq for one in found}
-    makes = len(plan.playlists) + (
+    makes = len(plan.playlists) - len(joins) + (
         0 if plan.batch_playlist_id or native.batch_playlist_named(db, plan, plan.root_id) else 1
     )
     analyze = bool(plan.to_add()) and not plan.analyze_playlist_id
     top = max(now.values(), default=0)
-    stamp = datetime.now()
+    # ONE BACK FROM ARCHIVE JOINS THE FOLDER (U1217), at its end until the order.
+    back = [
+        inbox_order.Child(key, inbox_order.SORTED, stamp, top + at)
+        for at, key in enumerate((key for key, one in joins.items() if one.returns), start=1)
+    ]
+    found, top = [*found, *back], top + len(back)
     moved: set[str] = set()
     for count in range(makes + 1):
         made = [

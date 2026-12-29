@@ -325,7 +325,7 @@ def ours(entry: Recorded, *, pass_name: str, account: str, name: str, job: str =
     """Whether the entry names the INBOX mirror of this account playlist in this pass.
 
     By the account's identifier since U128, by its name EXACTLY before, since a
-    second landing's ``Name 2`` holds only that landing's new files. A job
+    second landing's ``Name 2`` held only that landing's new files. A job
     named outright (U1171) is its entry's by that job and account alone.
     """
     if job:
@@ -370,7 +370,7 @@ def locate(
     """The one INBOX playlist the account playlist was mirrored into, or why there is none.
 
     THE FIRST RECORDED IS THE MIRROR, since a later landing of the pass made a
-    ``Name 2`` with only its new files. It is refused by name when live outside
+    ``Name 2`` with only its new files before U1217 joined the first. It is refused by name when live outside
     INBOX, and listed when gone. THE NAME IS ASKED ONLY WHEN NO RECORD NAMES
     IT: the account's, and the dated one an intake file recorded
     (``recorded_name``), only of playlists no record gives another pass or
