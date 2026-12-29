@@ -43,8 +43,6 @@ from tests.test_intake_land_native import native_library as native_library  # no
 from tests.test_intake_land_native import silence as silence  # noqa: PLC0414
 
 GATE = split_cli.APPROVE_GATE
-#: Today, as a rotation run beside the split reads it: every playlist here was made just now.
-DAY = date.today()
 #: The landing of no pass on the pinned day, and its INBOX playlist (U1162).
 BATCH = "2026-10-03 Downloads"
 BATCH_PLAYLIST = "Downloads oct 26"
@@ -337,7 +335,7 @@ def test_a_split_leaves_inbox_in_order_and_its_plan_names_each_row_that_moves(
     # THE ROTATION READS THE SAME ORDER, so it has nothing to write.
     with _handle(cfg) as handle:
         plan = rotate.plan_rotation(
-            cfg, handle, declared=DECLARED, registry=tree_registry.read(cfg), today=DAY
+            cfg, handle, declared=DECLARED, registry=tree_registry.read(cfg), today=date.today()
         )
     assert not plan.repositioned
 
@@ -377,7 +375,7 @@ def test_a_split_names_every_move_it_makes_beside_an_adopted_a_joined_and_a_held
     ]
     with _handle(cfg) as handle:
         plan = rotate.plan_rotation(
-            cfg, handle, declared=DECLARED, registry=tree_registry.read(cfg), today=DAY
+            cfg, handle, declared=DECLARED, registry=tree_registry.read(cfg), today=date.today()
         )
     assert not plan.repositioned
 
