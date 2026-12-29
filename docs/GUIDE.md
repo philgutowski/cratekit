@@ -5083,8 +5083,8 @@ crate inbox rotate
     record it would write; wait, then run it again. A run stopped part way
     leaves every file readable, and the next one finishes.
   - It never opens a backup, a snapshot, the rekordbox database or a music
-    file. A backup or snapshot taken before still holds what it held, and the
-    account is not signed out.
+    file. A backup or snapshot taken before still holds what it held, and nothing
+    is signed out.
 - `inbox rotate` moves a batch older than `reports.intake_stale_days` (30)
   into `INBOX / Archive / <year>`, the year of the batch's creation, making
   the year folder when it is absent, and keeps it there for good: it removes
