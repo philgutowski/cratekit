@@ -57,6 +57,16 @@ public enum BackupCall {
     /// The reason a job a person cancelled ends with, which the engine would run again.
     public static let cancelled = "cancelled"
 
+    /// What rclone's message holds when the destination has no room left: a
+    /// disk's own words, then what the storage services answer. The verb gives
+    /// a failed transfer one reason, so its message tells this one apart. Each
+    /// try would leave another unfinished snapshot folder there (U1243).
+    public static let noRoom = [
+        "no space left on device", "file too big for remaining disk space", "insufficient storage",
+        "storage quota", "storagequotaexceeded", "insufficient_space", "insufficient space", "storage cap exceeded",
+    ]
+    public static let noRoomSaid = "The backup destination has no room left. Make room there, then back up again."
+
     /// The warning a job already open carries when the verb reports it rather
     /// than filing a second, `backup.cli.ALREADY_QUEUED`; a Python test holds
     /// it to the verb. Such a job may have been asked with a check or the
@@ -255,6 +265,11 @@ public enum BackupEnding: Equatable, Sendable {
         while let next = chain.last?.inner { chain.append(next) }
         let listed = (cause.detail["permanent_reasons"]?.arrayValue ?? []).compactMap { $0.stringValue }
         let reasons = chain.map { $0.reason } + listed
+        if let full = chain.first(where: { one in
+            one.reason == "backup-transfer-failed" && BackupCall.noRoom.contains { one.message.lowercased().contains($0) }
+        }) {
+            return .refused(words: BackupCall.noRoomSaid, message: full.message, retry: .settled)
+        }
         // One the engine calls retryable is, whatever permanent one it wraps,
         // but for a job a person cancelled.
         let again = cause.retryable && !reasons.contains(BackupCall.cancelled)

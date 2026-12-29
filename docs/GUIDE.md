@@ -541,7 +541,7 @@ because the library drive was away and the drive is back. It stays owed until a
 backup of that portion succeeds, from the app or the terminal, and a retry waits
 for rekordbox and any other run as every backup does. A refusal a retry cannot
 settle (no library proven on the drive, another library's drive or destination,
-a destination not set, rclone missing, a damaged backup record) and a job you
+a destination not set, rclone missing, a damaged backup record, a backup destination with no room left) and a job you
 cancelled are said and left until something changes:
 the drive comes back, rekordbox quits (the database), the next day's files time
 comes, or you use Back up now. Library says which portion is owed, why the last
@@ -6388,9 +6388,11 @@ answers. `crate setup` reads the same markers when the module is on and refuses
 another library's destination before saving, and doctor's
 `backup.destinations` says whose each one is. `db_dest_root` **may** be shared:
 each dated snapshot carries its own marker, the analysis share is kept per
-identity, and a restore with no stamp takes the newest of the eight newest
-snapshots marked for this library, so a library whose snapshots are more than
-eight behind another's on the same root is restored by naming its stamp.
+identity, and a restore with no stamp takes the newest snapshot marked for this
+library among the eight newest that carry a marker, so a library whose
+snapshots are more than eight behind another's on the same root is restored by
+naming its stamp. A copy that never finished carries no marker and is stepped
+over without counting, among the 48 newest folders at most (U1243).
 
 A quick run that completes resets the files age, since the remote then holds
 everything. A skip resets it too, because the comparison proved nothing

@@ -303,11 +303,11 @@ final class BackupRunTests: XCTestCase {
 
     // MARK: which failure is worth trying again (U1243)
 
-    private func refused(_ reason: String, retryable: Bool = false, listed: [String] = []) -> BackupEnding {
+    private func refused(_ reason: String, retryable: Bool = false, listed: [String] = [], said: String = "said") -> BackupEnding {
         let detail = listed.isEmpty ? "{}" : "{\"permanent_reasons\": [\(listed.map { "\"\($0)\"" }.joined(separator: ", "))]}"
         func cause(_ reason: String, _ detail: String, inner: String) -> String {
             """
-            {"reason": "\(reason)", "code": 1, "message": "\(reason) said",
+            {"reason": "\(reason)", "code": 1, "message": "\(reason) \(said)",
              "remediation": {"remedy": null, "steps": [], "doc": null}, "scope": "run", "retryable": \(retryable),
              "origin": [], "detail": \(detail), "inner": \(inner)}
             """
@@ -327,6 +327,18 @@ final class BackupRunTests: XCTestCase {
         XCTAssertEqual(refused("library-root-unproven", retryable: true).retry, .later)
         XCTAssertEqual(refused("cancelled", retryable: true).retry, .settled, "a job a person cancelled ran again")
         XCTAssertEqual(BackupEnding.failed("no envelope").retry, .later)
+    }
+
+    func testADestinationWithNoRoomIsLeftUntilSomethingChanges() {
+        // rclone 1.60.1's own words over a full disk, driven.
+        for said in ["Failed to copy: preallocate: file too big for remaining disk space",
+                     "write master.db: no space left on device", "googleapi: Error 403: storageQuotaExceeded"] {
+            let ending = refused("backup-transfer-failed", retryable: true, said: said)
+            XCTAssertEqual(ending.retry, .settled, said)
+            XCTAssertEqual(ending.lines.first?.text, "Not backed up: \(BackupCall.noRoomSaid)")
+        }
+        let dropped = refused("backup-transfer-failed", retryable: true, said: "dial tcp: no such host")
+        XCTAssertEqual(dropped.retry, .later)
     }
 
     func testTwoPortionsRefusedApartAreLeftOnlyWhenNeitherCanBeRetried() {

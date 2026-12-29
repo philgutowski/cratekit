@@ -249,6 +249,7 @@ def test_the_refusals_the_app_tries_again_or_leaves_are_reasons_the_verb_gives()
     assert named["driveAway"] and named["settled"], named
     assert 'cancelled = "cancelled"' in source
     others = {"backup-facts-unreadable", "cancelled"}
+    assert 'reason == "backup-transfer-failed"' in source and "backup-transfer-failed" in cause.REASONS
     assert others <= set(cause.REASONS)
     assert named["driveAway"] | named["settled"] <= {str(refusal) for refusal in backup.REFUSALS} | others, named
     assert not named["driveAway"] & named["settled"], named
