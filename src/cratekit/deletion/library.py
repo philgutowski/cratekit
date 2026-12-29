@@ -425,6 +425,8 @@ class LandedRead:
     #: R-3304. The recorded columns of every row of both, by content id, for
     #: ``intake.undone``, which names each file still there with what lands it again.
     lost: Mapping[str, Mapping[str, Any]] = MappingProxyType({})
+    #: The content id of the last landing to record each path, whatever became of it.
+    latest: Mapping[str, str] = MappingProxyType({})
 
     def unasked(self, numbered: Iterable[str], *, unproven: bool = False) -> int:
         """How many rolled back landings, or ``unproven`` ones, hold an absent row no
@@ -518,6 +520,7 @@ def landed_absences(
     rolled_back: list[frozenset[str]] = []
     unproven: list[frozenset[str]] = []
     lost: dict[str, Mapping[str, Any]] = {}
+    latest: dict[str, str] = {}
     for landed, sequence in _records(details, LANDED_ROWS_KEY, database_identity):
         rows: list[tuple[str, Mapping[str, Any], str]] = []
         for columns, entry in _columns_of(landed):
@@ -526,6 +529,7 @@ def landed_absences(
                 continue
             uuid = entry.get(LANDED_UUID_KEY)
             rows.append((content_id, columns, uuid if isinstance(uuid, str) else ""))
+            latest[str(columns.get("FolderPath") or "")] = content_id
         absent = [
             (content_id, columns) for content_id, columns, _uuid in rows if content_id not in held
         ]
@@ -556,7 +560,7 @@ def landed_absences(
     return LandedRead(
         absent={key: found[key] for key in sorted(found)}, rolled_back=tuple(rolled_back),
         unproven=tuple(unproven),
-        lost=lost,
+        lost=lost, latest=latest,
     )
 
 

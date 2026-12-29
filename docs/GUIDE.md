@@ -6601,12 +6601,14 @@ the restore undid is in no collection, so it stays on Tidal. Its landed file is
 still in the library, since a restore moves no music, and is never downloaded
 beside it (R-3304). The restore names each such file with the command that lands
 it again, `crate intake file FILE`, under `restore-landings-undone` and in the
-answer's `landings_undone` total, and each `sync pair` names those its pairs
+answer's `landings_undone` total, with how many were not found where their
+landing put them, and each `sync pair` names those its pairs
 list under `sync-pair-landing-undone` until you run it; the sync after that puts
 the track in its rekordbox playlist. `intake land` refuses the folder, since the
 library owns it. A file moved since is only counted: run the same command on
 where it is now. A track whose file is not where its landing put it waits where
-a sync had queued it, and is queued for download where none had. Landings that could not be read are
+a sync had queued it, and is queued for download where none had. A track another
+landed row holds is that row, and its undone file is named by the restore alone. Landings that could not be read are
 said under `restore-landings-unread`, the restore standing. A track taken off Tidal or a rekordbox playlist since the last
 sync that database holds may come back, so take it off again after that sync. A
 refused or dry run, one with `--target`, and one that failed with the database

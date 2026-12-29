@@ -7,7 +7,7 @@ file`` adds the row of a file already there, so that is the command each is name
 
 TOLD BY THE DELETION PASS'S OWN RULE (:func:`cratekit.deletion.library.landed_absences`),
 so a row removed by hand from a landing that stands, or one a recorded removal took,
-is none of these. A landing with no playlist of its own whose every row is gone cannot
+is none of these, nor is a file landed again whose later row was taken out. A landing with no playlist of its own whose every row is gone cannot
 be told from one removed by hand, and is given here too, so a reader says what is
 there and never why.
 
@@ -29,7 +29,10 @@ from cratekit.intake import native
 
 @dataclass(frozen=True, slots=True)
 class Undone:
-    """One such file: ``there`` where it still stands, ``row`` the live row that holds it again."""
+    """One such file: ``there`` where it still stands, ``row`` the live row that holds it again.
+
+    ``path`` is as the landing recorded it where no rule maps that to this machine.
+    """
 
     path: Path
     artist: str
@@ -70,12 +73,14 @@ def undone(cfg: config.Config, db: Any, details: Iterable[Mapping[str, Any]]) ->
     )
     rules = [locations.PrefixRule(*pair) for pair in cfg.resolved_prefix_map()]
     named: dict[Path, Mapping[str, Any]] = {}
-    for columns in read.lost.values():
-        at = locations.resolve_recorded_path(
-            str(columns.get("FolderPath") or ""), root=cfg.library.root, prefix_map=rules
-        )
-        if at.path is not None:
-            named[Path(at.path)] = columns
+    again: set[Path] = set()
+    for content_id, columns in read.lost.items():
+        recorded = str(columns.get("FolderPath") or "")
+        at = locations.resolve_recorded_path(recorded, root=cfg.library.root, prefix_map=rules)
+        path = Path(at.path or recorded)
+        named[path] = columns
+        if read.latest.get(recorded, content_id) not in read.lost:
+            again.add(path)
     rows = native.content_ids_for(db, cfg, list(named))
     return tuple(
         Undone(
@@ -86,6 +91,7 @@ def undone(cfg: config.Config, db: Any, details: Iterable[Mapping[str, Any]]) ->
             row=rows.get(str(path), ""),
         )
         for path, columns in named.items()
+        if str(path) in rows or path not in again
     )
 
 
