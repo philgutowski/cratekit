@@ -450,11 +450,12 @@ class App:
             rows = store.phone_history(held, phone, limit)
             last = store.last_run(held)
             by = store.applied_by(held)
+            unacted = store.unacted(held.conn)
         shown = [{
             "id": r.answer.answer_id, "content_id": r.answer.content_id,
             "artist": r.answer.artist, "title": r.answer.title, "kind": str(r.answer.kind),
             "value": r.answer.value, "phone_time": r.answer.phone_time,
-            "state": str(r.state), "reason": self._reason(r, last, by),
+            "state": str(r.state), "reason": self._reason(r, last, by, unacted.get(r.arrival)),
         } for r in rows]
         return _reply(200, {"answers": shown})
 
@@ -544,11 +545,12 @@ class App:
         return _reply(code, error)
 
     def _reason(self, row: answers.Recorded, last: store.UnattendedRun | None,
-                by: Mapping[int, store.AppliedBy]) -> str:
+                by: Mapping[int, store.AppliedBy], unacted: str | None = None) -> str:
         """The store's reason, or for a waiting answer why it waits, and for an applied
         one who applied it, on which run and when (U994)."""
         if row.state is answers.State.WAITING:
-            waits = auto_apply.said(last, on=self.runner is not None, kind=str(row.answer.kind))
+            waits = auto_apply.said(
+                last, on=self.runner is not None, kind=str(row.answer.kind), unacted=unacted)
             return row.reason if waits is None else waits
         found = by.get(row.arrival)
         if row.state is answers.State.APPLIED and found is not None:

@@ -200,7 +200,7 @@
         "version": 1,
         "reason": "none, rekordbox_open, backup_stale or needs_person",
         "last_apply": "null, or {at, run_id, actor, removed, favourited, genres}",
-        "waiting": "how many of this phone's answers wait, a whole number",
+        "waiting": "how many of this phone's answers wait that a review can act on, a whole number",
         "applying": "true while an unattended run is under way or asked for; the phone reads again until it is false",
         "blockers": "a list of {code, known}, what holds answers right now: code rekordbox_open, backup_stale or volume_away, known false where the Mac could not read the check; empty when nothing waits"
       },
@@ -231,7 +231,7 @@
       "method": "GET",
       "path": "/api/v1/shares",
       "token": true,
-      "reply": {"version": 1, "phone": "this phone's share, {waiting, applied, held}: its answers waiting and applied, of the kinds an applier settles, and the tracks dealt to it it has not answered, each a whole number", "phones": "every phone's together, {waiting, applied, held}, a track two phones hold counted once"},
+      "reply": {"version": 1, "phone": "this phone's share, {waiting, applied, held}: its answers waiting, as the glance counts them, and applied, of the kinds an applier settles, and the tracks dealt to it it has not answered, each a whole number", "phones": "every phone's together, {waiting, applied, held}, a track two phones hold counted once"},
       "note": "U1058: read only, from cratekit.swipe.status.shares; a revoked phone holds nothing; the phone shows both in Stats once all phones' counts differ from this phone's; a request changes nothing"
     },
     "landing": {

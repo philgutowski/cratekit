@@ -34,9 +34,9 @@ from __future__ import annotations
 import argparse
 from typing import Any
 
-from cratekit.cli.output import Envelope
+from cratekit.cli.output import Envelope, timestamp
 from cratekit.core import active_taxonomy, analysis_store, config, rb_writer, session, tree_registry
-from cratekit.core.cause import Outcome
+from cratekit.core.cause import CratekitError, Outcome
 from cratekit.swipe import answers, energies, favourites, genres, marks, plan, store, vocals
 from cratekit.swipe import apply as engine
 
@@ -298,6 +298,7 @@ def _planned(cfg: config.Config, history: Any, context: Any, asked: dict[str, An
 
     with rb_writer.read_only_copy(rb_writer.live_db_path(cfg), cfg=cfg) as copy:
         planned = engine.plan_apply(cfg, copy, history=history, context=context, **asked)
+        _keep_left(cfg, planned, history)
         if files and (planned.offered or planned.finishing):
             # BEFORE THE GATE, what would stop the files once the rows are gone; a pass
             # that only makes favourites or tags moves no file (U992).
@@ -307,6 +308,47 @@ def _planned(cfg: config.Config, history: Any, context: Any, asked: dict[str, An
                 content_ids=[one.content_id for one in (*planned.offered, *planned.finishing)],
             )
     return planned
+
+
+def _keep_left(cfg: config.Config, planned: engine.ApplyPlan, history: Any) -> None:
+    """Keep what this plan would write nothing for beside the answers, so the status counts what
+    a review can act on (U1230). Nothing is kept with the volume away: a file unread for that
+    says nothing of its answer, which waits and is counted as before."""
+    try:
+        session.assert_volume_identity(cfg)
+    except CratekitError:
+        return
+    with store.open_store(cfg) as held:
+        store.keep_left(
+            held, (one.arrival for one in history), engine.left_waiting(planned, history),
+            now=timestamp(),
+        )
+
+
+#: How many answers :func:`left_said` names before it counts the rest.
+LEFT_NAMED = 5
+
+
+def left_said(cfg: config.Config) -> str:
+    """The waiting answers the last plan would write nothing for, each named with why, for a
+    review that found nothing to apply (U1230); empty when there is none."""
+    with store.open_store(cfg) as held:
+        unacted = store.unacted(held.conn)
+        waiting = store.history(held, state=answers.State.WAITING)
+    named = [
+        f"{one.answer.artist} - {one.answer.title} ({one.answer.kind}): {unacted[one.arrival]}"
+        for one in waiting
+        if unacted.get(one.arrival) not in (None, answers.LATER_STANDS, answers.RECORD_ONLY)
+    ]
+    if not named:
+        return ""
+    more = len(named) - LEFT_NAMED
+    return (
+        f"{len(named)} answer(s) stay waiting that a review would write nothing for: "
+        + "; ".join(named[:LEFT_NAMED])
+        + (f"; and {more} more" if more > 0 else "")
+        + ". crate swipe verdicts --state waiting names every one"
+    )
 
 
 def waiting_plan(cfg: config.Config) -> engine.ApplyPlan:
@@ -548,4 +590,4 @@ def warnings_of(done: engine.Applied) -> list[dict[str, str]]:
     return found
 
 
-__all__ = ["APPLIED", "CONFIRM_GATE", "ENERGY_WAITS", "GENRE_SKIPPED", "GENRE_WAITS", "RECORDS_UNREADABLE", "STAYED", "UNDONE", "build_apply", "facts", "payload", "swipe_apply", "waiting_plan", "warnings_of"]
+__all__ = ["APPLIED", "CONFIRM_GATE", "ENERGY_WAITS", "GENRE_SKIPPED", "GENRE_WAITS", "RECORDS_UNREADABLE", "STAYED", "UNDONE", "build_apply", "facts", "left_said", "payload", "swipe_apply", "waiting_plan", "warnings_of"]

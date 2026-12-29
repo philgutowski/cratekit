@@ -130,6 +130,7 @@ def verdicts(ctx: Any) -> Envelope:
         rows = store.history(held)
         by = store.applied_by(held)
         last = store.last_run(held)
+        unacted = store.unacted(held.conn)
         labels = {one.phone: one.name for one in phones.listed(held)}
     replaced = answers.reversals(rows)
     on = cfg.swipe.auto_apply
@@ -144,7 +145,8 @@ def verdicts(ctx: Any) -> Envelope:
             "queue": QUEUE,
             "items": [
                 {
-                    **_shown(r, by, auto_apply.said(last, on=on, kind=str(r.answer.kind))),
+                    **_shown(r, by, auto_apply.said(
+                        last, on=on, kind=str(r.answer.kind), unacted=unacted.get(r.arrival))),
                     **_named(r, labels, replaced.get(r.arrival)),
                 }
                 for r in shown
