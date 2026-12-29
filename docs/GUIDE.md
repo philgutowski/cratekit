@@ -2538,8 +2538,8 @@ analyze adopt` after the visit. Neither is a warning.
   or brings back from Archive, U1217, and each playlist already in INBOX that the landing's new playlists push down, since a
   landing leaves INBOX newest first, then `Archive`, then `Analyze` last, U1119
   and U1248; so a landing into an INBOX holding any playlist, `Analyze` alone
-  among them, is rehearsed, and its gate's `inbox order` line says how many
-  move and the order after), and
+  among them, is rehearsed, and its gate says how many move and the order
+  after), and
   `rehearsal requirement`, why a
   rehearsal is required or `adds only, not rehearsed`. One is required when
   the plan holds a change, holds more items than `gates.rehearsal_threshold`
@@ -5432,8 +5432,8 @@ crate inbox rotate
   first by when it was created, or, for an account playlist a later landing
   added tracks to, by that landing (U1217; a tie to the higher ID), then
   `Archive`, then `Analyze`, a work list and not music to play, last (U1248),
-  Archive reading its years newest year first, and each year newest first, so a batch lands at the top of its year
-  (U1119); a folder of your own under INBOX keeps its place and is listed so.
+  Archive reading its years newest year first, and each year newest first, so a
+  batch lands at the top of its year (U1119); a folder of your own under INBOX keeps its place and is listed so.
   A run with nothing to move or file but a folder out of order plans the
   reorder alone; the screen's `order` line counts the rows repositioned in
   each folder. Every write is a change on the rehearsal rule: run `crate inbox

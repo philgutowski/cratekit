@@ -20,6 +20,8 @@ from cratekit.intake import label_filing, landing
 from tests import cutover_fixtures
 from tests import test_intake_land_native as land
 from tests.cli_drive import drive
+# Autouse: a move of Analyze (U1248) would ask a rehearsal, no subject of this file's.
+from tests.test_filing_rehearsal import _inbox_order_out_of_scope as _inbox_order_out_of_scope
 from tests.test_intake_land_hearts_native import cfg as cfg  # noqa: PLC0414 - the fixture
 from tests.test_intake_land_native import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_intake_land_native import _release_process_locks as _release_process_locks
