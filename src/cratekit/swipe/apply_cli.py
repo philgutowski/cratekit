@@ -32,6 +32,7 @@ command-line layer.
 from __future__ import annotations
 
 import argparse
+import sqlite3
 from typing import Any
 
 from cratekit.cli.output import Envelope, timestamp
@@ -297,7 +298,8 @@ def _planned(cfg: config.Config, history: Any, context: Any, asked: dict[str, An
     from cratekit.deletion import run as deletion_run
 
     # Read before the copy is made, so a change during it is never taken as read (U1230).
-    read = left.library(cfg)
+    with store.open_store(cfg) as held:
+        read = left.facts(held.conn, cfg)
     with rb_writer.read_only_copy(rb_writer.live_db_path(cfg), cfg=cfg) as copy:
         planned = engine.plan_apply(cfg, copy, history=history, context=context, **asked)
         _keep_left(cfg, engine.left_waiting(planned, history), history, read)
@@ -324,16 +326,23 @@ def _keep_left(cfg: config.Config, found: Any, history: Any, read: Any) -> None:
         left.keep(held, history, found, read=read, now=timestamp())
 
 
-def _keep_written(cfg: config.Config, planned: engine.ApplyPlan, before: Any) -> None:
-    """After a pass wrote: what was said of the library as it was just before still holds, and
-    the other answers of a row it took out have nothing left to do (U1230)."""
-    after = left.library(cfg)
-    with store.open_store(cfg) as held:
-        left.carry(held, before, after)
-        history = store.history(held)
-    found = engine.left_by_removal(planned, history)
-    if found:
-        _keep_left(cfg, found, [one for one in history if one.arrival in found], after)
+def _keep_written(cfg: config.Config, planned: engine.ApplyPlan, standing: Any) -> None:
+    """After a pass wrote: ``standing``, what held just before of the answers it left, still
+    does, and the other answers of a row it took out have nothing left to do (U1230).
+
+    NEVER FAILS THE PASS, which has written: what cannot be kept is counted until a plan
+    reads it again."""
+    try:
+        with store.open_store(cfg) as held:
+            left.carry(held, cfg, standing)
+            history = store.history(held)
+            found = engine.left_by_removal(planned, history)
+            left.keep(
+                held, [one for one in history if one.arrival in found], found,
+                read=left.facts(held.conn, cfg), now=timestamp(),
+            )
+    except (CratekitError, OSError, sqlite3.Error):
+        return
 
 
 #: How many answers :func:`left_said` names before it counts the rest.
@@ -401,7 +410,8 @@ def swipe_apply(ctx) -> Envelope:
     # over the answers read again, and the deletion pass's check the library.
     answered = ctx.gate.state.decisions.get(CONFIRM_GATE)
     by = (ctx.run.run_id, answered.actor if answered is not None else "")
-    before = left.library(cfg)
+    with store.open_store(cfg) as held:
+        standing = left.standing(held.conn, cfg)
     db = rb_writer.open_db(rb_writer.live_db_path(cfg), require_closed=True, cfg=cfg)
     try:
         with store.open_store(cfg) as held:
@@ -411,8 +421,10 @@ def swipe_apply(ctx) -> Envelope:
             )
     finally:
         rb_writer.close_db(db)
-    genre = engine.genre_half(cfg, done, declared=asked["declared"], analysis_roots=roots)
-    _keep_written(cfg, planned, before)
+    try:
+        genre = engine.genre_half(cfg, done, declared=asked["declared"], analysis_roots=roots)
+    finally:
+        _keep_written(cfg, planned, standing)
     return ctx.envelope(data=data, warnings=[*warnings, *warnings_of(done), *_skipped(genre)])
 
 

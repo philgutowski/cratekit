@@ -166,10 +166,8 @@ _SCHEMA = (
     CREATE TABLE IF NOT EXISTS left_waiting (
         arrival INTEGER PRIMARY KEY REFERENCES answers (arrival),
         why TEXT NOT NULL,
-        stands INTEGER NOT NULL,
         beside TEXT NOT NULL,
-        library TEXT NOT NULL,
-        file TEXT NOT NULL,
+        rests TEXT NOT NULL,
         read_at TEXT NOT NULL
     )
     """,
