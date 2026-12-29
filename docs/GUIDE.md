@@ -3385,7 +3385,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   and is added, never queued again. A track a pair's own job queued joins
   the pair at the next `sync pair` once any crate landing since brings it
   in, found by its file's ISRC, so a job driven by hand with `intake land
-  --manifest` and no `--pass` is enough; leave the job open until then. When one side added and the other removed between syncs, the later change
+  --manifest` and no `--pass` is enough; leave the job open until then. A track whose landing a
+  restore undid is named with the command that lands its file again, and never queued beside it (R-3304). When one side added and the other removed between syncs, the later change
   wins; with either time unknown the track stays and is named. After an older database is put back
   nothing is taken off either side for a track it lacks (U1220, under Restore). A track both sides held at the last whole
   sync, taken off both and put back in rekordbox, is put on Tidal by the next one, and where that sync skipped rekordbox
@@ -6596,9 +6597,17 @@ pair holds of the account is; the answer's `playlist_pairs` total counts the
 pairs and a `restore-pairs-forgotten` warning says so. The next `sync pair`
 takes no track off either side for one a rekordbox playlist lacks, puts it back
 there from the collection, and remembers the pair anew. A track whose landing
-the restore undid is in no collection, so it stays on Tidal: it waits until it
-is landed again where a sync had queued it, and is queued for download where
-none had. A track taken off Tidal or a rekordbox playlist since the last
+the restore undid is in no collection, so it stays on Tidal. Its landed file is
+still in the library, since a restore moves no music, and is never downloaded
+beside it (R-3304). The restore names each such file with the command that lands
+it again, `crate intake file FILE`, under `restore-landings-undone` and in the
+answer's `landings_undone` total, and each `sync pair` names those its pairs
+list under `sync-pair-landing-undone` until you run it; the sync after that puts
+the track in its rekordbox playlist. `intake land` refuses the folder, since the
+library owns it. A file moved since is only counted: run the same command on
+where it is now. A track whose file is not where its landing put it waits where
+a sync had queued it, and is queued for download where none had. Landings that could not be read are
+said under `restore-landings-unread`, the restore standing. A track taken off Tidal or a rekordbox playlist since the last
 sync that database holds may come back, so take it off again after that sync. A
 refused or dry run, one with `--target`, and one that failed with the database
 as it was clear nothing. One that failed after the database was replaced, as

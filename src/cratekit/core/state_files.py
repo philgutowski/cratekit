@@ -601,7 +601,8 @@ STATE_FILES: tuple[StateFile, ...] = (
         describes_database=DescribesDatabase.KEPT,
         describes_why=(
             "A finished job is read as having brought its tracks, so one whose landing a restore "
-            "undid is not queued again, and sync pair says it waits until it is landed again."
+            "undid is not queued again, and sync pair names it with the command that lands its "
+            "file again (R-3304)."
         ),
     ),
     _installation(

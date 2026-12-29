@@ -81,6 +81,7 @@ KEBAB_LITERALS = {
         'sync-pair-ambiguous',
         'sync-pair-awaiting',
         'sync-pair-finishing',
+        'sync-pair-landing-undone',  # 2026-12-29, R-3304.
         'sync-pair-landing-unread',
         'sync-pair-later-change',
         'sync-pair-left-out',

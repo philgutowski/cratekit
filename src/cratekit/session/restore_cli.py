@@ -553,8 +553,9 @@ class PairsForgotten:
                         f"rekordbox database this restore replaced, and kept all they hold of the "
                         f"account: the next crate sync pair takes no track off the account for one "
                         f"this database lacks. It puts back in rekordbox each its collection still "
-                        f"holds; one it no longer holds waits until it is landed again where a sync "
-                        f"had queued it, and is queued for download where none had. A track taken off the account or a rekordbox playlist since the last sync "
+                        f"holds; one it no longer holds stays on the account, and that sync names it with "
+                        f"the command that lands it again where its landed file is in the library, and "
+                        f"otherwise leaves it to the download a sync queued, or queues one. A track taken off the account or a rekordbox playlist since the last sync "
                         f"this database holds may come back"
                         + (
                             f". The record is of the new drive from now on, so give crate setup "
@@ -677,6 +678,90 @@ def _forget_recovered_pairs(
             f"the new drive reports no identity, so the playlist pairs record still names volume "
             f"{whose}: crate sync pair refuses it until its library_id is the one given to crate setup"
         ),
+    )
+
+
+#: The warnings a restore gives on the landings it undid (R-3304).
+LANDINGS_UNDONE = "restore-landings-undone"
+LANDINGS_UNREAD = "restore-landings-unread"
+
+
+@dataclass(frozen=True)
+class LandingsUndone:
+    """Each landed file still in the library whose row this database does not hold (R-3304).
+
+    ``moved`` counts those not where their landing put them, and ``trouble`` is why
+    some or all could not be told, or empty.
+    """
+
+    files: tuple[Any, ...] = ()
+    moved: int = 0
+    trouble: str = ""
+
+    def to_json(self) -> list[dict[str, str]]:
+        return [
+            {"artist": one.artist, "title": one.title, "file": str(one.path), "command": one.command}
+            for one in self.files
+        ]
+
+    def warnings(self) -> tuple[dict[str, str], ...]:
+        found: list[dict[str, str]] = []
+        if self.files:
+            moved = (
+                f"; {self.moved} more are not where their landing put them, and one that was moved "
+                f"is landed by the same command on where it is now"
+                if self.moved
+                else ""
+            )
+            found.append(
+                {
+                    "code": LANDINGS_UNDONE,
+                    "message": (
+                        f"{len(self.files)} landed file(s) are in the library with no row in this "
+                        f"rekordbox database, and no landing takes them again by itself; land each "
+                        f"you want back with the command beside it: "
+                        + "; ".join(one.said() for one in self.files)
+                        + moved
+                    ),
+                }
+            )
+        if self.trouble:
+            found.append(
+                {
+                    "code": LANDINGS_UNREAD,
+                    "message": (
+                        f"which landed files this rekordbox database holds no row for could not be "
+                        f"read whole ({self.trouble}), so one may be in the library and not named here"
+                    ),
+                }
+            )
+        return tuple(found)
+
+
+def _landings_undone(cfg: config.Config) -> LandingsUndone:
+    """The landings the database just put back does not hold, read on a copy of it.
+
+    A FAILURE HERE IS SAID AND NEVER RAISED, since the restore has landed.
+    """
+    # Inside the function, as the session package names no intake module at its import.
+    from cratekit.intake import native, undone  # noqa: PLC0415
+
+    try:
+        records, unread = session.scan_log(cfg)
+        said = session.unread_clause(unread, cfg) if unread else ""
+        if not any(native.LANDED_ROWS_KEY in record.detail for record in records):
+            return LandingsUndone(trouble=said)
+        with rb_writer.read_only_copy(rb_writer.live_db_path(cfg), cfg=cfg) as copy:
+            found = undone.undone(cfg, copy, [record.detail for record in records])
+    except CratekitError as error:
+        return LandingsUndone(trouble=error.cause.message)
+    except Exception as error:  # noqa: BLE001 - the restore landed whatever this read met
+        return LandingsUndone(trouble=f"{type(error).__name__}: {error}")
+    lost = [one for one in found if not one.row]
+    return LandingsUndone(
+        files=tuple(one for one in lost if one.there),
+        moved=sum(1 for one in lost if not one.there),
+        trouble=said,
     )
 
 
@@ -928,8 +1013,12 @@ def perform_restore(ctx) -> Envelope:
         include_mirror=ctx.args.include_mirror,
         target=target,
     )
-    warnings = report.pairs.warnings() if report.pairs is not None else ()
-    answered = ctx.envelope(data=_performed(report, offered), warnings=warnings)
+    data, warnings = _performed(report, offered), ()
+    if report.pairs is not None:
+        landings = _landings_undone(cfg)
+        data["totals"]["landings_undone"] = landings.to_json()
+        warnings = (*report.pairs.warnings(), *landings.warnings())
+    answered = ctx.envelope(data=data, warnings=warnings)
     if report.outcome is None or not report.outcome.file_tags.unwritten:
         return answered
     # A DRY RUN THAT FINDS A FILE IT COULD NOT PUT BACK REFUSES AS THE RUN WOULD,
