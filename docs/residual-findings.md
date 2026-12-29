@@ -2563,3 +2563,27 @@ Ledger only.
 **Measured cost.** Driven in the review: the report says nothing of it, and after setup the sync refuses with "recorded against library". Nothing leaves the account: the pairs sync again once `library_id` in the record is the new drive's identity, which the refusal does not say in words.
 
 **Closes when:** a recovery has the record name the new drive in this layout too, keeping what each pair remembers. Ledger only: the live proof of the recovery was dropped, and this layout's database is alive. R-522 and R-2174 read `library_id` too, of a job and of an account binding, and are other defects.
+
+---
+
+## R-3349. A track whose landed file was moved after a restore undid its landing is queued for download beside it
+
+**Found:** at the build of R-3304, #2066, 2026-12-29.
+
+**The mechanism.** `sync pair` finds the file of a landing a restore undid where the landing's own record says it put it (`intake.undone`), and reads the track's ISRC in that file. Moved or renamed since by hand, no record says where it is, and rekordbox's row of a landed file carries no ISRC, so nothing ties the file to the account's track.
+
+**Measured cost.** Read in the code and driven for the restore, which counts such a file, and says the same command lands it where it is now and that a sync may download its track again. In the sync, a track a pair's job had queued still waits, as before this unit. One no sync had queued is queued for download, also as before, a second copy of a file that is in the library under another name, and landing the moved file with `crate intake file` does not stop it, since no job names the track. The deletion pass's matching rules still read such a pair as twins.
+
+**Closes when:** `crate intake file` records the ISRC its file carries, and a sync reads a row landed by it as the track, driven with the file moved between the restore and the command.
+
+---
+
+## R-3350. A landing of many tracks that a restore undid is landed again one command and one gate at a time
+
+**Found:** at the build of R-3304, #2066, 2026-12-29.
+
+**The mechanism.** The restore and the sync name each track with `crate intake file FILE`, the one verb that adds the row of a file already in the library. It takes one file and answers one gate, and `crate intake land` refuses a folder the library owns.
+
+**Measured cost.** Driven with one and two tracks. A restore that undid a landing of 50 names 50 commands, each with its own backup check, write and gate. Backups are kept at most five days old, so a restore to the newest undoes few landings.
+
+**Closes when:** one verb lands every file such a restore named, in one plan behind one gate, and the two messages name it.
