@@ -194,7 +194,9 @@ class OrderLeft:
     ``returned`` (R-3099) is the account tracks the service withdrew and listed again that
     nobody had moved, whose rows that write left where rekordbox has them: that place is the
     one owed, though the account's order led. Said only once a side was skipped. So is one
-    ``owed`` its place at a sync before that has read since (R-3114).
+    ``owed`` its place at a sync before that has read since (R-3114). Among them are those the
+    service withdrew and had not listed again (R-3151), in none of ``account``: back last, a
+    person did not put them there.
 
     ``stop_left`` (R-3124) is each order the moves of a stop after another can have left the
     account in, while each sync since kept only a list's, which may be an old one: the next

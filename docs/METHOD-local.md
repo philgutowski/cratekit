@@ -29,8 +29,8 @@ That refuses if the unit is blocked, if the working tree is dirty, or if you
 are not on `main`. Otherwise it branches, marks the issue In Progress, and
 prints the closing trailer to use. Cloud builders share the board and read
 only a card's comments (METHOD's Sharing the board), so a local session that
-takes a card which is not attended first checks its comments carry no live
-`Started` from a cloud session, then posts `Started` on it itself.
+takes a card which is not attended first checks with `board.py comments N`
+(U1221) that it carries no live `Started` from a cloud session, then posts `Started` on it itself.
 
 `board.py show 11` reads the brief; CLAUDE.md's board section has the rest.
 
@@ -107,8 +107,8 @@ sitting still walks them first. The restore's gate names its own `--dry-run`
 command under `dry run`, and a rebuild is run on a disposable copy by hand.
 
 **What the phone app applied on its own** (U994): with `swipe.auto_apply` on,
-`crate swipe serve` runs `crate swipe apply --unattended` after each batch a
-phone sends, and the menu bar app runs the same run through `crate swipe serve
+`crate swipe serve` runs `crate swipe apply --unattended` once the answers a
+phone sends stop coming for a minute (U1229), and the menu bar app runs the same run through `crate swipe serve
 --apply-waiting` when rekordbox quits (U1012), each answering its gate as `app`. A sitting reads it before opening
 rekordbox: `crate swipe verdicts --state applied` lists each answer applied,
 its `applied_by` naming the run, the actor (`app` for the service or the menu bar app) and the

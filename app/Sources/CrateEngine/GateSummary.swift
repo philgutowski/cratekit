@@ -236,10 +236,26 @@ public struct GateSummary: Equatable, Sendable {
         + " Skip them, or rehearse the rekordbox half at the terminal with crate --run RUN sync pair --rehearse,"
         + " RUN the run Details names, then open this approval again."
 
+    /// How one pair's order changes on the gate's side (U1224), read off its
+    /// counts: `moved` tracks change place; `uncounted`, an older crate's
+    /// screen names the change with no count; `unknown`, neither is on a
+    /// screen that left items out.
+    enum OrderChange: Equatable { case none, moved(Int), uncounted, unknown }
+
+    static func orderChange(_ row: JSONValue, items: [JSONValue], itemsCut: Bool, rekordbox: Bool) -> OrderChange {
+        let side = rekordbox ? "rekordbox" : "account"
+        if let count = row["\(side)_moves"]?.numberValue { return count > 0 ? .moved(Int(count)) : .none }
+        let key = row["pair"]?.stringValue
+        if items.contains(where: {
+            $0["pair"]?.stringValue == key && $0["side"]?.stringValue == side && $0["action"]?.stringValue == "order"
+        }) { return .uncounted }
+        return itemsCut ? .unknown : .none
+    }
+
     /// What one pair gate writes, from its `pairs to sync` fact and its
     /// items: each twin and account playlist with the tracks it adds, takes
-    /// off and queues, and on the rekordbox gate the rows it keeps and the
-    /// rehearsal's verdict. A fact the screen does not hold is said as not
+    /// off, moves and queues, and on the rekordbox gate the rows it keeps and
+    /// the rehearsal's verdict. A fact the screen does not hold is said as not
     /// shown, never as nothing.
     static func pairs(
         _ shown: [String: JSONValue], cut: JSONValue?, rekordbox: Bool, verdict: RehearsalVerdict? = nil
@@ -261,11 +277,20 @@ public struct GateSummary: Equatable, Sendable {
         var parts: [String] = []
         if added > 0 { parts.append("\(tracks(added)) added") }
         if removed > 0 { parts.append("\(tracks(removed)) taken off") }
+        let items = shown["items"]?.arrayValue ?? []
+        let itemsCut = !leftOut(cut, list: "items").isEmpty
+        let orders = changing.map { orderChange($0, items: items, itemsCut: itemsCut, rekordbox: rekordbox) }
+        let moved = orders.reduce(0) { if case .moved(let count) = $1 { return $0 + count } else { return $0 } }
+        if moved > 0 { parts.append("\(tracks(moved)) moved to another place") }
+        let uncounted = orders.filter { $0 == .uncounted }.count
+        if uncounted > 0 { parts.append("the order of \(uncounted == 1 ? "1 playlist" : "\(uncounted) playlists") changed") }
         let queued = rekordbox ? sum("acquire") : 0
         if queued > 0 { parts.append("\(tracks(queued)) the library lacks queued for download") }
         let pairsSaid = changing.count == 1 ? "1 playlist pair" : "\(changing.count) playlist pairs"
         var headline: [String]
-        if parts.isEmpty {
+        if parts.isEmpty && orders.contains(.unknown) {
+            headline = ["Whether a track changes place \(place) is not shown here; Details says how to see the whole plan."]
+        } else if parts.isEmpty {
             headline = ["No track changes \(place); approving records \(pairsSaid) as synced on this side."]
         } else {
             headline = ["\(pairsSaid) \(changing.count == 1 ? "changes" : "change") \(place): "
@@ -278,11 +303,8 @@ public struct GateSummary: Equatable, Sendable {
         if let left = shown[leftOutFact]?.arrayValue, !left.isEmpty {
             headline.append("\(left.count == 1 ? "1 pair is" : "\(left.count) pairs are") left for the next sync; Details says why.")
         }
-        // Each pair's tracks on this side, under the playlist they change.
-        let items = shown["items"]?.arrayValue ?? []
         // The rows kept where the account no longer lists the track, rekordbox's
         // side alone; counted off a whole items list only, never as none.
-        let itemsCut = !leftOut(cut, list: "items").isEmpty
         if rekordbox {
             for (action, heading) in keptActions {
                 let count = items.filter { $0["side"]?.stringValue == "rekordbox" && $0["action"]?.stringValue == action }.count
@@ -297,6 +319,7 @@ public struct GateSummary: Equatable, Sendable {
             ? [("rekordbox", "add", "added"), ("rekordbox", "remove", "taken off"), ("library", "acquire", "queued for download")]
             : [("account", "add", "added"), ("account", "remove", "taken off")]
         var lines: [String] = []
+        // Each pair's tracks on this side, under the playlist they change.
         // A pair that writes nothing is listed only for a row it keeps.
         let keptPairs = Set(items.filter { item in
             rekordbox && item["side"]?.stringValue == "rekordbox"
@@ -313,6 +336,12 @@ public struct GateSummary: Equatable, Sendable {
                 for item in mine where item["side"]?.stringValue == side && item["action"]?.stringValue == action {
                     said.append("\(trackName(artist: item["artist"]?.stringValue, title: item["title"]?.stringValue)) \(words)")
                 }
+            }
+            switch orderChange(row, items: items, itemsCut: itemsCut, rekordbox: rekordbox) {
+            case .moved(let count): said.append("\(tracks(count)) moved to another place")
+            case .uncounted: said.append("its order changed, by how many tracks is not shown here")
+            case .unknown: said.append("whether its order changes is not shown here")
+            case .none: break
             }
             if rekordbox {
                 for (action, heading) in keptActions {

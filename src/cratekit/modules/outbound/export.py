@@ -10,9 +10,9 @@ it, so an interrupted run resumes without duplicating remote state.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
-from cratekit.core import config
+from cratekit.core import config, jobs
 from cratekit.core.cause import CratekitError
 from cratekit.modules.outbound import adds, kinds, ledger, whole
 from cratekit.modules.outbound.service import RemoteAccount
@@ -163,6 +163,28 @@ def plan(
     )
 
 
+def _create(account: RemoteAccount, name: str) -> str:
+    """Create the playlist, PARKING THE JOB when Tidal gave no answer that settles it (U1223).
+
+    It may have been made, and with nothing recorded the job's next batch would make a second.
+    """
+    try:
+        return account.create_playlist(name)
+    except CratekitError as exc:
+        cause = exc.cause
+        if isinstance(exc, jobs.Parked) or cause.reason != "unavailable-transient":
+            raise
+        look = (
+            f"look at Tidal for a playlist named {name!r} made by this export, which is empty, "
+            f"and delete it there"
+        )
+        raise jobs.Parked(replace(
+            cause,
+            message=f"{cause.message}; the export stopped there, so no second one was made",
+            remediation=replace(cause.remediation, steps=(look, "then resume the job")),
+        )) from exc
+
+
 def apply(cfg: config.Config, account: RemoteAccount, planned: ExportPlan) -> ExportReport:
     """Write the matched tracks. Reuses a recorded remote playlist if one exists.
 
@@ -177,7 +199,7 @@ def apply(cfg: config.Config, account: RemoteAccount, planned: ExportPlan) -> Ex
         planned.playlist_key,
         # RESOLVED LAZILY, so an unwritable ledger refuses before the account
         # is touched.
-        lambda: account.create_playlist(planned.name),
+        lambda: _create(account, planned.name),
         adopts=planned.adopts,
         expected=planned.expected,
         contents=planned.contents,

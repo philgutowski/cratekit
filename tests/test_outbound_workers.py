@@ -15,7 +15,7 @@ import pytest
 from cratekit import cli
 from cratekit.cli import handlers, registry
 from cratekit.core import config, jobs, locations, private_store, secrets, tags
-from cratekit.core.cause import CratekitError, refuse
+from cratekit.core.cause import CratekitError, ProviderNoAnswer, refuse
 from cratekit.core.exit_codes import ExitCode, Remedy
 from cratekit.export import cli as export_cli
 from cratekit.favorites import cli as favorites_cli
@@ -1875,3 +1875,25 @@ def test_the_single_item_export_worker_writes_the_track_its_item_names(queue):
         (second,) = [one for one in jobs.items(store, job.job_id) if str(one.item_id) == "2"]
     export_cli.handle(job, second, jobs.frozen_config(job))
     assert account.playlist_tracks("pl-1") == ("tid-2",)
+
+
+def test_an_export_whose_create_got_no_answer_makes_no_second_one(installed, monkeypatch):
+    """U1223, review round one: with nothing recorded, the next batch of tracks created again.
+    The job stops at the first create, its tracks still queued."""
+    asked: list[str] = []
+
+    class Lost(outbound_fakes.FakeAccount):
+        def create_playlist(self, name: str) -> str:
+            asked.append(name)
+            unanswered = ProviderNoAnswer("no word", unknown=True)
+            raise account_module.provider_failure(unanswered, "create it")
+
+    crate = tuple(range(1, export_cli.BATCH + 2))
+    path = _export(installed, crate=crate, tracks=len(crate))
+    bind(monkeypatch, Lost(catalog={str(one): f"tid-{one}" for one in crate}))
+    job_id = approve_and_queue(export_verb(path), EXPORT_GATE)[1]
+    _resume(job_id)
+    job = _job(job_id)
+    assert (len(asked), job.state) == (1, jobs.JobState.BLOCKED)
+    assert "no second one was made" in job.cause.message
+    assert "delete it there" in job.cause.remediation.steps[0]
