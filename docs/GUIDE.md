@@ -970,9 +970,10 @@ none, so a landing answered later never moves INBOX under its plan. Answer it
 in the approval window, or as the `crate-sync` skill says; it is never
 answered on rekordbox quit.
 
-While `outbound.twin_homes` maps a folder, the same pass first leaves `crate
-sync twins --moves` waiting at `sync.twins.approve` under a run of its own,
-rehearsed, when a twin's Tidal folder names another home (U1204), and
+While `outbound.twin_homes` or `outbound.twin_name_homes` maps something, the
+same pass first leaves `crate sync twins --moves` waiting at
+`sync.twins.approve` under a run of its own, rehearsed, when a twin's Tidal
+folder or name gives it another home (U1204, U1219), and
 `data.summary.twin_moves` and the `sync.land.twin_moves` row say what came of
 it as the rotation's do. The state reads `held`, nothing planned, while the
 twin of an owned whole playlist waits at the same gate; the next pass plans it.
@@ -1559,8 +1560,9 @@ unattended run needs, each a refusal before any provider call:
   already owned, after the pairs, as `sync land --pairs` does (R-2667), and
   stops at their gates answering neither; the pass's
   `data.summary.owned_gates` names each run that waits.
-- While `outbound.twin_homes` maps a folder it leaves the twins' moves waiting
-  as `sync land --pairs` does (U1204), answering nothing: the line and the
+- While `outbound.twin_homes` or `outbound.twin_name_homes` maps something it
+  leaves the twins' moves waiting
+  as `sync land --pairs` does (U1204, U1219), answering nothing: the line and the
   record (`twin_moves_state`, `twin_moves_run`, `twin_moves_gate`) name the run.
 - After the pass, its record written first, it cuts the phone's clips for
   live rows that have none, at most `swipe.night_clips` (500) a firing, by
@@ -3181,15 +3183,47 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   make a new Tidal playlist of a mapped folder as an ordinary pair: it comes
   as a twin, once downloaded or once its tracks are owned. Empty, the
   default, the setting changes nothing.
+- **A playlist's name may give its twin a folder (U1219).**
+  `outbound.twin_name_homes` maps the first word of a Tidal playlist's name to
+  a rekordbox top level folder:
+
+  ```toml
+  [outbound.twin_name_homes]
+  "guest" = "GUEST"
+  ```
+
+  The twin of every playlist whose name starts with the word then sits directly
+  in that folder, `GUEST / guest_12`, whichever Tidal folder holds the playlist.
+  Case is ignored and the next character is not a letter, so `Guest_10_27_26`,
+  `guest warm up` and `guest_12/7/26` match and `Guesthouse nights` does not;
+  the name read is the one Tidal lists now, and of two words that both match
+  the longer wins. A Tidal folder `outbound.twin_homes` names wins over the
+  word, and the word wins over the same name rule and the year folder. A
+  landing, `sync twins` and `sync twins --job` write a new twin straight there,
+  the folder made once when absent, and `sync twins` moves a twin there out of
+  any `Custom Playlists <year>`, and on from there into a mapped folder when
+  its playlist goes into one, keeping its row, its pair, its tracks and their
+  order. A twin anywhere else stays, one already in a mapped folder and one you
+  moved by hand alike. Every refusal of a mapped top folder above holds here,
+  and a twin named as a folder `outbound.twin_homes` keeps in the same top
+  folder is refused too, each said, the twin staying in, or going to, its year
+  folder. A matching playlist in a year folder that no pair holds is not moved
+  and is named under `not moved`; one a pair made by hand holds is never moved either.
+  When Tidal's playlists cannot be listed, a landing puts the twin in its year
+  folder and says so, and a later move takes it home. `sync pair` keeps such a
+  twin one list both ways, lists what no pair holds under the top folder under
+  `not paired`, and makes no ordinary pair of a Tidal playlist the word matches: it comes as a
+  twin. Nothing on Tidal is moved or renamed. Empty, the default, it changes
+  nothing.
 - **A sync plans those moves itself (U1204).** `sync twins --moves` plans
   only the moves, makes no twin and opens no gate when none is owed. The
-  `crate-sync` skill runs it after the pairs while the setting names a folder. So do a night
+  `crate-sync` skill runs it after the pairs while either setting maps something. So do a night
   pass and the app's Sync, once no landing and no owned playlist's twin waits
   at its gate, since either may make the same folders: they leave it
   waiting at `sync.twins.approve`, rehearsed, and answer nothing; the
   pass's `twin_moves` row and the night's line say so.
 - `sync twins` is on the rehearsal rule (U1093): every item it makes is an
-  add (a year folder or a mapped home, a twin, each of its tracks), so a plan of those reads
+  add (a year folder, a mapped home or a word's folder, a twin, each of its tracks), so a plan of those reads
   `skipped` and applies with no copy, unless the plan holds more items
   than `gates.rehearsal_threshold` or the backfill is unproven or its write
   code changed since its last equal rehearsal; a move is a change (U1133), so
@@ -3303,8 +3337,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
 - Never found by a bare `sync pair`: Cratekit's own trees, Favorites, twins
   (a twin is paired with its account playlist when it is made), smart
   playlists, another app's folder, folders `outbound.pair_skip_folders`
-  names (`["ARCHIVE"]` by default), a top folder `outbound.twin_homes` maps to
-  (U1204), and a playlist under `WIP` that
+  names (`["ARCHIVE"]` by default), a top folder `outbound.twin_homes` (U1204) or
+  `outbound.twin_name_homes` (U1219) maps to, and a playlist under `WIP` that
   `crate organize`'s account mirror already copies, so the account never
   holds it twice. A WIP playlist a pair already keeps stays paired, and the
   mirror leaves it out.
@@ -6737,6 +6771,7 @@ wins over the profile's preset), `[taxonomy]`, `[naming]`, `[acquisition]`,
 | `outbound.export_stale_days` | 7 (past this age an export's plan says it is old; never a refusal) |
 | `outbound.pair_skip_folders` | `["ARCHIVE"]` |
 | `outbound.twin_homes` | `{}` (a table of Tidal root folder to the rekordbox top level folder its twins live under, U1204; a year folder is refused) |
+| `outbound.twin_name_homes` | `{}` (a table of the first word of a Tidal playlist's name, case ignored, to the rekordbox top level folder its twin lives directly in, U1219; `outbound.twin_homes` wins; a word given twice but for case is refused) |
 | `outbound.pair_order_every_pair` | false (only GIG READY pairs keep Tidal's order) |
 | `recognition.host` | `"identify-us-west-2.acrcloud.com"` |
 | `recognition.monthly_calls` | 1000 (a refusal past it, never a warning) |

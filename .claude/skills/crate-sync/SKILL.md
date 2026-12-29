@@ -455,14 +455,16 @@ names (U1107), using its `clears` command with `--actor session`: a pair run
 whose answers bind a plan that has since moved, which the pass already reads
 as finished and plans past.
 
-**Then the twins whose Tidal folder changed** (U1204), only while
-`outbound.twin_homes` in the configuration maps a folder, and after the pairs are answered,
+**Then the twins whose Tidal folder or name gives them another home** (U1204,
+U1219), only while `outbound.twin_homes` or `outbound.twin_name_homes` in the
+configuration maps something, and after the pairs are answered,
 since a pair's write changes the rows a move's plan names:
 
     crate --output json sync twins --moves
 
 It plans only the moves: a twin out of `Custom Playlists <year>` into the
-folder its Tidal folder is mapped to, or from one mapped folder to another
+folder its Tidal folder is mapped to or the top folder the first word of its
+Tidal name is mapped to, or from either into another mapped folder
 when its playlist moved on Tidal. With none owed it ends `no_op` and asks
 nothing. Otherwise it stops at `sync.twins.approve`, whose screen names each
 under `moves`, the folders it makes under `folders to make`, and each it
