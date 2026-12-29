@@ -232,7 +232,7 @@ def _mirror_document(value: Mapping[str, Any]) -> dict[str, Any]:
             if (placed := _placements(value.get("placed")))
             else {}
         ),
-        **{key: moved for key in _ALONE if (moved := _moved_alone(value, key))},
+        **({"partial": moved} if (moved := _moved_alone(value)) else {}),
     }
 
 
@@ -310,13 +310,9 @@ def _asked(record: Mapping[str, Any]) -> dict[str, str]:
     return _placements({"asked": record.get("unconfirmed")}).get("asked", {})
 
 
-#: What a mirrored folder remembers of a run over named folders (U1246).
-_ALONE = ("partial", "narrow")
-
-
-def _moved_alone(record: Mapping[str, Any], key: str = "partial") -> dict[str, str]:
+def _moved_alone(record: Mapping[str, Any]) -> dict[str, str]:
     """Each track a run over named folders moved in one, to when (U1246)."""
-    return _placements({"at": record.get(key)}).get("at", {})
+    return _placements({"at": record.get("partial")}).get("at", {})
 
 
 def _still_kept(record: Mapping[str, Any]) -> dict[str, dict[str, str]]:
@@ -632,9 +628,6 @@ class MirrorFolder:
     #: Each track a run put on or took off here while another genre folder was left out
     #: of it, to when (U1246): an edit there from before then was not read.
     partial: Mapping[str, str] = field(default_factory=dict)
-    #: Each track a run put on here while any folder was left out, to when (U1246): the
-    #: service may have replaced it already on a playlist that run did not read.
-    narrow: Mapping[str, str] = field(default_factory=dict)
     #: The rekordbox folder it mirrors, by node id, or ``""`` (U1160).
     node_id: str = ""
     #: The name the account folder still carries when it is not the record's own (U1160).
@@ -667,7 +660,6 @@ def mirror_folders(cfg: config.Config) -> dict[str, MirrorFolder]:
             },
             placed=_placements(record.get("placed")),
             partial=_moved_alone(record),
-            narrow=_moved_alone(record, "narrow"),
             node_id=str(record.get("node_id") or ""),
             account_name=str(record.get("account_name") or ""),
         )
@@ -800,6 +792,7 @@ from cratekit.modules.outbound.ledger_settle import (  # noqa: E402, F401
     forget_label_dated,
     forget_mirror_partial,
     forget_mirror_playlist,
+    forget_mirror_refused,
     forget_set_tracks,
     record_heart,
     record_label_pruned,

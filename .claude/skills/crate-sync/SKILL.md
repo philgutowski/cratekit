@@ -347,7 +347,8 @@ is no second verb to remember: this step is part of every pass.
 **Why it may run before the analysis.** This step's rekordbox half and the
 visit both write the database, but neither reads what the other writes. The
 pair half writes playlists and their memberships alone: it adds, removes and
-renumbers the paired twins' memberships, and makes a plain playlist for an
+renumbers the paired twins' memberships, renames a twin whose account playlist
+was renamed (U1238), and makes a plain playlist for an
 account playlist made in a synced folder (U202). It writes no analysis file,
 no title, no key, tempo or vocal level, matches titles with their heads
 stripped, and never writes a playlist of Cratekit's own trees, so never
@@ -442,6 +443,9 @@ take it as any provider stop, after the hour.
 - **Holds stay held.** A twin's missing tracks held for Phillip's choice
   (U221) are never queued here, and this step never runs `crate sync
   release`. Name each twin with a hold and its count in the report.
+- **Names.** Name each twin renamed in the report, and each a
+  `sync-pair-name-kept` or `sync-pair-name-refused` warning names, with why
+  (U1238). Never rename one in rekordbox to settle it.
 
 A track the account lists that the library lacks is queued once, an `intake
 playlist` job under no run. **The next pass takes it** (a pass `--only`
