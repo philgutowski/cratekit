@@ -32,7 +32,7 @@ NOTED = {
     "tagging/rows.py": (),
     # tag suggest.
     "tagging/suggest.py": (),
-    # mirror-edits, tag peak and the swipe pass's bands.
+    # mirror-edits, tag peak, tag energy and the swipe pass's bands.
     "organize/mirror_edits.py": ("_write_tags", "_write_peak"),
     "analysis/head_adopt.py": (),
     # tag second, tag remap, tag retag, tag folder and tag guess: no session record, so the journal.

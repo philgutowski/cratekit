@@ -48,7 +48,7 @@ DATABASE_PIN = "database"
 #: The flag each verb declares, and what its help says of it.
 FLAG = "--rehearse"
 HELP = (
-    "rehearse the plan instead of asking to apply it: write its genres on a copy of the "
+    "rehearse the plan instead of asking to apply it: write its rows on a copy of the "
     "database in a scratch area of this run's own, read them back, check the copy and "
     "record the plan's digest, which an apply needs; no music file and nothing in the "
     "library is written"

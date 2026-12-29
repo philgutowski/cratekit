@@ -1,0 +1,294 @@
+name = "u1244"
+
+[[rows]]
+id = "B1_no_left_alone"
+description = "_unfiled: stop asking whether routing leaves the genre out of the tree, so a separator is given a level and a mark"
+file = "src/cratekit/organize/band_set.py"
+surface = "user"
+tests = ["tests/test_tag_energy.py::test_a_genre_routing_leaves_out_of_the_tree_is_refused_and_not_marked"]
+old = '''
+    if rebuild.left_alone(truth, tools=cfg.library.tools_folder) is not None:'''
+new = '''
+    if False:'''
+
+[[rows]]
+id = "B2_no_split_not_asked"
+description = "_unfiled: stop leaving a genre whose folder has no energy split"
+file = "src/cratekit/organize/band_set.py"
+surface = "user"
+tests = ["tests/test_tag_energy.py::test_a_genre_with_no_energy_split_is_refused_by_name_and_the_rest_are_written"]
+old = '''
+    if not mirror_edits.band_places(declared, bucket_id):'''
+new = '''
+    if False:'''
+
+[[rows]]
+id = "B3_no_genre_not_asked"
+description = "_unfiled: stop leaving a file with no genre"
+file = "src/cratekit/organize/band_set.py"
+surface = "user"
+tests = ["tests/test_tag_energy.py::test_a_file_with_no_genre_is_refused_by_name"]
+old = '''
+    if not truth.genre:
+'''
+new = '''
+    if False:
+'''
+
+[[rows]]
+id = "B4_missing_band_written"
+description = "_moved: write a row whose band is not in the tree of a folder that files it"
+file = "src/cratekit/organize/band_set.py"
+surface = "user"
+tests = ["tests/test_tag_energy.py::test_a_second_folder_with_no_playlist_of_the_band_leaves_the_row_whole", "tests/test_tag_energy.py::test_two_playlists_of_the_bands_name_leave_the_row_whole"]
+old = '''
+    unreached = [one for one in waits if one in bands]'''
+new = '''
+    unreached = []'''
+
+[[rows]]
+id = "B5_any_missing_place_leaves"
+description = "_moved: leave a row whole for any place the tree lacks, a genre sub included"
+file = "src/cratekit/organize/band_set.py"
+surface = "user"
+tests = ["tests/test_tag_energy.py::test_a_place_beside_the_bands_that_the_tree_lacks_is_named_and_holds_nothing_back"]
+old = '''
+    unreached = [one for one in waits if one in bands]'''
+new = '''
+    unreached = list(waits)'''
+
+[[rows]]
+id = "B6_peak_reads_settled"
+description = "_moved: read a file in the band and marked by hand as settled though it carries the Peak mark"
+file = "src/cratekit/organize/band_set.py"
+surface = "user"
+tests = ["tests/test_tag_energy.py::test_a_peak_file_whose_level_and_hand_mark_are_already_in_the_band_still_loses_the_mark"]
+old = '''
+ and bool(item.hand_was) and not item.peak_was'''
+new = '''
+ and bool(item.hand_was)'''
+
+[[rows]]
+id = "B7_unmarked_reads_settled"
+description = "_moved: read a file in the band as settled with no hand mark, so it is never marked"
+file = "src/cratekit/organize/band_set.py"
+surface = "user"
+tests = ["tests/test_tag_energy.py::test_a_track_already_in_the_band_gets_the_mark_alone"]
+old = '''
+ and bool(item.hand_was) and not item.peak_was'''
+new = '''
+ and not item.peak_was'''
+
+[[rows]]
+id = "B8_day_rewritten"
+description = "_moved: write today's day over the mark of a file already as asked"
+file = "src/cratekit/organize/band_set.py"
+surface = "user"
+tests = ["tests/test_tag_energy.py::test_a_file_already_as_asked_whose_memberships_are_behind_is_moved_with_no_file_write"]
+old = '''
+    if settled:
+        change = replace(change, hand=item.hand_was)
+'''
+new = '''
+'''
+
+[[rows]]
+id = "B9_behind_left"
+description = "_moved: leave a settled file whose memberships are behind"
+file = "src/cratekit/organize/band_set.py"
+surface = "user"
+tests = ["tests/test_tag_energy.py::test_a_file_already_as_asked_whose_memberships_are_behind_is_moved_with_no_file_write"]
+old = '''
+    if settled and not change.leave and not change.join:'''
+new = '''
+    if settled:'''
+
+[[rows]]
+id = "B10_wrong_band"
+description = "_band_of: count the bands from the top, so low is High"
+file = "src/cratekit/organize/band_set.py"
+surface = "user"
+tests = ["tests/test_tag_energy.py::test_each_band_from_each_other_band"]
+old = '''
+declared.energy.bands[BANDS.index(band)].id'''
+new = '''
+declared.energy.bands[-1 - BANDS.index(band)].id'''
+
+[[rows]]
+id = "B11_two_bands_taken"
+description = "assert_bands_declared: take a taxonomy with any count of bands"
+file = "src/cratekit/organize/band_set.py"
+surface = "user"
+tests = ["tests/test_tag_energy.py::test_a_taxonomy_with_no_three_bands_is_refused"]
+old = '''
+    if declared.energy.enabled and len(declared.energy.bands) == len(BANDS):'''
+new = '''
+    if declared.energy.enabled:'''
+
+[[rows]]
+id = "B12_tools_not_asked"
+description = "_unfiled: stop asking whether the file is in the tools folder"
+file = "src/cratekit/organize/band_set.py"
+surface = "user"
+tests = ["tests/test_tag_energy.py::test_a_file_in_the_tools_folder_is_refused_and_not_marked"]
+old = '''
+truth, tools=cfg.library.tools_folder)'''
+new = '''
+truth, tools=None)'''
+
+[[rows]]
+id = "B13_unwritten_files_kept"
+description = "apply: name a file the run does not write in the record"
+file = "src/cratekit/organize/band_set.py"
+surface = "user"
+tests = ["tests/test_tag_energy.py::test_a_file_already_as_asked_whose_memberships_are_behind_is_moved_with_no_file_write"]
+old = '''
+        for item in planned.writes if item.file_writes
+'''
+new = '''
+        for item in planned.writes
+'''
+
+[[rows]]
+id = "B14_band_undigested"
+description = "BandPlan.identity: leave the moves out of what an approval is bound to"
+file = "src/cratekit/organize/band_set.py"
+surface = "user"
+tests = ["tests/test_tag_energy.py::test_the_digest_covers_the_band_and_each_playlist_left_and_joined"]
+old = '''
+            "moves": [one.identity() for one in self.changes],
+'''
+new = '''
+'''
+
+[[rows]]
+id = "C1_no_rehearsal_asked"
+description = "tag_energy: apply with no equal rehearsal"
+file = "src/cratekit/organize/band_set_cli.py"
+surface = "user"
+tests = ["tests/test_tag_energy.py::test_an_apply_with_no_rehearsal_is_refused_for_every_actor_and_writes_nothing", "tests/test_tag_energy.py::test_a_rehearsal_of_another_plan_covers_no_apply"]
+old = '''
+        stands.assert_may_apply(ctx, spec)
+'''
+new = '''
+'''
+
+[[rows]]
+id = "C2_no_acknowledgment"
+description = "tag_energy: read the library with no backup acknowledged"
+file = "src/cratekit/organize/band_set_cli.py"
+surface = "user"
+tests = ["tests/test_tag_energy.py::test_with_no_acknowledgment_the_verb_refuses_before_the_gate"]
+old = '''
+    session.assert_backup_acknowledged(cfg)
+'''
+new = '''
+'''
+
+[[rows]]
+id = "C3_stale_plan_written"
+description = "apply_plan: write a plan that moved since the gate read it"
+file = "src/cratekit/organize/band_set_cli.py"
+surface = "user"
+tests = ["tests/test_tag_energy.py::test_a_library_that_moves_after_the_gate_read_it_is_refused_on_the_write_handle"]
+old = '''
+        peak.assert_unchanged(
+            approved, again, origin=_ORIGIN,
+'''
+new = '''
+        peak.assert_unchanged(
+            again, again, origin=_ORIGIN,
+'''
+
+[[rows]]
+id = "C4_rehearsal_writes_files"
+description = "_rehearse: let the rehearsal on the copy write the library's own files"
+file = "src/cratekit/organize/band_set_cli.py"
+surface = "user"
+tests = ["tests/test_tag_energy.py::test_a_rehearsal_equals_the_live_plan_and_writes_no_file_and_nothing_live"]
+old = '''
+        done = apply_plan(area_cfg, plan, declared, ctx.args, files=False)'''
+new = '''
+        done = apply_plan(area_cfg, plan, declared, ctx.args)'''
+
+[[rows]]
+id = "C5_partial_reads_ok"
+description = "tag_energy: answer ok over a file that did not take"
+file = "src/cratekit/organize/band_set_cli.py"
+surface = "user"
+tests = ["tests/test_tag_energy.py::test_a_file_that_does_not_take_keeps_its_memberships_and_the_run_refuses"]
+old = '''
+    if not results or not results[0].unwritten:'''
+new = '''
+    if True:'''
+
+[[rows]]
+id = "C6_part_written_proves"
+description = "tag_energy: record a part written plan as the verb proven"
+file = "src/cratekit/organize/band_set_cli.py"
+surface = "user"
+tests = ["tests/test_tag_energy.py::test_a_file_that_does_not_take_keeps_its_memberships_and_the_run_refuses"]
+old = '''
+whole=not done.unwritten)'''
+new = '''
+whole=True)'''
+
+[[rows]]
+id = "M1_any_band_fileless"
+description = "_fileless: admit a band that writes the row's genre to a write with no file half"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_tag_energy.py::test_a_write_with_no_file_half_admits_no_change_that_writes_a_row_ahead_of_its_file"]
+old = '''
+(change.outcome == BAND and not change.genre_row)'''
+new = '''
+change.outcome == BAND'''
+
+[[rows]]
+id = "M2_kept_dropped"
+description = "write: drop what the caller keeps of each file"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_tag_energy.py::test_the_session_record_names_each_file_and_a_restore_puts_level_and_marks_back", "tests/test_tag_energy.py::test_the_record_holds_each_file_as_it_stood_before_the_first_is_written"]
+old = '''
+        gates.record.detail.update(kept or {})
+'''
+new = '''
+'''
+
+[[rows]]
+id = "P1_unreadable_read"
+description = "read_rows: read a file whose tags cannot be read as one that carries none"
+file = "src/cratekit/tagging/peak.py"
+surface = "user"
+tests = ["tests/test_tag_energy.py::test_a_file_whose_tags_cannot_be_read_is_left", "tests/test_tag_peak.py::test_an_unreadable_files_mark_reads_as_a_mark_and_the_row_is_left"]
+old = '''
+            yield RowRead(content_id, FILE_UNREADABLE, shown, path)
+            continue
+'''
+new = '''
+            read = dict.fromkeys(fields)
+'''
+
+[[rows]]
+id = "P2_removed_row_read"
+description = "read_rows: read a row the collection marks removed"
+file = "src/cratekit/tagging/peak.py"
+surface = "user"
+tests = ["tests/test_tag_energy.py::test_a_row_marked_removed_in_the_collection_is_left_as_gone"]
+old = '''
+        if row is None or trees.soft_delete_marker(row):'''
+new = '''
+        if row is None:'''
+
+[[rows]]
+id = "T1_restore_skips_level"
+description = "_KEPT: leave tag energy's key out of what a restore reads"
+file = "src/cratekit/core/restore_tags.py"
+surface = "user"
+tests = ["tests/test_tag_energy.py::test_the_session_record_names_each_file_and_a_restore_puts_level_and_marks_back"]
+old = '''
+    ENERGY_RECORD_KEY: {"energylevel": "energylevel", "energyhand": "energyhand"},
+'''
+new = '''
+'''
