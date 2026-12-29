@@ -386,7 +386,8 @@ def test_a_deleted_ones_track_still_reaches_its_twin_and_another_playlist_that_l
 
 def _comes_back(inbox: Inbox) -> None:
     _acted, shown = inbox.lands({A: ("Sunset Warmup", ("One", "Two"))}, "Two")
-    assert inbox.reads() == {WARMUP: ["One", "Two"]}
+    held = {name: tracks for name, tracks in inbox.reads().items() if name != ARCHIVE}
+    assert held == {WARMUP: ["One", "Two"]}
     assert "INBOX playlists you deleted" not in shown
 
 

@@ -37,7 +37,7 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Any
 
-from cratekit.core import config, foreign_tree, rb_writer, taxonomy, tree_registry
+from cratekit.core import config, rb_writer, taxonomy, tree_registry
 from cratekit.core.cause import CratekitError, refuse
 from cratekit.intake import inbox_join
 
@@ -191,7 +191,7 @@ def _shut(
     playlist every favourite is in and the folder it sits in, or, when that is
     the top of the tree, the months beside it.
     """
-    from cratekit.favorites import placeholders, placement  # noqa: PLC0415 - favorites is toggleable
+    from cratekit.modules.outbound import favorite_names  # noqa: PLC0415 - outbound is toggleable
     from cratekit.write import genre_favorites  # noqa: PLC0415 - as above
 
     trees = [one for one in (declared.intake, declared.tree, declared.catalog) if one is not None]
@@ -204,8 +204,8 @@ def _shut(
     named = {_folded(tree.display) for tree in trees}
     if declared.long_tracks is not None:
         named.add(_folded(declared.long_tracks.display))
-    named |= {_folded(name) for name in foreign_tree.FOREIGN_ROOT_NAMES}
-    source = _folded(placement.source_name(declared))
+    named |= {_folded(name) for name in taxonomy.FOREIGN_ROOT_NAMES}
+    source = _folded(favorite_names.source_name(declared))
     genre = genre_favorites.favorites_class(declared)
     favourites = {source} | ({_folded(genre.display)} if genre is not None else set())
     for key, node in nodes.items():
@@ -222,7 +222,7 @@ def _shut(
             continue
         found |= {
             other for other, one in nodes.items()
-            if one.at_top and one.plain and placeholders.is_filing(one.name)
+            if one.at_top and one.plain and favorite_names.is_filing(one.name)
         }
     return frozenset(found)
 

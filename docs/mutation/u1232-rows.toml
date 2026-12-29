@@ -77,7 +77,7 @@ description = "_shut: the months beside All Favorites at the top count"
 file = "src/cratekit/intake/archive_removal.py"
 surface = "user"
 tests = ["tests/test_inbox_archive_removal.py::test_the_months_beside_all_favorites_at_the_top_and_the_long_tracks_never_count"]
-old = '''if one.at_top and one.plain and placeholders.is_filing(one.name)'''
+old = '''if one.at_top and one.plain and favorite_names.is_filing(one.name)'''
 new = '''if False'''
 
 [[rows]]

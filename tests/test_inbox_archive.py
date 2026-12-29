@@ -172,15 +172,17 @@ def test_old_with_no_archive_is_renamed_archive_holding_its_years_and_nothing_is
     assert _names(cfg, _child(cfg, old, "2026")) == ["2026-06-01 June"]
     assert _removed_rows(cfg) == removed
     assert (_content(cfg), _memberships(cfg)) == (content, members)
-    # A SECOND RUN finds Archive by name and plans nothing.
-    assert not _plan(cfg).writes
+    # A SECOND RUN finds Archive by name, and judges the two it filed by their age (U1232).
+    again = _plan(cfg)
+    assert not (again.renamed_from or again.moves or again.filed or again.repositioned)
+    assert [one.name for one in again.removals] == ["2025-11-02 Autumn", "2026-06-01 June"]
 
 
 def test_old_beside_archive_has_its_playlists_filed_and_is_listed_never_removed(old_folder):
     cfg, root_id, old, ids = old_folder
     archive = _node(cfg, ARCHIVE, under=root_id, folder=True)
     year = _node(cfg, "2026", under=archive, folder=True)
-    already = _batch(cfg, "2026-03-01 March", year, (TODAY - date(2026, 3, 1)).days, "t3")
+    already = _batch(cfg, "2026-08-01 August", year, (TODAY - date(2026, 8, 1)).days, "t3")
     plan = _plan(cfg)
     assert plan.renamed_from is None and plan.archive_id == archive
     assert {one.name: one.place for one in plan.filed} == {
@@ -191,7 +193,7 @@ def test_old_beside_archive_has_its_playlists_filed_and_is_listed_never_removed(
     shown = [(one["action"], one["playlist"]) for one in acted["data"]["items"]]
     assert (rotate_cli.LEAVE, inbox_order.LEGACY_OLD) in shown
     assert _names(cfg, archive) == ["2026", "2025"]
-    assert _names(cfg, year) == ["2026-06-01 June", "2026-03-01 March"]
+    assert _names(cfg, year) == ["2026-08-01 August", "2026-06-01 June"]
     assert _live(cfg, _child(cfg, archive, "2025")) == [("2025-11-02 Autumn", ids["2025"])]
     # Old is still there, live, holding only what is not a playlist to file.
     name, parent, deleted, _attribute = _node_row(cfg, old)
