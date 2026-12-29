@@ -1,0 +1,95 @@
+# U1245's Swift guards, measured on a fenced Linux copy of app/ with a Swift
+# 6.0.3 toolchain (CrateEngine and its tests; the views cannot build there),
+# since scripts/mutate.py drives pytest and no Python guard changed.
+name = "u1245-swift"
+
+[[rows]]
+id = "NULL_CONTROL"
+description = "a comment added, a semantically empty change"
+file = "app/Sources/CrateEngine/IconPlace.swift"
+old = "    private var taken = 0\n"
+new = "    // no change\n    private var taken = 0\n"
+
+[[rows]]
+id = "M1_notch_never_read"
+description = "shown: an icon in the notch's columns counts as shown"
+file = "app/Sources/CrateEngine/IconPlace.swift"
+old = "return !(screen.notch?.contains(middle.x) ?? false)"
+new = "return true"
+
+[[rows]]
+id = "M2_off_the_display_shown"
+description = "shown: an icon on no display counts as shown"
+file = "app/Sources/CrateEngine/IconPlace.swift"
+old = "else { return false }\n        return !("
+new = "else { return true }\n        return !("
+
+[[rows]]
+id = "M3_unread_frame_kept"
+description = "read: an empty frame is read as a place"
+file = "app/Sources/CrateEngine/IconPlace.swift"
+old = "icons.filter { $0.width > 0 && $0.height > 0 }"
+new = "icons.filter { $0.width >= 0 && $0.height >= 0 }"
+
+[[rows]]
+id = "M4_no_frame_reads_hidden"
+description = "read: no frame, or no display, reads as hidden"
+file = "app/Sources/CrateEngine/IconPlace.swift"
+old = "return .unknown }"
+new = "return .hidden }"
+
+[[rows]]
+id = "M5_every_icon_must_show"
+description = "read: an icon on two menu bars must be seen on both"
+file = "app/Sources/CrateEngine/IconPlace.swift"
+old = "placed.contains { shown($0, on: screens) }"
+new = "placed.allSatisfy { shown($0, on: screens) }"
+
+[[rows]]
+id = "M6_notch_from_zero"
+description = "notch: its left edge ignores where the display starts"
+file = "app/Sources/CrateEngine/IconPlace.swift"
+old = "let from = frame.minX + left.width"
+new = "let from = left.width"
+
+[[rows]]
+id = "M7_stacked_display_wins"
+description = "shown: an icon just above a display is read as the one stacked over it"
+file = "app/Sources/CrateEngine/IconPlace.swift"
+old = "screens.first(where: { $0.waitsAbove(middle) })\n            ?? screens"
+new = "screens"
+
+[[rows]]
+id = "M8_hidden_never_reset"
+description = "take: a seen or unread look does not break the run of hidden ones"
+file = "app/Sources/CrateEngine/IconPlace.swift"
+old = "hiddenInARow + 1 : 0"
+new = "hiddenInARow + 1 : hiddenInARow"
+
+[[rows]]
+id = "M9_unknown_counts_as_hidden"
+description = "take: a look that could not read the place counts toward hidden"
+file = "app/Sources/CrateEngine/IconPlace.swift"
+old = "place == .hidden ? hiddenInARow"
+new = "place != .seen ? hiddenInARow"
+
+[[rows]]
+id = "M10_one_look_is_enough"
+description = "agree: one hidden look opens the window"
+file = "app/Sources/CrateEngine/IconPlace.swift"
+old = "static let agree = 3"
+new = "static let agree = 1"
+
+[[rows]]
+id = "M11_right_area_by_its_origin"
+description = "notch: its right edge is read off the area's own origin"
+file = "app/Sources/CrateEngine/IconPlace.swift"
+old = "let to = frame.maxX - right.width"
+new = "let to = right.minX"
+
+[[rows]]
+id = "M12_overlapping_areas_trap"
+description = "notch: areas that leave no gap still make a range"
+file = "app/Sources/CrateEngine/IconPlace.swift"
+old = "from < to ? from...to : nil"
+new = "min(from, to)...max(from, to)"
