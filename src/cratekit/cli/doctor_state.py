@@ -139,19 +139,28 @@ def _held_clause(
 def _way_back_clause(
     decided: restore_retention.RetentionPlan, read: restore_retention.OpenHolds
 ) -> str:
-    """Which of the backlog the prune after a write keeps as the way back (U1236), or nothing."""
+    """Which of the backlog the prune after a write keeps as the way back (U1236), or nothing.
+
+    One no restore could be run from is said as that, never as a way back.
+    """
     try:
-        kept = restore_retention.ways_back(decided, read)
+        good, passed = restore_retention.ways_back(decided, read)
     except CratekitError as exc:
-        return f"; {exc}"
-    offered = [kept[entry.root] for entry in decided.deleting if entry.root in kept]
-    if not offered:
-        return ""
-    sessions = sorted({name for names in offered for name in names})
-    return (
-        f"; {len(offered)} of them the prune after a write keeps, to put the database back "
-        f"to before open session(s) {', '.join(sessions)}, and that gate deletes them too"
-    )
+        return f"; the prune after a write deletes nothing now, since {exc}"
+    said = ""
+    for kept, what in (
+        (good, "would put the database back to before"),
+        (passed, "cannot be restored from, and came just before"),
+    ):
+        offered = [kept[entry.root] for entry in decided.deleting if entry.root in kept]
+        if offered:
+            sessions = sorted({name for names in offered for name in names})
+            said += (
+                f"; {len(offered)} of the {len(decided.deleting)} that crate restore prune "
+                f"deletes {what} open session(s) {', '.join(sessions)}, so the prune after a "
+                f"write keeps it"
+            )
+    return said
 
 
 def _check_unresolved_session(inputs: _Inputs) -> Finding:

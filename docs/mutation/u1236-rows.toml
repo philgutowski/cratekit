@@ -55,17 +55,8 @@ description = "prune: the way back of a session naming no snapshot is not kept"
 file = "src/cratekit/core/restore_retention.py"
 surface = "user"
 tests = ["tests/test_snapshot_prune.py::test_a_session_naming_no_snapshot_keeps_the_newest_one_made_before_it_began", "tests/test_snapshot_prune.py::test_a_session_whose_own_snapshot_is_gone_keeps_the_one_before_it"]
-old = '''    spared = ways_back(decided, read) if unattended else {}'''
-new = '''    spared = {}'''
-
-[[rows]]
-id = "P9_way_back_in_the_gated_prune"
-description = "prune: the way back is kept from the gated prune too, which showed it"
-file = "src/cratekit/core/restore_retention.py"
-surface = "user"
-tests = ["tests/test_snapshot_prune.py::test_a_session_naming_no_snapshot_keeps_the_newest_one_made_before_it_began"]
-old = '''    spared = ways_back(decided, read) if unattended else {}'''
-new = '''    spared = ways_back(decided, read)'''
+old = '''    good, passed = ways_back(decided, read) if unattended else ({}, {})'''
+new = '''    good, passed = {}, {}'''
 
 [[rows]]
 id = "W1_first_before_is_enough"
@@ -73,8 +64,8 @@ description = "ways_back: the newest snapshot before the session is taken whatev
 file = "src/cratekit/core/restore_retention.py"
 surface = "user"
 tests = ["tests/test_snapshot_prune.py::test_a_snapshot_no_restore_could_use_is_kept_and_never_stands_in_for_a_good_one"]
-old = '''            if entry.root.name in read.recorded_names and _restorable(entry):'''
-new = '''            if True:'''
+old = '''            usable = entry.root.name in read.recorded_names and _restorable(entry)'''
+new = '''            usable = True'''
 
 [[rows]]
 id = "W2_after_not_before"
@@ -91,8 +82,8 @@ description = "ways_back: a snapshot no session names stands in for the one a re
 file = "src/cratekit/core/restore_retention.py"
 surface = "user"
 tests = ["tests/test_snapshot_prune.py::test_a_snapshot_no_restore_could_use_is_kept_and_never_stands_in_for_a_good_one"]
-old = '''            if entry.root.name in read.recorded_names and _restorable(entry):'''
-new = '''            if _restorable(entry):'''
+old = '''            usable = entry.root.name in read.recorded_names and _restorable(entry)'''
+new = '''            usable = _restorable(entry)'''
 
 [[rows]]
 id = "W4_recorded_path_trusted"
@@ -130,7 +121,7 @@ description = "ways_back: the walk back never stops at a good snapshot, so every
 file = "src/cratekit/core/restore_retention.py"
 surface = "user"
 tests = ["tests/test_snapshot_prune.py::test_a_session_naming_no_snapshot_keeps_the_newest_one_made_before_it_began"]
-old = '''            if entry.root.name in read.recorded_names and _restorable(entry):
+old = '''            if usable:
                 break
 '''
 new = ''''''
@@ -218,6 +209,15 @@ surface = "user"
 tests = ["tests/test_snapshot_prune.py::test_doctor_says_when_the_last_prune_after_a_write_refused_and_why", "tests/test_snapshot_prune.py::test_doctor_says_the_refusal_beside_whatever_else_it_says"]
 old = '''    if decided.held_back or refused:'''
 new = '''    if decided.held_back:'''
+
+[[rows]]
+id = "D4_bad_said_as_way_back"
+description = "_way_back_clause: a snapshot no restore could be run from is said to put the database back"
+file = "src/cratekit/cli/doctor_state.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py::test_doctor_never_calls_a_snapshot_no_restore_could_use_a_way_back"]
+old = '''        (passed, "cannot be restored from, and came just before"),'''
+new = '''        (passed, "would put the database back to before"),'''
 
 [[rows]]
 id = "D3_way_back_unsaid"

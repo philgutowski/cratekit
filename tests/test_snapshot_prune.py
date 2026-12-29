@@ -1078,8 +1078,11 @@ def test_doctor_names_the_way_back_the_gated_prune_would_delete(cfg):
     said = _doctor_line(cfg).detail
 
     assert "hold none" not in said, said
-    assert "1 of them the prune after a write keeps" in said and waiting.session_id in said, said
-    assert "deletes them too" in said
+    assert (
+        "1 of the 1 that crate restore prune deletes would put the database back to before "
+        f"open session(s) {waiting.session_id}" in said
+    ), said
+    assert "cannot be restored from" not in said, said
 
 
 def test_doctor_says_a_start_it_cannot_read(cfg):
@@ -1092,6 +1095,7 @@ def test_doctor_says_a_start_it_cannot_read(cfg):
 
     assert found.status is Status.INFO
     assert "does not say when it began" in found.detail and "hold none" not in found.detail
+    assert "the prune after a write deletes nothing now" in found.detail, found.detail
 
 
 def test_a_recorded_path_that_loops_never_breaks_doctor_and_prunes_nothing(cfg):
@@ -1103,3 +1107,46 @@ def test_a_recorded_path_that_loops_never_breaks_doctor_and_prunes_nothing(cfg):
     assert _doctor_line(cfg).status is Status.INFO
     _after_write(cfg)
     assert made[5].is_dir()
+
+
+def test_doctor_never_calls_a_snapshot_no_restore_could_use_a_way_back(cfg):
+    """Review round two: a first write that failed its check leaves nothing to go back to."""
+    made = _written_store(cfg, [1, 2, 3, 4, 5, 50])
+    _unverified(cfg, made[5])
+    _aged(made[5], days=50)
+    _open_since(cfg, None, days=45)
+    _after_write(cfg)
+    assert made[5].is_dir()
+
+    said = _doctor_line(cfg).detail
+
+    assert "1 of the 1 that crate restore prune deletes cannot be restored from" in said, said
+    assert "would put the database back" not in said, said
+
+
+def test_doctor_tells_a_held_snapshot_from_a_way_back(cfg):
+    made = _written_store(cfg, [1, 2, 3, 4, 5, 40, 50, 60])
+    holder = _open_since(cfg, made[7], days=65)
+    waiting = _open_since(cfg, None, days=45)
+
+    said = _doctor_line(cfg).detail
+
+    assert f"undo of open session(s) {holder.session_id}, until they end" in said, said
+    assert "1 of the 2 that crate restore prune deletes would put the database back" in said, said
+    assert said.count(waiting.session_id) == 1
+
+
+def test_a_manifest_of_the_wrong_types_is_kept_and_never_breaks_doctor(cfg):
+    made = _written_store(cfg, [1, 2, 3, 4, 5, 40, 50, 60])
+    manifest = made[6] / "capture.json"
+    manifest.write_text(json.dumps({**json.loads(manifest.read_text()), "sources": ["a-string"]}))
+    _aged(made[6], days=50)
+    ended = _open_since(cfg, None, days=45)
+    ended.snapshot_path = 7
+    ended.state = session.SessionState.ABANDONED
+    session.write_record(ended, cfg)
+    _open_since(cfg, None, days=45)
+
+    assert _doctor_line(cfg).status is Status.INFO
+    assert _after_write(cfg).refused is None
+    assert _here(made) == [0, 1, 2, 3, 4, 6, 7]

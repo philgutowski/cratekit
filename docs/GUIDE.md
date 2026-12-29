@@ -6214,7 +6214,8 @@ under thirty days old, and deletes the rest; a snapshot a session still open
 names is always kept. A write that ends cleanly prunes the store after it,
 but only among snapshots made from 2026-12-11 on, and never after a write
 that failed, was refused or was abandoned. A session still open keeps the
-snapshot its record names. Where it names none still in the store, the newest
+snapshot its record names. Where it names none, or one that is gone or that
+no restore could be run from, the newest
 one from before it began that a restore could be run from is kept, with any
 newer one passed over on the way to it (left by a write that failed, say).
 The rest are pruned (U1236). A prune
@@ -6234,7 +6235,8 @@ Doctor's `restore.snapshots` line counts the store and its size, names
 `crate restore prune` while it holds snapshots the rule would delete; while
 any are past the rule it names the open sessions holding some of them, or
 names those the prune after a write keeps as the way back to before an open
-session, which the gated prune would delete, or says the open sessions hold
+session, and apart from them those no restore could be run from, which the
+gated prune would delete, or says the open sessions hold
 none of them. When the last prune after a write
 refused, it says when and why, until a later write's prune runs. The
 files backup leaves the store out, so a prune changes nothing on the remote.

@@ -133,7 +133,7 @@ def open_session_holds(cfg: config.Config) -> OpenHolds:
         for record in parsed
         if not record.terminal
     )
-    recorded = [Path(record.snapshot_path) for record in parsed if record.snapshot_path]
+    recorded = [Path(r.snapshot_path) for r in parsed if isinstance(r.snapshot_path, str)]
     return OpenHolds(
         holds=holds,
         unread=tuple(unread),
@@ -198,22 +198,26 @@ def _restorable(entry: StoredCapture) -> bool:
         capture = snapshot.read_manifest(entry.root)
         snapshot.assert_verified(capture)
         snapshot.assert_sources_present(capture)
-    except (CratekitError, OSError, KeyError, TypeError, ValueError):
+    except (AttributeError, CratekitError, OSError, KeyError, TypeError, ValueError):
         return False
     return True
 
 
-def ways_back(decided: RetentionPlan, read: OpenHolds) -> dict[Path, tuple[str, ...]]:
+def ways_back(
+    decided: RetentionPlan, read: OpenHolds
+) -> tuple[dict[Path, tuple[str, ...]], dict[Path, tuple[str, ...]]]:
     """What puts the database back to before each open session holding no good capture here.
 
     The newest capture made before it began that a session names and that is good, and every
     newer one passed over on the way to it, since a capture not known to be good is kept
-    and never counted (R-2630). Each maps to the sessions it is kept for. The prune after
+    and never counted (R-2630): the good ones first, the passed over second, apart because
+    no restore could be run from those. Each maps to its sessions. The prune after
     a write keeps them, and the gated prune offers them to a person. A start that cannot
     be read refuses, since then no capture is known to precede it.
     """
     stored = (*decided.keeping, *decided.deleting)
-    kept: dict[Path, tuple[str, ...]] = {}
+    good: dict[Path, tuple[str, ...]] = {}
+    passed: dict[Path, tuple[str, ...]] = {}
     for hold in read.holds:
         if any(hold.session_id in entry.held_by and _restorable(entry) for entry in stored):
             continue
@@ -223,8 +227,7 @@ def ways_back(decided: RetentionPlan, read: OpenHolds) -> dict[Path, tuple[str, 
             raise refuse(
                 "internal-error",
                 f"open session {hold.session_id} does not say when it began "
-                f"({hold.started!r}), so which snapshot came before it is unknown and "
-                f"nothing is pruned",
+                f"({hold.started!r}), so which snapshot came before it is unknown",
                 remedy=Remedy.REPORT_DEFECT,
                 detail={"session_id": hold.session_id, "started": hold.started},
             ) from exc
@@ -232,10 +235,12 @@ def ways_back(decided: RetentionPlan, read: OpenHolds) -> dict[Path, tuple[str, 
             began = began.replace(tzinfo=timezone.utc)
         before = [entry for entry in stored if _made(entry) <= began.timestamp()]
         for entry in sorted(before, key=_made, reverse=True):
+            usable = entry.root.name in read.recorded_names and _restorable(entry)
+            kept = good if usable else passed
             kept[entry.root] = (*kept.get(entry.root, ()), hold.session_id)
-            if entry.root.name in read.recorded_names and _restorable(entry):
+            if usable:
                 break
-    return kept
+    return good, passed
 
 
 @dataclass(frozen=True, slots=True)
@@ -503,7 +508,7 @@ def prune(
             "which snapshots an open session references could not be read, so nothing is pruned",
             remedy=Remedy.REPORT_DEFECT,
         )
-    spared = ways_back(decided, read) if unattended else {}
+    good, passed = ways_back(decided, read) if unattended else ({}, {})
     floor = made_since.timestamp() if made_since is not None else None
     allowed = frozenset(only) if only is not None else None
     removed: list[Path] = []
@@ -512,7 +517,7 @@ def prune(
             continue
         if allowed is not None and entry.root not in allowed:
             continue
-        if entry.root in spared:
+        if entry.root in good or entry.root in passed:
             continue
         shutil.rmtree(entry.root, ignore_errors=False)
         removed.append(entry.root)
