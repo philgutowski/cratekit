@@ -7,7 +7,8 @@ issue: no
 **The mechanism.** The first stop sent no move. The person then moved the track on Tidal and made an order in
 rekordbox, and the second stop's order was made around that move. The sync that finishes it puts the track where the
 stopped order has it, so `pair_write._unseen` keeps no move of it (`PairPlan.unread_finished`), and once it
-reads rekordbox's order leads. Before R-3137 the move was kept and Tidal's order, the stopped one, led.
+reads rekordbox's order leads. Before R-3137 the move was kept and Tidal's order, the stopped one, led: `main` kept
+the track where the person put it, and R-3137 does not.
 
 **Measured cost.** Driven on fakes through `sync pair`: a pair synced as 1, 2, 3, 4; rekordbox put to 1, 4, 3, 2 and
 the sync stopped before its first move; 4 served with no title, Tidal put to 1, 4, 2, 3, rekordbox to 1, 3, 4, 2; the
