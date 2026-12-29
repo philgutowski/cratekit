@@ -22,15 +22,6 @@ old = '''        if not wanted:
 new = ''''''
 
 [[rows]]
-id = "R3_no_order_of_holders"
-description = "holding: of several, the last by folder and name is named"
-file = "src/cratekit/intake/archive_removal.py"
-surface = "user"
-tests = ["tests/test_inbox_archive_removal.py::test_of_two_that_hold_it_the_first_by_folder_and_name_is_named"]
-old = '''return min(found, key'''
-new = '''return max(found, key'''
-
-[[rows]]
 id = "R4_inbox_counts"
 description = "_shut: the INBOX the plan reads is not known by its row"
 file = "src/cratekit/intake/archive_removal.py"
@@ -63,22 +54,24 @@ old = '''        if node.foreign or (node.at_top and folded in named):
 new = ''''''
 
 [[rows]]
-id = "R7_favorites_count"
-description = "_shut: All Favorites and its folder count as the playlist elsewhere"
+id = "R7_months_count"
+description = "_shut: a playlist named as a month of the Favorites counts"
 file = "src/cratekit/intake/archive_removal.py"
 surface = "user"
-tests = ["tests/test_inbox_archive_removal.py::test_a_tree_of_cratekits_own_or_another_apps_is_never_the_one_that_holds_it", "tests/test_inbox_archive_removal.py::test_the_months_beside_all_favorites_at_the_top_and_the_long_tracks_never_count"]
-old = '''if not node.plain or not node.live or folded not in favourites:'''
-new = '''if True:'''
+tests = ["tests/test_inbox_archive_removal.py::test_a_tree_of_cratekits_own_or_another_apps_is_never_the_one_that_holds_it"]
+old = '''if folded in favourites or favorite_names.is_filing(node.name):'''
+new = '''if folded in favourites:'''
 
 [[rows]]
-id = "R8_months_count"
-description = "_shut: the months beside All Favorites at the top count"
+id = "R8_favorites_folder"
+description = "_shut: what sits beside All Favorites in its folder counts"
 file = "src/cratekit/intake/archive_removal.py"
 surface = "user"
-tests = ["tests/test_inbox_archive_removal.py::test_the_months_beside_all_favorites_at_the_top_and_the_long_tracks_never_count"]
-old = '''if one.at_top and one.plain and favorite_names.is_filing(one.name)'''
-new = '''if False'''
+tests = ["tests/test_inbox_archive_removal.py::test_a_tree_of_cratekits_own_or_another_apps_is_never_the_one_that_holds_it"]
+old = '''        if folded == source and not node.at_top:
+            found.add(node.parent)
+'''
+new = ''''''
 
 [[rows]]
 id = "R9_removed_holder"
@@ -90,24 +83,13 @@ old = '''if node.live and node.plain and key not in shut'''
 new = '''if key not in shut'''
 
 [[rows]]
-id = "R10_removed_folder"
-description = "elsewhere: a playlist in a removed folder counts"
-file = "src/cratekit/intake/archive_removal.py"
-surface = "user"
-tests = ["tests/test_inbox_archive_removal.py::test_a_playlist_nobody_can_see_or_a_smart_one_never_counts"]
-old = '''if node is not None and node.live and node.folder and key not in shut:'''
-new = '''if node is not None and node.folder and key not in shut:'''
-
-[[rows]]
 id = "R11_removed_membership"
 description = "elsewhere: a track taken off the holder still counts"
 file = "src/cratekit/intake/archive_removal.py"
 surface = "user"
 tests = ["tests/test_inbox_archive_removal.py::test_a_playlist_nobody_can_see_or_a_smart_one_never_counts"]
-old = '''            f"WHERE {rb_writer.SOFT_DELETE_COLUMN} = 0"
-'''
-new = '''            f"WHERE 1 = 1"
-'''
+old = '''WHERE {rb_writer.SOFT_DELETE_COLUMN} = 0 AND ContentID'''
+new = '''WHERE ContentID'''
 
 [[rows]]
 id = "R12_day_after"
@@ -133,10 +115,8 @@ description = "Rule.of: an unread record or pairs file removes anyway"
 file = "src/cratekit/intake/archive_removal.py"
 surface = "user"
 tests = ["tests/test_inbox_archive_removal.py::test_a_session_record_that_cannot_be_read_keeps_every_one_and_says_so", "tests/test_inbox_archive_removal.py::test_one_paired_with_an_account_playlist_is_the_pairs_and_so_is_one_when_pairs_are_unread"]
-old = '''        if self.doubt:
-'''
-new = '''        if False:
-'''
+old = '''if self.doubt or doubt:'''
+new = '''if doubt:'''
 
 [[rows]]
 id = "R15_paired_goes"
@@ -159,15 +139,6 @@ old = '''    if lost:
 '''
 new = '''    if False:
 '''
-
-[[rows]]
-id = "R17_expired_not_marked"
-description = "recorded: an age removal is not marked as one"
-file = "src/cratekit/intake/archive_removal.py"
-surface = "user"
-tests = ["tests/test_inbox_archive_removal.py::test_the_record_names_each_removal_as_cratekits_own"]
-old = '''**({} if one.holder is not None else {inbox_join.EXPIRED_KEY: True}),'''
-new = ''''''
 
 [[rows]]
 id = "R18_expired_unread"
@@ -227,10 +198,62 @@ old = '''changed = [f"remove the playlist {one.name!r}: {one.why}" for one in pl
 new = '''changed = []'''
 
 [[rows]]
-id = "R24_removal_no_write"
-description = "writes: a plan of removals alone has nothing to write"
+id = "R25_first_landing_ages"
+description = "_judged: a batch landed into again counts from its first landing"
 file = "src/cratekit/intake/rotate.py"
 surface = "user"
-tests = ["tests/test_inbox_archive_removal.py::test_a_plan_holding_only_a_removal_is_refused_unrehearsed"]
-old = '''self.moves or self.filed or self.removals or self.renamed_from or self.repositioned'''
-new = '''self.moves or self.filed or self.renamed_from or self.repositioned'''
+tests = ["tests/test_inbox_archive_removal.py::test_a_batch_playlist_landed_into_again_counts_from_its_newest_landing"]
+old = '''                if newest > one.landed:
+'''
+new = '''                if False:
+'''
+
+[[rows]]
+id = "R26_hand_made_goes"
+description = "_by_hand: one there before the first landing that names it goes"
+file = "src/cratekit/intake/rotate.py"
+surface = "user"
+tests = ["tests/test_inbox_archive_removal.py::test_one_there_before_the_first_landing_that_names_it_is_a_persons_and_kept"]
+old = '''    if created < first:
+'''
+new = '''    if False:
+'''
+
+[[rows]]
+id = "R27_undated_row_goes"
+description = "_by_hand: one that cannot say when it was made goes"
+file = "src/cratekit/intake/rotate.py"
+surface = "user"
+tests = ["tests/test_inbox_archive_removal.py::test_one_there_before_the_first_landing_that_names_it_is_a_persons_and_kept"]
+old = '''    if created is None:
+        return "it does not say'''
+new = '''    if created is None:
+        return "" and "it does not say'''
+
+[[rows]]
+id = "R28_rows_lost"
+description = "outside: the rows a removed playlist held are not handed to a pair"
+file = "src/cratekit/intake/inbox_join.py"
+surface = "user"
+tests = ["tests/test_sync_pair.py::test_a_track_whose_inbox_playlist_the_rotation_removed_is_added_and_never_queued"]
+old = '''                if account and isinstance(piece, Mapping):'''
+new = '''                if False:'''
+
+[[rows]]
+id = "R29_abandoned_unread"
+description = "removals: a rotation that ended abandoned removed nothing"
+file = "src/cratekit/intake/inbox_join.py"
+surface = "user"
+tests = ["tests/test_inbox_join.py::test_a_rotation_stopped_after_its_commit_still_reads_as_cratekits_removal"]
+old = '''if record.workflow != _ROTATED or MERGE_KEY not in record.detail:'''
+new = '''if True:'''
+
+[[rows]]
+id = "R30_named_after_commit"
+description = "apply: the removals are named only once the commit is recorded"
+file = "src/cratekit/intake/rotate.py"
+surface = "user"
+tests = ["tests/test_inbox_archive_removal.py::test_a_commit_that_is_refused_takes_the_names_back_off_the_record"]
+old = '''                session.write_record(record, cfg)
+            rb_writer.commit_guarded('''
+new = '''            rb_writer.commit_guarded('''

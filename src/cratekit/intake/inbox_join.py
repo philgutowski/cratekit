@@ -69,6 +69,8 @@ LIVES_KEY = "lives"
 #: playlist that holds the tracks, or a group marked :data:`EXPIRED_KEY` and none.
 MERGE_KEY = "inbox_merge"
 EXPIRED_KEY = "expired"
+#: The rows a piece the rotation removed held, so ``sync pair`` still finds them (U1232).
+ROWS_KEY = "rows"
 
 #: The verb that removed INBOX playlists for their age until U1120, recording no
 #: identifier, so a row it removed then is known by when. Since U1232 it names each.
@@ -187,10 +189,21 @@ def outside(records: Iterable[session.SessionRecord]) -> dict[str, tuple[str, ..
     """The rows standing landings brought each account playlist that no INBOX playlist holds.
 
     For one a person deleted (U1217) and one that lives in a working folder
-    (U1239), so what finds a landed row by its INBOX playlist finds these too.
+    (U1239), so what finds a landed row by its INBOX playlist finds these too,
+    and for one the rotation removed from the Archive (U1232).
     """
+    records = list(records)
     found: dict[str, list[str]] = {}
+    accounts = {
+        str(entry["id"]): str(entry.get(ingest.INBOX_ACCOUNT_KEY) or "")
+        for _record, entry in _entries(records)
+    }
     for record in records:
+        for group in _groups(record.detail.get(MERGE_KEY)) if record.workflow == _ROTATED else ():
+            for piece in group["pieces"] or ():
+                account = accounts.get(_identifier(piece))
+                if account and isinstance(piece, Mapping):
+                    found.setdefault(account, []).extend(str(one) for one in piece.get(ROWS_KEY) or ())
         if record.workflow != ingest.INTAKE_WORKFLOW or record.state not in _STANDING:
             continue
         for key in (DELETED_KEY, WORKING_KEY):
@@ -279,8 +292,11 @@ def removals(records: Iterable[session.SessionRecord]) -> Removals:
     recovered: list[datetime] = []
     unread = False
     for record in records:
+        # A ROTATION THAT ENDED ABANDONED STILL REMOVED WHAT IT NAMES (U1232): it
+        # names them only once they are about to go, and takes the names back when none went.
         if record.state not in _STANDING:
-            continue
+            if record.workflow != _ROTATED or MERGE_KEY not in record.detail:
+                continue
         began = local_moment(record.started)
         if record.workflow in _RECOVERIES and began is not None:
             recovered.append(began)
@@ -389,7 +405,7 @@ def deleted(db: Any, known: Sequence[Recorded], removed: Removals) -> bool:
             if any(last is None or moment > last for moment in removed.recovered):
                 continue
         elif gone:
-            when = _row_moment(getattr(row, "updated_at", None))
+            when = row_moment(getattr(row, "updated_at", None))
             if when is not None and any(start <= when <= end for start, end in removed.rotated):
                 continue
         by_person = True
@@ -411,7 +427,7 @@ def _folder_removed(db: Any, row: Any) -> bool:
     return False
 
 
-def _row_moment(value: Any) -> datetime | None:
+def row_moment(value: Any) -> datetime | None:
     """A playlist row's own time, naive and local, or None when it carries none."""
     if isinstance(value, datetime):
         return value.astimezone().replace(tzinfo=None) if value.tzinfo is not None else value
@@ -618,7 +634,8 @@ def write(db: Any, one: Joined, name: str, wanted: Sequence[str], *, root: Any) 
 __all__ = [
     "ADDED_KEY", "DELETED_KEY", "EARLIER_UNREAD", "EXPIRED_KEY", "Found", "GIVEN_KEY", "JOINED_KEY",
     "Joined",
-    "LIVES_KEY", "MERGE_KEY", "OWNED_KEY", "Recorded", "Records", "Removals", "Settled", "TAKEN_OFF",
+    "LIVES_KEY", "MERGE_KEY", "OWNED_KEY", "Recorded", "Records", "ROWS_KEY", "Removals", "Settled",
+    "TAKEN_OFF",
     "WORKING_KEY", "deleted", "find", "local_moment", "outside", "raised", "read", "recheck",
-    "recorded", "removals", "write",
+    "recorded", "removals", "row_moment", "write",
 ]

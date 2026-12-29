@@ -164,6 +164,8 @@ def test_a_playlist_at_the_top_of_the_tree_and_one_deep_in_folders_both_count(sh
     (DECLARED.tree.display, "Low"),
     (DECLARED.catalog.display, "2026"),
     ("Favorites", "All Favorites"),
+    # A month of the Favorites, though the playlist of them all is gone or renamed.
+    ("My hearts", "2026-10"),
     ("DEADCA7", "Pushed"),
     (DECLARED.tree.display.lower() + " ", "Low"),
 ])
@@ -172,7 +174,7 @@ def test_a_tree_of_cratekits_own_or_another_apps_is_never_the_one_that_holds_it(
     with _handle(shelf.cfg) as db:
         under = db.create_playlist_folder(folder)
         inner = db.create_playlist_folder("House", parent=under)
-        for parent, called in ((under, name), (inner, f"{name} 2")):
+        for parent, called in ((under, name), (inner, name if name[0] == "2" else f"{name} 2")):
             db.add_to_playlist(db.create_playlist(called, parent=parent), "t1")
         db.session.commit()
     assert not shelf.goes(key)
@@ -281,7 +283,28 @@ def test_a_playlist_landed_again_since_counts_from_that_landing(shelf):
     assert shelf.goes(key)
     _joined_again(shelf.cfg, key, WARMUP, TODAY - timedelta(days=60))
     one = shelf.one(key)
-    assert (one.action, one.age_days) == (archive_removal.STAY, 60)
+    assert (one.action, one.batch.age_days) == (archive_removal.STAY, 60)
+
+
+@pytest.mark.parametrize("state", [session.SessionState.CLOSED, session.SessionState.ABANDONED])
+def test_a_batch_playlist_landed_into_again_counts_from_its_newest_landing(shelf, state):
+    """U1162, U135: by the record's batch playlist, which no joined entry names."""
+    key = shelf.archived("Sample Crate dec 26", 120, "t1")
+    assert shelf.goes(key)
+    _record_landing(shelf.cfg, key, "Sample Crate dec 26", TODAY - timedelta(days=1))
+    (again,) = [r for r in session.records(shelf.cfg) if r.started[:10] == "2026-10-02"]
+    again.state = state
+    session.write_record(again, shelf.cfg)
+    one = shelf.one(key)
+    assert (one.action, one.batch.age_days) == (archive_removal.STAY, 1)
+    assert "2026-10-02" in one.why
+
+
+def test_one_whose_newest_landing_is_dated_ahead_is_kept(shelf):
+    key = shelf.archived(WARMUP, 120, "t1")
+    shelf.holds("Warmups", "t1")
+    _record_landing(shelf.cfg, key, WARMUP, TODAY + timedelta(days=3))
+    assert not shelf.goes(key) and "after today" in shelf.one(key).why
 
 
 def test_an_empty_one_is_no_duplicate_and_waits_its_days(shelf):
@@ -312,6 +335,47 @@ def test_one_made_by_hand_or_with_no_date_is_listed_and_left(shelf):
         smart: rotate.LEFT_SMART, folder: rotate.LEFT_FOLDER}
     _rotated(VERB)
     assert not any(map(shelf.removed, (hand, undated, ahead, smart, folder, inside)))
+
+
+def test_one_there_before_the_first_landing_that_names_it_is_a_persons_and_kept(shelf):
+    """A landing lands into a playlist it finds by name, and its record names it as one it made."""
+    cfg = shelf.cfg
+    shelf.holds("Whole", "t1")
+    hand = _node(cfg, "Probe DJ may 26", under=shelf.year, age=300, tracks=("t1",))
+    _record_landing(cfg, hand, "Probe DJ may 26", TODAY - timedelta(days=200))
+    one = shelf.one(hand)
+    assert one.action == archive_removal.STAY and "made by hand" in one.why
+    # And one that cannot say when it was made may be one.
+    undated = shelf.archived("Probe DJ jun 26", 150, "t1")
+    assert shelf.goes(undated)
+    _raw(cfg, "UPDATE djmdPlaylist SET created_at = NULL WHERE ID = ?", undated)
+    assert "may be one made by hand" in shelf.one(undated).why
+    _rotated(VERB)
+    assert not shelf.removed(hand) and not shelf.removed(undated)
+
+
+def test_one_known_by_its_recorded_name_alone_is_a_persons_when_it_was_there_before(shelf):
+    """An intake file's record carries no identifier, so a playlist of that name may be any."""
+    from tests.test_inbox_rotate_account_playlists import BATCH, _batch_folder, _intake_record
+
+    hand = _node(shelf.cfg, "Late Set", under=shelf.year, age=300, tracks=("t1",))
+    _batch_folder(shelf.cfg)
+    _intake_record(shelf.cfg, TODAY - timedelta(days=200), [{"name": "Late Set", "batch": BATCH}])
+    assert shelf.one(hand).batch.recognised_by == rotate.BY_RECORDED_NAME
+    assert not shelf.goes(hand) and "made by hand" in shelf.one(hand).why
+    _raw(shelf.cfg, "UPDATE djmdPlaylist SET created_at = '2026-06-20 13:00:00.000 +00:00' "
+         "WHERE ID = ?", hand)
+    assert shelf.goes(hand)
+
+
+def test_a_damaged_row_keeps_the_playlist_and_stops_no_run(shelf):
+    key = shelf.archived(WARMUP, 200, "t1")
+    held = shelf.holds("Warmups", "t2")
+    _raw(shelf.cfg, "UPDATE djmdPlaylist SET Attribute = 'x' WHERE ID = ?", shelf.holds("Odd", "t1"))
+    assert shelf.one(key).holder is None
+    for one in (key, held):
+        _raw(shelf.cfg, "UPDATE djmdSongPlaylist SET ContentID = NULL WHERE PlaylistID = ?", one)
+    assert "names no row" in shelf.one(key).why and not shelf.goes(key)
 
 
 def test_a_session_record_that_cannot_be_read_keeps_every_one_and_says_so(shelf):
@@ -422,6 +486,21 @@ def test_the_holding_playlist_is_read_again_inside_the_write_and_a_change_rolls_
     assert not [r for r in session.records(shelf.cfg) if inbox_join.MERGE_KEY in r.detail]
 
 
+def test_a_commit_that_is_refused_takes_the_names_back_off_the_record(shelf, monkeypatch):
+    key = shelf.archived(WARMUP, 100, "t1")
+    plan = _plan(shelf.cfg)
+
+    def refuses(*_args, **_kwargs):
+        (named,) = [r for r in session.records(shelf.cfg) if inbox_join.MERGE_KEY in r.detail]
+        assert named.workflow == rotate.WORKFLOW
+        raise RuntimeError("no commit")
+    monkeypatch.setattr(rb_writer, "commit_guarded", refuses)
+    with pytest.raises(RuntimeError):
+        _apply(shelf.cfg, plan)
+    assert not shelf.removed(key)
+    assert not [r for r in session.records(shelf.cfg) if inbox_join.MERGE_KEY in r.detail]
+
+
 def test_a_removal_that_reaches_another_playlist_is_refused_and_rolled_back(shelf, monkeypatch):
     shelf.archived(WARMUP, 100, "t1")
     other = shelf.holds("Mine", "t2")
@@ -479,8 +558,9 @@ def test_the_record_names_each_removal_as_cratekits_own(shelf):
     _rotated(VERB)
     (record,) = [r for r in session.records(shelf.cfg) if r.workflow == rotate.WORKFLOW]
     assert record.detail[inbox_join.MERGE_KEY] == {"groups": [
-        {"keep": None, "pieces": [{"id": old, "name": "Deep Cuts jan 26"}], "expired": True},
-        {"keep": twin, "pieces": [{"id": held, "name": WARMUP}]}]}
+        {"keep": None, "expired": True,
+         "pieces": [{"id": old, "name": "Deep Cuts jan 26", "rows": ["t2"]}]},
+        {"keep": twin, "pieces": [{"id": held, "name": WARMUP, "rows": ["t1"]}]}]}
     read = inbox_join.removals(session.records(shelf.cfg))
     assert read.merged == {held, old} and not read.unread
 

@@ -121,7 +121,8 @@ def _node(
         make = handle.create_playlist_folder if folder else handle.create_playlist
         row = make(name, parent=parent)
         if age is not None:
-            row.created_at = datetime.combine(TODAY - timedelta(days=age), datetime.min.time())
+            row.created_at = datetime.combine(
+                TODAY - timedelta(days=age), datetime.min.time().replace(hour=13))
         for content_id in tracks:
             handle.add_to_playlist(row, content_id)
         handle.session.commit()
