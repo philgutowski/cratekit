@@ -6,8 +6,9 @@ how many tracks change place, the fewest that have to move
 is no part of what the gate's digest covers, which already holds both orders.
 
 THE EARLIER ORDERS OUTLIVE THE RUN: its held plan goes as it ends and the pair's
-snapshot is replaced, so before the first write each pair whose tracks move is
-kept in a private file of its own, both sides by id and name, for :data:`KEEP`.
+snapshot is replaced, so before the first write each pair whose tracks move, or
+whose account order is sent, is kept in a private file of its own, both sides by
+id and name, for :data:`KEEP`.
 """
 
 from __future__ import annotations
@@ -37,7 +38,12 @@ KEEP = timedelta(days=30)
 
 
 def rekordbox_moves(one: PairPlan) -> int:
-    """How many rows the rekordbox playlist holds change place in it, one taken off or added never."""
+    """How many rows the rekordbox playlist holds change place in it, one taken off or added never.
+
+    None where the sync writes no change there, a playlist holding a track twice among them.
+    """
+    if one.change.empty:
+        return 0
     gone = set(one.change.removes)
     held = [
         (row_id, content_id, place)
@@ -55,8 +61,22 @@ def account_moves(one: PairPlan, *, rekordbox: bool = True) -> int:
     ``rekordbox`` is whether that side is written too, since a sync that skips
     it sends the order without the places of its added rows (R-3131).
     """
-    order = one.order_skipping if one.adds_before and not rekordbox else one.account_order
-    return pair_merge.fewest_moves(one.account_before or one.account_now, order or ())
+    return pair_merge.fewest_moves(
+        one.account_before or one.account_now, _account_order(one, rekordbox=rekordbox)
+    )
+
+
+def _account_order(one: PairPlan, *, rekordbox: bool) -> tuple[str, ...]:
+    return (one.order_skipping if one.adds_before and not rekordbox else one.account_order) or ()
+
+
+def _account_disturbed(one: PairPlan, *, rekordbox: bool) -> bool:
+    """Whether the order sent takes held tracks to the front, one put among them counted as no move.
+
+    A stop part way leaves those held tracks out of the order they had.
+    """
+    held = set(one.account_before or one.account_now)
+    return len(held.intersection(_account_order(one, rekordbox=rekordbox))) > 1
 
 
 def named(one: PairPlan) -> tuple[dict[str, Named | None], dict[str, Named]]:
@@ -72,37 +92,46 @@ def folder() -> Path:
     return config.state_path(STATE_KEY)
 
 
-def path(run_id: str, key: str) -> Path:
-    """One pair's earlier orders. The key may hold any character, so its digest names the file."""
-    return folder() / f"{run_id}.{hashlib.sha256(key.encode()).hexdigest()[:16]}.json"
+def path(run_id: str, key: str, orders: object = ()) -> Path:
+    """One pair's earlier ``orders``. A key may hold any character, so digests name the file."""
+    return folder() / f"{run_id}.{_short(key)}.{_short(json.dumps(orders))}.json"
+
+
+def _short(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()[:16]
 
 
 def keep(run_id: str, pairs: Sequence[PairPlan], *, rekordbox: bool, account: bool) -> int:
     """Keep both sides' orders of each pair a written side moves tracks of, and say how many are kept.
 
-    THE FIRST ORDER A RUN KEPT STANDS: a continue may plan again over lists the
-    run already moved part of, and those are not the order the person had.
-    One that cannot be kept refuses the write, called before anything is written.
+    NO ORDER IS WRITTEN OVER: a continue may plan again over lists the run moved
+    part of, or a person has reordered since, and its orders go in a second file
+    beside the first. One that cannot be kept refuses the write, called before
+    anything is written.
     """
-    kept = 0
     for one in pairs:
-        where = path(run_id, one.target.key)
-        if where.exists():
-            kept += 1
-            continue
         moves = {
             "rekordbox": rekordbox_moves(one) if rekordbox else 0,
             "account": account_moves(one, rekordbox=rekordbox) if account else 0,
         }
-        if not any(moves.values()):
+        disturbed = account and _account_disturbed(one, rekordbox=rekordbox)
+        if not moves["rekordbox"] and not disturbed:
+            continue
+        where = path(run_id, one.target.key, [one.rekordbox_before, _account_had(one)])
+        if where.exists():
             continue
         payload = json.dumps(_document(run_id, one, moves), ensure_ascii=False, indent=1)
         try:
-            config.atomic_write_bytes(payload.encode() + b"\n", where)
+            # A lone surrogate in a title is written as its JSON escape.
+            config.atomic_write_bytes(payload.encode(errors="backslashreplace") + b"\n", where)
         except OSError as exc:
             raise _unkept(run_id, exc) from None
-        kept += 1
-    return kept
+    held = {one.name.rsplit(".", 2)[0] for one in folder().glob("*.json")}
+    return sum(f"{run_id}.{_short(one.target.key)}" in held for one in pairs)
+
+
+def _account_had(one: PairPlan) -> tuple[str, ...]:
+    return tuple(one.account_before or one.account_listed or one.account_now)
 
 
 def _unkept(run_id: str, exc: OSError) -> CratekitError:
@@ -149,7 +178,7 @@ def _document(run_id: str, one: PairPlan, moves: dict[str, int]) -> dict[str, An
             "moves": moves["account"],
             "tracks": [
                 {"remote_id": remote_id, **words(by_remote.get(remote_id))}
-                for remote_id in one.account_before or one.account_listed or one.account_now
+                for remote_id in _account_had(one)
             ],
         },
     }

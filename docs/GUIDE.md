@@ -3357,13 +3357,17 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   skipped, nor of a Tidal order Tidal does not show yet. A paired phone is never
   shown these gates, so it says none of it.
 - The order each side had before is kept for 30 days (U1224), for every pair
-  whose tracks the sync moves, before anything is written: one file per pair in
+  whose tracks the sync moves or whose order it sends to Tidal, which takes
+  tracks to the front one by one even to place an added one, before anything is
+  written: one file per pair in
   `pair_orders` in the installation's state directory, readable by your account
   alone, named by the run that moved them and holding both sides' tracks in
   order by id, artist and title. The closing message names the folder and the
-  run. A stopped sync you continue keeps the order from before it first ran, and
-  one that finishes a stopped sync names that run under `finishes`, whose own
-  file holds the order before the stop. The first `crate sync pair` after the 30
+  run. A kept order is never written over: a stopped sync you continue leaves the
+  file from before it first ran, and puts the orders it finds in a second one
+  when it has to plan again and they differ, `kept` saying when. One that
+  finishes a stopped sync names that run under `finishes`, whose own file holds
+  the order before the stop. The first `crate sync pair` after the 30
   days removes a file. If the order cannot be kept, the sync stops with nothing
   written. No verb puts an earlier order back yet.
 - It plans once; the rekordbox gate `sync.pair.rekordbox` then the account

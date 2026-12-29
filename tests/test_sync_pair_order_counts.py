@@ -25,11 +25,15 @@ from tests.test_rebuild import _release_process_locks as _release_process_locks 
 from tests.test_rebuild import cfg as cfg  # noqa: PLC0414
 from tests.test_rebuild import gates_pass as gates_pass  # noqa: PLC0414
 from tests.test_rebuild import library as library  # noqa: PLC0414
+from tests.test_sync_pair import writing
 from tests.test_sync_pair_discover import VERB, _said, sync
 from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
 from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
 from tests.test_sync_pair_order import _reordered
+from tests.test_sync_pair_order_since import four as four  # noqa: PLC0414
 from tests.test_sync_pair_stopped_order import _ids, _stopping, _synced
+from tests.test_sync_pair_two_stops import pair as pair  # noqa: PLC0414
+from tests.test_sync_pair_unread_added import _put_in
 
 COUNTED = "tracks that change place"
 
@@ -290,24 +294,109 @@ def test_a_stopped_sync_continued_keeps_the_first_order_and_says_the_whole_runs_
     assert done["data"]["totals"]["orders_kept"] == 1
 
 
-def test_the_first_order_a_run_kept_stands_when_it_plans_again(world, monkeypatch):
-    """A plan made again under one run reads lists that run already moved part of."""
+def test_a_run_that_plans_again_keeps_the_later_order_beside_the_first(world, monkeypatch):
+    """A person reorders both sides between a stop and its continue, whose write is over those orders."""
+    opener, made = _synced(world, "Opener", "1", "2", "3", "4")
+    _reordered(world, opener, "4", "3", "1", "2")
+    _stopping(world, monkeypatch, made, 0)
+    run_id = failed(sync())["run_id"]
+    (first,) = _kept_files()
+    was = first.read_bytes()
+    # ANOTHER WHOLE SYNC, one more playlist marked by it, so the stopped run's plan is not taken up.
+    (gig,) = world.sql("SELECT ID FROM djmdPlaylist WHERE Name = 'GIG READY'")
+    world.playlist("New", "5", "6", under=gig[0])
+    exited(sync())
+    world.account.playlists[made] = _ids("1", "2", "4", "3")
+    _reordered(world, opener, "2", "4", "3", "1")
+    for _ in range(6):
+        code, envelope = drive(["--run", run_id, *VERB])
+        if code == ExitCode.OK:
+            break
+        cause = envelope["cause"]
+        gate = (cause.get("detail") or {}).get("gate") or pair_cli.REKORDBOX_GATE
+        exited(pair_decide([run_id, gate, "apply", "--actor", "a-person"]))
+    assert code == ExitCode.OK, envelope
+    assert world.held(opener) != ["2", "4", "3", "1"], "the continue moved nothing"
+    assert first.read_bytes() == was
+    (later,) = [one for one in _kept_files() if one != first and one.name.startswith(run_id)]
+    tracks = json.loads(later.read_text())["rekordbox"]["tracks"]
+    assert [one["content_id"] for one in tracks] == ["2", "4", "3", "1"]
+    assert envelope["data"]["totals"]["orders_kept"] == 1
+
+
+def test_an_add_put_mid_list_in_rekordbox_keeps_the_order_its_stopped_moves_disturb(
+    world, monkeypatch
+):
+    """The add counts no track moved, though Tidal takes held tracks to the front to place it."""
+    opener, made = _synced(world, "Opener", "1", "2", "3", "4")
+    world.rekordbox_add(opener, "5")
+    _reordered(world, opener, "1", "2", "5", "3", "4")
+    _stopping(world, monkeypatch, made, 1)
+    stopped = failed(sync())
+    assert world.account.playlists[made] != _ids("1", "2", "3", "4", "5"), "the stop moved nothing"
+    kept = _kept()
+    assert kept["run_id"] == stopped["run_id"] and kept["account"]["moves"] == 0
+    assert [one["remote_id"] for one in kept["account"]["tracks"]] == _ids("1", "2", "3", "4")
+
+
+def test_a_skipped_rekordbox_whose_added_track_goes_last_on_tidal_keeps_no_order(four):
+    """R-3131: the order placing that add is not sent, so nothing held there is moved."""
+    _put_in(four)
+    before = _kept_files()
+    envelope = exited(sync(rekordbox="skip"))
+    assert four.provider.moves == []
+    assert envelope["data"]["totals"]["orders_kept"] == 0 and _kept_files() == before
+
+
+def test_a_playlist_holding_a_track_twice_is_not_said_to_move(world):
+    """Nothing of it is written, so another pair's sync neither counts it nor keeps its order."""
+    gig = world.folder("GIG READY")
+    twice = world.playlist("Twice", "1", "2", "3", under=gig)
+    world.playlist("Other", "4", "5", under=gig)
+    exited(sync())
+    with writing(world) as handle:
+        handle.add_to_playlist(handle.get_playlist(ID=twice), "1")
+    rows = [str(row) for (row,) in world.sql(
+        "SELECT ID FROM djmdSongPlaylist WHERE PlaylistID = ? ORDER BY TrackNo", twice
+    )]
+    for place, row in enumerate((rows[0], rows[3], rows[1], rows[2]), start=1):
+        world.sql("UPDATE djmdSongPlaylist SET TrackNo = ? WHERE ID = ?", place, row)
+    world.account.playlists[world.titled("GIG READY Other")] = _ids("4", "5", "6")
+    _run, first, _second = _gates()
+    assert [row["rekordbox_moves"] for row in first["pairs to sync"]] == [0] * len(first["pairs to sync"])
+    envelope = exited(sync())
+    assert _moved(envelope) == (0, 0) and _kept_files() == []
+    assert world.held(twice) == ["1", "1", "2", "3"]
+
+
+def test_a_title_no_text_file_can_hold_does_not_stop_the_sync(world, monkeypatch):
     _opener, made = _synced(world, "Opener", "1", "2", "3")
     world.account.playlists[made] = _ids("3", "1", "2")
-    asked: list[Any] = []
-    real = pair_orders.keep
+    real = pair_orders.named
 
-    def keep(run_id, pairs, **sides):
-        asked.append((run_id, pairs, sides))
-        return real(run_id, pairs, **sides)
+    def named(one):
+        by_content, by_remote = real(one)
+        return {key: replace(track, title="Bad \ud83d") for key, track in by_content.items()}, by_remote
 
-    monkeypatch.setattr(pair_orders, "keep", keep)
+    monkeypatch.setattr(pair_orders, "named", named)
     exited(sync())
-    first = _kept()
-    ((run_id, (one,), sides),) = asked
-    again = replace(one, rekordbox_before=tuple(reversed(one.rekordbox_before)))
-    assert real(run_id, (again,), **sides) == 1
-    assert _kept() == first
+    assert _kept()["rekordbox"]["tracks"][0]["title"] == "Bad \ud83d"
+
+
+def test_a_run_continued_says_what_its_earlier_command_moved_too(world, monkeypatch):
+    gig = world.folder("GIG READY")
+    made = {name: world.playlist(name, *tracks, under=gig) for name, tracks in (("A", "123"), ("B", "456"), ("C", "789"))}
+    exited(sync())
+    of = {name: world.titled(f"GIG READY {name}") for name in made}
+    _reordered(world, made["A"], "3", "1", "2")
+    _reordered(world, made["B"], "6", "4", "5")
+    world.account.playlists[of["C"]] = _ids("9", "8", "7")
+    _stopping(world, monkeypatch, of["B"], 0)
+    stopped = failed(sync())
+    done = exited(drive(["--run", stopped["run_id"], *VERB]))
+    totals = done["data"]["totals"]
+    assert totals["finished_before"], "no pair was finished by the earlier command"
+    assert (_moved(done), totals["orders_kept"]) == ((2, 2), 3)
 
 
 def test_a_new_run_over_a_half_moved_order_leaves_the_stopped_runs_file(world, monkeypatch):
