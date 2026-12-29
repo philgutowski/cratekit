@@ -136,6 +136,16 @@ _SCHEMA = (
         ended_at TEXT NOT NULL
     )
     """,
+    # U1235. What each unattended run that waited over the removal limit would have
+    # removed, null when it could not be counted, and the limit it was held to.
+    # Additive, and read only for a run kept as waiting on that limit.
+    """
+    CREATE TABLE IF NOT EXISTS unattended_removals (
+        number INTEGER PRIMARY KEY REFERENCES unattended_runs (number),
+        removals INTEGER,
+        allowed INTEGER NOT NULL
+    )
+    """,
     # U1003. Each playlist Cratekit made to mirror the answers, by role and row,
     # never by name. Additive, so the store keeps schema 1.
     """
@@ -539,6 +549,10 @@ class UnattendedRun:
     message: str = ""
     started_at: str = ""
     ended_at: str = ""
+    #: U1235. On a run that waited over the removal limit, the tracks its plan would
+    #: remove, None when they could not be counted, and the limit; no limit otherwise.
+    removals: int | None = None
+    allowed: int | None = None
 
 
 def settle_pass(
@@ -620,11 +634,28 @@ def applied_by(store: AnswerStore) -> dict[int, AppliedBy]:
 def record_run(store: AnswerStore, run: UnattendedRun) -> None:
     """Keep one unattended run, applied or waiting with its reason (U994)."""
     with store.immediate() as conn:
-        conn.execute(
+        made = conn.execute(
             "INSERT INTO unattended_runs (run_id, outcome, reason, message, started_at, ended_at) "
             "VALUES (?, ?, ?, ?, ?, ?)",
             (run.run_id, run.outcome, run.reason, run.message, run.started_at, run.ended_at),
         )
+        if run.allowed is not None:
+            conn.execute(
+                "INSERT INTO unattended_removals (number, removals, allowed) VALUES (?, ?, ?)",
+                (made.lastrowid, run.removals, run.allowed),
+            )
+
+
+def held_run(store: AnswerStore) -> str | None:
+    """The latest run left at its gate for removing over the limit, or None (U1235).
+
+    Whether it waits there still is the run's own record to say.
+    """
+    row = store.conn.execute(
+        "SELECT r.run_id FROM unattended_runs r JOIN unattended_removals h ON h.number = r.number "
+        "WHERE r.run_id != '' ORDER BY r.number DESC LIMIT 1"
+    ).fetchone()
+    return None if row is None else str(row["run_id"])
 
 
 def last_run(store: AnswerStore) -> UnattendedRun | None:
@@ -787,7 +818,7 @@ __all__ = [
     "ALREADY_RECORDED", "NOTHING_TO_UNDO", "NOT_UNDONE", "RECORDED", "REVOKED", "SCHEMA_VERSION",
     "STORE_FILENAME", "UNDONE", "UNDONE_BEFORE_ARRIVAL", "UNDONE_ON_PHONE", "AnswerStore",
     "AppliedBy", "Reply", "UnattendedRun", "applied_by", "deal", "dealt", "history", "holding",
-    "keep_waiting_of", "last_run", "phone_history", "open_store", "read_context", "record",
+    "held_run", "keep_waiting_of", "last_run", "phone_history", "open_store", "read_context", "record",
     "record_playlist", "record_run", "recorded_playlists", "revoked_phones", "settle",
     "standing", "store_path",
 ]

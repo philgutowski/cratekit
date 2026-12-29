@@ -35,6 +35,40 @@ final class SwipeBlockersTests: XCTestCase {
         XCTAssertNil(old.blockers)
     }
 
+    func testOverTheRemovalLimitTheWindowSaysHowManyAndTheMenuOffersTheReview() throws {
+        // U1235: the count and the limit the last run waited on, off the glance.
+        let said: [(String, SwipeOverLimit?, String)] = [
+            ("{\"remove\": 73, \"limit\": 50}", SwipeOverLimit(remove: 73, limit: 50),
+             "They wait for your review: they would remove 73 tracks, over the limit of 50 without you"),
+            ("{\"remove\": 1, \"limit\": 0}", SwipeOverLimit(remove: 1, limit: 0),
+             "They wait for your review: they would remove 1 track, over the limit of 0 without you"),
+            ("{\"remove\": null, \"limit\": 50}", SwipeOverLimit(remove: nil, limit: 50),
+             "They wait for your review: how many tracks they would remove could not be read"),
+            ("null", nil, "They wait for your review"),
+        ]
+        for (over, decoded, line) in said {
+            let read = try StatusTests.glance([
+                "swipe": """
+                    {"waiting": {"phone-1": 80}, "last_apply": null, "reason": "needs_person", "blockers": [],
+                     "over_limit": \(over)}
+                    """,
+            ])
+            guard case .value(let facts) = read.swipe else { return XCTFail("swipe unreadable") }
+            XCTAssertEqual(facts.overLimit, decoded, over)
+            XCTAssertTrue(StatusMenu.swipeLines(read.swipe).contains(MenuLine(.item, line)), over)
+        }
+        guard case .value(let old) = try Self.glance(reason: "needs_person", blockers: nil).swipe else {
+            return XCTFail("swipe unreadable")
+        }
+        XCTAssertNil(old.overLimit, "an older engine says none")
+    }
+
+    func testTheAppsRunHeldOverTheLimitIsSaidAsLeftForReview() {
+        let ran = SwipeApplyOutcome.ran(outcome: "waiting", reason: "over-removal-limit", message: "held")
+        XCTAssertEqual(ran.lines.first, MenuLine(
+            .item, "When rekordbox quit, the waiting swipes were left for your review: they remove more tracks than the limit"))
+    }
+
     func testRekordboxOpenAndAStaleBackupGiveOneTitleNamingBoth() throws {
         let read = try Self.glance(reason: "backup_stale", blockers: "[\(Self.rekordbox), \(Self.backup)]")
         XCTAssertEqual(Self.swipeTitles(read), ["Quit rekordbox and back up to apply 3 swipes..."])

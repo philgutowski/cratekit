@@ -1577,7 +1577,7 @@ const scenarios = {
     await page.click("#approve-button");
     await page.waitForFunction(() => document.querySelector("#approval-counts").textContent
       === "Ready to apply: 3 to delete, 1 favourite, 2 genres");
-    assert.deepEqual(fake.approvals, [{ digest: "d1" }]);
+    assert.deepEqual(fake.approvals, [{ digest: "d1", by_hand: true }], "a tap says it is one (U1235)");
     // The Mac's rules refused: the status line says why, though the Mac's own status
     // reads a person is needed, until the next status read.
     fake.approveReplies.push([409, "approval-waits", "rekordbox_open"]);
@@ -1607,7 +1607,7 @@ const scenarios = {
     await page.waitForFunction(() => document.querySelector("#approval").hidden
       && /^Applied just now: 3 deleted, 1 favourited, 2 genres$/.test(document.querySelector("#mac-status").textContent));
     assert.equal(await page.$eval("#approval-note", (el) => el.textContent), "Approved: applied on the Mac, just now");
-    assert.deepEqual(fake.approvals, [{ digest: "d1" }, { digest: "d2" }, { digest: "d2" }, { digest: "d2" }]);
+    assert.deepEqual(fake.approvals, ["d1", "d2", "d2", "d2"].map((digest) => ({ digest, by_hand: true })));
     assert.ok(fake.log.filter((r) => r.path === "/api/v1/approve").every((r) => r.method === "POST"));
     return page;
   },
@@ -1772,7 +1772,7 @@ const scenarios = {
     assert.equal(await page.$eval("#auto-approve", (el) => el.checked), false);
     await page.click("#approve-button");
     for (let i = 0; i < 50 && fake.approvals.length === sent; i += 1) await page.waitForTimeout(20);
-    assert.deepEqual(fake.approvals.slice(sent), [{ digest: "d3" }], "a tap sends it");
+    assert.deepEqual(fake.approvals.slice(sent), [{ digest: "d3", by_hand: true }], "a tap sends it");
     await shot(page, "auto-approve-stats");
     return page;
   },
@@ -1866,6 +1866,56 @@ const scenarios = {
     await send(page);
     for (let i = 0; i < 100 && !fake.approvals.length; i += 1) await page.waitForTimeout(20);
     assert.deepEqual(fake.approvals, [{ digest: "d2" }]);
+    return page;
+  },
+
+  async auto_approve_over_limit(browser) {
+    // U1235: a plan that removes more than the Mac applies unasked is sent on its own
+    // once and refused, and Stats then offers one Approve to tap though automatic is on;
+    // the tap says a person made it. A plan back within the limit goes on its own again.
+    const fake = new Fake();
+    const page = await open(browser, fake, { origin: SECURE });
+    await autoOn(page);
+    await controlled(page);
+    await startDeck(page);
+    await packed(page, 40);
+    const over = { remove: 73, limit: 50 };
+    fake.status = { reason: "needs_person", waiting: 2, last_apply: null, applying: false, blockers: [], over_limit: over };
+    fake.approval = { waiting: true, digest: "d1", over_limit: over, counts: { remove: 73, favourite: 0, genres: 0, vocals: 0 } };
+    fake.approveReplies.push([409, "approval-over-limit"]);
+    await swipe(page, "dislike");
+    await send(page);
+    for (let i = 0; i < 100 && !fake.approvals.length; i += 1) await page.waitForTimeout(20);
+    await page.waitForFunction(() => !document.querySelector("#approve-button").hidden
+      && !document.querySelector("#approve-button").disabled);
+    await swipe(page, "like");
+    await send(page);
+    await page.waitForTimeout(400);
+    assert.deepEqual(fake.approvals, [{ digest: "d1" }], "sent on its own once, never again while over the limit");
+    await deckShowsNoApproval(page, "over the limit");
+    await openStats(page);
+    assert.equal(await page.$eval("#auto-approve", (el) => el.checked), true, "automatic stays on");
+    assert.equal(await page.$eval("#stats-mac", (el) => el.textContent),
+      "2 answers waiting for your OK: 73 to delete, over the Mac's limit of 50");
+    await shot(page, "auto-approve-over-limit");
+    await page.click("#approve-button");
+    for (let i = 0; i < 100 && fake.approvals.length < 2; i += 1) await page.waitForTimeout(20);
+    assert.deepEqual(fake.approvals.slice(1), [{ digest: "d1", by_hand: true }], "the tap says a person made it");
+    await closeStats(page);
+    // The Mac could not count them: said so, never as none.
+    fake.status = { ...fake.status, over_limit: { remove: null, limit: 50 } };
+    fake.approval = { ...fake.approval, waiting: false, digest: null };
+    await swipe(page, "like");
+    await send(page);
+    await page.waitForFunction(() => document.querySelector("#mac-status").textContent
+      === "2 answers waiting on the Mac: the Mac could not count the deletes");
+    // Within the limit: no tap needed.
+    fake.status = { ...fake.status, over_limit: null };
+    fake.approval = { waiting: true, digest: "d2", over_limit: null, counts: { remove: 50, favourite: 0, genres: 0, vocals: 0 } };
+    await swipe(page, "like");
+    await send(page);
+    for (let i = 0; i < 100 && fake.approvals.length < 3; i += 1) await page.waitForTimeout(20);
+    assert.deepEqual(fake.approvals.slice(2), [{ digest: "d2" }]);
     return page;
   },
 

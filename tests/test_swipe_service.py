@@ -760,7 +760,7 @@ def test_the_status_reads_this_phones_count_and_the_last_runs_reason(served, mon
     reply = _get(served, f"{API}/status", token)
     assert reply.status == 200
     assert reply.json() == {"version": 1, "reason": "needs_person", "last_apply": None, "waiting": 1,
-                            "applying": False, "blockers": held_by}
+                            "applying": False, "blockers": held_by, "over_limit": None}
     assert asked and asked[0] is served.cfg
     assert _get(served, f"{API}/status", other).json()["waiting"] == 2
     served.runner = auto_apply.Runner(served.cfg, lambda _cfg: None)
@@ -907,7 +907,7 @@ def test_the_shares_say_this_phone_and_all_phones_and_a_revoked_phone_holds_noth
     assert _get(served, f"{API}/shares", token).json()["phones"] == {"waiting": 2, "applied": 1, "held": 1}
     # The status reply is as it was: the shares are a route of their own.
     assert set(_get(served, f"{API}/status", token).json()) == {
-        "version", "reason", "last_apply", "waiting", "applying", "blockers"}
+        "version", "reason", "last_apply", "waiting", "applying", "blockers", "over_limit"}
 
 
 def test_phones_lists_the_tracks_each_phone_holds(library):  # noqa: F811
