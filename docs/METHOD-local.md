@@ -107,8 +107,8 @@ sitting still walks them first. The restore's gate names its own `--dry-run`
 command under `dry run`, and a rebuild is run on a disposable copy by hand.
 
 **What the phone app applied on its own** (U994): with `swipe.auto_apply` on,
-`crate swipe serve` runs `crate swipe apply --unattended` after each batch a
-phone sends, and the menu bar app runs the same run through `crate swipe serve
+`crate swipe serve` runs `crate swipe apply --unattended` once the answers a
+phone sends stop coming for a minute (U1229), and the menu bar app runs the same run through `crate swipe serve
 --apply-waiting` when rekordbox quits (U1012), each answering its gate as `app`. A sitting reads it before opening
 rekordbox: `crate swipe verdicts --state applied` lists each answer applied,
 its `applied_by` naming the run, the actor (`app` for the service or the menu bar app) and the
