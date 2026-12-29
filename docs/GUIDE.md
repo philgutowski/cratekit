@@ -3579,11 +3579,17 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   order `sync pair` never writes:
   there the row keeps rekordbox's place, by the rule below. A withdrawn track back
   last keeps its row's place once it reads too, and
-  Tidal takes that place, a sync that skipped a side between them or not, as long as
-  you have moved nothing on either side since (R-3099), but for a row a sync that skipped
+  Tidal takes that place, as long as you have moved nothing on either side since and no
+  sync stopped part way (R-3099), but for a row a sync that skipped
   rekordbox added and put before another such track: the returned one's goes behind it.
-  Where a sync stopped part way after one that skipped a side, the row keeps its place too.
-  Once you have since moved a
+  After a sync that skipped a side it does so where that
+  sync was the first to miss the track (R-3151), or saw it back with no title. There the
+  row goes where Tidal lists the track, unless rekordbox's order leads, where anything
+  moved on either side since the last sync that wrote both, whichever sync took the move
+  across; where a track beside it, off Tidal then too, is back since and you may have
+  taken it off; or where Tidal could not say then whether it still offers one that was gone.
+  Where a sync stopped part way
+  after one that skipped a side, the row keeps its place too. Once you have since moved a
   track on Tidal, or one was off the playlist at a sync since and is back, by you or by
   Tidal, the row may go where Tidal lists it instead (R-3150).
   Where rekordbox's
