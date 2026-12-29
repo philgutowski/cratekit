@@ -1955,6 +1955,8 @@ A smaller neighbour: after a deletion, `inbox refill` by the account's name stil
 
 **Closes when:** the recovery lets go of the rekordbox side of the pairs it laid down on the new drive. Earns an issue, since a track can leave the account, though one sync after U1220 gives each pair the count that tells it.
 
+**Closed 2026-12-29, #2067.** The recovery lets go of the rekordbox side of every pair it laid down on the new drive, by what `restore run` uses, and the record names the new drive from then on (`restore_cli._forget_recovered_pairs`, `PairStore.forget_rekordbox`, `docs/restart/r3307.md`). `tests/test_restore_cli.py` and `tests/test_sync_pair_after_restore.py` drive it, the latter through the sync after setup. What it leaves is R-3346, R-3347 and R-3348.
+
 ---
 
 ## R-3308. A database copy put back by hand is read as the one last synced once it has counted past it
@@ -2301,6 +2303,8 @@ R-2413 names the same writer for another reason, guards no test kills.
 
 **Closes when:** the menu bar app runs a refused backup again once the write ends. Ledger only.
 
+**Closed 2026-12-29, #2028.** A backup the app asked for and saw refused stays owed and is tried again after 5, 15, then every 60 minutes until one lands (`BackupWatch`, `docs/restart/u1243.md`); this reason is not among the ones it holds.
+
 ---
 
 ## R-3332. An apply the menu bar app starts is not tried again when a backup refuses it
@@ -2312,3 +2316,453 @@ R-2413 names the same writer for another reason, guards no test kills.
 **Measured cost.** The answers wait for the next phone's sync, a person's Approve or the next time rekordbox quits. None is lost. Not seen; read from the code.
 
 **Closes when:** the app runs the apply again once a backup it knows of ends. Ledger only.
+
+---
+
+## R-3333. A restore with no stamp does not say how many newer unfinished folders it stepped over
+
+**Found:** at the second review round of #2028, U1243, 2026-12-29.
+
+**The mechanism.** The default walk steps over folders that carry no marker, up
+to 47 of them since U1243 where it was 7, and `ResolvedSnapshot` carries only the
+stamp it chose. The plan and the gate name that stamp and say nothing of the
+newer folders above it.
+
+**Measured cost.** Driven over real folders: with 47 unmarked ones above it, the
+good snapshot is returned as a plain stamp. The stamp is a date, so a person
+reading the gate can see its age.
+
+**Closes when:** the restore's plan says how many newer folders carry no marker.
+Ledger only.
+
+---
+
+## R-3334. The app lets the database's backup age pass five days while the database has not changed
+
+**Found:** at the plan of #2028, U1243, 2026-12-29.
+
+**The mechanism.** A launch now owes a database backup only when the database
+changed since its last good one, and nothing else asks between two quits of
+rekordbox. With rekordbox unopened for five days the age passes the limit
+`session_ack.SESSION_MAX_BACKUP_AGE` sets, though that backup still holds the
+database as it is. Before U1243 a relaunch of the app happened to renew it.
+
+**Measured cost.** Read, not driven. The glance reads `backup-due` and a live
+write is refused until Back up now is clicked, which finds the database
+unchanged, uploads nothing and renews the age.
+
+**Closes when:** the app asks for the database once its age nears the limit, or
+the age rule counts an unchanged database as backed up. Ledger only: one click
+settles it.
+
+---
+
+## R-3335. A twin given by hand one of the two names of a rename whose sync was killed inside its write reads as named by Cratekit
+
+**Found:** at round two of the review of U1238, #2023, 2026-12-29.
+
+**The mechanism.** `pair_rename.noted` keeps the name it is about to give on the pair (`Pair.naming`) and clears it when the write ends, by an error or Ctrl-C too. A process killed inside the write leaves the note, and the next plan settles it by the name the twin carries: the new one means the rename landed, the old one that it did not. Killed before the commit with the person then typing the new name, or after it with the person putting the old one back, the twin reads as Cratekit's, since nothing kept tells the two apart.
+
+**Measured cost.** Driven on fakes by a child killed at the commit. The person's name is followed by a later rename on Tidal, which the gate lists before anything is written. Any third name stands. No track is touched.
+
+**Closes when:** the write's own session record says whether the rename landed, and the next plan reads that rather than the name. Ledger only: a kill inside one write and then exactly one of two names (METHOD's board bar).
+
+---
+
+## R-3336. After a restore, a playlist copy renamed since that backup is said to have a person's name and never follows its Tidal playlist's name again
+
+**Found:** by the reviewer of #2068, on U1238, #2023, 2026-12-29.
+
+**The mechanism.** `crate restore run`, or an older database copied back by hand, gives a custom playlist twin the name it had then, while its pair still records the account's newer name. `pair_rename.decide` reads any name but the recorded one as a person's, so it keeps the old one as `Pair.own_name`. It does not look at `Pair.forgotten`, which says at that very plan that the database was replaced.
+
+**Measured cost.** Driven on fakes: a twin renamed by a sync, its old name put back and `PairStore.forget_rekordbox` run, as a restore does. The next `sync pair` says on the pair's line at its gate that the twin keeps its own name, though Cratekit gave it, and after a second rename on Tidal the twin still has the old one. No track, order or pair is touched. The way back is to give the twin its Tidal name in rekordbox, after which it follows again.
+
+**Closes when:** a twin whose pair says `forgotten` and holds no `own_name` follows its account playlist's name at the next sync, on the gate and rehearsed like any rename, driven after `crate restore run` and after a copy put back by hand. A name a person gave still stands: one kept as `own_name` before the restore, and one typed between the restore and that sync, which the pair can tell only if it also keeps the names Cratekit gave the twin before. An issue: the product says something false, that a person gave the name (METHOD's board bar, b).
+
+---
+
+## R-3337. A custom playlist twin whose Tidal playlist was renamed before a sync that ran without U1238 keeps its old name until it is given the new one by hand
+
+**Found:** building U1238, #2023, 2026-12-29.
+
+**The mechanism.** A pair keeps the account's name as its last sync read it, and every sync before U1238 replaced it without renaming the twin. Such a twin carries neither the recorded name nor the account's, which is exactly how a twin a person renamed looks, and no record says which it was. The rule is that a person's name stands and nothing is renamed where it is not known who did it, so the twin keeps its name and `sync-pair-name-kept` says so once. An older database put back over a renamed twin reads the same, which is a residual of its own, filed beside this one.
+
+**Measured cost.** Driven on fakes in `tests/test_sync_pair_rename.py`: one warning and one name to give by hand in rekordbox for each such twin, and it follows the account from then on. No track, order or pair is touched.
+
+**Closes when:** each such twin the first sync names has been given its name. Ledger only: a name, said once, with the way out in the warning.
+
+---
+
+## R-3338. The rotation, landing and split gates say INBOX reads "then Archive" when INBOX holds no Archive folder
+
+**Found:** at the review of #2034, U1248, 2026-12-29.
+
+**The mechanism.** `inbox_order.order_said`, for a landing's and a split's
+gate, and `rotate_cli._order_said` take the folder's name from the taxonomy's
+`[intake_old]`, never from what INBOX holds, so a library whose Archive is not
+made yet is told of one in the order line.
+
+**Measured cost.** Driven on the three verbs over an INBOX with no Archive
+folder: a folder is named that is not there. The order written is right, and
+the rotation's own screen says beside it that Archive is absent and not needed.
+No decision rests on the words.
+
+**Closes when:** the line names Archive only when INBOX holds it or the run
+makes it. Ledger only.
+
+---
+
+## R-3339. A landing holding a file already landed at its own target cannot be rehearsed, so it is refused whenever a rehearsal is required
+
+**Found:** at the build of #2034, U1248, 2026-12-29.
+
+**The mechanism.** A staged file whose target under the batch folder is
+occupied and whose row is in the collection plans as `already present` live. On
+the rehearsal's copy, whose music folder is the scratch area's own, the same
+file plans as an add, so the two plans differ in what is written and the
+rehearsal is refused `decision-stale` with nothing kept. The live apply is then
+refused `rehearsal-required`. Before U1248 it needed INBOX to hold a playlist
+or folder besides `Analyze`; since U1248 `Analyze` alone is enough, because a
+new playlist moves it down.
+
+**Measured cost.** Driven on the code before U1248 with an Archive folder in
+INBOX: `intake land --name BATCH --label NAME`, the same `--name` as the
+landing before it, over one file that landing landed and one new file, its
+rehearsal refused in 21 lines. Under the default batch name the same files
+rehearse and land. Nothing is written or lost, and the new file lands once the
+other leaves staging. Three label landing tests land such a file and leave
+INBOX's order out for it, by the `inbox_order_left_alone` fixture. No producer was driven that stages a file
+again under the batch folder it already landed in, so how often it is reached
+is unmeasured.
+
+**Closes when:** a rehearsal plans a file already landed at its target as the
+live plan does. Ledger only.
+
+---
+
+## R-3340. A split's gate can miscount the INBOX rows that move when INBOX's places have gaps and hold a folder of a person's own
+
+**Found:** at the review of #2034, U1248, 2026-12-29.
+
+**The mechanism.** `split._inbox_moves` seats each playlist to be made after
+the highest place in INBOX, and the binding seats it at the count of rows plus
+one. With gaps the second can fall before a held folder, whose slot among the
+rest is then another, so the rows named and the rows moved differ by one.
+
+**Measured cost.** 40 random INBOXes with gaps set by raw SQL: 5 plans differed
+from the write, at least one moving a row the gate had not named. The final
+order was right in every one. 30 more with gaps left by Cratekit's own
+`remove_playlist_node` gave none, so no producer is known.
+
+**Closes when:** the plan seats a new playlist where the binding does, or the
+binding's place is not read by the order. Ledger only.
+
+---
+
+## R-3341. A landing whose every track was for a paired playlist in a working folder leaves nothing to show it stood
+
+**Found:** at both rounds of the review of #2024, U1239, 2026-12-29.
+
+**The mechanism.** `delete review` offers a removed landed track while rekordbox holds another track of the landing, or every playlist the landing made. A landing for a playlist already paired in a working folder makes no playlist, so once its every track is out of the collection it reads as one with no playlist of its own, the class U1121 made and `docs/GUIDE.md` lists. Before U1239 its INBOX playlist was the proof.
+
+A smaller neighbour: a landing that makes a copy and no INBOX playlist is proved by that copy alone, ahead of a hearts' month or a label year it also made. Delete the copy in rekordbox and take every track of the landing out, and it reads as rolled back though the month still stands.
+
+**Measured cost.** Driven at the review with one track: its file is kept on the volume, never offered, and the gate counts the landing without naming the file. Most likely for a set that gains a single track, which is then disliked and removed by hand.
+
+**Closes when:** something else a landing writes, which no database from before it can hold, proves it stood. Ledger only.
+
+---
+
+## R-3342. crate inbox split and crate inbox refill do not ask whether an account playlist lives in a working folder
+
+**Found:** at the build and the review of #2024, U1239, 2026-12-29.
+
+**The mechanism.** A landing asks the pair where an account playlist's rekordbox side sits, and one in a working folder gets no INBOX playlist. `crate inbox split BATCH --jobs JOB` asks no pair, so the playlists it makes of an old batch include one for such a playlist (R-3298 is the same verb not asking which INBOX playlist there is already). `crate inbox refill --pass` finds no INBOX playlist on the landing's record, falls back to the account's name, and offers to fill a playlist of exactly that name a person made in INBOX by hand, as R-3301 says of a deleted one. A landing through the xml bridge asks no pair either.
+
+**Measured cost.** The refill was driven at the review: it offered two adds, shown at its gate. The split was read, not driven: one extra INBOX playlist, which the next landing never joins and the rotation ages out.
+
+**Closes when:** both verbs read where the playlist lives as a landing does. Ledger only.
+
+---
+
+## R-3343. The left out warning speaks of an INBOX playlist for one that has none, and names a track an earlier part of the pass landed
+
+**Found:** at the review of #2024, U1239, 2026-12-29.
+
+**The mechanism.** A landing names each listed track it did not place as "not in their INBOX playlist". For an account playlist that lives in a working folder, or one whose INBOX playlist a person deleted (U1217), there is no such playlist. And where one pass lands in two parts, the second part's warning also names the tracks the first part landed, "neither owned nor landed by this landing": joining the INBOX playlist used to find them, and with none to join, R-974's reading shows.
+
+**Measured cost.** Driven at the review: a confusing sentence and a count too high by the tracks landed before. Nothing is lost, and the next `sync pair` added every track.
+
+**Closes when:** the warning reads the rows earlier landings recorded for the playlist, and says which playlist the track is missing from. Ledger only.
+
+---
+
+## R-3344. A playlist the rotation removed, put back by a restore and then deleted by the person, is made again by the next landing
+
+**Found:** at the review of #2014, U1232, 2026-12-29.
+
+**The mechanism.** The rotation's session record names each playlist it removed,
+and `inbox_join.removals` reads it as Cratekit's own removal for good. A restore
+of an older library puts the playlist back and leaves that record standing, so
+when the person deletes it afterwards the deletion still reads as Cratekit's.
+A merge's record has read so since U1217.
+
+**Measured cost.** Driven with the restore imitated by SQL and its session
+record, not through the verb: the next landing that brings the account playlist
+a track makes one INBOX playlist the person had deleted. Nothing is lost.
+
+**Closes when:** a removal older than a later recovery is read as Cratekit's
+only while the row has not been marked removed since. Ledger only.
+
+R-3302 is about the same reader, `inbox_join.removals`, and a different case: a record it cannot read.
+
+---
+
+## R-3345. A rotation killed between naming its removals and its commit leaves a record naming a playlist that is still there
+
+**Found:** at the second review of #2014, U1232, 2026-12-29.
+
+**The mechanism.** `apply_rotation` writes the names of what it removes to the
+session record just before the commit, so a kill just after the commit never
+leaves a removal that reads as a person's. A kill between the two leaves the
+names with nothing removed. An ordinary refusal takes them back.
+
+**Measured cost.** Driven with a real kill: the playlist stays, and the next
+rotation plans it again. If the person deletes it by hand first, the next landing
+that brings its account playlist a track makes it again. Nothing is lost.
+
+**Closes when:** the next run settles such a record against the library.
+Ledger only.
+
+---
+
+## R-3346. A pairs record a library kept on the replacement drive left there is read by the next sync as the recovered library's
+
+**Found:** at the second review of #2067, R-3307, 2026-12-29.
+
+**The mechanism.** A record names the volume it was written on. One left by a library that was kept on the replacement drive names that drive, and so does the configuration once `crate setup` records it, so `sync pair` accepts it. `restore bare-metal` lays the mirror's record over it where the mirror holds one. Where it holds none, the recovery leaves it alone, since it touches only what it laid down, and says to move it out before a sync.
+
+**Measured cost.** Driven in the review with the volume set by the probe to the drive's own: with no count kept the sync took one track off the account, named at its account gate, and with a count it took nothing. The warning said the sync would refuse it, which was corrected; the sync's reading was not changed.
+
+**Closes when:** a recovery refuses a drive that holds another library's state, or a record is told from this library's by more than its volume. Ledger only: it needs a mirror with no pairs, a drive that held a library with pairs from before U1220, and the warning and the gate passed over.
+
+---
+
+## R-3347. A recovery that fails to record the new drive after letting go of the pairs says nothing of them
+
+**Found:** at the review of #2067, R-3307, 2026-12-29.
+
+**The mechanism.** `restore bare-metal` lets go of the pairs inside its session and records the replacement drive's volume as the session closes. A write that fails there, as on a full disk, leaves the database down and the pairs let go of, and the bare `OSError` names neither.
+
+**Measured cost.** Driven in the review with the failure patched in, no producer driven. Nothing leaves the account. A person reads a failure with no word of the pairs, and a rerun, once the database is removed as the refusal of a rerun asks, does the whole again.
+
+**Closes when:** the failure of that last write is said as the recovery's own refusal, with what had landed. Ledger only.
+
+---
+
+## R-3348. After a recovery that put no database down the playlist pairs still name the lost drive, and sync pair refuses them
+
+**Found:** at the review of #2067, R-3307, 2026-12-29.
+
+**The mechanism.** Where rekordbox's database was never on the lost volume, `restore bare-metal` recovers the mirror alone and lets go of nothing, since no older database arrived. The pairs record it laid down names the lost drive's volume, and once `crate setup` records the new one a sync refuses the record as another library's, `sync-pair-store-unusable`. R-3307 has the record name the new drive only where a database landed.
+
+**Measured cost.** Driven in the review: the report says nothing of it, and after setup the sync refuses with "recorded against library". Nothing leaves the account: the pairs sync again once `library_id` in the record is the new drive's identity, which the refusal does not say in words.
+
+**Closes when:** a recovery has the record name the new drive in this layout too, keeping what each pair remembers. Ledger only: the live proof of the recovery was dropped, and this layout's database is alive. R-522 and R-2174 read `library_id` too, of a job and of an account binding, and are other defects.
+
+---
+
+## R-3349. A track whose landed file was moved after a restore undid its landing is queued for download beside it
+
+**Found:** at the build of R-3304, #2066, 2026-12-29.
+
+**The mechanism.** `sync pair` finds the file of a landing a restore undid where the landing's own record says it put it (`intake.undone`), and reads the track's ISRC in that file. Moved or renamed since by hand, no record says where it is, and rekordbox's row of a landed file carries no ISRC, so nothing ties the file to the account's track.
+
+**Measured cost.** Read in the code and driven for the restore, which counts such a file, and says the same command lands it where it is now and that a sync may download its track again. In the sync, a track a pair's job had queued still waits, as before this unit. One no sync had queued is queued for download, also as before, a second copy of a file that is in the library under another name, and landing the moved file with `crate intake file` does not stop it, since no job names the track. The deletion pass's matching rules still read such a pair as twins.
+
+**Closes when:** `crate intake file` records the ISRC its file carries, and a sync reads a row landed by it as the track, driven with the file moved between the restore and the command.
+
+---
+
+## R-3350. A landing of many tracks that a restore undid is landed again one command and one gate at a time
+
+**Found:** at the build of R-3304, #2066, 2026-12-29.
+
+**The mechanism.** The restore and the sync name each track with `crate intake file FILE`, the one verb that adds the row of a file already in the library. It takes one file and answers one gate, and `crate intake land` refuses a folder the library owns.
+
+**Measured cost.** Driven with one and two tracks. A restore that undid a landing of 50 names 50 commands, each with its own backup check, write and gate. Backups are kept at most five days old, so a restore to the newest undoes few landings.
+
+**Closes when:** one verb lands every file such a restore named, in one plan behind one gate, and the two messages name it.
+
+---
+
+## R-3351. Five writers make a playlist and record no identifier of it, so the sitting's list reads `no record` for it
+
+**Found:** at the build of #2026, U1241, 2026-12-29.
+
+**The mechanism.** `scripts/sitting_playlists.py` says a run made a playlist
+when its session record names it. A landing's record names its INBOX, twin,
+label, set and month playlists, but not the Analyze playlist it makes when
+INBOX has none. `playlist add` with a new name, `sync pair` making a rekordbox
+or an account side (its pair in the pairs store says one side was made, not
+which), `sync twins` and the account mirror's genre playlists record counts under
+a source, and no identifier.
+
+**Measured cost.** Driven for Analyze, over a landing on a disposable library:
+it is listed in the first group, `no record`, with the landing shown as going
+when it was made. Its review drove the account side of a pair, the same. The other
+three were read in the source, not driven. A person
+closing a sitting reads one line more and the run beside it. Nothing is said to
+be a test's, and nothing is missed.
+
+**Closes when:** each of the five records the identifier of the playlist it
+made. Ledger only: the list names the run that was going, and claims no maker.
+
+---
+
+## R-3352. A track put back on Tidal whose row a sync that skipped rekordbox found there again, taken out of rekordbox since, comes back where the last whole sync dated it
+
+**Found:** building R-3281, #2057, 2026-12-29.
+
+**The mechanism.** The next plan reads the track as put back on Tidal by its date, later than the snapshot's, and weighs that against
+when the row left rekordbox. It reads that moment off the memberships the snapshot held alone (`plan_pair`), so off the first
+removal, the sync's own, and never off the later one a person made of the row that came in since. What R-3281 keeps of a row a sync
+took out is let go once a sync finds the row there again by a person's hand.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-3281: a pair synced as 1, 2, 3, 4 with its dates, `t3` taken
+off Tidal, a sync with Tidal skipped, `t3` put back on Tidal and its row, or another row of its recording, put back in rekordbox
+by hand, a sync with rekordbox skipped, then that row taken out by hand: the next sync puts row 3 in rekordbox again. Taken
+out once more after that, it stays off both sides. Where the snapshot held no date it goes at once.
+
+**The same the other way about.** Row 3 taken out of rekordbox by hand before `t3` was taken off Tidal, a sync with Tidal skipped, `t3` put back, a second such
+sync that put row 3 in, then `t3` taken off Tidal: the next sync puts it on Tidal again, since no sync had taken that row out and nothing says that one put
+it in. The same before R-3281, and only where the snapshot held a date.
+
+**With two rows of one recording.** 3 and 9 both in the playlist, `t3` taken off Tidal, a sync with Tidal skipped that took 3 out and left 9,
+`t3` put back, another sync, then 9 taken out by hand: the track stays on both sides. With no sync between the last two it goes.
+
+**Closes when:** the removal is read off every membership of that track the playlist has had since the snapshot. Ledger only, as R-3066 is: nothing is
+lost, and a second removal holds.
+
+---
+
+## R-3353. A track taken off Tidal twice, a sync that skipped Tidal having taken its row out each time, comes back where Tidal then serves the list from between
+
+**Found:** at the second review of R-3281, #2057, 2026-12-29.
+
+**The mechanism.** A row a sync took out of rekordbox is kept with when that sync first asked for Tidal's list, and once a sync put it in
+again and another took it out the first moment stands (`pairs.PairStore.took_out`), since the later list may itself be an old one and a
+track a person put back would then be lost. So a list from between the two, with the date the track had there, reads as a put back.
+
+**Measured cost.** Driven on fakes through `sync pair` with the old list put there by hand: `t3` off Tidal, a sync with Tidal skipped, `t3` back, a second
+such sync, `t3` off again, a third, then Tidal's list from after the second. The next sync keeps the track and puts row 3 in rekordbox again.
+Before R-3281 it was so where the last whole sync had dated `t3`; with no date held the track stayed off. Taken off once more, it stays off.
+
+**Closes when:** the list a sync that skipped Tidal read is known for a current one. Ledger only: it takes three skipped syncs and an old list, and nothing
+is lost.
+
+---
+
+## R-3354. Another row of the same recording a person puts in rekordbox after its track was taken off Tidal is taken out, where the same row put in again is kept
+
+**Found:** at the review of R-3281, #2057, 2026-12-29.
+
+**The mechanism.** A row a person puts in again is read as theirs by its new membership, and only of a row the snapshot held
+(`plan_pair`, `readded`). Another row of that recording is matched to the track, which the snapshot held on both sides, so the track off Tidal
+reads as the person's removal and that row's addition is not weighed against it.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-3281, with no side skipped and nothing stopped: a pair synced
+as 1, 2, 3, 4; `t3` taken off Tidal by a person, row 3 taken out of rekordbox, then 9, of the same recording, put in by hand last. The next
+sync takes 9 out, and neither playlist has the track. With row 3 itself put in again the track goes on Tidal and stays. The gate
+shows the removal, and the file is left alone. The same where a sync that stopped had put 4 in for 9 and the person puts 9 back, or adds 4 a second time.
+
+**Closes when:** a row put in after the track was taken off Tidal is kept whichever row of the recording it is, driven through `sync pair`, and
+one there before that still goes. An issue: a track a person put in leaves both playlists.
+
+---
+
+## R-3355. A track the last whole sync put on Tidal itself, taken off both sides by a person and then put back on Tidal, is taken off there again
+
+**Found:** at the review of R-3281, #2057, 2026-12-29.
+
+**The mechanism.** A track is read as put back on Tidal where Tidal dates it later than the snapshot did (`plan_pair`, R-990). The
+snapshot holds no date of one that sync added itself, since it was dated only by that add, and the next whole sync is what dates it. So
+between the two, a later date says nothing, and the row's removal in rekordbox alone is read.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-3281, with no side skipped and nothing stopped: 3 and 4 put
+in rekordbox by hand and synced, `t3` then taken off Tidal and out of rekordbox by hand, and put back on Tidal later: the next
+sync takes it off Tidal, and neither playlist has it. The gate shows the removal, and added once more after that it stays. Where one
+more sync came first the snapshot has the date and the track is kept. `docs/GUIDE.md` says a track with no date by the last whole sync is taken
+off again, of an add by a sync that stopped or skipped rekordbox (R-3046, R-3059).
+
+**The same with no date on either side.** With no date in the snapshot, a row deleted from rekordbox with nothing left to say when, `t3` taken off by
+a sync that skipped rekordbox and then put back on Tidal: the next sync takes it off Tidal again. The same before R-3281.
+
+**Closes when:** a track the last whole sync added itself is dated in its snapshot, by Tidal's own answer to the add
+(`tidal_account.answered`) or by when the sync asked, and one put back later than that stays, driven through `sync pair`. An
+issue: a track a person put back leaves both playlists.
+
+---
+
+## R-3356. A track put back on Tidal after a sync that skipped Tidal took out the row put in for another comes back as the row it was put in for
+
+**Found:** at the review of R-3281, #2057, 2026-12-29.
+
+**The mechanism.** The sync puts back the row the track's link names. Where another row of its recording had been put in for that one and
+synced, the link still names the first while it stands in the collection, and nothing kept of the row the sync took out (`pairs.Pair.rows_out`) is
+read for which row to put in.
+
+**Measured cost.** Driven on fakes through `sync pair`: a pair synced as 1, 2, 3, 4; 9, of 4's recording, put in for 4 with 4 left in
+the collection, and synced; `t4` taken off Tidal, a sync with Tidal skipped, `t4` put back on Tidal. The next sync puts in 4 and not 9. The
+track stays on both sides. Before R-3281 it was so where the last whole sync had dated `t4`; with no date the track was lost.
+
+**Closes when:** the row put in again is the one the sync took out, driven through `sync pair`. Ledger only: it takes a skipped
+sync, no track is lost, and the row can be put in again by hand.
+
+---
+
+## R-3357. A whole mirror run planned again in place with --folder keeps the command of the whole one.
+
+**Found:** at the review of #2031, U1246, 2026-12-29.
+
+**The mechanism.** A run keeps the command line it began with. One begun as `organize --only mirror`, stopped at its gate and planned again as `--run RUN_ID organize --only mirror --folder NAME`, freezes the narrower plan, and every command printed for it is still the one that names no folder.
+
+**Measured cost.** Driven at the review: `crate run decide --continue` refuses, since the plan covers other folders than the command names, and nothing is written. The command with `--folder` typed again applies it.
+
+**Closes when:** a run planned again in place keeps the command that planned it. Ledger only: it fails safe, and its refusal names the folders to give.
+
+---
+
+## R-3358. A named folder that took the old name of one left out has its first answer refused as stale.
+
+**Found:** at the review of #2031, U1246, 2026-12-29.
+
+**The mechanism.** The gate records the named folder's rename, `account_mirror._read`, before it asks. When a folder left out was renamed too, onto the name the first one had, its tie reads differently once that is recorded, and the plan the answer rebuilds has another digest.
+
+**Measured cost.** Driven at the review: the answer is refused `decision-stale` though nothing moved, and nothing is written. The next plan and its answer go through.
+
+**Closes when:** the answer's tie is read from the plan's own frozen one, or the rename is recorded by the apply. Ledger only: one refused answer, on two renames at once.
+
+---
+
+## R-3359. A named mirror run does not count a folder the library refuses as one it left out.
+
+**Found:** at both reviews of #2031, U1246, 2026-12-29.
+
+**The mechanism.** `mirror_scope.narrowed` keeps the folders left out that could be read. One the library refuses, such as two folders of one name, is in neither list, so with every other genre folder named nothing is held for it, nothing is remembered, and a track moved into it is not said to have moved.
+
+**Measured cost.** Driven at the reviews: the track is taken off its old playlist, as a mirror naming no folder does, and the step does not say where it went; and an edit on the refused folder is decided by the next full run by its dates. A run naming no folder writes past a refused folder the same way.
+
+**Closes when:** a refused folder is counted as one not read, by a run over named folders and by a whole one. Ledger only.
+
+---
+
+## R-3360. A release the service replaced stays beside the new one after a named mirror run put it on another playlist.
+
+**Found:** at the second and third reviews of #2031, U1246, 2026-12-29.
+
+**The mechanism.** `mirror_swaps.find` tells no swap while the old release is still listed on any mirrored playlist (U1242). When the service replaced a release, the library then moved its row to a folder a run names, and the account still takes the old release, that run puts the old one on, since the playlists listing the new one are left out and not read. The next full run finds the old release listed and follows no swap.
+
+**Measured cost.** Driven at the reviews: the new release stays where the service put it and the old one on the named playlist, each named and held on every full run. The library's place and genre do not change, and nothing is downloaded, though one line on the account fact can say the new one is queued. Taking the new release off the playlist the track left, then putting it in place of the old one, settles it whole; the old one taken off first reads as the track put back, and rekordbox follows, as it does with no folder named when the service replaces a release on some playlists only (R-3323). Remembering what a named run put on was tried and taken out: it followed a release a person swapped by hand, and lost an edit made after an unanswered gate. Keeping the old name in the snapshot on a run over every folder too was tried and taken out: it undid a person's later move on the account each time.
+
+**Closes when:** a named run can tell that the release was replaced before it puts it on, or the full run can tell its own listing apart by playlist. Ledger only: it is named, and has a way out the guide gives.
