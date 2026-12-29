@@ -1,0 +1,100 @@
+# R-3329's table: the reads of placed.py and the by hand rule of the deal.
+
+[[rows]]
+id = "A1_any_folder"
+description = "Placed.band: take a band playlist of any genre folder, not the genre's own"
+file = "src/cratekit/swipe/placed.py"
+surface = "user"
+tests = ["tests/test_swipe_placed.py::test_only_the_genres_own_folder_and_its_bands_name_a_band"]
+old = '''if held == folder and name in bands}'''
+new = '''if name in bands}'''
+
+[[rows]]
+id = "A2_two_bands"
+description = "Placed.band: name one of the bands of a track held in two"
+file = "src/cratekit/swipe/placed.py"
+surface = "user"
+tests = ["tests/test_swipe_placed.py::test_a_track_in_no_band_playlist_or_in_two_is_dealt_the_files_band"]
+old = '''if len(found) == 1 else None'''
+new = '''if found else None'''
+
+[[rows]]
+id = "A3_membership_gone"
+description = "_playlists: count a membership taken off as holding the track"
+file = "src/cratekit/swipe/placed.py"
+surface = "user"
+tests = ["tests/test_swipe_placed.py::test_a_track_in_no_band_playlist_or_in_two_is_dealt_the_files_band"]
+old = '''f.ParentID = :root AND COALESCE(sp.{gone}, 0) = 0 "'''
+new = '''f.ParentID = :root "'''
+
+[[rows]]
+id = "A4_tree_refuses"
+description = "read: let a routing tree that cannot be anchored refuse the deal"
+file = "src/cratekit/swipe/placed.py"
+surface = "user"
+tests = ["tests/test_swipe_placed.py::test_a_tree_that_cannot_be_read_deals_what_the_file_says"]
+old = '''            playlists = _playlists(cfg, db, declared, dealt)
+    except (CratekitError, SQLAlchemyError):'''
+new = '''            playlists = _playlists(cfg, db, declared, dealt)
+    except SQLAlchemyError:'''
+
+[[rows]]
+id = "B1_held_always_by_hand"
+description = "hand_energy: call the band holding a track set by hand with no mark or answer behind it"
+file = "src/cratekit/swipe/deal_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_placed.py::test_a_track_moved_by_hand_in_rekordbox_is_dealt_the_band_that_holds_it"]
+old = '''return held if held in (answers.PEAK, marked, settled) else None'''
+new = '''return held'''
+
+[[rows]]
+id = "B2_mark_unread"
+description = "hand_energy: pass over the hand mark on the file, as a band crate tag energy set was"
+file = "src/cratekit/swipe/deal_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_placed.py::test_a_band_set_by_the_verb_is_dealt_by_hand_until_the_track_is_moved_on"]
+old = '''held in (answers.PEAK, marked, settled)'''
+new = '''held in (answers.PEAK, settled)'''
+
+[[rows]]
+id = "C1_untagged_by_score"
+description = "Placed.vocals: deal an untagged track by its score in a library with the tag"
+file = "src/cratekit/swipe/placed.py"
+surface = "user"
+tests = ["tests/test_swipe_placed.py::test_the_tag_and_not_the_score_is_the_answer_and_an_unjudged_one_is_not_by_hand"]
+old = '''return None if scored is None else metadata_cli.HAND_NO'''
+new = '''return scored'''
+
+[[rows]]
+id = "C2_hand_change_unread"
+description = "Placed.hand_vocals: pass over a vox put on or taken off by hand in rekordbox"
+file = "src/cratekit/swipe/placed.py"
+surface = "user"
+tests = ["tests/test_swipe_placed.py::test_a_vox_changed_by_hand_in_rekordbox_is_dealt_by_hand"]
+old = '''        if content_id in self.by_hand:
+            return self.by_hand[content_id]
+'''
+new = ''''''
+
+[[rows]]
+id = "C3_contradicted_answer"
+description = "Placed.hand_vocals: show a phone's settled answer the tag contradicts"
+file = "src/cratekit/swipe/placed.py"
+surface = "user"
+tests = ["tests/test_swipe_placed.py::test_a_hand_change_outranks_the_phones_older_answer_and_a_waiting_one_is_as_sent"]
+old = '''return value if value == carried else None'''
+new = '''return value'''
+
+[[dropped]]
+id = "C4_backward"
+description = "_by_hand: judge rows against a record newer than the database"
+reason = "the card's cap of ten rows; killed by hand by test_a_database_put_back_from_an_older_copy_names_no_hand_change"
+
+[[rows]]
+id = "A5_any_root"
+description = "_playlists: read a genre folder outside the routing tree"
+file = "src/cratekit/swipe/placed.py"
+surface = "user"
+tests = ["tests/test_swipe_placed.py::test_a_folder_of_the_genres_name_outside_the_tree_or_deleted_holds_nothing"]
+old = '''AND f.ParentID = :root AND COALESCE(sp'''
+new = '''AND :root != '' AND COALESCE(sp'''

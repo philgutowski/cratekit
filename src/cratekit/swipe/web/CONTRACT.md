@@ -49,10 +49,18 @@ Peak (U1126): an energy answer's `value` may also be `peak`, a fourth button
 after High on any track whose bucket splits by energy. `swipe apply` gives the
 file the Peak mark (U1125) and files it into its genre's Peak playlist, the
 energy level left as it is; a Low, Med or High answer on a marked track takes
-the mark off. `hand_energy` reads `peak` where the file carries the mark and no
+the mark off. `hand_energy` reads `peak` where the Peak playlist holds the track,
+or the file carries the mark and no band playlist holds it, and no
 answer waits, and `energy_band` is never `peak`. The version stays 1: a page
 from before U1126 never sends `peak` and keeps working, and a Mac from before
 it refuses the value with a 400 rather than guess.
+
+Where the track is now (R-3329): `energy_band` is the band playlist of its genre
+folder that holds the track, and `vocals` its `vox` My Tag, each by the file's own
+level where the library does not say. `hand_energy` and `hand_vocals` name an
+answer a person set anywhere, on a phone, by `crate tag energy` or in rekordbox,
+as long as the track is still filed under it. No field was added, so an older
+page draws them.
 
 What the phone does with them: it deals six at a time and keeps at least three
 loaded behind the card shown; it holds each answer ten seconds, the window its

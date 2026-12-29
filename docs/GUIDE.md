@@ -4489,9 +4489,9 @@ crate swipe deal phone-a --count 20 --playlist 1234
   closed.
 - **Dealing.** A phone's next tracks, from the whole library, one playlist
   by its id, or New downloads (below), each with its row id, artist, title, genre, file location, the
-  model's vocals answer, the energy band the file's level files it in and
-  whether its genre folder splits by energy at all, any hand answer from a
-  phone, whether it is a favourite now (Pink, Blue or Purple, or in All Favorites, U1063), and the day it was added to the library
+  vocals answer and the energy band it is filed under now (R-3329) and
+  whether its genre folder splits by energy at all, any answer a person
+  set, whether it is a favourite now (Pink, Blue or Purple, or in All Favorites, U1063), and the day it was added to the library
   (rekordbox's Date Added, or null).
   Tracks this phone never swiped come first, shuffled; then those whose wait
   has lapsed, the longest lapsed first. Each phone has its own deck and waits.
@@ -4926,8 +4926,9 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   Putting the app away pauses the clip, and coming back plays it again
   unless it was paused by hand.
 - **Vocals and genre.** Two large buttons, Vocals and No vocals. The answer the
-  track is filed under now, which nobody has checked, reads "now" in a dashed
-  outline. An answer you give reads "you", and one set by hand before reads "by
+  track is filed under now reads "now" in a dashed outline: its `vox` My Tag where
+  the library has one, else the score its file carries (R-3329). A `vox` you put on or took
+  off in rekordbox since Cratekit last wrote or saw the row reads "by hand". An answer you give reads "you", and one set by hand before reads "by
   hand" (U1247); either way "now" goes, and where you gave the other answer the dashed
   outline stays on the one the track had. A hand answer outranks the one it had from
   the moment the Mac records it, and `crate swipe apply` sets the tag. The genre button verifies the genre with
@@ -4945,11 +4946,17 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   a folder that only another genre's word reaches, since choosing it would
   write that other genre. Neither button moves the card on.
 - **Energy.** Four buttons, Low, Med, High and Peak, sit under Vocals: the band
-  the track's energy level files it in within its genre folder reads "now" in a
-  dashed outline until a band is set by hand, and a tap records your band, marked "you", held offline and undoable like a
+  playlist of its genre folder that holds the track reads "now" in a
+  dashed outline until a band is set by hand (R-3329). A track in none of them,
+  or in two, goes by its file's energy level. A band set with `crate tag energy`
+  or applied from a phone reads "by hand" while the track is still in it; one you
+  dragged the track to in rekordbox, or moved it to on Tidal, reads "now", since
+  neither leaves a mark, unless its file already carries yours for that band. Until
+  the genre tree is cut over to the database every track goes by its file. A tap records your band, marked "you", held offline and undoable like a
   vocals answer, without moving the card on. Peak (U1126) never
-  reads "now", since no level files a track there; a track whose file carries the
-  Peak mark shows it chosen "by hand". A genre folder with no energy
+  reads "now", since no level files a track there; a track in the Peak playlist, or in no band
+  playlist with the Peak mark on its file, shows it chosen "by hand", the band of its energy level
+  outlined beside it. A genre folder with no energy
   split, one that files by source genre instead, or a taxonomy whose energy is
   not three bands, shows all four greyed, marked "no split". When the Mac could
   not read its taxonomy, or the track was carried from before this button

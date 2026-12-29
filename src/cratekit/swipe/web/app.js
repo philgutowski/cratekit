@@ -217,14 +217,15 @@ function glowFrom(track) {
 /** One Vocals or Energy button (U1247): the answer a person set reads "by hand", or
  * "you" for one given on this phone. The answer the track is filed under is
  * outlined in dashes unless it is the one chosen, and reads "now" only while nobody
- * has set one by hand. */
+ * has set one by hand. Nothing says who did not set it: a band moved on the account
+ * reads as the Mac's own (R-3329). */
 function renderAnswer(button, filed, hand, local, note = "") {
   const value = button.dataset.value;
   const now = filed === value && !hand;
   button.classList.toggle("chosen", hand === value);
   button.classList.toggle("model", filed === value);
   $(".tag", button).textContent = hand === value ? (local ? "you" : "by hand") : now ? "now" : note;
-  if (now) button.setAttribute("aria-label", `${$("span", button).textContent}, current, not checked by you`);
+  if (now) button.setAttribute("aria-label", `${$("span", button).textContent}, current`);
   else button.removeAttribute("aria-label");
 }
 
