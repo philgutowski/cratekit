@@ -106,10 +106,13 @@ def test_an_inbox_playlist_from_before_is_never_joined_and_a_person_moves_the_co
     toolbox = _make(inbox.cfg, "TOOLBOX", folder=True)
     with acct._opened(inbox.cfg) as db:
         db.move_playlist(db.get_playlist(ID=held), parent=db.get_playlist(ID=toolbox))
+        # One taken off the INBOX playlist is no matter of a landing that joins none.
+        db.remove_from_playlist(made, db.get_playlist_songs(PlaylistID=made).one())
         db.session.commit()
-    _acted, shown = inbox.lands({joins.A: ("Late Warmup", ("One", "Two"))}, "Two")
-    assert inbox.reads() == {joins.WARMUP: ["One"]} and inbox.id_of(joins.WARMUP) == made
+    acted, shown = inbox.lands({joins.A: ("Late Warmup", ("One", "Two"))}, "Two")
+    assert inbox.reads() == {joins.WARMUP: []} and inbox.id_of(joins.WARMUP) == made
     assert "lives in TOOLBOX / Sunset Warmup; 1 new" in shown["kept out of INBOX"][0]
+    assert "account-playlist-left-out" not in {one["code"] for one in acted["warnings"]}
     assert len(inbox.entries()) == 1, "the landing recorded joining it"
 
 
