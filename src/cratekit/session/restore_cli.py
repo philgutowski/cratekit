@@ -38,7 +38,7 @@ from typing import TYPE_CHECKING, Any
 # remediation is looked up in, not ``cratekit.core.exit_codes``.
 from cratekit.cli import exit_codes as reservations
 from cratekit.cli.output import Envelope, digest_of, from_cause, load_config
-from cratekit.core import analysis_store, config, preflight, rb_writer, restore, session
+from cratekit.core import analysis_store, config, rb_writer, restore, session
 from cratekit.core.cause import Cause, CratekitError, Outcome, Remediation, rebuilt
 from cratekit.core.exit_codes import Remedy
 
@@ -1269,7 +1269,7 @@ def recover_under_bare_metal_session(
         )
         forget = partial(
             _forget_recovered_pairs, ours=(cfg.library.volume_id, snapshot_volume),
-            drive=(identity_provider or preflight.default_identity_provider())(decided.target),
+            drive=held.volume,
         )
         ran_labels: dict[str, tuple[str, ...]] = {MIRROR_HALF: (), DATABASE_HALF: ()}
         completed: list[str] = []
