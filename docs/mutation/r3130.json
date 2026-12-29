@@ -1,14 +1,14 @@
 {
   "name": "r3130",
   "pass_kind": "full",
-  "branch": "cloud/1953-added-and-moved-behind-unread",
-  "head": "2e2fc567b",
-  "when": "2026-12-27 06:27 UTC",
+  "branch": "local/1953-landing",
+  "head": "912548e6f",
+  "when": "2026-12-29 09:07 UTC",
   "valid": true,
   "invalid_reason": "",
-  "baseline_collected": 33272,
+  "baseline_collected": 34734,
   "baseline_exit": 1,
-  "pytest_runs": 22,
+  "pytest_runs": 41,
   "state_guarded": "~/.config/cratekit (0 entries); ~/.local/state/cratekit (2 entries); the names directly under / (25)",
   "reused_rows": 0,
   "known_failures": 28,
@@ -16,8 +16,8 @@
   "temp_place": "disk",
   "temp_on_disk": 0,
   "baseline_source": "read",
-  "baseline_note": "read from the battery's verdict, `.cloud-battery/verdict.json`, written by `cloud_battery.py compare` at 2026-12-27 06:27 UTC for commit `2e2fc567b10c`: the same commit on a clean tree, the same machine, checkout and interpreter, and the same known failures file",
-  "subset_baselines": 2,
+  "baseline_note": "read from the battery's verdict, `.cloud-battery/verdict.json`, written by `cloud_battery.py compare` at 2026-12-29 08:13 UTC for commit `912548e6f829`: the same commit on a clean tree, the same machine, checkout and interpreter, and the same known failures file",
+  "subset_baselines": 18,
   "control": {
     "id": "NULL_CONTROL",
     "description": "Automatic control: append a comment line to src/cratekit/sync/pair_plan.py. Semantically empty, so it must kill zero. Any death here means the measuring apparatus is broken, not the code.",
@@ -30,8 +30,8 @@
     "subset_reason": "full suite",
     "status": "zero",
     "deaths": 0,
-    "collected": 33272,
-    "baseline_collected": 33272,
+    "collected": 34734,
+    "baseline_collected": 34734,
     "collect_drift": false,
     "collect_errors": [],
     "killed": [],
@@ -51,15 +51,16 @@
       "kind": "mutation",
       "surface": "user",
       "pairs_with": null,
-      "fingerprint": "9153c7dfaf675a09",
+      "fingerprint": "98ecf96c821966b8",
       "subset": [
-        "tests/test_sync_pair_unread_place.py"
+        "tests/test_sync_pair_unread_place.py::test_a_row_a_skipped_sync_added_and_moved_up_stays_before_it",
+        "tests/test_sync_pair_unread_place.py::test_a_row_moved_up_before_or_between_two_that_do_not_read_stays_there"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 25,
-      "collected": 367,
-      "baseline_collected": 367,
+      "deaths": 9,
+      "collected": 9,
+      "baseline_collected": 9,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -68,34 +69,18 @@
         "tests/test_sync_pair_unread_place.py::test_a_row_a_skipped_sync_added_and_moved_up_stays_before_it[again2]",
         "tests/test_sync_pair_unread_place.py::test_a_row_a_skipped_sync_added_and_moved_up_stays_before_it[again3]",
         "tests/test_sync_pair_unread_place.py::test_a_row_a_skipped_sync_added_and_moved_up_stays_before_it[again4]",
-        "tests/test_sync_pair_unread_place.py::test_a_row_added_so_passes_one_that_does_not_read_and_none_moved_there_since",
         "tests/test_sync_pair_unread_place.py::test_a_row_moved_up_before_or_between_two_that_do_not_read_stays_there[41632-41362]",
         "tests/test_sync_pair_unread_place.py::test_a_row_moved_up_before_or_between_two_that_do_not_read_stays_there[416532-413652]",
         "tests/test_sync_pair_unread_place.py::test_a_row_moved_up_before_or_between_two_that_do_not_read_stays_there[46132-41362]",
-        "tests/test_sync_pair_unread_place.py::test_a_row_moved_up_before_or_between_two_that_do_not_read_stays_there[465132-413652]",
-        "tests/test_sync_pair_unread_place.py::test_a_stop_before_its_first_move_forgets_no_place_of_one_moved_up[14632-14632-apply]",
-        "tests/test_sync_pair_unread_place.py::test_a_stop_before_its_first_move_forgets_no_place_of_one_moved_up[14632-14632-skip]",
-        "tests/test_sync_pair_unread_place.py::test_a_stop_before_its_first_move_forgets_no_place_of_one_moved_up[41632-46132-apply]",
-        "tests/test_sync_pair_unread_place.py::test_a_stop_before_its_first_move_forgets_no_place_of_one_moved_up[41632-46132-skip]",
-        "tests/test_sync_pair_unread_place.py::test_a_stop_before_its_first_move_forgets_no_place_of_one_moved_up[64132-64132-apply]",
-        "tests/test_sync_pair_unread_place.py::test_a_stop_before_its_first_move_forgets_no_place_of_one_moved_up[64132-64132-skip]",
-        "tests/test_sync_pair_unread_place.py::test_another_moved_on_tidal_since_leads_and_one_moved_up_stays_before[34162-34612]",
-        "tests/test_sync_pair_unread_place.py::test_another_moved_on_tidal_since_leads_and_one_moved_up_stays_before[41623-46123]",
-        "tests/test_sync_pair_unread_place.py::test_another_moved_on_tidal_since_leads_and_one_moved_up_stays_before[41632-46132]",
-        "tests/test_sync_pair_unread_place.py::test_another_moved_on_tidal_since_leads_and_one_moved_up_stays_before[43162-43612]",
-        "tests/test_sync_pair_unread_place.py::test_each_of_two_rows_added_and_moved_up_stays_where_it_was_put[461325-416325]",
-        "tests/test_sync_pair_unread_place.py::test_each_of_two_rows_added_and_moved_up_stays_where_it_was_put[461532-416532]",
-        "tests/test_sync_pair_unread_place.py::test_each_of_two_rows_added_and_moved_up_stays_where_it_was_put[465132-416532]",
-        "tests/test_sync_pair_unread_place.py::test_one_of_two_moved_up_so_moved_on_tidal_since_takes_no_place_from_the_other",
-        "tests/test_sync_pair_unread_place.py::test_the_gate_says_tidals_order_puts_it_behind_one_moved_up"
+        "tests/test_sync_pair_unread_place.py::test_a_row_moved_up_before_or_between_two_that_do_not_read_stays_there[465132-413652]"
       ],
       "promoted": false,
       "subset_deaths": null,
       "note": "",
       "runs": 1,
       "head_verified": true,
-      "old": "            added - _moved_since(order_left.account, listed_order, added, alias=alias)\n",
-      "new": "            _still_last(held, order_left, listed_order, added, alias=alias)\n"
+      "old": "            added - _moved_since(as_added, listed_order, added, alias=alias)\n",
+      "new": "            _still_last(held, as_added, listed_order, added, alias=alias)\n"
     },
     {
       "id": "R2_moved_is_held",
@@ -104,15 +89,17 @@
       "kind": "mutation",
       "surface": "user",
       "pairs_with": null,
-      "fingerprint": "97293f31eebf03ae",
+      "fingerprint": "369c94c45d91b507",
       "subset": [
-        "tests/test_sync_pair_unread_place.py"
+        "tests/test_sync_pair_unread_place.py::test_of_two_added_so_that_traded_places_on_tidal_neither_is_moved",
+        "tests/test_sync_pair_unread_place.py::test_of_two_moved_up_so_that_traded_places_on_tidal_neither_is_moved",
+        "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_between_two_that_do_not_read_keeps_tidals_place"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 3,
-      "collected": 367,
-      "baseline_collected": 367,
+      "collected": 3,
+      "baseline_collected": 3,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -125,7 +112,7 @@
       "note": "",
       "runs": 1,
       "head_verified": true,
-      "old": "            added - _moved_since(order_left.account, listed_order, added, alias=alias)\n",
+      "old": "            added - _moved_since(as_added, listed_order, added, alias=alias)\n",
       "new": "            added\n"
     },
     {
@@ -137,17 +124,17 @@
       "pairs_with": null,
       "fingerprint": "472cabf8c8471e90",
       "subset": [
-        "tests/test_sync_pair_unread_place.py"
+        "tests/test_sync_pair_unread_place.py::test_another_moved_on_tidal_since_leads_and_one_moved_up_stays_before",
+        "tests/test_sync_pair_unread_place.py::test_one_of_two_moved_up_so_moved_on_tidal_since_takes_no_place_from_the_other"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 4,
-      "collected": 367,
-      "baseline_collected": 367,
+      "deaths": 3,
+      "collected": 5,
+      "baseline_collected": 5,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
-        "tests/test_sync_pair_unread_place.py::test_a_row_added_so_passes_one_that_does_not_read_and_none_moved_there_since",
         "tests/test_sync_pair_unread_place.py::test_another_moved_on_tidal_since_leads_and_one_moved_up_stays_before[34162-34612]",
         "tests/test_sync_pair_unread_place.py::test_another_moved_on_tidal_since_leads_and_one_moved_up_stays_before[43162-43612]",
         "tests/test_sync_pair_unread_place.py::test_one_of_two_moved_up_so_moved_on_tidal_since_takes_no_place_from_the_other"
@@ -169,17 +156,17 @@
       "pairs_with": null,
       "fingerprint": "e7122042f024bbcf",
       "subset": [
-        "tests/test_sync_pair_unread_place.py"
+        "tests/test_sync_pair_unread_place.py::test_another_moved_on_tidal_since_leads_and_one_moved_up_stays_before",
+        "tests/test_sync_pair_unread_place.py::test_one_of_two_moved_up_so_moved_on_tidal_since_takes_no_place_from_the_other"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 3,
-      "collected": 367,
-      "baseline_collected": 367,
+      "deaths": 2,
+      "collected": 5,
+      "baseline_collected": 5,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
-        "tests/test_sync_pair_unread_place.py::test_a_row_added_so_passes_one_that_does_not_read_and_none_moved_there_since",
         "tests/test_sync_pair_unread_place.py::test_another_moved_on_tidal_since_leads_and_one_moved_up_stays_before[43162-43612]",
         "tests/test_sync_pair_unread_place.py::test_one_of_two_moved_up_so_moved_on_tidal_since_takes_no_place_from_the_other"
       ],
@@ -200,20 +187,18 @@
       "pairs_with": null,
       "fingerprint": "a6659fed5d25e5cb",
       "subset": [
-        "tests/test_sync_pair_unread_place.py"
+        "tests/test_sync_pair_unread_place.py::test_the_one_that_does_not_read_put_between_two_rows_added_so_stays_there",
+        "tests/test_sync_pair_unread_place.py::test_of_two_moved_up_so_that_traded_places_on_tidal_neither_is_moved"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 6,
-      "collected": 367,
-      "baseline_collected": 367,
+      "deaths": 3,
+      "collected": 3,
+      "baseline_collected": 3,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
-        "tests/test_sync_pair_unread_place.py::test_of_two_added_so_that_traded_places_on_tidal_neither_is_moved",
         "tests/test_sync_pair_unread_place.py::test_of_two_moved_up_so_that_traded_places_on_tidal_neither_is_moved",
-        "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_between_two_that_do_not_read_keeps_tidals_place",
-        "tests/test_sync_pair_unread_place.py::test_the_one_that_does_not_read_moved_past_a_row_added_in_its_place_stays_there",
         "tests/test_sync_pair_unread_place.py::test_the_one_that_does_not_read_put_between_two_rows_added_so_stays_there[1-432561-4321-432156-432516]",
         "tests/test_sync_pair_unread_place.py::test_the_one_that_does_not_read_put_between_two_rows_added_so_stays_there[4-135642-1342-134562-135462]"
       ],
@@ -232,15 +217,16 @@
       "kind": "mutation",
       "surface": "user",
       "pairs_with": null,
-      "fingerprint": "8b5e63fa466cd93a",
+      "fingerprint": "04640b26a370cbb6",
       "subset": [
-        "tests/test_sync_pair_unread_place.py"
+        "tests/test_sync_pair_unread_place.py::test_the_one_that_does_not_read_put_between_two_rows_added_so_stays_there",
+        "tests/test_sync_pair_unread_place.py::test_the_one_that_does_not_read_moved_past_a_row_added_in_its_place_stays_there"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 3,
-      "collected": 367,
-      "baseline_collected": 367,
+      "collected": 3,
+      "baseline_collected": 3,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -253,8 +239,8 @@
       "note": "",
       "runs": 1,
       "head_verified": true,
-      "old": "            fixed = (*account_now, *(one for one in listed_order if alias(one) in put_there))\n",
-      "new": "            fixed = tuple(account_now)\n"
+      "old": "            fixed = (*still, *(one for one in listed_order if alias(one) in put_there))\n",
+      "new": "            fixed = tuple(still)\n"
     },
     {
       "id": "R8_owed_not_asked",
@@ -263,19 +249,19 @@
       "kind": "mutation",
       "surface": "user",
       "pairs_with": null,
-      "fingerprint": "81d2bb8bbbba44af",
+      "fingerprint": "8ae689dbb9256304",
       "subset": [
-        "tests/test_sync_pair_unread_place.py"
+        "tests/test_sync_pair_unread_place.py::test_a_row_a_person_added_on_tidal_too_keeps_tidals_place",
+        "tests/test_sync_pair_unread_place.py::test_one_the_skipped_syncs_own_order_put_behind_it_stays_behind"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 3,
-      "collected": 367,
-      "baseline_collected": 367,
+      "deaths": 2,
+      "collected": 2,
+      "baseline_collected": 2,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
-        "tests/test_sync_pair_unread_place.py::test_a_list_served_short_keeps_no_place_for_a_row_last_on_tidal_only_since",
         "tests/test_sync_pair_unread_place.py::test_a_row_a_person_added_on_tidal_too_keeps_tidals_place",
         "tests/test_sync_pair_unread_place.py::test_one_the_skipped_syncs_own_order_put_behind_it_stays_behind"
       ],
@@ -284,8 +270,8 @@
       "note": "",
       "runs": 1,
       "head_verified": true,
-      "old": "    return frozenset(there.intersection(map(as_key, kept.owed)))\n",
-      "new": "    return frozenset(there.intersection(map(as_key, kept.rekordbox)))\n"
+      "old": "    owed = {*map(as_key, kept.owed), *map(alias, added)}\n",
+      "new": "    owed = {*map(as_key, kept.rekordbox), *map(alias, added)}\n"
     },
     {
       "id": "R12_owed_rows_alone",
@@ -296,13 +282,13 @@
       "pairs_with": null,
       "fingerprint": "26988bdd384cb2c0",
       "subset": [
-        "tests/test_sync_pair_unread_place.py"
+        "tests/test_sync_pair_unread_place.py::test_the_one_that_does_not_read_moved_past_a_row_added_in_its_place_stays_there"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 1,
-      "collected": 367,
-      "baseline_collected": 367,
+      "collected": 1,
+      "baseline_collected": 1,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -325,13 +311,13 @@
       "pairs_with": null,
       "fingerprint": "fbf899ce939de0c1",
       "subset": [
-        "tests/test_sync_pair_unread_place.py"
+        "tests/test_sync_pair_unread_place.py::test_two_that_do_not_read_traded_on_tidal_since_hold_no_row_behind_them"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 2,
-      "collected": 367,
-      "baseline_collected": 367,
+      "collected": 2,
+      "baseline_collected": 2,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -355,13 +341,13 @@
       "pairs_with": null,
       "fingerprint": "16bb74f2bd34e853",
       "subset": [
-        "tests/test_sync_pair_unread_place.py"
+        "tests/test_sync_pair_unread_place.py::test_one_of_two_moved_up_so_moved_on_tidal_since_takes_no_place_from_the_other"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 1,
-      "collected": 367,
-      "baseline_collected": 367,
+      "collected": 1,
+      "baseline_collected": 1,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -384,19 +370,18 @@
       "pairs_with": null,
       "fingerprint": "f1e399b13cc6625b",
       "subset": [
-        "tests/test_sync_pair_unread_place.py"
+        "tests/test_sync_pair_unread_place.py::test_a_list_served_short_between_leaves_one_moved_up_behind_it"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 3,
-      "collected": 367,
-      "baseline_collected": 367,
+      "deaths": 2,
+      "collected": 2,
+      "baseline_collected": 2,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
         "tests/test_sync_pair_unread_place.py::test_a_list_served_short_between_leaves_one_moved_up_behind_it[False]",
-        "tests/test_sync_pair_unread_place.py::test_a_list_served_short_between_leaves_one_moved_up_behind_it[True]",
-        "tests/test_sync_pair_unread_place.py::test_a_list_served_short_keeps_no_place_for_a_row_last_on_tidal_only_since"
+        "tests/test_sync_pair_unread_place.py::test_a_list_served_short_between_leaves_one_moved_up_behind_it[True]"
       ],
       "promoted": false,
       "subset_deaths": null,
@@ -415,13 +400,13 @@
       "pairs_with": null,
       "fingerprint": "622be8b93830f4f0",
       "subset": [
-        "tests/test_sync_pair_unread_place.py"
+        "tests/test_sync_pair_unread_place.py::test_past_a_list_served_short_only_a_row_still_last_on_tidal_goes_before_it"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 2,
-      "collected": 367,
-      "baseline_collected": 367,
+      "collected": 3,
+      "baseline_collected": 3,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -443,15 +428,15 @@
       "kind": "mutation",
       "surface": "user",
       "pairs_with": null,
-      "fingerprint": "0bd4f43656f9798f",
+      "fingerprint": "3bfb3ee876171d47",
       "subset": [
-        "tests/test_sync_pair_unread_place.py"
+        "tests/test_sync_pair_unread_place.py::test_a_list_served_short_keeps_no_place_for_a_row_last_on_tidal_only_since"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 1,
-      "collected": 367,
-      "baseline_collected": 367,
+      "collected": 1,
+      "baseline_collected": 1,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -462,8 +447,8 @@
       "note": "",
       "runs": 1,
       "head_verified": true,
-      "old": "    was, now = last(kept.account), last(listed)\n",
-      "new": "    was, now = last([one for one in kept.account if alias(one) in added]), last(listed)\n"
+      "old": "    was, now = last(left), last(listed)\n",
+      "new": "    was, now = last([one for one in left if alias(one) in added]), last(listed)\n"
     },
     {
       "id": "R18_last_then",
@@ -472,15 +457,15 @@
       "kind": "mutation",
       "surface": "user",
       "pairs_with": null,
-      "fingerprint": "9d70c1c7df7ffa43",
+      "fingerprint": "cf42bed5263e3b9a",
       "subset": [
-        "tests/test_sync_pair_unread_place.py"
+        "tests/test_sync_pair_unread_place.py::test_past_a_list_served_short_only_a_row_still_last_on_tidal_goes_before_it"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 1,
-      "collected": 367,
-      "baseline_collected": 367,
+      "collected": 3,
+      "baseline_collected": 3,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -491,8 +476,8 @@
       "note": "",
       "runs": 1,
       "head_verified": true,
-      "old": "    was, now = last(kept.account), last(listed)\n",
-      "new": "    was, now = last(kept.account), last([one for one in listed if alias(one) in added])\n"
+      "old": "    was, now = last(left), last(listed)\n",
+      "new": "    was, now = last(left), last([one for one in listed if alias(one) in added])\n"
     },
     {
       "id": "R19_last_traded",
@@ -503,13 +488,13 @@
       "pairs_with": null,
       "fingerprint": "016965bfec984f32",
       "subset": [
-        "tests/test_sync_pair_unread_place.py"
+        "tests/test_sync_pair_unread_place.py::test_past_a_list_served_short_only_a_row_still_last_on_tidal_goes_before_it"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 1,
-      "collected": 367,
-      "baseline_collected": 367,
+      "collected": 3,
+      "baseline_collected": 3,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -532,13 +517,13 @@
       "pairs_with": null,
       "fingerprint": "3b3ad4f2935a9ba9",
       "subset": [
-        "tests/test_sync_pair_unread_place.py"
+        "tests/test_sync_pair_unread_place.py::test_past_a_list_served_short_only_a_row_still_last_on_tidal_goes_before_it"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 1,
-      "collected": 367,
-      "baseline_collected": 367,
+      "collected": 3,
+      "baseline_collected": 3,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -559,29 +544,27 @@
       "kind": "mutation",
       "surface": "user",
       "pairs_with": null,
-      "fingerprint": "4863b8f71ef627cc",
+      "fingerprint": "945a29f4b1c9697c",
       "subset": [
-        "tests/test_sync_pair_unread_place.py",
-        "tests/test_sync_pair_unread_passed_stop.py"
+        "tests/test_sync_pair_unread_place.py::test_the_one_that_does_not_read_moved_since_rekordboxs_order_led_is_followed"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 2,
-      "collected": 410,
-      "baseline_collected": 410,
+      "deaths": 1,
+      "collected": 2,
+      "baseline_collected": 2,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
-        "tests/test_sync_pair_unread_place.py::test_the_one_that_does_not_read_moved_since_rekordboxs_order_led_is_followed[account]",
-        "tests/test_sync_pair_unread_place.py::test_the_one_that_does_not_read_moved_since_rekordboxs_order_led_is_followed[rekordbox]"
+        "tests/test_sync_pair_unread_place.py::test_the_one_that_does_not_read_moved_since_rekordboxs_order_led_is_followed[account]"
       ],
       "promoted": false,
       "subset_deaths": null,
       "note": "",
       "runs": 1,
       "head_verified": true,
-      "old": "    if kept is None or kept.owed is None or kept.leader != pair_merge.ACCOUNT:\n        return frozenset()\n    there = ",
-      "new": "    if kept is None or kept.owed is None:\n        return frozenset()\n    there = "
+      "old": "    if kept is None or kept.owed is None or kept.leader != pair_merge.ACCOUNT:\n        return frozenset()\n    owed = ",
+      "new": "    if kept is None or kept.owed is None:\n        return frozenset()\n    owed = "
     },
     {
       "id": "R10_never_asked",
@@ -590,51 +573,24 @@
       "kind": "mutation",
       "surface": "user",
       "pairs_with": null,
-      "fingerprint": "cabb2ef61c185bb4",
+      "fingerprint": "a1d6123860c3d44c",
       "subset": [
-        "tests/test_sync_pair_unread_place.py",
-        "tests/test_sync_pair_unread_passed_stop.py"
+        "tests/test_sync_pair_unread_place.py::test_a_row_a_skipped_sync_added_and_moved_up_stays_before_it",
+        "tests/test_sync_pair_unread_place.py::test_a_stop_before_its_first_move_forgets_no_place"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 76,
-      "collected": 410,
-      "baseline_collected": 410,
+      "deaths": 13,
+      "collected": 13,
+      "baseline_collected": 13,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
-        "tests/test_sync_pair_unread_passed_stop.py::test_a_row_a_skipped_sync_added_last_past_a_passed_stop_stays_before_it[False-apply]",
-        "tests/test_sync_pair_unread_passed_stop.py::test_a_row_a_skipped_sync_added_last_past_a_passed_stop_stays_before_it[False-skip]",
-        "tests/test_sync_pair_unread_passed_stop.py::test_a_row_a_skipped_sync_added_last_past_a_passed_stop_stays_before_it[True-apply]",
-        "tests/test_sync_pair_unread_passed_stop.py::test_a_row_a_skipped_sync_added_last_past_a_passed_stop_stays_before_it[True-skip]",
-        "tests/test_sync_pair_unread_place.py::test_a_list_served_short_between_forgets_it_not",
-        "tests/test_sync_pair_unread_place.py::test_a_place_guessed_for_the_one_that_does_not_read_moves_no_row_behind_it[False]",
-        "tests/test_sync_pair_unread_place.py::test_a_place_guessed_for_the_one_that_does_not_read_moves_no_row_behind_it[True]",
         "tests/test_sync_pair_unread_place.py::test_a_row_a_skipped_sync_added_and_moved_up_stays_before_it[again0]",
         "tests/test_sync_pair_unread_place.py::test_a_row_a_skipped_sync_added_and_moved_up_stays_before_it[again1]",
         "tests/test_sync_pair_unread_place.py::test_a_row_a_skipped_sync_added_and_moved_up_stays_before_it[again2]",
         "tests/test_sync_pair_unread_place.py::test_a_row_a_skipped_sync_added_and_moved_up_stays_before_it[again3]",
         "tests/test_sync_pair_unread_place.py::test_a_row_a_skipped_sync_added_and_moved_up_stays_before_it[again4]",
-        "tests/test_sync_pair_unread_place.py::test_a_row_a_skipped_sync_added_last_stays_before_it[again0]",
-        "tests/test_sync_pair_unread_place.py::test_a_row_a_skipped_sync_added_last_stays_before_it[again1]",
-        "tests/test_sync_pair_unread_place.py::test_a_row_a_skipped_sync_added_last_stays_before_it[again2]",
-        "tests/test_sync_pair_unread_place.py::test_a_row_a_skipped_sync_added_last_stays_before_it[again3]",
-        "tests/test_sync_pair_unread_place.py::test_a_row_added_after_the_one_that_does_not_read_was_moved_stays_before_it[1-4321-43251-43215-43251-432561]",
-        "tests/test_sync_pair_unread_place.py::test_a_row_added_after_the_one_that_does_not_read_was_moved_stays_before_it[2-4312-43152-43125-43152-431562]",
-        "tests/test_sync_pair_unread_place.py::test_a_row_added_so_before_or_between_two_that_do_not_read_stays_there[34261]",
-        "tests/test_sync_pair_unread_place.py::test_a_row_added_so_before_or_between_two_that_do_not_read_stays_there[34621]",
-        "tests/test_sync_pair_unread_place.py::test_a_row_added_so_passes_one_that_does_not_read_and_none_moved_there_since",
-        "tests/test_sync_pair_unread_place.py::test_a_row_moved_up_before_or_between_two_that_do_not_read_stays_there[41632-41362]",
-        "tests/test_sync_pair_unread_place.py::test_a_row_moved_up_before_or_between_two_that_do_not_read_stays_there[416532-413652]",
-        "tests/test_sync_pair_unread_place.py::test_a_row_moved_up_before_or_between_two_that_do_not_read_stays_there[46132-41362]",
-        "tests/test_sync_pair_unread_place.py::test_a_row_moved_up_before_or_between_two_that_do_not_read_stays_there[465132-413652]",
-        "tests/test_sync_pair_unread_place.py::test_a_row_taken_off_after_a_stop_that_wrote_rekordbox_stays_off[account]",
-        "tests/test_sync_pair_unread_place.py::test_a_row_taken_off_after_a_stop_that_wrote_rekordbox_stays_off[rekordbox]",
-        "tests/test_sync_pair_unread_place.py::test_a_row_the_same_sync_adds_goes_before_it_too[432561]",
-        "tests/test_sync_pair_unread_place.py::test_a_row_the_same_sync_adds_goes_before_it_too[432651]",
-        "tests/test_sync_pair_unread_place.py::test_a_stop_among_its_moves_is_finished[1]",
-        "tests/test_sync_pair_unread_place.py::test_a_stop_among_its_moves_is_finished[2]",
-        "tests/test_sync_pair_unread_place.py::test_a_stop_among_its_moves_is_finished[3]",
         "tests/test_sync_pair_unread_place.py::test_a_stop_before_its_first_move_forgets_no_place[14325-14325-apply]",
         "tests/test_sync_pair_unread_place.py::test_a_stop_before_its_first_move_forgets_no_place[14325-14325-skip]",
         "tests/test_sync_pair_unread_place.py::test_a_stop_before_its_first_move_forgets_no_place[43215-43251-apply]",
@@ -642,51 +598,15 @@
         "tests/test_sync_pair_unread_place.py::test_a_stop_before_its_first_move_forgets_no_place[45321-45321-apply]",
         "tests/test_sync_pair_unread_place.py::test_a_stop_before_its_first_move_forgets_no_place[45321-45321-skip]",
         "tests/test_sync_pair_unread_place.py::test_a_stop_before_its_first_move_forgets_no_place[54321-54321-apply]",
-        "tests/test_sync_pair_unread_place.py::test_a_stop_before_its_first_move_forgets_no_place[54321-54321-skip]",
-        "tests/test_sync_pair_unread_place.py::test_a_stop_before_its_first_move_forgets_no_place_of_one_moved_up[14632-14632-apply]",
-        "tests/test_sync_pair_unread_place.py::test_a_stop_before_its_first_move_forgets_no_place_of_one_moved_up[14632-14632-skip]",
-        "tests/test_sync_pair_unread_place.py::test_a_stop_before_its_first_move_forgets_no_place_of_one_moved_up[41632-46132-apply]",
-        "tests/test_sync_pair_unread_place.py::test_a_stop_before_its_first_move_forgets_no_place_of_one_moved_up[41632-46132-skip]",
-        "tests/test_sync_pair_unread_place.py::test_a_stop_before_its_first_move_forgets_no_place_of_one_moved_up[64132-64132-apply]",
-        "tests/test_sync_pair_unread_place.py::test_a_stop_before_its_first_move_forgets_no_place_of_one_moved_up[64132-64132-skip]",
-        "tests/test_sync_pair_unread_place.py::test_a_track_a_person_added_on_tidal_since_stays_last",
-        "tests/test_sync_pair_unread_place.py::test_another_moved_on_tidal_since_leads_and_it_stays_before",
-        "tests/test_sync_pair_unread_place.py::test_another_moved_on_tidal_since_leads_and_one_moved_up_stays_before[34162-34612]",
-        "tests/test_sync_pair_unread_place.py::test_another_moved_on_tidal_since_leads_and_one_moved_up_stays_before[41623-46123]",
-        "tests/test_sync_pair_unread_place.py::test_another_moved_on_tidal_since_leads_and_one_moved_up_stays_before[41632-46132]",
-        "tests/test_sync_pair_unread_place.py::test_another_moved_on_tidal_since_leads_and_one_moved_up_stays_before[43162-43612]",
-        "tests/test_sync_pair_unread_place.py::test_each_of_two_rows_added_and_moved_up_stays_where_it_was_put[461325-416325]",
-        "tests/test_sync_pair_unread_place.py::test_each_of_two_rows_added_and_moved_up_stays_where_it_was_put[461532-416532]",
-        "tests/test_sync_pair_unread_place.py::test_each_of_two_rows_added_and_moved_up_stays_where_it_was_put[465132-416532]",
-        "tests/test_sync_pair_unread_place.py::test_each_of_two_rows_added_so_stays_where_it_was_put[432561-432561]",
-        "tests/test_sync_pair_unread_place.py::test_each_of_two_rows_added_so_stays_where_it_was_put[432615-432615]",
-        "tests/test_sync_pair_unread_place.py::test_each_of_two_rows_added_so_stays_where_it_was_put[543261-543261]",
-        "tests/test_sync_pair_unread_place.py::test_it_passes_a_row_with_no_track_on_tidal",
-        "tests/test_sync_pair_unread_place.py::test_it_passes_a_track_with_no_row_that_does_not_read",
-        "tests/test_sync_pair_unread_place.py::test_nor_after_a_sync_that_skipped_rekordbox_put_it_there[apply]",
-        "tests/test_sync_pair_unread_place.py::test_nor_after_a_sync_that_skipped_rekordbox_put_it_there[skip]",
-        "tests/test_sync_pair_unread_place.py::test_nor_one_that_wrote_rekordbox_first[34215-34251]",
-        "tests/test_sync_pair_unread_place.py::test_nor_one_that_wrote_rekordbox_first[53421-53421]",
-        "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_once_it_was_put_there_moves_alone[43621]",
-        "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_once_it_was_put_there_moves_alone[46321]",
-        "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_once_it_was_put_there_moves_alone[64321]",
-        "tests/test_sync_pair_unread_place.py::test_one_of_two_moved_up_so_moved_on_tidal_since_takes_no_place_from_the_other",
-        "tests/test_sync_pair_unread_place.py::test_past_a_list_served_short_only_a_row_still_last_on_tidal_goes_before_it[put_between_them]",
-        "tests/test_sync_pair_unread_place.py::test_the_gate_says_tidals_order_puts_it_behind_one_moved_up",
-        "tests/test_sync_pair_unread_place.py::test_the_gate_says_tidals_order_puts_it_behind_the_row",
-        "tests/test_sync_pair_unread_place.py::test_two_that_do_not_read_traded_on_tidal_since_hold_no_row_behind_them[12-43621-4321-43216-43126-43162]",
-        "tests/test_sync_pair_unread_place.py::test_two_that_do_not_read_traded_on_tidal_since_hold_no_row_behind_them[24-31524-3124-31245-31425-31452]",
-        "tests/test_sync_pair_unread_place.py::test_where_tidals_order_leads_it_stays_where_the_skipped_sync_found_it[14326]",
-        "tests/test_sync_pair_unread_place.py::test_where_tidals_order_leads_it_stays_where_the_skipped_sync_found_it[46321]",
-        "tests/test_sync_pair_unread_place.py::test_where_tidals_order_leads_it_stays_where_the_skipped_sync_found_it[64321]"
+        "tests/test_sync_pair_unread_place.py::test_a_stop_before_its_first_move_forgets_no_place[54321-54321-skip]"
       ],
       "promoted": false,
       "subset_deaths": null,
       "note": "",
       "runs": 1,
       "head_verified": true,
-      "old": "        if late and followed:\n",
-      "new": "        if late and followed and not late:\n"
+      "old": "        if late and (followed or again):\n",
+      "new": "        if late and (followed or again) and not late:\n"
     },
     {
       "id": "R11_short_forgets",
@@ -697,20 +617,20 @@
       "pairs_with": null,
       "fingerprint": "70d3e1dfadc9fc68",
       "subset": [
-        "tests/test_sync_pair_unread_place.py"
+        "tests/test_sync_pair_unread_place.py::test_a_list_served_short_between_forgets_it_not",
+        "tests/test_sync_pair_unread_place.py::test_a_place_guessed_for_the_one_that_does_not_read_moves_no_row_behind_it"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 4,
-      "collected": 367,
-      "baseline_collected": 367,
+      "deaths": 3,
+      "collected": 3,
+      "baseline_collected": 3,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
         "tests/test_sync_pair_unread_place.py::test_a_list_served_short_between_forgets_it_not",
         "tests/test_sync_pair_unread_place.py::test_a_place_guessed_for_the_one_that_does_not_read_moves_no_row_behind_it[False]",
-        "tests/test_sync_pair_unread_place.py::test_a_place_guessed_for_the_one_that_does_not_read_moves_no_row_behind_it[True]",
-        "tests/test_sync_pair_unread_place.py::test_past_a_list_served_short_only_a_row_still_last_on_tidal_goes_before_it[put_between_them]"
+        "tests/test_sync_pair_unread_place.py::test_a_place_guessed_for_the_one_that_does_not_read_moves_no_row_behind_it[True]"
       ],
       "promoted": false,
       "subset_deaths": null,
@@ -719,6 +639,94 @@
       "head_verified": true,
       "old": "(late if short is not None else kept_before))}",
       "new": "(kept_before))}"
+    },
+    {
+      "id": "R21_stops_add_forgotten",
+      "description": "_added_there: a row a stop added since is not one of those added there (R-3132)",
+      "file": "src/cratekit/sync/pair_plan.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "e33f9ff02805e3b2",
+      "subset": [
+        "tests/test_sync_pair_unread_place.py::test_one_moved_up_and_one_a_stop_added_before_another_that_does_not_read_both_stay"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_pair_unread_place.py::test_one_moved_up_and_one_a_stop_added_before_another_that_does_not_read_both_stay"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    there = {alias(one) for one in (*kept.account, *added)}",
+      "new": "    there = {alias(one) for one in kept.account}"
+    },
+    {
+      "id": "R22_stops_add_not_there",
+      "description": "plan_pair: the account as that sync left it is read without a stop's own add since",
+      "file": "src/cratekit/sync/pair_plan.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "5736b75b82d37450",
+      "subset": [
+        "tests/test_sync_pair_unread_place.py::test_one_of_the_two_moved_on_tidal_since_keeps_tidals_place"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 2,
+      "baseline_collected": 2,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_pair_unread_place.py::test_one_of_the_two_moved_on_tidal_since_keeps_tidals_place[432165-432165]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        as_added = (*order_left.account, *added_unsent) if added else ()\n",
+      "new": "        as_added = order_left.account if added else ()\n"
+    },
+    {
+      "id": "R23_reads_now_moved_passed",
+      "description": "plan_pair: a row is put before a track that reads now and was moved past one of them on Tidal (R-3133)",
+      "file": "src/cratekit/sync/pair_plan.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "31bb5339808e831c",
+      "subset": [
+        "tests/test_sync_pair_unread_place.py::test_one_that_reads_by_then_put_among_rows_added_so_stays_there"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 2,
+      "baseline_collected": 2,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_pair_unread_place.py::test_one_that_reads_by_then_put_among_rows_added_so_stays_there[4325671-4321-4321567-4325617]",
+        "tests/test_sync_pair_unread_place.py::test_one_that_reads_by_then_put_among_rows_added_so_stays_there[4567132-4132-4156732-4561732]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "_moved_past(as_added, listed_order, {*unread_keys, *again}, since_synced",
+      "new": "_moved_past(as_added, listed_order, unread_keys, since_synced"
     }
   ],
   "dropped": []
