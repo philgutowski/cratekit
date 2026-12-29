@@ -673,8 +673,6 @@ class PairPlan:
     #: whether the account stood where its moves left it, so the order was finished.
     finishing: str = ""
     finishing_order: bool = False
-    #: R-3137. The same, no sync since having finished it, so that order is owed still.
-    finishing_owed: bool = False
     #: R-3121. The side whose order that finish is of, where the account leads it only for a
     #: track moved on Tidal since; empty where the merge's own leader says it.
     finish_led: str = ""
@@ -710,10 +708,8 @@ class PairPlan:
     #: where it began.
     stop_unread_unsent: bool = False
     #: R-3137. The unread tracks the order this plan sends has where the stopped one was taking
-    #: them, never where the account lists them; and each order a person had left the account in
-    #: as a stop began, without each of those the order sent does not keep behind the same track.
+    #: them, never where the account lists them.
     unread_finished: tuple[str, ...] = ()
-    finished_from: tuple[tuple[str, ...], ...] = ()
     #: U231. Whether a new account order goes unkept, its rekordbox playlist
     #: being outside GIG READY.
     order_unkept: bool = False

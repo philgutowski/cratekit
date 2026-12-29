@@ -8,16 +8,10 @@ file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py"]
 old = '''
-        if sent and track in one.unread_finished and not any(
-            pair_merge.moved_among(order, start, (track,), readable, in_doubt=track in moved_before)
-            for start in one.finished_from
-        ):
+        if sent and track in one.unread_finished:
 '''
 new = '''
-        if False and track in one.unread_finished and not any(
-            pair_merge.moved_among(order, start, (track,), readable, in_doubt=track in moved_before)
-            for start in one.finished_from
-        ):
+        if False and track in one.unread_finished:
 '''
 
 [[rows]]
@@ -27,16 +21,10 @@ file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py"]
 old = '''
-        if sent and track in one.unread_finished and not any(
-            pair_merge.moved_among(order, start, (track,), readable, in_doubt=track in moved_before)
-            for start in one.finished_from
-        ):
+        if sent and track in one.unread_finished:
 '''
 new = '''
-        if track in one.unread_finished and not any(
-            pair_merge.moved_among(order, start, (track,), readable, in_doubt=track in moved_before)
-            for start in one.finished_from
-        ):
+        if track in one.unread_finished:
 '''
 
 [[rows]]
@@ -46,108 +34,23 @@ file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py"]
 old = '''
-        if sent and track in one.unread_finished and not any(
-            pair_merge.moved_among(order, start, (track,), readable, in_doubt=track in moved_before)
-            for start in one.finished_from
-        ):
-'''
-new = '''
-        if sent and True and not any(
-            pair_merge.moved_among(order, start, (track,), readable, in_doubt=track in moved_before)
-            for start in one.finished_from
-        ):
-'''
-
-[[rows]]
-id = "N4_from_before_the_stop"
-description = "_unseen: a move the stopped order was itself made around is let go of too"
-file = "src/cratekit/sync/pair_write.py"
-surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py"]
-old = '''
-        if sent and track in one.unread_finished and not any(
-            pair_merge.moved_among(order, start, (track,), readable, in_doubt=track in moved_before)
-            for start in one.finished_from
-        ):
-'''
-new = '''
         if sent and track in one.unread_finished:
 '''
+new = '''
+        if sent and one.unread_finished and track in unread:
+'''
 
 [[rows]]
-id = "N5_where_the_stop_began"
-description = "_unseen: judged where the stop began though its order did not keep the track there"
+id = "N4_what_may_lead"
+description = "order_left: what may still lead is told without the rule (R-3108), so what the finish undid leads again"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py"]
 old = '''
-        if sent and track in one.unread_finished and not any(
-            pair_merge.moved_among(order, start, (track,), readable, in_doubt=track in moved_before)
-            for start in one.finished_from
-        ):
+    leading = _leading(one, held, was, taken, listed, now, unseen, skipped=skipped, sent=sent)
 '''
 new = '''
-        if sent and track in one.unread_finished and not any(
-            pair_merge.moved_among(order, start, (track,), readable, in_doubt=track in moved_before)
-            for start in (one.stop_began,)
-        ):
-'''
-
-[[rows]]
-id = "N6_as_listed"
-description = "_unseen: judged where the account lists it now"
-file = "src/cratekit/sync/pair_write.py"
-surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py"]
-old = '''
-        if sent and track in one.unread_finished and not any(
-            pair_merge.moved_among(order, start, (track,), readable, in_doubt=track in moved_before)
-            for start in one.finished_from
-        ):
-'''
-new = '''
-        if sent and track in one.unread_finished and not any(
-            pair_merge.moved_among(order, start, (track,), readable, in_doubt=track in moved_before)
-            for start in (listed,)
-        ):
-'''
-
-[[rows]]
-id = "N7_doubt"
-description = "_unseen: a track already known moved is judged there without the doubt a kept move is given"
-file = "src/cratekit/sync/pair_write.py"
-surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py"]
-old = '''
-        if sent and track in one.unread_finished and not any(
-            pair_merge.moved_among(order, start, (track,), readable, in_doubt=track in moved_before)
-            for start in one.finished_from
-        ):
-'''
-new = '''
-        if sent and track in one.unread_finished and not any(
-            pair_merge.moved_among(order, start, (track,), readable, in_doubt=False)
-            for start in one.finished_from
-        ):
-'''
-
-[[rows]]
-id = "N8_every_start"
-description = "_unseen: the move must be in every order a stop began from, not in one"
-file = "src/cratekit/sync/pair_write.py"
-surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py"]
-old = '''
-        if sent and track in one.unread_finished and not any(
-            pair_merge.moved_among(order, start, (track,), readable, in_doubt=track in moved_before)
-            for start in one.finished_from
-        ):
-'''
-new = '''
-        if sent and track in one.unread_finished and not all(
-            pair_merge.moved_among(order, start, (track,), readable, in_doubt=track in moved_before)
-            for start in one.finished_from
-        ):
+    leading = _leading(one, held, was, taken, listed, now, unseen, skipped=skipped, sent=False)
 '''
 
 [[rows]]
@@ -157,11 +60,11 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py"]
 old = '''
-        tuple(one for one in taking if one in unread and alias(one) not in moved_since)
+        tuple(one for one in stop_places if one in unread and alias(one) not in moved_since)
         if account_order is not None and not ended
 '''
 new = '''
-        tuple(one for one in taking if one in unread and alias(one) not in moved_since)
+        tuple(one for one in stop_places if one in unread and alias(one) not in moved_since)
         if not ended
 '''
 
@@ -172,11 +75,11 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py"]
 old = '''
-        tuple(one for one in taking if one in unread and alias(one) not in moved_since)
+        tuple(one for one in stop_places if one in unread and alias(one) not in moved_since)
         if account_order is not None and not ended
 '''
 new = '''
-        tuple(one for one in taking if one in unread and alias(one) not in moved_since)
+        tuple(one for one in stop_places if one in unread and alias(one) not in moved_since)
         if account_order is not None
 '''
 
@@ -187,7 +90,7 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_after_stop.py"]
 old = '''
-        tuple(one for one in taking if one in unread and alias(one) not in moved_since)
+        tuple(one for one in stop_places if one in unread and alias(one) not in moved_since)
         if account_order is not None and not ended
 '''
 new = '''
@@ -196,107 +99,18 @@ new = '''
 '''
 
 [[rows]]
-id = "N13_last_stop"
-description = "plan: the stop whose order is finished alone is asked where it began, a half done order of ours among them"
+id = "N24_followed"
+description = "plan: a track the finish follows where the person put it (R-3121) is named too, so a side skipped then loses the move"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py"]
+tests = ["tests/test_sync_pair_unread_place.py"]
 old = '''
-pair_stopped.made_around(stopped_write.stops, ordered.target, unread_finished) if unread_finished else ()
+        tuple(one for one in stop_places if one in unread and alias(one) not in moved_since)
+        if account_order is not None and not ended
 '''
 new = '''
-(pair_stopped.kept_behind(ordered.start, ordered.target, unread_finished),) if unread_finished else ()
-'''
-
-[[rows]]
-id = "N14_own_moves"
-description = "made_around: where an earlier stop's own moves left the account is asked too"
-file = "src/cratekit/sync/pair_stopped.py"
-surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py"]
-old = '''
-        if before is None or stop.afresh is None or not reached(before.start, before.target, stop.start):
-'''
-new = '''
-        if True:
-'''
-
-[[rows]]
-id = "N15_first_stop"
-description = "made_around: only the first stop is asked, so a move made between two is let go of"
-file = "src/cratekit/sync/pair_stopped.py"
-surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py"]
-old = '''
-        if before is None or stop.afresh is None or not reached(before.start, before.target, stop.start):
-'''
-new = '''
-        if before is None:
-'''
-
-[[rows]]
-id = "N16_in_turn"
-description = "made_around: the stops are taken last first"
-file = "src/cratekit/sync/pair_stopped.py"
-surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py"]
-old = '''
-    for stop in sorted(stops, key=lambda one: one.at):
-        if stop.afresh:'''
-new = '''
-    for stop in sorted(stops, key=lambda one: one.at, reverse=True):
-        if stop.afresh:'''
-
-[[rows]]
-id = "N17_behind_kept"
-description = "kept_behind: a track is kept whatever it stands behind in the order owed"
-file = "src/cratekit/sync/pair_stopped.py"
-surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py"]
-old = '''
-    return tuple(one for one in start if one not in tracks or one in found and found[one] == asked[one])
-'''
-new = '''
-    return tuple(one for one in start if one not in tracks or one in found)
-'''
-
-[[rows]]
-id = "N18_behind_dropped"
-description = "kept_behind: every one of the tracks is left out"
-file = "src/cratekit/sync/pair_stopped.py"
-surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py"]
-old = '''
-    return tuple(one for one in start if one not in tracks or one in found and found[one] == asked[one])
-'''
-new = '''
-    return tuple(one for one in start if one not in tracks)
-'''
-
-[[rows]]
-id = "N19_front"
-description = "kept_behind: one first in both is behind nothing, so is not kept"
-file = "src/cratekit/sync/pair_stopped.py"
-surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py"]
-old = '''
-    return tuple(one for one in start if one not in tracks or one in found and found[one] == asked[one])
-'''
-new = '''
-    return tuple(one for one in start if one not in tracks or found.get(one) and found[one] == asked[one])
-'''
-
-[[rows]]
-id = "N20_only_shared"
-description = "kept_behind: a track only one of the two orders holds counts as the one it stands behind"
-file = "src/cratekit/sync/pair_stopped.py"
-surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py"]
-old = '''
-        shown = [one for one in dict.fromkeys(order) if one in other]
-'''
-new = '''
-        shown = list(dict.fromkeys(order))
+        tuple(one for one in stop_places if one in unread)
+        if account_order is not None and not ended
 '''
 
 [[rows]]
@@ -313,54 +127,17 @@ new = '''
 '''
 
 [[rows]]
-id = "N21_over_by_then"
-description = "made_around: a stop whose order was over is still asked, and still explains where a person put a track since"
-file = "src/cratekit/sync/pair_stopped.py"
-surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py"]
-old = '''
-        if stop.afresh:
-'''
-new = '''
-        if False:
-'''
-
-[[rows]]
-id = "N22_does_not_say"
-description = "made_around: a record that does not say is read as one still finishing the stop before it"
-file = "src/cratekit/sync/pair_stopped.py"
-surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py"]
-old = '''
-        if before is None or stop.afresh is None or not reached('''
-new = '''
-        if before is None or not reached('''
-
-[[rows]]
-id = "N23_owed"
-description = "plan: a stop is said to finish an order still owed where a sync since had finished it"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = ["tests/test_sync_pair_order_after_stop.py"]
-old = '''
-        finishing_owed=stopped is not None and not ended,
-'''
-new = '''
-        finishing_owed=stopped is not None,
-'''
-
-[[rows]]
-id = "N24_followed"
-description = "plan: a track the finish follows where the person put it (R-3121) is named too, so a side skipped then loses the move"
+id = "N5_beside_it"
+description = "plan: one not read beside a followed one, kept in place as not surely moved, is named too"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py"]
 old = '''
-        tuple(one for one in taking if one in unread and alias(one) not in moved_since)
+        tuple(one for one in stop_places if one in unread and alias(one) not in moved_since)
         if account_order is not None and not ended
 '''
 new = '''
-        tuple(one for one in taking if one in unread)
+        tuple(one for one in taking if one in unread and alias(one) not in moved_since)
         if account_order is not None and not ended
 '''
 

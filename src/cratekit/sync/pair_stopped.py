@@ -123,8 +123,6 @@ ADD_FAILED = "add_failed"
 #: skipped the rekordbox that run wrote, is only ever read beside it.
 FINISHES = "finishes"
 BESIDE = "beside"
-#: R-3137. Whether no earlier stop's order was still owed as it began, in a step that says either.
-AFRESH = "afresh"
 #: R-3052. The order a write that skipped rekordbox was taking its rows to, as account tracks.
 ROW_ORDER = "row_order"
 #: R-3026. The rekordbox row a track asked for was, beside :data:`AT`.
@@ -228,8 +226,6 @@ class StoppedWrite:
     #: account's order leading; without one it could not read whose row keeps rekordbox's
     #: place. None where it wrote rekordbox, rekordbox led, or it says not.
     row_order: tuple[str, ...] | None = None
-    #: R-3137. Whether no earlier stop's order was still owed as it began, or None where its record does not say.
-    afresh: bool | None = None
     #: R-3084. :data:`SENT_AT`, None where it sent none or its record does not say.
     sent_at: datetime | None = None
 
@@ -350,20 +346,18 @@ def ordering_step(
     finishes: str = "",
     beside: bool = False,
     row_order: Sequence[str] | None = None,
-    afresh: bool | None = None,
 ) -> dict[str, Any]:
     """What a write records as it begins an account order, for a later plan to read.
 
     ``left`` (U1201) and ``add_failed`` (R-3011) are for a continue of the same run
     alone (:func:`left_by`, :func:`begun`). ``finishes`` and ``beside`` (R-3020) say
     which stopped write it was finishing, and that it never stands in that one's place.
-    ``row_order`` is :class:`StoppedWrite`'s (R-3052), and ``afresh`` (R-3137).
+    ``row_order`` is :class:`StoppedWrite`'s (R-3052).
     """
     return {
         **({ROW_ORDER: [str(one) for one in row_order]} if row_order is not None else {}),
         **({FINISHES: str(finishes)} if finishes else {}),
         **({BESIDE: True} if beside else {}),
-        **({AFRESH: afresh} if afresh is not None else {}),
         **({ADD_FAILED: True} if add_failed else {}),
         **({LEFT: [str(one) for one in left]} if left is not None else {}),
         MOVES_RECORDED: True,
@@ -650,7 +644,6 @@ def _read(
         finishes=str(value.get(FINISHES) or ""),
         beside=value.get(BESIDE) is True,
         row_order=_ids(value.get(ROW_ORDER)),
-        afresh=said if isinstance(said := value.get(AFRESH), bool) else None,
         sent_at=placeholders.parse_hearted(moving.get(SENT_AT)) if sent is not None else None,
     )
 
@@ -957,37 +950,6 @@ def finished(now: Sequence[str], target: Sequence[str]) -> tuple[str, ...]:
         result.remove(one)
         result.insert(0, one)
     return tuple(result)
-
-
-def made_around(stops: Iterable[StoppedWrite], target: Sequence[str], tracks: Collection[str]) -> tuple[tuple[str, ...], ...]:
-    """Where a person had left the account as each of ``stops`` began, less each of ``tracks`` ``target`` has not kept so (R-3137).
-
-    A write places a track it cannot read behind the one listed before it, so ``target`` holds a
-    move a person had made of it where it has it behind the same track as one of these.
-    NOT WHERE AN EARLIER STOP'S OWN MOVES LEFT IT, which say nothing of what a person did, and
-    none from before one that began ``afresh``: an order over by then neither moved the account
-    since nor says where a track stood. One whose record does not say is asked, beside the rest.
-    """
-    found: list[tuple[str, ...]] = []
-    before: StoppedWrite | None = None
-    for stop in sorted(stops, key=lambda one: one.at):
-        if stop.afresh:
-            found, before = [], None
-        if before is None or stop.afresh is None or not reached(before.start, before.target, stop.start):
-            found.append(kept_behind(stop.start, target, tracks))
-        before = stop
-    return tuple(found)
-
-
-def kept_behind(start: Sequence[str], target: Sequence[str], tracks: Collection[str]) -> tuple[str, ...]:
-    """``start`` without each of ``tracks`` that ``target`` has behind another track than it (R-3137)."""
-
-    def behind(order: Sequence[str], other: Collection[str]) -> dict[str, str]:
-        shown = [one for one in dict.fromkeys(order) if one in other]
-        return dict(zip(shown, ("", *shown), strict=False))
-
-    found, asked = behind(start, set(target)), behind(target, set(start))
-    return tuple(one for one in start if one not in tracks or one in found and found[one] == asked[one])
 
 
 def reached(start: Sequence[str], target: Sequence[str], now: Sequence[str]) -> bool:

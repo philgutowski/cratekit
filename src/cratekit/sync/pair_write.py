@@ -368,12 +368,9 @@ def _unseen(
             # R-3096. LISTED BACK WHERE THE STOP LEFT IT, so the list that showed it off there says nothing now.
             continue
         order = last if before is None else before.account
-        if sent and track in one.unread_finished and not any(
-            pair_merge.moved_among(order, start, (track,), readable, in_doubt=track in moved_before)
-            for start in one.finished_from
-        ):
+        if sent and track in one.unread_finished:
             # R-3137. THIS WRITE PUT IT WHERE THE STOPPED ORDER HAS IT, so no move of a person's is
-            # left there to lead, but one that order was itself made around.
+            # left there to lead, one from before the stop among them (R-3108).
             continue
         there = listed if not left else order if before is None else one.stop_began
         places = (there, began) if began else (there,)
@@ -1703,7 +1700,6 @@ def _write_account(
                 ),
                 # R-3052. WHERE EACH ROW NOT READ GOES is judged by this plan alone.
                 row_order=one.row_order if rekordbox_after is None else None,
-                afresh=not one.finishing_owed,
             ),
         )
         steps.carry()

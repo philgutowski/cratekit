@@ -2714,6 +2714,24 @@ def test_a_side_skipped_by_the_sync_that_follows_it_loses_no_place(four, skipped
     _ends(four, "43152", "43152", "43152")
 
 
+@pytest.mark.parametrize(
+    "unread, order, since, ends",
+    (("14", "634512", "243516", "635241"), ("25", "416325", "521346", "524163"), ("25", "523146", "153246", "532146")),
+)
+def test_nor_does_one_beside_it_that_the_finish_leaves_where_a_person_put_it(four, unread, order, since, ends):
+    """Moved as well, but not surely, so not followed. The order sent has it as Tidal does, not as the stop would (R-3137)."""
+    four.puts(*"12345", add=("5",))
+    exited(sync())
+    _reads(four, *unread)
+    four.puts(*order, add=("6",))
+    four.stopped_by(lands=True, add=1)
+    four.right()
+    _on_tidal(four, since)
+    _skipping("rekordbox")
+    four.right()
+    _ends(four, ends, ends, ends)
+
+
 def test_one_moved_since_a_second_stop_that_wrote_rekordbox_goes_where_it_was_moved(four):
     """The first stop skipped rekordbox."""
     _stopped(four)

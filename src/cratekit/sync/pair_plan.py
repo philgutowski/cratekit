@@ -607,6 +607,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     adds_moved: tuple[str, ...] = ()
     ordered: pair_stopped.StoppedWrite | pair_stopped.Owed | None = None
     taking: tuple[str, ...] = ()
+    stop_places: tuple[str, ...] = ()
     if stopped_write is not None:
         reading = tuple(listed_order or account_now)
         # R-3020. The order a later stop owed while finishing this write, where one did.
@@ -704,6 +705,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         taking = ordered.target
         if unread_moved:
             taking = tuple(one for one in taking if one not in moved_unread) if moved_unread else ()
+        stop_places = taking
         holding = set(account_keys)
         finishing_keys = pair_merge.distinct(
             alias(one) for one in ordered.target if alias(one) in holding
@@ -1221,10 +1223,10 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             account_before = tuple(listed_order or account_now)
 
     # R-3137. Not once a sync since finished that order: what is placed again is then what it
-    # left, with any move of a person's it kept. NOR ONE THIS FINISH FOLLOWS (R-3121), which its
-    # order has where the person put it.
+    # left, with any move of a person's it kept. NOR ONE THIS FINISH FOLLOWS (R-3121), nor one
+    # beside it that keeps its place (R-1446), which its order has where the person put it.
     unread_finished = (
-        tuple(one for one in taking if one in unread and alias(one) not in moved_since)
+        tuple(one for one in stop_places if one in unread and alias(one) not in moved_since)
         if account_order is not None and not ended
         else ()
     )
@@ -1286,7 +1288,6 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             else ""
         ),
         finishing_order=stopped is not None,
-        finishing_owed=stopped is not None and not ended,
         finish_led=finish_led,
         finishing_off_path=stopped is not None and off_path,
         reordered_since_stop=reordered_since_stop,
@@ -1309,9 +1310,6 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         stop_unread_others=bool(moved_unread) and bool(set(unread) - moved_unread),
         stop_unread_unsent=unread_unsent,
         unread_finished=unread_finished,
-        finished_from=(
-            pair_stopped.made_around(stopped_write.stops, ordered.target, unread_finished) if unread_finished else ()
-        ),
         order_unkept=order_unkept,
         unread_placed=(
             tuple(followed[key] for key in merged.order if key in followed)
