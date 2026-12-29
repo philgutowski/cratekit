@@ -422,6 +422,11 @@ class LandedRead:
     #: rolled back landing's are, and counted apart, since it may as well have
     #: been removed by hand as taken by a restore.
     unproven: tuple[frozenset[str], ...] = ()
+    #: R-3304. The recorded columns of every row of both, by content id, for
+    #: ``intake.undone``, which names each file still there with what lands it again.
+    lost: Mapping[str, Mapping[str, Any]] = MappingProxyType({})
+    #: The content id of the last landing to record each path, whatever became of it.
+    latest: Mapping[str, str] = MappingProxyType({})
 
     def unasked(self, numbered: Iterable[str], *, unproven: bool = False) -> int:
         """How many rolled back landings, or ``unproven`` ones, hold an absent row no
@@ -514,6 +519,8 @@ def landed_absences(
     found: dict[str, LandedAbsence] = {}
     rolled_back: list[frozenset[str]] = []
     unproven: list[frozenset[str]] = []
+    lost: dict[str, Mapping[str, Any]] = {}
+    latest: dict[str, str] = {}
     for landed, sequence in _records(details, LANDED_ROWS_KEY, database_identity):
         rows: list[tuple[str, Mapping[str, Any], str]] = []
         for columns, entry in _columns_of(landed):
@@ -522,6 +529,7 @@ def landed_absences(
                 continue
             uuid = entry.get(LANDED_UUID_KEY)
             rows.append((content_id, columns, uuid if isinstance(uuid, str) else ""))
+            latest[str(columns.get("FolderPath") or "")] = content_id
         absent = [
             (content_id, columns) for content_id, columns, _uuid in rows if content_id not in held
         ]
@@ -543,6 +551,7 @@ def landed_absences(
             )
             kept = unproven if alone else rolled_back
             kept.append(frozenset(content_id for content_id, _columns in absent))
+            lost.update((content_id, dict(columns)) for content_id, columns in absent)
             continue
         for content_id, columns in absent:
             seen = found.get(content_id)
@@ -551,6 +560,7 @@ def landed_absences(
     return LandedRead(
         absent={key: found[key] for key in sorted(found)}, rolled_back=tuple(rolled_back),
         unproven=tuple(unproven),
+        lost=lost, latest=latest,
     )
 
 

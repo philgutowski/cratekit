@@ -1223,6 +1223,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     awaiting: list[Named] = []
     on_hold: list[Named] = []
     landing_unread: list[Named] = []
+    landing_undone: list[Named] = []
     ambiguous: list[Named] = []
     lacking = [
         remote_of(key) for key in merged.add_rekordbox if remote_of(key) not in known
@@ -1270,7 +1271,10 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             if content_id not in live_here:
                 adds.append(content_id)
             continue
-        if remote_id in queued_before:
+        if land_again := _undone(reader, tracks.get(remote_id)):
+            # R-3304. ITS FILE IS IN THE LIBRARY, so it is never downloaded beside it.
+            landing_undone.append(_with_reason(names[key], land_again.command))
+        elif remote_id in queued_before:
             awaiting.append(names[key])
         elif held_for_choice(held, remote_id, dates):
             # U221. A twin's missing track waits for the author's choice until
@@ -1440,6 +1444,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         awaiting=tuple(awaiting),
         on_hold=tuple(on_hold),
         landing_unread=tuple(landing_unread),
+        landing_undone=tuple(landing_undone),
         ambiguous=tuple(ambiguous),
         tied=tuple(tied),
         siblings=siblings,
@@ -4197,7 +4202,23 @@ def _owned(
         landed = reader.landed_since(reader.queued_at[remote_id])
         if landed.get(codes[remote_id]):
             found[remote_id] = landed[codes[remote_id]]
+    # R-3304. A TRACK WHOSE LANDED FILE LOST ITS ROW is the standing landed row of
+    # its code, or the row that holds the file again, so no second row is asked for.
+    # No job need have queued it.
+    for remote_id in lacking:
+        again = _undone(reader, tracks.get(remote_id)) if remote_id not in found else None
+        if again is not None:
+            held = reader.landed_since(None).get(codes[remote_id]) or ((again.row,) if again.row else ())
+            if held:
+                found[remote_id] = held
     return found
+
+
+
+def _undone(reader: _Reader, track: Mapping[str, Any] | None) -> Any:
+    """The landed file carrying the track's ISRC whose own row is gone, or None (R-3304)."""
+    code = match.isrc_token((track or {}).get("isrc"))
+    return reader.landings_undone.get(code) if code else None
 
 
 

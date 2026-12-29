@@ -124,12 +124,21 @@ STOPPED_UNREAD = "sync-pair-stopped-unread"
 LANDING_UNREAD = "sync-pair-landing-unread"
 
 
+#: R-3304. Account tracks whose landed file is in the library and whose row the
+#: database no longer holds, each named with the command that lands it again.
+LANDING_UNDONE = "sync-pair-landing-undone"
+
+
 #: U221. The gate's item for one of them.
 ON_HOLD_ACTION = "on-hold"
 
 
 #: R-1383. The gate's item for one of them.
 LANDING_UNREAD_ACTION = "landing-unread"
+
+
+#: R-3304. The gate's item for one of them, its reason the command.
+LANDING_UNDONE_ACTION = "landing-undone"
 
 
 #: U1112. Account tracks the service replaced with another release of the
@@ -649,6 +658,9 @@ class PairPlan:
     #: R-1383. Missing tracks with an ISRC, held while an unreadable landing
     #: record may have brought them in.
     landing_unread: tuple[Named, ...] = ()
+    #: R-3304. Missing tracks whose landed file is still in the library with no
+    #: row, never queued, the reason of each the command that lands it again.
+    landing_undone: tuple[Named, ...] = ()
     #: Account tracks two live library rows carry, so no row is chosen.
     ambiguous: tuple[Named, ...] = ()
     #: U208. Rekordbox rows matched as one of several releases that all agree.

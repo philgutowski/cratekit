@@ -19,6 +19,8 @@ from cratekit.sync.pair_model import (
     FOLDER_ADOPT,
     FOLDER_CREATE,
     FOLDER_REUSE,
+    LANDING_UNDONE,
+    LANDING_UNDONE_ACTION,
     LANDING_UNREAD,
     LANDING_UNREAD_ACTION,
     LATER_CHANGE,
@@ -733,6 +735,8 @@ def _items(one: PairPlan) -> list[dict[str, Any]]:
         items.append(row("library", ON_HOLD_ACTION, named))
     for named in one.landing_unread:
         items.append(row("library", LANDING_UNREAD_ACTION, named))
+    for named in one.landing_undone:
+        items.append(row("library", LANDING_UNDONE_ACTION, named))
     for named in one.unmatched:
         items.append(row("account", "unmatched", named))
     for named in one.ambiguous:
@@ -817,6 +821,8 @@ def payload(planned: Plan) -> dict[str, Any]:
             "on_hold": count("library", ON_HOLD_ACTION),
             # R-1383. Tracks an unread landing record may have brought in.
             "landing_unread": count("library", LANDING_UNREAD_ACTION),
+            # R-3304. Tracks whose landed file is there with no row.
+            "landing_undone": count("library", LANDING_UNDONE_ACTION),
             "unmatched": count("account", "unmatched"),
             "ambiguous": count("rekordbox", "ambiguous"),
             "unpaired": count("pairs", "unpair"),
@@ -1339,6 +1345,21 @@ def _warnings(planned: Plan) -> list[dict[str, str]]:
                 f"{listed(here)}"
             )
         said.append({"code": AWAITING, "message": "; ".join(parts)})
+    # Each once, however many pairs list it, since its command is run once.
+    undone = list({row.remote_id: row for one in planned.pairs for row in one.landing_undone}.values())
+    if undone:
+        said.append(
+            {
+                "code": LANDING_UNDONE,
+                "message": (
+                    f"{len(undone)} account track(s) were landed before and the rekordbox "
+                    f"database no longer holds their rows, as after a restore, while their "
+                    f"files are still in the library, so none is downloaded again; land each "
+                    f"with the command beside it, and the next crate sync pair puts it in its "
+                    f"rekordbox playlist: {listed(undone)}"
+                ),
+            }
+        )
     holding = [one for one in planned.pairs if one.on_hold]
     if holding:
         said.append(

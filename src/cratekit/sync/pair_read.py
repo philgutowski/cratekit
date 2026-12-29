@@ -384,8 +384,28 @@ class _Reader:
         Read only when a track a pair's job queued is still lacking, so a plan
         with none scans the log no further than its INBOX playlists' read.
         """
-        records, _unread = session.scan_log(self.cfg)
-        return landed_rows(records)
+        return landed_rows(self.records)
+
+    @cached_property
+    def records(self) -> tuple[session.SessionRecord, ...]:
+        return session.scan_log(self.cfg)[0]
+
+    @cached_property
+    def landings_undone(self) -> dict[str, Any]:
+        """ISRC to each landed file still there whose own row is gone (R-3304), by the file's code.
+
+        Read only when a track is lacking. Of two files carrying one code, one a live row
+        holds again, or else the later landing's.
+        """
+        from cratekit.intake import native, undone
+
+        found: dict[str, Any] = {}
+        details = [record.detail for record in self.records]
+        for one in undone.undone(self.cfg, self.db, details, rows_on=native.content_ids_for):
+            code = file_identity(self.cfg, str(one.path))[0]
+            if code and (one.row or not (code in found and found[code].row)):
+                found[code] = one
+        return found
 
     def landed_since(self, since: datetime | None) -> dict[str, tuple[str, ...]]:
         """ISRC to content ids, from the rows landed at or after ``since`` (U1090).
