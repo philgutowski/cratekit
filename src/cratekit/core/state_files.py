@@ -734,6 +734,15 @@ STATE_FILES: tuple[StateFile, ...] = (
         describes_database=DescribesDatabase.NOTHING,
     ),
     _library(
+        "database_backup_lock", "database-backup.lock", SnapshotRole.NEVER_RESTORED,
+        "Held alone by a backup around its database portion and shared by every guarded write "
+        "(U1237), so neither runs beside the other. Beside the library, so any installation sees "
+        "it, and like the write lock a restore never replaces it.",
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why="A lock names a process on this machine; the fork starts unlocked.",
+        describes_database=DescribesDatabase.NOTHING,
+    ),
+    _library(
         "session_log", "sessions", SnapshotRole.SURVIVES_ROLLBACK,
         "Run state machines, frozen plans and the created-playlist ledger, snapshotted with the "
         "database (KTD21b) and read in the overlap. SURVIVES rollback, which would erase which "

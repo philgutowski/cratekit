@@ -232,33 +232,13 @@ def read_plan(cfg: config.Config, declared, args) -> peak.PeakPlan:
         return plan_on(cfg, db, declared, args)
 
 
-def assert_unchanged(approved: peak.PeakPlan, again: peak.PeakPlan, *, where: str) -> None:
-    """Refuse ``decision-stale`` when the plan taken again on ``where`` is not the approved one."""
-    if again.digest == approved.digest:
-        return
-    from cratekit.intake import rehearsal  # noqa: PLC0415 - only to name the lines that differ
-
-    differ = rehearsal.differing(
-        rehearsal.lines(peak.identity(again)), rehearsal.lines(peak.identity(approved))
-    )
-    raise refuse(
-        "decision-stale",
-        f"the plan taken again on {where} is not the plan the gate showed in "
-        f"{len(differ)} line(s), so nothing was written; a line only the new plan has is "
-        f"marked -, one only the shown plan has +: " + "; ".join(differ[:5]),
-        steps=("run the verb again, read its plan, and answer its gate",),
-        origin=_ORIGIN,
-        detail={"shown": approved.digest, "now": again.digest, "differs": differ},
-    )
-
-
 def apply_plan(cfg: config.Config, approved: peak.PeakPlan, declared, args) -> peak.Written:
     """Open the database to write, take the plan again on that handle, refuse if it
     moved, then write the files and the memberships and read them back."""
     db = rb_writer.open_db(rb_writer.live_db_path(cfg), require_closed=True, cfg=cfg)
     try:
         again = plan_on(cfg, db, declared, args)
-        assert_unchanged(approved, again, where="the handle opened to write")
+        peak.assert_unchanged(approved, again, where="the handle opened to write", origin=_ORIGIN)
         return peak.apply(cfg, db, again, declared=declared, registry=tree_registry.read(cfg))
     finally:
         rb_writer.close_db(db)
@@ -271,7 +251,9 @@ def _rehearsed_write(approved: peak.PeakPlan, declared, args):
     def write(area_cfg: config.Config, db: Any) -> dict[str, Any]:
         registry = tree_registry.read(area_cfg)
         again = plan_on(area_cfg, db, declared, args, registry)
-        assert_unchanged(approved, again, where="the rehearsal's copy of the database")
+        peak.assert_unchanged(
+            approved, again, where="the rehearsal's copy of the database", origin=_ORIGIN
+        )
         done = peak.apply(area_cfg, db, again, declared=declared, registry=registry, files=False)
         return {
             "rows moved": done.written,
@@ -366,6 +348,6 @@ def tag_peak(ctx) -> Envelope:
 
 __all__ = [
     "CONFIRM_GATE", "NOTHING_TO_WRITE", "PEAK_WRITTEN", "REHEARSED", "ROWS_LEFT",
-    "UNWRITTEN", "VERB", "apply_plan", "assert_unchanged", "build", "classify", "named_rows",
+    "UNWRITTEN", "VERB", "apply_plan", "build", "classify", "named_rows",
     "plan_on", "read_plan", "tag_peak",
 ]

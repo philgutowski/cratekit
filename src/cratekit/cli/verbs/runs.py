@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import dataclasses
 import re
+import shlex
 import sys
 from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING, Any
@@ -22,6 +23,10 @@ from cratekit.core.exit_codes import ExitCode, Remedy
 
 if TYPE_CHECKING:  # pragma: no cover - import cycle avoidance for typing only
     from cratekit.cli import Context
+
+
+#: The one gate whose plan is frozen over a library a person goes on writing (U1246).
+ORGANIZE_ACCOUNT_GATE = "organize.account.apply"
 
 
 def build_show(parser: argparse.ArgumentParser, entry: registry.Entry) -> None:
@@ -74,7 +79,7 @@ def show(ctx: "Context") -> Envelope:
             "created": state.created,
             "open_gate": state.open_gate,
             # Under ``summary``, since ``diagnostic/1`` declares no other field.
-            "gate": waiting_gate(state),
+            "gate": _since_shown(state, waiting_gate(state)),
             # Why its last invocation failed, absent when it did not (U1226).
             **({"failed": state.failed} if state.failed else {}),
         },
@@ -90,6 +95,24 @@ def show(ctx: "Context") -> Envelope:
             resumable=True,
         )
     return ctx.envelope(data=data)
+
+
+def _since_shown(state: gates.RunState, gate: dict[str, Any] | None) -> dict[str, Any] | None:
+    """The waiting gate with what its verb says moved since it was shown (U1246).
+
+    ``organize``'s account gate alone: a plan frozen over a library written since
+    applies as shown, so whoever reads the gate again is told first.
+    """
+    if gate is None or gate["shown"] is None or gate["name"] != ORGANIZE_ACCOUNT_GATE:
+        return gate
+    from cratekit.organize import cli as organize
+
+    command = tuple(shlex.split(gate["continue"]))
+    if (said := organize.since_shown(state.run_id, command)) is None:
+        return gate
+    fact, words = said
+    shown = {name: one for name, one in gate["shown"].items() if name != fact}
+    return {**gate, "shown": {**shown, fact: words} if words else shown}
 
 
 def waiting_gate(state: gates.RunState) -> dict[str, Any] | None:

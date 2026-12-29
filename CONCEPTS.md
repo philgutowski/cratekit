@@ -554,8 +554,20 @@ rekordbox change: the edit is carried once (U227), reading a queuing
 playlist never agreed as it stood at the queue (U230). Nor is the month a
 favourite put in `All Favorites` was placed in: kept beside it under `placed`,
 by the membership the write made, until the account's month holds it (U236).
+Nor is a release the service replaced an edit of anyone's: see Release swap.
 
 *Avoid:* a pair snapshot.
+
+### Release swap
+A track the streaming service moved to a new release of the same recording: the
+old one gone from a mirrored playlist read whole, and one added there with the
+ISRC of the old one's library row (U1242). `crate organize` follows it, the
+row's link and the mirror snapshot naming the new release, and clears nothing. One
+not certain, with no ISRC or a release the catalogue no longer offers, is kept
+and named for a person, and remembered on that mirrored playlist in the outbound
+ledger, under `kept`, until it lists the track again or rekordbox drops it too.
+
+*Avoid:* a relink, which is the mirror matching a row again itself (U1161).
 
 ### Rotation
 `crate inbox rotate`: moves INBOX batches older than
@@ -1254,8 +1266,8 @@ acquires. A resume is a new drive.
 object a menu bar app reads, the two backup ages, `rekordbox` as `closed`,
 `open` or `unknown`, the running jobs, every run at a gate with `old` as
 `crate run retire` would read it, and the last night pass as `sync night
---last` reads it, and `swipe`, the phones' answers waiting, the last apply
-and why answers wait (`swipe/status.py`, U1009, the facts a phone's status
+--last` reads it, and `swipe`, the phones' answers waiting that a review can act on
+(U1230), the last apply and why answers wait (`swipe/status.py`, U1009, the facts a phone's status
 line reads), each from the reader the verb that owns it uses. Its
 **attention** is one word, the first of `fail` (a source unreadable, or a
 backup recorded ahead of now), `gate`, `running`, `backup-due` (a portion five
@@ -1450,7 +1462,7 @@ A tag beside a field a person set, named for the field with `hand` after it
 (`genrehand`, `TXXX:CratekitGenreHand`), holding the day it was set (U1025).
 Written by `tag set`, a `tag suggest --set` pick and a phone genre through
 `swipe apply`; the energy level's (`energyhand`, `TXXX:CratekitEnergyHand`) by
-a phone's energy band through `swipe apply` (U1024), which `analyze run` and
+a phone's energy band through `swipe apply` (U1024) and `tag energy` (U1244), which `analyze run` and
 `analyze restamp` then leave; every automatic writer of the field asks
 `write.hand_marks.is_hand_set` and leaves a marked file as `set-by-hand`. A
 mark that cannot be read counts as a mark. The field `peak` is nothing but its
@@ -1462,7 +1474,7 @@ The band above the last energy band in every bucket that splits by energy
 of `[energy] bands`: A HAND BAND, with no `max`, so no energy level files a
 track into it. A track is Peak when its file carries the peak hand mark, which
 `crate tag peak` and Sift's Peak answer at `crate swipe apply` set (U1126),
-`crate tag peak --clear` and a Sift Low, Med or High answer clear, and no
+`crate tag peak --clear`, `crate tag energy` and a Sift Low, Med or High answer clear, and no
 automatic pass writes;
 `routing.energy_sub(..., peak=True)` then answers the Peak sub whatever the
 level, which the mark never changes. It competes with the bands
@@ -1725,7 +1737,8 @@ serve --apply-waiting` when rekordbox quits with answers waiting on it alone
 digest its run offered, and waits, writing nothing, on any refusal before
 the write, or when its plan would remove more tracks than
 `swipe.auto_apply_max_removals` (U1235, 50), the run then left at its gate for
-a person; the reason is said on the phone's History. Each applied answer
+a person; the reason is said on the phone's History. The same limit holds a
+session's yes to an `organize` that would unfile more tracks (U1242). Each applied answer
 keeps its run, actor and time (`applied_by`).
 
 ### Phone cap

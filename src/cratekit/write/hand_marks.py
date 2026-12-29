@@ -17,7 +17,8 @@ unreadable file rather than report it set by hand (U1024), and writes neither.
 
 A later hand set field joins :data:`MARKS` and nothing else changes here. The
 energy level joined it with U1024: a phone's band answer applied by ``swipe
-apply``, which a landing's analysis and ``analyze restamp`` then leave.
+apply`` or set with ``tag energy`` (U1244), which a landing's analysis and
+``analyze restamp`` then leave.
 
 ``peak`` joined it with U1125, and it is a field that is nothing but its mark:
 the Peak band is one no energy level files a track into, so a track is Peak

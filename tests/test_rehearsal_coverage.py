@@ -57,6 +57,7 @@ ON_THE_RULE: frozenset[str] = frozenset(
         "analyze.adopt",
         "route.resort",
         "tag.peak",
+        "tag.energy",
         "tag.rows",
         "tag.suggest",
         "tag.set",
