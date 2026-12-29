@@ -149,7 +149,7 @@ final class PlainWordsTests: XCTestCase {
         // U1225: a run that set only vocals, or only energy, says so.
         let vocals = LastApply(at: "2025-12-30T12:00:00+00:00", runId: "r-4", actor: "app",
                                removed: 0, favourited: 0, genres: 0, vocals: 1, energy: 0)
-        XCTAssertEqual(said(vocals), MenuLine(.item, "Last applied 2 days ago by the Mac app: 1 vocal tag set"))
+        XCTAssertEqual(said(vocals), MenuLine(.item, "Last applied 2 days ago by the Mac app: 1 vocals answer set"))
         let energy = LastApply(at: "2025-12-30T12:00:00+00:00", runId: "r-5", actor: "app",
                                removed: 0, favourited: 0, genres: 0, vocals: 0, energy: 2)
         XCTAssertEqual(said(energy), MenuLine(.item, "Last applied 2 days ago by the Mac app: 2 energy bands set"))

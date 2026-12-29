@@ -494,7 +494,7 @@ public enum StatusMenu {
             last.removed > 0 ? "\(last.removed) removed" : nil,
             last.favourited > 0 ? "\(last.favourited) favourited" : nil,
             last.genres > 0 ? MenuSummary.count(last.genres, "genre") + " set" : nil,
-            set(last.vocals, "vocal tag"),
+            set(last.vocals, "vocals answer"),
             set(last.energy, "energy band"),
         ].compactMap { $0 }
         let nothing = last.vocals == nil || last.energy == nil ? "" : ": nothing changed"
