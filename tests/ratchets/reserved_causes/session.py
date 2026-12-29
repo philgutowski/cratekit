@@ -10,6 +10,9 @@ KEBAB_LITERALS = {
         'internal-error',
         'off-machine',
         'restore-flag-needs-pull',
+        # 2026-12-29, R-3304: the landings a restore undid.
+        'restore-landings-undone',
+        'restore-landings-unread',
         # 2026-12-29, U1220: what a restore said of the playlist pairs' memory of the database.
         'restore-pairs-forgotten',
         'restore-pairs-not-forgotten',
