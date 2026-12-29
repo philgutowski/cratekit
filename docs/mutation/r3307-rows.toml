@@ -11,7 +11,7 @@ old = '''        forgotten = None if dry_run or elsewhere is not None else forge
 new = '''        forgotten = None'''
 
 [[rows]]
-id = "K2_this_machines"
+id = "K2_lost_path"
 description = "the pairs under the lost library's own path are read, not the new drive's"
 file = "src/cratekit/session/restore_cli.py"
 surface = "user"
@@ -52,26 +52,26 @@ description = "another library's record on the drive is let go of"
 file = "src/cratekit/session/restore_cli.py"
 surface = "user"
 tests = ["tests/test_restore_cli.py::test_the_pairs_of_another_library_on_the_drive_are_left_and_said"]
-old = '''    if another is not None and stands == before:'''
-new = '''    if another is not None and stands is None:'''
+old = '''        if session.normalize_identity(whose) not in {'''
+new = '''        if not whose and session.normalize_identity(whose) not in {'''
 
 [[rows]]
-id = "K7_mirrors_kept"
-description = "a record the mirror put over another library's is kept"
-file = "src/cratekit/session/restore_cli.py"
-surface = "user"
-tests = ["tests/test_restore_cli.py::test_the_pairs_the_mirror_put_over_another_librarys_are_let_go_of"]
-old = '''    if another is not None and stands == before:'''
-new = '''    if another is not None:'''
-
-[[rows]]
-id = "K8_rerun_kept"
-description = "a record an earlier cut run laid down is read as another library's"
+id = "K7_stated_ignored"
+description = "the volume the person named is not read as the recovered library's"
 file = "src/cratekit/session/restore_cli.py"
 surface = "user"
 tests = ["tests/test_restore_cli.py::test_a_rerun_after_a_cut_mirror_lets_go_of_the_pairs_the_first_run_laid_down"]
-old = '''    return found if found is not None and session.normalize_identity(found) not in known else None'''
-new = '''    return found'''
+old = '''ours=(cfg.library.volume_id, snapshot_volume),'''
+new = '''ours=(cfg.library.volume_id,),'''
+
+[[rows]]
+id = "K8_still_the_lost_drives"
+description = "the record goes on naming the lost drive, so every sync refuses it"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_restore_cli.py::test_a_recovery_lets_go_of_the_rekordbox_side_of_the_pairs_it_laid_down", "tests/test_sync_pair_after_restore.py::test_a_recovery_clears_the_rekordbox_side_and_the_next_sync_takes_nothing_off"]
+old = '''                self._write(pairs, drive=drive)'''
+new = '''                self._write(pairs)'''
 
 [[rows]]
 id = "K9_unread_kept"
@@ -92,13 +92,13 @@ old = '''            self.path.replace(aside)'''
 new = '''            self.path.unlink()'''
 
 [[rows]]
-id = "K11_unmoved_unsaid"
-description = "a record that cannot be moved aside fails the recovery"
+id = "K11_failure_plain"
+description = "a failure with the database down over a record that cannot be read leaves it"
 file = "src/cratekit/session/restore_cli.py"
 surface = "user"
-tests = ["tests/test_restore_cli.py::test_a_pairs_record_that_can_be_neither_read_nor_moved_is_said"]
-old = '''        except (CratekitError, OSError) as failed:'''
-new = '''        except CratekitError as failed:'''
+tests = ["tests/test_restore_cli.py::test_a_failed_recovery_over_a_record_it_cannot_read_moves_it_aside_and_says_so"]
+old = '''        with _pairs_let_go_on_a_failure(landed, forget):'''
+new = '''        with _pairs_let_go_on_a_failure(landed):'''
 
 [[rows]]
 id = "K12_unsaid"
