@@ -67,6 +67,9 @@ MERGE_KEY = "inbox_merge"
 #: identifier, so a row it removed is known by when.
 _ROTATED = "inbox-rotate"
 
+#: The verb that takes a landing's rows back out of the collection.
+_UNLANDED = "intake-unland"
+
 #: The verbs that put an older library back, after which a playlist not there
 #: at all was never deleted by a person.
 _RECOVERIES = frozenset(
@@ -187,6 +190,8 @@ class Removals:
     merged: frozenset[str] = frozenset()
     #: When each rotation ran, begun and ended.
     rotated: tuple[tuple[datetime, datetime], ...] = ()
+    #: Each playlist every landing of which was undone, row by row.
+    undone: frozenset[str] = frozenset()
     #: When each session that put an older library back began.
     recovered: tuple[datetime, ...] = ()
     #: Whether a merge's record cannot be read, so nothing is proved deleted.
@@ -207,12 +212,41 @@ def _groups(node: Any) -> Iterator[Mapping[str, Any]]:
 
 def _identifier(one: Any) -> str:
     if isinstance(one, Mapping):
-        one = one.get("id")
+        one = one.get("id") or one.get("playlist_id")
     return str(one) if isinstance(one, (str, int)) and not isinstance(one, bool) else ""
+
+
+def _row_ids(record: session.SessionRecord, key: str) -> frozenset[str]:
+    """The content ids a landing's or a removal's record names under ``key``."""
+    held = record.detail.get(key)
+    rows = held.get("rows") if isinstance(held, Mapping) else None
+    return frozenset(
+        str(row["content_id"]) for row in rows or ()
+        if isinstance(row, Mapping) and row.get("content_id")
+    )
+
+
+def _undone(records: Sequence[session.SessionRecord]) -> frozenset[str]:
+    """Each playlist whose every landing ``crate intake unland`` took back whole."""
+    from cratekit.intake import native  # noqa: PLC0415 - it imports this module
+
+    taken = frozenset().union(
+        *(
+            _row_ids(one, rb_writer.RECORDED_REMOVALS_KEY) for one in records
+            if one.workflow == _UNLANDED and one.state in _STANDING
+        )
+    )
+    found: set[str] = set()
+    kept: set[str] = set()
+    for record, entry in _entries(records):
+        made = _row_ids(record, native.LANDED_ROWS_KEY)
+        (found if made and made <= taken else kept).add(str(entry["id"]))
+    return frozenset(found - kept)
 
 
 def removals(records: Iterable[session.SessionRecord]) -> Removals:
     """What the standing session records say Cratekit removed or put back (U1217)."""
+    records = list(records)
     merged: set[str] = set()
     rotated: list[tuple[datetime, datetime]] = []
     recovered: list[datetime] = []
@@ -235,7 +269,10 @@ def removals(records: Iterable[session.SessionRecord]) -> Removals:
                 unread = unread or not keep or not pieces or "" in pieces
                 merged.update(one for one in pieces if one and one != keep)
             unread = unread or not groups
-    return Removals(frozenset(merged), tuple(rotated), tuple(recovered), unread)
+    return Removals(
+        merged=frozenset(merged), rotated=tuple(rotated), undone=_undone(records),
+        recovered=tuple(recovered), unread=unread,
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -342,28 +379,45 @@ def deleted(db: Any, known: Sequence[Recorded], removed: Removals) -> bool:
     """Whether a person deleted the account playlist's INBOX playlist, so none is made again (U1217).
 
     EVERY ONE THE RECORDS NAME IS GONE, and at least one by nobody but a person.
-    One live anywhere, moved out of INBOX or not, is not deleted. A merge's
-    pieces, a playlist the old rotation removed for its age, and one absent
-    since an older library was put back are Cratekit's own, and a merge that
-    cannot be read proves nothing.
+    One live anywhere, moved out of INBOX or not, is not deleted, and one in a
+    folder a person deleted is. A merge's pieces, a playlist the old rotation
+    removed for its age, one whose landings were all undone, and one absent since
+    an older library was put back are Cratekit's own, and a merge that cannot be
+    read proves nothing.
     """
     by_person = False
     for one in known:
         row = db.get_playlist(ID=one.playlist_id)
-        if row is not None and not rb_writer.node_removed(row):
+        gone = row is None or rb_writer.node_removed(row)
+        if not gone and not _folder_removed(db, row):
             return False
-        if one.playlist_id in removed.merged:
+        if one.playlist_id in removed.merged or one.playlist_id in removed.undone:
             continue
         if row is None:
             last = local_moment(one.latest)
             if any(last is None or moment > last for moment in removed.recovered):
                 continue
-        else:
+        elif gone:
             when = _row_moment(getattr(row, "updated_at", None))
             if when is not None and any(start <= when <= end for start, end in removed.rotated):
                 continue
         by_person = True
     return by_person and not removed.unread
+
+
+def _folder_removed(db: Any, row: Any) -> bool:
+    """Whether a folder above ``row`` was removed, so nobody can see the row."""
+    seen: set[str] = set()
+    parent = str(getattr(row, "ParentID", None) or "")
+    while parent and parent != "root" and parent not in seen:
+        seen.add(parent)
+        above = db.get_playlist(ID=parent)
+        if above is None:
+            return False
+        if rb_writer.node_removed(above):
+            return True
+        parent = str(getattr(above, "ParentID", None) or "")
+    return False
 
 
 def _row_moment(value: Any) -> datetime | None:

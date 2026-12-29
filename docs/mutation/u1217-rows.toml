@@ -123,13 +123,13 @@ old = '''    if was != given and not redated:'''
 new = '''    if was != given and form is None:'''
 
 [[rows]]
-id = "R14_month_moves"
-description = "new_name: a renamed playlist takes this landing's month"
-file = "src/cratekit/intake/inbox_join.py"
+id = "R14_report_unsaid"
+description = "deleted_facts: the gate screen warns of no deleted playlist, so the sync's report says nothing"
+file = "src/cratekit/intake/land_native.py"
 surface = "user"
-tests = ["tests/test_inbox_join.py::test_a_renamed_account_playlist_renames_the_joined_one_and_keeps_its_month"]
-old = '''        base = f"{account_name} {form[1]}"'''
-new = '''        base = batch_name.dated(account_name, batch_name.today())'''
+tests = ["tests/test_inbox_join.py::test_the_syncs_own_report_names_the_deleted_playlist_and_what_it_gained"]
+old = '''**({"warnings": noted} if noted else {})'''
+new = '''**({"warnings": noted} if False else {})'''
 
 [[rows]]
 id = "R15_stale_not_asked"
@@ -142,12 +142,12 @@ old = '''            or now.memberships() != one.before
 new = ''
 
 [[rows]]
-id = "R16_merge_read_as_a_person"
-description = "deleted: a piece a merge removed reads as deleted by a person"
+id = "R16_own_removal_read_as_a_person"
+description = "deleted: a piece a merge removed, or a landing undone, reads as deleted by a person"
 file = "src/cratekit/intake/inbox_join.py"
 surface = "user"
-tests = ["tests/test_inbox_join.py::test_one_a_merge_removed_is_no_persons_deletion"]
-old = '''        if one.playlist_id in removed.merged:
+tests = ["tests/test_inbox_join.py::test_one_a_merge_removed_is_no_persons_deletion", "tests/test_inbox_join.py::test_one_whose_landing_was_undone_is_no_persons_deletion"]
+old = '''        if one.playlist_id in removed.merged or one.playlist_id in removed.undone:
 '''
 new = '''        if False:
 '''
@@ -219,10 +219,10 @@ description = "deleted: one still live elsewhere does not stop the reading"
 file = "src/cratekit/intake/inbox_join.py"
 surface = "user"
 tests = ["tests/test_inbox_join.py::test_what_proves_a_persons_deletion"]
-old = '''        if row is not None and not rb_writer.node_removed(row):
+old = '''        if not gone and not _folder_removed(db, row):
             return False
 '''
-new = '''        if row is not None and not rb_writer.node_removed(row):
+new = '''        if not gone and not _folder_removed(db, row):
             continue
 '''
 

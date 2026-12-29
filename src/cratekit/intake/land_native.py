@@ -247,32 +247,39 @@ def deleted_facts(rows: native.NativePlan) -> dict[str, Any]:
         f"{one.account_name} (none is made again; {_gained(one, one.targets)})"
         for one in rows.playlists if one.deleted
     ]
-    return {"INBOX playlists you deleted": said} if said else {}
+    if not said:
+        return {}
+    # AS A WARNING TOO, which is all the sync's report lifts off a gate screen (U181).
+    noted = deleted_note(rows, [row.target for row in rows.rows])
+    return {"INBOX playlists you deleted": said, **({"warnings": noted} if noted else {})}
 
 
-def _gained(one: native.PlaylistPlan, landed: Iterable[Path]) -> str:
-    """What a deleted INBOX playlist's account playlist gained, by title."""
+def _titles(one: native.PlaylistPlan, landed: Iterable[Path]) -> list[str]:
+    """Each file of ``landed`` this account playlist lists, by title."""
     kept = {str(target) for target in landed}
-    titles = [
+    return [
         f"{each.member.artist} - {each.member.title}" if each.member is not None else each.identity()
         for each in one.members if each.target is not None and str(each.target) in kept
     ]
+
+
+def _gained(one: native.PlaylistPlan, landed: Iterable[Path]) -> str:
+    """What a deleted INBOX playlist's account playlist gained."""
+    titles = _titles(one, landed)
     return f"{len(titles)} new track(s)" + (f": {'; '.join(titles)}" if titles else "")
 
 
 def deleted_note(plan: native.NativePlan, landed: Iterable[Path]) -> list[dict[str, str]]:
-    """One warning for each account playlist whose INBOX playlist a person deleted (U1217).
-
-    The sync's report carries it, as it does every warning of its landing.
-    """
+    """One warning for each account playlist whose INBOX playlist a person deleted
+    and which gained a track (U1217), on the gate's screen and after the landing."""
     return [
         _note(
             INBOX_DELETED,
-            f"the INBOX playlist of the account's {one.account_name} was deleted by hand, so "
-            f"none was made again and its tracks are in no batch playlist; it gained "
-            f"{_gained(one, landed)}, in the collection and INBOX / {native.ANALYZE}",
+            f"the INBOX playlist of the account's {one.account_name} was deleted by hand, so none "
+            f"is made again: its {_gained(one, landed)} join the collection and INBOX / "
+            f"{native.ANALYZE}, and no INBOX playlist",
         )
-        for one in plan.playlists if one.deleted
+        for one in plan.playlists if one.deleted and _titles(one, landed)
     ]
 
 
@@ -1265,7 +1272,7 @@ def _native_split(
 
     named = tuple(
         kept_name(one, given[one.source.playlist_id][0]) if one.source.playlist_id in joins
-        else replace(kept_name(one, one.source.name), left=()) if one.source.playlist_id in gone
+        else kept_name(one, one.source.name) if one.source.playlist_id in gone
         else next(fresh)
         for one in claims
     )
@@ -1294,7 +1301,7 @@ def _native_split(
         planned.append(
             native.PlaylistPlan(
                 name=claimed.name, account=claimed.playlist_id, account_name=claimed.account_name,
-                left=() if claimed.playlist_id in gone else claimed.left,
+                left=claimed.left,
                 job_id=claimed.job_id, joined=joined,
                 deleted=claimed.playlist_id in gone, members=tuple(
                     native.PlaylistMember(

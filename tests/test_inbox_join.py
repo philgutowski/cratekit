@@ -7,6 +7,7 @@ disposable library, and the finder and its records read on their own. D1 applies
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -417,13 +418,72 @@ def test_one_gone_since_an_older_library_was_put_back_is_no_persons_deletion(inb
     _comes_back(inbox)
 
 
-def test_one_whose_landing_was_undone_is_no_persons_deletion(inbox):
+def test_one_whose_landing_was_undone_is_no_persons_deletion(inbox, monkeypatch, tmp_path):
+    from cratekit.intake import unland_cli
+    from tests.test_intake_unland import _deletion_on, _keep_folders
+
+    _first(inbox, "One")
+    _deletion_on(inbox.cfg, monkeypatch)
+    _keep_folders(inbox.cfg)
+    rows = tmp_path / "rows.txt"
+    rows.write_text(inbox.content("One") + "\n")
+    code, done, _shown = land._two_acts(
+        ["intake", "unland", "--rows", str(rows)], unland_cli.CONFIRM_GATE)
+    assert code == int(ExitCode.OK), done
+    made = _deletes(inbox, WARMUP)
+    read = inbox_join.read(inbox.cfg)
+    assert read.removals.undone == {made}
+    _acted, shown = inbox.lands({A: ("Sunset Warmup", ("One", "Two"))}, "Two")
+    assert inbox.reads() == {WARMUP: ["Two"]}
+    assert "INBOX playlists you deleted" not in shown
+
+
+def test_one_in_a_folder_a_person_deleted_is_deleted(inbox):
+    _first(inbox, "One")
+    folder = inbox.folder(ARCHIVE, "2026")
+    inbox.moves(WARMUP, folder)
+    land._execute(
+        inbox.cfg,
+        f"UPDATE djmdPlaylist SET {rb_writer.SOFT_DELETE_COLUMN} = 1 WHERE ID = ?", folder)
+    _acted, shown = inbox.lands({A: ("Sunset Warmup", ("One", "Two"))}, "Two")
+    assert WARMUP not in inbox.reads() and len(shown["INBOX playlists you deleted"]) == 1
+
+
+def test_the_syncs_own_report_names_the_deleted_playlist_and_what_it_gained(inbox):
+    """The pass stops at the landing's gate, so it reports only what that screen warns."""
+    from cratekit.cli import tail
+
     _first(inbox, "One")
     _deletes(inbox, WARMUP)
-    (record,) = [r for r in session.records(inbox.cfg) if r.detail.get(native.INBOX_PLAYLISTS_KEY)]
-    record.state = session.SessionState.ABANDONED
-    session.write_record(record, inbox.cfg)
-    _comes_back(inbox)
+    verb = inbox.pass_of({A: ("Sunset Warmup", ("One", "Two"))}, "Two")
+    chain = tail.Chain(None, "sync.land", "sync land", ("land",), ("sync",), "again")
+    with pytest.raises(tail.Attend):
+        tail.land(chain, Path(inbox.cfg.paths.download_staging), verb[2:])
+    (said,) = [w["message"] for w in chain.warnings if w["code"] == land_native.INBOX_DELETED]
+    assert "Sunset Warmup" in said and "1 new track(s): Probe - Two" in said
+
+
+def test_a_deleted_ones_name_is_free_and_its_missing_track_is_still_named(inbox):
+    """A playlist made by hand under the account's own name takes nothing from the landing."""
+    _first(inbox, "One")
+    _deletes(inbox, WARMUP)
+    inbox.lands({"pl-b": ("Deep Cuts", ("Three",))}, "Three")
+    inbox.renames("Deep Cuts oct 26", "Sunset Warmup")
+    verb = inbox.pass_of({A: ("Sunset Warmup", ("One", "Two", "Miss"))}, "Two")
+    acted, _shown = inbox.land(verb)
+    assert inbox.reads() == {"Sunset Warmup": ["Three"]}
+    (left,) = acct._left(acted)
+    assert "Probe - Miss" in left["message"]
+    # What it made is the pass's to check, though no INBOX playlist holds it.
+    from cratekit.intake import rekordbox_check
+    newest = max(session.records(inbox.cfg), key=lambda one: one.started)
+    assert rekordbox_check._joined_rows(newest) == [inbox.content("Two")]
+
+
+def test_a_deletion_is_in_the_plans_digest():
+    one = native.PlaylistPlan(name="Sunset Warmup", account=A, account_name="Sunset Warmup", members=())
+    assert native._playlist_identity(replace(one, deleted=True)) == {
+        **native._playlist_identity(one), "deleted": True}
 
 
 def test_one_asked_for_by_name_is_made_again_once(inbox):
@@ -875,10 +935,12 @@ def test_a_pass_landing_again_with_no_new_file_of_a_playlist_leaves_it_alone(inb
 
 def test_the_verbs_that_explain_a_playlist_gone_are_the_ones_that_run():
     from cratekit.core import restore
+    from cratekit.intake import unland
     from cratekit.modules.tools import backup
     from cratekit.write import rebuild
 
     assert inbox_join._ROTATED == rotate.WORKFLOW
+    assert inbox_join._UNLANDED == unland.WORKFLOW
     assert inbox_join._RECOVERIES == {
         backup.RESTORE_WORKFLOW, restore.CAPTURE_RESTORE_WORKFLOW, restore.BARE_METAL_WORKFLOW,
         rebuild.REBUILD_WORKFLOW,
