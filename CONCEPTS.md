@@ -1677,7 +1677,7 @@ any row is removed; a favourite that cannot be placed refuses the whole pass.
 Each genre chosen on the phone (U1000) is written there too, by `tag set`'s own
 planner and writer, after the favourites and before any row leaves; a
 `verified` genre answer is a record only. With `swipe.auto_apply` on (U994),
-`swipe serve` runs it `--unattended` after each batch a phone sends, and
+`swipe serve` runs it `--unattended` once a phone's answers stop coming, and
 the menu bar app runs that same run when rekordbox quits (U1012, `swipe serve
 --apply-waiting`), the dislikes and favourites only, answering its gate as
 `app`; see Unattended apply. Any paired phone may also approve the whole plan, seeing its counts
@@ -1686,7 +1686,8 @@ only, answering as the phone (U1010, see Phone actor).
 ### Unattended apply
 The one write to the live database with no person at its gate (U994):
 `crate swipe apply --unattended`, started by `swipe serve` after a phone's
-batch when `swipe.auto_apply` is on, or by the menu bar app through `swipe
+batch when `swipe.auto_apply` is on, once no new answer has come for a minute
+and at most five minutes after the first (U1229), or by the menu bar app through `swipe
 serve --apply-waiting` when rekordbox quits with answers waiting on it alone
 (U1012), under the same rule. It mints the backup acknowledgment as
 `app` by the ages rule, answers `swipe.apply.confirm` as `app` bound to the
