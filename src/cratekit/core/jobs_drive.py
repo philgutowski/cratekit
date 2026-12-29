@@ -18,7 +18,15 @@ from typing import Any, Callable, Iterator, Mapping, Sequence
 
 from cratekit.core import config, secrets
 from cratekit.core import jobs as _jobs
-from cratekit.core.cause import Cause, CratekitError, Remediation, Scope, refuse
+from cratekit.core.cause import (
+    Cause,
+    CratekitError,
+    Remediation,
+    Scope,
+    no_answer,
+    no_answer_cause,
+    refuse,
+)
 from cratekit.core.exit_codes import Remedy
 from cratekit.core.jobs import (
     PERMANENT_REASONS,
@@ -270,6 +278,12 @@ def decline_item(store: JobStore, job_id: str, item_id: str, cause: Cause) -> No
 
 
 def _internal_item_cause(item: Item, exc: Exception) -> Cause:
+    silence = no_answer(exc)
+    if silence is not None:
+        # U1223. An outage nothing nearer translated, never a defect to report.
+        return no_answer_cause(
+            silence, scope=Scope.ITEM, origin=("jobs.drive",), detail={"item_id": item.item_id}
+        )
     return Cause(
         reason="internal-error",
         message=f"{type(exc).__name__}: {exc}",

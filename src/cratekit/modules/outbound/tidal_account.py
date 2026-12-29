@@ -370,7 +370,7 @@ class TidalAccount(Reads):
                 attempt, limit=0, offset=0, max_retries=retries, sleep=self._sleep
             )
         except Exception as exc:  # noqa: BLE001 - translated, never swallowed
-            raise account.provider_failure(exc, doing) from exc
+            raise account.provider_failure(exc, doing, once=not retries) from exc
 
     def _read(self, doing: str, fn: Callable[[], list[Any]]) -> list[Any]:
         """One paged read through ``listing``, translated on failure."""
