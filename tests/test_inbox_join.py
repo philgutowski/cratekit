@@ -603,6 +603,14 @@ def test_what_proves_a_persons_deletion():
         {"keep": None, "expired": True, "pieces": [{"id": "8", "name": "Name"}]}]}})])
     assert rotated.merged == {"7", "8"} and not rotated.unread
     assert not inbox_join.deleted(Library(p7=1, p8=1), both, rotated)
+    # One that names what it removed, killed and swept days later, explains no other deletion.
+    swept = _other({"inbox_merge": {"groups": [
+        {"keep": "9", "pieces": [{"id": "7", "name": "Name"}]}]}})
+    swept.workflow, swept.state = "inbox-rotate", session.SessionState.ABANDONED
+    swept.started, swept.ended = "2026-10-08T10:00:00Z", "2026-10-12T10:00:00Z"
+    killed = inbox_join.removals([swept])
+    assert killed.merged == {"7"} and not killed.rotated
+    assert inbox_join.deleted(Library(p7=1, p8=1), both, killed)
     # Only a library put back after its newest landing explains one not there at all.
     after, before = datetime(2030, 1, 1), datetime(2020, 1, 1)
     assert not inbox_join.deleted(Library(), both, inbox_join.Removals(recovered=(after,)))
