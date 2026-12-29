@@ -2164,3 +2164,93 @@ A sync that skipped one side and wrote the other keeps 9, seen withdrawn or not,
 **Measured cost.** Read off the code, not driven. One track downloaded a second time, seen at the landing as a duplicate. It needs a call that failed and a release replaced between the same two runs.
 
 **Closes when:** `find` also reads an unconfirmed add its playlist lacks as gone, or the case is seen. Ledger only.
+
+---
+
+## R-3325. With no vocal calibration on the machine, a band set by hand also takes the track out of its folder's with vox playlist
+
+**Found:** at the review of #2029, U1244, 2026-12-29.
+
+**The mechanism.** `mirror_edits._refile` derives where a track belongs with
+the vocal threshold it is given. With no calibration file that is None, the
+derivation places nothing in `with vox`, and the playlist the track is held in
+reads as one routing does not file it into, so it is left. Beside a threshold
+the same track keeps it. The function was there before this unit, and the
+phone's band answers write by it too.
+
+**Measured cost.** Driven on a fixture library by the reviewer: a track in Deep
+House / High and `with vox`, no calibration file, set to Low by `tag energy`,
+left both. The gate lists the playlist among those it leaves and a restore puts
+it back, but a phone's answer applied at a sync has nobody reading it, and
+`converge` then reports the tree matching with vocals not compared. The
+membership was placed by the fixture; its likely source is a drag by hand or a
+calibration file lost with a machine.
+
+**Closes when:** `_refile` leaves a held vocal place alone where the threshold
+is None, as `untagged` does for a library with no vox tag, with a test through
+`tag energy` and one through a phone's answer.
+
+R-2854 names the same function for another reason, the tools folder it does not read.
+
+---
+
+## R-3326. A restore of a swipe apply session puts back the memberships and the Peak mark of a phone's band answer, and not the energy level or its hand mark
+
+**Found:** at the build of #2029, U1244, 2026-12-29.
+
+**The mechanism.** `mirror_edits.write` keeps each file's Peak mark in the
+session record for every change that sets or clears it. The energy level and
+its hand mark are kept only where the caller hands them in as `kept`, which
+`tag energy` does (U1244) and `swipe/energies.py` does not.
+
+**Measured cost.** Read from the code and not driven through a restore. After
+one, a file keeps the level and mark the phone's answer gave it while its row
+sits in the band it left, and the next `route resort` adds the row to the hand
+band's playlist too. `docs/GUIDE.md` names the tags a restore puts back, and
+does not claim this one.
+
+**Closes when:** `apply_energies` hands the same `kept` list in, with a restore
+test. Ledger only: nothing is lost, and the restore says what it covers.
+
+---
+
+## R-3327. A phone's energy answer still waiting to apply replaces a band set later at the Mac with tag energy
+
+**Found:** at the build of #2029, U1244, 2026-12-29.
+
+**The mechanism.** `swipe/energies.py` plans every recorded answer it has not
+applied against the file's level as it stands, and asks nothing of the day on
+the file's hand mark. A phone answer given before the `tag energy` run and
+applied after it is planned as a fresh move.
+
+**Measured cost.** Driven on a fixture library: a track answered Low on the
+phone, then given a level in High with today's hand mark, was filed back into
+Low by the next `swipe apply`, level and mark with it. Both values were set by
+a person, so no automatic pass overrode one, and running `tag energy` again
+puts the later choice back.
+
+**Closes when:** an answer older than the file's hand mark is reported as
+passed over and not applied. The mark holds a day and not a time, so two on
+one day need a rule of their own. Ledger only: it takes both routes for one
+track between two syncs.
+
+---
+
+## R-3328. tag energy over two rows that name one Peak marked file writes the file for the first and then says the second's kept its level and marks
+
+**Found:** at the review of #2029, U1244, 2026-12-29.
+
+**The mechanism.** Both rows are planned with the Peak mark the file carried.
+The first write takes it off, so `mirror_edits._write_tags` finds the mark moved
+at the second and does not write it, and the run refuses `tag-energy-unwritten`
+in words that say the file kept its level and marks. A file with no Peak mark is
+written for both.
+
+**Measured cost.** Driven by the reviewer on a fixture given two rows on one
+path: one untrue sentence, and a second run, which finished the job. No verb is
+known to make two rows on one file.
+
+**Closes when:** a file named by two rows of one plan is written once and both
+rows move, or the refusal says what the file reads. Ledger only.
+
+R-2413 names the same writer for another reason, guards no test kills.
