@@ -468,7 +468,7 @@ def test_what_is_let_go_of_is_rekordboxs_and_everything_the_account_said_stays(c
         seen=("t1",), seen_at="2026-10-02T00:00:00Z", kept_off=("t3",), returned=("t4",),
         left=("t1",), left_at="2026-10-02T00:00:00Z", order_left=order, asked={"t2": {"row": "2"}},
         owed=("2",), put_before=("t1",), order_told=True, counted=7,
-        matched={"t1": {"1": "a-uuid"}}, rows_out={"4": "2026-10-02T00:00:00Z"},
+        matched={"t1": {"1": "a-uuid"}}, rows_out={"4": {"at": "2026-10-02T00:00:00Z"}},
     )
     left = pair.without_rekordbox("2026-10-03T00:00:00Z")
     gone = {"rekordbox", "owed", "order_told", "order_left", "counted", "forgotten", "matched", "rows_out"}

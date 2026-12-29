@@ -44,6 +44,11 @@ READ_VERSIONS = (1, 2)
 
 _ORIGIN = ("outbound", "pairs")
 
+#: What a pair keeps of a row a sync took out itself (R-3281).
+ROW_AT = "at"
+ROW_BACK = "back"
+ROW_GONE = "gone"
+
 
 def _ids(value: Any) -> bool:
     """Whether ``value`` is a list of identifiers, none empty."""
@@ -428,10 +433,11 @@ class Pair:
     #: says nothing of whose it was, and a removal is read as the track's only off one named
     #: alone. Said anew by each snapshot, and empty where none said, as in a record from before.
     matched: Mapping[str, Mapping[str, str]] = field(default_factory=lambda: MappingProxyType({}))
-    #: R-3281. Each content row a sync took out of rekordbox itself since the snapshot, with when it
-    #: had asked for the account's list that lacked its track: no person took it out there. One a
-    #: later sync finds there again is dropped. Cleared once the snapshot moves.
-    rows_out: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
+    #: R-3281. Each content row a sync took out of rekordbox itself since the snapshot: when that sync
+    #: had asked for the account's list that lacked its track, the membership it took out, and once a
+    #: sync put the row in again, the one it gave it (:data:`ROW_AT`, :data:`ROW_GONE`,
+    #: :data:`ROW_BACK`). One a person put in is dropped. Cleared once the snapshot moves.
+    rows_out: Mapping[str, Mapping[str, str]] = field(default_factory=lambda: MappingProxyType({}))
     #: U1220. The highest update count of the rekordbox database anything here was remembered
     #: at. A database counting lower is an older copy put back. None where no write said, as in
     #: a record from before it was kept, which reads as it always did.
@@ -512,7 +518,7 @@ class Pair:
         if self.matched:
             record["matched"] = {track: dict(rows) for track, rows in sorted(self.matched.items())}
         if self.rows_out:
-            record["rows_out"] = dict(sorted(self.rows_out.items()))
+            record["rows_out"] = {row: dict(said) for row, said in sorted(self.rows_out.items())}
         if self.counted is not None:
             record["counted"] = self.counted
         if self.forgotten:
@@ -799,7 +805,9 @@ class PairStore:
         if not isinstance(value.get("order_told", False), bool):
             raise refused("says whether its orders are as they were made as something that is not yes or no")
         rows_out = value.get("rows_out") or {}
-        if not _id_map(rows_out):
+        if not isinstance(rows_out, Mapping) or not all(
+            row and _id_map(said) and ROW_AT in said for row, said in rows_out.items()
+        ):
             raise refused("says which rows a sync took out as something that is not rows")
         counted = value.get("counted")
         if counted is not None and type(counted) is not int:
@@ -840,7 +848,7 @@ class PairStore:
             put_before=tuple(put_before),
             order_told=value.get("order_told", False),
             matched=_matched(value.get("matched")),
-            rows_out=MappingProxyType(dict(rows_out)),
+            rows_out=MappingProxyType({row: dict(said) for row, said in rows_out.items()}),
             counted=counted,
             forgotten=forgotten,
         )
@@ -1081,17 +1089,42 @@ class PairStore:
         if now != held.matched:
             self._replace(account_id, matched=_matched(now))
 
-    def took_out(self, account_id: str, rows: Iterable[str], *, at: str, standing: Collection[str] = ()) -> None:
-        """Keep that a sync takes ``rows`` out of rekordbox itself, the account's list it read ``at`` lacking them (R-3281).
+    def took_out(self, account_id: str, rows: Mapping[str, str], *, at: str) -> None:
+        """Keep that a sync takes ``rows`` out of rekordbox itself, each with its membership (R-3281).
 
-        Those of ``standing`` are there again, so nothing kept of them says who takes them out next.
+        ``at`` is when it asked for the account's list, which lacked them. One a sync had put in again
+        keeps the moment it first went, since a list may be an old one, and its membership till it is gone.
         """
         held = self.get(account_id)
-        if held is None:
+        if held is None or not at:
             return
-        now = {row: said for row, said in held.rows_out.items() if row not in standing}
-        if at:
-            now.update(dict.fromkeys(map(str, rows), at))
+        gone = {}
+        for row, row_id in rows.items():
+            said = held.rows_out.get(row, {})
+            own = {ROW_BACK: row_id} if said.get(ROW_BACK) == row_id else {}
+            gone[row] = {ROW_AT: said.get(ROW_AT, at), ROW_GONE: row_id, **own}
+        if gone:
+            self._replace(account_id, rows_out=MappingProxyType({**held.rows_out, **gone}))
+
+    def rows_stand(
+        self, account_id: str, there: Collection[tuple[str, str]], *, put: Collection[str] = (),
+        as_another: Collection[str] = (),
+    ) -> None:
+        """Let go of each row kept so that rekordbox holds again, ``there`` its content and row ids (R-3281).
+
+        ONE A SYNC ``put`` IN AGAIN IS KEPT WITH ITS MEMBERSHIP, which is no person's addition while it
+        stands. ``as_another`` is those whose track another row there is.
+        """
+        held = self.get(account_id)
+        if held is None or not held.rows_out:
+            return
+        now = {}
+        for row, said in held.rows_out.items():
+            ids = [row_id for content_id, row_id in there if content_id == row]
+            if len(ids) == 1 and (row in put or ids[0] == said.get(ROW_BACK)):
+                now[row] = {ROW_AT: said[ROW_AT], ROW_BACK: ids[0]}
+            elif not ids and row not in as_another:
+                now[row] = said
         if now != held.rows_out:
             self._replace(account_id, rows_out=MappingProxyType(now))
 

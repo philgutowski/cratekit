@@ -762,6 +762,10 @@ the account itself, which the next one dates. So the sync says which rows it tak
 (`Pair.rows_out`), with when it read the list that lacked them: a later date is a person's put back, whatever the
 snapshot dated. That moment and never the commit's, since a track put back between the two is a person's as well.
 
-What is so kept is about one absence. Once a sync finds the row there again it is dropped, or the next removal, a
-person's, is read as the sync's. And a row put in and taken out by hand between two syncs leaves a removed membership
-the snapshot never held, whose moment is that person's.
+What is so kept is about one absence, and the first review found three ways it outlived it, each losing a removal a
+person made. A write refused before its commit took nothing out, so the note is unsaid where the block raises, by what the
+database then holds. A row a person put back is dropped from it at the next sync, or the next removal is read as the sync's.
+And a row the sync itself put in again is no person's addition: it is kept with that row's own membership, so taken off
+the account once more it goes, and taken out of rekordbox it counts from then. A row put in and taken out by hand between two
+syncs, the same one or another of the track's recording, leaves a removed membership the snapshot never held, whose moment
+is that person's.
