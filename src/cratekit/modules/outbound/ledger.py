@@ -221,6 +221,7 @@ def _mirror_document(value: Mapping[str, Any]) -> dict[str, Any]:
                 ),
                 **({"unconfirmed": asked} if (asked := _asked(record)) else {}),
                 **({"removing": taking} if (taking := _listed(record, "removing")) else {}),
+                **({"kept": kept} if (kept := _placements(record.get("kept"))) else {}),
             }
             for title, record in (value.get("playlists") or {}).items()
             if isinstance(record, Mapping) and record.get("remote_id")
@@ -306,6 +307,14 @@ def _placements(value: Any) -> dict[str, dict[str, str]]:
 def _asked(record: Mapping[str, Any]) -> dict[str, str]:
     """A mirrored playlist's unconfirmed adds, track to when each was asked for (R-2986)."""
     return _placements({"asked": record.get("unconfirmed")}).get("asked", {})
+
+
+def _kept(record: Mapping[str, Any]) -> dict[str, tuple[str, str]]:
+    """A mirrored playlist's kept tracks, each to why and since when (U1242), stored by why."""
+    return {
+        track: (reason, since)
+        for reason, tracks in _placements(record.get("kept")).items() for track, since in tracks.items()
+    }
 
 
 def _later(candidate: str, recorded: str) -> bool:
@@ -571,6 +580,9 @@ class MirrorPlaylist:
     #: before the removal is sent and still in ``agreed``: the next plan reads one a whole
     #: listing lacks as the mirror's own removal, and one still listed as never taken off.
     removing: frozenset[str] = frozenset()
+    #: Tracks gone from here that a person may not have taken off (U1242), each to why, by
+    #: the edit rule's word, and since when: held until this playlist lists it again.
+    kept: Mapping[str, tuple[str, str]] = field(default_factory=dict)
     #: The rekordbox playlist it mirrors, by node id, or ``""`` before one is
     #: recorded (U1160); INBOX's batches carry none.
     node_id: str = ""
@@ -617,6 +629,7 @@ def mirror_folders(cfg: config.Config) -> dict[str, MirrorFolder]:
                     ),
                     unconfirmed=_asked(entry),
                     removing=frozenset(_listed(entry, "removing")),
+                    kept=_kept(entry),
                     node_id=str(entry.get("node_id") or ""),
                     account_title=str(entry.get("account_title") or ""),
                 )
@@ -751,6 +764,7 @@ from cratekit.modules.outbound.ledger_reserve import (  # noqa: E402, F401
     settle_filing,
 )
 from cratekit.modules.outbound.ledger_settle import (  # noqa: E402, F401
+    follow_swaps,
     forget_label_dated,
     forget_mirror_playlist,
     forget_set_tracks,
@@ -758,6 +772,7 @@ from cratekit.modules.outbound.ledger_settle import (  # noqa: E402, F401
     record_label_pruned,
     record_label_tracks,
     record_mirror_agreed,
+    record_mirror_kept,
     record_mirror_links,
     record_mirror_misses,
     record_mirror_refused,

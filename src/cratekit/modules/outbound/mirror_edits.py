@@ -214,6 +214,11 @@ class Decision:
     #: Carried over the band its landing filed it into by its tags (U227).
     landed: bool = False
 
+    @property
+    def alone(self) -> str:
+        """What its hold covers: its own playlist's title where each holds alone, else its tree."""
+        return self.to.title if self.tree in _ALONE and self.to is not None else self.tree
+
     def item(self) -> dict[str, object]:
         shown: dict[str, object] = {
             "track": self.track,
@@ -406,7 +411,7 @@ def decide(
     owner: Mapping[str, Sequence[str]],
     filed: Mapping[str, Iterable[tuple[str, str]]] | None = None,
     queued: Mapping[str, Iterable[str]] | None = None,
-    kept: Mapping[str, str] | None = None,
+    kept: Mapping[tuple[str, str], str] | None = None,
     beside: Mapping[str, str] | None = None,
 ) -> Decided:
     """Decide every track a person changed on the account, tree by tree. Pure.
@@ -415,8 +420,8 @@ def decide(
     carried edit needs exactly one. ``filed`` is each track a mirror download
     queued to the ``(folder, playlist)`` places its landing filed it into
     (U227), and ``queued`` each such track to the titles of the playlists whose
-    job queued it (U230). ``kept`` is each track whose removal is held, to why,
-    and ``beside`` each addition not queued, to why (U1242). Each playlist's hold
+    job queued it (U230). ``kept`` is each removal held, by its track and
+    :attr:`Decision.alone`, to why, and ``beside`` each addition not queued, to why (U1242). Each playlist's hold
     covers its own tree (U204).
     """
     # EVERY TRACK A SNAPSHOT EVER HELD, by the playlists whose base holds it:
@@ -451,10 +456,11 @@ def decide(
     return Decided(decisions=tuple(decisions), holds=_holds(playlists, decisions))
 
 
-def _doubted(one: Decision, kept: Mapping[str, str], beside: Mapping[str, str]) -> Decision:
+def _doubted(one: Decision, kept: Mapping[tuple[str, str], str], beside: Mapping[str, str]) -> Decision:
     """A decision as it stands, or held when the service may have made the edit (U1242)."""
-    if one.outcome in REMOVALS and one.track in kept:
-        return replace(one, outcome=HELD, why=f"{one.why}, {kept[one.track]}", settle=())
+    why = kept.get((one.track, one.alone))
+    if one.outcome in REMOVALS and why is not None:
+        return replace(one, outcome=HELD, why=f"{one.why}, {why}", settle=())
     if one.acquire and one.track in beside:
         why = f"put in {', '.join(one.account)} on the account, {beside[one.track]}"
         return replace(one, why=why, acquire=False)
@@ -880,8 +886,7 @@ def _holds(playlists: Sequence[Mirrored], decisions: Iterable[Decision]) -> dict
     held: dict[str, set[str]] = {}
     for one in decisions:
         if one.outcome in CARRIED or one.outcome == HELD:
-            key = one.to.title if one.tree in _ALONE and one.to is not None else one.tree
-            held.setdefault(key, set()).add(one.track)
+            held.setdefault(one.alone, set()).add(one.track)
     holds: dict[str, Hold] = {}
     for one in playlists:
         key = one.place.title if one.place.tree in _ALONE else one.place.tree

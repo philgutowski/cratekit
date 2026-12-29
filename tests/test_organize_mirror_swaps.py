@@ -16,7 +16,7 @@ from cratekit.organize import account_mirror, mirror_swaps
 from cratekit.organize import cli as organize_cli
 from cratekit.organize import mirror_edits as carry
 from cratekit.organize.steps import NOTHING
-from cratekit.sync.removed_withdrawn import NOT_OFFERED, UNTOLD, WithdrawnRecord
+from cratekit.sync.removed_withdrawn import NOT_OFFERED, UNTOLD
 from tests.cli_drive import drive
 from tests.test_label_workers import installed as installed  # noqa: PLC0414
 from tests.test_organize_mirror_edits import _dated_adapter
@@ -58,6 +58,14 @@ def decisions(world) -> list[edits.Decision]:
 def agreed(world, title: str) -> set[str]:
     return next(
         set(folder.playlists[title].agreed)
+        for folder in ledger.mirror_folders(world.cfg).values() if title in folder.playlists
+    )
+
+
+def kept(world, title: str) -> dict[str, str]:
+    """What the ledger keeps for one mirrored playlist, each track to why."""
+    return next(
+        {track: why for track, (why, _since) in folder.playlists[title].kept.items()}
         for folder in ledger.mirror_folders(world.cfg).values() if title in folder.playlists
     )
 
@@ -151,22 +159,30 @@ def test_a_report_tells_the_swap_and_writes_nothing(world):
     world.account.withdrawn.add("r2")
     world.take_off(MED, "r2")
     assert account_mirror.Shared(world.cfg, lambda: world.account, None).reading().kept == ("r2",)
-    assert WithdrawnRecord(world.cfg).read() == {}
+    assert path.read_bytes() == before
 
 
-def test_the_answering_run_plans_what_its_gate_showed(world):
-    """The swap is followed before the plan is frozen, so the rebuilt plan is the same one."""
+def mirrored(world, run_id: str, *, decided: bool) -> account_mirror.Area:
+    """The account area on one run: its gate shown, or answered and rebuilt."""
+    run = account_mirror.Run(run_id=run_id, record=True, decided=decided)
+    shared = account_mirror.Shared(world.cfg, lambda: world.account, run)
+    area = account_mirror.Area(name="account")
+    account_mirror.add_steps(world.cfg, area, shared.account, run, shared=shared)
+    return area
+
+
+def test_every_act_of_a_run_names_the_swap_its_first_told_of(world):
+    """Followed in the ledger at once, so the account's gate, planned a run later, reads none of its own."""
     replaced(world, *HOLDING)
-
-    def plan(decided: bool):
-        run = account_mirror.Run(run_id="gate", record=True, decided=decided)
-        shared = account_mirror.Shared(world.cfg, lambda: world.account, run)
-        area = account_mirror.Area(name="account")
-        account_mirror.add_steps(world.cfg, area, shared.account, run, shared=shared)
-        return area
-
-    shown = plan(False)
-    assert plan(True).digest() == shown.digest()
+    shown = mirrored(world, "gate", decided=False)
+    again = mirrored(world, "gate", decided=False)
+    answered = mirrored(world, "gate", decided=True)
+    assert answered.digest() == again.digest() == shown.digest()
+    said = shown.facts[account_mirror.SWAPS_FACT]
+    assert len(said) == 2 and again.facts[account_mirror.SWAPS_FACT] == said
+    assert answered.facts[account_mirror.SWAPS_FACT] == said
+    # Another run is told of nothing.
+    assert account_mirror.SWAPS_FACT not in mirrored(world, "next", decided=False).facts
 
 
 def test_a_placement_of_the_library_follows_its_release(world):
@@ -215,18 +231,22 @@ def test_a_release_the_catalogue_no_longer_offers_is_kept_even_once_it_is_offere
     untouched(world)
     assert step.state == NOTHING and all("a person may not have taken" in one["why"] for one in step.items)
     assert all(said in one["why"] for one in step.items)
-    assert WithdrawnRecord(world.cfg).read()["r1"].reason == reason
+    assert [kept(world, title) for title in HOLDING] == [{"r1": reason}] * 4
     # R-2653, as ``sync removed`` keeps it: offered again and still gone is no person's removal.
     getattr(world.account, ask).clear()
     asked = len(world.account.offers_asked)
     assert {one.outcome for one in decisions(world)} == {edits.HELD}
     assert len(world.account.offers_asked) == asked
-    # Listed again it is let go, and a removal after that is a person's.
+    # Listed again on ONE playlist it is let go there alone, and clears nothing on the others.
     world.put_in(LOW, "r1")
-    world.plan()
-    assert "r1" not in WithdrawnRecord(world.cfg).read()
+    _area, step, _queue = world.run_all()
+    untouched(world)
+    assert not any(one.get("edit") for one in step.items)
+    assert [kept(world, title) for title in HOLDING] == [{}] + [{"r1": reason}] * 3
+    # A removal there after that is a person's, and still says nothing of the others.
     world.take_off(LOW, "r1")
-    assert edits.UNFILE in {one.outcome for one in decisions(world)}
+    outcomes = {(one.tree, one.outcome) for one in decisions(world)}
+    assert outcomes == {(edits.GENRE, edits.UNFILE), (edits.FAVORITES, edits.HELD), (edits.INBOX, edits.HELD)}
 
 
 def test_a_catalogue_that_cannot_be_asked_keeps_the_track_and_records_nothing(world, monkeypatch):
@@ -238,14 +258,10 @@ def test_a_catalogue_that_cannot_be_asked_keeps_the_track_and_records_nothing(wo
     gone(world)
     monkeypatch.setattr(world.account, "track_offered", down)
     assert {one.outcome for one in decisions(world)} == {edits.HELD}
-    assert WithdrawnRecord(world.cfg).read() == {}
-
-
-def test_a_record_that_cannot_be_read_keeps_every_removal(world):
-    WithdrawnRecord(world.cfg).path.write_text("not a record", encoding="utf-8")
-    gone(world)
-    assert {one.outcome for one in decisions(world)} == {edits.HELD}
-    assert world.account.offers_asked == []
+    assert kept(world, LOW) == {}
+    # Asked again on the next run, and answered there.
+    monkeypatch.undo()
+    assert edits.UNFILE in {one.outcome for one in decisions(world)}
 
 
 def test_a_batch_the_service_dropped_a_replaced_track_from_is_kept(world):
@@ -255,13 +271,76 @@ def test_a_batch_the_service_dropped_a_replaced_track_from_is_kept(world):
     world.account.withdrawn.add("r1")
     (one,) = decisions(world)
     assert (one.outcome, one.track) == (edits.HELD, NEW) and "(r1)" in one.why
-    assert NEW not in agreed(world, INBOX_A) and agreed(world, LOW) == {NEW}
-    assert world.held(INBOX_A) == []
-    # The library holds it there still, so the next run mirrors the new release and clears nothing.
+    assert agreed(world, INBOX_A) == {NEW} and kept(world, INBOX_A) == {NEW: NOT_OFFERED}
+    # The new release is offered, and the batch it is not on is still no person's edit.
     world.run_all()
     untouched(world)
-    assert world.held(INBOX_A) == [NEW]
-    world.plans_nothing()
+    assert world.held(INBOX_A) == [] and {one.outcome for one in decisions(world)} == {edits.HELD}
+
+
+def test_a_replaced_track_dropped_where_no_removal_was_asked_about_is_kept_for_the_next_run(world, monkeypatch):
+    """Its removal from the favourites waits on a month served stale, so the catalogue is not asked."""
+    world.playlist("2026-09", world.favorites, [])
+    world.run_all()
+    replaced(world, LOW, INBOX_A)
+    world.take_off(SOURCE, "r1")
+    world.take_off(MONTHLY, "r1")
+    real, other = world.account.playlist_listing, world.remote("Favorites 2026-09")
+    monkeypatch.setattr(
+        world.account, "playlist_listing", lambda one, **kw: dataclasses.replace(real(one, **kw), stale=one == other)
+    )
+    assert {one.outcome for one in decisions(world)} == {edits.HELD} and world.account.offers_asked == []
+    assert kept(world, SOURCE) == kept(world, MONTHLY) == {NEW: mirror_swaps.REPLACED}
+    # The next run reads every month, and the catalogue offers the new release.
+    monkeypatch.setattr(world.account, "playlist_listing", real)
+    assert {one.outcome for one in decisions(world)} == {edits.HELD}
+    world.run_all()
+    untouched(world)
+
+
+def test_a_track_replaced_in_its_month_alone_stays_a_favourite(world):
+    replaced(world, LOW, INBOX_A, MONTHLY)
+    world.take_off(SOURCE, "r1")
+    assert {one.outcome for one in decisions(world)} == {edits.HELD}
+    assert kept(world, SOURCE) == {NEW: mirror_swaps.REPLACED}
+    world.run_all()
+    untouched(world)
+
+
+def test_the_answering_run_applies_beside_a_replaced_track_dropped_from_a_batch(world):
+    replaced(world, LOW, SOURCE, MONTHLY)
+    world.take_off(INBOX_A, "r1")
+    world.account.withdrawn.add("r1")
+    world.playlist("", world.batch_a, ["2"])
+    shown = mirrored(world, "gate", decided=False)
+    assert mirrored(world, "gate", decided=True).digest() == shown.digest()
+
+
+@pytest.mark.parametrize("why", ["stale", "moved-in-rekordbox"])
+def test_a_likely_replacement_is_not_queued_when_the_removal_is_held_or_beaten(world, monkeypatch, why):
+    """A track it cannot tell from the one the library holds is never downloaded a second time."""
+    world.account.names[NEW] = ("Probe", "Track 2")
+    replaced(world, MED, old="r2", code="")
+    if why == "stale":
+        real, other = world.account.playlist_listing, world.remote(OTHER)
+        monkeypatch.setattr(
+            world.account, "playlist_listing",
+            lambda one, **kw: dataclasses.replace(real(one, **kw), stale=one == other),
+        )
+    else:
+        world.move_in_rekordbox("2", ("Tech House", "Low"), "2026-12-01 10:00:00.000 +00:00")
+    _area, _step, queue, shared = world.plan_all()
+    assert queue.state == NOTHING
+    (one,) = [one for one in shared.reading().decided.decisions if one.track == NEW]
+    assert (one.outcome, one.acquire) == (edits.HELD, False)
+
+
+def test_a_filed_batch_with_a_replaced_release_is_removed_as_one_with_no_edit(world):
+    world.into_old(world.batch_a)
+    replaced(world, *HOLDING)
+    remote = world.remote(INBOX_A)
+    area, step, _queue = world.run_all()
+    assert remote not in world.account.playlists and not step.items
 
 
 # 3. The reading alone, playlist by playlist

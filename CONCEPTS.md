@@ -564,7 +564,8 @@ old one gone from a mirrored playlist read whole, and one added there with the
 ISRC of the old one's library row (U1242). `crate organize` follows it, the
 row's link and the mirror snapshot naming the new release, and clears nothing. One
 not certain, with no ISRC or a release the catalogue no longer offers, is kept
-and named for a person.
+and named for a person, and remembered on that mirrored playlist in the outbound
+ledger, under `kept`, until it lists the track again.
 
 *Avoid:* a relink, which is the mirror matching a row again itself (U1161).
 

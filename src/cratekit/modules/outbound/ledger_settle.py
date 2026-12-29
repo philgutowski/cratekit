@@ -236,13 +236,14 @@ def record_mirror_links(cfg: config.Config, links: Mapping[str, tuple[str, str]]
 
 
 def record_mirror_swaps(
-    cfg: config.Config, links: Mapping[str, tuple[str, str]], swaps: Mapping[str, tuple[str, Iterable[str]]]
+    cfg: config.Config, links: Mapping[str, tuple[str, str]], swaps: Mapping[str, str]
 ) -> None:
-    """Follow each release the service replaced, in ONE write: its rows' links and its snapshots (U1242).
+    """Follow each release the service replaced, old track to new, in ONE write (U1242).
 
-    ``links`` is :func:`record_mirror_links`'s; ``swaps`` each old track to the
-    new one and the remote playlists whose snapshot follows it. Every placement
-    of the old track (U236) is the new one's. The refused record is left alone.
+    ``links`` is :func:`record_mirror_links`'s. EVERY SNAPSHOT FOLLOWS, one of a
+    playlist listing neither too, or its row, linked to the new release, would read
+    as added in rekordbox; and every placement (U236) and kept track with it. The
+    refused record is left alone.
     """
     if not swaps:
         return
@@ -250,17 +251,51 @@ def record_mirror_swaps(
         for content_id, (remote, isrc) in links.items():
             document["mirror_links"][str(content_id)] = {"remote": str(remote), "isrc": str(isrc)}
             document["mirror_misses"].pop(str(content_id), None)
-        for old, (new, followed) in swaps.items():
-            where = {str(one) for one in followed}
-            for record in document["mirrors"].values():
-                for entry in (record.get("playlists") or {}).values():
-                    agreed = _listed(entry, "agreed")
-                    if old in agreed and str(entry.get("remote_id") or "") in where:
-                        entry["agreed"] = sorted({new if one == old else one for one in agreed})
-                for title, tracks in _placements(record.get("placed")).items():
-                    if old in tracks:
-                        kept = {one: at for one, at in tracks.items() if one != old}
-                        _place(record, title, {new: tracks[old], **kept})
+        for record in document["mirrors"].values():
+            for entry in (record.get("playlists") or {}).values():
+                if set(_listed(entry, "agreed")) & set(swaps):
+                    entry["agreed"] = sorted({swaps.get(one, one) for one in _listed(entry, "agreed")})
+                _keep(entry, follow_swaps(_kept(entry), swaps))
+            for title, tracks in _placements(record.get("placed")).items():
+                _place(record, title, follow_swaps(tracks, swaps))
+        ledger._write(cfg, document)
+
+
+def follow_swaps(tracks: Mapping[str, Any], swaps: Mapping[str, str]) -> dict[str, Any]:
+    """What is held by track, an old release's under the new one unless that has its own (U1242)."""
+    return {
+        **{swaps[one]: said for one, said in tracks.items() if one in swaps},
+        **{one: said for one, said in tracks.items() if one not in swaps},
+    }
+
+
+def _keep(entry: dict[str, Any], tracks: Mapping[str, tuple[str, str]]) -> None:
+    """Set one mirrored playlist's kept tracks, stored by why, none dropping the field (U1242)."""
+    kept: dict[str, dict[str, str]] = {}
+    for track, (reason, since) in sorted(tracks.items()):
+        kept.setdefault(reason, {})[track] = since
+    if kept:
+        entry["kept"] = kept
+    else:
+        entry.pop("kept", None)
+
+
+def record_mirror_kept(
+    cfg: config.Config, kept: Mapping[str, Mapping[str, tuple[str, str] | None]]
+) -> None:
+    """Remember each track gone from a mirrored playlist that a person may not have taken off (U1242).
+
+    ``kept`` is remote playlist to track to why and since when, ``None`` letting one go.
+    BY PLAYLIST, so one listing the track again says nothing of the others.
+    """
+    if not kept:
+        return
+    with _open(cfg) as document:
+        for record in document["mirrors"].values():
+            for entry in (record.get("playlists") or {}).values():
+                if said := kept.get(str(entry.get("remote_id") or "")):
+                    after = {**_kept(entry), **said}
+                    _keep(entry, {one: why for one, why in after.items() if why is not None})
         ledger._write(cfg, document)
 
 
@@ -512,4 +547,12 @@ def settle_mirror_tracks(
 # names at its own foot, so whichever of the two is imported first finds the
 # other's names already bound.
 from cratekit.modules.outbound import ledger  # noqa: E402
-from cratekit.modules.outbound.ledger import _asked, _listed, _open, _placements, _refused, _rows  # noqa: E402
+from cratekit.modules.outbound.ledger import (  # noqa: E402
+    _asked,
+    _kept,
+    _listed,
+    _open,
+    _placements,
+    _refused,
+    _rows,
+)

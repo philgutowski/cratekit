@@ -15,9 +15,6 @@ AN ENTRY IS LET GO once a playlist it was taken off, read whole, lists its
 release again (:func:`cratekit.sync.removed.held_withdrawn`); a later removal of it is
 then asked as any other.
 
-THE ACCOUNT MIRROR KEEPS ITS OWN HERE TOO (U1242), by the mirrored playlist the
-release left, which only the mirror reads, so only the mirror lets one go.
-
 ONE LOCKED DOCUMENT, ``sync_removed_withdrawn.json``, library scoped and never
 restored, since a database restore does not undo what the catalogue answered.
 

@@ -2802,8 +2802,7 @@ not been measured.
   `sync_removed_withdrawn.json`, and kept on every later run without asking
   the catalogue again, named as kept since that run, so a withdrawal the
   catalogue later lifts while the playlist still lacks the track is never
-  offered. `crate organize` keeps what it hears of a mirrored playlist's
-  tracks there too (U1242). Only the catalogue's own answer is remembered: a release a failed
+  offered. Only the catalogue's own answer is remembered: a release a failed
   read kept is asked again next time, and one listed with no id is never
   asked and stays kept. Once a playlist it was taken
   off, read whole, lists the release again, the entry is let go, and a later
@@ -5012,11 +5011,10 @@ does not hold the batch: it is filed, and its playlist kept and named after.
   whose playlist lists its ISRC under another release, one beside a track you
   do not hold whose title is like it (which is then not downloaded either),
   and one Tidal no longer offers, cannot say it offers, or could not be asked
-  about. Tidal's own answer is remembered in `sync_removed_withdrawn.json`, as
-  `sync removed` remembers it, until the playlist lists the release again. If
-  you did take it off, take it off in rekordbox too: where Tidal moved the
-  track to a new release on another playlist, the next organize puts that
-  release on this one. Any other removal is yours, and is taken.
+  about. It stays kept on each playlist it left until that playlist lists it
+  again, whatever Tidal says of it later; only a track Tidal could not be asked
+  about is asked about again. If you did take it off, take it off in rekordbox
+  too. Any other removal is yours, and is taken.
 - **A run that would unfile more than `swipe.auto_apply_max_removals` tracks (50)
   waits for you**: the gate says the count first, a yes recorded by a session
   with no terminal is not taken (`organize-over-removal-limit`), and neither

@@ -671,6 +671,9 @@ def read(
     frozen, unfrozen = None, ""
     if run is not None and run.decided:
         frozen, unfrozen = mirror_frozen.load(cfg, run.run_id)
+    # A SWAP IS FOLLOWED IN THE LEDGER AT ONCE, so a run that plans again before its last
+    # answer names those it told of when it first asked (U1242).
+    told = frozen if frozen is not None or run is None or not run.record else mirror_frozen.load(cfg, run.run_id)[0]
     library = frozen.library if frozen is not None else read_library(cfg, one_read=one_read)
     # A FROZEN PLAN CARRIES EVERY ROW'S ANSWER, so it reads no landing record.
     known = landed_tracks(cfg) if frozen is None else {}
@@ -700,7 +703,7 @@ def read(
     )
     reading = Reading(
         library, recorded, account, root, matcher, started, frozen, unfrozen, decided=edits.Decided(),
-        tied=tied,
+        tied=tied, swaps=() if told is None else told.swaps,
     )
     _read_edits(cfg, reading, links, record=run is not None and run.record)
     _read_left_behind(reading)
@@ -784,7 +787,7 @@ def _read_edits(
     from cratekit.modules.outbound import mirror_edits as edits
     from cratekit.organize import mirror_downloads, mirror_swaps
     from cratekit.organize import mirror_edits as carry
-    from cratekit.sync import removed, removed_withdrawn
+    from cratekit.sync import removed
 
     edited = [folder for folder in reading.library.folders if folder.edits]
     if not edited:
@@ -843,6 +846,7 @@ def _read_edits(
             place, mine.remote_id, listing,
             # NEVER AGREED, its account side is its snapshot, so nothing left it or joined it.
             _agreed(mine, listing) if mine.agreed is not None else frozenset(listing.names if listing else ()),
+            mine.kept,
         )
         for _folder_name, _source, place, mine, listing, _silent in heard if mine is not None
     )
@@ -861,7 +865,7 @@ def _read_edits(
     for folder_name, source, place, mine, listing, silent in heard:
         # THE LIBRARY'S OWN PLACEMENTS ON IT (U236), by title.
         held = reading.recorded.get(folder_name)
-        recorded_placed = mirror_swaps.timed(held.placed.get(source.name, {}) if held is not None else {}, names)
+        recorded_placed = ledger.follow_swaps(held.placed.get(source.name, {}) if held is not None else {}, names)
         wanted: set[str] = set()
         added: dict[str, str] = {}
         for row in source.rows:
@@ -913,23 +917,22 @@ def _read_edits(
     checked = reading.account.by_member.get("track_offered", 0)
     first = edits.decide(read, owned, landings, queued_on)
     doubt = mirror_swaps.doubt(
-        cfg, first, said, swaps, owned, code_of, name_of, offers, removed.RECORDED
+        first, said, swaps, owned, code_of, name_of, offers, removed.RECORDED
     )
     reading.decided = edits.decide(read, owned, landings, queued_on, doubt.kept, doubt.beside)
     reading.asked = reading.account.by_member.get("track_offered", 0) - checked
-    reading.kept = tuple(sorted(doubt.kept))
+    reading.kept = tuple(sorted({track for track, _alone in doubt.kept}))
     if swaps:
-        where = mirror_swaps.following(said, swaps, reading.decided, doubt.kept)
-        reading.recorded = mirror_swaps.followed(reading.recorded, swaps, where)
-        reading.swaps = tuple(
+        reading.recorded = mirror_swaps.followed(reading.recorded, swaps)
+        reading.swaps += tuple(
             f"{' - '.join(filter(None, name_of(one.rows[0]))) or 'a track'}: {one.old} is now {one.new}"
             for one in swaps
         )
         if record:
             fresh = {row: matcher.fresh[row] for one in swaps for row in one.rows if row in matcher.fresh}
-            ledger.record_mirror_swaps(cfg, fresh, {one.old: (one.new, where[one.old]) for one in swaps})
-    if record and doubt.record:
-        removed_withdrawn.WithdrawnRecord(cfg).update(doubt.record)
+            ledger.record_mirror_swaps(cfg, fresh, names)
+    if record:
+        ledger.record_mirror_kept(cfg, doubt.record)
 
 
 def holds_for(reading: Reading, folder: mirror.Folder) -> dict[str, Any] | None:
@@ -1205,7 +1208,7 @@ def _record(cfg: config.Config, run: Run, reading: Reading, area: Area) -> str:
             recorded=reading.recorded,
             steps=area.steps,
             # A RUN THAT APPLIES PLANNED THIS AFRESH, so no gate showed it.
-            shown=not run.decided,
+            shown=not run.decided, swaps=reading.swaps,
         )
     except OSError as exc:
         return f"{said}not frozen ({exc}), so the apply plans again"

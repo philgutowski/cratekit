@@ -18,13 +18,15 @@ The row then follows the new release, and so does each snapshot
 A REMOVAL IS A PERSON'S only when nothing says otherwise (:func:`doubt`). It is
 kept and named when the playlist lists the row's code on another track, when a
 track added there that no row is resembles it by title, or when the catalogue no
-longer offers the release, cannot say, or cannot be asked. A track so named
-beside a removal is not queued for download, since it may be the recording the
-library holds.
+longer offers the release, cannot say, or cannot be asked. A track so added is
+not queued for download, since it may be the recording the library holds.
 
-THE CATALOGUE'S OWN ANSWER IS KEPT (R-2653) in the record ``sync removed``
-keeps, by the mirrored playlist it left, so a withdrawal lifted later does not
-read as a person's removal.
+WHAT IS KEPT STAYS KEPT ON EACH PLAYLIST IT LEFT until that playlist lists it again
+(R-2653's rule), so a withdrawal lifted later is no person's removal, nor is one a
+release put back on another playlist leaves behind. Only a failed read is asked
+again. The mirror's ledger holds it by playlist
+(:func:`cratekit.modules.outbound.ledger.record_mirror_kept`), apart from the
+record ``sync removed`` keeps by release, which one playlist lets go for all.
 
 Layer: modules.
 """
@@ -33,16 +35,15 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
+from functools import cached_property
 from typing import TYPE_CHECKING
 
 from cratekit.acquire import match
-from cratekit.core import config
-from cratekit.core.cause import CratekitError
+from cratekit.modules.outbound import ledger
 from cratekit.modules.outbound import mirror_edits as edits
 from cratekit.sync import removed_withdrawn, unavailable
 
 if TYPE_CHECKING:
-    from cratekit.modules.outbound import ledger
     from cratekit.modules.outbound.service import PlaylistListing
     from cratekit.sync import removed
 
@@ -50,11 +51,15 @@ if TYPE_CHECKING:
 #: of the tree is the old one moved.
 _ONE_PLACE = (edits.GENRE, edits.FAVORITES)
 
+#: Why a track is kept when another release may stand in its place, beside
+#: ``removed_withdrawn``'s two reasons.
+REPLACED = "replaced"
+
 #: What a person does about a track kept and named here.
 _THEN = "so nothing of it is changed; if you took it off, take it off in rekordbox too"
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class Heard:
     """One recorded playlist as the account lists it now, beside its snapshot."""
 
@@ -63,28 +68,33 @@ class Heard:
     #: ``None`` for a playlist not read, or served stale.
     listing: PlaylistListing | None
     agreed: frozenset[str]
+    #: What the ledger keeps for this playlist, each track to why and since when.
+    kept: Mapping[str, tuple[str, str]] = field(default_factory=dict)
 
-    @property
+    @cached_property
     def on(self) -> frozenset[str]:
         return frozenset() if self.listing is None else frozenset(self.listing.names)
 
-    @property
+    @cached_property
     def whole(self) -> bool:
         return self.listing is not None and not self.listing.short
 
-    @property
+    @cached_property
     def gone(self) -> frozenset[str]:
         """What the snapshot holds and a whole listing lacks: a short one says nothing."""
         return self.agreed - self.on if self.whole else frozenset()
 
+    @cached_property
+    def _by_code(self) -> dict[str, list[str]]:
+        found: dict[str, list[str]] = {}
+        for one in self.listing.names if self.listing is not None else ():
+            if code := match.isrc_token(self.listing.isrcs.get(one)):
+                found.setdefault(code, []).append(one)
+        return found
+
     def carrying(self, code: str, *, new: bool = False) -> list[str]:
         """The tracks listed here under a recording's code, only the added ones when ``new``."""
-        if self.listing is None or not code:
-            return []
-        return [
-            one for one in self.listing.names
-            if match.isrc_token(self.listing.isrcs.get(one)) == code and not (new and one in self.agreed)
-        ]
+        return [one for one in self._by_code.get(code, ()) if not (new and one in self.agreed)]
 
 
 @dataclass(frozen=True, slots=True)
@@ -151,21 +161,16 @@ def under(tracks: Iterable[str], names: Mapping[str, str]) -> frozenset[str]:
     return frozenset(names.get(one, one) for one in tracks)
 
 
-def timed(times: Mapping[str, str], names: Mapping[str, str]) -> dict[str, str]:
-    """Times by track, an old release's read as the new one's where that has none of its own."""
-    return {**{names[one]: at for one, at in times.items() if one in names},
-            **{one: at for one, at in times.items() if one not in names}}
-
-
 @dataclass(frozen=True, slots=True)
 class Doubt:
-    """What is not a person's removal for certain, and what the catalogue said of it."""
+    """What is not a person's removal for certain, and what is remembered of it."""
 
-    #: Each track whose removal is kept, to why, and each added track beside one.
-    kept: Mapping[str, str] = field(default_factory=dict)
+    #: Each removal kept, by its track and :attr:`mirror_edits.Decision.alone`, to why.
+    kept: Mapping[tuple[str, str], str] = field(default_factory=dict)
+    #: Each added track that may be the release put in a gone one's place, to why.
     beside: Mapping[str, str] = field(default_factory=dict)
-    #: The releases to record as kept (R-2653), and those to let go.
-    record: Mapping[str, removed_withdrawn.Kept | None] = field(default_factory=dict)
+    #: What the ledger remembers, by remote playlist and track, ``None`` letting one go.
+    record: Mapping[str, Mapping[str, tuple[str, str] | None]] = field(default_factory=dict)
 
 
 def _said(name: tuple[str, str], track: str) -> str:
@@ -173,7 +178,7 @@ def _said(name: tuple[str, str], track: str) -> str:
 
 
 def doubt(
-    cfg: config.Config, decided: edits.Decided, heard: Sequence[Heard], swaps: Iterable[Swap],
+    decided: edits.Decided, heard: Sequence[Heard], swaps: Iterable[Swap],
     owner: Mapping[str, Iterable[str]], code_of: Callable[[str], str],
     name_of: Callable[[str], tuple[str, str]], offers: removed.Offers, words: Mapping[str, str],
 ) -> Doubt:
@@ -181,120 +186,134 @@ def doubt(
 
     ``decided`` reads each swap under its new release, as ``owner`` does, and
     ``heard`` the account's own. The catalogue is asked last, once per release,
-    and ``words`` is why each reason the record holds keeps a track.
+    and ``words`` is why each of its two reasons keeps a track.
     """
+    swaps = tuple(swaps)
     names = renamed(swaps)
-    before, unread = _recorded(cfg)
-    kept: dict[str, str] = {}
-    beside: dict[str, str] = {}
-    record: dict[str, removed_withdrawn.Kept | None] = {
-        release: None for release, one in before.items()
-        if any(each.whole and each.remote_id in one.playlists and release in each.on for each in heard)
-    }
-    for one in decided.carried:
-        if one.outcome not in edits.REMOVALS or one.track in kept:
-            continue
-        off = [
-            each for each in heard
-            if each.place.tree == one.tree
-            and (one.to is None or each.place == one.to)
-            and one.track in under(each.gone, names)
-        ]
-        # WHERE THE RECORDING MAY BE NOW: a tree a track holds one place in is asked whole.
-        near = [each for each in heard if each.place.tree == one.tree] if one.tree in _ONE_PLACE else off
-        releases = sorted({track for each in off for track in each.gone if names.get(track, track) == one.track})
-        name, code = name_of(one.content_id), code_of(one.content_id)
-        mine = _said(name, ", ".join(releases))
-        others = {track: each.listing.names[track] for each in off for track in each.carrying(code)}
+    words = {**words, REPLACED: "the service may have put another release in its place"}
+    held = {one.remote_id: ledger.follow_swaps(one.kept, names) for one in heard}
+    record: dict[str, dict[str, tuple[str, str] | None]] = {}
+    for one in heard:
+        for track in held[one.remote_id].keys() & one.on:
+            record.setdefault(one.remote_id, {})[track] = None
+    since = unavailable.stamp(unavailable.now())
+
+    def off_of(track: str, group: Iterable[Heard]) -> list[Heard]:
+        return [one for one in group if track in under(one.gone, names)]
+
+    def said_of(track: str, off: Iterable[Heard], content_id: str) -> str:
+        left = {one for each in off for one in each.gone if names.get(one, one) == track}
+        return _said(name_of(content_id), ", ".join(sorted(left)))
+
+    def others(off: Iterable[Heard], near: Iterable[Heard], content_id: str) -> dict[str, tuple[str, str]]:
+        """The tracks that may be the recording under another release, where it left or may be now."""
+        code, name = code_of(content_id), name_of(content_id)
+        found = {track: each.listing.names[track] for each in off for track in each.carrying(code)}
         for each in near:
-            others.update({track: each.listing.names[track] for track in each.carrying(code, new=True)})
-            others.update({
+            added = each.carrying(code, new=True)
+            found.update({
                 track: shown for track, shown in (each.listing.names.items() if each.listing else ())
-                if track not in each.agreed and not owner.get(track) and match.titles_resemble(name, shown)
+                if track in added
+                or (track not in each.agreed and not owner.get(track) and match.titles_resemble(name, shown))
             })
-        if others:
-            shown = ", ".join(_said(others[track], track) for track in sorted(others))
-            kept[one.track] = (
+        return found
+
+    # WHERE A TRACK HOLDS ONE PLACE its other playlists are asked too, and a batch alone.
+    groups = [[one for one in heard if one.place.tree == tree] for tree in _ONE_PLACE]
+    groups += [[one] for one in heard if one.place.tree == edits.INBOX]
+    beside: dict[str, str] = {}
+    for group in groups:
+        gone = under(frozenset().union(*(one.gone for one in group)), names)
+        for track in sorted(gone.difference(*(one.on for one in group))):
+            for content_id in sorted(owner.get(track, ()))[:1]:
+                off = off_of(track, group)
+                mine = said_of(track, off, content_id)
+                beside.update({
+                    other: f"but it may be the recording the library holds as {mine}, which left the "
+                    f"playlist, so it is not queued for download and stays on the account"
+                    for other in others(off, group, content_id) if not owner.get(other)
+                })
+
+    kept: dict[tuple[str, str], str] = {}
+
+    def keep(track: str, reason: str) -> None:
+        """Remember it on every playlist whose snapshot holds it and whose listing does not."""
+        for each in heard:
+            if (
+                track in under(each.agreed, names) and track not in each.on
+                and track not in held[each.remote_id]
+            ):
+                record.setdefault(each.remote_id, {}).setdefault(track, (reason, since))
+
+    theirs: set[tuple[str, str]] = set()
+    for one in decided.carried:
+        if one.outcome not in edits.REMOVALS:
+            continue
+        key = (one.track, one.alone)
+        near = [each for each in heard if each.place.tree == one.tree and one.to in (None, each.place)]
+        off = off_of(one.track, near)
+        before = next((held[each.remote_id][one.track] for each in off if one.track in held[each.remote_id]), None)
+        mine = said_of(one.track, off, one.content_id)
+        if before is not None:
+            reason, at = before
+            keep(one.track, reason)
+            why = words.get(reason, reason)
+            kept[key] = f"but a person may not have taken {mine} off: {why}, kept since {unavailable.day(at)}, {_THEN}"
+            continue
+        if other := others(off, near, one.content_id):
+            keep(one.track, REPLACED)
+            shown = ", ".join(_said(other[track], track) for track in sorted(other))
+            kept[key] = (
                 f"but {shown} is on the account there and may be the same recording as {mine} "
                 f"under another release, {_THEN}"
             )
-            beside.update({
-                track: f"but it may be the recording the library holds as {mine}, which left the "
-                f"playlist, so it is not queued for download and stays on the account"
-                for track in others if not owner.get(track)
-            })
             continue
-        for release in releases:
-            held = before.get(release)
-            if held is not None and release not in record:
-                why = f"{words[held.reason]}, kept since {unavailable.day(held.first)}"
-            elif unread:
-                why = unread
-            else:
-                answer = offers(release)
-                if answer is True:
-                    continue
-                reason = removed_withdrawn.NOT_OFFERED if answer is False else removed_withdrawn.UNTOLD
-                why = words[reason]
-                if offers.told(release):
-                    record[release] = removed_withdrawn.Kept(
-                        release=release, reason=reason,
-                        playlists=tuple(sorted(each.remote_id for each in off)),
-                        first=unavailable.stamp(unavailable.now()),
-                    )
-            kept[one.track] = f"but a person may not have taken {_said(name, release)} off: {why}, {_THEN}"
+        left = {release for each in off for release in each.gone if names.get(release, release) == one.track}
+        for release in sorted(left):
+            answer = offers(release)
+            if answer is True:
+                continue
+            reason = removed_withdrawn.NOT_OFFERED if answer is False else removed_withdrawn.UNTOLD
+            if offers.told(release):
+                keep(one.track, reason)
+            kept[key] = f"but a person may not have taken {mine} off: {words[reason]}, {_THEN}"
             break
+        else:
+            theirs.add(key)
+    # A PLAYLIST A REPLACED RELEASE LEFT WITH NOTHING IN ITS PLACE, whose removal the edit
+    # rule held or did not ask about: its snapshot follows the new release, which the
+    # catalogue offers, so the next run would read a person's removal unless it is kept.
+    for swap in swaps:
+        for each in heard:
+            alone = each.place.title if each.place.tree == edits.INBOX else each.place.tree
+            if (
+                swap.old in each.agreed and not each.on & {swap.old, swap.new}
+                and (swap.new, alone) not in theirs and swap.new not in held[each.remote_id]
+            ):
+                record.setdefault(each.remote_id, {}).setdefault(swap.new, (REPLACED, since))
     return Doubt(kept, beside, record)
 
 
-def _recorded(cfg: config.Config) -> tuple[dict[str, removed_withdrawn.Kept], str]:
-    """The releases kept since the service took them off, or why they could not be read."""
-    try:
-        return removed_withdrawn.WithdrawnRecord(cfg).read(), ""
-    except CratekitError as exc:
-        return {}, exc.cause.message
-
-
-def following(
-    heard: Sequence[Heard], swaps: Iterable[Swap], decided: edits.Decided, kept: Mapping[str, str]
-) -> dict[str, frozenset[str]]:
-    """Each old release to the remote playlists whose snapshot follows it to the new one.
-
-    NOT ONE THAT LISTS NEITHER AND WHOSE REMOVAL IS KEPT: a snapshot naming the
-    new release there would read on the next run as a person taking it off. The
-    row still sits on it in rekordbox, so that run mirrors the new release there.
-    """
-    held = {
-        (one.track, one.to.title if one.to is not None else one.tree)
-        for one in decided.decisions if one.outcome == edits.HELD and one.track in kept
-    }
-    return {
-        swap.old: frozenset(
-            one.remote_id for one in heard
-            if swap.new in one.on or not {(swap.new, one.place.title), (swap.new, one.place.tree)} & held
-        )
-        for swap in swaps
-    }
-
-
 def followed(
-    recorded: Mapping[str, ledger.MirrorFolder], swaps: Iterable[Swap], where: Mapping[str, frozenset[str]]
+    recorded: Mapping[str, ledger.MirrorFolder], swaps: Iterable[Swap]
 ) -> dict[str, ledger.MirrorFolder]:
     """The ledger's view as :func:`ledger.record_mirror_swaps` leaves it, for a run's readers."""
     names = renamed(swaps)
 
     def one_playlist(entry: ledger.MirrorPlaylist) -> ledger.MirrorPlaylist:
-        mine = {old: new for old, new in names.items() if entry.remote_id in where.get(old, ())}
-        return entry if entry.agreed is None or not mine else replace(entry, agreed=under(entry.agreed, mine))
+        return replace(
+            entry, agreed=None if entry.agreed is None else under(entry.agreed, names),
+            kept=ledger.follow_swaps(entry.kept, names),
+        )
 
     return {
         name: replace(
             folder,
             playlists={title: one_playlist(entry) for title, entry in folder.playlists.items()},
-            placed={title: timed(tracks, names) for title, tracks in folder.placed.items()},
+            placed={title: ledger.follow_swaps(tracks, names) for title, tracks in folder.placed.items()},
         )
         for name, folder in recorded.items()
     }
 
 
-__all__ = ["Doubt", "Heard", "Swap", "doubt", "find", "followed", "following", "renamed", "timed", "under"]
+__all__ = ["REPLACED", "Doubt", "Heard", "Swap", "doubt", "find", "followed", "renamed", "under"]
