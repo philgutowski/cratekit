@@ -1,14 +1,14 @@
 {
   "name": "r3143",
   "pass_kind": "full",
-  "branch": "cloud/1969-old-list-lacking-track",
-  "head": "2355cd70d",
-  "when": "2026-12-27 16:31 UTC",
+  "branch": "early-1969",
+  "head": "531a71265",
+  "when": "2026-12-29 11:31 UTC",
   "valid": true,
   "invalid_reason": "",
-  "baseline_collected": 33500,
+  "baseline_collected": 34929,
   "baseline_exit": 1,
-  "pytest_runs": 27,
+  "pytest_runs": 29,
   "state_guarded": "~/.config/cratekit (0 entries); ~/.local/state/cratekit (0 entries); the names directly under / (25)",
   "reused_rows": 0,
   "known_failures": 28,
@@ -16,8 +16,8 @@
   "temp_place": "disk",
   "temp_on_disk": 0,
   "baseline_source": "read",
-  "baseline_note": "read from the battery's verdict, `.cloud-battery/verdict.json`, written by `cloud_battery.py compare` at 2026-12-27 15:32 UTC for commit `2355cd70d0f9`: the same commit on a clean tree, the same machine, checkout and interpreter, and the same known failures file",
-  "subset_baselines": 1,
+  "baseline_note": "read from the battery's verdict, `.cloud-battery/verdict.json`, written by `cloud_battery.py compare` at 2026-12-29 11:31 UTC for commit `531a71265d86`: the same commit on a clean tree, the same machine, checkout and interpreter, and the same known failures file",
+  "subset_baselines": 3,
   "control": {
     "id": "NULL_CONTROL",
     "description": "Automatic control: append a comment line to src/cratekit/sync/pair_stopped.py. Semantically empty, so it must kill zero. Any death here means the measuring apparatus is broken, not the code.",
@@ -30,8 +30,8 @@
     "subset_reason": "full suite",
     "status": "zero",
     "deaths": 0,
-    "collected": 33500,
-    "baseline_collected": 33500,
+    "collected": 34929,
+    "baseline_collected": 34929,
     "collect_drift": false,
     "collect_errors": [],
     "killed": [],
@@ -53,44 +53,20 @@
       "pairs_with": null,
       "fingerprint": "af12a3ffa0a0b883",
       "subset": [
-        "tests/test_sync_pair_old_short_list.py",
-        "tests/test_sync_pair_hidden_stop.py"
+        "tests/test_sync_pair_old_short_list.py::test_an_order_only_the_stops_own_plan_read_is_one_tidal_stood_in",
+        "tests/test_sync_pair_old_short_list.py::test_each_rest_of_the_order_tidal_stood_in_is_kept_apart",
+        "tests/test_sync_pair_old_short_list.py::test_what_a_list_lacks_is_what_tidal_lacked_then_and_it_shows_nothing_more"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 27,
-      "collected": 196,
-      "baseline_collected": 196,
+      "deaths": 2,
+      "collected": 3,
+      "baseline_collected": 3,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
-        "tests/test_sync_pair_old_short_list.py::test_a_list_from_before_each_of_two_syncs_added_a_track_is_not_recorded",
-        "tests/test_sync_pair_old_short_list.py::test_a_row_put_in_rekordbox_anew_does_not_let_a_half_done_order_through",
-        "tests/test_sync_pair_old_short_list.py::test_a_row_taken_off_and_put_back_where_the_others_did_not_move_is_as_before",
-        "tests/test_sync_pair_old_short_list.py::test_a_track_put_between_two_others_is_not_dropped_over_a_list_from_before_it",
-        "tests/test_sync_pair_old_short_list.py::test_a_track_taken_off_tidal_after_the_stop_leaves_rekordbox_once_a_second_reading_agrees",
-        "tests/test_sync_pair_old_short_list.py::test_an_old_list_without_the_track_added_since_is_not_recorded[added-by-a-sync-1-21345-at-every-offset-apply]",
-        "tests/test_sync_pair_old_short_list.py::test_an_old_list_without_the_track_added_since_is_not_recorded[added-by-a-sync-1-21345-at-every-offset-skip]",
-        "tests/test_sync_pair_old_short_list.py::test_an_old_list_without_the_track_added_since_is_not_recorded[added-by-a-sync-3-43215-at-every-offset-apply]",
-        "tests/test_sync_pair_old_short_list.py::test_an_old_list_without_the_track_added_since_is_not_recorded[added-by-a-sync-3-43215-at-every-offset-skip]",
-        "tests/test_sync_pair_old_short_list.py::test_an_old_list_without_the_track_added_since_is_not_recorded[added-by-the-stop-1-21345-at-every-offset-apply]",
-        "tests/test_sync_pair_old_short_list.py::test_an_old_list_without_the_track_added_since_is_not_recorded[added-by-the-stop-1-21345-at-every-offset-skip]",
-        "tests/test_sync_pair_old_short_list.py::test_an_old_list_without_the_track_added_since_is_not_recorded[added-by-the-stop-3-43215-at-every-offset-apply]",
-        "tests/test_sync_pair_old_short_list.py::test_an_old_list_without_the_track_added_since_is_not_recorded[added-by-the-stop-3-43215-at-every-offset-skip]",
         "tests/test_sync_pair_old_short_list.py::test_an_order_only_the_stops_own_plan_read_is_one_tidal_stood_in",
-        "tests/test_sync_pair_old_short_list.py::test_an_order_that_landed_in_full_is_finished_as_soon_as_tidal_lists_the_track[added-by-a-sync]",
-        "tests/test_sync_pair_old_short_list.py::test_an_order_that_landed_in_full_is_finished_as_soon_as_tidal_lists_the_track[added-by-the-stop]",
-        "tests/test_sync_pair_old_short_list.py::test_it_waits_for_six_hours_from_the_last_move_sent[5.9-True]",
-        "tests/test_sync_pair_old_short_list.py::test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads[43521-1-added-by-a-sync]",
-        "tests/test_sync_pair_old_short_list.py::test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads[43521-1-added-by-the-stop]",
-        "tests/test_sync_pair_old_short_list.py::test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads[43521-4-added-by-a-sync]",
-        "tests/test_sync_pair_old_short_list.py::test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads[43521-4-added-by-the-stop]",
-        "tests/test_sync_pair_old_short_list.py::test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads[45321-1-added-by-a-sync]",
-        "tests/test_sync_pair_old_short_list.py::test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads[45321-1-added-by-the-stop]",
-        "tests/test_sync_pair_old_short_list.py::test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads[45321-4-added-by-a-sync]",
-        "tests/test_sync_pair_old_short_list.py::test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads[45321-4-added-by-the-stop]",
-        "tests/test_sync_pair_old_short_list.py::test_what_a_list_lacks_is_what_tidal_lacked_then_and_it_shows_nothing_more",
-        "tests/test_sync_pair_old_short_list.py::test_with_a_track_the_stop_took_off_too_a_list_from_before_it_is_not_recorded"
+        "tests/test_sync_pair_old_short_list.py::test_what_a_list_lacks_is_what_tidal_lacked_then_and_it_shows_nothing_more"
       ],
       "promoted": false,
       "subset_deaths": null,
@@ -109,18 +85,18 @@
       "pairs_with": null,
       "fingerprint": "77bfad9afeaff86e",
       "subset": [
-        "tests/test_sync_pair_old_short_list.py",
-        "tests/test_sync_pair_hidden_stop.py"
+        "tests/test_sync_pair_old_short_list.py::test_an_order_only_the_stops_own_plan_read_is_one_tidal_stood_in",
+        "tests/test_sync_pair_old_short_list.py::test_each_rest_of_the_order_tidal_stood_in_is_kept_apart",
+        "tests/test_sync_pair_old_short_list.py::test_what_a_list_lacks_is_what_tidal_lacked_then_and_it_shows_nothing_more"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 2,
-      "collected": 196,
-      "baseline_collected": 196,
+      "deaths": 1,
+      "collected": 3,
+      "baseline_collected": 3,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
-        "tests/test_sync_pair_old_short_list.py::test_a_list_lacking_only_one_of_two_added_since_is_no_old_one",
         "tests/test_sync_pair_old_short_list.py::test_what_a_list_lacks_is_what_tidal_lacked_then_and_it_shows_nothing_more"
       ],
       "promoted": false,
@@ -140,18 +116,18 @@
       "pairs_with": null,
       "fingerprint": "e6bd954878a3b6c3",
       "subset": [
-        "tests/test_sync_pair_old_short_list.py",
-        "tests/test_sync_pair_hidden_stop.py"
+        "tests/test_sync_pair_old_short_list.py::test_an_order_only_the_stops_own_plan_read_is_one_tidal_stood_in",
+        "tests/test_sync_pair_old_short_list.py::test_each_rest_of_the_order_tidal_stood_in_is_kept_apart",
+        "tests/test_sync_pair_old_short_list.py::test_what_a_list_lacks_is_what_tidal_lacked_then_and_it_shows_nothing_more"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 2,
-      "collected": 196,
-      "baseline_collected": 196,
+      "deaths": 1,
+      "collected": 3,
+      "baseline_collected": 3,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
-        "tests/test_sync_pair_old_short_list.py::test_a_list_lacking_a_track_tidal_then_held_beside_it_is_no_old_one",
         "tests/test_sync_pair_old_short_list.py::test_what_a_list_lacks_is_what_tidal_lacked_then_and_it_shows_nothing_more"
       ],
       "promoted": false,
@@ -171,14 +147,15 @@
       "pairs_with": null,
       "fingerprint": "64e67de7f2bcba5d",
       "subset": [
-        "tests/test_sync_pair_old_short_list.py",
-        "tests/test_sync_pair_hidden_stop.py"
+        "tests/test_sync_pair_old_short_list.py::test_an_order_only_the_stops_own_plan_read_is_one_tidal_stood_in",
+        "tests/test_sync_pair_old_short_list.py::test_each_rest_of_the_order_tidal_stood_in_is_kept_apart",
+        "tests/test_sync_pair_old_short_list.py::test_what_a_list_lacks_is_what_tidal_lacked_then_and_it_shows_nothing_more"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 1,
-      "collected": 196,
-      "baseline_collected": 196,
+      "collected": 3,
+      "baseline_collected": 3,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -201,14 +178,15 @@
       "pairs_with": null,
       "fingerprint": "151882b35bc1f1d0",
       "subset": [
-        "tests/test_sync_pair_old_short_list.py",
-        "tests/test_sync_pair_hidden_stop.py"
+        "tests/test_sync_pair_old_short_list.py::test_an_order_only_the_stops_own_plan_read_is_one_tidal_stood_in",
+        "tests/test_sync_pair_old_short_list.py::test_each_rest_of_the_order_tidal_stood_in_is_kept_apart",
+        "tests/test_sync_pair_old_short_list.py::test_what_a_list_lacks_is_what_tidal_lacked_then_and_it_shows_nothing_more"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 1,
-      "collected": 196,
-      "baseline_collected": 196,
+      "collected": 3,
+      "baseline_collected": 3,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -231,21 +209,19 @@
       "pairs_with": null,
       "fingerprint": "1494b3bf3afd2c64",
       "subset": [
-        "tests/test_sync_pair_old_short_list.py",
-        "tests/test_sync_pair_hidden_stop.py"
+        "tests/test_sync_pair_hidden_stop.py::test_a_date_that_cannot_be_forgotten_stops_the_write_with_nothing_sent",
+        "tests/test_sync_pair_old_short_list.py::test_a_row_put_in_rekordbox_anew_does_not_let_a_half_done_order_through",
+        "tests/test_sync_pair_old_short_list.py::test_a_row_taken_off_and_put_back_where_the_others_did_not_move_is_as_before"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 5,
-      "collected": 196,
-      "baseline_collected": 196,
+      "deaths": 2,
+      "collected": 3,
+      "baseline_collected": 3,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
         "tests/test_sync_pair_hidden_stop.py::test_a_date_that_cannot_be_forgotten_stops_the_write_with_nothing_sent",
-        "tests/test_sync_pair_hidden_stop.py::test_a_list_from_before_an_add_that_failed_and_was_tried_again_says_no_date_of_it[continue]",
-        "tests/test_sync_pair_hidden_stop.py::test_a_list_from_before_an_add_that_failed_and_was_tried_again_says_no_date_of_it[none]",
-        "tests/test_sync_pair_hidden_stop.py::test_a_list_from_before_an_add_that_failed_and_was_tried_again_says_no_date_of_it[sync]",
         "tests/test_sync_pair_old_short_list.py::test_a_row_taken_off_and_put_back_where_the_others_did_not_move_is_as_before"
       ],
       "promoted": false,
@@ -265,14 +241,15 @@
       "pairs_with": null,
       "fingerprint": "a285f3ad45940965",
       "subset": [
-        "tests/test_sync_pair_old_short_list.py",
-        "tests/test_sync_pair_hidden_stop.py"
+        "tests/test_sync_pair_hidden_stop.py::test_a_date_that_cannot_be_forgotten_stops_the_write_with_nothing_sent",
+        "tests/test_sync_pair_old_short_list.py::test_a_row_put_in_rekordbox_anew_does_not_let_a_half_done_order_through",
+        "tests/test_sync_pair_old_short_list.py::test_a_row_taken_off_and_put_back_where_the_others_did_not_move_is_as_before"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 1,
-      "collected": 196,
-      "baseline_collected": 196,
+      "collected": 3,
+      "baseline_collected": 3,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -295,19 +272,18 @@
       "pairs_with": null,
       "fingerprint": "da0e3888ab5bf1a3",
       "subset": [
-        "tests/test_sync_pair_old_short_list.py",
-        "tests/test_sync_pair_hidden_stop.py"
+        "tests/test_sync_pair_old_short_list.py::test_an_order_only_the_stops_own_plan_read_is_one_tidal_stood_in",
+        "tests/test_sync_pair_old_short_list.py::test_each_rest_of_the_order_tidal_stood_in_is_kept_apart",
+        "tests/test_sync_pair_old_short_list.py::test_what_a_list_lacks_is_what_tidal_lacked_then_and_it_shows_nothing_more"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 3,
-      "collected": 196,
-      "baseline_collected": 196,
+      "deaths": 1,
+      "collected": 3,
+      "baseline_collected": 3,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
-        "tests/test_sync_pair_old_short_list.py::test_a_row_taken_off_and_put_back_where_the_others_did_not_move_is_as_before",
-        "tests/test_sync_pair_old_short_list.py::test_a_track_put_between_two_others_is_not_dropped_over_a_list_from_before_it",
         "tests/test_sync_pair_old_short_list.py::test_an_order_only_the_stops_own_plan_read_is_one_tidal_stood_in"
       ],
       "promoted": false,
@@ -327,14 +303,15 @@
       "pairs_with": null,
       "fingerprint": "558b0468687bfac3",
       "subset": [
-        "tests/test_sync_pair_old_short_list.py",
-        "tests/test_sync_pair_hidden_stop.py"
+        "tests/test_sync_pair_hidden_stop.py::test_a_date_that_cannot_be_forgotten_stops_the_write_with_nothing_sent",
+        "tests/test_sync_pair_old_short_list.py::test_a_row_put_in_rekordbox_anew_does_not_let_a_half_done_order_through",
+        "tests/test_sync_pair_old_short_list.py::test_a_row_taken_off_and_put_back_where_the_others_did_not_move_is_as_before"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 1,
-      "collected": 196,
-      "baseline_collected": 196,
+      "collected": 3,
+      "baseline_collected": 3,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -357,14 +334,15 @@
       "pairs_with": null,
       "fingerprint": "b3eeb835d244715f",
       "subset": [
-        "tests/test_sync_pair_old_short_list.py",
-        "tests/test_sync_pair_hidden_stop.py"
+        "tests/test_sync_pair_old_short_list.py::test_an_order_only_the_stops_own_plan_read_is_one_tidal_stood_in",
+        "tests/test_sync_pair_old_short_list.py::test_each_rest_of_the_order_tidal_stood_in_is_kept_apart",
+        "tests/test_sync_pair_old_short_list.py::test_what_a_list_lacks_is_what_tidal_lacked_then_and_it_shows_nothing_more"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 1,
-      "collected": 196,
-      "baseline_collected": 196,
+      "collected": 3,
+      "baseline_collected": 3,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -387,18 +365,18 @@
       "pairs_with": null,
       "fingerprint": "ddc0ea601155ef7c",
       "subset": [
-        "tests/test_sync_pair_old_short_list.py",
-        "tests/test_sync_pair_hidden_stop.py"
+        "tests/test_sync_pair_old_short_list.py::test_an_order_only_the_stops_own_plan_read_is_one_tidal_stood_in",
+        "tests/test_sync_pair_old_short_list.py::test_each_rest_of_the_order_tidal_stood_in_is_kept_apart",
+        "tests/test_sync_pair_old_short_list.py::test_what_a_list_lacks_is_what_tidal_lacked_then_and_it_shows_nothing_more"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 2,
-      "collected": 196,
-      "baseline_collected": 196,
+      "deaths": 1,
+      "collected": 3,
+      "baseline_collected": 3,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
-        "tests/test_sync_pair_old_short_list.py::test_an_order_tidal_is_not_known_to_have_stood_in_without_the_track_is_finished_at_once",
         "tests/test_sync_pair_old_short_list.py::test_each_rest_of_the_order_tidal_stood_in_is_kept_apart"
       ],
       "promoted": false,
@@ -418,18 +396,18 @@
       "pairs_with": null,
       "fingerprint": "3a444ccaeace0224",
       "subset": [
-        "tests/test_sync_pair_old_short_list.py",
-        "tests/test_sync_pair_hidden_stop.py"
+        "tests/test_sync_pair_old_short_list.py::test_an_order_only_the_stops_own_plan_read_is_one_tidal_stood_in",
+        "tests/test_sync_pair_old_short_list.py::test_each_rest_of_the_order_tidal_stood_in_is_kept_apart",
+        "tests/test_sync_pair_old_short_list.py::test_what_a_list_lacks_is_what_tidal_lacked_then_and_it_shows_nothing_more"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 2,
-      "collected": 196,
-      "baseline_collected": 196,
+      "deaths": 1,
+      "collected": 3,
+      "baseline_collected": 3,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
-        "tests/test_sync_pair_old_short_list.py::test_a_list_from_before_each_of_two_syncs_added_a_track_is_not_recorded",
         "tests/test_sync_pair_old_short_list.py::test_each_rest_of_the_order_tidal_stood_in_is_kept_apart"
       ],
       "promoted": false,
@@ -449,19 +427,19 @@
       "pairs_with": null,
       "fingerprint": "7da740618047f068",
       "subset": [
-        "tests/test_sync_pair_old_short_list.py",
-        "tests/test_sync_pair_hidden_stop.py"
+        "tests/test_sync_pair_old_short_list.py::test_an_order_only_the_stops_own_plan_read_is_one_tidal_stood_in",
+        "tests/test_sync_pair_old_short_list.py::test_each_rest_of_the_order_tidal_stood_in_is_kept_apart",
+        "tests/test_sync_pair_old_short_list.py::test_what_a_list_lacks_is_what_tidal_lacked_then_and_it_shows_nothing_more"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 2,
-      "collected": 196,
-      "baseline_collected": 196,
+      "deaths": 1,
+      "collected": 3,
+      "baseline_collected": 3,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
-        "tests/test_sync_pair_old_short_list.py::test_each_rest_of_the_order_tidal_stood_in_is_kept_apart",
-        "tests/test_sync_pair_old_short_list.py::test_with_a_track_the_stop_took_off_too_a_list_from_before_it_is_not_recorded"
+        "tests/test_sync_pair_old_short_list.py::test_each_rest_of_the_order_tidal_stood_in_is_kept_apart"
       ],
       "promoted": false,
       "subset_deaths": null,
@@ -480,42 +458,19 @@
       "pairs_with": null,
       "fingerprint": "8369373ed0fa63d7",
       "subset": [
-        "tests/test_sync_pair_old_short_list.py",
-        "tests/test_sync_pair_hidden_stop.py"
+        "tests/test_sync_pair_old_short_list.py::test_an_order_only_the_stops_own_plan_read_is_one_tidal_stood_in",
+        "tests/test_sync_pair_old_short_list.py::test_each_rest_of_the_order_tidal_stood_in_is_kept_apart",
+        "tests/test_sync_pair_old_short_list.py::test_what_a_list_lacks_is_what_tidal_lacked_then_and_it_shows_nothing_more"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 25,
-      "collected": 196,
-      "baseline_collected": 196,
+      "deaths": 1,
+      "collected": 3,
+      "baseline_collected": 3,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
-        "tests/test_sync_pair_old_short_list.py::test_a_list_from_before_each_of_two_syncs_added_a_track_is_not_recorded",
-        "tests/test_sync_pair_old_short_list.py::test_a_row_put_in_rekordbox_anew_does_not_let_a_half_done_order_through",
-        "tests/test_sync_pair_old_short_list.py::test_a_track_put_between_two_others_is_not_dropped_over_a_list_from_before_it",
-        "tests/test_sync_pair_old_short_list.py::test_a_track_taken_off_tidal_after_the_stop_leaves_rekordbox_once_a_second_reading_agrees",
-        "tests/test_sync_pair_old_short_list.py::test_an_old_list_without_the_track_added_since_is_not_recorded[added-by-a-sync-1-21345-at-every-offset-apply]",
-        "tests/test_sync_pair_old_short_list.py::test_an_old_list_without_the_track_added_since_is_not_recorded[added-by-a-sync-1-21345-at-every-offset-skip]",
-        "tests/test_sync_pair_old_short_list.py::test_an_old_list_without_the_track_added_since_is_not_recorded[added-by-a-sync-3-43215-at-every-offset-apply]",
-        "tests/test_sync_pair_old_short_list.py::test_an_old_list_without_the_track_added_since_is_not_recorded[added-by-a-sync-3-43215-at-every-offset-skip]",
-        "tests/test_sync_pair_old_short_list.py::test_an_old_list_without_the_track_added_since_is_not_recorded[added-by-the-stop-1-21345-at-every-offset-apply]",
-        "tests/test_sync_pair_old_short_list.py::test_an_old_list_without_the_track_added_since_is_not_recorded[added-by-the-stop-1-21345-at-every-offset-skip]",
-        "tests/test_sync_pair_old_short_list.py::test_an_old_list_without_the_track_added_since_is_not_recorded[added-by-the-stop-3-43215-at-every-offset-apply]",
-        "tests/test_sync_pair_old_short_list.py::test_an_old_list_without_the_track_added_since_is_not_recorded[added-by-the-stop-3-43215-at-every-offset-skip]",
-        "tests/test_sync_pair_old_short_list.py::test_an_order_only_the_stops_own_plan_read_is_one_tidal_stood_in",
-        "tests/test_sync_pair_old_short_list.py::test_an_order_that_landed_in_full_is_finished_as_soon_as_tidal_lists_the_track[added-by-a-sync]",
-        "tests/test_sync_pair_old_short_list.py::test_an_order_that_landed_in_full_is_finished_as_soon_as_tidal_lists_the_track[added-by-the-stop]",
-        "tests/test_sync_pair_old_short_list.py::test_it_waits_for_six_hours_from_the_last_move_sent[5.9-True]",
-        "tests/test_sync_pair_old_short_list.py::test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads[43521-1-added-by-a-sync]",
-        "tests/test_sync_pair_old_short_list.py::test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads[43521-1-added-by-the-stop]",
-        "tests/test_sync_pair_old_short_list.py::test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads[43521-4-added-by-a-sync]",
-        "tests/test_sync_pair_old_short_list.py::test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads[43521-4-added-by-the-stop]",
-        "tests/test_sync_pair_old_short_list.py::test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads[45321-1-added-by-a-sync]",
-        "tests/test_sync_pair_old_short_list.py::test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads[45321-1-added-by-the-stop]",
-        "tests/test_sync_pair_old_short_list.py::test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads[45321-4-added-by-a-sync]",
-        "tests/test_sync_pair_old_short_list.py::test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads[45321-4-added-by-the-stop]",
-        "tests/test_sync_pair_old_short_list.py::test_with_a_track_the_stop_took_off_too_a_list_from_before_it_is_not_recorded"
+        "tests/test_sync_pair_old_short_list.py::test_an_order_only_the_stops_own_plan_read_is_one_tidal_stood_in"
       ],
       "promoted": false,
       "subset_deaths": null,
@@ -534,42 +489,19 @@
       "pairs_with": null,
       "fingerprint": "7e7e4127adc308e8",
       "subset": [
-        "tests/test_sync_pair_old_short_list.py",
-        "tests/test_sync_pair_hidden_stop.py"
+        "tests/test_sync_pair_old_short_list.py::test_an_order_only_the_stops_own_plan_read_is_one_tidal_stood_in",
+        "tests/test_sync_pair_old_short_list.py::test_each_rest_of_the_order_tidal_stood_in_is_kept_apart",
+        "tests/test_sync_pair_old_short_list.py::test_what_a_list_lacks_is_what_tidal_lacked_then_and_it_shows_nothing_more"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 25,
-      "collected": 196,
-      "baseline_collected": 196,
+      "deaths": 1,
+      "collected": 3,
+      "baseline_collected": 3,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
-        "tests/test_sync_pair_old_short_list.py::test_a_list_from_before_each_of_two_syncs_added_a_track_is_not_recorded",
-        "tests/test_sync_pair_old_short_list.py::test_a_row_put_in_rekordbox_anew_does_not_let_a_half_done_order_through",
-        "tests/test_sync_pair_old_short_list.py::test_a_track_put_between_two_others_is_not_dropped_over_a_list_from_before_it",
-        "tests/test_sync_pair_old_short_list.py::test_a_track_taken_off_tidal_after_the_stop_leaves_rekordbox_once_a_second_reading_agrees",
-        "tests/test_sync_pair_old_short_list.py::test_an_old_list_without_the_track_added_since_is_not_recorded[added-by-a-sync-1-21345-at-every-offset-apply]",
-        "tests/test_sync_pair_old_short_list.py::test_an_old_list_without_the_track_added_since_is_not_recorded[added-by-a-sync-1-21345-at-every-offset-skip]",
-        "tests/test_sync_pair_old_short_list.py::test_an_old_list_without_the_track_added_since_is_not_recorded[added-by-a-sync-3-43215-at-every-offset-apply]",
-        "tests/test_sync_pair_old_short_list.py::test_an_old_list_without_the_track_added_since_is_not_recorded[added-by-a-sync-3-43215-at-every-offset-skip]",
-        "tests/test_sync_pair_old_short_list.py::test_an_old_list_without_the_track_added_since_is_not_recorded[added-by-the-stop-1-21345-at-every-offset-apply]",
-        "tests/test_sync_pair_old_short_list.py::test_an_old_list_without_the_track_added_since_is_not_recorded[added-by-the-stop-1-21345-at-every-offset-skip]",
-        "tests/test_sync_pair_old_short_list.py::test_an_old_list_without_the_track_added_since_is_not_recorded[added-by-the-stop-3-43215-at-every-offset-apply]",
-        "tests/test_sync_pair_old_short_list.py::test_an_old_list_without_the_track_added_since_is_not_recorded[added-by-the-stop-3-43215-at-every-offset-skip]",
-        "tests/test_sync_pair_old_short_list.py::test_an_order_only_the_stops_own_plan_read_is_one_tidal_stood_in",
-        "tests/test_sync_pair_old_short_list.py::test_an_order_that_landed_in_full_is_finished_as_soon_as_tidal_lists_the_track[added-by-a-sync]",
-        "tests/test_sync_pair_old_short_list.py::test_an_order_that_landed_in_full_is_finished_as_soon_as_tidal_lists_the_track[added-by-the-stop]",
-        "tests/test_sync_pair_old_short_list.py::test_it_waits_for_six_hours_from_the_last_move_sent[5.9-True]",
-        "tests/test_sync_pair_old_short_list.py::test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads[43521-1-added-by-a-sync]",
-        "tests/test_sync_pair_old_short_list.py::test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads[43521-1-added-by-the-stop]",
-        "tests/test_sync_pair_old_short_list.py::test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads[43521-4-added-by-a-sync]",
-        "tests/test_sync_pair_old_short_list.py::test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads[43521-4-added-by-the-stop]",
-        "tests/test_sync_pair_old_short_list.py::test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads[45321-1-added-by-a-sync]",
-        "tests/test_sync_pair_old_short_list.py::test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads[45321-1-added-by-the-stop]",
-        "tests/test_sync_pair_old_short_list.py::test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads[45321-4-added-by-a-sync]",
-        "tests/test_sync_pair_old_short_list.py::test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads[45321-4-added-by-the-stop]",
-        "tests/test_sync_pair_old_short_list.py::test_with_a_track_the_stop_took_off_too_a_list_from_before_it_is_not_recorded"
+        "tests/test_sync_pair_old_short_list.py::test_an_order_only_the_stops_own_plan_read_is_one_tidal_stood_in"
       ],
       "promoted": false,
       "subset_deaths": null,
@@ -588,14 +520,16 @@
       "pairs_with": null,
       "fingerprint": "8e25546b54395c8a",
       "subset": [
-        "tests/test_sync_pair_old_short_list.py",
-        "tests/test_sync_pair_hidden_stop.py"
+        "tests/test_sync_pair_old_short_list.py::test_a_list_served_short_is_no_order_tidal_stood_in",
+        "tests/test_sync_pair_old_short_list.py::test_a_record_that_does_not_say_or_does_not_read_is_judged_as_before",
+        "tests/test_sync_pair_old_short_list.py::test_it_waits_for_six_hours_from_the_last_move_sent",
+        "tests/test_sync_pair_old_short_list.py::test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 1,
-      "collected": 196,
-      "baseline_collected": 196,
+      "collected": 13,
+      "baseline_collected": 13,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -618,42 +552,19 @@
       "pairs_with": null,
       "fingerprint": "0b0571c63569f730",
       "subset": [
-        "tests/test_sync_pair_old_short_list.py",
-        "tests/test_sync_pair_hidden_stop.py"
+        "tests/test_sync_pair_old_short_list.py::test_an_order_only_the_stops_own_plan_read_is_one_tidal_stood_in",
+        "tests/test_sync_pair_old_short_list.py::test_each_rest_of_the_order_tidal_stood_in_is_kept_apart",
+        "tests/test_sync_pair_old_short_list.py::test_what_a_list_lacks_is_what_tidal_lacked_then_and_it_shows_nothing_more"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 25,
-      "collected": 196,
-      "baseline_collected": 196,
+      "deaths": 1,
+      "collected": 3,
+      "baseline_collected": 3,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
-        "tests/test_sync_pair_old_short_list.py::test_a_list_from_before_each_of_two_syncs_added_a_track_is_not_recorded",
-        "tests/test_sync_pair_old_short_list.py::test_a_row_put_in_rekordbox_anew_does_not_let_a_half_done_order_through",
-        "tests/test_sync_pair_old_short_list.py::test_a_track_put_between_two_others_is_not_dropped_over_a_list_from_before_it",
-        "tests/test_sync_pair_old_short_list.py::test_a_track_taken_off_tidal_after_the_stop_leaves_rekordbox_once_a_second_reading_agrees",
-        "tests/test_sync_pair_old_short_list.py::test_an_old_list_without_the_track_added_since_is_not_recorded[added-by-a-sync-1-21345-at-every-offset-apply]",
-        "tests/test_sync_pair_old_short_list.py::test_an_old_list_without_the_track_added_since_is_not_recorded[added-by-a-sync-1-21345-at-every-offset-skip]",
-        "tests/test_sync_pair_old_short_list.py::test_an_old_list_without_the_track_added_since_is_not_recorded[added-by-a-sync-3-43215-at-every-offset-apply]",
-        "tests/test_sync_pair_old_short_list.py::test_an_old_list_without_the_track_added_since_is_not_recorded[added-by-a-sync-3-43215-at-every-offset-skip]",
-        "tests/test_sync_pair_old_short_list.py::test_an_old_list_without_the_track_added_since_is_not_recorded[added-by-the-stop-1-21345-at-every-offset-apply]",
-        "tests/test_sync_pair_old_short_list.py::test_an_old_list_without_the_track_added_since_is_not_recorded[added-by-the-stop-1-21345-at-every-offset-skip]",
-        "tests/test_sync_pair_old_short_list.py::test_an_old_list_without_the_track_added_since_is_not_recorded[added-by-the-stop-3-43215-at-every-offset-apply]",
-        "tests/test_sync_pair_old_short_list.py::test_an_old_list_without_the_track_added_since_is_not_recorded[added-by-the-stop-3-43215-at-every-offset-skip]",
-        "tests/test_sync_pair_old_short_list.py::test_an_order_only_the_stops_own_plan_read_is_one_tidal_stood_in",
-        "tests/test_sync_pair_old_short_list.py::test_an_order_that_landed_in_full_is_finished_as_soon_as_tidal_lists_the_track[added-by-a-sync]",
-        "tests/test_sync_pair_old_short_list.py::test_an_order_that_landed_in_full_is_finished_as_soon_as_tidal_lists_the_track[added-by-the-stop]",
-        "tests/test_sync_pair_old_short_list.py::test_it_waits_for_six_hours_from_the_last_move_sent[5.9-True]",
-        "tests/test_sync_pair_old_short_list.py::test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads[43521-1-added-by-a-sync]",
-        "tests/test_sync_pair_old_short_list.py::test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads[43521-1-added-by-the-stop]",
-        "tests/test_sync_pair_old_short_list.py::test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads[43521-4-added-by-a-sync]",
-        "tests/test_sync_pair_old_short_list.py::test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads[43521-4-added-by-the-stop]",
-        "tests/test_sync_pair_old_short_list.py::test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads[45321-1-added-by-a-sync]",
-        "tests/test_sync_pair_old_short_list.py::test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads[45321-1-added-by-the-stop]",
-        "tests/test_sync_pair_old_short_list.py::test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads[45321-4-added-by-a-sync]",
-        "tests/test_sync_pair_old_short_list.py::test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads[45321-4-added-by-the-stop]",
-        "tests/test_sync_pair_old_short_list.py::test_with_a_track_the_stop_took_off_too_a_list_from_before_it_is_not_recorded"
+        "tests/test_sync_pair_old_short_list.py::test_an_order_only_the_stops_own_plan_read_is_one_tidal_stood_in"
       ],
       "promoted": false,
       "subset_deaths": null,
@@ -672,42 +583,19 @@
       "pairs_with": null,
       "fingerprint": "427b9ffe14f2d7b5",
       "subset": [
-        "tests/test_sync_pair_old_short_list.py",
-        "tests/test_sync_pair_hidden_stop.py"
+        "tests/test_sync_pair_old_short_list.py::test_an_order_only_the_stops_own_plan_read_is_one_tidal_stood_in",
+        "tests/test_sync_pair_old_short_list.py::test_each_rest_of_the_order_tidal_stood_in_is_kept_apart",
+        "tests/test_sync_pair_old_short_list.py::test_what_a_list_lacks_is_what_tidal_lacked_then_and_it_shows_nothing_more"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 25,
-      "collected": 196,
-      "baseline_collected": 196,
+      "deaths": 1,
+      "collected": 3,
+      "baseline_collected": 3,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
-        "tests/test_sync_pair_old_short_list.py::test_a_list_from_before_each_of_two_syncs_added_a_track_is_not_recorded",
-        "tests/test_sync_pair_old_short_list.py::test_a_row_put_in_rekordbox_anew_does_not_let_a_half_done_order_through",
-        "tests/test_sync_pair_old_short_list.py::test_a_track_put_between_two_others_is_not_dropped_over_a_list_from_before_it",
-        "tests/test_sync_pair_old_short_list.py::test_a_track_taken_off_tidal_after_the_stop_leaves_rekordbox_once_a_second_reading_agrees",
-        "tests/test_sync_pair_old_short_list.py::test_an_old_list_without_the_track_added_since_is_not_recorded[added-by-a-sync-1-21345-at-every-offset-apply]",
-        "tests/test_sync_pair_old_short_list.py::test_an_old_list_without_the_track_added_since_is_not_recorded[added-by-a-sync-1-21345-at-every-offset-skip]",
-        "tests/test_sync_pair_old_short_list.py::test_an_old_list_without_the_track_added_since_is_not_recorded[added-by-a-sync-3-43215-at-every-offset-apply]",
-        "tests/test_sync_pair_old_short_list.py::test_an_old_list_without_the_track_added_since_is_not_recorded[added-by-a-sync-3-43215-at-every-offset-skip]",
-        "tests/test_sync_pair_old_short_list.py::test_an_old_list_without_the_track_added_since_is_not_recorded[added-by-the-stop-1-21345-at-every-offset-apply]",
-        "tests/test_sync_pair_old_short_list.py::test_an_old_list_without_the_track_added_since_is_not_recorded[added-by-the-stop-1-21345-at-every-offset-skip]",
-        "tests/test_sync_pair_old_short_list.py::test_an_old_list_without_the_track_added_since_is_not_recorded[added-by-the-stop-3-43215-at-every-offset-apply]",
-        "tests/test_sync_pair_old_short_list.py::test_an_old_list_without_the_track_added_since_is_not_recorded[added-by-the-stop-3-43215-at-every-offset-skip]",
-        "tests/test_sync_pair_old_short_list.py::test_an_order_only_the_stops_own_plan_read_is_one_tidal_stood_in",
-        "tests/test_sync_pair_old_short_list.py::test_an_order_that_landed_in_full_is_finished_as_soon_as_tidal_lists_the_track[added-by-a-sync]",
-        "tests/test_sync_pair_old_short_list.py::test_an_order_that_landed_in_full_is_finished_as_soon_as_tidal_lists_the_track[added-by-the-stop]",
-        "tests/test_sync_pair_old_short_list.py::test_it_waits_for_six_hours_from_the_last_move_sent[5.9-True]",
-        "tests/test_sync_pair_old_short_list.py::test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads[43521-1-added-by-a-sync]",
-        "tests/test_sync_pair_old_short_list.py::test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads[43521-1-added-by-the-stop]",
-        "tests/test_sync_pair_old_short_list.py::test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads[43521-4-added-by-a-sync]",
-        "tests/test_sync_pair_old_short_list.py::test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads[43521-4-added-by-the-stop]",
-        "tests/test_sync_pair_old_short_list.py::test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads[45321-1-added-by-a-sync]",
-        "tests/test_sync_pair_old_short_list.py::test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads[45321-1-added-by-the-stop]",
-        "tests/test_sync_pair_old_short_list.py::test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads[45321-4-added-by-a-sync]",
-        "tests/test_sync_pair_old_short_list.py::test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads[45321-4-added-by-the-stop]",
-        "tests/test_sync_pair_old_short_list.py::test_with_a_track_the_stop_took_off_too_a_list_from_before_it_is_not_recorded"
+        "tests/test_sync_pair_old_short_list.py::test_an_order_only_the_stops_own_plan_read_is_one_tidal_stood_in"
       ],
       "promoted": false,
       "subset_deaths": null,
@@ -726,14 +614,15 @@
       "pairs_with": null,
       "fingerprint": "0ba770a7808bb8c2",
       "subset": [
-        "tests/test_sync_pair_old_short_list.py",
-        "tests/test_sync_pair_hidden_stop.py"
+        "tests/test_sync_pair_old_short_list.py::test_an_order_only_the_stops_own_plan_read_is_one_tidal_stood_in",
+        "tests/test_sync_pair_old_short_list.py::test_each_rest_of_the_order_tidal_stood_in_is_kept_apart",
+        "tests/test_sync_pair_old_short_list.py::test_what_a_list_lacks_is_what_tidal_lacked_then_and_it_shows_nothing_more"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 1,
-      "collected": 196,
-      "baseline_collected": 196,
+      "collected": 3,
+      "baseline_collected": 3,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -756,14 +645,16 @@
       "pairs_with": null,
       "fingerprint": "6c010e24449b319b",
       "subset": [
-        "tests/test_sync_pair_old_short_list.py",
-        "tests/test_sync_pair_hidden_stop.py"
+        "tests/test_sync_pair_old_short_list.py::test_a_list_served_short_is_no_order_tidal_stood_in",
+        "tests/test_sync_pair_old_short_list.py::test_a_record_that_does_not_say_or_does_not_read_is_judged_as_before",
+        "tests/test_sync_pair_old_short_list.py::test_it_waits_for_six_hours_from_the_last_move_sent",
+        "tests/test_sync_pair_old_short_list.py::test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 1,
-      "collected": 196,
-      "baseline_collected": 196,
+      "collected": 13,
+      "baseline_collected": 13,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -786,21 +677,19 @@
       "pairs_with": null,
       "fingerprint": "b1e51aa5f5fa9f7b",
       "subset": [
-        "tests/test_sync_pair_old_short_list.py",
-        "tests/test_sync_pair_hidden_stop.py"
+        "tests/test_sync_pair_hidden_stop.py::test_a_date_that_cannot_be_forgotten_stops_the_write_with_nothing_sent",
+        "tests/test_sync_pair_old_short_list.py::test_a_row_put_in_rekordbox_anew_does_not_let_a_half_done_order_through",
+        "tests/test_sync_pair_old_short_list.py::test_a_row_taken_off_and_put_back_where_the_others_did_not_move_is_as_before"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 4,
-      "collected": 196,
-      "baseline_collected": 196,
+      "deaths": 1,
+      "collected": 3,
+      "baseline_collected": 3,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
-        "tests/test_sync_pair_hidden_stop.py::test_a_date_that_cannot_be_forgotten_stops_the_write_with_nothing_sent",
-        "tests/test_sync_pair_hidden_stop.py::test_a_list_from_before_an_add_that_failed_and_was_tried_again_says_no_date_of_it[continue]",
-        "tests/test_sync_pair_hidden_stop.py::test_a_list_from_before_an_add_that_failed_and_was_tried_again_says_no_date_of_it[none]",
-        "tests/test_sync_pair_hidden_stop.py::test_a_list_from_before_an_add_that_failed_and_was_tried_again_says_no_date_of_it[sync]"
+        "tests/test_sync_pair_hidden_stop.py::test_a_date_that_cannot_be_forgotten_stops_the_write_with_nothing_sent"
       ],
       "promoted": false,
       "subset_deaths": null,
@@ -819,18 +708,18 @@
       "pairs_with": null,
       "fingerprint": "9563f3cf7776837b",
       "subset": [
-        "tests/test_sync_pair_old_short_list.py",
-        "tests/test_sync_pair_hidden_stop.py"
+        "tests/test_sync_pair_old_short_list.py::test_an_order_only_the_stops_own_plan_read_is_one_tidal_stood_in",
+        "tests/test_sync_pair_old_short_list.py::test_each_rest_of_the_order_tidal_stood_in_is_kept_apart",
+        "tests/test_sync_pair_old_short_list.py::test_what_a_list_lacks_is_what_tidal_lacked_then_and_it_shows_nothing_more"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 2,
-      "collected": 196,
-      "baseline_collected": 196,
+      "deaths": 1,
+      "collected": 3,
+      "baseline_collected": 3,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
-        "tests/test_sync_pair_old_short_list.py::test_a_track_put_between_two_others_is_not_dropped_over_a_list_from_before_it",
         "tests/test_sync_pair_old_short_list.py::test_an_order_only_the_stops_own_plan_read_is_one_tidal_stood_in"
       ],
       "promoted": false,
@@ -850,21 +739,19 @@
       "pairs_with": null,
       "fingerprint": "0974236eebeb3ec0",
       "subset": [
-        "tests/test_sync_pair_old_short_list.py",
-        "tests/test_sync_pair_hidden_stop.py"
+        "tests/test_sync_pair_hidden_stop.py::test_a_date_that_cannot_be_forgotten_stops_the_write_with_nothing_sent",
+        "tests/test_sync_pair_old_short_list.py::test_a_row_put_in_rekordbox_anew_does_not_let_a_half_done_order_through",
+        "tests/test_sync_pair_old_short_list.py::test_a_row_taken_off_and_put_back_where_the_others_did_not_move_is_as_before"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 4,
-      "collected": 196,
-      "baseline_collected": 196,
+      "deaths": 1,
+      "collected": 3,
+      "baseline_collected": 3,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
-        "tests/test_sync_pair_hidden_stop.py::test_a_date_that_cannot_be_forgotten_stops_the_write_with_nothing_sent",
-        "tests/test_sync_pair_hidden_stop.py::test_a_list_from_before_an_add_that_failed_and_was_tried_again_says_no_date_of_it[continue]",
-        "tests/test_sync_pair_hidden_stop.py::test_a_list_from_before_an_add_that_failed_and_was_tried_again_says_no_date_of_it[none]",
-        "tests/test_sync_pair_hidden_stop.py::test_a_list_from_before_an_add_that_failed_and_was_tried_again_says_no_date_of_it[sync]"
+        "tests/test_sync_pair_hidden_stop.py::test_a_date_that_cannot_be_forgotten_stops_the_write_with_nothing_sent"
       ],
       "promoted": false,
       "subset_deaths": null,
@@ -883,14 +770,16 @@
       "pairs_with": null,
       "fingerprint": "f91948ec4b58070a",
       "subset": [
-        "tests/test_sync_pair_old_short_list.py",
-        "tests/test_sync_pair_hidden_stop.py"
+        "tests/test_sync_pair_old_short_list.py::test_a_list_served_short_is_no_order_tidal_stood_in",
+        "tests/test_sync_pair_old_short_list.py::test_a_record_that_does_not_say_or_does_not_read_is_judged_as_before",
+        "tests/test_sync_pair_old_short_list.py::test_it_waits_for_six_hours_from_the_last_move_sent",
+        "tests/test_sync_pair_old_short_list.py::test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 1,
-      "collected": 196,
-      "baseline_collected": 196,
+      "collected": 13,
+      "baseline_collected": 13,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -913,14 +802,16 @@
       "pairs_with": null,
       "fingerprint": "9bc904e2cf9290e8",
       "subset": [
-        "tests/test_sync_pair_old_short_list.py",
-        "tests/test_sync_pair_hidden_stop.py"
+        "tests/test_sync_pair_old_short_list.py::test_a_list_served_short_is_no_order_tidal_stood_in",
+        "tests/test_sync_pair_old_short_list.py::test_a_record_that_does_not_say_or_does_not_read_is_judged_as_before",
+        "tests/test_sync_pair_old_short_list.py::test_it_waits_for_six_hours_from_the_last_move_sent",
+        "tests/test_sync_pair_old_short_list.py::test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 10,
-      "collected": 196,
-      "baseline_collected": 196,
+      "deaths": 8,
+      "collected": 13,
+      "baseline_collected": 13,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -931,9 +822,7 @@
         "tests/test_sync_pair_old_short_list.py::test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads[45321-1-added-by-a-sync]",
         "tests/test_sync_pair_old_short_list.py::test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads[45321-1-added-by-the-stop]",
         "tests/test_sync_pair_old_short_list.py::test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads[45321-4-added-by-a-sync]",
-        "tests/test_sync_pair_old_short_list.py::test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads[45321-4-added-by-the-stop]",
-        "tests/test_sync_pair_old_short_list.py::test_the_added_track_taken_off_tidal_and_put_back_elsewhere_leads[1-45321]",
-        "tests/test_sync_pair_old_short_list.py::test_the_added_track_taken_off_tidal_and_put_back_elsewhere_leads[3-43251]"
+        "tests/test_sync_pair_old_short_list.py::test_the_added_track_moved_on_tidal_after_a_list_without_it_was_read_leads[45321-4-added-by-the-stop]"
       ],
       "promoted": false,
       "subset_deaths": null,
