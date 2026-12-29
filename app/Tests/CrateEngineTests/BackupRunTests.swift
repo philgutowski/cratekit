@@ -140,7 +140,7 @@ final class BackupRunTests: XCTestCase {
         let fake = Fake([try fixture("backup_twin_emptied")])
         let ending = try await XCTUnwrap(controller(fake).start(.available)).value
         XCTAssertEqual(fake.calls.map(\.arguments), [["backup", "run"]], "the emptied job was driven")
-        guard case .refused(let words, let message) = ending else { return XCTFail("\(ending)") }
+        guard case .refused(let words, let message, _) = ending else { return XCTFail("\(ending)") }
         XCTAssertEqual(words, BackupCall.askedEarlier)
         XCTAssertTrue(message.contains("--library-emptied"), message)
     }
@@ -150,7 +150,7 @@ final class BackupRunTests: XCTestCase {
     func testRekordboxRunningIsRefusedInPlainWordsNeverDone() async throws {
         let fake = Fake([try fixture("backup_queued"), try fixture("backup_refused_rekordbox")])
         let ending = try await XCTUnwrap(controller(fake).start(.available)).value
-        guard case .refused(let words, let message) = ending else { return XCTFail("\(ending)") }
+        guard case .refused(let words, let message, _) = ending else { return XCTFail("\(ending)") }
         XCTAssertEqual(words, BackupCall.said["rekordbox-running"])
         XCTAssertFalse(message.isEmpty)
         XCTAssertEqual(ending.lines.first?.kind, .problem)
@@ -160,7 +160,7 @@ final class BackupRunTests: XCTestCase {
     func testTheLibraryDriveAwayIsRefusedInPlainWordsNeverDone() async throws {
         let fake = Fake([try fixture("backup_queued"), try fixture("backup_refused_drive")])
         let ending = try await XCTUnwrap(controller(fake).start(.available)).value
-        guard case .refused(let words, _) = ending else { return XCTFail("\(ending)") }
+        guard case .refused(let words, _, _) = ending else { return XCTFail("\(ending)") }
         XCTAssertEqual(words, BackupCall.said["library-root-absent"])
         XCTAssertTrue(try XCTUnwrap(words).contains("Connect it"))
     }
@@ -299,5 +299,53 @@ final class BackupRunTests: XCTestCase {
         XCTAssertEqual(fake.calls.first?.arguments, ["backup", "run", "--only", "database"])
         XCTAssertEqual(fake.calls.count, 3, "the day's files were dropped after the database was refused")
         guard case .refused = ending else { return XCTFail("\(ending)") }
+    }
+
+    // MARK: which failure is worth trying again (U1243)
+
+    private func refused(_ reason: String, retryable: Bool = false, listed: [String] = []) -> BackupEnding {
+        let detail = listed.isEmpty ? "{}" : "{\"permanent_reasons\": [\(listed.map { "\"\($0)\"" }.joined(separator: ", "))]}"
+        func cause(_ reason: String, _ detail: String, inner: String) -> String {
+            """
+            {"reason": "\(reason)", "code": 1, "message": "\(reason) said",
+             "remediation": {"remedy": null, "steps": [], "doc": null}, "scope": "run", "retryable": \(retryable),
+             "origin": [], "detail": \(detail), "inner": \(inner)}
+            """
+        }
+        let whole = cause("no-evidence", detail, inner: cause(reason, "{}", inner: "null"))
+        let data = StatusTests.envelope(glance: "{}", cause: whole, exitCode: 1)
+        return BackupEnding(driven: CrateRunner.read(data, status: 1, stderr: ""))
+    }
+
+    func testEachRefusalSaysWhetherTryingAgainCanSettleIt() throws {
+        for reason in BackupCall.driveAway { XCTAssertEqual(refused(reason).retry, .driveBack, reason) }
+        for reason in BackupCall.settled { XCTAssertEqual(refused(reason).retry, .settled, reason) }
+        // One this app does not name is tried again, never dropped.
+        for reason in ["backup-transfer-failed", "backup-destination-unreadable", "rekordbox-running", "a-new-one"] {
+            XCTAssertEqual(refused(reason).retry, .later, reason)
+        }
+        XCTAssertEqual(refused("library-root-unproven", retryable: true).retry, .later)
+        XCTAssertEqual(BackupEnding.failed("no envelope").retry, .later)
+    }
+
+    func testTwoPortionsRefusedApartAreLeftOnlyWhenNeitherCanBeRetried() {
+        let foreign = "backup-destination-foreign"
+        XCTAssertEqual(refused(foreign, listed: [foreign, "rekordbox-running"]).retry, .later)
+        XCTAssertEqual(refused(foreign, listed: [foreign, "library-root-unproven"]).retry, .settled)
+        XCTAssertEqual(refused(foreign, listed: ["database-absent", foreign]).retry, .driveBack)
+    }
+
+    func testTheDriveAwayFixtureIsTriedAgainWhenTheDriveComesBack() async throws {
+        let fake = Fake([try fixture("backup_queued"), try fixture("backup_refused_drive")])
+        let endings = try await XCTUnwrap(controller(fake).begin(.available)).value
+        XCTAssertEqual(endings.overall.retry, .driveBack)
+        XCTAssertEqual(endings.byPortion, [.database: endings.overall, .files: endings.overall])
+    }
+
+    func testEachPortionEndsWithItsOwnEnding() async throws {
+        let fake = Fake([try fixture("backup_refused_rekordbox"), try fixture("backup_queued"), try fixture("backup_done")])
+        let endings = try await XCTUnwrap(controller(fake).begin(.available, portions: [.database, .files])).value
+        XCTAssertEqual(endings.byPortion[.database], endings.overall)
+        guard case .backedUp? = endings.byPortion[.files] else { return XCTFail("\(endings)") }
     }
 }

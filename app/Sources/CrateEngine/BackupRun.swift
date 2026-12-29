@@ -41,6 +41,18 @@ public enum BackupCall {
         "library-root-unproven", "database-absent", "backup-destination-unreadable",
     ]
 
+    /// The refusals that mean the library drive is away, tried again at once
+    /// when it comes back (U1243). A Python test holds these and `settled` to
+    /// the engine's reasons.
+    public static let driveAway: Set<String> = ["library-root-absent", "database-absent"]
+
+    /// The refusals trying again cannot settle, said and then left until
+    /// something changes (U1243). A reason in neither set is tried again.
+    public static let settled: Set<String> = [
+        "library-root-unproven", "library-root-foreign", "backup-destination-foreign",
+        "destination-not-configured", "remote-not-configured", "rclone-missing",
+    ]
+
     /// The warning a job already open carries when the verb reports it rather
     /// than filing a second, `backup.cli.ALREADY_QUEUED`; a Python test holds
     /// it to the verb. Such a job may have been asked with a check or the
@@ -129,6 +141,16 @@ public enum BackupAvailability: Equatable, Sendable {
     }
 }
 
+/// Whether a backup that did not finish is worth trying again (U1243).
+public enum BackupRetry: Equatable, Sendable {
+    /// After a wait that grows.
+    case later
+    /// After the same wait, and at once when the library drive comes back.
+    case driveBack
+    /// Not until something changes.
+    case settled
+}
+
 /// What a backup came to, read off the verb's envelope as `SyncEnding` is,
 /// never off the exit code alone. Only a job that succeeded with both ages
 /// read back fresh is said as backed up.
@@ -138,8 +160,9 @@ public enum BackupEnding: Equatable, Sendable {
     /// A backup already under way elsewhere, followed in the glance.
     case underWay
     /// Refused: the plain words and step when the reason is one a person
-    /// settles at the Mac, else nil, and the engine's message.
-    case refused(words: String?, message: String)
+    /// settles at the Mac, else nil, the engine's message, and whether trying
+    /// again could settle it.
+    case refused(words: String?, message: String, retry: BackupRetry = .later)
     /// No envelope, or none that says the backup was done.
     case failed(String)
 
@@ -178,7 +201,7 @@ public enum BackupEnding: Equatable, Sendable {
             // A job the verb reports open in another state carries its cause.
             if let message = envelope.data["cause"]?["message"]?.stringValue {
                 let reason = envelope.data["cause"]?["reason"]?.stringValue ?? ""
-                return .end(.refused(words: BackupCall.said[reason], message: message))
+                return .end(.refused(words: BackupCall.said[reason], message: message, retry: Self.retry([reason])))
             }
             return .end(.failed("crate backup run reported a job \(state), which this app does not drive"))
         }
@@ -228,11 +251,30 @@ public enum BackupEnding: Equatable, Sendable {
         while let next = chain.last?.inner { chain.append(next) }
         let listed = (cause.detail["permanent_reasons"]?.arrayValue ?? []).compactMap { $0.stringValue }
         let reasons = chain.map { $0.reason } + listed
+        // One the engine calls retryable is, whatever permanent one it wraps.
+        let retry: BackupRetry = cause.retryable ? .later : Self.retry(listed.isEmpty ? reasons : listed, each: !listed.isEmpty)
         guard let reason = BackupCall.precedence.first(where: { reasons.contains($0) }) else {
-            return .refused(words: nil, message: cause.message)
+            return .refused(words: nil, message: cause.message, retry: retry)
         }
         let message = chain.last(where: { $0.reason == reason })?.message ?? cause.message
-        return .refused(words: BackupCall.said[reason], message: message)
+        return .refused(words: BackupCall.said[reason], message: message, retry: retry)
+    }
+
+    /// Whether trying again could settle `reasons` (U1243). `each` is when
+    /// they are the items' own, one a portion, so all must be settled by hand;
+    /// otherwise they are one refusal and what wraps it.
+    static func retry(_ reasons: [String], each: Bool = false) -> BackupRetry {
+        if reasons.contains(where: BackupCall.driveAway.contains) { return .driveBack }
+        let settled = each
+            ? reasons.allSatisfy(BackupCall.settled.contains)
+            : reasons.contains(where: BackupCall.settled.contains)
+        return settled ? .settled : .later
+    }
+
+    /// Whether this ending is worth trying again; only a refusal can be not.
+    public var retry: BackupRetry {
+        guard case .refused(_, _, let retry) = self else { return .later }
+        return retry
     }
 
     /// One portion of `data.ages` as the Library section words it.
@@ -254,13 +296,20 @@ public enum BackupEnding: Equatable, Sendable {
             return [MenuLine(.heading, "Backed up")] + ages.map { MenuLine(.item, $0) }
         case .underWay:
             return [MenuLine(.item, "A backup already under way is running; the ages update when it ends")]
-        case .refused(let words, let message):
+        case .refused(let words, let message, _):
             guard let words else { return [MenuLine(.problem, "Not backed up: \(message)")] }
             return [MenuLine(.problem, "Not backed up: \(words)"), MenuLine(.detail, message)]
         case .failed(let message):
             return [MenuLine(.problem, "Not backed up: \(message)")]
         }
     }
+}
+
+/// What a run of the app's own came to: the ending it is said by, and each
+/// portion's own (U1243).
+public struct BackupEndings: Equatable, Sendable {
+    public let overall: BackupEnding
+    public let byPortion: [BackupPortionName: BackupEnding]
 }
 
 /// Where Back up now is: nothing run, a backup running, or how it ended.
@@ -316,15 +365,15 @@ public final class BackupController: @unchecked Sendable {
     }
 
     /// Start a backup when `availability` allows one and none is running.
-    /// Returns the task that ends with its ending, or nil when nothing started.
+    /// Returns the task that ends with its endings, or nil when nothing started.
     /// `portions` runs each named portion as a job of its own, in order, every
     /// one whatever the one before came to, and ends on the first that did not
     /// end backed up (U1102, review round one); none named is Back up now,
     /// both portions in one job.
     @discardableResult
-    public func start(
+    public func begin(
         _ availability: BackupAvailability, portions: [BackupPortionName] = []
-    ) -> Task<BackupEnding, Never>? {
+    ) -> Task<BackupEndings, Never>? {
         guard availability == .available else { return nil }
         lock.lock()
         // ONE AT A TIME: a second click while one runs starts nothing.
@@ -339,20 +388,34 @@ public final class BackupController: @unchecked Sendable {
         changed(.running)
         return Task {
             guard !portions.isEmpty else {
-                return self.finish(await self.backUp(BackupCall.queue, portions: []))
+                // One job for both, so its ending is each portion's.
+                let ending = self.finish(await self.backUp(BackupCall.queue, portions: []))
+                let both = BackupPortionName.allCases.map { ($0, ending) }
+                return BackupEndings(overall: ending, byPortion: Dictionary(uniqueKeysWithValues: both))
             }
+            var each: [BackupPortionName: BackupEnding] = [:]
             var lines: [String] = []
             var first: BackupEnding?
             for portion in portions {
                 let ending = await self.backUp(BackupCall.queue(only: portion), portions: [portion])
+                each[portion] = ending
                 if case .backedUp(let said) = ending {
                     lines += said
                 } else if first == nil {
                     first = ending
                 }
             }
-            return self.finish(first ?? .backedUp(lines))
+            return BackupEndings(overall: self.finish(first ?? .backedUp(lines)), byPortion: each)
         }
+    }
+
+    /// `begin`, ending with the one ending the run is said by.
+    @discardableResult
+    public func start(
+        _ availability: BackupAvailability, portions: [BackupPortionName] = []
+    ) -> Task<BackupEnding, Never>? {
+        guard let made = begin(availability, portions: portions) else { return nil }
+        return Task { await made.value.overall }
     }
 
     /// Queue one backup and drive the job the queue names.

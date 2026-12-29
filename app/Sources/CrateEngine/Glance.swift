@@ -77,6 +77,9 @@ public struct BackupPortion: Equatable, Sendable {
     public let completedAt: String?
     /// The last run's figures (U1102), nil from a crate older than them.
     public var lastRun: BackupFigures? = nil
+    /// The database portion's alone (U1243): when the database last changed,
+    /// nil where that could not be read or a crate older than it does not say.
+    public var changedAt: String? = nil
 }
 
 /// How long a portion's last run took and what it sent (U1102), each nil
@@ -365,7 +368,8 @@ extension Glance {
                     sentBytes: try run.member("sent_bytes").optionalInt())
                 // None recorded is no figures, as a crate older than them says.
                 return figures.seconds == nil && figures.sent == nil && figures.sentBytes == nil ? nil : figures
-            })
+            },
+            changedAt: try field.optionalMember("changed_at")?.optionalString())
     }
 
     private static func job(_ field: Field) throws -> RunningJob {
