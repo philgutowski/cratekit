@@ -235,7 +235,8 @@ def test_both_earlier_orders_are_kept_privately_by_run_before_anything_moves(wor
     assert [(one["content_id"], one["row_id"]) for one in kept["rekordbox"]["tracks"]] == [
         (str(content_id), str(row_id)) for content_id, row_id in rows
     ]
-    assert [one["title"] for one in kept["rekordbox"]["tracks"]][1:] == ["Title t2", "Title t3"]
+    titles = dict(world.sql("SELECT ID, Title FROM djmdContent"))
+    assert [one["title"] for one in kept["rekordbox"]["tracks"]] == [titles[one] for one in "123"]
     assert [one["remote_id"] for one in kept["account"]["tracks"]] == _ids("3", "1", "2")
     (where,) = _kept_files()
     assert stat.S_IMODE(where.stat().st_mode) == 0o600
