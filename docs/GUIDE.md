@@ -1207,7 +1207,8 @@ them under `pair_downloads_taken`.
   pass with one filter, handed to `sync all --only` before anything is
   queued: the named playlists are queued, downloaded, rehearsed and landed as
   a full pass takes them, so each gets its INBOX playlist in the month form
-  (`<name> dec 26`), its custom playlist twin and its mark, `organize --only
+  (`<name> dec 26`), unless it lives in a working folder (U1239, below), its
+  custom playlist twin and its mark, `organize --only
   marks` files them, and the next full pass does not offer them again. A
   playlist the account does not list, a name two of its playlists share, and
   one the pass would not take (already marked, taken by an earlier pass, held
@@ -1224,7 +1225,7 @@ them under `pair_downloads_taken`.
   last step names the rest to run again, or says none is left. Every way on
   a stopped `--only` pass prints keeps its `--only`, never a full pass. As every pass does, its listing also takes the tracks earlier
   taken playlists still owe (U1113), which land in those playlists' own INBOX
-  playlists. `data.summary.only` names the playlists it took under `taken` and those it
+  playlists, or in none for one that lives in a working folder. `data.summary.only` names the playlists it took under `taken` and those it
   left under `left`, as its `sync.land.sync` row does. Such a pass plans no other source, and leaves
   the downloads `crate organize` or `sync pair` queued for the next full
   pass, saying so. `--pass-run` alone continues it from its own jobs, without
@@ -1839,7 +1840,8 @@ crate match run /path/to/tracklist.txt
   queues the job with the warning `intake-playlist-unnamed` (U1205).
 - `intake playlist REF --as-pass` (U1184) takes one new account playlist as a
   sync pass of one. It is `crate sync land --only REF`, whole: the playlist
-  lands with its INBOX playlist, its twin and its mark, the run stops at the
+  lands with its INBOX playlist, unless it lives in a working folder (U1239),
+  its twin and its mark, the run stops at the
   landing's gate, and no job is queued by hand. REF is the playlist's URL, its
   id or its exact name on the account. The run is `sync land`'s once the pass
   starts: its record, its envelope, a refusal's included, and the ways on it
@@ -2248,7 +2250,8 @@ asked again. `crate sync land --pass-run` names the same way
 but rehearses and asks again. Whether the name is still free is asked again
 at the write. A plan made on a later day says so in the gate screen's `names
 dated` line. A landing of no pass, a label run's included, is dated today. A
-pass that swept your own account playlists also gives each its own INBOX
+pass that swept your own account playlists also gives each, but one that
+lives in a working folder (U1239, below), its own INBOX
 playlist, named as on the account with the landing's month and year at the
 end, lower case: `Melodic and Deep dec 26`. One whose name INBOX or the
 batch's own playlist already takes gets `Melodic and Deep dec 26 2`, an account
@@ -2284,7 +2287,8 @@ tracks go into no batch playlist either. They still join the collection, INBOX
 report name the playlist and what it gained. One Cratekit removed itself, or
 one gone because a landing was undone or an older library was put back, was not
 deleted by you, and there the landing makes a new one. `crate intake playlist
-REF --as-pass` on a playlist it can take still makes one. Where an account playlist
+REF --as-pass` on a playlist it can take still makes one, unless the playlist
+lives in a working folder, below. Where an account playlist
 already has two INBOX playlists from before this rule, the earliest landed is
 joined and the gate names the others. The gate shows each joined playlist with
 its tracks before, added and after, and any rename or return, all of them
@@ -2297,6 +2301,26 @@ not the landing's to remove, so take it off the playlist in rekordbox.
 `inbox split`, below, still makes its own playlists, and an
 intake tree on the xml bridge joins nothing: a second landing there still gets
 ` 2`.
+
+**A playlist that lives in a working folder stays out of INBOX** (U1239). A
+working folder is a top level rekordbox folder of your own, `TOOLBOX`, `GIG
+READY` or `WIP` say, and any folder in it. When the playlist an account
+playlist is paired with sits in one, or its permanent copy lands in one with
+this landing, the landing makes no INBOX playlist for it and joins none it has
+from before, which stays as it is and ages out. Its new tracks go into no batch
+playlist. They still join the collection, INBOX / Analyze and their genre, and
+reach the playlist itself: in the same landing when it makes the copy, else at
+the next `crate sync pair`. The gate names each under `kept out of INBOX` with
+where it lives and what it gained, and the sync's report says the same. It is
+read from the pair, never from the title. `Custom Playlists <year>`, a folder
+`outbound.twin_homes` or `outbound.twin_name_homes` names and a Cratekit tree
+are no working folders, and a playlist at rekordbox's root is in none: those
+keep their INBOX playlist. Where the paired playlist or its folder is gone from
+rekordbox, or the pairs cannot be read, the INBOX playlist is made as before
+and the landing says why (`intake-working-folder-not-found`). With the pairs
+unread it makes no permanent copy either, since the playlist may have one;
+`crate sync twins` makes it once they can be read. The xml bridge knows no
+pairs, so a landing there still makes one.
 
 **Land account playlists taken by hand as a pass lands them** (U1171). For a
 new account playlist not taken yet, `crate intake playlist REF --as-pass`
@@ -3218,7 +3242,8 @@ crate sync pair ACCOUNT_ID --rekordbox PLAYLIST_ID
 crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half on a copy
 ```
 
-- A custom account playlist lands as an INBOX playlist, which rotates into INBOX / Archive.
+- A custom account playlist lands as an INBOX playlist, which rotates into INBOX / Archive,
+  unless it lives in a working folder (U1239, above).
   Its **twin** is the permanent copy in `Custom Playlists <year>`. A landing
   writes the twin itself; `sync twins` makes one for every downloaded (taken)
   playlist already in a year folder on the account. `sync twins --job`
@@ -5925,7 +5950,8 @@ files are kept, and the gate counts such landings as `landings read as rolled
 back` while one holds a removal no review has offered or taken as history. A
 landing that made no playlist of its own (every track went to All Favorites
 and a month, or a label year, already there, U1121; it joined a batch
-playlist already there; or a set landed into its playlist from before) has
+playlist already there; a set landed into its playlist from before; or every
+track was for a paired playlist in a working folder, U1239) has
 nothing left to show it stood once every track is gone, and nothing tells a
 removal of its tracks from a restore that took them: its files are kept too,
 and the gate counts such landings apart as `landings with no playlist of

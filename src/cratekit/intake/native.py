@@ -297,6 +297,17 @@ class PlaylistPlan:
     #: Whether a person deleted its INBOX playlist, so none is written (U1217). Its
     #: tracks are still claimed, out of the batch, and still go to its twin.
     deleted: bool = False
+    #: The path it lives at in a working folder, ``TOOLBOX / Warm Up Grooves``, so
+    #: none is written either (U1239), and empty for any other.
+    working: str = ""
+    #: Why it gets an INBOX playlist all the same: its pair's playlist is gone, or
+    #: the pairs could not be read (U1239).
+    unhomed: str = ""
+
+    @property
+    def in_inbox(self) -> bool:
+        """Whether the landing writes an INBOX playlist for it, made or joined."""
+        return not self.deleted and not self.working
 
     def settled(self) -> inbox_join.Settled | None:
         """What the joined playlist reads once written, or None for a new one (U1217)."""
@@ -655,6 +666,10 @@ def _playlist_identity(one: PlaylistPlan) -> dict[str, Any]:
         identity["joined"] = one.joined.identity(settled)
     if one.deleted:
         identity["deleted"] = True
+    if one.working:
+        identity["lives"] = one.working
+    if one.unhomed:
+        identity["unhomed"] = one.unhomed
     return identity
 
 
@@ -784,7 +799,7 @@ def assert_names_still_free(db: Any, plan: NativePlan) -> None:
     write, so one another landing made since would take this batch's tracks.
     """
     if plan.makes_batch() and plan.playlist in {
-        one.name for one in plan.playlists if not one.deleted
+        one.name for one in plan.playlists if one.in_inbox
     }:
         # ONE NAME PER PLAYLIST THIS PLAN MAKES (U1162): two of one name would be
         # one playlist to every reader that finds a batch by its name.
@@ -801,7 +816,7 @@ def assert_names_still_free(db: Any, plan: NativePlan) -> None:
     held = set(native_plan.inbox_held(db, plan.root_id))
     named = [
         one.name for one in plan.playlists
-        if not one.deleted and (one.joined is None or one.name != one.joined.was)
+        if one.in_inbox and (one.joined is None or one.name != one.joined.was)
     ]
     if plan.playlist_named_free:
         named.append(plan.playlist)
@@ -991,7 +1006,7 @@ def apply_rows(
                 memberships = len(rb_writer.add_memberships(db, playlist, ordered))
                 playlist_id = str(playlist.ID)
             for one, ids in accounts:
-                if one.deleted:
+                if not one.in_inbox:
                     landed_for.append((one, ids))
                     continue
                 if one.joined is not None:
@@ -1081,7 +1096,8 @@ def apply_rows(
             landed=_landed_rows(
                 db, plan, added_ids,
                 _proof_playlists(
-                    playlist_id, written, placed, labels_written, before=playlists_before
+                    playlist_id, written, twins_written, placed, labels_written,
+                    before=playlists_before,
                 ),
                 before=playlists_before,
             ),
@@ -1184,6 +1200,8 @@ def _record_landing_commit(
         and not any(one.settled is not None for one in written)
         and not (set_written and set_written.playlist_id)
         and not (labels_written and labels_written.changed())
+        # A TWIN MADE WHERE NO INBOX PLAYLIST WAS (U1239) is a commit of its own.
+        and not twins_written
     ):
         return
     # THE BATCH PLAYLIST BY ID AND NAME (U111), so ``inbox rotate`` ages it
@@ -1225,16 +1243,14 @@ def _record_landing_commit(
             }
             for one in written
         ]
-    # EACH PLAYLIST A PERSON DELETED (U1217), with the rows made for it, which
-    # no INBOX playlist holds and ``analyze check --pass`` reads here.
-    if landed_for:
-        record.detail[inbox_join.DELETED_KEY] = [
-            {
-                ingest.INBOX_ACCOUNT_KEY: one.account, "name": one.account_name,
-                inbox_join.ADDED_KEY: [key for key in dict.fromkeys(ids) if key in made],
-            }
-            for one, ids in landed_for
-        ]
+    # EACH PLAYLIST A PERSON DELETED (U1217) OR THAT LIVES IN A WORKING FOLDER
+    # (U1239), with the rows it lists, which no INBOX playlist holds, so
+    # ``analyze check --pass`` and ``sync pair`` read them here.
+    outside = [(one, _outside_entry(one, ids, made)) for one, ids in landed_for]
+    for key, working in ((inbox_join.DELETED_KEY, False), (inbox_join.WORKING_KEY, True)):
+        entries = [entry for one, entry in outside if bool(one.working) is working]
+        if entries:
+            record.detail[key] = entries
     # EACH LABEL ROW'S PROVIDER TRACK (U150), so the account mirror fills this
     # batch's INBOX playlist from its own tracks.
     if labels_written is not None and labels_written.provider:
@@ -1299,6 +1315,19 @@ def _joined_entry(one: WrittenPlaylist, made: Collection[str]) -> dict[str, Any]
         inbox_join.ADDED_KEY: list(one.settled.adds),
         **({inbox_join.OWNED_KEY: owned} if owned else {}),
         **({inbox_join.GIVEN_KEY: one.given} if one.given != one.name else {}),
+    }
+
+
+def _outside_entry(one: PlaylistPlan, ids: Sequence[str], made: Collection[str]) -> dict[str, Any]:
+    """An account playlist with no INBOX playlist: the rows this landing made for it, and, for one
+    in a working folder, those the library held and where it lives."""
+    rows = list(dict.fromkeys(ids))
+    owned = [key for key in rows if key not in made] if one.working else []
+    return {
+        ingest.INBOX_ACCOUNT_KEY: one.account, "name": one.account_name,
+        inbox_join.ADDED_KEY: [key for key in rows if key in made],
+        **({inbox_join.OWNED_KEY: owned} if owned else {}),
+        **({inbox_join.LIVES_KEY: one.working} if one.working else {}),
     }
 
 
@@ -1709,11 +1738,13 @@ def _homed_rows(plan: NativePlan, by_target: Mapping[str, str]) -> tuple[str, ..
 
 
 def _proof_playlists(
-    playlist_id: str, written: Sequence[WrittenPlaylist], placed: placement.Placed | None,
-    labels: label_filing.Written | None, *, before: frozenset[str],
+    playlist_id: str, written: Sequence[WrittenPlaylist], copies: Sequence[Any],
+    placed: placement.Placed | None, labels: label_filing.Written | None, *,
+    before: frozenset[str],
 ) -> tuple[str, ...]:
     """The playlists whose making proves the landing stood (R-1037): the INBOX playlists
-    it MADE, or, when it made none, the hearts' and labels' it joined (U1121).
+    it MADE, or, when it made none, the permanent copies it made, as where each lives in
+    a working folder (U1239), or, with none of those, the hearts' and labels' it joined (U1121).
 
     The record keeps only those the landing made, those not in ``before``, and
     ``sync removed`` asks that EVERY ONE is still held, so a home playlist joins
@@ -1726,7 +1757,7 @@ def _proof_playlists(
         for one in (playlist_id, *(each.playlist_id for each in written))
         if one and str(one) not in before
     )
-    return inbox or _home_playlists(placed, labels)
+    return inbox or tuple(one.playlist_id for one in copies) or _home_playlists(placed, labels)
 
 
 def _home_playlists(

@@ -247,6 +247,52 @@ class Shut:
     #: U1204. The favourites playlist's name: a mapped top folder holding it is
     #: Cratekit's own.
     favorites: str = ""
+    #: U1239. The top folders ``outbound.twin_homes`` and ``outbound.twin_name_homes``
+    #: name, which are homes of twins and no working folder.
+    mapped: tuple[str, ...] = ()
+
+    def working(self, above: Sequence[tuple[str, str]]) -> bool:
+        """Whether the folders above a playlist, ``(row, name)`` nearest first, are a working folder's (U1239).
+
+        A WORKING FOLDER is a top level folder of the person's own, a keep folder
+        among them. A Cratekit tree wherever it hangs, a twins' year folder, another
+        app's folder and a folder a home setting names are not, nor is the root.
+        """
+        from cratekit.sync import removed
+
+        if not above:
+            return False
+        node, name = above[-1]
+        return not (
+            _not_the_persons(node, name, self)
+            or any(row in self.roots for row, _name in above)
+            or any(removed.same_name(name, one) for one in self.mapped)
+        )
+
+    def lives_in(self, db: Any, playlist_id: str) -> tuple[str, str]:
+        """Where a pair's rekordbox playlist lives, and why it lives nowhere (U1239).
+
+        The first is its path when that is in a working folder, ``TOOLBOX / Warm Up
+        Grooves``, and empty anywhere else. The second is set only when the playlist
+        or a folder above it is gone, so a landing can say why it makes an INBOX one.
+        """
+        found = playlist_pair.read_playlist(db, playlist_id)
+        if found is None or found.removed:
+            return "", "the rekordbox playlist it is paired with is gone"
+        if not found.plain:
+            return "", f"{found.name!r}, which it is paired with in rekordbox, is no ordinary playlist"
+        rows = [
+            db.get_playlist(ID=node)
+            for node in (playlist_id, *(node for node, _name in found.ancestors))
+        ]
+        top = str(getattr(rows[-1], "ParentID", None) or "")
+        if any(row is None or rb_writer.node_removed(row) for row in rows) or (
+            top and top not in rb_writer.ROOT_PARENT_SENTINELS
+        ):
+            return "", f"the folder that held {found.name!r}, its rekordbox playlist, is gone"
+        if not self.working(found.ancestors):
+            return "", ""
+        return " / ".join([*(name for _node, name in reversed(found.ancestors)), found.name]), ""
 
 
 def shut_for(cfg: config.Config, declared: Any, registry: Any) -> Shut:
@@ -258,6 +304,7 @@ def shut_for(cfg: config.Config, declared: Any, registry: Any) -> Shut:
     return Shut(
         roots=roots, names=names, keep=tuple(cfg.library.keep_folders or ()),
         favorites=placement.source_name(declared),
+        mapped=(*cfg.outbound.twin_homes.values(), *cfg.outbound.twin_name_homes.values()),
     )
 
 
@@ -527,19 +574,26 @@ def _one_named(
     return node, name, ""
 
 
-def _shut_why(node: str, name: str, shut: Shut) -> str:
-    """Why a top level folder is never a twin's home, by its row or its name, or ``""``."""
+def _not_the_persons(node: str, name: str, shut: Shut) -> bool:
+    """Whether a top level folder is one of Cratekit's trees, a twins' folder or another app's."""
     from cratekit.core import active_taxonomy
-    from cratekit.sync import pair_discover, removed
+    from cratekit.sync import pair_discover
 
     # BY NAME, since the folder may not be made yet.
     root = SimpleNamespace(ID=node, Name=name, ParentID="root", Attribute=1)
-    if (
+    return bool(
         node in shut.roots
         or name in shut.names
         or pair_discover.TWIN_FOLDER.fullmatch(name)
         or active_taxonomy.foreign_roots_in([root])
-    ):
+    )
+
+
+def _shut_why(node: str, name: str, shut: Shut) -> str:
+    """Why a top level folder is never a twin's home, by its row or its name, or ``""``."""
+    from cratekit.sync import removed
+
+    if _not_the_persons(node, name, shut):
         return (
             f"rekordbox's {name!r} is one of Cratekit's trees, a twins' folder or another "
             f"app's folder, {NOT_A_HOME}"
@@ -2143,6 +2197,9 @@ class LandingTwin:
     unread: str = ""
     #: U1204. The mapped folders the account does not hold, said as ``unread`` is.
     absent: tuple[str, ...] = ()
+    #: U1239. Its path when it is made in a working folder, so its account playlist
+    #: gets no INBOX playlist, which the landing's plan digests.
+    lives: str = ""
 
     def identity(self) -> dict[str, Any]:
         shown = {
@@ -2170,13 +2227,22 @@ def plan_landing(
     paired: Iterable[str],
     places: Places | None = None,
     shut: Shut | None = None,
+    unread: str = "",
 ) -> tuple[LandingTwin, ...]:
-    """The twin of each ``(account id, name)`` a landing writes an INBOX playlist for.
+    """The twin of each ``(account id, name)`` a landing brings tracks of.
 
     An already paired playlist gets none: its next ``sync pair`` brings the
     new rows through the landing's record (U128). Each goes to its home when
     ``places`` names one (U1133, :func:`home_of`), else to the year folder.
+    ``unread`` says why the pairs could not be read, and then none is made,
+    since a second twin could not be told from a first (U1239).
     """
+    if unread:
+        folder = Folder(year=str(year), name=folder_name(year))
+        return tuple(
+            LandingTwin(account_id, name, twin_name(name), folder, LEFT, why=unread)
+            for account_id, name in accounts
+        )
     held = set(paired)
     wanted = [(account_id, name) for account_id, name in accounts if account_id not in held]
     if not wanted:
@@ -2217,6 +2283,13 @@ def plan_landing(
                 home_why=home_why,
                 unread=where.unread,
                 absent=where.absent,
+                # A MAPPED HOME IS NONE, and a year folder by its name (U1239).
+                lives=(
+                    f"{folder.name} / {name}"
+                    if not why and folder.folder_id and not folder.top
+                    and stop.working([(folder.folder_id, folder.name)])
+                    else ""
+                ),
             )
         )
     return tuple(planned)
