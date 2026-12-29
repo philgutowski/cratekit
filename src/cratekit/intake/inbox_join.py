@@ -6,14 +6,15 @@ the name. THE FINDER HAS TWO HALVES, shared with any verb that asks which INBOX
 playlists belong to one account playlist: :func:`recorded` reads the standing
 landing records of every pass and answers each account identifier's playlists,
 the earliest landed first; :func:`find` asks one open library which of them is
-live, under INBOX or in Archive, and which it joins. NEVER BY NAME, and
-:func:`read` refuses a session record it cannot read, since that one may name
-the playlist.
+live, under INBOX or in Archive, and which it joins, given the folders
+``rotate.places`` answers. NEVER BY NAME, and ``batch_name.records``, which
+:func:`read` is handed, refuses a session record it cannot read, since that one
+may name the playlist.
 
 A LANDING TAKES NOTHING OFF. A track the account no longer lists keeps its
 place after the listed ones, and one a person took off stays off: a row an
 earlier job of the playlist listed and the playlist no longer holds is not
-added back (:class:`Earlier`). Where an earlier job cannot be read only the
+added back (``account_playlists.Earlier``). Where an earlier job cannot be read only the
 files the landing brings are added, and the gate says so.
 
 ONE A PERSON DELETED STAYS DELETED (:func:`deleted`): no later landing makes an
@@ -23,26 +24,22 @@ One Cratekit removed is not a person's, and there a landing makes a new one.
 WHEN A PLAYLIST LANDED is read here once for the landing's order and the
 rotation (:func:`raised`), so neither undoes the other.
 
-Layer: modules. It opens no database, and imports the landing only inside its
-functions, since the landing imports it.
+Layer: modules. It opens no database and imports nothing of the landing, which
+imports it: what joins and under which name are ``account_playlists.joining``'s
+and ``batch_name.joined_name``'s to say.
 """
 
 from __future__ import annotations
 
-import json
-from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import date, datetime, timedelta
-from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from datetime import datetime, timedelta
+from typing import Any
 
-from cratekit.core import config, jobs, rb_writer, session
-from cratekit.core.cause import CratekitError, Remedy, refuse
+from cratekit.core import rb_writer, session
+from cratekit.core.cause import Remedy, refuse
 from cratekit.intake import ingest
-from cratekit.write import playlist_pair, trees
-
-if TYPE_CHECKING:
-    from cratekit.intake.account_playlists import Claimed, Left, Member, Row
+from cratekit.write import playlist_pair
 
 #: What a landing's record says of a playlist it joined, beside the identifier
 #: and name every entry carries: that it joined, the content rows it added, and
@@ -66,6 +63,12 @@ MERGE_KEY = "inbox_merge"
 #: The verb that removed INBOX playlists for their age until U1120, recording no
 #: identifier, so a row it removed is known by when.
 _ROTATED = "inbox-rotate"
+
+#: ``crate intake unland``'s workflow, and where a removal's record and a
+#: landing's name their rows, spelled here since their homes import this module.
+_UNLANDED = "intake-unland"
+_REMOVED_ROWS = "collection_removed"
+_LANDED_ROWS = "collection_landed"
 
 #: The verbs that put an older library back, after which a playlist not there
 #: at all was never deleted by a person.
@@ -225,18 +228,16 @@ def _row_ids(record: session.SessionRecord, key: str) -> frozenset[str]:
 
 def _undone(records: Sequence[session.SessionRecord]) -> frozenset[str]:
     """Each playlist whose every landing ``crate intake unland`` took back whole."""
-    from cratekit.intake import native, unland  # noqa: PLC0415 - they import this module
-
     taken = frozenset().union(
         *(
-            _row_ids(one, unland.RECORDED_REMOVALS_KEY) for one in records
-            if one.workflow == unland.WORKFLOW and one.state in _STANDING
+            _row_ids(one, _REMOVED_ROWS) for one in records
+            if one.workflow == _UNLANDED and one.state in _STANDING
         )
     )
     found: set[str] = set()
     kept: set[str] = set()
     for record, entry in _entries(records):
-        made = _row_ids(record, native.LANDED_ROWS_KEY)
+        made = _row_ids(record, _LANDED_ROWS)
         (found if made and made <= taken else kept).add(str(entry["id"]))
     return frozenset(found - kept)
 
@@ -281,15 +282,12 @@ class Records:
     removals: Removals = Removals()
 
 
-def read(cfg: config.Config, *, strict: bool = True) -> Records:
-    """Every standing landing record, REFUSING one that cannot be read when ``strict``.
+def read(records: Sequence[session.SessionRecord]) -> Records:
+    """What the session records say, ``batch_name.records``'s, which REFUSES an unreadable one.
 
     A landing that claims no account playlist joins none, and asks only the
-    order, so it is not refused over a record it would not have used.
+    order, so it hands what could be read and is not refused over the rest.
     """
-    from cratekit.intake import batch_name  # noqa: PLC0415 - it imports the landing
-
-    records = batch_name.records(cfg) if strict else session.scan_log(cfg)[0]
     return Records(recorded(records), raised(records), removals(records))
 
 
@@ -311,50 +309,16 @@ class Found:
     others: tuple[tuple[str, str, str], ...] = ()
 
 
-def _places(db: Any, root_id: str, display: str | None) -> dict[str, str]:
-    """Each folder an INBOX playlist of the landings' may sit in, by identifier, and its place.
-
-    INBOX itself, its Archive (or the Old it replaced) and that folder's
-    years, as the rotation reads them. A folder of a person's own is none.
-    """
-    from cratekit.intake import rotate  # noqa: PLC0415 - it imports this module
-
-    def folders(parent: str) -> list[Any]:
-        return [
-            row for row in db.get_playlist(ParentID=parent)
-            if rb_writer.is_folder(row) and not rb_writer.node_removed(row)
-        ]
-
-    found = {str(root_id): ""}
-    children = folders(str(root_id))
-    archives = rotate.archive_kinds(children, display)
-    for row in children:
-        if str(row.ID) not in archives:
-            continue
-        found[str(row.ID)] = str(row.Name)
-        found.update(
-            {
-                str(year.ID): f"{row.Name} / {year.Name}"
-                for year in folders(str(row.ID))
-                if rotate.year_of(str(year.Name)) is not None
-            }
-        )
-    return found
-
-
-def find(
-    db: Any, root_id: str, known: Sequence[Recorded], *, display: str | None
-) -> Found | None:
+def find(db: Any, known: Sequence[Recorded], places: Mapping[str, str]) -> Found | None:
     """The one of ``known`` a landing joins on this library, or None when none is INBOX's.
 
     THE EARLIEST LANDED ONE DIRECTLY UNDER INBOX, else the earliest in
     Archive. One moved by hand anywhere else is the person's, left alone and
     never named, and whether none is there since a person deleted it is
-    :func:`deleted`'s to say. ``display`` is Archive's name.
+    :func:`deleted`'s to say. ``places`` is ``rotate.places``'s answer.
     """
     if not known:
         return None
-    places = _places(db, root_id, display)
     live: list[Found] = []
     for one in known:
         row = db.get_playlist(ID=one.playlist_id)
@@ -422,94 +386,6 @@ def _row_moment(value: Any) -> datetime | None:
     if isinstance(value, datetime):
         return value.astimezone().replace(tzinfo=None) if value.tzinfo is not None else value
     return local_moment(value) if isinstance(value, str) else None
-
-
-def asked_by_name(job_id: str, pass_name: str, known: Sequence[Recorded]) -> bool:
-    """Whether this landing is the pass a person asked for this playlist by name in (U1217).
-
-    ``crate intake playlist REF --as-pass`` is ``crate sync land --only REF``
-    (U1184), read off the command line of the run that queued the job, and only
-    until that pass has landed it once. A run that cannot be read asked for nothing.
-    """
-    from cratekit.intake import missing_cli  # noqa: PLC0415 - it imports the landing
-
-    if not pass_name or any(pass_name == name for one in known for name, _job in one.landings):
-        return False
-    with jobs.open_store() as store:
-        job = jobs.get(store, job_id)
-    if not missing_cli.in_pass(job, pass_name):
-        return False
-    # The run's own file, which only the layer above this one has a reader for.
-    run = config.state_path("run_state") / f"{(job.payload or {}).get(missing_cli.RUN_ID)}.json"
-    try:
-        argv = json.loads(run.read_text())["argv"] or ()
-    except (KeyError, TypeError, ValueError, OSError):
-        return False
-    return isinstance(argv, (list, tuple)) and any(str(arg).split("=", 1)[0] == "--only" for arg in argv)
-
-
-# ---------------------------------------------------------------------------
-# What an earlier landing listed
-# ---------------------------------------------------------------------------
-
-
-def _keys(ref: str, isrc: str | None, paths: Iterable[str]) -> frozenset[tuple[str, str]]:
-    """What one row of an account playlist is known by: its identifier, its ISRC, its files."""
-    from cratekit.acquire import match  # noqa: PLC0415 - beside its one use
-
-    named = (("ref", ref.strip()), ("isrc", match.isrc_token(isrc or "")))
-    return frozenset({*(one for one in named if one[1]), *(("file", str(path)) for path in paths)})
-
-
-class Earlier:
-    """What the earlier landings of a playlist listed, from their jobs, each read once."""
-
-    def __init__(self, cfg: config.Config) -> None:
-        self._cfg = cfg
-        self._queued: tuple[jobs.Job, ...] | None = None
-        self._read: dict[str, frozenset[tuple[str, str]]] = {}
-
-    def of(self, account: str, one: Recorded) -> tuple[frozenset[tuple[str, str]], str]:
-        """Every row an earlier landing could have put in ``one``, and why it cannot be said.
-
-        A row the job called missing or offered was landed for it, and one it
-        called owned with a file joined it; any other row never did. ANY JOB
-        NOT READ ANSWERS NOTHING, since the row it listed is the one in doubt.
-        """
-        from cratekit.intake import account_playlists as accounts  # noqa: PLC0415 - it imports the landing
-        from cratekit.intake import batch_name, missing_cli  # noqa: PLC0415 - the same
-
-        listed: set[tuple[str, str]] = set()
-        with jobs.open_store() as store:
-            if self._queued is None:
-                self._queued = tuple(batch_name.succeeded_intake_jobs(store, self._cfg))
-            for pass_name, job_id in dict.fromkeys(one.landings):
-                mine = [
-                    job for job in self._queued
-                    if job.handler_key == accounts.PLAYLIST_KEY
-                    and (job.job_id == job_id if job_id else missing_cli.in_pass(job, pass_name))
-                    and accounts.account_of(job) == account
-                ]
-                if not mine:
-                    return frozenset(), f"no finished job of {job_id or pass_name or 'an unnamed pass'} lists it"
-                for job in mine:
-                    if job.job_id not in self._read:
-                        try:
-                            source = accounts.read_source(store, job, "")
-                        except CratekitError as exc:
-                            return frozenset(), exc.cause.message
-                        self._read[job.job_id] = frozenset(
-                            key for row in source.rows
-                            if row.carried or (row.state == accounts.OWNED and row.paths)
-                            for key in row_keys(row)
-                        )
-                    listed |= self._read[job.job_id]
-        return frozenset(listed), ""
-
-
-def row_keys(row: Row) -> frozenset[tuple[str, str]]:
-    """:func:`_keys` of one row a job reported."""
-    return _keys(row.wanted.ref, row.wanted.isrc, row.paths)
 
 
 # ---------------------------------------------------------------------------
@@ -645,107 +521,6 @@ class Joined:
         return tuple(found)
 
 
-def new_name(found: Found, account_name: str, taken: Collection[str]) -> tuple[str, str]:
-    """The name the joined playlist takes, and the one the record says Cratekit gave it.
-
-    A NAME A PERSON GAVE IT STAYS. Otherwise it changes only when the account
-    playlist was renamed: the new name with the month it first landed, counted
-    past every name ``taken``. What ``crate playlist redate`` made of an old
-    given name is Cratekit's own.
-    """
-    from cratekit.intake import batch_name  # noqa: PLC0415 - it imports the landing
-
-    was, given = found.name, found.recorded.given
-    form = batch_name.account_form(given)
-    redated = batch_name.old_inbox_form(given) is not None and batch_name.account_form(was) == form
-    if was != given and not redated:
-        return was, given
-    if form is not None and form[0] == account_name:
-        return was, was
-    if given == account_name or batch_name.counted_from(given, account_name):
-        return was, was
-    if form is None:
-        landed = local_moment(found.recorded.started)
-        base = batch_name.dated(account_name, landed.date() if landed else date.today())
-    else:
-        base = f"{account_name} {form[1]}"
-    name = batch_name.free_inbox(base, set(taken) - {was})
-    return name, name
-
-
-def plan(
-    cfg: config.Config, db: Any, found: Found, claimed: Claimed, rows: Sequence[Row], *,
-    listed: tuple[frozenset[tuple[str, str]], str], landing: Mapping[Path, str], given: str,
-    template: Any,
-) -> tuple[Claimed, Joined]:
-    """``claimed`` as its live playlist takes it: every listed row found, and the ones left off.
-
-    A LISTED ROW IS THE ONE THE PLAYLIST HOLDS when any of its files is that
-    row's, or the match rule ties it to one, so none is added twice and each
-    takes its place. ``rows`` are the job's rows in order, ``listed`` what
-    :meth:`Earlier.of` answered and ``landing`` the content row each landing
-    file already has. ``cfg`` is the library the files are read on.
-    """
-    from cratekit.intake import account_playlists as accounts  # noqa: PLC0415 - it imports the landing
-
-    playlist = playlist_pair.read_playlist(db, found.recorded.playlist_id)
-    held = playlist.rows if playlist is not None else ()
-    ids = {row.content_id for row in held}
-    rules = trees.prefix_rules(cfg)
-    located = trees.index_active_rows(
-        [trees.ContentRow(row.content_id, row.path, False) for row in held],
-        root=cfg.library.root, prefix_map=rules,
-    )
-
-    def on_files(paths: Sequence[str]) -> str:
-        for one in trees.match_indexed_rows(paths, located, root=cfg.library.root, prefix_map=rules):
-            if one.content_id or one.content_ids:
-                return str(one.content_id or one.content_ids[0])
-        return ""
-
-    earlier, unread = listed
-    members: list[Member] = []
-    left: list[Left] = []
-    off: list[str] = []
-    for one in claimed.members:
-        if one.file is not None:
-            members.append(replace(one, row=landing.get(one.file, "")))
-            continue
-        here = on_files(one.paths) or one.row
-        members.append(replace(one, row=here))
-        if here not in ids and (unread or row_keys(rows[one.position - 1]) & earlier):
-            off.append(here)
-            left.append(one.left(EARLIER_UNREAD if unread else TAKEN_OFF))
-    files = {Path(path): one_id for path, each in located.items() for one_id in each[:1]}
-    answers = accounts.answering(list(files), template) if claimed.left and files else None
-    for one in claimed.left:
-        row = rows[one.position - 1]
-        here = on_files(row.paths)
-        tied = [here] if here else [files[path] for path in (answers(row.wanted) if answers else ())]
-        if not tied:
-            left.append(one)
-        members.extend(
-            accounts.Member(
-                position=one.position, row=key, artist=one.artist, title=one.title, state=one.state
-            )
-            for key in tied
-        )
-    new = {one.row for one in members if one.file is not None}
-    return (
-        replace(
-            claimed, members=tuple(sorted(members, key=lambda one: one.position)),
-            left=tuple(sorted(left, key=lambda one: one.position)),
-        ),
-        Joined(
-            playlist_id=found.recorded.playlist_id, was=found.name, given=given,
-            parent_id=found.parent_id,
-            before=playlist.memberships() if playlist is not None else (),
-            place=found.place, others=found.others,
-            off=tuple(key for key in dict.fromkeys(off) if key not in new), unread=unread,
-        ),
-    )
-
-
 # ---------------------------------------------------------------------------
 # The write
 # ---------------------------------------------------------------------------
@@ -809,8 +584,7 @@ def write(db: Any, one: Joined, name: str, wanted: Sequence[str], *, root: Any) 
 
 
 __all__ = [
-    "ADDED_KEY", "DELETED_KEY", "EARLIER_UNREAD", "Earlier", "Found", "GIVEN_KEY", "JOINED_KEY",
-    "Joined", "MERGE_KEY", "OWNED_KEY", "Recorded", "Records", "Removals", "Settled", "TAKEN_OFF",
-    "asked_by_name", "deleted", "find", "local_moment", "new_name", "plan", "raised", "read",
-    "recheck", "recorded", "removals", "row_keys", "write",
+    "ADDED_KEY", "DELETED_KEY", "EARLIER_UNREAD", "Found", "GIVEN_KEY", "JOINED_KEY", "Joined",
+    "MERGE_KEY", "OWNED_KEY", "Recorded", "Records", "Removals", "Settled", "TAKEN_OFF", "deleted",
+    "find", "local_moment", "raised", "read", "recheck", "recorded", "removals", "write",
 ]

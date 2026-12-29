@@ -56,7 +56,7 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Collection, Iterable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -65,7 +65,7 @@ from datetime import date, datetime, timezone
 from cratekit.acquire import listdoc
 from cratekit.core import config, jobs
 from cratekit.intake import cli as intake_cli
-from cratekit.intake import ingest, landing
+from cratekit.intake import inbox_join, ingest, landing
 
 #: The words for each kind of pass job, in the order they are joined.
 PLAYLISTS = "Tidal playlists"
@@ -325,6 +325,32 @@ def filed_folders(cfg: config.Config) -> dict[str, str]:
         if isinstance(kept, dict) and kept.get("batch") and kept.get("folder"):
             folders[str(kept["batch"])] = str(kept["folder"])
     return folders
+
+
+def joined_name(found: inbox_join.Found, account_name: str, taken: Collection[str]) -> tuple[str, str]:
+    """The name a joined INBOX playlist takes (U1217), and the one the record says Cratekit gave it.
+
+    A NAME A PERSON GAVE IT STAYS. Otherwise it changes only when the account
+    playlist was renamed: the new name with the month it first landed, counted
+    past every name ``taken``. What ``crate playlist redate`` made of an old
+    given name is Cratekit's own.
+    """
+    was, given = found.name, found.recorded.given
+    form = account_form(given)
+    redated = old_inbox_form(given) is not None and account_form(was) == form
+    if was != given and not redated:
+        return was, given
+    if form is not None and form[0] == account_name:
+        return was, was
+    if given == account_name or counted_from(given, account_name):
+        return was, was
+    if form is None:
+        landed = inbox_join.local_moment(found.recorded.started)
+        base = dated(account_name, landed.date() if landed else date.today())
+    else:
+        base = f"{account_name} {form[1]}"
+    name = free_inbox(base, set(taken) - {was})
+    return name, name
 
 
 def records(cfg: config.Config) -> list:

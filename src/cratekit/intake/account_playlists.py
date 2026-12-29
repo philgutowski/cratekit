@@ -21,6 +21,7 @@ Layer: modules.
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
@@ -28,13 +29,15 @@ from typing import Any, Callable, Iterable, Sequence
 
 from cratekit.acquire import match, match_cli
 from cratekit.core import config, jobs, session
-from cratekit.intake import batch_name, ingest, native
+from cratekit.core.cause import CratekitError
+from cratekit.intake import batch_name, inbox_join, ingest, native
 from cratekit.intake import cli as intake_cli
 from cratekit.intake.cli_identify import _note
 
 #: One row of an account playlist its INBOX playlist does not hold, and why:
 #: the row a set's playlist leaves out, which is the same five fields.
 from cratekit.intake.set_playlist import Left, _never_suppressed, _no_suppression_id
+from cratekit.write import playlist_pair, trees
 
 #: The report states a landing's files were downloaded for. ``owned`` and
 #: ``suppressed`` rows were never downloaded, so no file of the landing is theirs.
@@ -640,6 +643,162 @@ def resolve_owned(
     return tuple(kept), tuple(emptied)
 
 
+# ---------------------------------------------------------------------------
+# What an earlier landing listed, and what joins its INBOX playlist (U1217)
+# ---------------------------------------------------------------------------
+
+
+def _keys(ref: str, isrc: str | None, paths: Iterable[str]) -> frozenset[tuple[str, str]]:
+    """What one row of an account playlist is known by: its identifier, its ISRC, its files."""
+    named = (("ref", ref.strip()), ("isrc", match.isrc_token(isrc or "")))
+    return frozenset({*(one for one in named if one[1]), *(("file", str(path)) for path in paths)})
+
+
+class Earlier:
+    """What the earlier landings of a playlist listed, from their jobs, each read once."""
+
+    def __init__(self, cfg: config.Config) -> None:
+        self._cfg = cfg
+        self._queued: tuple[jobs.Job, ...] | None = None
+        self._read: dict[str, frozenset[tuple[str, str]]] = {}
+
+    def of(self, account: str, one: inbox_join.Recorded) -> tuple[frozenset[tuple[str, str]], str]:
+        """Every row an earlier landing could have put in ``one``, and why it cannot be said.
+
+        A row the job called missing or offered was landed for it, and one it
+        called owned with a file joined it; any other row never did. ANY JOB
+        NOT READ ANSWERS NOTHING, since the row it listed is the one in doubt.
+        """
+        from cratekit.intake import missing_cli  # noqa: PLC0415 - it imports this module
+
+        listed: set[tuple[str, str]] = set()
+        with jobs.open_store() as store:
+            if self._queued is None:
+                self._queued = tuple(batch_name.succeeded_intake_jobs(store, self._cfg))
+            for pass_name, job_id in dict.fromkeys(one.landings):
+                mine = [
+                    job for job in self._queued
+                    if job.handler_key == PLAYLIST_KEY
+                    and (job.job_id == job_id if job_id else missing_cli.in_pass(job, pass_name))
+                    and account_of(job) == account
+                ]
+                if not mine:
+                    return frozenset(), f"no finished job of {job_id or pass_name or 'an unnamed pass'} lists it"
+                for job in mine:
+                    if job.job_id not in self._read:
+                        try:
+                            source = read_source(store, job, "")
+                        except CratekitError as exc:
+                            return frozenset(), exc.cause.message
+                        self._read[job.job_id] = frozenset(
+                            key for row in source.rows
+                            if row.carried or (row.state == OWNED and row.paths)
+                            for key in row_keys(row)
+                        )
+                    listed |= self._read[job.job_id]
+        return frozenset(listed), ""
+
+
+def row_keys(row: Row) -> frozenset[tuple[str, str]]:
+    """:func:`_keys` of one row a job reported."""
+    return _keys(row.wanted.ref, row.wanted.isrc, row.paths)
+
+
+def asked_by_name(job_id: str, pass_name: str, known: Sequence[inbox_join.Recorded]) -> bool:
+    """Whether this landing is the pass a person asked for this playlist by name in (U1217).
+
+    ``crate intake playlist REF --as-pass`` is ``crate sync land --only REF``
+    (U1184), read off the command line of the run that queued the job, and only
+    until that pass has landed it once. A run that cannot be read asked for nothing.
+    """
+    from cratekit.intake import missing_cli  # noqa: PLC0415 - it imports this module
+
+    if not pass_name or any(pass_name == name for one in known for name, _job in one.landings):
+        return False
+    with jobs.open_store() as store:
+        job = jobs.get(store, job_id)
+    if not missing_cli.in_pass(job, pass_name):
+        return False
+    # The run's own file, which only the layer above this one has a reader for.
+    run = config.state_path("run_state") / f"{(job.payload or {}).get(missing_cli.RUN_ID)}.json"
+    try:
+        argv = json.loads(run.read_text())["argv"] or ()
+    except (KeyError, TypeError, ValueError, OSError):
+        return False
+    return isinstance(argv, (list, tuple)) and any(str(arg).split("=", 1)[0] == "--only" for arg in argv)
+
+
+def joining(
+    cfg: config.Config, db: Any, found: inbox_join.Found, claimed: Claimed, rows: Sequence[Row], *,
+    listed: tuple[frozenset[tuple[str, str]], str], landing: dict[Path, str], given: str,
+    template: Any,
+) -> tuple[Claimed, inbox_join.Joined]:
+    """``claimed`` as its live playlist takes it: every listed row found, and the ones left off.
+
+    A LISTED ROW IS THE ONE THE PLAYLIST HOLDS when any of its files is that
+    row's, or the match rule ties it to one, so none is added twice and each
+    takes its place. ``rows`` are the job's rows in order, ``listed`` what
+    :meth:`Earlier.of` answered and ``landing`` the content row each landing
+    file already has. ``cfg`` is the library the files are read on.
+    """
+    playlist = playlist_pair.read_playlist(db, found.recorded.playlist_id)
+    held = playlist.rows if playlist is not None else ()
+    ids = {row.content_id for row in held}
+    rules = trees.prefix_rules(cfg)
+    located = trees.index_active_rows(
+        [trees.ContentRow(row.content_id, row.path, False) for row in held],
+        root=cfg.library.root, prefix_map=rules,
+    )
+
+    def on_files(paths: Sequence[str]) -> str:
+        for one in trees.match_indexed_rows(paths, located, root=cfg.library.root, prefix_map=rules):
+            if one.content_id or one.content_ids:
+                return str(one.content_id or one.content_ids[0])
+        return ""
+
+    earlier, unread = listed
+    members: list[Member] = []
+    left: list[Left] = []
+    off: list[str] = []
+    for one in claimed.members:
+        if one.file is not None:
+            members.append(replace(one, row=landing.get(one.file, "")))
+            continue
+        here = on_files(one.paths) or one.row
+        members.append(replace(one, row=here))
+        if here not in ids and (unread or row_keys(rows[one.position - 1]) & earlier):
+            off.append(here)
+            left.append(one.left(inbox_join.EARLIER_UNREAD if unread else inbox_join.TAKEN_OFF))
+    files = {Path(path): one_id for path, each in located.items() for one_id in each[:1]}
+    answers = answering(list(files), template) if claimed.left and files else None
+    for one in claimed.left:
+        row = rows[one.position - 1]
+        here = on_files(row.paths)
+        tied = [here] if here else [files[path] for path in (answers(row.wanted) if answers else ())]
+        if not tied:
+            left.append(one)
+        members.extend(
+            Member(
+                position=one.position, row=key, artist=one.artist, title=one.title, state=one.state
+            )
+            for key in tied
+        )
+    new = {one.row for one in members if one.file is not None}
+    return (
+        replace(
+            claimed, members=tuple(sorted(members, key=lambda one: one.position)),
+            left=tuple(sorted(left, key=lambda one: one.position)),
+        ),
+        inbox_join.Joined(
+            playlist_id=found.recorded.playlist_id, was=found.name, given=given,
+            parent_id=found.parent_id,
+            before=playlist.memberships() if playlist is not None else (),
+            place=found.place, others=found.others,
+            off=tuple(key for key in dict.fromkeys(off) if key not in new), unread=unread,
+        ),
+    )
+
+
 def left_warning(left: Sequence[tuple[str, Left]]) -> list[dict[str, str]]:
     """The one warning naming every account playlist track its INBOX playlist does not hold."""
     if not left:
@@ -704,7 +863,6 @@ def _job_refused(
 
 
 def _job_or_none(store, job_id: str) -> jobs.Job | None:
-    from cratekit.core.cause import CratekitError  # noqa: PLC0415 - kept beside its one use
 
     if not job_id:
         return None
@@ -726,7 +884,6 @@ def _asked_or_refuse(cfg: config.Config, unnamed: Sequence[jobs.Job]) -> dict[st
     ONE LISTING NAMES THEM ALL, the sweep's own reading (U1205). NOT ANSWERED
     IS NOT NOT LISTED: each refuses in its own words with its own way on.
     """
-    from cratekit.core.cause import CratekitError  # noqa: PLC0415 - kept beside its one use
     from cratekit.label import catalogue  # noqa: PLC0415 - labels is toggleable
     from cratekit.sync import playlists  # noqa: PLC0415 - sync imports this package
 

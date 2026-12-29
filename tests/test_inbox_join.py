@@ -299,7 +299,7 @@ def test_a_new_name_another_playlist_holds_is_counted_past_it(inbox):
 )
 def test_the_name_a_joined_playlist_takes(was, given, account, said):
     known = inbox_join.Recorded("5", given, "2026-08-09T12:00:00Z")
-    name, _given = inbox_join.new_name(inbox_join.Found(known, was, "1"), account, [was, given])
+    name, _given = batch_name.joined_name(inbox_join.Found(known, was, "1"), account, [was, given])
     assert name == said
 
 
@@ -431,7 +431,7 @@ def test_one_whose_landing_was_undone_is_no_persons_deletion(inbox, monkeypatch,
         ["intake", "unland", "--rows", str(rows)], unland_cli.CONFIRM_GATE)
     assert code == int(ExitCode.OK), done
     made = _deletes(inbox, WARMUP)
-    read = inbox_join.read(inbox.cfg)
+    read = inbox_join.read(batch_name.records(inbox.cfg))
     assert read.removals.undone == {made}
     _acted, shown = inbox.lands({A: ("Sunset Warmup", ("One", "Two"))}, "Two")
     assert inbox.reads() == {WARMUP: ["Two"]}
@@ -497,14 +497,14 @@ def test_one_asked_for_by_name_is_made_again_once(inbox):
     # Deleted again, that same pass landing a late file is no second asking.
     _deletes(inbox, WARMUP)
     acct._staged(inbox.cfg, inbox.silence, "Three")
-    known = inbox_join.read(inbox.cfg).by_account[A]
+    known = inbox_join.read(batch_name.records(inbox.cfg)).by_account[A]
     (job,) = [j for j in _jobs(inbox.cfg) if missing_cli.in_pass(j, missing_cli.synced_name(RUNS[1]))]
     pass_name = missing_cli.synced_name(RUNS[1])
-    assert not inbox_join.asked_by_name(job.job_id, pass_name, known)
+    assert not account_playlists.asked_by_name(job.job_id, pass_name, known)
     # Before that landing it was, and only by a run that can be read.
-    assert inbox_join.asked_by_name(job.job_id, pass_name, [])
+    assert account_playlists.asked_by_name(job.job_id, pass_name, [])
     gates.run_path(RUNS[1]).write_text("[]")
-    assert not inbox_join.asked_by_name(job.job_id, pass_name, [])
+    assert not account_playlists.asked_by_name(job.job_id, pass_name, [])
 
 
 def test_what_proves_a_persons_deletion():
@@ -626,9 +626,9 @@ def test_the_finder_itself_refuses_a_record_it_cannot_read_unless_it_joins_nothi
     _first(inbox, "One")
     (session.log_dir(inbox.cfg) / "9999-damaged.json").write_text("{")
     with pytest.raises(CratekitError) as refused:
-        inbox_join.read(inbox.cfg)
+        inbox_join.read(batch_name.records(inbox.cfg))
     assert refused.value.cause.reason == "internal-error"
-    assert set(inbox_join.read(inbox.cfg, strict=False).by_account) == {A}
+    assert set(inbox_join.read(session.scan_log(inbox.cfg)[0]).by_account) == {A}
 
 
 def test_a_playlist_of_the_name_no_record_names_is_never_joined(inbox):
@@ -641,10 +641,10 @@ def test_a_playlist_of_the_name_no_record_names_is_never_joined(inbox):
 def test_a_joined_playlist_changed_since_the_plan_refuses_before_anything_is_written(inbox, stale):
     _first(inbox, "One", "Two")
     with acct._opened(inbox.cfg) as db:
-        known = inbox_join.read(inbox.cfg).by_account[A]
-        found = inbox_join.find(db, inbox.root_id, known, display=ARCHIVE)
+        known = inbox_join.read(batch_name.records(inbox.cfg)).by_account[A]
+        found = inbox_join.find(db, known, rotate.places(db, inbox.root_id, ARCHIVE))
         claimed = account_playlists.Claimed(WARMUP, "Sunset Warmup", A)
-        _claimed, joined = inbox_join.plan(
+        _claimed, joined = account_playlists.joining(
             inbox.cfg, db, found, claimed, (), listed=(frozenset(), ""), landing={}, given=WARMUP,
             template=None)
         inbox_join.recheck(db, [joined])
@@ -935,10 +935,14 @@ def test_a_pass_landing_again_with_no_new_file_of_a_playlist_leaves_it_alone(inb
 
 def test_the_verbs_that_explain_a_playlist_gone_are_the_ones_that_run():
     from cratekit.core import restore
+    from cratekit.intake import unland
     from cratekit.modules.tools import backup
     from cratekit.write import rebuild
 
     assert inbox_join._ROTATED == rotate.WORKFLOW
+    assert inbox_join._UNLANDED == unland.WORKFLOW
+    assert inbox_join._REMOVED_ROWS == rb_writer.RECORDED_REMOVALS_KEY
+    assert inbox_join._LANDED_ROWS == native.LANDED_ROWS_KEY
     assert inbox_join._RECOVERIES == {
         backup.RESTORE_WORKFLOW, restore.CAPTURE_RESTORE_WORKFLOW, restore.BARE_METAL_WORKFLOW,
         rebuild.REBUILD_WORKFLOW,

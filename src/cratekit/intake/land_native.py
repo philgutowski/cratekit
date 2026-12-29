@@ -31,6 +31,7 @@ from cratekit.intake import (
     native,
     rehearsal_rule,
     rehearsal_verbs,
+    rotate,
     set_playlist,
     shelve,
 )
@@ -1084,14 +1085,17 @@ def native_planner(
                     reads, db, set_job_id, root_id, inbox_name, keep_id=batch_playlist_id
                 )
             # THE INBOX PLAYLIST EACH ACCOUNT PLAYLIST HAS (U1217), by the records.
-            landed = inbox_join.read(reads, strict=bool(claims))
+            landed = inbox_join.read(
+                batch_name.records(reads) if claims else session.scan_log(reads)[0]
+            )
             wanted = account_playlists.one_each(claims)
-            display = inbox_order.archive_display(declared)
             root_id = native.anchored_intake_root(db, tree_id, registry)
+            display = inbox_order.archive_display(declared)
+            places = rotate.places(db, root_id, display)
             joins = {
                 account: found for one in wanted
                 if (account := one.source.playlist_id) in landed.by_account
-                and (found := inbox_join.find(db, root_id, landed.by_account[account], display=display))
+                and (found := inbox_join.find(db, landed.by_account[account], places))
             }
             # ONE A PERSON DELETED IS NEVER MADE AGAIN, unless asked for by name.
             gone = frozenset(
@@ -1099,7 +1103,7 @@ def native_planner(
                 if (account := one.source.playlist_id) in landed.by_account
                 and account not in joins
                 and inbox_join.deleted(db, landed.by_account[account], landed.removals)
-                and not inbox_join.asked_by_name(
+                and not account_playlists.asked_by_name(
                     one.source.job_id, ctx.args.pass_name or "", landed.by_account[account]
                 )
             )
@@ -1259,7 +1263,7 @@ def _native_split(
     for claim in claims:
         account = claim.source.playlist_id
         if account in joins:
-            given[account] = inbox_join.new_name(
+            given[account] = batch_name.joined_name(
                 joins[account], claim.source.name, [*held, batch]
             )
             held.append(given[account][0])
@@ -1280,7 +1284,7 @@ def _native_split(
     resolved, emptied = account_playlists.resolve_owned(
         cfg, named, native.candidate_rows(db, names)
     )
-    earlier = inbox_join.Earlier(records)
+    earlier = account_playlists.Earlier(records)
     rows = {one.source.playlist_id: one.source.rows for one in claims}
     planned: list[native.PlaylistPlan] = []
     for claimed in resolved:
@@ -1288,7 +1292,7 @@ def _native_split(
         if claimed.playlist_id in joins:
             found = joins[claimed.playlist_id]
             on_rows = native.content_ids_for(db, cfg, [target / one.name for one in claimed.files])
-            claimed, joined = inbox_join.plan(
+            claimed, joined = account_playlists.joining(
                 records, db, found, claimed, rows[claimed.playlist_id],
                 listed=earlier.of(claimed.playlist_id, found.recorded),
                 landing={

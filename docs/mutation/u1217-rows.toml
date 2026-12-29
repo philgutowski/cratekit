@@ -21,12 +21,18 @@ new = '''key=lambda one: (one.started, one.session_id), reverse=True):'''
 
 [[rows]]
 id = "R3_unread_record_trusted"
-description = "read: a session record that cannot be read is passed over"
-file = "src/cratekit/intake/inbox_join.py"
+description = "the records the finder is handed: one that cannot be read is passed over"
+file = "src/cratekit/intake/batch_name.py"
 surface = "user"
 tests = ["tests/test_inbox_join.py::test_the_finder_itself_refuses_a_record_it_cannot_read_unless_it_joins_nothing"]
-old = '''batch_name.records(cfg) if strict else session.scan_log(cfg)[0]'''
-new = '''session.scan_log(cfg)[0]'''
+old = '''    if unreadable:
+        raise refuse(
+            "internal-error",
+            f"{session.unread_clause(unreadable, cfg)}, so no batch name'''
+new = '''    if False:
+        raise refuse(
+            "internal-error",
+            f"{session.unread_clause(unreadable, cfg)}, so no batch name'''
 
 [[rows]]
 id = "R4_deleted_joined"
@@ -50,17 +56,17 @@ new = '''        if parent:
 
 [[rows]]
 id = "R6_archive_unread"
-description = "_places: Archive's years are not asked, so an archived one is made again"
-file = "src/cratekit/intake/inbox_join.py"
+description = "places: Archive's years are not asked, so an archived one is made again"
+file = "src/cratekit/intake/rotate.py"
 surface = "user"
 tests = ["tests/test_inbox_join.py::test_an_archived_one_comes_back_to_inbox_and_is_joined_there"]
-old = '''                if rotate.year_of(str(year.Name)) is not None'''
-new = '''                if rotate.year_of(str(year.Name)) == 0'''
+old = '''                if year_of(str(year.Name)) is not None'''
+new = '''                if year_of(str(year.Name)) == 0'''
 
 [[rows]]
 id = "R7_hand_removed_back"
 description = "plan: a track taken off by hand is added back"
-file = "src/cratekit/intake/inbox_join.py"
+file = "src/cratekit/intake/account_playlists.py"
 surface = "user"
 tests = ["tests/test_inbox_join.py::test_a_track_taken_off_by_hand_stays_off_and_is_named"]
 old = '''if here not in ids and (unread or row_keys(rows[one.position - 1]) & earlier):'''
@@ -69,7 +75,7 @@ new = '''if here not in ids and unread:'''
 [[rows]]
 id = "R8_unread_job_adds_all"
 description = "plan: an earlier job not read adds every owned row"
-file = "src/cratekit/intake/inbox_join.py"
+file = "src/cratekit/intake/account_playlists.py"
 surface = "user"
 tests = ["tests/test_inbox_join.py::test_an_earlier_job_that_cannot_be_read_adds_only_the_landings_files_and_says_so"]
 old = '''if here not in ids and (unread or row_keys(rows[one.position - 1]) & earlier):'''
@@ -78,7 +84,7 @@ new = '''if here not in ids and row_keys(rows[one.position - 1]) & earlier:'''
 [[rows]]
 id = "R9_newly_owned_left_off"
 description = "plan: every listed row the playlist lacks is left off, the newly listed too"
-file = "src/cratekit/intake/inbox_join.py"
+file = "src/cratekit/intake/account_playlists.py"
 surface = "user"
 tests = ["tests/test_inbox_join.py::test_a_track_the_library_already_held_joins_when_no_earlier_landing_listed_it"]
 old = '''if here not in ids and (unread or row_keys(rows[one.position - 1]) & earlier):'''
@@ -116,7 +122,7 @@ new = '''    return False
 [[rows]]
 id = "R13_persons_name_lost"
 description = "new_name: a name a person gave is replaced by the account's"
-file = "src/cratekit/intake/inbox_join.py"
+file = "src/cratekit/intake/batch_name.py"
 surface = "user"
 tests = ["tests/test_inbox_join.py::test_a_name_a_person_gave_it_stays_through_every_later_landing"]
 old = '''    if was != given and not redated:'''

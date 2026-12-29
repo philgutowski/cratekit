@@ -600,6 +600,35 @@ def archive_kinds(children: Iterable[Any], display: str | None) -> dict[str, str
     return kinds
 
 
+def places(db: Any, root_id: str, display: str | None) -> dict[str, str]:
+    """Each folder an INBOX playlist of the landings' may sit in, by identifier, and its place.
+
+    INBOX itself, its Archive (or the Old it replaced) and that folder's
+    years. A folder of a person's own is none. What ``inbox_join.find`` is handed (U1217).
+    """
+    def folders(parent: str) -> list[Any]:
+        return [
+            row for row in db.get_playlist(ParentID=parent)
+            if rb_writer.is_folder(row) and not rb_writer.node_removed(row)
+        ]
+
+    found = {str(root_id): ""}
+    children = folders(str(root_id))
+    archives = archive_kinds(children, display)
+    for row in children:
+        if str(row.ID) not in archives:
+            continue
+        found[str(row.ID)] = str(row.Name)
+        found.update(
+            {
+                str(year.ID): f"{row.Name} / {year.Name}"
+                for year in folders(str(row.ID))
+                if year_of(str(year.Name)) is not None
+            }
+        )
+    return found
+
+
 #: Why each kind of node Archive and the Old folder hold is left where it is (U1120).
 _KEPT_FOLDER = (
     "a folder is never a batch, nothing inside it is filed or rotated, and it keeps "
