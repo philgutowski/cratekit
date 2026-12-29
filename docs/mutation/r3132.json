@@ -1,14 +1,14 @@
 {
   "name": "r3132",
   "pass_kind": "full",
-  "branch": "cloud/1955-second-row-owed-after-stop",
-  "head": "7c59a1bb9",
-  "when": "2026-12-27 01:02 UTC",
+  "branch": "local/1955-trial",
+  "head": "aec0cf2b2",
+  "when": "2026-12-29 03:42 UTC",
   "valid": true,
   "invalid_reason": "",
-  "baseline_collected": 33236,
+  "baseline_collected": 34422,
   "baseline_exit": 1,
-  "pytest_runs": 12,
+  "pytest_runs": 17,
   "state_guarded": "~/.config/cratekit (0 entries); ~/.local/state/cratekit (0 entries); the names directly under / (25)",
   "reused_rows": 0,
   "known_failures": 28,
@@ -16,8 +16,8 @@
   "temp_place": "disk",
   "temp_on_disk": 0,
   "baseline_source": "read",
-  "baseline_note": "read from the battery's verdict, `.cloud-battery/verdict.json`, written by `cloud_battery.py compare` at 2026-12-27 01:02 UTC for commit `7c59a1bb9e49`: the same commit on a clean tree, the same machine, checkout and interpreter, and the same known failures file",
-  "subset_baselines": 1,
+  "baseline_note": "read from the battery's verdict, `.cloud-battery/verdict.json`, written by `cloud_battery.py compare` at 2026-12-29 03:42 UTC for commit `aec0cf2b2cae`: the same commit on a clean tree, the same machine, checkout and interpreter, and the same known failures file",
+  "subset_baselines": 6,
   "control": {
     "id": "NULL_CONTROL",
     "description": "Automatic control: append a comment line to src/cratekit/sync/pair_plan.py. Semantically empty, so it must kill zero. Any death here means the measuring apparatus is broken, not the code.",
@@ -30,8 +30,8 @@
     "subset_reason": "full suite",
     "status": "zero",
     "deaths": 0,
-    "collected": 33236,
-    "baseline_collected": 33236,
+    "collected": 34422,
+    "baseline_collected": 34422,
     "collect_drift": false,
     "collect_errors": [],
     "killed": [],
@@ -53,25 +53,20 @@
       "pairs_with": null,
       "fingerprint": "47126783d5100683",
       "subset": [
-        "tests/test_sync_pair_unread_place.py"
+        "tests/test_sync_pair_unread_place.py::test_each_row_a_stopped_sync_added_beside_it_stays_before_it"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 9,
-      "collected": 331,
-      "baseline_collected": 331,
+      "deaths": 4,
+      "collected": 4,
+      "baseline_collected": 4,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
-        "tests/test_sync_pair_unread_place.py::test_a_second_stop_adding_another_forgets_none",
-        "tests/test_sync_pair_unread_place.py::test_a_side_skipped_after_that_stop_forgets_neither[skipped0]",
-        "tests/test_sync_pair_unread_place.py::test_a_side_skipped_after_that_stop_forgets_neither[skipped1]",
-        "tests/test_sync_pair_unread_place.py::test_a_side_skipped_after_that_stop_forgets_neither[skipped2]",
         "tests/test_sync_pair_unread_place.py::test_each_row_a_stopped_sync_added_beside_it_stays_before_it[432561-6-apply]",
         "tests/test_sync_pair_unread_place.py::test_each_row_a_stopped_sync_added_beside_it_stays_before_it[432561-6-skip]",
         "tests/test_sync_pair_unread_place.py::test_each_row_a_stopped_sync_added_beside_it_stays_before_it[4325671-67-apply]",
-        "tests/test_sync_pair_unread_place.py::test_each_row_a_stopped_sync_added_beside_it_stays_before_it[4325671-67-skip]",
-        "tests/test_sync_pair_unread_place.py::test_one_of_the_two_moved_on_tidal_since_keeps_tidals_place[543216-543261]"
+        "tests/test_sync_pair_unread_place.py::test_each_row_a_stopped_sync_added_beside_it_stays_before_it[4325671-67-skip]"
       ],
       "promoted": false,
       "subset_deaths": null,
@@ -90,25 +85,20 @@
       "pairs_with": null,
       "fingerprint": "614b43e51ae85a81",
       "subset": [
-        "tests/test_sync_pair_unread_place.py"
+        "tests/test_sync_pair_unread_place.py::test_each_row_a_stopped_sync_added_beside_it_stays_before_it"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 9,
-      "collected": 331,
-      "baseline_collected": 331,
+      "deaths": 4,
+      "collected": 4,
+      "baseline_collected": 4,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
-        "tests/test_sync_pair_unread_place.py::test_a_second_stop_adding_another_forgets_none",
-        "tests/test_sync_pair_unread_place.py::test_a_side_skipped_after_that_stop_forgets_neither[skipped0]",
-        "tests/test_sync_pair_unread_place.py::test_a_side_skipped_after_that_stop_forgets_neither[skipped1]",
-        "tests/test_sync_pair_unread_place.py::test_a_side_skipped_after_that_stop_forgets_neither[skipped2]",
         "tests/test_sync_pair_unread_place.py::test_each_row_a_stopped_sync_added_beside_it_stays_before_it[432561-6-apply]",
         "tests/test_sync_pair_unread_place.py::test_each_row_a_stopped_sync_added_beside_it_stays_before_it[432561-6-skip]",
         "tests/test_sync_pair_unread_place.py::test_each_row_a_stopped_sync_added_beside_it_stays_before_it[4325671-67-apply]",
-        "tests/test_sync_pair_unread_place.py::test_each_row_a_stopped_sync_added_beside_it_stays_before_it[4325671-67-skip]",
-        "tests/test_sync_pair_unread_place.py::test_one_of_the_two_moved_on_tidal_since_keeps_tidals_place[543216-543261]"
+        "tests/test_sync_pair_unread_place.py::test_each_row_a_stopped_sync_added_beside_it_stays_before_it[4325671-67-skip]"
       ],
       "promoted": false,
       "subset_deaths": null,
@@ -127,25 +117,20 @@
       "pairs_with": null,
       "fingerprint": "450daac879f60e93",
       "subset": [
-        "tests/test_sync_pair_unread_place.py"
+        "tests/test_sync_pair_unread_place.py::test_each_row_a_stopped_sync_added_beside_it_stays_before_it"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 9,
-      "collected": 331,
-      "baseline_collected": 331,
+      "deaths": 4,
+      "collected": 4,
+      "baseline_collected": 4,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
-        "tests/test_sync_pair_unread_place.py::test_a_second_stop_adding_another_forgets_none",
-        "tests/test_sync_pair_unread_place.py::test_a_side_skipped_after_that_stop_forgets_neither[skipped0]",
-        "tests/test_sync_pair_unread_place.py::test_a_side_skipped_after_that_stop_forgets_neither[skipped1]",
-        "tests/test_sync_pair_unread_place.py::test_a_side_skipped_after_that_stop_forgets_neither[skipped2]",
         "tests/test_sync_pair_unread_place.py::test_each_row_a_stopped_sync_added_beside_it_stays_before_it[432561-6-apply]",
         "tests/test_sync_pair_unread_place.py::test_each_row_a_stopped_sync_added_beside_it_stays_before_it[432561-6-skip]",
         "tests/test_sync_pair_unread_place.py::test_each_row_a_stopped_sync_added_beside_it_stays_before_it[4325671-67-apply]",
-        "tests/test_sync_pair_unread_place.py::test_each_row_a_stopped_sync_added_beside_it_stays_before_it[4325671-67-skip]",
-        "tests/test_sync_pair_unread_place.py::test_one_of_the_two_moved_on_tidal_since_keeps_tidals_place[543216-543261]"
+        "tests/test_sync_pair_unread_place.py::test_each_row_a_stopped_sync_added_beside_it_stays_before_it[4325671-67-skip]"
       ],
       "promoted": false,
       "subset_deaths": null,
@@ -164,13 +149,13 @@
       "pairs_with": null,
       "fingerprint": "37eea2633ef45f8e",
       "subset": [
-        "tests/test_sync_pair_unread_place.py"
+        "tests/test_sync_pair_unread_place.py::test_known_wrong_beside_one_a_person_added_on_tidal_that_does_not_read_either"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 1,
-      "collected": 331,
-      "baseline_collected": 331,
+      "collected": 2,
+      "baseline_collected": 2,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -193,13 +178,13 @@
       "pairs_with": null,
       "fingerprint": "77ded45736d6bfcb",
       "subset": [
-        "tests/test_sync_pair_unread_place.py"
+        "tests/test_sync_pair_unread_place.py::test_one_the_stopped_syncs_own_order_put_behind_one_stays_behind"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 2,
-      "collected": 331,
-      "baseline_collected": 331,
+      "collected": 2,
+      "baseline_collected": 2,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -223,13 +208,13 @@
       "pairs_with": null,
       "fingerprint": "4cc62ae6737fa932",
       "subset": [
-        "tests/test_sync_pair_unread_place.py"
+        "tests/test_sync_pair_unread_place.py::test_a_second_stop_adding_another_forgets_none"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 1,
-      "collected": 331,
-      "baseline_collected": 331,
+      "collected": 1,
+      "baseline_collected": 1,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -252,13 +237,13 @@
       "pairs_with": null,
       "fingerprint": "eed23a4b5de44c54",
       "subset": [
-        "tests/test_sync_pair_unread_place.py"
+        "tests/test_sync_pair_unread_place.py::test_each_row_a_stopped_sync_added_beside_it_stays_before_it"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 2,
-      "collected": 331,
-      "baseline_collected": 331,
+      "collected": 4,
+      "baseline_collected": 4,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
@@ -282,17 +267,16 @@
       "pairs_with": null,
       "fingerprint": "911a2d23436c22a8",
       "subset": [
-        "tests/test_sync_pair_unread_place.py"
+        "tests/test_sync_pair_unread_place.py::test_one_of_the_two_moved_on_tidal_since_keeps_tidals_place"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 2,
-      "collected": 331,
-      "baseline_collected": 331,
+      "deaths": 1,
+      "collected": 2,
+      "baseline_collected": 2,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
-        "tests/test_sync_pair_unread_place.py::test_of_two_added_so_that_traded_places_on_tidal_neither_is_moved",
         "tests/test_sync_pair_unread_place.py::test_one_of_the_two_moved_on_tidal_since_keeps_tidals_place[432165-432165]"
       ],
       "promoted": false,
@@ -312,38 +296,20 @@
       "pairs_with": null,
       "fingerprint": "783c91f9a131b691",
       "subset": [
-        "tests/test_sync_pair_unread_place.py"
+        "tests/test_sync_pair_unread_place.py::test_each_row_a_stopped_sync_added_beside_it_stays_before_it"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 22,
-      "collected": 331,
-      "baseline_collected": 331,
+      "deaths": 4,
+      "collected": 4,
+      "baseline_collected": 4,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
-        "tests/test_sync_pair_unread_place.py::test_a_row_the_stopped_sync_added_and_taken_off_since_stays_off",
-        "tests/test_sync_pair_unread_place.py::test_a_second_stop_adding_another_forgets_none",
-        "tests/test_sync_pair_unread_place.py::test_a_side_skipped_after_that_stop_forgets_neither[skipped0]",
-        "tests/test_sync_pair_unread_place.py::test_a_side_skipped_after_that_stop_forgets_neither[skipped1]",
-        "tests/test_sync_pair_unread_place.py::test_a_side_skipped_after_that_stop_forgets_neither[skipped2]",
-        "tests/test_sync_pair_unread_place.py::test_a_stop_before_its_first_move_forgets_no_place[14325-14325-apply]",
-        "tests/test_sync_pair_unread_place.py::test_a_stop_before_its_first_move_forgets_no_place[43215-43251-apply]",
-        "tests/test_sync_pair_unread_place.py::test_a_stop_before_its_first_move_forgets_no_place[43215-43251-skip]",
-        "tests/test_sync_pair_unread_place.py::test_a_stop_before_its_first_move_forgets_no_place[45321-45321-apply]",
-        "tests/test_sync_pair_unread_place.py::test_a_stop_before_its_first_move_forgets_no_place[54321-54321-apply]",
         "tests/test_sync_pair_unread_place.py::test_each_row_a_stopped_sync_added_beside_it_stays_before_it[432561-6-apply]",
         "tests/test_sync_pair_unread_place.py::test_each_row_a_stopped_sync_added_beside_it_stays_before_it[432561-6-skip]",
         "tests/test_sync_pair_unread_place.py::test_each_row_a_stopped_sync_added_beside_it_stays_before_it[4325671-67-apply]",
-        "tests/test_sync_pair_unread_place.py::test_each_row_a_stopped_sync_added_beside_it_stays_before_it[4325671-67-skip]",
-        "tests/test_sync_pair_unread_place.py::test_known_wrong_beside_one_a_person_added_on_tidal_that_does_not_read_either[True]",
-        "tests/test_sync_pair_unread_place.py::test_known_wrong_beside_one_a_person_added_on_tidal_the_first_goes_behind_it",
-        "tests/test_sync_pair_unread_place.py::test_nor_after_a_sync_that_skipped_rekordbox_put_it_there[apply]",
-        "tests/test_sync_pair_unread_place.py::test_nor_after_a_sync_that_skipped_rekordbox_put_it_there[skip]",
-        "tests/test_sync_pair_unread_place.py::test_nor_one_that_wrote_rekordbox_first[34215-34251]",
-        "tests/test_sync_pair_unread_place.py::test_nor_one_that_wrote_rekordbox_first[53421-53421]",
-        "tests/test_sync_pair_unread_place.py::test_one_of_the_two_moved_on_tidal_since_keeps_tidals_place[543216-543261]",
-        "tests/test_sync_pair_unread_place.py::test_one_taken_off_tidal_and_put_back_last_past_a_skipped_sync_since_keeps_tidals_place[-5]"
+        "tests/test_sync_pair_unread_place.py::test_each_row_a_stopped_sync_added_beside_it_stays_before_it[4325671-67-skip]"
       ],
       "promoted": false,
       "subset_deaths": null,
@@ -362,13 +328,13 @@
       "pairs_with": null,
       "fingerprint": "acb774761189ef6c",
       "subset": [
-        "tests/test_sync_pair_unread_place.py"
+        "tests/test_sync_pair_unread_place.py::test_one_taken_off_tidal_and_put_back_last_past_a_skipped_sync_since_keeps_tidals_place"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
       "deaths": 2,
-      "collected": 331,
-      "baseline_collected": 331,
+      "collected": 2,
+      "baseline_collected": 2,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
