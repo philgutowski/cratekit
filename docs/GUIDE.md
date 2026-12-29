@@ -4947,6 +4947,7 @@ crate organize --report
 crate organize --rehearse         # the rekordbox side on a copy, recorded
 crate organize
 crate organize --only file
+crate organize --only mirror --folder "Deep House"   # one mirrored folder, repeat it for more
 ```
 
 One plan per side, one explicit gate each: `organize.rekordbox.approve`, then
@@ -4962,6 +4963,24 @@ which withdraws nothing. The account gate's `mirror counts` names each
 mirrored folder's playlists made, removed and renamed, tracks added and taken
 off, and rows unmatched, and its `calls to continue` the `--calls` the apply needs:
 what the plan spent and a call a write, half again.
+
+`--only mirror --folder NAME`, repeatable, mirrors only the folders you name: a
+genre folder, `Favorites`, `INBOX` or `WIP` (U1246). With any other step it is
+refused, and so is a name that is not mirrored, which lists those that are. The
+gate says which folders its plan covers, and an answer continued over other folders
+is refused. The folders left out are not read on Tidal, written or recorded, and the
+next full mirror plans them as if this run had not been. Three things wait for it,
+each because a folder left out has a say in it:
+
+- A track that moved in rekordbox from a named folder to one left out stays on its
+  old playlist on Tidal, said by name on that folder's step, and an INBOX batch's
+  playlist holding one is not removed. A track that moved the other way is added,
+  and the playlist left out that still lists it is named.
+- With any genre folder left out, an edit you made on Tidal to a named genre playlist
+  is held as you made it, since where else you put the track is not read. Taken in by
+  `mirror-edits` or a full organize, it lands as ever.
+- A track Tidal refused is not checked again while a folder left out was refused it
+  too, or holds it.
 
 The rekordbox side is always rehearsed (U1194): its gate shows the verdict on
 the rehearsals kept, and once both gates are answered an approved plan with no
@@ -5065,7 +5084,11 @@ does not hold the batch: it is filed, and its playlist kept and named after.
   so make the change to the batch in rekordbox if you want it, then delete the
   playlist on Tidal.
 - An answer given on a later run applies the plan you were shown; a change
-  on Tidal since refuses as stale.
+  on Tidal since refuses as stale. A change in rekordbox since the plan began does
+  not: the account gate says so when it is shown, `crate run show` says so when the
+  gate is read again, and the answer's result warns `organize-library-changed`,
+  each naming the folders that differ and the command that plans it again (U1246).
+  A library that could not be read again is said to be unread, never unchanged.
 - `--rematch` asks the provider again about rows the mirror remembers as
   unmatched.
 - A track the mirror added whose landing Tidal did not confirm, or whose folder
@@ -6660,7 +6683,8 @@ ceiling stop it met is named once (U1131).
   short, the first items of each list and a count of the rest, and says so
   with the command that shows it whole. A gate that opened before screens were
   kept says it has none to show and names that command, `crate --run RUN_ID
-  VERB ...`.
+  VERB ...`. On `organize`'s account gate it also reads the library, and adds
+  `library written since this plan began` when a mirrored folder changed (U1246).
 - A run that ended on an error nothing expected is kept with why (U1226), and
   so is every `sync land` and `sync night` that failed: `crate run show
   RUN_ID` says when, the reason and the words, and `data.summary.failed` names
