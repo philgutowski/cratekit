@@ -134,6 +134,11 @@ def test_every_other_ending_out_of_the_pass_keeps_it_too(machine, monkeypatch, t
     assert bool(record["fault_file"]) is (raised == "exit") is bool(_files())
 
 
+def test_a_pass_with_no_configuration_names_no_step_of_one(at_night):
+    cause = drive(["sync", "land"])[1]["cause"]
+    assert (cause["reason"], cause["detail"]) == ("config-unusable", {"kind": "ConfigMissing"})
+
+
 def test_a_fault_before_the_pass_has_an_id_names_none_and_ends_the_same_way(
     machine, monkeypatch, tail
 ):
