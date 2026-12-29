@@ -2362,8 +2362,8 @@ planned name that no landing recorded, one you made by hand, is adopted, not
 doubled: its tracks are brought to the account's set and order, and it is
 recorded as the job's; two such playlists of one name refuse. In the same
 commit INBOX is left in the order a landing leaves it, the playlists made on
-top, `Archive` and then `Analyze` last (U1248), and the gate's `order` line
-counts the playlists already there that move. Every split
+top, `Archive` and then `Analyze` last (U1248), and when any playlist already
+there moves the gate's `order` line counts them. Every split
 takes tracks out of a playlist, so it is always rehearsed: run it with
 `--rehearse` first, then without to answer `inbox.split.approve`; an apply
 with no equal rehearsal is refused `rehearsal-required`.
