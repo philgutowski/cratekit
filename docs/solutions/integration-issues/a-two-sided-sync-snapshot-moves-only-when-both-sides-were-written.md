@@ -752,3 +752,16 @@ And a move let go is judged next from the order kept as it was let go, so where 
 what that write left on the account read as a later move. What may lead is therefore held within what is
 kept, and by both ways a track is kept there: said to be moved, or named with another that changed places
 with it, neither said to be the one moved. The first review found one way and the second the other.
+
+## And a side a sync wrote says what the sync took out, never that a person did (R-3281, 2026-12-29)
+
+A sync that skips the account takes a row out of rekordbox for a track a person took off the account. The snapshot
+stays, so the next plan finds that row gone since and reads the sync's own removal as a person's. The provider's date
+saved the track only where the snapshot held an earlier one, and it holds none of a track the last whole sync put on
+the account itself, which the next one dates. So the sync says which rows it takes out, before the commit
+(`Pair.rows_out`), with when it read the list that lacked them: a later date is a person's put back, whatever the
+snapshot dated. That moment and never the commit's, since a track put back between the two is a person's as well.
+
+What is so kept is about one absence. Once a sync finds the row there again it is dropped, or the next removal, a
+person's, is read as the sync's. And a row put in and taken out by hand between two syncs leaves a removed membership
+the snapshot never held, whose moment is that person's.
