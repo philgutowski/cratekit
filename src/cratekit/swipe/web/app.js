@@ -16,6 +16,15 @@ const card = $("#card");
 const under = $("#card-next");
 const wave = new Wave($("#wave"), audio);
 
+// The sheets that open over the deck, named here alone (U1228): the deck goes on
+// being drawn and its clip played under each, so closing one shows it as it stands.
+const SHEETS = new Set(["source", "history", "genres", "stats"]);
+
+/** Whether the deck is on the screen, itself or under a sheet. */
+function deckShown() {
+  return app.dataset.screen === "deck" || SHEETS.has(app.dataset.screen);
+}
+
 // The Home Screen app on some iOS versions hands the page a viewport shorter
 // than its screen by the status bar it draws under, so a frame of 100dvh left a
 // band of empty paper below the four buttons (U1032). Only there, on an iPhone
@@ -262,8 +271,7 @@ function renderFavourite(track) {
 }
 
 function renderDeck() {
-  if (app.dataset.screen !== "deck" && app.dataset.screen !== "source" && app.dataset.screen !== "history"
-      && app.dataset.screen !== "genres") return;
+  if (!deckShown()) return;
   // An answer neither store took stops the deck: nothing more is answered until it is saved (U1042).
   const unsaved = outbox.unsaved();
   const status = unsaved ? "unsaved" : queue.status;
@@ -377,13 +385,11 @@ $("#unsaved-retry").addEventListener("click", () => outbox.save());
 
 // Pause and play, by hand, from the lock screen, and when the app is put away.
 
-const DECK_SCREENS = new Set(["deck", "source", "history", "genres"]);
-
 /** Play the shown card's clip, unless paused by hand, the app is put away (the
  * lock screen's play aside), or no deck is on the screen. */
 function resume({ hidden = false } = {}) {
   const track = queue.current;
-  if (paused || (!hidden && document.visibilityState === "hidden") || !DECK_SCREENS.has(app.dataset.screen)
+  if (paused || (!hidden && document.visibilityState === "hidden") || !deckShown()
       || !track || audio.dataset.id !== track.content_id) return;
   audio.play().catch(() => {});
 }

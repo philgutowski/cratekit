@@ -153,6 +153,8 @@ class Fake {
       await new Promise((resolve) => setTimeout(resolve, this.delay));
     }
     if (url.pathname === "/api/v1/deal") {
+      // U1228: a deal kept open until the scenario lets it land.
+      if (this.dealHeld) await this.dealHeld;
       // As the service answers while rekordbox runs: 503 with its reason.
       if (this.refuseDeal) return json(503, { version: 1, error: { code: "swipe-rekordbox-running", message: this.refuseDeal } });
       const count = Number(url.searchParams.get("count"));
@@ -592,6 +594,26 @@ async function openStats(page) {
 
 async function closeStats(page) {
   await page.click("#screen-stats [data-close]");
+  await page.waitForFunction(() => document.querySelector("#app").dataset.screen === "deck");
+}
+
+/** The button that opens each sheet over the deck (U1228); a new sheet joins here. */
+const SHEET_BUTTONS = { source: "#source-button", history: "#history-button", genres: "#genre-change", stats: "#stats-button" };
+
+/** Every sheet the page has, each with a button here that opens it. */
+async function sheetsOf(page) {
+  const names = await page.$$eval(".screen.sheet", (all) => all.map((el) => el.id.replace("screen-", "")));
+  assert.deepEqual([...names].sort(), Object.keys(SHEET_BUTTONS).sort(), "every sheet of the page is driven");
+  return names;
+}
+
+async function openSheet(page, name) {
+  await page.click(SHEET_BUTTONS[name]);
+  await page.waitForFunction((s) => document.querySelector("#app").dataset.screen === s, name);
+}
+
+async function closeSheet(page, name) {
+  await page.click(`#screen-${name} [data-close]`);
   await page.waitForFunction(() => document.querySelector("#app").dataset.screen === "deck");
 }
 
@@ -1598,6 +1620,12 @@ const scenarios = {
     fake.approveReplies.push([204, null]);
     await page.click("#approve-button");
     await page.waitForFunction(() => document.querySelector("#toast").textContent === "Nothing to apply on the Mac.");
+    // The status is read again after it and offers Approve afresh: the fake may change
+    // only once that read is in, or it would take the button away (U1228).
+    await page.waitForFunction(() => {
+      const button = document.querySelector("#approve-button");
+      return !document.querySelector("#approval").hidden && !button.hidden && !button.disabled;
+    });
     // Approved: applied, and nothing more to approve.
     fake.status = { reason: "none", waiting: 0, applying: false, last_apply: {
       at: new Date(await page.evaluate(() => Date.now())).toISOString(), run_id: "r9",
@@ -3346,6 +3374,90 @@ const scenarios = {
     return page;
   },
 
+  async sheets_while_loading(browser) {
+    // U1228: a sheet opened as a deal loads, and closed before or after it lands,
+    // leaves the deck showing what the deal brought: a card, a refusal or nothing.
+    const drawn = (page) => page.evaluate(() => ({
+      deck: document.querySelector("#app").dataset.deck,
+      loading: !document.querySelector("#deck-loading").hidden,
+      empty: !document.querySelector("#deck-empty").hidden,
+      error: document.querySelector("#deck-error").textContent,
+      card: document.querySelector("#card").hidden ? "" : document.querySelector("#card").dataset.id,
+      answers: [...document.querySelectorAll(".act")].every((el) => !el.disabled),
+    }));
+    const refusal = "rekordbox is open on the Mac";
+    const endings = {
+      card: { setup: {}, landed: () => document.querySelector("#app").dataset.deck === "card",
+        shows: { deck: "card", loading: false, empty: false, error: "", card: "1", answers: true } },
+      empty: { setup: { total: 0 }, landed: () => document.querySelector("#app").dataset.deck === "empty",
+        shows: { deck: "empty", loading: false, empty: true, error: "", card: "", answers: false } },
+      refused: { setup: { refuseDeal: refusal }, landed: () => document.querySelector("#deck-error").textContent !== "",
+        shows: { deck: "loading", loading: true, empty: false, error: refusal, card: "", answers: false } },
+    };
+    for (const name of Object.keys(SHEET_BUTTONS)) {
+      // The genre button is off until a card shows, so its sheet cannot open as a deal loads.
+      if (name === "genres") continue;
+      for (const [ending, { setup, landed, shows }] of Object.entries(endings)) {
+        for (const closedFirst of [false, true]) {
+          const label = `${name}, ${ending}, closed ${closedFirst ? "before" : "after"} the deal lands`;
+          const fake = new Fake(setup);
+          let land;
+          fake.dealHeld = new Promise((resolve) => { land = resolve; });
+          const page = await open(browser, fake);
+          await sheetsOf(page);
+          await page.click("#start-button");
+          await page.waitForFunction(() => document.querySelector("#app").dataset.deck === "loading");
+          assert.ok(await page.$eval("#genre-change", (el) => el.disabled), "no genre sheet without a card");
+          await openSheet(page, name);
+          if (closedFirst) await closeSheet(page, name);
+          land();
+          await page.waitForFunction(landed).catch(() => { throw new Error(`the deck never drew the deal: ${label}`); });
+          if (!closedFirst) await closeSheet(page, name);
+          assert.deepEqual(await drawn(page), shows, label);
+          if (ending === "refused") {
+            // The Mac deals again: the deck asks on its own and the card comes.
+            fake.refuseDeal = "";
+            await page.clock.fastForward(31000);
+            await page.waitForFunction(() => document.querySelector("#app").dataset.deck === "card");
+          }
+          if (ending !== "empty") await swipe(page, "skip");
+          assert.deepEqual(page.errors, [], label);
+          await page.context().close();
+        }
+      }
+    }
+    return null;
+  },
+
+  async sheets_away_and_back(browser) {
+    // U1228: the app put away and brought back with a sheet open leaves the clip and
+    // its button agreeing, whether it played or was paused by hand.
+    const fake = new Fake();
+    const page = await open(browser, fake);
+    await startDeck(page);
+    await loaded(page, fake, 4);
+    const button = () => page.getAttribute("#pause-button", "aria-label");
+    for (const name of await sheetsOf(page)) {
+      await page.waitForFunction(() => !document.querySelector("#clip").paused);
+      await openSheet(page, name);
+      await visibility(page, "hidden");
+      assert.equal(await clipPaused(page), true, `put away with ${name} open, the clip pauses`);
+      await visibility(page, "visible");
+      await closeSheet(page, name);
+      assert.equal(await clipPaused(page), false, `back with ${name} open, the clip plays`);
+      assert.equal(await button(), "Pause", `the button agrees after ${name}`);
+      await page.click("#pause-button");
+      await openSheet(page, name);
+      await visibility(page, "hidden");
+      await visibility(page, "visible");
+      await closeSheet(page, name);
+      assert.equal(await clipPaused(page), true, `paused by hand, it stays paused through ${name}`);
+      assert.equal(await button(), "Play", `the button agrees, paused, after ${name}`);
+      await page.click("#pause-button");
+    }
+    return page;
+  },
+
   async lock_screen_pause(browser) {
     // The lock screen's pause and play reach the same flag as the button.
     const fake = new Fake();
@@ -4385,14 +4497,23 @@ const scenarios = {
     await swipe(page, "skip");
     await swipe(page, "like");
     for (let i = 0; i < 100 && (await outboxDb(page)).length < 2; i += 1) await page.waitForTimeout(20);
+    // The deck says the answers are lost and then saved again: read the database only
+    // after that, since the clearing closes a connection opened while it runs (U1228).
+    await page.evaluate(() => {
+      const app = document.querySelector("#app");
+      window.decks = [];
+      new MutationObserver(() => window.decks.push(app.dataset.deck)).observe(app, { attributeFilter: ["data-deck"] });
+    });
     const cdp = await page.context().newCDPSession(page);
     await cdp.send("Storage.clearDataForOrigin", { origin: await page.evaluate(() => location.origin), storageTypes: "indexeddb" });
-    for (let i = 0; i < 200 && (await outboxDb(page)).length < 2; i += 1) await page.clock.runFor(100);
+    await page.waitForFunction(() => window.decks.includes("unsaved") && window.decks.at(-1) === "card");
     assert.equal((await outboxDb(page)).length, 2, "the reopened database holds both answers again");
     await swipe(page, "favorite");
     for (let i = 0; i < 100 && (await outboxDb(page)).length < 3; i += 1) await page.waitForTimeout(20);
     assert.equal(await deckState(page), "card");
     await failStores(page, "");
+    // The start joins the two stores after the page has loaded (U1228).
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem("swipe.outbox") || "[]").length >= 3);
     assert.equal((await outbox(page)).length, 3, "a start finds every answer");
     return page;
   },
