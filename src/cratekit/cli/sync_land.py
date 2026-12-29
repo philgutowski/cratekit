@@ -2070,12 +2070,14 @@ def _sync_land(ctx: Context) -> Envelope:
 
     Its record then names the pass and the step whatever was raised, a refusal
     with no step of its own under the step last begun. A person's interrupt is
-    not caught, so it still stops at once.
+    not caught, so it still stops at once. A configuration nothing can read is
+    refused before there is a pass, and names no step of one.
     """
+    cfg = _load()
     pairs = bool(getattr(ctx.args, "pairs", False))
     report = _report(ctx.progress, pairs=pairs, run_id=ctx.run.run_id)
     try:
-        return _to_its_gate(ctx, report, pairs)
+        return _to_its_gate(ctx, report, cfg, pairs)
     except _Stop as stop:
         raise _ended(report, stop) from None
     except (Exception, SystemExit) as exc:  # noqa: BLE001 - see the docstring
@@ -2101,10 +2103,9 @@ def _a_pass(ctx: Context, report: _Pass) -> bool:
         return True
 
 
-def _to_its_gate(ctx: Context, report: _Pass, pairs: bool) -> Envelope:
+def _to_its_gate(ctx: Context, report: _Pass, cfg: config.Config, pairs: bool) -> Envelope:
     from cratekit.sync import leftovers  # noqa: PLC0415 - one module's path
 
-    cfg = _load()
     report.summary[LEFTOVERS_LOG] = str(leftovers.path_of(cfg))
     only = tuple(getattr(ctx.args, "only", None) or ())
     taken = _resolve(report, cfg, ctx.args.pass_run, only) if ctx.args.pass_run else None

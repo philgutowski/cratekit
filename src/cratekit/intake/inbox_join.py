@@ -445,7 +445,9 @@ class Joined:
         """
         wanted = list(dict.fromkeys(wanted))
         held = [content_id for content_id, _row in self.before]
-        adds = tuple(key for key in wanted if key not in set(held))
+        there = frozenset(held)
+        adds = tuple(key for key in wanted if key not in there)
+        added = frozenset(adds)
         if self.place and not adds:
             return Settled((), tuple(held), self.was, False, False, False)
         rows = [(f"{place:09d}", key, place) for place, key in enumerate([*held, *adds], start=1)]
@@ -453,7 +455,7 @@ class Joined:
         after = tuple(named[row] for row in playlist_pair.numbered(rows, wanted))
         return Settled(
             adds, after, name, bool(self.place), name != self.was,
-            tuple(key for key in after if key not in set(adds)) != tuple(held),
+            tuple(key for key in after if key not in added) != tuple(held),
         )
 
     def identity(self, settled: Settled) -> dict[str, Any]:

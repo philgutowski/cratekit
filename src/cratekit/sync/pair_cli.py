@@ -1184,8 +1184,8 @@ def sync_pair(ctx) -> Envelope:
         if one.target.key not in unshown and _steps_of(steps, one).has(STEP_MOVING)
     ]
     moved = {
-        "rekordbox": sum(map(pair_orders.rekordbox_moves, planned.pairs)) if on_rekordbox else 0,
-        "the account": sum(
+        "in rekordbox": sum(map(pair_orders.rekordbox_moves, planned.pairs)) if on_rekordbox else 0,
+        "on the account": sum(
             pair_orders.account_moves(one, rekordbox=on_rekordbox) for one in ordered
         ),
     }
@@ -1195,8 +1195,8 @@ def sync_pair(ctx) -> Envelope:
         "rekordbox_removed": sum(d.rekordbox.removed for d in done if d.rekordbox),
         "account_added": sum(d.account_added for d in done),
         "account_removed": sum(d.account_removed for d in done),
-        "rekordbox_moved": moved["rekordbox"],
-        "account_moved": moved["the account"],
+        "rekordbox_moved": moved["in rekordbox"],
+        "account_moved": moved["on the account"],
         "orders_kept": orders_kept,
         "queued_jobs": [d.queued for d in done if d.queued],
         "marked": sum(1 for d in done if d.marked),
@@ -1235,8 +1235,8 @@ def sync_pair(ctx) -> Envelope:
         f"in rekordbox, {totals['account_added']} added and "
         f"{totals['account_removed']} taken off on the account, "
         + "".join(
-            f"{count} moved to another place {'in' if side == 'rekordbox' else 'on'} {side}, "
-            for side, count in moved.items()
+            f"{count} moved to another place {where}, "
+            for where, count in moved.items()
             if count
         )
         + f"{len(totals['queued_jobs'])} acquisition job(s) queued; no track left the "

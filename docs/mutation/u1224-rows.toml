@@ -177,8 +177,8 @@ description = "sync_pair: say rekordbox's planned moves as made though that side
 file = "src/cratekit/sync/pair_cli.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_counts.py::test_a_skipped_rekordbox_side_is_never_said_to_move"]
-old = '''        "rekordbox": sum(map(pair_orders.rekordbox_moves, planned.pairs)) if on_rekordbox else 0,'''
-new = '''        "rekordbox": sum(map(pair_orders.rekordbox_moves, planned.pairs)),'''
+old = '''        "in rekordbox": sum(map(pair_orders.rekordbox_moves, planned.pairs)) if on_rekordbox else 0,'''
+new = '''        "in rekordbox": sum(map(pair_orders.rekordbox_moves, planned.pairs)),'''
 
 [[rows]]
 id = "M19_a_pending_order_said_as_moved"
