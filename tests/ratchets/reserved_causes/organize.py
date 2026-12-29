@@ -33,6 +33,10 @@ KEBAB_LITERALS = {
     ],
     # 2026-10-27, R-1031: the frozen mirror plan's encoding name joined.
     'organize/mirror_frozen.py': ['utf-8'],
+    # 2026-12-29, U1246: the folders --folder names, and a library written since its plan.
+    'organize/mirror_scope.py': [
+        'decision-stale', 'organize-folder-unknown', 'organize-folder-usage', 'organize-library-changed',
+    ],
     'organize/rekordbox.py': ['organize-inspiration-unread', 'record-labels', 'tree-unconverged'],
     # 2026-10-13, U143: the root step's kept refusal problems joined.
     'organize/root.py': [
@@ -48,6 +52,15 @@ KEBAB_LITERALS = {
     'organize/steps.py': ['decision-stale'],
 }
 
+NAMED_WITHOUT_OWN = {
+    # 2026-12-29, U1246: its two refusals, held as UNKNOWN_REASON and USAGE_REASON.
+    'organize/mirror_scope.py': ['organize-folder-unknown', 'organize-folder-usage'],
+}
+
+NAMED_WITH_OWN = {
+    'organize/mirror_scope.py': ['organize-folder-unknown', 'organize-folder-usage'],  # 2026-12-29, U1246
+}
+
 LITERAL_HOLDERS = {
     'organize/cli.py': ['internal-error'],
     'organize/rehearsed.py': ['decision-stale', 'internal-error'],  # 2026-12-22, U1194
@@ -55,6 +68,8 @@ LITERAL_HOLDERS = {
     'organize/inspiration.py': ['decision-stale', 'session-committed-unverified'],
     # 2026-11-05, U201: the mirror edits step's two write refusals joined.
     'organize/mirror_edits.py': ['decision-stale', 'session-committed-unverified'],
+    # 2026-12-29, U1246
+    'organize/mirror_scope.py': ['decision-stale', 'organize-folder-unknown', 'organize-folder-usage'],
     'organize/rekordbox.py': ['tree-unconverged'],
     'organize/steps.py': ['decision-stale'],  # 2026-12-22, R-2917
 }

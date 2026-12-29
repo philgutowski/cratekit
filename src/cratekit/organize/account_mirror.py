@@ -25,7 +25,8 @@ ONE STEP PER FOLDER, so a folder the account cannot decide refuses alone; a
 recorded folder the library no longer holds is listed and left, since the
 product never removes a mirrored folder. UNREAD IS NOT NONE: a library or
 ledger that cannot be read refuses the whole kind. Every run says its request
-count and duration.
+count and duration. ``--folder`` narrows a run to the folders it names (U1246,
+:mod:`mirror_scope`), every other left out of what is asked and recorded.
 
 AN EDIT MADE ON THE ACCOUNT IS HELD (U201, U204): :func:`read` reads every edited
 playlist three ways once per run for both areas (:class:`Shared`), so the
@@ -51,7 +52,7 @@ from typing import TYPE_CHECKING, Any
 from cratekit.cli.output import digest_of
 from cratekit.core import config
 from cratekit.core.cause import Cause, CratekitError, Scope, refuse
-from cratekit.organize import mirror_frozen
+from cratekit.organize import mirror_frozen, mirror_scope
 from cratekit.organize.steps import LISTED, NOTHING, PLANNED, Area, Step, refused
 
 if TYPE_CHECKING:
@@ -85,13 +86,15 @@ class Run:
     """The organize run the mirror is planned on (R-1031).
 
     ``record`` records and freezes the plan; ``decided`` rebuilds from the frozen
-    one; ``rematch`` asks every remembered miss again.
+    one; ``rematch`` asks every remembered miss again; ``folders`` are the names
+    ``--folder`` gave, none for every folder (U1246).
     """
 
     run_id: str
     record: bool = False
     decided: bool = False
     rematch: bool = False
+    folders: tuple[str, ...] = ()
 
 _ORIGIN = ("organize", "account_mirror")
 
@@ -109,6 +112,9 @@ class Library:
     inbox: str = ""
     #: Why nothing is mirrored for WIP, when the library holds no WIP folder (U959).
     wip: str = ""
+    #: The folders ``--folder`` named, none for every one, and each it left out (U1246).
+    named: tuple[str, ...] = ()
+    left: tuple[mirror.Folder, ...] = ()
 
 
 def tree_root(db: Any, declared: Any, registry: Any) -> Any:
@@ -636,6 +642,8 @@ class Reading:
     #: Each library folder tied to its ledger record (U1160); ``recorded`` is
     #: keyed by the names it gives.
     tied: Any = None
+    #: What is held since ``--folder`` left folders out, or ``None`` (U1246).
+    scope: mirror_scope.Scope | None = None
 
 
 def _every_row(library: Library) -> Iterator[mirror.Row]:
@@ -656,15 +664,22 @@ def read(
     frozen, unfrozen = None, ""
     if run is not None and run.decided:
         frozen, unfrozen = mirror_frozen.load(cfg, run.run_id)
-    library = frozen.library if frozen is not None else read_library(cfg, one_read=one_read)
+    asked = run.folders if run is not None else ()
+    if frozen is not None:
+        library = frozen.library
+        mirror_scope.assert_answered_over(library, asked, run.run_id)
+    else:
+        library = mirror_scope.narrowed(read_library(cfg, one_read=one_read), asked)
     # A FROZEN PLAN CARRIES EVERY ROW'S ANSWER, so it reads no landing record.
     known = landed_tracks(cfg) if frozen is None else {}
     # TIED BY NODE FIRST (U1160), and a run that records keeps the tie in the
     # ledger before any reader of the run reads a name; a report writes nothing.
-    tied = mirror_tie.tie(library.folders, ledger.mirror_folders(cfg))
+    # EVERY FOLDER TIES and only the folders mirrored are recorded (U1246).
+    tied = mirror_tie.tie((*library.folders, *library.left), ledger.mirror_folders(cfg))
     if run is not None and run.record:
-        for one in tied.ties.values():
-            one.record_in(cfg)
+        for folder in library.folders:
+            if folder.name in tied.ties:
+                tied.ties[folder.name].record_in(cfg)
     recorded = dict(tied.view)
     if frozen is not None:
         # THE GATE'S SNAPSHOTS beside the gate's library (U222): one the
@@ -681,7 +696,7 @@ def read(
         seen=frozen.matches if frozen is not None else None,
         known=known,
         # EVERY TRACK A MIRRORED ADD WAS REFUSED, checked for a withdrawal once (U1161).
-        refused={one for held in recorded.values() for entry in held.playlists.values() for one in entry.refused},
+        refused=mirror_scope.refused_before(recorded, library, links),
     )
     reading = Reading(
         library, recorded, account, root, matcher, started, frozen, unfrozen, decided=edits.Decided(),
@@ -689,6 +704,9 @@ def read(
     )
     _read_edits(cfg, reading, links)
     _read_left_behind(reading)
+    remote_of = {cid: held[0] for held_by in (links, matcher.seen) for cid, held in held_by.items()}
+    reading.scope = mirror_scope.scope(library, reading.recorded, remote_of, reading.listings)
+    reading.decided = mirror_scope.decided(reading.decided, reading.scope, library, reading.recorded)
     return reading
 
 
@@ -846,14 +864,16 @@ def _read_edits(cfg: config.Config, reading: Reading, links: dict[str, tuple[str
 
 
 def holds_for(reading: Reading, folder: mirror.Folder) -> dict[str, Any] | None:
-    """The holds of one folder's playlists by the place's own folder (U204), ``None`` when no rule reads it."""
-    if not folder.edits:
-        return None
-    return {
+    """The holds of one folder's playlists by the place's own folder (U204), ``None`` when no rule reads it.
+
+    With what is held since a folder is left out (U1246).
+    """
+    found = {
         title: hold
         for title, hold in reading.decided.holds.items()
         if (place := reading.places.get(title)) is not None and place.folder == folder.name
     }
+    return mirror_scope.holds(reading.scope, folder, found if folder.edits else None)
 
 
 class Shared:
@@ -913,7 +933,8 @@ def _edits_fact(reading: Reading) -> str:
         else ""
     )
     if not decisions:
-        return behind or "no mirrored playlist was changed on the account since the mirror last finished it"
+        which = " of the folders named" if reading.library.named else ""
+        return behind or f"no mirrored playlist{which} was changed on the account since the mirror last finished it"
     count = Counter(one.outcome for one in decisions)
     carried = sum(count[kind] for kind in edits.CARRIED)
     return (
@@ -948,10 +969,13 @@ def add_steps(
     try:
         reading = shared.reading() if shared is not None else read(cfg, account_of, run)
     except CratekitError as exc:
+        if run is not None and exc.cause.reason in mirror_scope.REFUSES_THE_RUN:
+            raise
         area.steps.append(refused(MIRROR, TITLE, exc.cause))
         return
     frozen, library, recorded = reading.frozen, reading.library, reading.recorded
     account, matcher = reading.account, reading.matcher
+    area.folders = library.named
     settled: list[tuple[str, dict[str, tuple[str, frozenset[str]]]]] = []
     from cratekit.modules.outbound import mirror_tie
 
@@ -974,10 +998,13 @@ def add_steps(
         except CratekitError as exc:
             area.steps.append(refused(key, title, exc.cause))
             continue
+        planned, moved = mirror_scope.planned(
+            reading.scope, planned, recorded.get(folder.name), reading.listings
+        )
         settled.append((folder.name, mirror.settled(planned)))
         step = Step(
             key=key, title=title, state=PLANNED if planned.writes else NOTHING,
-            detail=_detail(planned, folder), digest=digest_of(planned.identity()),
+            detail="; ".join((_detail(planned, folder), *moved)), digest=digest_of(planned.identity()),
             counts=planned.counts(), items=planned.items(),
         )
         if planned.writes:
@@ -1008,7 +1035,7 @@ def add_steps(
         area.facts[WIP_FACT] = library.wip
     # A RECORD A REFUSED TIE HOLDS IS NOT ONE THE LIBRARY LEFT (U1160).
     held = {folder.name for folder in library.folders} | set(library.refused) | tied.claimed
-    for name in sorted(set(recorded) - held):
+    for name in sorted(set(recorded) - held if not library.named else ()):
         area.steps.append(_listed(
             name, _title(name), f"the library no longer holds a folder named {name!r}, so its mirror "
             f"is left on the account as it is and nothing is removed",
@@ -1081,6 +1108,11 @@ def _stale(area: Area, frozen: mirror_frozen.Frozen | None) -> list[str]:
     return said
 
 
+def moved_since(cfg: config.Config, planned: Library) -> tuple[str, ...]:
+    """Each folder of a plan the library holds otherwise now, read again (U1246)."""
+    return mirror_scope.differs(planned, read_library(cfg))
+
+
 def _record(cfg: config.Config, run: Run, reading: Reading, area: Area) -> str:
     """Record what the plan learned and freeze it on the run; what the gate says of it.
 
@@ -1115,5 +1147,5 @@ def _record(cfg: config.Config, run: Run, reading: Reading, area: Area) -> str:
 __all__ = [
     "EDITS_FACT", "FROZEN_FACT", "KNOWN_FACT", "MIRROR", "MISSES_FACT", "PLAN_FACT", "WIP", "WIP_FACT",
     "Library", "Reading", "Run", "Shared", "add_steps", "file_signature", "holds_for",
-    "identify", "landed_tracks", "read", "read_library",
+    "identify", "landed_tracks", "moved_since", "read", "read_library",
 ]

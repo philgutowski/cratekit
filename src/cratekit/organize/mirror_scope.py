@@ -1,0 +1,356 @@
+"""What one run of the account mirror covers: the folders ``--folder`` named (U1246).
+
+THE LIBRARY IS READ WHOLE AND THE REST IS LEFT OUT. A folder ties to its record
+by rekordbox's node ids, which every folder has a say in, so the reading keeps
+the folders not named under ``left`` and everything asked of the account, and
+everything recorded, is over ``folders`` alone. The next run over every folder
+plans those left out as if this one had not been.
+
+WHAT NEEDS A FOLDER LEFT OUT TO BE TOLD IS NOT DONE. Where a person put a track
+taken off a genre playlist is told by reading every genre folder, so with one left
+out each such edit is held as the account has it, its snapshot's word kept
+(:func:`_edited`). A track the library moved to a folder left out stays where the
+account lists it, or it would be on neither, and an INBOX playlist holding one is
+not removed (:func:`_moves`). Each is named on its folder's step.
+
+A LIBRARY WRITTEN AFTER THE PLAN BEGAN is told by :func:`differs`, over what the
+mirror copies, so a write that touches none of it is not said.
+
+Reads and writes nothing: every function is over what the mirror read.
+
+Layer: modules.
+"""
+
+from __future__ import annotations
+
+import shlex
+from collections.abc import Collection, Iterable, Mapping, Sequence
+from dataclasses import dataclass, field, replace
+from typing import Any
+
+from cratekit.core.cause import Cause, refuse
+
+#: The refusal of a ``--folder`` name the mirror copies nothing of.
+UNKNOWN_REASON = "organize-folder-unknown"
+#: The refusal of ``--folder`` beside any step but the mirror.
+USAGE_REASON = "organize-folder-usage"
+
+#: The refusals no step stands for: the run ends with nothing asked.
+REFUSES_THE_RUN = frozenset({UNKNOWN_REASON, "decision-stale"})
+
+#: The fact, and the warning's code, of a library written since the plan began.
+CHANGED_FACT = "library written since this plan began"
+CHANGED = "organize-library-changed"
+
+_ORIGIN = ("organize", "mirror_scope")
+
+_EDIT_HELD = (
+    "another genre folder is left out of this run, so where else it was put is not known, and it "
+    "stays as the account has it until every folder is mirrored"
+)
+
+
+@dataclass(frozen=True, slots=True)
+class Scope:
+    """What a run that leaves folders out holds as the account has it."""
+
+    #: Each account track the library moved to a folder left out, to that folder's
+    #: playlists, none of which lists it yet.
+    staying: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+    #: Each account track a playlist left out still lists though its rekordbox one
+    #: does not hold it, to those playlists.
+    behind: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+    #: Every track a person changed on a named genre playlist, a genre folder left out.
+    edited: frozenset[str] = frozenset()
+    #: Each account track, as its library row names it.
+    said: Mapping[str, str] = field(default_factory=dict)
+
+
+def names(asked: Iterable[str]) -> tuple[str, ...]:
+    """The folder names ``--folder`` gave, stripped, each once, sorted."""
+    return tuple(sorted({str(one).strip() for one in asked}))
+
+
+def narrowed(library: Any, asked: Sequence[str]) -> Any:
+    """The library holding only the folders named, the rest under ``left``; whole for none named.
+
+    A name that is not mirrored refuses the run, naming those that are.
+    """
+    wanted = names(asked)
+    if not wanted:
+        return library
+    known = {one.name for one in library.folders} | set(library.refused)
+    unknown = [one for one in wanted if one not in {name.strip() for name in known}]
+    if unknown:
+        why = [one for one in (library.favorites, library.inbox, library.wip) if one]
+        raise refuse(
+            UNKNOWN_REASON,
+            f"no mirrored folder is named {', '.join(map(repr, unknown))}, so nothing was planned; "
+            f"the mirrored folders are {', '.join(map(repr, sorted(known))) or 'none'}"
+            + (f" ({'; '.join(why)})" if why else ""),
+            steps=("give --folder one of those names, or leave it out to mirror every folder",),
+            origin=_ORIGIN, detail={"unknown": unknown, "mirrored": sorted(known)},
+        )
+
+    def mine(name: str) -> bool:
+        return name.strip() in wanted
+
+    return replace(
+        library,
+        folders=tuple(one for one in library.folders if mine(one.name)),
+        refused={name: cause for name, cause in library.refused.items() if mine(name)},
+        favorites="", inbox="", wip="", named=wanted,
+        left=tuple(one for one in library.folders if not mine(one.name)),
+    )
+
+
+def assert_answered_over(library: Any, asked: Sequence[str], run_id: str) -> None:
+    """Refuse an answer continued over other folders than its gate showed, before the account is asked."""
+    wanted = names(asked)
+    if library.named == wanted:
+        return
+
+    def words(folders: Sequence[str]) -> str:
+        return ", ".join(map(repr, folders)) or "every mirrored folder"
+
+    raise refuse(
+        "decision-stale",
+        f"the answer on run {run_id} was given over a plan of {words(library.named)}, and this command "
+        f"names {words(wanted)}, so nothing was planned or written",
+        steps=(
+            "continue the run with the folders its gate showed",
+            "or start a new run without --run to plan the folders you want",
+        ),
+        origin=_ORIGIN, detail={"run_id": run_id, "shown": list(library.named), "asked": list(wanted)},
+    )
+
+
+def refused_before(recorded: Mapping[str, Any], library: Any, links: Mapping[str, tuple[str, str]]) -> set[str]:
+    """Every track a mirrored add was refused, to ask about again (U1161).
+
+    Never one a folder left out was refused too, or holds a row of: the answer clears
+    the refusal on every playlist, and that folder's is the next full run's to ask.
+    """
+
+    def of(folders: Iterable[Any]) -> set[str]:
+        return {one for held in folders for entry in held.playlists.values() for one in entry.refused}
+
+    if not library.named:
+        return of(recorded.values())
+    mine = {folder.name for folder in library.folders}
+    theirs = {
+        links[row.content_id][0]
+        for folder in library.left for source in folder.playlists for row in source.rows
+        if row.content_id in links
+    }
+    return (
+        of(one for name, one in recorded.items() if name in mine)
+        - of(one for name, one in recorded.items() if name not in mine)
+        - theirs
+    )
+
+
+def scope(
+    library: Any, recorded: Mapping[str, Any], remote_of: Mapping[str, str], listings: Mapping[str, Any]
+) -> Scope | None:
+    """What this run holds since folders are left out, or ``None`` when none is.
+
+    ``remote_of`` is each library row to its account track, a row of a folder left
+    out by its recorded link alone, so nothing is asked for it.
+    """
+    if not library.left:
+        return None
+    staying, behind = _moves(library, recorded, remote_of)
+    said = {
+        remote_of[row.content_id]: " - ".join(filter(None, (row.artist, row.title))) or "a track"
+        for folder in (*library.left, *library.folders) for source in folder.playlists for row in source.rows
+        if remote_of.get(row.content_id)
+    }
+    return Scope(staying, behind, _edited(library, recorded, listings), said)
+
+
+def _files(folder: Any) -> bool:
+    """Whether a track is in one such folder at a time as it is filed: the genre folders and INBOX.
+
+    Favorites and WIP hold a track beside its genre, so joining one is no move.
+    """
+    from cratekit.modules.outbound import mirror_edits as edits
+
+    return folder.edits not in (edits.FAVORITES, edits.WIP)
+
+
+def _moves(
+    library: Any, recorded: Mapping[str, Any], remote_of: Mapping[str, str]
+) -> tuple[dict[str, tuple[str, ...]], dict[str, tuple[str, ...]]]:
+    """The tracks moved to a folder left out, and those a playlist left out still lists."""
+
+    def tracks(source: Any) -> set[str]:
+        return {remote_of[row.content_id] for row in source.rows if remote_of.get(row.content_id)}
+
+    here = {one for folder in library.folders if _files(folder) for source in folder.playlists for one in tracks(source)}
+    going: dict[str, list[str]] = {}
+    still: dict[str, list[str]] = {}
+    listed: set[str] = set()
+    for folder in filter(_files, library.left):
+        holds = {source.name: tracks(source) for source in folder.playlists}
+        held = recorded.get(folder.name)
+        for title, entry in sorted(held.playlists.items()) if held is not None else ():
+            on = entry.agreed or frozenset()
+            listed |= on
+            for one in on - holds.get(title, set()):
+                still.setdefault(one, []).append(title)
+        for title, wanted in sorted(holds.items()):
+            for one in wanted - here:
+                going.setdefault(one, []).append(title)
+    # ONE A PLAYLIST LEFT OUT LISTS ALREADY is on the account there, so it is taken off here.
+    return (
+        {one: tuple(titles) for one, titles in going.items() if one not in listed},
+        {one: tuple(titles) for one, titles in still.items()},
+    )
+
+
+def _edited(library: Any, recorded: Mapping[str, Any], listings: Mapping[str, Any]) -> frozenset[str]:
+    """Every track the account's genre playlists changed since their snapshots, when a genre folder is left out."""
+    from cratekit.modules.outbound import mirror_edits as edits
+
+    if not any(folder.edits == edits.GENRE for folder in library.left):
+        return frozenset()
+    found: set[str] = set()
+    for folder in library.folders:
+        held = recorded.get(folder.name) if folder.edits == edits.GENRE else None
+        for mine in held.playlists.values() if held is not None else ():
+            listing = listings.get(mine.remote_id)
+            if listing is None or listing.stale or mine.agreed is None:
+                continue
+            base = edits.agreed_with(
+                mine.agreed, mine.unconfirmed, listing.names, listing.added,
+                removing=mine.removing, short=listing.short,
+            )
+            found |= base ^ frozenset(listing.names)
+    return frozenset(found)
+
+
+def decided(found: Any, said: Scope | None, library: Any, recorded: Mapping[str, Any]) -> Any:
+    """The edit rule's answer with every edit a folder left out has a say in held, and none queued it knows."""
+    from cratekit.modules.outbound import mirror_edits as edits
+
+    if said is None:
+        return found
+    partial = any(folder.edits == edits.GENRE for folder in library.left)
+    known = {
+        one for folder in library.left if folder.name in recorded
+        for entry in recorded[folder.name].playlists.values() for one in entry.agreed or ()
+    }
+
+    def one_of(decision: Any) -> Any:
+        if partial and decision.tree == edits.GENRE:
+            return replace(
+                decision, outcome=edits.HELD, why=f"{decision.why}; {_EDIT_HELD}", settle=(), acquire=False
+            )
+        return replace(decision, acquire=decision.acquire and decision.track not in known)
+
+    return replace(found, decisions=tuple(map(one_of, found.decisions)))
+
+
+def holds(said: Scope | None, folder: Any, found: Mapping[str, Any] | None) -> Mapping[str, Any] | None:
+    """One named folder's holds by title, with what this run holds since folders are left out."""
+    from cratekit.modules.outbound import mirror_edits as edits
+
+    if said is None:
+        return found
+    edited = said.edited if folder.edits == edits.GENRE else frozenset()
+    keep = edited | (frozenset(said.staying) if _files(folder) else frozenset())
+    if not keep:
+        return found
+    held = dict(found or {})
+    for source in folder.playlists:
+        was = held.get(source.name, edits.Hold())
+        held[source.name] = edits.Hold(keep=was.keep | keep, skip=was.skip | edited, stay=was.stay | edited)
+    return held
+
+
+def planned(
+    said: Scope | None, plan: Any, recorded: Any, listings: Mapping[str, Any]
+) -> tuple[Any, tuple[str, ...]]:
+    """One folder's plan with no playlist removed that holds a track staying, and each track that moved, named."""
+    if said is None:
+        return plan, ()
+    lines: list[str] = []
+
+    def stays(tracks: Iterable[str], title: str) -> list[str]:
+        moved = sorted(set(tracks) & set(said.staying), key=lambda one: (said.said.get(one, ""), one))
+        lines.extend(
+            f"{said.said.get(one, one)} stays on {title!r} on the account, since it moved to "
+            f"{', '.join(map(repr, said.staying[one]))}, which this run leaves out"
+            for one in moved
+        )
+        return moved
+
+    for step in plan.playlists:
+        stays((one for one in step.held if one in step.hold.keep), step.name)
+        lines.extend(
+            f"{said.said.get(one, one)} is added to {step.name!r} and is still on "
+            f"{', '.join(map(repr, said.behind[one]))} on the account, which this run leaves out"
+            for one in step.add if one in said.behind
+        )
+    retire, left = [], list(plan.left)
+    for title, remote_id in plan.retire:
+        listing = listings.get(remote_id)
+        entry = recorded.playlists.get(title) if recorded is not None else None
+        on = set(listing.names if listing is not None else ()) | set((entry.agreed if entry else None) or ())
+        moved = stays(on, title)
+        if moved:
+            left.append(
+                f"{title} ({remote_id}): {len(moved)} track(s) of it moved to a folder this run "
+                f"leaves out, so it is left on the account until that folder is mirrored"
+            )
+        else:
+            retire.append((title, remote_id))
+    return replace(plan, retire=tuple(retire), left=tuple(left)), tuple(lines)
+
+
+def _copied(folder: Any) -> dict[tuple[str, str], frozenset[tuple[str, str]]]:
+    """What the mirror copies of one folder: each playlist's rows, in no order, by row and code."""
+    return {
+        (source.name, source.node_id): frozenset((row.content_id, row.isrc) for row in source.rows)
+        for source in folder.playlists
+    }
+
+
+def differs(then: Any, now: Any) -> tuple[str, ...]:
+    """Each folder of the plan whose tracks or playlists the library holds otherwise now, by name."""
+
+    def held(library: Any) -> dict[str, Any]:
+        found: dict[str, Any] = {folder.name: _copied(folder) for folder in library.folders}
+        found.update((name, "refused") for name in library.refused)
+        return {name: one for name, one in found.items() if not then.named or name.strip() in then.named}
+
+    was, is_now = held(then), held(now)
+    return tuple(sorted(name for name in was.keys() | is_now.keys() if was.get(name) != is_now.get(name)))
+
+
+def changed(folders: Collection[str], command: Sequence[str], *, answered: bool = False) -> str:
+    """What a gate, or an answer, says of a library written since its plan began; ``""`` for none."""
+    if not folders:
+        return ""
+    again = shlex.join(command)
+    return (
+        f"rekordbox holds {', '.join(sorted(folders))} differently now than when this plan was made. "
+        + (
+            f"The answer stands for what its gate showed; plan what changed since with: {again}"
+            if answered
+            else f"An answer applies what is shown here; plan it again in place with: {again}"
+        )
+    )
+
+
+def unread(cause: Cause) -> str:
+    """What is said when the library could not be read again: unread is not unchanged."""
+    return f"whether rekordbox was written since this plan began could not be read: {cause.message}"
+
+
+__all__ = [
+    "CHANGED", "CHANGED_FACT", "REFUSES_THE_RUN", "UNKNOWN_REASON", "USAGE_REASON", "Scope",
+    "assert_answered_over", "changed", "decided", "differs", "holds", "names", "narrowed", "planned",
+    "refused_before", "scope", "unread",
+]
