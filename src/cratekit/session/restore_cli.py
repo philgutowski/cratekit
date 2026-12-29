@@ -37,7 +37,7 @@ from typing import TYPE_CHECKING, Any
 # remediation is looked up in, not ``cratekit.core.exit_codes``.
 from cratekit.cli import exit_codes as reservations
 from cratekit.cli.output import Envelope, digest_of, from_cause, load_config
-from cratekit.core import analysis_store, config, restore, session
+from cratekit.core import analysis_store, config, rb_writer, restore, session
 from cratekit.core.cause import Cause, CratekitError, Outcome, Remediation
 from cratekit.core.exit_codes import Remedy
 
@@ -502,6 +502,82 @@ class RestoreReport:
     #: What the pull did about the analysis share, in the engine's own word
     #: (``backup.ShareRestore``), or None when it did not run (R-338).
     share: str | None = None
+    #: U1220. What was let go of beside the database, or None where it was not replaced.
+    pairs: PairsForgotten | None = None
+
+
+#: The warnings a restore gives on the playlist pairs (U1220).
+PAIRS_FORGOTTEN = "restore-pairs-forgotten"
+PAIRS_KEPT = "restore-pairs-not-forgotten"
+
+
+@dataclass(frozen=True)
+class PairsForgotten:
+    """How many playlist pairs' memory of the replaced database was let go of (U1220).
+
+    ``trouble`` is why it could not be, or empty.
+    """
+
+    forgotten: int = 0
+    trouble: str = ""
+
+    def to_json(self) -> dict[str, Any]:
+        return {"forgotten": self.forgotten, **({"trouble": self.trouble} if self.trouble else {})}
+
+    def warnings(self) -> tuple[dict[str, str], ...]:
+        """What the report says of it, nothing where no pair remembered anything."""
+        found: list[dict[str, str]] = []
+        if self.forgotten:
+            found.append(
+                {
+                    "code": PAIRS_FORGOTTEN,
+                    "message": (
+                        f"{self.forgotten} playlist pair(s) let go of what they remembered of the "
+                        f"rekordbox database this restore replaced, and kept all they hold of the "
+                        f"account: the next crate sync pair takes no track off the account for one "
+                        f"this database lacks and puts it back in rekordbox, and a track taken off "
+                        f"the account or a rekordbox playlist since this database was made may come "
+                        f"back"
+                    ),
+                }
+            )
+        if self.trouble:
+            found.append(
+                {
+                    "code": PAIRS_KEPT,
+                    "message": (
+                        f"the database was restored, and what the playlist pairs remember of the one "
+                        f"it replaced could not be let go of ({self.trouble}); repair the playlist "
+                        f"pairs record and read the plan of the next crate sync pair before "
+                        f"approving its account gate, which may take off the account each track "
+                        f"added since this database was made"
+                    ),
+                }
+            )
+        return tuple(found)
+
+
+def _forget_pairs(cfg: config.Config) -> PairsForgotten:
+    """Let go of what each playlist pair remembers of the database just replaced (U1220).
+
+    NOTHING OF THE ACCOUNT'S SIDE, which no restore changes. A pairs record that cannot be
+    read or written never undoes a restore that landed: it is said, and the next sync refuses
+    a record it cannot read and lets go by itself of a pair remembered from a later database.
+    """
+    # Inside the function, as the session package names no outbound module at its import.
+    from cratekit.modules.outbound import pairs  # noqa: PLC0415
+
+    try:
+        return PairsForgotten(len(pairs.PairStore(cfg).forget_rekordbox()))
+    except CratekitError as error:
+        return PairsForgotten(trouble=error.cause.message)
+    except (config.ConfigError, OSError) as error:
+        return PairsForgotten(trouble=f"{type(error).__name__}: {error}")
+
+
+def _is_live_database(cfg: config.Config, path: Path | str | None) -> bool:
+    """Whether ``path`` is the rekordbox database this library is run on."""
+    return path is not None and Path(path).resolve() == Path(rb_writer.live_db_path(cfg)).resolve()
 
 
 def restore_under_one_session(
@@ -568,6 +644,9 @@ def restore_under_one_session(
                 "recorded_volume": pulled.recorded_volume,
                 "share": str(pulled.share),
             }
+            if not dry_run and _is_live_database(cfg, pulled.database_target):
+                # U1220. BEFORE THE OTHER HALF, which may still refuse with this one landed.
+                arrived["pairs"] = _forget_pairs(cfg)
         if session_id is None:
             return RestoreReport(
                 pulled=transferred, outcome=None, dry_run=dry_run, absent=missing, **arrived
@@ -579,16 +658,22 @@ def restore_under_one_session(
             discarding=discarding,
             process_lister=process_lister,
         )
+        outcome = restore.run(
+            decided,
+            cfg,
+            held=held,
+            dry_run=dry_run,
+            process_lister=process_lister,
+        )
+        if not outcome.dry_run and any(
+            step.act is restore.Act.REPLACE and _is_live_database(cfg, step.target)
+            for step in outcome.performed
+        ):
+            again, before = _forget_pairs(cfg), arrived.get("pairs")
+            # Both halves landed one after the other, so the count is of either.
+            arrived["pairs"] = replace(again, forgotten=again.forgotten + (before.forgotten if before else 0))
         return RestoreReport(
-            pulled=transferred,
-            outcome=restore.run(
-                decided,
-                cfg,
-                held=held,
-                dry_run=dry_run,
-                process_lister=process_lister,
-            ),
-            dry_run=dry_run, absent=missing, **arrived,
+            pulled=transferred, outcome=outcome, dry_run=dry_run, absent=missing, **arrived
         )
 
 
@@ -628,6 +713,8 @@ def _performed(report: RestoreReport, offered: dict[str, Any]) -> dict[str, Any]
         totals["recorded_volume"] = report.recorded_volume
         # One word: mirrored, pulled, absent or withheld (a live restore).
         totals["analysis_share"] = report.share
+    if report.pairs is not None:
+        totals["playlist_pairs"] = report.pairs.to_json()
     if outcome is not None:
         totals["converged"] = outcome.converged
         totals["outstanding"] = len(outcome.outstanding)
@@ -693,14 +780,15 @@ def perform_restore(ctx) -> Envelope:
         include_mirror=ctx.args.include_mirror,
         target=target,
     )
-    answered = ctx.envelope(data=_performed(report, offered))
+    warnings = report.pairs.warnings() if report.pairs is not None else ()
+    answered = ctx.envelope(data=_performed(report, offered), warnings=warnings)
     if report.outcome is None or not report.outcome.file_tags.unwritten:
         return answered
     # A DRY RUN THAT FINDS A FILE IT COULD NOT PUT BACK REFUSES AS THE RUN WOULD,
     # so the rehearsal proves this refusal too (review round one).
     # A FILE THAT DID NOT TAKE ITS OLD TAGS BACK REFUSES, after the rest landed,
     # through ``from_cause``, what the restore did kept as its data (R-1924).
-    return from_cause(
+    refused = from_cause(
         verb=ctx.entry.name,
         run_id=ctx.run.run_id,
         started=ctx.started,
@@ -708,6 +796,8 @@ def perform_restore(ctx) -> Envelope:
         schema=ctx.entry.output_schema,
         data=answered.data,
     )
+    # U1220. The database landed all the same, so what was let go of with it is said here too.
+    return replace(refused, warnings=(*refused.warnings, *warnings))
 
 
 #: The refusal of a restore whose database half landed and whose files did not all

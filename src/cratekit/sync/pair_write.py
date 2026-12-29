@@ -12,7 +12,7 @@ from cratekit.cli.output import timestamp
 from cratekit.core import analysis_store, config, jobs, rb_writer
 from cratekit.core.cause import CratekitError, refuse
 from cratekit.intake import cli as intake_cli
-from cratekit.sync import pair_held, pair_merge, pair_model, pair_stopped
+from cratekit.sync import pair_forget, pair_held, pair_merge, pair_model, pair_stopped
 from cratekit.sync.pair_model import (
     _ORIGIN,
     FOLDER_ADOPT,
@@ -1318,6 +1318,8 @@ def apply_pair(
                     rekordbox_after = written.read_back
                 else:
                     rekordbox_after = playlist_pair.members(db, one.target.rekordbox_id)
+                # U1220. AS THE COMMIT LEFT IT, before anything is kept of it.
+                pair_forget.remember(cfg, [one.target.account_id], db)
             finally:
                 rb_writer.close_db(db)
             steps.mark(STEP_REKORDBOX, _landed(one.target.rekordbox_id, rekordbox_after))
@@ -1329,6 +1331,9 @@ def apply_pair(
     if account:
         from cratekit.modules.outbound import account as outbound_account
 
+        if not rekordbox:
+            # U1220. What the account's steps keep names rekordbox's rows too.
+            pair_forget.remember(cfg, [one.target.account_id])
         if not rekordbox and not ordered_before:
             _keep_order(cfg, one, rekordbox_after=rekordbox_after, keep=keeping, asking=True)
         # BEFORE THE FIRST ACCOUNT CALL (U210), so a continue reads the playlist

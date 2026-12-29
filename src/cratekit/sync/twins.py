@@ -55,6 +55,7 @@ from cratekit.acquire import match
 from cratekit.cli.output import digest_of
 from cratekit.core import config, convergence, rb_writer, session, tree_registry
 from cratekit.core.cause import CratekitError, refuse
+from cratekit.sync import pair_forget
 from cratekit.sync.playlists import PER_PLAYLIST_REASONS, is_taken, untaken_name
 from cratekit.write import playlist_pair, trees
 
@@ -1819,6 +1820,8 @@ def pair_backfilled(cfg: config.Config, planned: Backfill, written: Written) -> 
             links=dict(one.links),
             name=one.account_name,
         )
+    # U1220. Which database those rows are of, so an older one put back is told from it.
+    pair_forget.remember(cfg, [made.account_id for made in written.twins])
     return marked
 
 
