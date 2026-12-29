@@ -14,11 +14,12 @@ from collections.abc import Callable
 from datetime import date, datetime
 
 #: The modules whose ``date.today()`` a hand mark's stamp reads: the swipe
-#: energy answer, the peak tagging, and the mirror's edits that pass the day on.
+#: energy answer, the peak tagging, the band tagging, and the mirror's edits that pass the day on.
 DAY_READERS = (
     "cratekit.swipe.energies",
     "cratekit.tagging.peak",
     "cratekit.organize.mirror_edits",
+    "cratekit.organize.band_set",
 )
 
 
