@@ -1,0 +1,308 @@
+name = "r3151"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_none_named"
+description = "_off_now: no row whose track is off the account is named, as before"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_unread_returned.py::test_one_a_skipped_side_was_first_to_miss_keeps_its_place_back_last",
+    "tests/test_sync_pair_unread_returned.py::test_one_missed_over_a_skipped_side_and_back_at_another_keeps_its_place",
+    "tests/test_sync_pair_unread_returned.py::test_a_row_taken_off_behind_the_held_one_lets_no_new_track_past_it",
+]
+old = '''    return {key: named.remote_id for key, named in off.items()}
+'''
+new = '''    return {}
+'''
+
+[[rows]]
+id = "R2_in_doubt_named"
+description = "_off_now: one the catalogue could not answer for is named"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_unread_returned.py::test_one_the_catalogue_cannot_answer_for_is_not_said_withdrawn_nor_is_one_beside_it",
+    "tests/test_sync_pair_unread_returned.py::test_one_missed_beside_one_already_named_takes_its_name_from_it_never",
+]
+old = '''named.reason == OFFER_UNTOLD or named.content_id not in known'''
+new = '''named.content_id not in known'''
+
+[[rows]]
+id = "R3_doubt_drops_itself_alone"
+description = "_off_now: one in doubt is left out and the others named"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_unread_returned.py::test_one_the_catalogue_cannot_answer_for_is_not_said_withdrawn_nor_is_one_beside_it",
+]
+old = '''    off = {alias(named.remote_id): named for named in withdrawn if named.reason != KEPT_BEFORE}
+'''
+new = '''    off = {alias(named.remote_id): named for named in withdrawn if named.reason not in (KEPT_BEFORE, OFFER_UNTOLD)}
+'''
+
+[[rows]]
+id = "R4_row_put_in"
+description = "_off_now: a row put in since the last whole sync is named, and takes the others' names"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_unread_returned.py::test_one_missed_beside_one_already_named_takes_its_name_from_it_never",
+]
+old = '''named.reason == OFFER_UNTOLD or named.content_id not in known'''
+new = '''named.reason == OFFER_UNTOLD'''
+
+[[rows]]
+id = "R5_off_by_then"
+description = "_off_now: one off the account at the sync before and not named then is named"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_unread_returned.py::test_one_a_person_had_moved_on_tidal_before_it_was_missed_goes_where_they_put_it",
+]
+old = '''        if off.keys() - set(map(alias, (*kept.account, *kept.returned))):
+'''
+new = '''        if False:
+'''
+
+[[rows]]
+id = "R6_moved_before"
+description = "_off_now: the order the last skipped sync kept is not asked, so one moved and then withdrawn is named"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_unread_returned.py::test_one_a_person_had_moved_on_tidal_before_it_was_missed_goes_where_they_put_it",
+]
+old = '''        orders.append(kept.account)
+'''
+new = ''''''
+
+[[rows]]
+id = "R7_moved_now"
+description = "_off_now: one is named beside an order a person makes on Tidal by that very sync"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_unread_returned.py::test_an_order_made_on_tidal_by_the_sync_that_missed_it_leads",
+    "tests/test_sync_pair_unread_returned.py::test_another_moved_on_tidal_between_two_syncs_that_missed_it_leads",
+]
+old = '''    orders = [listed]
+'''
+new = '''    orders = []
+'''
+
+[[rows]]
+id = "R8_named_before_forgotten"
+description = "_off_now: one the sync before named is not known, so no other is named beside it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_unread_returned.py::test_one_missed_a_sync_after_another_is_named_beside_it",
+]
+old = '''(*kept.account, *kept.returned))):
+            return {}'''
+new = '''(*kept.account,))):
+            return {}'''
+
+[[rows]]
+id = "R9_row_taken_off"
+description = "_with_rows_left: a row taken off before the held one stops it passing a new track"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_unread_returned.py::test_a_row_taken_off_beside_one_held_leaves_a_new_track_before_it",
+]
+old = '''held = set(held_then).difference(set(stood[: stood.index(key)] if key in stood else ()).difference(rows))'''
+new = '''held = set(held_then)'''
+
+[[rows]]
+id = "R10_release"
+description = "_rows_held: one off the account has no release to be named by"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_unread_returned.py::test_one_a_skipped_side_was_first_to_miss_keeps_its_place_back_last",
+    "tests/test_sync_pair_unread_returned.py::test_one_that_reads_after_a_skipped_side_keeps_its_place",
+    "tests/test_sync_pair_unread_returned.py::test_a_track_put_beside_its_row_and_elsewhere_on_tidal_takes_the_row_nowhere",
+]
+old = '''*off.values(), *reversed(listed)'''
+new = '''*reversed(listed)'''
+
+[[rows]]
+id = "R11_beside_its_leader"
+description = "plan_pair: rows are named where rekordbox's order led"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_unread_returned.py::test_the_gate_says_the_row_stays_and_tidals_order_changes_for_it",
+]
+old = '''            if merged.leader == pair_merge.ACCOUNT
+            else ()
+        ),
+        # By the release'''
+new = '''        ),
+        # By the release'''
+
+[[rows]]
+id = "R12_beside_a_stop"
+description = "plan_pair: rows are named while a stop is on record"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_unread_returned.py::test_a_stop_still_on_record_names_no_row_so_it_reads_where_tidal_lists_it",
+]
+old = ''' if based_on is None else since)'''
+new = ''')'''
+
+[[rows]]
+id = "R13_place_of_one_off"
+description = "_held_since: one off the account by then has no place in what was kept"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_unread_returned.py::test_one_a_skipped_side_was_first_to_miss_keeps_its_place_back_last",
+    "tests/test_sync_pair_unread_returned.py::test_one_missed_over_a_skipped_side_and_back_at_another_keeps_its_place",
+    "tests/test_sync_pair_unread_returned.py::test_a_row_taken_off_behind_the_held_one_lets_no_new_track_past_it",
+]
+old = '''stood = pair_merge.distinct(map(alias, (*kept.account, *kept.returned)))'''
+new = '''stood = pair_merge.distinct(map(alias, (*kept.account,)))'''
+
+[[rows]]
+id = "R14_beside_a_move"
+description = "_held_since: the row stays though Tidal was reordered since"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_unread_returned.py::test_an_order_made_on_tidal_since_it_was_missed_leads",
+    "tests/test_sync_pair_unread_returned.py::test_itself_moved_on_tidal_since_goes_where_tidal_lists_it",
+    "tests/test_sync_pair_unread_returned.py::test_another_moved_on_tidal_between_two_syncs_that_missed_it_leads",
+]
+old = '''    if pair_merge.order_changed(now, stood) or set(now).intersection(then).difference(stood):
+'''
+new = '''    if set(now).intersection(then).difference(stood):
+'''
+
+[[rows]]
+id = "R15_none_held"
+description = "_held_since: no row is held over a skipped side"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_unread_returned.py::test_one_a_skipped_side_was_first_to_miss_keeps_its_place_back_last",
+    "tests/test_sync_pair_unread_returned.py::test_one_that_reads_after_a_skipped_side_keeps_its_place",
+    "tests/test_sync_pair_unread_returned.py::test_two_of_which_one_reads_first_both_keep_their_places",
+]
+old = '''    return frozenset(map(alias, kept.returned))
+'''
+new = '''    return frozenset()
+'''
+
+[[rows]]
+id = "R16_carried_off"
+description = "_left_in_place: named though a write of ours carried the rows"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_unread_returned.py::test_one_a_skipped_sync_moved_itself_is_not_held_there",
+]
+old = '''    return () if pair_merge.order_changed(pair_merge.distinct(rekordbox), synced) else one.rows_held
+'''
+new = '''    return one.rows_held
+'''
+
+[[rows]]
+id = "R17_whole_or_stopped"
+description = "order_left: a stop says it too"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_unread_returned.py::test_only_a_sync_that_skipped_a_side_says_which_rows_it_left",
+]
+old = '''returned=_left_in_place(one, held, rekordbox) if skipped or held.side_skipped else (),'''
+new = '''returned=_left_in_place(one, held, rekordbox),'''
+
+[[rows]]
+id = "R18_put_in_beside"
+description = "_rows_held: named though a row was put in for one"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_unread_returned.py::test_a_row_put_in_for_one_left_in_place_is_named_by_no_sync_that_skips_a_side",
+]
+old = '''    if any(content_of.get(key) not in known for key in held):
+        return ()
+'''
+new = '''    if False:
+        return ()
+'''
+
+[[rows]]
+id = "R19_row_taken_off_behind"
+description = "_with_rows_left: a row taken off behind the held one lets it pass a new track"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_unread_returned.py::test_a_row_taken_off_behind_the_held_one_lets_no_new_track_past_it",
+]
+old = '''set(stood[: stood.index(key)] if key in stood else ())'''
+new = '''set(stood)'''
+
+[[rows]]
+id = "R20_kept_by_a_whole_sync"
+description = "_off_now: one a whole sync had kept off is named"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_unread_returned.py::test_one_a_whole_sync_kept_off_is_named_by_no_skipped_one_after",
+    "tests/test_sync_pair_unread_returned.py::test_one_still_off_beside_it_takes_nothing_from_one_missed",
+]
+old = '''    off = {alias(named.remote_id): named for named in withdrawn if named.reason != KEPT_BEFORE}
+'''
+new = '''    off = {alias(named.remote_id): named for named in withdrawn}
+'''
+
+[[rows]]
+id = "R21_one_back_beside_it"
+description = "_held_since: a track the skipped sync did not list and Tidal lists again is not seen"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_unread_returned.py::test_one_a_person_took_off_tidal_and_put_back_last_beside_one_missed_goes_last",
+    "tests/test_sync_pair_unread_returned.py::test_the_same_where_the_one_missed_is_the_later_of_the_two",
+    "tests/test_sync_pair_unread_returned.py::test_two_back_the_other_way_about_one_kept_off_by_a_whole_sync_go_where_tidal_lists_them",
+]
+old = ''' or set(now).intersection(then).difference(stood):'''
+new = ''':'''
+
+[[rows]]
+id = "R22_missed_as_given"
+description = "One missed over a skipped side is told at the gate as placed there by a person"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_unread_returned.py::test_the_gate_says_the_service_withdrew_one_missed_at_a_skipped_side_and_back_at_another",
+]
+old = ''' | missed'''
+new = ''''''
+
+[[rows]]
+id = "R23_kept_off_back_later"
+description = "One the last whole sync kept off, back later, is taken for one a person placed, so no row beside it is held"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_unread_returned.py::test_one_kept_off_by_a_whole_sync_and_back_later_than_another_keeps_both_their_places",
+]
+old = '''base.rekordbox if missed else set(base.rekordbox).difference(map(alias, held.kept_off))'''
+new = '''base.rekordbox'''
+
+[[rows]]
+id = "R24_kept_off_beside_one_missed"
+description = "The same track is no person's beside a row a skipped sync was first to miss, which is then held past it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_unread_returned.py::test_two_back_the_other_way_about_one_kept_off_by_a_whole_sync_go_where_tidal_lists_them",
+]
+old = '''base.rekordbox if missed else set('''
+new = '''set('''
