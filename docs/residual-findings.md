@@ -2764,3 +2764,15 @@ sync, no track is lost, and the row can be put in again by hand.
 **Measured cost.** Driven at the reviews: the new release stays where the service put it and the old one on the named playlist, each named and held on every full run. The library's place and genre do not change, and nothing is downloaded, though one line on the account fact can say the new one is queued. Taking the new release off the playlist the track left, then putting it in place of the old one, settles it whole; the old one taken off first reads as the track put back, and rekordbox follows, as it does with no folder named when the service replaces a release on some playlists only (R-3323). Remembering what a named run put on was tried and taken out: it followed a release a person swapped by hand, and lost an edit made after an unanswered gate. Keeping the old name in the snapshot on a run over every folder too was tried and taken out: it undid a person's later move on the account each time.
 
 **Closes when:** a named run can tell that the release was replaced before it puts it on, or the full run can tell its own listing apart by playlist. Ledger only: it is named, and has a way out the guide gives.
+
+---
+
+## R-3361. A database copy put back by hand is not told where every number it shares with the last sync is on no row
+
+**Found:** at the build of #2068, R-3308, 2026-12-29.
+
+**The mechanism.** A copy that has counted past the last sync is told by a row stamped with a number that sync had read past. Where the copy holds no such row there is nothing to read. In the fuzz the last sync had counted one change past the copy, and the one row the copy gave that number to had changed again since. Numbers the copy spent on taking rows out are on no row either, and one that went to a change of more than 64 rows at the last sync names none, so any row may hold it.
+
+**Measured cost.** Driven on fixtures: 3 of 180 random histories with an older copy put back and counted past, each with one number between the two. The cost is R-3308's: the track added since the copy is planned off the Tidal playlist, shown at `sync.pair.account` first. `docs/GUIDE.md` says when a copy cannot be told, and to restore with `crate restore run`, which lets go by itself.
+
+**Closes when:** a sign is found that a database's own history leaves with no row to carry it. Ledger only: it needs a copy put back outside every verb, with almost nothing changed since it was made.
