@@ -70,9 +70,6 @@ class Heard:
     agreed: frozenset[str]
     #: What the ledger keeps for this playlist, each track to why and since when.
     kept: Mapping[str, tuple[str, str]] = field(default_factory=dict)
-    #: What a run over named folders put on it with another folder unread (U1246), which
-    #: says nothing of whether the service still has that release.
-    narrow: frozenset[str] = frozenset()
 
     @property
     def alone(self) -> str:
@@ -127,7 +124,7 @@ def find(
     on another playlist of its tree, so a move never takes another row's swap.
     """
     left = frozenset().union(*(one.gone for one in heard))
-    still = frozenset().union(*(one.on - one.narrow for one in heard))
+    still = frozenset().union(*(one.on for one in heard))
     taken: set[tuple[str, str]] = set()
     found: dict[str, Swap] = {}
 
@@ -159,14 +156,29 @@ def find(
     return tuple(found[old] for old in sorted(found))
 
 
+def waiting(
+    heard: Iterable[Heard], owner: Mapping[str, Iterable[str]], code_of: Callable[[str], str],
+    swaps: Iterable[Swap],
+) -> dict[str, frozenset[str]]:
+    """By playlist, each release gone from it with an added one of its recording there, no swap yet (U1246)."""
+    followed = {one.old for one in swaps}
+    return {
+        one.place.title: frozenset(
+            old for old in one.gone - followed
+            if any((code := code_of(row)) and one.carrying(code, new=True) for row in owner.get(old, ()))
+        )
+        for one in heard
+    }
+
+
 def renamed(swaps: Iterable[Swap]) -> dict[str, str]:
     """Each old release to the one in its place."""
     return {one.old: one.new for one in swaps}
 
 
-def under(tracks: Iterable[str], names: Mapping[str, str], on: Iterable[str] = ()) -> frozenset[str]:
-    """Tracks with every old release read as the new one in its place, but one still ``on`` the playlist."""
-    return frozenset(one if one in on else names.get(one, one) for one in tracks)
+def under(tracks: Iterable[str], names: Mapping[str, str]) -> frozenset[str]:
+    """Tracks with every old release read as the new one in its place."""
+    return frozenset(names.get(one, one) for one in tracks)
 
 
 @dataclass(frozen=True, slots=True)
@@ -295,8 +307,7 @@ def doubt(
 
 
 def followed(
-    recorded: Mapping[str, ledger.MirrorFolder], swaps: Iterable[Swap],
-    listed: Mapping[str, Iterable[str]],
+    recorded: Mapping[str, ledger.MirrorFolder], swaps: Iterable[Swap]
 ) -> dict[str, ledger.MirrorFolder]:
     """The ledger's snapshots and placements as :func:`ledger.record_mirror_swaps` leaves them.
 
@@ -305,9 +316,9 @@ def followed(
     names = renamed(swaps)
 
     def one_playlist(entry: ledger.MirrorPlaylist) -> ledger.MirrorPlaylist:
-        if entry.agreed is None:
-            return entry
-        return replace(entry, agreed=under(entry.agreed, names, listed.get(entry.remote_id, ())))
+        return replace(
+            entry, agreed=None if entry.agreed is None else under(entry.agreed, names),
+        )
 
     return {
         name: replace(
@@ -319,4 +330,4 @@ def followed(
     }
 
 
-__all__ = ["REPLACED", "Doubt", "Heard", "Swap", "doubt", "find", "followed", "renamed", "under"]
+__all__ = ["REPLACED", "Doubt", "Heard", "Swap", "doubt", "find", "followed", "renamed", "under", "waiting"]

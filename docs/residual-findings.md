@@ -1890,3 +1890,217 @@ A smaller neighbour: after a deletion, `inbox refill` by the account's name stil
 **Measured cost.** With one such record standing, a playlist a person deleted is made again by its next landing, and neither the gate nor the report says why. Not seen: the shape of the one merge on the real library was read off the card, not off its record.
 
 **Closes when:** the landing's screen names the record it could not read, or U1218's merge is the only writer and its shape is tested against the reader. Ledger only.
+
+---
+
+## R-3303. A playlist in a subfolder made again after an older database is put back returns in the top folder under its account name
+
+**Found:** at the review of #2002, U1220, 2026-12-29.
+
+**The mechanism.** The account keeps no subfolders, so a pair made from a playlist in a subfolder of a kept folder is named for both on the account. Made again from there after U1220, it goes in the top folder under that name.
+
+**Measured cost.** Driven in the review: a playlist Opener in GIG READY / Halloween returned as Halloween Opener in GIG READY, holding every track.
+
+**Closes when:** the pair keeps the subfolder it was made from and the playlist is made there again. Ledger only.
+
+---
+
+## R-3304. A track sync pair downloaded whose landing a restore undid waits with no verb named to land it again
+
+**Found:** at the review of #2002, U1220, 2026-12-29.
+
+**The mechanism.** `sync pair` queues a track the library lacks once, and reads its job as holding it for as long as the job did not fail, since a finished job is one downloaded and perhaps not landed yet. A restore to before the landing takes its row out of the collection and leaves the job finished, so every later sync says the track is queued and not in the library yet.
+
+**Measured cost.** Driven in the review with the row and the job set by hand: after `crate restore run`, two syncs planned nothing for the track. It stays on Tidal and in no rekordbox playlist. Since U1220 the restore, the sync and the guide say it waits until it is landed again. How to land it again was not driven, nor whether its file is still where the landing took it from.
+
+**Closes when:** the restore or the sync names each such track with the command that lands it again, or the sync queues again one whose landing the log says was undone. Earns an issue, since a sync cannot finish the pair by itself.
+
+---
+
+## R-3305. A twin or a hand pair whose rekordbox playlist an older database lacks stays paired to nothing
+
+**Found:** at the review of #2002, U1220, 2026-12-29.
+
+**The mechanism.** U1220 unpairs a playlist `sync pair` made itself where the database put back never held it, and a later sync makes it again. A twin and a pair made by hand are left out as holding no live playlist, as they are when a person deletes it.
+
+**Measured cost.** Driven in the review: `sync pair` leaves each out with a warning that is true, and `sync twins` answers that the twin is already paired and plans nothing. Nothing is lost on either side, and no verb of the two repairs it.
+
+**Closes when:** a pair left out this way says how to pair it again, or `sync twins` makes again a twin whose playlist is gone after its pair let go of rekordbox. Ledger only.
+
+---
+
+## R-3306. A row a restore brings back after its dislike was applied is offered to no phone again
+
+**Found:** at the build of #2002, U1220, 2026-12-29.
+
+**The mechanism.** Swipe answers survive a restore. An applied dislike's row can be back in the restored database, and the deck leaves out every row with a standing dislike, applied ones among them, so it is neither removed again nor offered.
+
+**Measured cost.** Not driven, read from `swipe/deck.py`. The row stays in the library until a person removes it by hand; nothing is removed for it.
+
+**Closes when:** a restore puts an applied answer whose row is back to waiting, or `swipe status` names such rows. Ledger only.
+
+---
+
+## R-3307. restore bare-metal recovers the playlist pairs newer than the database beside them and clears none
+
+**Found:** at the review of #2002, U1220, 2026-12-29.
+
+**The mechanism.** The mirror carries the pairs record and the database comes from a snapshot of its own day. `restore bare-metal` lets go of nothing, so the first `sync pair` on the replacement drive reads the pairs against an older database. The count each pair keeps since U1220 tells it, unless the pair was not synced since or the database has counted past it.
+
+**Measured cost.** Driven in the review with no count kept: the next sync took a track off the account. With a count the volume guard refused the sync first, so the state after a real setup on a new drive is not measured.
+
+**Closes when:** the recovery lets go of the rekordbox side of the pairs it laid down on the new drive. Earns an issue, since a track can leave the account, though one sync after U1220 gives each pair the count that tells it.
+
+---
+
+## R-3308. A database copy put back by hand is read as the one last synced once it has counted past it
+
+**Found:** at the build of #2002, U1220, 2026-12-29.
+
+**The mechanism.** A pair keeps the highest update count of the database it was remembered from, and a sync that finds the database counting fewer lets go of what the pair remembers of rekordbox. A copy put back by hand is therefore told only until rekordbox, or a verb that writes, has counted past that number. A small gap, one evening of rekordbox after a copy a day old, can close it before the next sync. A pair last synced before U1220 keeps no count, so a copy is never told for it. `crate restore run` is not affected, since it lets go by itself.
+
+**Measured cost.** `test_a_record_with_no_count_reads_as_it_always_did` drives the record with no count, which reads as it did before U1220. The passed count was not driven. The cost is the one #2002 names: each track added since the copy reads as taken out of rekordbox and is planned off the Tidal playlist, shown at `sync.pair.account` and written if approved. The guide says to use `crate restore run`, and to read that gate's removals after a copy by hand.
+
+**Closes when:** a sync can tell the two databases apart with no count to go by, such as by a membership the pair remembers that the database holds in no row at all, live or marked removed, once an attended check has read whether rekordbox marks a membership it takes off or deletes its row.
+
+---
+
+## R-3309. After a restore the account mirror reads a carried account edit as taken out of the library
+
+**Found:** at the build of #2002, U1220, 2026-12-29.
+
+**The mechanism.** The outbound ledger survives a restore, and each mirrored playlist in it keeps the tracks both sides last agreed on. An edit made on the account and carried into the library since the backup is in that list and on the account, and not in the restored database, so the mirror reads it as a removal made in rekordbox and plans it off. The state inventory answers `kept` for the ledger and says so.
+
+**Measured cost.** Not driven, read from `modules/outbound/mirror_edits.py`'s own rules. The playlist is Cratekit's own copy of the library's, and the mirror's gate names each track before it goes, so what is lost is the account edit, which the restore undid in the library too.
+
+**Closes when:** a restore lets go of what each mirrored playlist agreed on, as it does of the playlist pairs, or a decision that a mirror follows the restored library is written down. Ledger only.
+
+---
+
+## R-3310. An earlier genre, energy or vocals answer settles as replaced by a later one from a phone since revoked, which was never applied
+
+**Found:** at the review of #2012, U1230, 2026-12-29.
+
+**The mechanism.** The latest answer of a row stands whatever became of it. When a phone is revoked its waiting answers are kept, `its phone was revoked before it was applied`, yet they still stand over an earlier answer of another phone. The next pass settles that earlier answer as of no effect, replaced by a later one. Vocals and energy answers did so before; a genre answer used to stay waiting and never be applied either.
+
+**Measured cost.** Driven by the review with a genre from two phones, the later one's phone revoked: the earlier genre reads `no effect, a later genre answer replaced it`, and neither is written. The person chooses the genre again on a phone still paired.
+
+**Closes when:** a kept answer of a revoked phone no longer stands over another phone's, for every kind. Ledger only.
+
+---
+
+## R-3311. A dislike a later swipe stands over is left out of the count of swipes waiting, even where a stopped pass already took its row out
+
+**Found:** at the build of #2012, U1230, 2026-12-29.
+
+**The mechanism.** The count of swipes waiting leaves out a dislike that a later swipe of its row stands over, read from the answers alone. A pass that stopped after the row left, and before its answers settled, is finished by the next one from its session record, whatever the row's later swipe says. The count reads no session record, so it does not see that this one dislike still has a pass to run.
+
+**Measured cost.** Not driven: it takes a stop between two writes and then a later swipe of a row no phone is dealt any more. The row's removal is already done, the next pass that runs for any reason finishes it, and only the count reads one short until then.
+
+**Closes when:** the count reads the unfinished removals beside the answers. Ledger only.
+
+---
+
+## R-3312. An answer left out of the count as not the track shown, or as finished, is counted again only once a plan of its kind reads it
+
+**Found:** at the build of #2012, U1230, 2026-12-29.
+
+**The mechanism.** The count of swipes waiting takes what the last plan that read each answer said of it, since a status opens no library. An answer kept, or left for its file, is counted again as soon as what its reason rests on changes. One on a row that is not the track the phone was shown, or whose row was already gone, stays out on purpose: any write to the library would else bring it back to a person who has nothing to do for it. So a title put back by hand, or a row a restore brought back, is counted from the next plan of its kind: a phone's sync for the swipes, a review, an Approve or the phone's Stats for the rest.
+
+**Measured cost.** Driven on fixtures: a genre left for its title, the title put right, and the count stays at nothing until a plan of every kind is made, which then counts and offers it. `crate swipe verdicts` names it with why throughout. Nothing is lost or written wrongly.
+
+**Closes when:** something that already reads the library, such as the check after rekordbox quits, plans every kind and keeps what it says. Ledger only.
+
+---
+
+## R-3313. crate swipe record on a very deeply nested batch ends in an internal error, where the swipe service refuses it in words
+
+**Found:** at the review of #2007, U1225, 2026-12-29.
+
+**The mechanism.** The swipe service's answers route catches the `RecursionError` Python's JSON reader raises and answers with the batch's own refusal. The terminal's `crate swipe record` reads a batch through the same parser and does not catch it.
+
+**Measured cost.** Driven with 100,000 open brackets: exit 1 and `internal-error` at the terminal, 400 and the batch refusal through the service, nothing recorded by either. No phone sends such a batch.
+
+**Closes when:** the parser refuses the nesting itself, so both callers say it in words. Ledger only: no input a phone makes reaches it.
+
+---
+
+## R-3314. The phone's Approve counts "1 vocal tag" where its last apply line counts "1 vocals answer", though a No writes no tag
+
+**Found:** at the review of #2007, U1225, 2026-12-29.
+
+**The mechanism.** The Approve line in the phone page and its example in `docs/GUIDE.md` have said `vocal tag` for every vocals answer, a No among them. The last apply line, which counts vocals since U1225, says `vocals answer`, since a No on a row with no tag writes nothing.
+
+**Measured cost.** Wording alone, read in the page and not driven: the count is the same in both.
+
+**Closes when:** the Approve line, its browser scenarios and the GUIDE's example say `vocals answer`. Ledger only.
+
+---
+
+## R-3315. The phone still says an answer waits on the Mac after its approval read found nothing to apply, until its next status read
+
+**Found:** at the review of #2007, U1225, 2026-12-29.
+
+**The mechanism.** The page reads the status, and only then the approval, whose plan keeps what no pass would act on, so the Mac's count is lower from that moment. The page does not read the status again after an approval that offers nothing.
+
+**Measured cost.** Driven in Chromium against a fake answering as the service does: `1 answer waiting on the Mac`, and the dot on the Stats button, stood 4.5 seconds later and with Stats open, with no Approve offered. The next sync cleared both.
+
+**Closes when:** the page reads the status once more after an approval read that offers nothing. Ledger only: the next status read ends it.
+
+---
+
+## R-3316. A row put in for another before a pair's first sync by the version that keeps which rows are each track's, or standing in an older rekordbox database put back, still brings the replaced one back when taken out
+
+**Found:** at the build of R-3195, #1994, 2026-12-29.
+
+**The mechanism.** A removal of such a row is read only where the pair's record names it (`pairs.Pair.matched`), and a track's record is begun only at a sync that finds the row its link names in the playlist (`pair_write._matched_now`). One replaced before then may be a second row of its recording, the first not readable now, so it is given no record. A database put back lets go of the record with the rest of the rekordbox side (`Pair.without_rekordbox`, U1220), so a row that stood put in there is one of these. R-3317 names the same record for the opposite end, a removal taken.
+
+**Measured cost.** Driven on fakes through `sync pair`, as `main` had it before this card: 9 put in for 4, 4 left in the collection, both synced with no record kept, then 9 taken out of rekordbox. 4 comes back, and with the track taken off Tidal instead the track comes back there. The same after a restore with 9 in the playlist restored (`test_an_older_database_put_back_lets_go_of_it_and_nothing_comes_off`). Nothing is lost, and the row that came back can be taken out for good.
+
+**Closes when:** such a pair says which row is its track's without a guess, as by asking the person once, or its replaced rows are gone. Ledger only: it ends as it did, loses nothing, and cannot happen to a row put in since, but by a restore.
+
+---
+
+## R-3317. Where a second row of a track's recording left a paired playlist, lost its ISRC and came back, the row put in for another taken out takes their track off Tidal
+
+**Found:** at the review of R-3195, #1994, 2026-12-29.
+
+**The mechanism.** The pair names every row read as a track's while it stands in the playlist (`pairs.Pair.matched`), and the next whole sync after a row leaves lets it go. Back with no ISRC to read, it is a row no sync knows for the track's, so the other one is still named alone and its removal is read as the track's (`pair_plan._stood_for`). The residual beside it, R-3318, names the same function for the opposite end, a removal not taken.
+
+**Measured cost.** 7 and 9 are rows of 4's recording, 9 put in for 4. In each way the track leaves its playlist on Tidal while 7 still stands in rekordbox, where `main` before this card kept it by putting 4 back. No file and no collection row is touched, only playlist entries. Each was driven on fakes through `sync pair`; for a row never replaced in 9's place `main` ends so:
+- **Taken out and put back.** 7 taken out and synced, its file saved again without its tags, put back and synced, then 9 taken out, or the track off Tidal. `main` takes the track off too, driven both ways.
+- **An older Cratekit between.** It drops the record, 7 loses its ISRC, 4 is put back beside the two and taken out again, a sync at each, then 9 is taken out. `main` takes the track off too, driven with 7 having lost its ISRC beside a 4 never replaced.
+- **A pairs file put back from a backup**, from before 7 was put in, and 7 given another recording's ISRC by hand. `main` takes the track off too, driven both ways. With the ISRC cleared instead nothing comes off.
+- **7's `UUID` changed under the same id, its ISRC lost.** What `main` does beside a row never replaced was not driven here. Nothing in `src` rewrites a collection row's `UUID`, and whether rekordbox ever does under one id is NOT MEASURED.
+
+**Closes when:** a row once read as a track's is remembered after it leaves the playlist, and one that comes back holds a removal of the other back, driven through `sync pair`. Ledger only: each of the four needs a row that lost its ISRC and, but for the last, left what the record knew, and a row never replaced ends the same. `test_a_second_row_no_sync_can_know_again_ends_as_beside_one_never_replaced` holds the first and the third.
+
+---
+
+## R-3318. A row put in for another of its recording left in the collection, taken out of rekordbox while Tidal serves its playlist short, comes back for good
+
+**Found:** at the build of R-3195, #1994, 2026-12-28.
+
+**The mechanism.** A row put in for another is read as its track for which tracks each side held only off a list served whole (`pair_plan._stood_for`, called in `plan_pair`), since one withheld may be another release of the recording. Off a short one the track reads as one rekordbox never had, so the row it was put in for is added. The snapshot does not move, but that row stands in the playlist at the next whole list, so nothing says the track was taken off.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same on `main`: a pair synced as 1, 2, 3, 4; 9, of 4's recording, put in for 4 with 4 left in the collection, and synced; 9 taken out of rekordbox and Tidal counting one track more than it lists. The sync adds 4, and it stays once the list is whole. For a row never replaced both sides end 1, 2, 3. No track is lost, and taken out once more, 4 stays off.
+
+**Closes when:** a sync off a short list adds no row for a track whose own row may have been taken out, driven through `sync pair`, and still takes nothing off. Ledger only: #1994 asks that a short listing is never read as a removal, and what comes back can be taken out again.
+
+---
+
+## R-3319. A track Tidal withdrew and offers again without listing it, that no sync recorded as off, takes the row put in for another off its rekordbox playlist, as it does one never replaced
+
+**Found:** at the review of R-3195, #1994, 2026-12-29.
+
+**The mechanism.** One cause: nothing written says Tidal had the track off before it offered it again, so it stands as one a person took off does and the row goes (`pair_plan._service_edits`, `_stood_for`). A snapshot says it only at a sync of both sides, and the pair's record of rows (`PairStore.saw_rows`, in `pair_write.apply_pair`) only at a sync that gets as far as writing the pair.
+
+**Measured cost.** 9 is put in for 4, both of one recording, and synced. Tidal withdraws the track and later offers it again, not listed. 9 leaves the rekordbox playlist, no file or collection row touched, where `main` before this card put the track back on Tidal. Each way was driven on fakes through `sync pair`, and a row never replaced ends the same on `main` in each, which is R-3095's end:
+- withdrawn and offered again between two syncs;
+- both sides answered `skip` at each sync while it was off;
+- Tidal's list served short at that sync, and nothing else to write;
+- a sync stopped, the track withdrawn after, and the run continued and refused as `decision-stale`.
+
+A sync that skipped one side and wrote the other keeps 9, seen withdrawn or not, unless it can say a person took the track off. Whether Tidal ever offers a withdrawn track again is NOT MEASURED.
+
+**Closes when:** a sync that finds a pair's track off Tidal writes that down though it writes nothing else to the pair, driven through `sync pair` for a row put in and one never replaced, with R-3095. Between two syncs nothing can tell. Ledger only: it needs Tidal to offer again a track it withdrew, and the row can be put back. `test_one_withdrawn_and_offered_again_that_no_sync_recorded_is_as_one_never_replaced` holds the first three.
