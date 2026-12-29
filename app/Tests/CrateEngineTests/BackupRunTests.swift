@@ -303,16 +303,19 @@ final class BackupRunTests: XCTestCase {
 
     // MARK: which failure is worth trying again (U1243)
 
-    private func refused(_ reason: String, retryable: Bool = false, listed: [String] = [], said: String = "said") -> BackupEnding {
+    private func refused(
+        _ reason: String, retryable: Bool = false, listed: [String] = [], message: String? = nil,
+        inner innerDetail: String = "{}"
+    ) -> BackupEnding {
         let detail = listed.isEmpty ? "{}" : "{\"permanent_reasons\": [\(listed.map { "\"\($0)\"" }.joined(separator: ", "))]}"
         func cause(_ reason: String, _ detail: String, inner: String) -> String {
             """
-            {"reason": "\(reason)", "code": 1, "message": "\(reason) \(said)",
+            {"reason": "\(reason)", "code": 1, "message": "\(message ?? "\(reason) said")",
              "remediation": {"remedy": null, "steps": [], "doc": null}, "scope": "run", "retryable": \(retryable),
              "origin": [], "detail": \(detail), "inner": \(inner)}
             """
         }
-        let whole = cause("no-evidence", detail, inner: cause(reason, "{}", inner: "null"))
+        let whole = cause("no-evidence", detail, inner: cause(reason, innerDetail, inner: "null"))
         let data = StatusTests.envelope(glance: "{}", cause: whole, exitCode: 1)
         return BackupEnding(driven: CrateRunner.read(data, status: 1, stderr: ""))
     }
@@ -329,16 +332,36 @@ final class BackupRunTests: XCTestCase {
         XCTAssertEqual(BackupEnding.failed("no envelope").retry, .later)
     }
 
-    func testADestinationWithNoRoomIsLeftUntilSomethingChanges() {
-        // rclone 1.60.1's own words over a full disk, driven.
-        for said in ["Failed to copy: preallocate: file too big for remaining disk space",
-                     "write master.db: no space left on device", "googleapi: Error 403: storageQuotaExceeded"] {
-            let ending = refused("backup-transfer-failed", retryable: true, said: said)
-            XCTAssertEqual(ending.retry, .settled, said)
-            XCTAssertEqual(ending.lines.first?.text, "Not backed up: \(BackupCall.noRoomSaid)")
+    /// A copy of `portion` that failed saying `said`, as the verb nests it.
+    private func failedCopy(_ portion: String, _ said: String) -> BackupEnding {
+        refused("backup-transfer-failed", retryable: true, message: "\(portion): \(portion) portion failed: \(said)",
+                inner: "{\"portions\": [\"\(portion)\"]}")
+    }
+
+    func testADestinationWithNoRoomForTheDatabaseIsLeftUntilSomethingChanges() {
+        for said in ["write master.db: no space left on device", "googleapi: Error 403: storageQuotaExceeded"] {
+            XCTAssertEqual(failedCopy("database", said).retry, .settled, said)
         }
-        let dropped = refused("backup-transfer-failed", retryable: true, said: "dial tcp: no such host")
-        XCTAssertEqual(dropped.retry, .later)
+        XCTAssertEqual(failedCopy("database", "dial tcp: no such host").retry, .later)
+    }
+
+    func testTheNoRoomFixtureHoldsTheDatabaseAndNotTheFiles() async throws {
+        let fake = Fake([try fixture("backup_queued"), try fixture("backup_no_room")])
+        let endings = try await XCTUnwrap(controller(fake).begin(.available)).value
+        XCTAssertEqual(endings.overall.retry, .settled)
+        XCTAssertEqual(endings.overall.lines.first?.text, "Not backed up: \(BackupCall.noRoomSaid)")
+        XCTAssertEqual(endings.byPortion[.database], endings.overall)
+        // One job for both portions says nothing of the files, tried again.
+        let files = try XCTUnwrap(endings.byPortion[.files])
+        XCTAssertEqual(files.retry, .later)
+        XCTAssertFalse(files.lines.contains { $0.text.contains(BackupCall.noRoomSaid) })
+    }
+
+    func testAFullDiskOnThisMacIsNotSaidAsAFullDestination() {
+        // The stores the files portion copies first, into a folder on this Mac.
+        let ending = failedCopy("files", "no private folder could be made: [Errno 28] No space left on device")
+        XCTAssertEqual(ending.retry, .later)
+        XCTAssertFalse(ending.lines.contains { $0.text.contains(BackupCall.noRoomSaid) })
     }
 
     func testTwoPortionsRefusedApartAreLeftOnlyWhenNeitherCanBeRetried() {

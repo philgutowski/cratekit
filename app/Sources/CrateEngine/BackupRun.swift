@@ -58,13 +58,23 @@ public enum BackupCall {
     public static let cancelled = "cancelled"
 
     /// What rclone's message holds when the destination has no room left: a
-    /// disk's own words, then what the storage services answer. The verb gives
-    /// a failed transfer one reason, so its message tells this one apart. Each
-    /// try would leave another unfinished snapshot folder there (U1243).
-    public static let noRoom = [
-        "no space left on device", "file too big for remaining disk space", "insufficient storage",
-        "storage quota", "storagequotaexceeded", "insufficient_space", "insufficient space", "storage cap exceeded",
+    /// disk's own words, then what the storage services answer.
+    static let noRoomWords = [
+        "no space left on device", "file too big for remaining disk space", "disk quota exceeded",
+        "insufficient storage", "storage quota", "storagequotaexceeded", "insufficient_space", "insufficient space",
+        "storage cap exceeded", "storage_limit_exceeded", "over quota",
     ]
+    /// Whether `cause` is a database copy its destination had no room for,
+    /// where each try would leave another unfinished snapshot folder (U1243).
+    /// THE DATABASE ALONE: it is copied from where it lies, while the files
+    /// portion copies some stores into a folder on this Mac first, so there
+    /// the same words can mean this Mac's disk, and a try leaves nothing.
+    static func hasNoRoom(_ cause: Cause) -> Bool {
+        guard cause.reason == "backup-transfer-failed",
+              cause.detail["portions"]?.arrayValue?.compactMap(\.stringValue) == ["database"] else { return false }
+        let message = cause.message.lowercased()
+        return noRoomWords.contains { message.contains($0) }
+    }
     public static let noRoomSaid = "The backup destination has no room left. Make room there, then back up again."
 
     /// The warning a job already open carries when the verb reports it rather
@@ -265,9 +275,7 @@ public enum BackupEnding: Equatable, Sendable {
         while let next = chain.last?.inner { chain.append(next) }
         let listed = (cause.detail["permanent_reasons"]?.arrayValue ?? []).compactMap { $0.stringValue }
         let reasons = chain.map { $0.reason } + listed
-        if let full = chain.first(where: { one in
-            one.reason == "backup-transfer-failed" && BackupCall.noRoom.contains { one.message.lowercased().contains($0) }
-        }) {
+        if let full = chain.first(where: BackupCall.hasNoRoom) {
             return .refused(words: BackupCall.noRoomSaid, message: full.message, retry: .settled)
         }
         // One the engine calls retryable is, whatever permanent one it wraps,
@@ -290,6 +298,13 @@ public enum BackupEnding: Equatable, Sendable {
             ? reasons.allSatisfy(BackupCall.settled.contains)
             : reasons.contains(where: BackupCall.settled.contains)
         return settled ? .settled : .later
+    }
+
+    /// What one job for both portions, ended so, says of the files: a
+    /// destination with no room for the database settles nothing about them.
+    var ofTheFiles: BackupEnding {
+        guard case .refused(BackupCall.noRoomSaid, let message, _) = self else { return self }
+        return .refused(words: nil, message: message)
     }
 
     /// Whether this ending is worth trying again; only a refusal can be not.
@@ -409,10 +424,9 @@ public final class BackupController: @unchecked Sendable {
         changed(.running)
         return Task {
             guard !portions.isEmpty else {
-                // One job for both, so its ending is each portion's.
+                // One job for both, so its ending is each portion's, but for one.
                 let ending = self.finish(await self.backUp(BackupCall.queue, portions: []))
-                let both = BackupPortionName.allCases.map { ($0, ending) }
-                return BackupEndings(overall: ending, byPortion: Dictionary(uniqueKeysWithValues: both))
+                return BackupEndings(overall: ending, byPortion: [.database: ending, .files: ending.ofTheFiles])
             }
             var each: [BackupPortionName: BackupEnding] = [:]
             var lines: [String] = []

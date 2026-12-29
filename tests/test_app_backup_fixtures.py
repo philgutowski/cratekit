@@ -102,6 +102,24 @@ def backup_refused_drive(cfg, patch) -> dict[str, Any]:
     return document
 
 
+def backup_no_room(cfg, patch) -> dict[str, Any]:
+    """A destination with no room for the database, in rclone 1.60.1's own words over a full disk."""
+    said = "Failed to copy: preallocate: file too big for remaining disk space"
+    real = backup.subprocess_runner
+
+    def full(command: backup.Command) -> backup.CommandResult:
+        if command.label == backup.SNAPSHOT_DATABASE:
+            return backup.CommandResult(returncode=1, stderr=said)
+        return real(command)
+
+    patch.setattr(backup, "subprocess_runner", full)
+    document = _driven(_queued()["data"]["job_id"])
+    inner = document["cause"]["inner"]
+    assert inner["reason"] == "backup-transfer-failed" and said in inner["message"], document
+    assert inner["detail"]["portions"] == ["database"], document
+    return document
+
+
 def backup_twin_emptied(cfg, patch) -> dict[str, Any]:
     """A person's ``backup run --library-emptied`` left queued, then the app's ask."""
     held = emitted(["backup", "run", backup.EMPTIED_FLAG])
@@ -115,6 +133,7 @@ BACKUPS: dict[str, Callable[[Any, pytest.MonkeyPatch], dict[str, Any]]] = {
     "backup_done": backup_done,
     "backup_refused_rekordbox": backup_refused_rekordbox,
     "backup_refused_drive": backup_refused_drive,
+    "backup_no_room": backup_no_room,
     "backup_twin_emptied": backup_twin_emptied,
 }
 

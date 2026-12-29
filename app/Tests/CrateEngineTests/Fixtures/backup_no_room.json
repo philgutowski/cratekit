@@ -1,0 +1,63 @@
+{
+  "cause": {
+    "code": 41,
+    "detail": {
+      "failed": 1,
+      "job_id": "id-fixture-1",
+      "permanent_failed": 0,
+      "processed": 1,
+      "retryable_failed": 1
+    },
+    "inner": {
+      "code": 30,
+      "detail": {
+        "portions": [
+          "database"
+        ]
+      },
+      "inner": null,
+      "message": "a transfer this backup ran came back non zero and the run did not complete: database: database portion failed: Failed to copy: preallocate: file too big for remaining disk space. No backup age was published for that portion, so a destructive session still sees whatever the last successful run left",
+      "origin": [
+        "backup",
+        "cli",
+        "jobs.drive"
+      ],
+      "reason": "backup-transfer-failed",
+      "remediation": {
+        "doc": null,
+        "remedy": "run-doctor",
+        "steps": []
+      },
+      "retryable": true,
+      "scope": "run"
+    },
+    "message": "job id-fixture-1 finished 1 items and failed 1; the failures keep the job from succeeding and the successes are already durable",
+    "origin": [
+      "jobs",
+      "cli"
+    ],
+    "reason": "unavailable-transient",
+    "remediation": {
+      "doc": null,
+      "remedy": "resume-job",
+      "steps": []
+    },
+    "retryable": true,
+    "scope": "source"
+  },
+  "data": {
+    "checks": [],
+    "summary": {}
+  },
+  "ended": "2026-01-01T00:00:00+00:00",
+  "envelope": 1,
+  "exit_code": 41,
+  "outcome": "failed",
+  "pending_human_action": null,
+  "resumable": false,
+  "run_id": "run-fixture",
+  "schema": "diagnostic/1",
+  "started": "2026-01-01T00:00:00+00:00",
+  "verb": "backup.run",
+  "warnings": []
+}
