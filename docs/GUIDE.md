@@ -6619,16 +6619,23 @@ counted past that number, nor for a pair not synced since U1220, so restore with
   database file and the companions the refusal names, nothing else, and run
   it again; a mirror half that stopped needs nothing removed. A recovery that
   completes records the recovered state as the new drive's. The playlist pairs
-  the mirror brought are newer than the snapshot's database, so once it is down
-  the recovery lets go of their rekordbox side as `restore run` does (R-3307),
-  on the new drive alone, with the same `playlist_pairs` total and warnings. It
+  the mirror brought may be newer than the snapshot's database, so once it is
+  down the recovery lets go of their rekordbox side as `restore run` does
+  (R-3307), on the new drive alone, with the same `playlist_pairs` total and
+  `restore-pairs-forgotten` warning, and has the record name the new drive, or
+  `sync pair` would refuse it as another library's. Give setup below exactly the
+  identity that total carries as `volume`. It
   does so too when it fails with the database already down. A pairs record it
   cannot read is moved aside there, whole, and named under
   `restore-pairs-set-aside`: `sync pair` then takes nothing off either side, and
   leaves out each playlist whose copy the other side holds until the two are
-  paired again. A record that was on the drive before and belongs to another
-  library is left as it was, under `restore-pairs-not-forgotten`. A dry run, and
-  a database that was never on the lost drive, change no pair. Afterwards run `crate doctor` and
+  paired again. A record that names another library's volume was on the drive
+  before and is left as it was, under `restore-pairs-of-another-volume`: move it
+  out of the state folder before `sync pair`, which refuses it. The same warning
+  says when the new drive reports no identity for the record to name. A dry run,
+  and a database that was never on the lost drive, change no pair, so in that
+  layout the record still names the lost drive and `sync pair` refuses it once
+  setup records the new one. Afterwards run `crate doctor` and
   `crate setup --library-root PATH --volume-id ID` to record the new drive,
   then `crate converge`. The mirror and the archive root still carry the
   lost drive's marker, so setup refuses `backup-destination-foreign` and
