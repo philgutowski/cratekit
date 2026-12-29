@@ -223,5 +223,23 @@ description = "One missed over a skipped side is told at the gate as placed ther
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_returned.py"]
-old = ''' | _missed_since(held, order_left, alias=alias)'''
+old = ''' | missed'''
 new = ''''''
+
+[[rows]]
+id = "R23_kept_off_back_later"
+description = "One the last whole sync kept off, back later, is taken for one a person placed, so no row beside it is held"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''base.rekordbox if missed else set(base.rekordbox).difference(map(alias, held.kept_off))'''
+new = '''base.rekordbox'''
+
+[[rows]]
+id = "R24_kept_off_beside_one_missed"
+description = "The same track is no person's beside a row a skipped sync was first to miss, which is then held past it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''base.rekordbox if missed else set('''
+new = '''set('''

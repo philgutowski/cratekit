@@ -1468,6 +1468,17 @@ def test_one_still_off_beside_it_takes_nothing_from_one_missed(four):
     assert four.held == ["1", "2", "3", "4"] and four.provider.members == ["t1", "t3", "t4"]
 
 
+@pytest.mark.parametrize("skipped", ("rekordbox", "account"))
+def test_one_kept_off_by_a_whole_sync_and_back_later_than_another_keeps_both_their_places(four, skipped):
+    """R-3099's own rows: the last whole sync says the service withdrew 3, so back it is no person's."""
+    _withdrawn(four, "3", "4")
+    _back(four, "124", "4")
+    _skipping(skipped)
+    assert _named(four) == ("t4",)
+    _back(four, "1243")
+    _reads_and_settles(four, "1234")
+
+
 def test_one_a_person_took_off_and_put_back_last_beside_one_back_with_no_title_goes_last(four):
     """R-3099's own rows: both sides ended 1, 2, 3, 4."""
     _back_over_a_skip(four, "4", "1234", "rekordbox")
@@ -1513,12 +1524,13 @@ def test_a_row_taken_off_beside_one_held_leaves_a_new_track_before_it(four, miss
     _reads_and_settles(four, ends)
 
 
-def test_a_row_taken_off_beside_one_that_does_not_read_leaves_a_new_track_before_it(four):
-    """5, put second to last on Tidal, goes before 3 as it does with 2 there: rekordbox ended 1, 3, 5, 4."""
+@pytest.mark.parametrize("tidal_skipped", (True, False))
+def test_a_row_taken_off_beside_one_that_does_not_read_leaves_a_new_track_before_it(four, tidal_skipped):
+    """5, put third on Tidal, goes before 3 as it does with 2 there: with Tidal skipped both ended 1, 3, 5, 4."""
     _withdrawn(four, "3")
     _back(four, "12543", "3")
     four.takes_off("rekordbox", "2")
-    exited(sync())
+    _skipping("account") if tidal_skipped else exited(sync())
     assert four.held == ["1", "5", "3", "4"]
     _reads_and_settles(four, "1534")
 

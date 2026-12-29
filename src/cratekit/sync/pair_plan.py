@@ -829,7 +829,10 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     since: frozenset[str] = frozenset()
     going: Sequence[str] = listed_order or account_now
     if judging and based_on is None:
-        since = _held_since(order_left, listed=listed_order, then=base.rekordbox, alias=alias)
+        missed = _missed_since(held, order_left, alias=alias)
+        # R-3151. One the last whole sync had kept off, back beside rows it left alone, is no person's.
+        then = base.rekordbox if missed else set(base.rekordbox).difference(map(alias, held.kept_off))
+        since = _held_since(order_left, listed=listed_order, then=then, alias=alias)
     elif judging:
         if stopped is not None and ordered is not None:
             going = pair_stopped.finished(going, ordered.target)
@@ -839,7 +842,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     back: Collection[str] = ()
     if judging and based_on is None:
         # R-3151. The withdrawn that a sync which skipped a side was first to miss among them.
-        back = {alias(one) for one in (*held.kept_off, *held.returned)} | _missed_since(held, order_left, alias=alias)
+        back = {alias(one) for one in (*held.kept_off, *held.returned)} | missed
         given = _place_given(
             held, order_left, base.order or base, listed=listed_order, rows=rekordbox_keys, alias=alias, as_key=as_key
         )
@@ -1059,7 +1062,6 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                 unplaced,
                 reads=(),
                 held_then=held_then if judging and places_unread and short is None else frozenset(listed_as),
-                stood=stood_then if judging and places_unread and short is None else (),
             )
     merged = pair_merge.merge(
         base,
@@ -2200,7 +2202,7 @@ def _held_beside(
     last = _last_stop(write)
     left = [keys(*way, *last.target, *kept.returned) for way in last.ways]
     if _kept_order(held, write) is not None:
-        stay = _held_since(kept, listed=listed, then=known, alias=alias)
+        stay = _held_since(kept, listed=listed, then=(), alias=alias)
     else:
         stay = unmoved(now, left)
     ways = [keys(*kept.account, *kept.returned), *left]

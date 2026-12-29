@@ -426,7 +426,8 @@ account by then and not named is not known, or the second skipped sync forgets w
 catalogue could not answer for is in doubt, and takes the others' names with it: of two listed again the
 other way about, the one named alone would stand by an order the other is no part of.
 And the next sync holds none beside a track the snapshot has, the skipped sync did not see and the account
-lists again: a person may have taken that one off and put it where it stands.
+lists again: a person may have taken that one off and put it where it stands. Not one the snapshot itself says the
+service withdrew, unless a row held is one a skipped sync was the first to miss, or the two change places.
 
 Where a row stays is a question about every row, not the one before it. Put straight behind its
 neighbour in rekordbox it went wherever that neighbour stood on the account, so a last track nobody had
