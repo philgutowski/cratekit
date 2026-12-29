@@ -294,26 +294,28 @@ def test_a_row_of_another_track_taken_out_says_nothing_of_this_one(four, code):
     _ends(four, "1", "2", "4", "3")
 
 
-def _refused(monkeypatch, skipped: str | None) -> None:
+def _refused(pair: Twice, monkeypatch, skipped: str | None) -> None:
     """A sync whose write to the live library raises before it commits."""
-    apply = playlist_pair.apply
+    apply, live, asked = playlist_pair.apply, pairs.PairStore(pair.world.cfg).path, []
 
     def refused(cfg, db, *args, **kwargs):
-        if db.engine.url.database == str(cfg.library.db_path):
-            raise RuntimeError("rekordbox is running")
-        return apply(cfg, db, *args, **kwargs)
+        if pairs.PairStore(cfg).path != live:
+            return apply(cfg, db, *args, **kwargs)
+        asked.append(pairs.PairStore(cfg).get(pair.account_id).rows_out)
+        raise RuntimeError("rekordbox is running")
 
     with monkeypatch.context() as broken:
         broken.setattr(playlist_pair, "apply", refused)
         code, envelope = gated(**({skipped: "skip"} if skipped else {}))
     assert code and envelope["outcome"] == "failed"
+    assert asked and all(pairs.ROW_GONE in one["3"] for one in asked)
 
 
 @pytest.mark.parametrize("skipped", ("account", None))
 def test_a_write_refused_before_its_commit_took_nothing_out(four, skipped, monkeypatch):
     """A row a person takes out after that refusal is theirs, whatever Tidal dates the track."""
     _off_tidal(four)
-    _refused(monkeypatch, skipped)
+    _refused(four, monkeypatch, skipped)
     assert four.held == ["1", "2", "3", "4"] and not four.pair().rows_out
     _back_on_tidal(four, _soon(1))
     _out_of_rekordbox(four, _soon(2))
@@ -326,7 +328,7 @@ def test_nor_does_one_refused_make_a_row_a_sync_put_in_a_persons(four, monkeypat
     exited(gated(account="skip"))
     said = four.pair().rows_out
     _off_tidal(four)
-    _refused(monkeypatch, "account")
+    _refused(four, monkeypatch, "account")
     assert four.held == ["1", "2", "4", "3"] and four.pair().rows_out == said
     _ends(four, "1", "2", "4")
 

@@ -69,9 +69,9 @@ tests = [
     "tests/test_sync_pair_put_back_after_skip.py::test_another_row_of_the_recording_put_in_and_taken_out_is_theirs_too",
 ]
 old = '''
-max([at, *_taken_out_since('''
+rekordbox_removed[key] = max([at, *_taken'''
 new = '''
-max([at, *[] and _taken_out_since('''
+rekordbox_removed[key] = min([at, *_taken'''
 
 [[rows]]
 id = "R6_gone_with_no_moment"
@@ -101,32 +101,20 @@ old = '''
 new = ''
 
 [[rows]]
-id = "R8_the_syncs_row_as_theirs"
-description = "_taken_out_since: the membership the snapshot held is read as one a person took out"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = [
-    "tests/test_sync_pair_put_back_after_skip.py::test_later_is_told_from_when_that_sync_read_the_list_and_not_when_it_wrote",
-]
-old = '''
- and one.row_id not in base_rows.get(one.content_id, ())
-    ]'''
-new = '''
-
-    ]'''
-
-[[rows]]
-id = "R9_the_syncs_own_since_as_theirs"
-description = "_taken_out_since: one a sync put in and took out again is read as a person's"
+id = "R9_the_syncs_own_as_theirs"
+description = "_taken_out_since: one a sync took out is read as a person's"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = [
     "tests/test_sync_pair_put_back_after_skip.py::test_one_put_back_twice_over_skipped_syncs_stays",
+    "tests/test_sync_pair_put_back_after_skip.py::test_later_is_told_from_when_that_sync_read_the_list_and_not_when_it_wrote",
 ]
 old = '''
-        and one.row_id not in own and'''
+ is not None and one.row_id not in own
+'''
 new = '''
-        and'''
+ is not None
+'''
 
 [[rows]]
 id = "R10_no_moment_guard"
@@ -137,11 +125,9 @@ tests = [
     "tests/test_sync_pair_put_back_after_skip.py::test_a_removal_rekordbox_kept_no_moment_for_keeps_the_track",
 ]
 old = '''
-        if one.removed and one.updated is not None
-        and one.row_id not in own'''
+        if one.removed and one.updated is not None and one.row_id not in own'''
 new = '''
-        if one.removed
-        and one.row_id not in own'''
+        if one.removed and one.row_id not in own'''
 
 [[rows]]
 id = "R11_that_row_alone"

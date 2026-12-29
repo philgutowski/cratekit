@@ -540,7 +540,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             account_readded.add(key)
             # BUT A PERSON MAY HAVE TAKEN IT OUT SINCE, there again by a sync or by hand.
             rekordbox_removed[key] = max([at, *_taken_out_since(
-                reader, key, content_id, stamped, base_rows, codes=codes, alias=alias, as_key=as_key,
+                reader, key, content_id, stamped, codes=codes, alias=alias, as_key=as_key,
                 own={one.get(_pairs.ROW_GONE) for one in held.rows_out.values()},
             )])
         in_order = None
@@ -1758,22 +1758,20 @@ def _taken_out_since(
     key: str,
     content_id: str,
     stamped: Mapping[str, Any],
-    base_rows: Mapping[str, Collection[str]],
     *,
     codes: Mapping[str, str],
     alias: Callable[[str], str],
     as_key: Callable[[str], str],
     own: Collection[str | None],
 ) -> list[datetime]:
-    """When a person took each membership of ``key``'s track the snapshot lacks out of rekordbox (R-3281).
+    """When a person took each membership of ``key``'s track out of rekordbox (R-3281).
 
     Of ``content_id``, the row it held, or of another of the track's recording that is no other track's.
     ``own`` is the memberships a sync took out itself.
     """
     since = [
         one for one in stamped.values()
-        if one.removed and one.updated is not None
-        and one.row_id not in own and one.row_id not in base_rows.get(one.content_id, ())
+        if one.removed and one.updated is not None and one.row_id not in own
     ]
     others = {one.content_id for one in since if as_key(one.content_id) == row_key(one.content_id)}
     said = {code for remote_id, code in codes.items() if code and alias(remote_id) == key}
