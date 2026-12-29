@@ -2380,3 +2380,69 @@ settles it.
 **Measured cost.** Driven on fakes in `tests/test_sync_pair_rename.py`: one warning and one name to give by hand in rekordbox for each such twin, and it follows the account from then on. No track, order or pair is touched.
 
 **Closes when:** each such twin the first sync names has been given its name. Ledger only: a name, said once, with the way out in the warning.
+
+---
+
+## R-3338. The rotation, landing and split gates say INBOX reads "then Archive" when INBOX holds no Archive folder
+
+**Found:** at the review of #2034, U1248, 2026-12-29.
+
+**The mechanism.** `inbox_order.order_said`, for a landing's and a split's
+gate, and `rotate_cli._order_said` take the folder's name from the taxonomy's
+`[intake_old]`, never from what INBOX holds, so a library whose Archive is not
+made yet is told of one in the order line.
+
+**Measured cost.** Driven on the three verbs over an INBOX with no Archive
+folder: a folder is named that is not there. The order written is right, and
+the rotation's own screen says beside it that Archive is absent and not needed.
+No decision rests on the words.
+
+**Closes when:** the line names Archive only when INBOX holds it or the run
+makes it. Ledger only.
+
+---
+
+## R-3339. A landing holding a file already landed at its own target cannot be rehearsed, so it is refused whenever a rehearsal is required
+
+**Found:** at the build of #2034, U1248, 2026-12-29.
+
+**The mechanism.** A staged file whose target under the batch folder is
+occupied and whose row is in the collection plans as `already present` live. On
+the rehearsal's copy, whose music folder is the scratch area's own, the same
+file plans as an add, so the two plans differ in what is written and the
+rehearsal is refused `decision-stale` with nothing kept. The live apply is then
+refused `rehearsal-required`. Before U1248 it needed INBOX to hold a playlist
+or folder besides `Analyze`; since U1248 `Analyze` alone is enough, because a
+new playlist moves it down.
+
+**Measured cost.** Driven on the code before U1248 with an Archive folder in
+INBOX: `intake land --name BATCH --label NAME`, the same `--name` as the
+landing before it, over one file that landing landed and one new file, its
+rehearsal refused in 21 lines. Under the default batch name the same files
+rehearse and land. Nothing is written or lost, and the new file lands once the
+other leaves staging. Three label landing tests land such a file and leave
+INBOX's order out for it, by the `inbox_order_left_alone` fixture. No producer was driven that stages a file
+again under the batch folder it already landed in, so how often it is reached
+is unmeasured.
+
+**Closes when:** a rehearsal plans a file already landed at its target as the
+live plan does. Ledger only.
+
+---
+
+## R-3340. A split's gate can miscount the INBOX rows that move when INBOX's places have gaps and hold a folder of a person's own
+
+**Found:** at the review of #2034, U1248, 2026-12-29.
+
+**The mechanism.** `split._inbox_moves` seats each playlist to be made after
+the highest place in INBOX, and the binding seats it at the count of rows plus
+one. With gaps the second can fall before a held folder, whose slot among the
+rest is then another, so the rows named and the rows moved differ by one.
+
+**Measured cost.** 40 random INBOXes with gaps set by raw SQL: 5 plans differed
+from the write, at least one moving a row the gate had not named. The final
+order was right in every one. 30 more with gaps left by Cratekit's own
+`remove_playlist_node` gave none, so no producer is known.
+
+**Closes when:** the plan seats a new playlist where the binding does, or the
+binding's place is not read by the order. Ledger only.
