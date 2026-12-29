@@ -4295,6 +4295,10 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   While rekordbox or its background agent runs, a deal and the playlist tree
   are refused and the phone shows why; quit rekordbox and the next deal
   answers. Answers, clips and the history are served either way.
+  Two deals are made at a time (U1229): one more waits a few seconds for a
+  place, then the phone shows `the Mac is busy dealing tracks; try again in a
+  moment` and asks again on its own. A clip whose file has gone missing is
+  passed over as it is reached, and the next track dealt in its place.
 - **Keeping it running.** On macOS, `swipe serve --install` writes a launchd
   login item of your own, `cratekit.swipe-serve` in your LaunchAgents, that
   runs `crate swipe serve` on the port `--port` names (8473 unless it names
@@ -4364,8 +4368,11 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   answer held under an old pairing stays in its History with the Mac's reason.
 - **Applying on its own.** With `swipe.auto_apply = true` under `[swipe]`
   (off as shipped, read when `swipe serve` starts and again before each run), each batch a phone sends
-  starts one `crate swipe apply --unattended` run once it is recorded, with
-  nobody at the gate: the dislikes and the favourites only, since a vocals
+  asks for one `crate swipe apply --unattended` run once it is recorded, with
+  nobody at the gate. The run starts when no new answer has come from any phone
+  for a minute, and at most five minutes after the first one that asked, so an
+  evening's swiping is applied a few times and not after every swipe (U1229);
+  an Approve never waits for it. It applies the dislikes and the favourites only, since a vocals
   answer, a genre chosen and an energy band chosen wait for a person to run
   `crate swipe apply`. A
   dislike that only marks (U1003) is settled `kept` there, but Liked and
@@ -4375,7 +4382,10 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   answers the gate as `app`, bound to the digest the run showed, so every
   check the verb makes at a terminal still runs, the rehearsal included. One
   run at a time; a batch that arrives during one is applied by the run after
-  it. It waits, writing nothing, while rekordbox or its agent runs, while
+  it, under the same minute. Stopped with Ctrl-C, the service runs what was
+  asked for before it ends; killed or restarted during the minute, it runs
+  nothing when it starts again, and the answers, kept in the store, are applied
+  at the next sync. It waits, writing nothing, while rekordbox or its agent runs, while
   either backup is five days old or its age is unknown, while the library's
   volume is away, when the rehearsal fails or differs, when a disliked
   track's file has no Trash the service can move it into (U1036), or when the plan
@@ -4420,8 +4430,8 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   `Nothing applied yet` before
   any apply, with `. 3 answers to apply at the next sync` after the line when
   this phone's answers wait on nothing but the next sync, or `Applying your answers on the
-  Mac` while a run is under way with this phone's answers waiting, read again every five
-  seconds until it ends. Offline it shows the last line it read and how long
+  Mac` while a run is under way, or about to start once the swiping stops, with this phone's answers waiting, read again every five
+  seconds until it ends. While a run is only about to start and a person is needed, it says that instead, so the Approve is offered. Offline it shows the last line it read and how long
   ago (`, as of 3h ago`). It
   only reads, from the same facts `crate status` carries as `swipe`, and a
   revoked phone is refused it as every route. The one exception is this
@@ -6760,7 +6770,7 @@ wins over the profile's preset), `[taxonomy]`, `[naming]`, `[acquisition]`,
 | `swipe.dislike` | "remove" (a dislike removes as `swipe apply` does; "mark" removes nothing and puts the track in Disliked) |
 | `swipe.new_days` | 30 (how far back Sift's New downloads reaches by Date Added, read on the Mac) |
 | `swipe.night_clips` | 500 (how many phone clips one `crate sync night` cuts, about a second each; the rest wait for the next run) |
-| `swipe.auto_apply` | false (true applies a phone's dislikes and favourites with nobody at the gate after each batch, U994, and when rekordbox quits with the menu bar app running, U1012) |
+| `swipe.auto_apply` | false (true applies a phone's dislikes and favourites with nobody at the gate once the swiping has stopped for a minute, U994, U1229, and when rekordbox quits with the menu bar app running, U1012) |
 
 Each `swipe` wait is a whole number of days from 1 to 3650. `swipe.like` is
 `keep` or `playlist`, `swipe.dislike` is `remove` or `mark`, and a phone's cap

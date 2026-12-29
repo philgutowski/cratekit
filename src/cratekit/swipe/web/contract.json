@@ -68,7 +68,7 @@
       },
       "reply": {
         "version": 1,
-        "left": "how many more could be dealt from this source",
+        "left": "how many more could be dealt from this source, by the clips the Mac lists; one whose clip file has gone missing is counted until a deal reaches it (U1229)",
         "tracks": [
           {
             "content_id": "text",
@@ -93,7 +93,8 @@
         }
       },
       "refusals": {
-        "404": "the playlist id names no live playlist"
+        "404": "the playlist id names no live playlist",
+        "503": "swipe-deal-busy: two deals are under way and no place came free in a few seconds (U1229); nothing was dealt or let go, so ask again; or the Mac could not read the library, rekordbox open among the reasons"
       },
       "note": "a track with no clip yet is not dealt; every track dealt is recorded as dealt to this phone"
     },
@@ -201,7 +202,7 @@
         "reason": "none, rekordbox_open, backup_stale or needs_person",
         "last_apply": "null, or {at, run_id, actor, removed, favourited, genres}",
         "waiting": "how many of this phone's answers wait, a whole number",
-        "applying": "true while an unattended run is under way or asked for; the phone reads again until it is false",
+        "applying": "true while an unattended run is under way or asked for; the phone reads again until it is false; since U1229 a run waits for the answers to stop for a minute, and while it waits with reason needs_person this is false, so an Approve is still offered",
         "blockers": "a list of {code, known}, what holds answers right now: code rekordbox_open, backup_stale or volume_away, known false where the Mac could not read the check; empty when nothing waits"
       },
       "note": "read only, from cratekit.swipe.status.facts, the function crate status's glance reads; reason is why answers wait, as the last unattended run recorded it; since U1010 applying is also true while an approval runs; since U1080 blockers is each of the apply gate's rekordbox, backup age and volume checks that would refuse now, read live by the gate's own checks while answers wait (never the rehearsal, the plan or a Trash, which only a run finds), additive, so a phone that reads only reason is unchanged; a request changes nothing"
