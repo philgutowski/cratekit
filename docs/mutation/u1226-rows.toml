@@ -1,0 +1,221 @@
+name = "u1226"
+pass_kind = "full"
+
+[[rows]]
+id = "C1_catch_refusals_alone"
+description = "_sync_land: end only a refusal, the state before the unit"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = [
+    "tests/test_night_fault.py::test_a_fault_in_a_step_is_found_from_last_alone",
+    "tests/test_night_fault.py::test_an_interrupt_still_stops_at_once_and_reads_as_never_ended",
+]
+old = '''except (Exception, SystemExit) as exc:  # noqa: BLE001 - see the docstring'''
+new = '''except CratekitError as exc:'''
+
+[[rows]]
+id = "C2_catch_the_interrupt"
+description = "_sync_land: end a person's interrupt as a fault too"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = [
+    "tests/test_night_fault.py::test_a_fault_in_a_step_is_found_from_last_alone",
+    "tests/test_night_fault.py::test_an_interrupt_still_stops_at_once_and_reads_as_never_ended",
+]
+old = '''except (Exception, SystemExit) as exc:  # noqa: BLE001 - see the docstring'''
+new = '''except BaseException as exc:'''
+
+[[rows]]
+id = "C3_step_not_named"
+description = "_sync_land: a fault names the preflight, never the step it was in"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = [
+    "tests/test_night_fault.py::test_a_fault_in_a_step_is_found_from_last_alone",
+    "tests/test_night_fault.py::test_an_interrupt_still_stops_at_once_and_reads_as_never_ended",
+]
+old = '''_Stop(report.at or PREFLIGHT, met)'''
+new = '''_Stop(PREFLIGHT, met)'''
+
+[[rows]]
+id = "C4_start_not_written"
+description = "sync_night: leave no record as the pass begins"
+file = "src/cratekit/cli/sync_night.py"
+surface = "user"
+tests = [
+    "tests/test_night_fault.py::test_a_fault_in_a_step_is_found_from_last_alone",
+    "tests/test_night_fault.py::test_an_interrupt_still_stops_at_once_and_reads_as_never_ended",
+]
+old = '''            _write_status(_begun(firing, pass_run))'''
+new = '''            _begun(firing, pass_run)'''
+
+[[rows]]
+id = "W1_unwritten_file_raises"
+description = "keep: a file that cannot be written raises over the fault"
+file = "src/cratekit/cli/faults.py"
+surface = "user"
+tests = [
+    "tests/test_night_fault.py::test_a_traceback_that_cannot_be_written_leaves_the_fault_the_one_reported",
+    "tests/test_night_fault.py::test_a_run_record_that_cannot_be_written_is_a_warning_beside_the_fault",
+]
+old = '''except Exception as failed:  # noqa: BLE001 - the first fault is the one to report'''
+new = '''except ZeroDivisionError as failed:'''
+
+[[rows]]
+id = "W2_unwritten_run_raises"
+description = "_with_failed_run: a record that cannot be written raises over the fault"
+file = "src/cratekit/cli/__init__.py"
+surface = "user"
+tests = [
+    "tests/test_night_fault.py::test_a_traceback_that_cannot_be_written_leaves_the_fault_the_one_reported",
+    "tests/test_night_fault.py::test_a_run_record_that_cannot_be_written_is_a_warning_beside_the_fault",
+]
+old = '''except Exception as exc:  # noqa: BLE001 - the failure itself is the answer'''
+new = '''except ZeroDivisionError as exc:'''
+
+[[rows]]
+id = "W3_close_replaces_the_fault"
+description = "sync_night: a night's calls that cannot be closed end the firing before its pass is kept"
+file = "src/cratekit/cli/sync_night.py"
+surface = "user"
+tests = [
+    "tests/test_night_fault.py::test_a_traceback_that_cannot_be_written_leaves_the_fault_the_one_reported",
+    "tests/test_night_fault.py::test_a_run_record_that_cannot_be_written_is_a_warning_beside_the_fault",
+    "tests/test_night_fault.py::test_a_night_whose_calls_cannot_be_closed_still_reports_its_pass",
+]
+old = '''                except Exception:  # noqa: BLE001 - how the pass ended is what is reported'''
+new = '''                except ZeroDivisionError:'''
+
+[[rows]]
+id = "K1_message_uncut"
+description = "_said: write an exception's words uncut"
+file = "src/cratekit/cli/faults.py"
+surface = "user"
+tests = [
+    "tests/test_night_fault.py::test_no_credential_reaches_the_file_from_any_exception_in_the_chain",
+    "tests/test_night_fault.py::test_no_named_credential_reaches_the_record_the_run_or_the_envelope",
+]
+old = '''yield cut(_bounded("".join(traceback.format_exception_only(exc))))'''
+new = '''yield _bounded("".join(traceback.format_exception_only(exc)))'''
+
+[[rows]]
+id = "K2_named_uncut"
+description = "cut: leave a named value"
+file = "src/cratekit/cli/faults.py"
+surface = "user"
+tests = [
+    "tests/test_night_fault.py::test_no_credential_reaches_the_file_from_any_exception_in_the_chain",
+    "tests/test_night_fault.py::test_no_named_credential_reaches_the_record_the_run_or_the_envelope",
+]
+old = '''    text = _NAMED.sub(rf"\1\2{CUT}", text)
+'''
+new = ''''''
+
+[[rows]]
+id = "K3_header_uncut"
+description = "cut: leave a header's value"
+file = "src/cratekit/cli/faults.py"
+surface = "user"
+tests = [
+    "tests/test_night_fault.py::test_no_credential_reaches_the_file_from_any_exception_in_the_chain",
+    "tests/test_night_fault.py::test_no_named_credential_reaches_the_record_the_run_or_the_envelope",
+]
+old = '''    text = _HEADER.sub(rf"\1\2{CUT}", text)
+'''
+new = ''''''
+
+[[rows]]
+id = "K4_opaque_uncut"
+description = "cut: leave a long word of letters and digits in the file"
+file = "src/cratekit/cli/faults.py"
+surface = "user"
+tests = [
+    "tests/test_night_fault.py::test_no_credential_reaches_the_file_from_any_exception_in_the_chain",
+    "tests/test_night_fault.py::test_no_named_credential_reaches_the_record_the_run_or_the_envelope",
+]
+old = '''    if opaque:
+        return _OPAQUE.sub(CUT, text)
+'''
+new = '''    if opaque:
+        return text
+'''
+
+[[rows]]
+id = "P1_access_fault_lost"
+description = "_failed_pass: know a fault by its reason alone, so an access refusal's pass is lost"
+file = "src/cratekit/cli/sync_night.py"
+surface = "user"
+tests = [
+    "tests/test_night_fault.py::test_the_next_night_refused_beside_what_it_left_still_names_the_pass",
+    "tests/test_night_fault.py::test_a_pass_ended_before_its_listing_named_it_settles_by_its_run",
+]
+old = '''            or bool(record.get(faults.FILE_KEY) or record.get(faults.UNWRITTEN_KEY))
+'''
+new = ''''''
+
+[[rows]]
+id = "P2_killed_never_settles"
+description = "settle: never ask whether a killed night's pass has landed"
+file = "src/cratekit/cli/sync_night.py"
+surface = "user"
+tests = [
+    "tests/test_night_fault.py::test_the_next_night_refused_beside_what_it_left_still_names_the_pass",
+    "tests/test_night_fault.py::test_a_pass_ended_before_its_listing_named_it_settles_by_its_run",
+]
+old = '''        if record[RUNNING_KEY] is not False:
+            return record'''
+new = '''        return record'''
+
+[[rows]]
+id = "L1_never_late"
+description = "night_trouble: a night is never late"
+file = "src/cratekit/cli/schedule.py"
+surface = "user"
+tests = [
+    "tests/test_night_fault.py::test_doctor_says_nothing_of_a_night_on_time_and_warns_once_it_is_a_day_late",
+    "tests/test_night_fault.py::test_doctor_says_nothing_while_the_night_is_off",
+    "tests/test_night_fault.py::test_doctor_warns_of_a_night_that_never_ended_and_not_of_one_running",
+]
+old = '''if now() - due <= LATE:'''
+new = '''if True:'''
+
+[[rows]]
+id = "L2_late_at_once"
+description = "night_trouble: a night is late from its hour"
+file = "src/cratekit/cli/schedule.py"
+surface = "user"
+tests = [
+    "tests/test_night_fault.py::test_doctor_says_nothing_of_a_night_on_time_and_warns_once_it_is_a_day_late",
+    "tests/test_night_fault.py::test_doctor_says_nothing_while_the_night_is_off",
+    "tests/test_night_fault.py::test_doctor_warns_of_a_night_that_never_ended_and_not_of_one_running",
+]
+old = '''if now() - due <= LATE:'''
+new = '''if now() <= due:'''
+
+[[rows]]
+id = "L3_off_still_warns"
+description = "night_trouble: warn while the night is off"
+file = "src/cratekit/cli/schedule.py"
+surface = "user"
+tests = [
+    "tests/test_night_fault.py::test_doctor_says_nothing_of_a_night_on_time_and_warns_once_it_is_a_day_late",
+    "tests/test_night_fault.py::test_doctor_says_nothing_while_the_night_is_off",
+    "tests/test_night_fault.py::test_doctor_warns_of_a_night_that_never_ended_and_not_of_one_running",
+]
+old = '''        if state == NOT_LOADED:
+            return None
+        if state != LOADED:'''
+new = '''        if state not in (LOADED, NOT_LOADED):'''
+
+[[rows]]
+id = "L4_running_is_dead"
+description = "night_trouble: call a night that is running one that never ended"
+file = "src/cratekit/cli/schedule.py"
+surface = "user"
+tests = [
+    "tests/test_night_fault.py::test_doctor_says_nothing_of_a_night_on_time_and_warns_once_it_is_a_day_late",
+    "tests/test_night_fault.py::test_doctor_says_nothing_while_the_night_is_off",
+    "tests/test_night_fault.py::test_doctor_warns_of_a_night_that_never_ended_and_not_of_one_running",
+]
+old = '''if record.get(sync_night.RUNNING_KEY) is not False:'''
+new = '''if False:'''

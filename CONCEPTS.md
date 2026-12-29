@@ -1270,7 +1270,16 @@ leaves one line, doctor's `sync.night`, that `--last` prints with its fields;
 its record carries `on_battery` where `pmset` answered, which `--last` prints as
 the latest firing's power at the start. A
 refused firing keeps a pass still owed; a wait whose pass has landed since, by
-its native landing's record, reads `settled`.
+its native landing's record, reads `settled`. The record is written as the pass
+begins and again as it ends (U1226), so a killed night reads `started` and never
+ended, told from a running one by the staging lock.
+
+### Fault
+An exception nothing expected, as a run's cause (`cli/faults.py`, U1226): reason
+`internal-error`, or the access it was refused, with its traceback in one
+private file under the installation's `faults`, credentials cut, that the cause
+names. The dispatcher and the sync pass both make one through `faults.cause_of`.
+A refusal is not a fault and keeps no file.
 
 ### Night schedule
 `crate schedule install`, `show` and `remove` (`cli/schedule.py`, U295): the
