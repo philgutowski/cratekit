@@ -399,7 +399,8 @@ def over_allowance(found: Mapping[str, Lines], allowed: Mapping[str, Lines]) -> 
     """What each package holds beyond its allowance. Empty means the rule holds.
 
     Only an excess is reported. An allowance line with nothing found against
-    it is never a failure: the finding went away, which is the point.
+    it is no failure here: the finding went away, which is the point. The
+    direction list alone fails on one too (``direction_problems``).
     """
     out: Found = {}
     for package, counts in found.items():
@@ -1010,7 +1011,8 @@ def upward(tree: Tree, order: Sequence[str]) -> Found:
     One line for the pair of modules, ``sync.a > swipe.b``, and one more for
     each name used over it, ``sync.a > swipe.b name``, so a new name over an
     old pair is a new line. A package ``order`` does not hold is read as above
-    them all, where a new one belongs.
+    them all, where a new one belongs. A name read off a module that this file
+    also imports for typing alone is taken for an annotation's.
     """
     rank = {package: place for place, package in enumerate(order)}
     top = len(rank)
@@ -1036,6 +1038,8 @@ def upward(tree: Tree, order: Sequence[str]) -> Found:
 
 def largest_circle(tree: Tree) -> list[str]:
     """The largest set of modules that each reach every other, sorted; empty when there is none.
+
+    By what the imports name: that ``a.b`` also runs ``a/__init__.py`` is not followed.
 
     Kosaraju's two walks, neither of them recursive: the order the first
     leaves each module in, then who reaches it, read in that order backwards.
@@ -1128,8 +1132,14 @@ def direction_problems(
 
 
 def read_limit(root: Path) -> int:
-    """The largest circle's limit."""
-    return int(" ".join(parse_allowance((root / CIRCLE_LIMIT).read_text(encoding="utf-8"))))
+    """The largest circle's limit, or a ValueError that says how to settle the file."""
+    held = list(parse_allowance((root / CIRCLE_LIMIT).read_text(encoding="utf-8")).elements())
+    if len(held) != 1 or not held[0].isdecimal():
+        raise ValueError(
+            f"{CIRCLE_LIMIT} must hold one number under its comment lines. After a merge conflict "
+            f"keep the larger number, then run `{REFRESH}`"
+        )
+    return int(held[0])
 
 
 # ── The rules' lists, the verbs and the toggles, read from source text ──────
@@ -1673,8 +1683,15 @@ def direction_report(root: Path, *, refresh: bool, out) -> int:
 
     ``refresh`` first takes the lines that are gone off the list and lowers the
     limit. It adds no line and raises no number, so what is new still stands.
+    Under an order that is itself wrong it says so and writes nothing, since a
+    line still true would read as gone.
     """
     _, tree, rules, _ = _load(root)
+    problems = order_problems(map(package_of_path, tree.sources), rules.order)
+    if problems:
+        print("\n".join(problems), file=out)
+        return 1
+    limit = read_limit(root)
     found, circle = upward(tree, rules.order), largest_circle(tree)
     if refresh:
         for path in sorted((root / DIRECTION_ALLOWANCES).glob("*.txt")):
@@ -1685,7 +1702,6 @@ def direction_report(root: Path, *, refresh: bool, out) -> int:
                 path.write_text(render_allowance(allowance_header(text), kept), encoding="utf-8")
                 removed = sum(allowed.values()) - sum(kept.values())
                 print(f"{path.relative_to(root)}: {removed} lines removed", file=out)
-        limit = read_limit(root)
         if len(circle) < limit:
             path = root / CIRCLE_LIMIT
             header = allowance_header(path.read_text(encoding="utf-8"))
@@ -1707,8 +1723,7 @@ def direction_report(root: Path, *, refresh: bool, out) -> int:
         file=out,
     )
     allowed = read_allowances(root, DIRECTION_ALLOWANCES)
-    problems = order_problems(map(package_of_path, tree.sources), rules.order)
-    problems += direction_problems(found, allowed, len(circle), limit)
+    problems = direction_problems(found, allowed, len(circle), limit)
     for problem in problems:
         print(f"\n{problem}", file=out)
     return 1 if problems else 0

@@ -434,6 +434,8 @@ def test_refresh_takes_what_is_gone_off_the_list_and_lowers_the_limit(repo):
     kept, limit = _direct(repo, 4, *PAIR, "sync.cli > label.gone", "sync.cli > label.gone name")
     code, out = _run(repo, "direction")
     assert code == 1 and "still on the list" in out and "under the limit of 4" in out
+    command = "Run `.venv/bin/python scripts/refactor_measure.py direction --refresh` and commit"
+    assert out.count(command) == 2
     code, out = _run(repo, "direction", "--refresh")
     assert code == 0 and "sync.txt: 2 lines removed" in out and "4 lowered to 0" in out
     assert kept.read_text() == "# what this file is\n# and how it shrinks\n" + "\n".join(PAIR) + "\n"
@@ -447,6 +449,27 @@ def test_refresh_adds_no_line_and_raises_no_limit(repo):
     code, out = _run(repo, "direction", "--refresh")
     assert (kept.read_text(), limit.read_text()) == before
     assert code == 1 and PAIR[0] in out and "over the limit of 0" in out
+
+
+def test_refresh_under_a_wrong_order_says_so_and_writes_nothing(repo):
+    """With its package off the order a line still true reads as gone."""
+    kept, limit = _direct(repo, 4, *PAIR)
+    rules = repo / "tests" / "test_import_rules.py"
+    rules.write_text(RULES.replace('("sync", "label")', '("label",)'))
+    before = kept.read_text(), limit.read_text()
+    code, out = _run(repo, "direction", "--refresh")
+    assert code == 1 and "feature package sync is not in PACKAGE_ORDER" in out
+    assert "is gone" not in out and (kept.read_text(), limit.read_text()) == before
+
+
+@pytest.mark.parametrize("held", ["", "<<<<<<< HEAD\n4\n=======\n5\n>>>>>>> other\n"])
+def test_a_limit_left_in_conflict_is_refused_with_how_to_settle_it_before_any_write(repo, held):
+    kept, limit = _direct(repo, 4, *PAIR, "sync.cli > label.gone")
+    limit.write_text(held)
+    before = kept.read_text()
+    with pytest.raises(ValueError, match="largest_circle.limit must hold one number.*keep the larger"):
+        _run(repo, "direction", "--refresh")
+    assert kept.read_text() == before
 
 
 @pytest.mark.parametrize("command", ["lines", "duplicates"])

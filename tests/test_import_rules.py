@@ -3,8 +3,9 @@
 U290 point 4: each feature module reaches the core only through a small named
 interface, and toggling a module off leaves nothing dangling.
 ``tests/test_layering.py`` holds import direction between layers; this holds
-reach, and the direction between features, which share one layer. Four rules, each with a per package allowance under ``tests/ratchets/imports/``
-that only shrinks:
+reach, and the direction between features, which share one layer. Four rules,
+each with a per package allowance under ``tests/ratchets/imports/`` that only
+shrinks:
 
 1. **No private name crosses a package.**
 2. **A feature package imports from core only the named interface** below.
@@ -208,8 +209,7 @@ TOGGLE_HOMES = {
 CORE_NAMES_CEILING = 442
 
 #: The feature packages from bottom to top (U1227): a feature may import only from one below
-#: it. It is the order with the fewest imports pointing the other way, measured by trying
-#: every order. A NEW PACKAGE GOES AT THE END, where it may import every feature and none
+#: it. No order has fewer imports pointing the other way, measured by trying every one. A NEW PACKAGE GOES AT THE END, where it may import every feature and none
 #: below may import it; it moves down only when another feature must import it, to just below
 #: that one. The last five are imported by no feature, so they stand above all the rest.
 PACKAGE_ORDER = (
@@ -1098,8 +1098,10 @@ def test_no_feature_imports_a_feature_above_it_beyond_the_list_and_the_circle_ha
     """U1227. The list and the limit equal the tree, so neither can hold room to grow into."""
     tree = measure.Tree(measure.read_sources(REPO_ROOT, [measure.SOURCE]))
     found, circle = measure.upward(tree, PACKAGE_ORDER), measure.largest_circle(tree)
+    # The order first: under a wrong one, a line still true reads as gone.
     problems = measure.order_problems(map(measure.package_of_path, tree.sources), PACKAGE_ORDER)
-    problems += measure.direction_problems(
+    assert not problems, "\n\n".join(problems)
+    problems = measure.direction_problems(
         found, measure.read_allowances(REPO_ROOT, measure.DIRECTION_ALLOWANCES),
         len(circle), measure.read_limit(REPO_ROOT))
     assert not problems, "\n\n".join(problems)
