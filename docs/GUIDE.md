@@ -2587,7 +2587,8 @@ leaves when a later mark that takes a playlist finds its track in the library
 refuses the mark, never read as empty. A track the provider refused is said
 with the track, the status and the address it asked, never the account's session
 identifier: the listing leaves out one an older version logged, and the next
-`sync mark` or `sync unmark` that writes the log takes it out of the file. A
+`sync mark` or `sync unmark` that writes the log takes it out of the file, as
+`crate repair records --apply` does out of every such record. A
 partial failure names what was taken,
 and a rerun does the rest. `sync unmark` lets go what the pass took, and puts
 back any title a pass's mark wrote before the prefix was retired, only where
@@ -3437,7 +3438,10 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   order made last in rekordbox still leads where you put rekordbox in the order Tidal stands in,
   or stood in before that sync wrote there, or where you have since taken out of rekordbox the
   track you moved, or every one it passed, that it held at the last sync that wrote both sides
-  (R-3104). With no sync you answered `skip` on before the stopped ones, all this holds however
+  (R-3104). The same holds where you answered `skip` on a later sync that was finishing that order
+  (R-3148), except where you have moved or added a track on Tidal since the stopped one: only the
+  order Tidal stands in now counts then, in every track both sides hold. With no sync you answered
+  `skip` on before the stopped ones, all this holds however
   many stopped in a row, rekordbox put in the order any of them found Tidal in or left it in among
   it, and the order the last of them owed is the one finished; but a track you move, or move again,
   after one of them had sent moves to Tidal does not lead (R-3102), nor one that a sync you
@@ -4937,6 +4941,7 @@ crate report genres
 crate repair paths
 crate repair numbers [--playlist NAME] [--rehearse]
 crate repair rows [--rehearse]
+crate repair records [--apply]    # an old account credential, out of Cratekit's own records
 crate inbox rotate
 ```
 
@@ -5066,6 +5071,26 @@ crate inbox rotate
   rows after a removed track but leaves an older gap, and a playlist no
   write touches keeps the gaps older versions left, so run the repair once,
   and again whenever the doctor line counts one.
+- `repair records` looks through Cratekit's own records for an account
+  credential an older version kept: the address of a request the provider
+  refused, with the account's session identifier in it. Plainly it counts, for
+  each kind of record, how many hold one, and changes none of them. `--apply` takes
+  it out, keeps every other word of the address and the record, and counts
+  again. It prints counts and kinds alone, never a value, an address or a track.
+  - It rewrites why a job or a track failed, the job reports, the downloads'
+    quality records, the label sync record, the review queue, the leftovers
+    log, and any other record Cratekit rewrites under a lock. A database keeps
+    nothing in its unused space or its log afterwards.
+  - It names and leaves what a job was asked to do, an identity other records
+    use, a record a stored digest may cover, a log, a run record, a download's
+    saved tail, a file a stopped write left behind, and a file or folder it
+    cannot read. A drive that is away is said, never counted as clean.
+  - It refuses with nothing written while a job runs or another command holds a
+    record it would write; wait, then run it again. A run stopped part way
+    leaves every file readable, and the next one finishes.
+  - It never opens a backup, a snapshot, the rekordbox database or a music
+    file. A backup or snapshot taken before still holds what it held, and nothing
+    is signed out.
 - `inbox rotate` moves a batch older than `reports.intake_stale_days` (30)
   into `INBOX / Archive / <year>`, the year of the batch's creation, making
   the year folder when it is absent, and keeps it there for good: it removes
