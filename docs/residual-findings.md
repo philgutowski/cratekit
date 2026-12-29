@@ -2293,6 +2293,8 @@ R-2413 names the same writer for another reason, guards no test kills.
 
 **Closes when:** the menu bar app runs a refused backup again once the write ends. Ledger only.
 
+**Closed 2026-12-29, #2028.** A backup the app asked for and saw refused stays owed and is tried again after 5, 15, then every 60 minutes until one lands (`BackupWatch`, `docs/restart/u1243.md`); this reason is not among the ones it holds.
+
 ---
 
 ## R-3332. An apply the menu bar app starts is not tried again when a backup refuses it
@@ -2304,3 +2306,181 @@ R-2413 names the same writer for another reason, guards no test kills.
 **Measured cost.** The answers wait for the next phone's sync, a person's Approve or the next time rekordbox quits. None is lost. Not seen; read from the code.
 
 **Closes when:** the app runs the apply again once a backup it knows of ends. Ledger only.
+
+---
+
+## R-3333. A restore with no stamp does not say how many newer unfinished folders it stepped over
+
+**Found:** at the second review round of #2028, U1243, 2026-12-29.
+
+**The mechanism.** The default walk steps over folders that carry no marker, up
+to 47 of them since U1243 where it was 7, and `ResolvedSnapshot` carries only the
+stamp it chose. The plan and the gate name that stamp and say nothing of the
+newer folders above it.
+
+**Measured cost.** Driven over real folders: with 47 unmarked ones above it, the
+good snapshot is returned as a plain stamp. The stamp is a date, so a person
+reading the gate can see its age.
+
+**Closes when:** the restore's plan says how many newer folders carry no marker.
+Ledger only.
+
+---
+
+## R-3334. The app lets the database's backup age pass five days while the database has not changed
+
+**Found:** at the plan of #2028, U1243, 2026-12-29.
+
+**The mechanism.** A launch now owes a database backup only when the database
+changed since its last good one, and nothing else asks between two quits of
+rekordbox. With rekordbox unopened for five days the age passes the limit
+`session_ack.SESSION_MAX_BACKUP_AGE` sets, though that backup still holds the
+database as it is. Before U1243 a relaunch of the app happened to renew it.
+
+**Measured cost.** Read, not driven. The glance reads `backup-due` and a live
+write is refused until Back up now is clicked, which finds the database
+unchanged, uploads nothing and renews the age.
+
+**Closes when:** the app asks for the database once its age nears the limit, or
+the age rule counts an unchanged database as backed up. Ledger only: one click
+settles it.
+
+---
+
+## R-3335. A twin given by hand one of the two names of a rename whose sync was killed inside its write reads as named by Cratekit
+
+**Found:** at round two of the review of U1238, #2023, 2026-12-29.
+
+**The mechanism.** `pair_rename.noted` keeps the name it is about to give on the pair (`Pair.naming`) and clears it when the write ends, by an error or Ctrl-C too. A process killed inside the write leaves the note, and the next plan settles it by the name the twin carries: the new one means the rename landed, the old one that it did not. Killed before the commit with the person then typing the new name, or after it with the person putting the old one back, the twin reads as Cratekit's, since nothing kept tells the two apart.
+
+**Measured cost.** Driven on fakes by a child killed at the commit. The person's name is followed by a later rename on Tidal, which the gate lists before anything is written. Any third name stands. No track is touched.
+
+**Closes when:** the write's own session record says whether the rename landed, and the next plan reads that rather than the name. Ledger only: a kill inside one write and then exactly one of two names (METHOD's board bar).
+
+---
+
+## R-3336. After a restore, a playlist copy renamed since that backup is said to have a person's name and never follows its Tidal playlist's name again
+
+**Found:** by the reviewer of #2068, on U1238, #2023, 2026-12-29.
+
+**The mechanism.** `crate restore run`, or an older database copied back by hand, gives a custom playlist twin the name it had then, while its pair still records the account's newer name. `pair_rename.decide` reads any name but the recorded one as a person's, so it keeps the old one as `Pair.own_name`. It does not look at `Pair.forgotten`, which says at that very plan that the database was replaced.
+
+**Measured cost.** Driven on fakes: a twin renamed by a sync, its old name put back and `PairStore.forget_rekordbox` run, as a restore does. The next `sync pair` says on the pair's line at its gate that the twin keeps its own name, though Cratekit gave it, and after a second rename on Tidal the twin still has the old one. No track, order or pair is touched. The way back is to give the twin its Tidal name in rekordbox, after which it follows again.
+
+**Closes when:** a twin whose pair says `forgotten` and holds no `own_name` follows its account playlist's name at the next sync, on the gate and rehearsed like any rename, driven after `crate restore run` and after a copy put back by hand. A name a person gave still stands: one kept as `own_name` before the restore, and one typed between the restore and that sync, which the pair can tell only if it also keeps the names Cratekit gave the twin before. An issue: the product says something false, that a person gave the name (METHOD's board bar, b).
+
+---
+
+## R-3337. A custom playlist twin whose Tidal playlist was renamed before a sync that ran without U1238 keeps its old name until it is given the new one by hand
+
+**Found:** building U1238, #2023, 2026-12-29.
+
+**The mechanism.** A pair keeps the account's name as its last sync read it, and every sync before U1238 replaced it without renaming the twin. Such a twin carries neither the recorded name nor the account's, which is exactly how a twin a person renamed looks, and no record says which it was. The rule is that a person's name stands and nothing is renamed where it is not known who did it, so the twin keeps its name and `sync-pair-name-kept` says so once. An older database put back over a renamed twin reads the same, which is a residual of its own, filed beside this one.
+
+**Measured cost.** Driven on fakes in `tests/test_sync_pair_rename.py`: one warning and one name to give by hand in rekordbox for each such twin, and it follows the account from then on. No track, order or pair is touched.
+
+**Closes when:** each such twin the first sync names has been given its name. Ledger only: a name, said once, with the way out in the warning.
+
+---
+
+## R-3338. The rotation, landing and split gates say INBOX reads "then Archive" when INBOX holds no Archive folder
+
+**Found:** at the review of #2034, U1248, 2026-12-29.
+
+**The mechanism.** `inbox_order.order_said`, for a landing's and a split's
+gate, and `rotate_cli._order_said` take the folder's name from the taxonomy's
+`[intake_old]`, never from what INBOX holds, so a library whose Archive is not
+made yet is told of one in the order line.
+
+**Measured cost.** Driven on the three verbs over an INBOX with no Archive
+folder: a folder is named that is not there. The order written is right, and
+the rotation's own screen says beside it that Archive is absent and not needed.
+No decision rests on the words.
+
+**Closes when:** the line names Archive only when INBOX holds it or the run
+makes it. Ledger only.
+
+---
+
+## R-3339. A landing holding a file already landed at its own target cannot be rehearsed, so it is refused whenever a rehearsal is required
+
+**Found:** at the build of #2034, U1248, 2026-12-29.
+
+**The mechanism.** A staged file whose target under the batch folder is
+occupied and whose row is in the collection plans as `already present` live. On
+the rehearsal's copy, whose music folder is the scratch area's own, the same
+file plans as an add, so the two plans differ in what is written and the
+rehearsal is refused `decision-stale` with nothing kept. The live apply is then
+refused `rehearsal-required`. Before U1248 it needed INBOX to hold a playlist
+or folder besides `Analyze`; since U1248 `Analyze` alone is enough, because a
+new playlist moves it down.
+
+**Measured cost.** Driven on the code before U1248 with an Archive folder in
+INBOX: `intake land --name BATCH --label NAME`, the same `--name` as the
+landing before it, over one file that landing landed and one new file, its
+rehearsal refused in 21 lines. Under the default batch name the same files
+rehearse and land. Nothing is written or lost, and the new file lands once the
+other leaves staging. Three label landing tests land such a file and leave
+INBOX's order out for it, by the `inbox_order_left_alone` fixture. No producer was driven that stages a file
+again under the batch folder it already landed in, so how often it is reached
+is unmeasured.
+
+**Closes when:** a rehearsal plans a file already landed at its target as the
+live plan does. Ledger only.
+
+---
+
+## R-3340. A split's gate can miscount the INBOX rows that move when INBOX's places have gaps and hold a folder of a person's own
+
+**Found:** at the review of #2034, U1248, 2026-12-29.
+
+**The mechanism.** `split._inbox_moves` seats each playlist to be made after
+the highest place in INBOX, and the binding seats it at the count of rows plus
+one. With gaps the second can fall before a held folder, whose slot among the
+rest is then another, so the rows named and the rows moved differ by one.
+
+**Measured cost.** 40 random INBOXes with gaps set by raw SQL: 5 plans differed
+from the write, at least one moving a row the gate had not named. The final
+order was right in every one. 30 more with gaps left by Cratekit's own
+`remove_playlist_node` gave none, so no producer is known.
+
+**Closes when:** the plan seats a new playlist where the binding does, or the
+binding's place is not read by the order. Ledger only.
+
+---
+
+## R-3341. A landing whose every track was for a paired playlist in a working folder leaves nothing to show it stood
+
+**Found:** at both rounds of the review of #2024, U1239, 2026-12-29.
+
+**The mechanism.** `delete review` offers a removed landed track while rekordbox holds another track of the landing, or every playlist the landing made. A landing for a playlist already paired in a working folder makes no playlist, so once its every track is out of the collection it reads as one with no playlist of its own, the class U1121 made and `docs/GUIDE.md` lists. Before U1239 its INBOX playlist was the proof.
+
+A smaller neighbour: a landing that makes a copy and no INBOX playlist is proved by that copy alone, ahead of a hearts' month or a label year it also made. Delete the copy in rekordbox and take every track of the landing out, and it reads as rolled back though the month still stands.
+
+**Measured cost.** Driven at the review with one track: its file is kept on the volume, never offered, and the gate counts the landing without naming the file. Most likely for a set that gains a single track, which is then disliked and removed by hand.
+
+**Closes when:** something else a landing writes, which no database from before it can hold, proves it stood. Ledger only.
+
+---
+
+## R-3342. crate inbox split and crate inbox refill do not ask whether an account playlist lives in a working folder
+
+**Found:** at the build and the review of #2024, U1239, 2026-12-29.
+
+**The mechanism.** A landing asks the pair where an account playlist's rekordbox side sits, and one in a working folder gets no INBOX playlist. `crate inbox split BATCH --jobs JOB` asks no pair, so the playlists it makes of an old batch include one for such a playlist (R-3298 is the same verb not asking which INBOX playlist there is already). `crate inbox refill --pass` finds no INBOX playlist on the landing's record, falls back to the account's name, and offers to fill a playlist of exactly that name a person made in INBOX by hand, as R-3301 says of a deleted one. A landing through the xml bridge asks no pair either.
+
+**Measured cost.** The refill was driven at the review: it offered two adds, shown at its gate. The split was read, not driven: one extra INBOX playlist, which the next landing never joins and the rotation ages out.
+
+**Closes when:** both verbs read where the playlist lives as a landing does. Ledger only.
+
+---
+
+## R-3343. The left out warning speaks of an INBOX playlist for one that has none, and names a track an earlier part of the pass landed
+
+**Found:** at the review of #2024, U1239, 2026-12-29.
+
+**The mechanism.** A landing names each listed track it did not place as "not in their INBOX playlist". For an account playlist that lives in a working folder, or one whose INBOX playlist a person deleted (U1217), there is no such playlist. And where one pass lands in two parts, the second part's warning also names the tracks the first part landed, "neither owned nor landed by this landing": joining the INBOX playlist used to find them, and with none to join, R-974's reading shows.
+
+**Measured cost.** Driven at the review: a confusing sentence and a count too high by the tracks landed before. Nothing is lost, and the next `sync pair` added every track.
+
+**Closes when:** the warning reads the rows earlier landings recorded for the playlist, and says which playlist the track is missing from. Ledger only.
