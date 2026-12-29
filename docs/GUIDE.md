@@ -462,9 +462,25 @@ record, the phone's swipes, a key this app does not know), `Check the Mac's
 date and time, then back up now` for a backup recorded ahead of now, and
 `Update the app` for a word from a newer `crate`. A failed status call leads
 the list with why status could not be read. Each line stays in its own
-section too. Beside the list are Refresh and **Copy details**, which copies the
+section too. Beside the list are Refresh, always there, and, while a problem is
+listed, **Copy details**, which copies the
 verdict, every problem with its step and message, and when status was read,
 as text to hand to a session; one still there after a refresh is for that.
+
+**If you cannot see the icon**, open the app again from Finder, Spotlight or
+Launchpad: opening it while it runs opens the Cratekit window (U1245), which
+does everything the menu does, Phones and swipes holding Copy phone address,
+the swipe service, each phone's settings and Pair a phone, even while status
+cannot be read, and Quit Cratekit at its foot. A Mac whose display has a camera notch gives the menu bar less room,
+and when it is full macOS puts an icon under the notch, or off the display,
+where it is neither drawn nor clickable, while the app runs as it should. The
+window then says so in one line, as it does for an icon a menu bar manager
+hides. To make room, quit an app whose menu bar icon you do not need, or show
+Cratekit's in the manager if you use one.
+The first launch that finds its icon hidden, for some seconds within its first
+minute, opens the window by itself to say it, once and never at a later launch;
+while the icon can be seen, or its place cannot be read, launching opens no
+window. The app never moves its icon or another app's.
 
 Library carries **Back up now** (U1081), with one sentence saying what it
 does: it copies the library's files to the backup and takes a snapshot of the
@@ -558,7 +574,8 @@ the verdict in words. The same record, in colour, is the app's icon in Finder
 and on its notifications.
 
 It runs `crate --output json status` by the path in its settings, every
-minute and when the menu opens, never two status calls at once. A
+minute, when the menu opens and when the app is opened again, never two status
+calls at once. A
 call that fails (no `crate` at the path, a refusal, a non zero exit, output
 that is not an envelope, or no answer within 30 seconds) turns the icon to
 `fail` and leads the menu with what went wrong, the time it failed, and the
@@ -779,8 +796,8 @@ a rehearsal that fails or differs, nothing waiting) is said in an alert and
 in the Phones and swipes section, and no gate window opens.
 
 Under the Phones line, the swipe menu (U1011) shows the phone's side, read at
-launch and when the menu opens and never on the minute, each fact from a verb under
-`--output json`. The swipe row reads `crate swipe serve --installed`: the
+launch, when the menu opens, when the app is opened again and on the window's
+Refresh, never on the minute, each fact from a verb under `--output json`. The swipe row reads `crate swipe serve --installed`: the
 service answering on its port, installed and not answering, or no login item
 installed, with any way the login item differs from what this build writes,
 and the address Tailscale gives the Mac, or why there is none. It offers
@@ -1572,9 +1589,28 @@ unattended run needs, each a refusal before any provider call:
   why; either way the firing's own outcome is unchanged. The line ends with
   how many clips were cut and how many remain, and any that would not cut or
   had no file found (`clips` in the record).
+- Its record is written as the pass begins and again as it ends (U1226), so
+  one killed on the way, by a restart or a flat battery, reads `started` and
+  never ended, with the pass it was on; while the pass runs it reads running
+  now.
+- A fault, an error nothing expected, ends the pass as any stop does: the
+  record names the pass, the step and the cause, and the command that
+  continues it. Where in the code it was raised is kept in one private file,
+  `faults/RUN.txt` in the installation's state, which only your account reads
+  and which nothing sends anywhere: logins, session identifiers, signed
+  addresses and anything shaped like a key are cut from it, and the newest 30
+  are kept. The cause and `--last` name the file, and the line the app shows
+  does not. The next night refuses beside what the pass left staged and keeps
+  the record, as it does a pass waiting at its gate, until that pass has landed,
+  which reads `settled` as a wait's does.
+- `crate doctor`'s `sync.night` row opens `warn:` when the schedule is on and
+  the last night never ended, or none has run for more than a day past its
+  hour, counted from the day it was turned on when that is later. With the
+  schedule off it warns of nothing.
 - Whatever the ending it leaves one line: `crate doctor` shows it as
   `sync.night`, and `crate sync night --last` prints the line and, a row
-  each, the outcome, the gate's run, its rehearsal verdict, the pass run, the pass name, the
+  each, the outcome, the step and the cause of a stop or a refusal, the file its
+  traceback is in, the gate's run, its rehearsal verdict, the pass run, the pass name, the
   staging folder, what to do next, any track the download refused and how
   many tracks the pass left behind (`leftovers`), the night's refusal that
   scheduled a retry and each retry with its outcome, and a retry still
@@ -3579,11 +3615,17 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   order `sync pair` never writes:
   there the row keeps rekordbox's place, by the rule below. A withdrawn track back
   last keeps its row's place once it reads too, and
-  Tidal takes that place, a sync that skipped a side between them or not, as long as
-  you have moved nothing on either side since (R-3099), but for a row a sync that skipped
+  Tidal takes that place, as long as you have moved nothing on either side since and no
+  sync stopped part way (R-3099), but for a row a sync that skipped
   rekordbox added and put before another such track: the returned one's goes behind it.
-  Where a sync stopped part way after one that skipped a side, the row keeps its place too.
-  Once you have since moved a
+  After a sync that skipped a side it does so where that
+  sync was the first to miss the track (R-3151), or saw it back with no title. There the
+  row goes where Tidal lists the track, unless rekordbox's order leads, where anything
+  moved on either side since the last sync that wrote both, whichever sync took the move
+  across; where a track beside it, off Tidal then too, is back since and you may have
+  taken it off; or where Tidal could not say then whether it still offers one that was gone.
+  Where a sync stopped part way
+  after one that skipped a side, the row keeps its place too. Once you have since moved a
   track on Tidal, or one was off the playlist at a sync since and is back, by you or by
   Tidal, the row may go where Tidal lists it instead (R-3150).
   Where rekordbox's
@@ -6437,6 +6479,11 @@ ceiling stop it met is named once (U1131).
   with the command that shows it whole. A gate that opened before screens were
   kept says it has none to show and names that command, `crate --run RUN_ID
   VERB ...`.
+- A run that ended on an error nothing expected is kept with why (U1226), and
+  so is every `sync land` and `sync night` that failed: `crate run show
+  RUN_ID` says when, the reason and the words, and `data.summary.failed` names
+  the file its traceback is in. It keeps no answer and no gate, so there is
+  nothing on it to continue.
 - A gate that shows a plan is answered only once its run has shown it. On a
   verb with two gates (organize, sync pair, intake land, export set, label
   playlists, playlist redate with `--account`), answering the second early is

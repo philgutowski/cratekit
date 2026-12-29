@@ -130,7 +130,9 @@ prompt nobody saw).
   `timeout`, so the keychain touch's watchdog is a loop: a shell loop that
   checks the run's process each second and gives up after twenty.
 - **The night.** `crate sync night --last`: a `started` and `ended` hours
-  apart with few calls is a night that sat on a prompt.
+  apart with few calls is a night that sat on a prompt; an outcome `started`
+  that never ended is one that was killed; a `fault_file` is where a fault was
+  raised, read on the Mac and never pasted into a card.
 - **rekordbox closed, no job running, both backup ages under five days**, as
   `crate doctor` reads them.
 - **For a phone card, the way in.** Tailscale running on the Mac and

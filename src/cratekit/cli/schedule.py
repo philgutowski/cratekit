@@ -32,7 +32,7 @@ import sys
 import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -1013,14 +1013,85 @@ def install(ctx: Context) -> Envelope:
     )
 
 
+def _agents_file(found: Installed | None, key: str) -> Path | None:
+    """The state entry ``key`` where the installed agent keeps it, None for this copy's own."""
+    if found is None or not found.environment.get(config.ENV_STATE_DIR):
+        return None
+    return Path(found.environment[config.ENV_STATE_DIR]) / config.state_file(key).relative
+
+
+def _nights_record(found: Installed | None) -> dict[str, Any] | None:
+    """The last night's record as things stand now, from the state the agent carries."""
+    return sync_night.settle(
+        sync_night.read_status(_agents_file(found, sync_night.STATUS_KEY)),
+        lock=_agents_file(found, staging_lock.STATE_KEY),
+    )
+
+
+def _last_firing(record: Mapping[str, Any] | None) -> list[datetime]:
+    """Every time the record gives for a firing, one refused over an owed pass included."""
+    if not record:
+        return []
+    firing = record.get("firing")
+    said = [record.get("started"), record.get("ended")]
+    said.append(firing.get("ended") if isinstance(firing, dict) else None)
+    times: list[datetime] = []
+    for one in said:
+        try:
+            moment = datetime.fromisoformat(str(one))
+        except ValueError:
+            continue
+        times.append(moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc))
+    return times
+
+
+#: How long past its hour a night that has not fired is worth a word (U1226).
+LATE = timedelta(days=1)
+
+
+def night_trouble() -> str | None:
+    """Why the night needs looking at, or None: it never ended, or it is late (U1226).
+
+    None unless the night is on, an agent with an hour installed and loaded, and
+    while its pass runs; an agent that cannot run the night is late too, once
+    it has not. Late is more than :data:`LATE` past the first hour that came
+    after the last firing or, when that is later, after the agent was installed, so
+    turning the night on again says nothing at once. A record that cannot be
+    read says so on doctor's own row, and is no lateness.
+    """
+    try:
+        found = read_agent()
+        if found is None or found.at is None:
+            return None
+        state, _answer = loaded()
+        if state == NOT_LOADED:
+            return None
+        if state != LOADED:
+            return "whether the night is on could not be read from launchd"
+        installed = datetime.fromtimestamp(plist_path().stat().st_mtime, tz=timezone.utc)
+        record = _nights_record(found)
+    except (OSError, ValueError):
+        return None
+    if record is not None and record.get("outcome") == sync_night.STARTED:
+        if record.get(sync_night.RUNNING_KEY) is not False:
+            return None
+        return "the last night started and never ended"
+    fired = _last_firing(record)
+    last = max([installed, *fired]).astimezone()
+    due = next_run(found.at, last)
+    if now() - due <= LATE:
+        return None
+    since = f"since {max(fired).astimezone():%Y-%m-%d %H:%M}" if fired else "since it was installed"
+    return (
+        f"the night is on and has not run {since}, though it was due at "
+        f"{due:%Y-%m-%d %H:%M}; crate schedule show says how it stands"
+    )
+
+
 def _night_line(found: Installed | None) -> tuple[str, str]:
     """The last night's line, read from the state the installed agent carries."""
-    path = None
-    if found is not None and found.environment.get(config.ENV_STATE_DIR):
-        relative = config.state_file(sync_night.STATUS_KEY).relative
-        path = Path(found.environment[config.ENV_STATE_DIR]) / relative
     try:
-        record = sync_night.settle(sync_night.read_status(path))
+        record = _nights_record(found)
     except ValueError as exc:
         return f"the night pass's record cannot be read: {exc}", "warn"
     if record is None:
@@ -1030,12 +1101,8 @@ def _night_line(found: Installed | None) -> tuple[str, str]:
 
 def _retry_line(found: Installed | None) -> tuple[str | None, str]:
     """A retry still to come (U1140), read from the state the agent carries, or None."""
-    path = None
-    if found is not None and found.environment.get(config.ENV_STATE_DIR):
-        relative = config.state_file(night_retry.STATE_KEY).relative
-        path = Path(found.environment[config.ENV_STATE_DIR]) / relative
     try:
-        state = night_retry.read(path)
+        state = night_retry.read(_agents_file(found, night_retry.STATE_KEY))
     except ValueError as exc:
         return f"the night's retry cannot be read: {exc}", "warn"
     words = night_retry.pending_words(state, now())
