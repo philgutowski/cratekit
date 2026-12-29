@@ -6,17 +6,18 @@ as its ``swipe`` key, and ``crate swipe serve`` answers a paired phone's
 holds, so the two never read differently.
 
 * ``waiting`` is the answers each phone has waiting that an applier settles (a
-  dislike, a favourite, a vocals answer, a genre), by phone; a like, a skip or
-  an undo waits for nothing and is not counted.
+  dislike, a favourite, a vocals answer, a genre, an energy band), by phone; a
+  like, a skip or an undo waits for nothing and is not counted.
 * ``last_apply`` is the latest apply that recorded who made it (U994's
   ``applied_by``): when, by whom, on which run, and how many rows it removed,
-  favourited and gave a genre. ``None`` before the first.
+  favourited and gave a genre, a vocals answer and an energy band. ``None``
+  before the first.
 * ``reason`` is one stable code for why answers wait: ``none`` when nothing
   waits or the next sync applies them; ``rekordbox_open`` and
   ``backup_stale`` when the last unattended run waited for that; and
   ``needs_person`` when no unattended run will apply them (the setting off, a
-  run kept as off, only a vocals answer or a genre waiting) or the last run
-  waited for anything else. It is the reason the last run recorded, never a
+  run kept as off, only a vocals answer, a genre or an energy band waiting) or
+  the last run waited for anything else. It is the reason the last run recorded, never a
   probe of the Mac now: it lifts at the next sync, as the wait does.
 * ``blockers`` is what holds them right now (U1080), read live at the status
   read while answers wait: :func:`blockers`, each of the apply gate's
@@ -80,10 +81,11 @@ def _away(exc: BaseException, *, unread: frozenset[str] = frozenset()) -> bool:
     # The identity rule says the state as the enum prints, ``MountState.X``.
     return str(found).rsplit(".", 1)[-1].lower() not in unread
 
-#: The answers an applier settles, U994's list, spelled in the store's text.
+#: The answers an applier settles, ``auto_apply.APPLIED_KINDS`` spelled in the
+#: store's text; a test pins the two equal, energy having been left out (U1225).
 _COUNTED: tuple[str, ...] = tuple(
     str(kind) for kind in (answers.Kind.DISLIKE, answers.Kind.FAVORITE, answers.Kind.VOCALS,
-                           answers.Kind.GENRE)
+                           answers.Kind.GENRE, answers.Kind.ENERGY)
 )
 #: The kinds an unattended run applies, ``apply.UNATTENDED_KINDS`` spelled
 #: here, since importing the engine would load the write modules ``crate
@@ -111,11 +113,14 @@ JOINED = "removed with the dislike of this track that stood"
 #: the one that stood placed no row of its own (U1066).
 JOINED_FAVOURITE = "made a favourite with the favourite of this track that stood"
 
-#: The last apply's counts, each the answers of one kind its run applied.
+#: The last apply's counts, each the answers of one kind its run applied, one
+#: for every kind counted above.
 _COUNTS: Mapping[str, str] = {
     str(answers.Kind.DISLIKE): "removed",
     str(answers.Kind.FAVORITE): "favourited",
     str(answers.Kind.GENRE): "genres",
+    str(answers.Kind.VOCALS): "vocals",
+    str(answers.Kind.ENERGY): "energy",
 }
 
 def _waiting(conn: sqlite3.Connection) -> list[tuple[str, str]]:

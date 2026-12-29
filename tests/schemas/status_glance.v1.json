@@ -66,14 +66,16 @@
     "last_apply": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["at", "run_id", "actor", "removed", "favourited", "genres"],
+      "required": ["at", "run_id", "actor", "removed", "favourited", "genres", "vocals", "energy"],
       "properties": {
         "at": {"type": "string"},
         "run_id": {"type": "string"},
         "actor": {"type": "string"},
         "removed": {"type": "integer"},
         "favourited": {"type": "integer"},
-        "genres": {"type": "integer"}
+        "genres": {"type": "integer"},
+        "vocals": {"type": "integer"},
+        "energy": {"type": "integer"}
       }
     },
     "swipe": {

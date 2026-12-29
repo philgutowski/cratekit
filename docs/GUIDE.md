@@ -342,8 +342,8 @@ rekordbox is `closed`, `open` or `unknown`, the running jobs, every run at a
 gate (with whether it writes the database and whether `crate run retire`
 would retire it), the last night pass as `crate sync night --last` reads
 it, and `swipe`: each phone's answers waiting, the last apply (when, by whom,
-and how many dislikes, favourites and genres it applied) and why answers
-wait, one of `none`, `rekordbox_open`, `backup_stale` or `needs_person`, as
+and how many dislikes, favourites, genres, vocals answers and energy bands it
+applied) and why answers wait, one of `none`, `rekordbox_open`, `backup_stale` or `needs_person`, as
 the last unattended run recorded it, and `blockers`, what holds them right now
 (U1080): while answers wait, each of the apply gate's rekordbox, backup age
 and volume checks that would refuse now, read live at each status by the
@@ -440,7 +440,8 @@ review`, `They wait until rekordbox is closed`, `They wait for a fresh
 backup`, `They apply at the phone's next sync`), what is in the way now (`In
 the way now: rekordbox is open; a backup is five days old or of unknown age`,
 or `Rekordbox, the backups and the volume: clear now`, U1080) and the last
-apply (`Last applied 2 days ago by the Mac app: 1 removed`, zeros left out),
+apply (`Last applied 2 days ago by the Mac app: 1 removed, 2 energy bands set`,
+zeros left out),
 under Needs you, Library, Sync and night pass, Phones and swipes, Jobs and
 Older approvals, a problem in red. Every id, code and instant the window
 showed before is still there, selectable, under a **Details** disclosure in
@@ -4402,7 +4403,7 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   at start, after each sync and when the connection comes back, and shows it
   in the Stats sheet's The Mac card, never on the swipe screen, where a dot on
   the Stats button is the one sign that the Mac waits on something (U1048,
-  U1053). The line reads `Applied 2h ago: 9 deleted, 1 favourited` after an apply, or how
+  U1053). The line reads `Applied 2h ago: 9 deleted, 1 favourited, 2 energy bands` after an apply, or how
   many of this phone's answers wait and on what, naming every blocker the Mac
   reads now together (U1080: `3 answers waiting until rekordbox is closed and a
   fresh backup`, `3 answers waiting until rekordbox is closed`, `3 answers

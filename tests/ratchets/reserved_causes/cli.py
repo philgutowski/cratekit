@@ -25,7 +25,8 @@ KEBAB_LITERALS = {
         'provider-client-log',
         'provider-spend',
     ],
-    'cli/converge.py': ['not-compared'],
+    # 2026-12-29, U1225: the refusal of a tree the registry does not hold.
+    'cli/converge.py': ['converge-tree-unknown', 'not-compared'],
     'cli/cutover.py': [
         'cutover-already-recorded',
         'cutover-root-unresolved',

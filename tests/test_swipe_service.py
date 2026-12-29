@@ -360,6 +360,29 @@ def test_a_malformed_batch_is_refused_whole(served):
         assert store.history(held) == ()
 
 
+def test_a_batch_with_a_number_too_long_to_read_is_refused_whole(served):
+    """U1225: the longest number Python reads is taken as any other, and one digit more
+    is the batch's own refusal, never the service's internal error."""
+    import sys
+
+    phone, token = _pair(served)
+    longest = sys.get_int_max_str_digits()
+
+    def sent(digits: int) -> bytes:
+        batch = json.dumps(_batch(_answer(phone, f"a{digits}"), _answer(phone, f"b{digits}", content_id=7)))
+        return batch.replace('"content_id": 7', '"content_id": ' + "7" * digits).encode()
+
+    refused = _post(served, f"{API}/answers", sent(longest + 1), token)
+    said = refused.json()["error"]
+    assert (refused.status, said["code"]) == (400, "swipe-batch-invalid")
+    assert "a number too long to read" in said["message"]
+    with store.open_store(served.cfg) as held:
+        assert store.history(held) == ()
+    assert _post(served, f"{API}/answers", sent(longest), token).status == 200
+    with store.open_store(served.cfg) as held:
+        assert len(store.history(held)) == 2
+
+
 def test_a_batch_naming_another_phone_is_refused_whole(served):
     phone, token = _pair(served)
     other, _other_token = _pair(served)

@@ -1119,6 +1119,8 @@ function lastLine(last, now) {
   if (last.removed) done.push(`${last.removed} deleted`);
   if (last.favourited) done.push(`${last.favourited} favourited`);
   if (last.genres) done.push(plural(Number(last.genres), "genre"));
+  if (last.vocals) done.push(plural(Number(last.vocals), "vocal tag"));
+  if (last.energy) done.push(plural(Number(last.energy), "energy band"));
   if (done.length) line += `: ${done.join(", ")}`;
   return line;
 }

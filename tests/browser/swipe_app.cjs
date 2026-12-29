@@ -1622,12 +1622,12 @@ const scenarios = {
       await controlled(page);
       const now = await page.evaluate(() => Date.now());
       fake.status = { reason: "toString", waiting: 0, applying: false, last_apply: {
-        at: new Date(now - 5 * 60 * 1000).toISOString(), run_id: "r1", actor: "app", removed: 0, favourited: 1, genres: 1 } };
+        at: new Date(now - 5 * 60 * 1000).toISOString(), run_id: "r1", actor: "app", removed: 0, favourited: 0, genres: 0, vocals: 1, energy: 2 } };
       await startDeck(page);
-      await page.waitForFunction(() => document.querySelector("#mac-status").textContent === "Applied 5m ago: 1 favourited, 1 genre");
+      await page.waitForFunction(() => document.querySelector("#mac-status").textContent === "Applied 5m ago: 1 vocal tag, 2 energy bands");
       // U1048: with no Approve offered, the line is read in the Stats sheet, not on the deck.
       assert.equal(await page.$eval("#notice", (el) => getComputedStyle(el).display), "none");
-      assert.equal(await page.$eval("#stats-mac", (el) => el.textContent), "Applied 5m ago: 1 favourited, 1 genre");
+      assert.equal(await page.$eval("#stats-mac", (el) => el.textContent), "Applied 5m ago: 1 vocal tag, 2 energy bands");
       await packed(page, 40);
       fake.status = { reason: "backup_stale", waiting: 1, last_apply: null, applying: false };
       await swipe(page, "like");

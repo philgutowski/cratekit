@@ -17,8 +17,8 @@ from typing import TYPE_CHECKING, Any, Iterator
 from cratekit.cli import registry
 from cratekit.cli.output import Envelope
 from cratekit.core import active_taxonomy, config, convergence, rb_writer, taxonomy, tree_registry
-from cratekit.core.cause import CratekitError, Outcome
-from cratekit.core.exit_codes import ExitCode, Remedy
+from cratekit.core.cause import CratekitError, refuse
+from cratekit.core.exit_codes import Remedy
 from cratekit.write import metadata_cli, rebuild, routing_pass
 
 if TYPE_CHECKING:  # pragma: no cover - import cycle avoidance for typing only
@@ -138,21 +138,15 @@ def converge(ctx: "Context") -> Envelope:
     if ctx.args.tree is not None and not wanted:
         # A tree the registry does not govern is refused, so "no such tree"
         # never reads as "that tree is fine".
-        return ctx.envelope(
-            data={
-                "checks": [
-                    {
-                        "key": f"tree.{ctx.args.tree}",
-                        "title": ctx.args.tree,
-                        "status": NOT_COMPARED,
-                        "detail": "this library's registry holds no record for that tree",
-                        "remedy": str(Remedy.FIX_COMMAND_LINE),
-                    }
-                ],
-                "summary": {"trees": 0, "blocking": list(recorded.blocking_trees())},
-            },
-            outcome=Outcome.REFUSED,
-            code=ExitCode.LIBRARY_PREREQUISITE,
+        held = entries.tree_ids()
+        raise refuse(
+            "converge-tree-unknown",
+            f"this library's registry holds no record for the tree {ctx.args.tree!r}, so "
+            f"nothing was compared; "
+            + (f"it holds {', '.join(held)}" if held else "it holds no tree yet"),
+            remedy=Remedy.FIX_COMMAND_LINE,
+            steps=("name a tree the registry holds, or leave the tree flag out for every tree",),
+            detail={"tree": ctx.args.tree, "trees": list(held)},
         )
 
     native = [t for t in wanted if entries.is_database_native(t)]

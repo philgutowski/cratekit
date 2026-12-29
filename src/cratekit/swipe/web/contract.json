@@ -199,7 +199,7 @@
       "reply": {
         "version": 1,
         "reason": "none, rekordbox_open, backup_stale or needs_person",
-        "last_apply": "null, or {at, run_id, actor, removed, favourited, genres}",
+        "last_apply": "null, or {at, run_id, actor, removed, favourited, genres, vocals, energy}",
         "waiting": "how many of this phone's answers wait, a whole number",
         "applying": "true while an unattended run is under way or asked for; the phone reads again until it is false",
         "blockers": "a list of {code, known}, what holds answers right now: code rekordbox_open, backup_stale or volume_away, known false where the Mac could not read the check; empty when nothing waits"

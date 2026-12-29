@@ -965,6 +965,8 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         # The declared routing tree is not in the export. Not the intake slug,
         # so no consumer branches on message text.
         "governed-tree-absent": ExitCode.LIBRARY_PREREQUISITE,
+        # U1225. ``converge --tree`` named a tree the registry holds no record of.
+        "converge-tree-unknown": ExitCode.LIBRARY_PREREQUISITE,
         # An as-of value that is not a date. Refused, never defaulted to today.
         "report-as-of-invalid": ExitCode.PRECONDITION,
         # ── U27's off-machine restore refusals ──
