@@ -16,6 +16,11 @@ those gone since it, in order; a record that is missing, unreadable or written
 over no report reads as no comparison, never as nothing new. ``--ids-out``
 writes this run's record for the next run, read first when both name one file.
 
+The nightly runs in two parts (U1222) and `battery_parts.py gather` joins them
+into the one report read here. ``--suite missing`` says a part left none, so the
+ids read are not all of them and nothing is compared; ``--notes`` is a file of
+lines on the parts, printed last.
+
 The counts and ids are junit's, not pytest's own summary: an error counts as a
 failure, an xfail as a skip and an xpass as a pass, and an id is the report's
 `classname::name`, which names the test but is not a path pytest accepts.
@@ -54,6 +59,9 @@ def read_report(path: Path) -> tuple[dict[str, int], list[str]] | None:
 RECORD_HEADER = "# macOS battery failing ids at "
 #: The first line of a record written over a report that could not be read.
 UNREAD_HEADER = "# macOS battery report unread at "
+
+#: The suite's outcome when a part of the run left no report (`battery_parts.py`).
+MISSING = "missing"
 
 
 def write_record(path: Path, sha: str, failing: list[str] | None) -> None:
@@ -101,8 +109,10 @@ def summary(
 ) -> str:
     read = read_report(report)
     earlier = read_record(previous)
+    # A run with a part missing knows some failing ids and not all: no record, no comparison.
+    whole = read is not None and suite != MISSING
     if ids_out is not None:
-        write_record(ids_out, sha, None if read is None else read[1])
+        write_record(ids_out, sha, read[1] if whole else None)
     if read is None:
         return "\n".join([
             f"macOS battery red at {sha}: no junit report, ruff {ruff}, suite {suite}, scan {scan}",
@@ -121,7 +131,9 @@ def summary(
         f"{counts['skipped']} skipped, ruff {ruff}, suite {suite}, scan {scan}"
     ]
     lines += [f"  {test_id}" for test_id in failing]
-    lines += comparison(failing, earlier)
+    lines += comparison(failing, earlier) if whole else [
+        "  a part of this run left no report, so nothing is compared"
+    ]
     return "\n".join(lines)
 
 
@@ -134,11 +146,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--scan", required=True)
     parser.add_argument("--previous", type=Path, help="the ids record the run before wrote")
     parser.add_argument("--ids-out", type=Path, help="where this run's ids record goes")
+    parser.add_argument("--notes", type=Path, help="lines on the run's parts, printed last")
     args = parser.parse_args(argv)
     print(summary(
         args.report, args.sha, args.ruff, args.suite, args.scan,
         previous=args.previous, ids_out=args.ids_out,
     ))
+    if args.notes is not None and args.notes.is_file():
+        print(args.notes.read_text(), end="")
     return 0
 
 
