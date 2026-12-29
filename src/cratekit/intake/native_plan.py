@@ -332,9 +332,10 @@ def inbox_moves(db: Any, plan: NativePlan) -> tuple[tuple[str, int], ...]:
     """Each live INBOX row already there that the landing's putting INBOX in order may move (U1119).
 
     ``(playlist id, place now)``, sorted by place. The new rows are newest, so
-    they sit under Analyze; how many the write makes is known only then (the
+    they sit on top; how many the write makes is known only then (the
     batch playlist is made only for what no account playlist claims), so every
-    count from none to all is read and a row any of them moves is named. A
+    count from none to all is read and a row any of them moves is named. An
+    Analyze it makes goes under everything (U1248), so it moves none. A
     WIDER NET COUNTS MORE, NEVER LESS, as :func:`added_to` says.
     """
     from datetime import datetime  # noqa: PLC0415 - beside its one use
@@ -350,10 +351,9 @@ def inbox_moves(db: Any, plan: NativePlan) -> tuple[tuple[str, int], ...]:
         one for _row, one in native.inbox_children(db, plan.root_id, plan.old_display, raised=raised)
     ]
     now = {one.playlist_id: one.seq for one in found}
-    makes = sum(1 for one in plan.playlists if not one.deleted) - len(joins) + (
+    makes = sum(1 for one in plan.playlists if one.in_inbox) - len(joins) + (
         0 if plan.batch_playlist_id or native.batch_playlist_named(db, plan, plan.root_id) else 1
     )
-    analyze = bool(plan.to_add()) and not plan.analyze_playlist_id
     top = max(now.values(), default=0)
     # ONE BACK FROM ARCHIVE JOINS THE FOLDER (U1217), at its end until the order.
     back = [
@@ -367,8 +367,6 @@ def inbox_moves(db: Any, plan: NativePlan) -> tuple[tuple[str, int], ...]:
             inbox_order.Child(f"<new {at}>", inbox_order.SORTED, stamp, top + 1 + at)
             for at in range(count)
         ]
-        if analyze:
-            made.append(inbox_order.Child("<new analyze>", inbox_order.FIRST, stamp, top + 1 + count))
         order = inbox_order.target([*found, *made])
         moved.update(key for key in inbox_order.repositioned(found, order) if key in now)
     return tuple(sorted(((key, now[key]) for key in moved), key=lambda one: (one[1], one[0])))

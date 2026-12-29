@@ -6,7 +6,8 @@ is put back. Read against that database, the rekordbox half says a person took
 out every track added since, and the next sync would take each off the account.
 
 TWO THINGS LET GO OF IT, both through ``pairs.PairStore.forget_rekordbox``:
-``crate restore run`` once it replaced the live database, and a plan that
+``crate restore run`` once it replaced the live database, as ``crate restore
+bare-metal`` does on the drive it lands the snapshot's on, and a plan that
 finds the database counting fewer updates than when a pair was last
 remembered, which is a copy put back by hand. The count is rekordbox's own and
 never goes down, as :mod:`cratekit.write.row_baseline` reads it. A pair that
@@ -85,8 +86,8 @@ def said(held: Iterable[Any]) -> tuple[tuple[str, str], ...]:
             f"the rekordbox database was replaced by an older one since {len(names)} pair(s) were "
             f"last synced, so what each remembered of rekordbox was let go of: a track a playlist "
             f"there lacks is put back from the collection and taken off no account playlist, one "
-            f"the collection no longer holds waits until it is landed again where a sync had "
-            f"queued it, and one taken off either side since the last sync that database holds "
+            f"the collection no longer holds stays on the account, named with the command that "
+            f"lands it again where its landed file is in the library, and one taken off either side since the last sync that database holds "
             f"may come back: " + "; ".join(names),
         ),
     )

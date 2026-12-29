@@ -601,7 +601,8 @@ STATE_FILES: tuple[StateFile, ...] = (
         describes_database=DescribesDatabase.KEPT,
         describes_why=(
             "A finished job is read as having brought its tracks, so one whose landing a restore "
-            "undid is not queued again, and sync pair says it waits until it is landed again."
+            "undid is not queued again, and sync pair names it with the command that lands its "
+            "file again (R-3304)."
         ),
     ),
     _installation(
@@ -1409,7 +1410,8 @@ STATE_FILES: tuple[StateFile, ...] = (
         fork_why="Account playlists paired with rekordbox ones, on the first person's account.",
         describes_database=DescribesDatabase.CLEARED,
         describes_why=(
-            "The restore lets go of the rekordbox side of every pair, and a sync does where "
+            "The restore, and a bare metal recovery on the drive it lands on, lets go of the "
+            "rekordbox side of every pair, and a sync does where "
             "the database counts fewer updates than the pair says, so a row the restored one "
             "lacks is never read as taken out and its track taken off the account."
         ),

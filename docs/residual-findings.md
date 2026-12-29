@@ -1579,6 +1579,8 @@ the next sync or a minute after the last. Ledger only.
 
 **Closes when:** the next sync keeps a track Tidal dates later than the sync that took its row out, driven through `sync pair`. An issue: a track a person put back leaves both playlists.
 
+**Closed 2026-12-29, #2057.** The pair says which rows a sync took out of rekordbox itself, with when that sync asked Tidal for its list (`pairs.Pair.rows_out`), and a track Tidal dates later than that is read as put back (`pair_plan.plan_pair`). It was lost only where the last whole sync held no date of the track, as of one it put on Tidal itself; `docs/restart/r3281.md`. `tests/test_sync_pair_put_back_after_skip.py` drives it.
+
 ---
 
 ## R-3282. Where Tidal withdrew three tracks, one of them first missed by a sync that skipped a side, a row R-3099 kept in rekordbox's place goes where Tidal lists it once all are back
@@ -1914,6 +1916,8 @@ A smaller neighbour: after a deletion, `inbox refill` by the account's name stil
 **Measured cost.** Driven in the review with the row and the job set by hand: after `crate restore run`, two syncs planned nothing for the track. It stays on Tidal and in no rekordbox playlist. Since U1220 the restore, the sync and the guide say it waits until it is landed again. How to land it again was not driven, nor whether its file is still where the landing took it from.
 
 **Closes when:** the restore or the sync names each such track with the command that lands it again, or the sync queues again one whose landing the log says was undone. Earns an issue, since a sync cannot finish the pair by itself.
+
+**Closed 2026-12-29, #2066.** The landed file is still in the library with no row, and `crate intake file FILE` adds it again. `crate restore run` names each such file with that command, `crate sync pair` each its pairs list, and neither downloads it again.
 
 ---
 

@@ -207,7 +207,8 @@ def test_a_session_log_that_cannot_be_listed_is_never_read_as_no_record(native_l
     assert plan.log_unlisted is True
     listed = (
         "the session log could not be listed, so a batch a record in it names was "
-        "aged from its playlist's creation date"
+        "aged from its playlist's creation date, and nothing is removed from the archive "
+        "until every one can be read"
     )
     assert [one["message"] for one in rotate_cli.records_warnings(plan)] == [listed]
     _area, step = _organized_rotation(cfg)

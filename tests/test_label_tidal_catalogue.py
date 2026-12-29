@@ -529,6 +529,16 @@ def test_the_account_listing_keeps_the_playlists_the_account_created():
     assert client.user.pages, "the account was not listed through the paging wrapper"
 
 
+def test_the_account_listing_says_when_each_playlist_was_made_and_none_when_it_does_not():
+    """U1241: the client parses the time off the same item, so it costs no request."""
+    client = FakeClient()
+    dated, bare = AccountEntry("pl-1", "Dated", 42), AccountEntry("pl-2", "Bare", 42)
+    dated.created = datetime(2026, 5, 4, 9, 15, tzinfo=timezone.utc)
+    client.user = AccountUser(42, [dated, bare])
+    listed = tidal_catalogue.TidalCatalogue(client).account_playlists()
+    assert [one.created for one in listed] == ["2026-05-04T09:15:00+00:00", None]
+
+
 def test_the_account_listing_pages_past_the_first_page():
     client = FakeClient()
     client.user = AccountUser(42, [AccountEntry(f"pl-{n}", f"List {n}", 42) for n in range(130)])
