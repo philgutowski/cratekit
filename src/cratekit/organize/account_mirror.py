@@ -910,18 +910,20 @@ def _read_edits(
     # WHO TOOK EACH TRACK OFF IS ASKED OF WHAT THE EDIT RULE WOULD CLEAR ALONE (U1242),
     # then decided again with what is kept.
     offers = removed.Offers(lambda: reading.account)
+    checked = reading.account.by_member.get("track_offered", 0)
     first = edits.decide(read, owned, landings, queued_on)
     doubt = mirror_swaps.doubt(
         cfg, first, said, swaps, owned, code_of, name_of, offers, removed.RECORDED
     )
     reading.decided = edits.decide(read, owned, landings, queued_on, doubt.kept, doubt.beside)
-    reading.asked = len(offers.answers)
+    reading.asked = reading.account.by_member.get("track_offered", 0) - checked
     reading.kept = tuple(sorted(doubt.kept))
     if swaps:
         where = mirror_swaps.following(said, swaps, reading.decided, doubt.kept)
         reading.recorded = mirror_swaps.followed(reading.recorded, swaps, where)
         reading.swaps = tuple(
-            f"{' - '.join(filter(None, name_of(one.rows[0])))}: {one.old} is now {one.new}" for one in swaps
+            f"{' - '.join(filter(None, name_of(one.rows[0]))) or 'a track'}: {one.old} is now {one.new}"
+            for one in swaps
         )
         if record:
             fresh = {row: matcher.fresh[row] for one in swaps for row in one.rows if row in matcher.fresh}
@@ -1128,6 +1130,7 @@ def add_steps(
         f"{doing} {len(library.folders)} folder(s)"
         # THE WITHDRAWAL CHECKS ARE SPENT ON THIS LINE (U1161), one read per track.
         + (f", {checks} of them withdrawal check(s) of tracks the provider refused before" if checks else "")
+        + (f", {reading.asked} of them asking whether a track gone is still offered" if reading.asked else "")
         + (
             f"; the withdrawal checks stopped, so the tracks not checked stay refused before "
             f"({matcher.unchecked})"

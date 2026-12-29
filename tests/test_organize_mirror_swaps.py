@@ -18,6 +18,8 @@ from cratekit.organize import mirror_edits as carry
 from cratekit.organize.steps import NOTHING
 from cratekit.sync.removed_withdrawn import NOT_OFFERED, UNTOLD, WithdrawnRecord
 from tests.cli_drive import drive
+from tests.test_label_workers import installed as installed  # noqa: PLC0414
+from tests.test_organize_mirror_edits import _dated_adapter
 from tests.test_organize_mirror_edits_u204 import BATCH_A, MONTH, SOURCE
 from tests.test_organize_mirror_edits_u204 import _field_policies as _field_policies  # noqa: PLC0414
 from tests.test_organize_mirror_edits_u204 import _platform_seams as _platform_seams  # noqa: PLC0414
@@ -128,10 +130,12 @@ def test_a_swap_and_a_move_to_another_month_carry_the_move(world):
 def test_a_true_removal_beside_a_swap_is_still_an_unfile(world):
     replaced(world, *HOLDING)
     world.take_off(MED, "r2")
-    _area, step, _queue = world.run_all()
+    area, step, _queue = world.run_all()
     (one,) = step.items
     assert (one["edit"], step.counts["swaps"]) == (edits.UNFILE, 1)
     assert world.places("2") == set() and world.account.offers_asked == ["r2"]
+    plan = area.facts[account_mirror.PLAN_FACT]
+    assert "1 of them asking whether a track gone is still offered" in plan and "withdrawal" not in plan
     untouched(world)
 
 
@@ -323,6 +327,20 @@ def test_what_is_not_certain_is_no_swap(rows, playlists):
 def test_two_rows_of_the_old_release_both_follow_it():
     (one,) = mirror_swaps.find([heard(DHL, "o1", "n1")], {"o1": ["c2", "c1"]}, CODES.__getitem__)
     assert one == mirror_swaps.Swap("o1", "n1", ("c1", "c2"))
+
+
+def test_the_adapter_lists_each_tracks_code_and_leaves_out_one_it_has_none_for(installed, monkeypatch):
+    adapter = _dated_adapter(installed, ["a", "b"])
+    real = adapter._listed
+
+    def coded(*args, **kwargs):
+        tracks = real(*args, **kwargs)
+        for track in tracks:
+            track.isrc = X if str(track.id) == "a" else None
+        return tracks
+
+    monkeypatch.setattr(adapter, "_listed", coded)
+    assert adapter.playlist_listing("p").isrcs == {"a": X}
 
 
 # 4. The limit on an unattended apply (U1235)

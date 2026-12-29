@@ -40,7 +40,7 @@ from __future__ import annotations
 import dataclasses
 from typing import Any
 
-from cratekit.cli.output import Envelope, approving_actor, session_approved
+from cratekit.cli.output import Envelope, approving_actor
 from cratekit.core import provider_gate, rb_writer
 from cratekit.core.cause import Cause, CratekitError, Outcome, Remediation, rebuilt, refuse
 from cratekit.core.exit_codes import ExitCode, Remedy
@@ -189,10 +189,10 @@ def _hold_over_limit(ctx, cfg, area: Area) -> list[dict[str, str]]:
         f"energy, over the limit of {limit} with nobody at the gate"
     )
     area.facts = {UNFILED_FACT: said, **area.facts}
-    spec = _gate(ctx.entry, REKORDBOX_GATE)
-    if not session_approved(ctx, spec) or ctx.run.decisions[spec.name].option != APPROVE:
+    decided = ctx.gate.state.decisions
+    if not ctx.gate.answered_by_session(REKORDBOX_GATE) or decided[REKORDBOX_GATE].option != APPROVE:
         return []
-    ctx.run.decisions.pop(spec.name)
+    decided.pop(REKORDBOX_GATE)
     return [{
         "code": OVER_LIMIT,
         "message": f"{said}, so the session's answer was not taken and nothing was written; a "
