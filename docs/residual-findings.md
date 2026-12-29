@@ -264,6 +264,8 @@ R-3082 names the same function for another cause, a stop before the reorder.
 
 **Measured cost.** Driven on fakes through `sync pair`: synced whole as 1, 3, 4, 2 with 3 and 4 served with no title; rekordbox put to 4, 3, 2, 1, Tidal to 3, 4, 2, 1, and a sync skipped rekordbox; rekordbox put back and a sync skipped rekordbox; Tidal put to 4, 3, 2, 1 and a sync skipped rekordbox. Both sides end 2, 1, 3, 4 once they read, where before R-3115 they ended 4, 3, 2, 1. A whole sync in place of the last skipped one ends 4, 3, 2, 1. With the last whole sync in another order, 1, 3, 2, 4, it departed from Tidal's order before R-3115 too, so the fault is in what is kept. No track is lost.
 
+**A shorter script, at the build of R-3109, #1927,** first told in that entry: synced whole as 1, 2, 3, 4 with 1 and 2 served with no title; rekordbox put to 1, 4, 2, 3 and a sync skipped rekordbox; Tidal put to 2, 1, 4, 3 and a sync skipped rekordbox, which says 2 is still owed; a whole sync. Both sides end 1, 4, 2, 3 once they read, where with every track read, or without that whole sync, they end 2, 1, 4, 3. It ends the same with R-3108's change taken out. `test_known_wrong_a_trade_of_two_unread_is_owed_back_after_a_second_skipped_sync_ends_1423_not_2143` pins it.
+
 **Closes when:** a trade a skipped sync read is kept as one, or its rows are owed no place. Ledger only: the guide says a guess among others that moved keeps rekordbox's place.
 
 ---
