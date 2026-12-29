@@ -183,6 +183,19 @@ def test_a_file_merely_imported_again_goes_where_tidal_lists_it(first, order, en
     _ends(first, end)
 
 
+@SKIPS
+@pytest.mark.parametrize("gone", ("9", "49"))
+def test_nor_does_a_track_added_back_behind_it_say_a_person_put_it_there(first, gone, skipped):
+    """3 is a row of the last sync by its track alone, and stands behind the file as any added since."""
+    first.takes_off("rekordbox", "3")
+    _again(first, "128")
+    _leaves(first.world, gone)
+    first.puts(*"1283", add=("3",))
+    if skipped:
+        _skipping(skipped)
+    _ends(first, "8123")
+
+
 def test_put_in_last_by_hand_it_stays_there(first):
     """9 is in the collection still, so this is no import of its file again."""
     _put_in(first, "1238", "4")

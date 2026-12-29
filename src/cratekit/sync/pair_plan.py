@@ -637,9 +637,10 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         if order_kept or not unread_keys:
             # NOR BESIDE A TRACK THAT DOES NOT READ where the account's order is never written: the new
             # row moves the snapshot, which would take in a place given to that track there and not here.
-            members = {member.content_id for member in base_members}
             put_in = {
-                **_put_in_before(reader, held, members, content_of, links, rows=rows, codes=codes, certain=certain),
+                **_put_in_before(
+                    reader, held, base_members, content_of, links, rows=rows, codes=codes, certain=certain
+                ),
                 **put_in,
             }
 
@@ -3108,7 +3109,7 @@ def _put_in_for(
 def _put_in_before(
     reader: _Reader,
     held: Any,
-    members: Collection[str],
+    base_members: Collection[Any],
     content_of: Mapping[str, str],
     links: Mapping[str, str],
     *,
@@ -3116,7 +3117,7 @@ def _put_in_before(
     codes: Mapping[str, str],
     certain: Callable[[Mapping[str, str]], Collection[str]],
 ) -> dict[str, tuple[str, str]]:
-    """Each row of the last snapshot (``members``) put in for another as :func:`_put_in_for`'s are, and gone since, with the key it was read as and the row there now (R-3196).
+    """Each row of the last snapshot (``base_members``) put in for another as :func:`_put_in_for`'s are, and gone since, with the key it was read as and the row there now (R-3196).
 
     ONLY WHERE THE PAIR'S RECORD NAMES IT for the track, for no other, and no third row beside it and
     the one there now (``Pair.matched``), which a sync that skipped a side may have seen stand for the
@@ -3128,8 +3129,10 @@ def _put_in_before(
     WHERE THIS ROW OR THE LINKED ONE HAS LEFT THE COLLECTION, only one the last whole sync said was
     surely the track's (``Pair.put_in``, R-3320), since nothing here can say so now. NOR THIS ROW GONE
     AND THE ONE THERE NOW BEHIND EVERY ONE of that sync (``rows``, in the playlist's order), where
-    rekordbox puts a file merely imported again (R-3112).
+    rekordbox puts a file merely imported again (R-3112). One taken off and added back since is none
+    of that sync's, its membership another.
     """
+    members = {member.content_id for member in base_members}
     named = Counter(row for one in held.matched.values() for row in one)
     was: dict[str, str] = {}
     for track, its in held.matched.items():
@@ -3145,13 +3148,15 @@ def _put_in_before(
     there = playlist_pair.content(reader.db, was.values())
     marks = playlist_pair.marks(reader.db, was.values())
     order = list(rows)
+    then = {(member.content_id, member.row_id) for member in base_members}
+    stay = {row for row, one in rows.items() if (row, one.row_id) in then}
     now = {}
     for track, row in was.items():
         new = content_of[remote_key(track)]
         if row in there:
             sure = held.matched[track][row] == marks.get(row) and codes.get(track, "") == _code(reader.cfg, there[row])
         else:
-            sure = held.put_in.get(track) == row and not members.isdisjoint(order[order.index(new) + 1 :])
+            sure = held.put_in.get(track) == row and not stay.isdisjoint(order[order.index(new) + 1 :])
         if sure:
             now[track] = new
     return {was[track]: (remote_key(track), now[track]) for track in certain(now)}

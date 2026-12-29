@@ -3912,7 +3912,7 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   carries its track's ISRC still while it is in your collection, and one by this version had to see the
   first in the playlist. Where either of the two has left your collection, that last sync had to be by
   this version, and to have been certain which track the one replaced was (R-3320). With that one gone, a
-  row standing behind every row of that sync goes where Tidal lists its track instead, since rekordbox
+  row standing behind every row of that sync, but for a track you took off and added back since, goes where Tidal lists its track instead, since rekordbox
   puts a file imported again there. Not in a
   pair whose Tidal order is never written while any track of it cannot be read, nor the first put back
   there, or a row put in with the first gone, where a sync that skipped a side saw it before, nor in any pair where such a sync saw a third

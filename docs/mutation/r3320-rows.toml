@@ -64,7 +64,7 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_replaced_gone.py::test_a_file_merely_imported_again_goes_where_tidal_lists_it"]
 old = '''
- == row and not members.isdisjoint(order[order.index(new) + 1 :])'''
+ == row and not stay.isdisjoint(order[order.index(new) + 1 :])'''
 new = '''
  == row'''
 
@@ -75,7 +75,7 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_replaced_gone.py::test_a_file_merely_imported_again_goes_where_tidal_lists_it"]
 old = '''
-not members.isdisjoint(order[order.index(new) + 1 :])'''
+not stay.isdisjoint(order[order.index(new) + 1 :])'''
 new = '''
 order[-1] != new'''
 
@@ -145,3 +145,14 @@ old = '''
 '''
 new = '''
 '''
+
+[[rows]]
+id = "R14_added_back"
+description = "_put_in_before: a track taken off and added back since counts as a row of the last sync"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_gone.py::test_nor_does_a_track_added_back_behind_it_say_a_person_put_it_there"]
+old = '''
+    stay = {row for row, one in rows.items() if (row, one.row_id) in then}'''
+new = '''
+    stay = members'''
