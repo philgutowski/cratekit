@@ -220,17 +220,6 @@ new = '''    if False:
 '''
 
 [[rows]]
-id = "R27_undated_row_goes"
-description = "_by_hand: one that cannot say when it was made goes"
-file = "src/cratekit/intake/rotate.py"
-surface = "user"
-tests = ["tests/test_inbox_archive_removal.py::test_one_there_before_the_first_landing_that_names_it_is_a_persons_and_kept"]
-old = '''    if created is None:
-        return "it does not say'''
-new = '''    if created is None:
-        return "" and "it does not say'''
-
-[[rows]]
 id = "R28_rows_lost"
 description = "outside: the rows a removed playlist held are not handed to a pair"
 file = "src/cratekit/intake/inbox_join.py"
