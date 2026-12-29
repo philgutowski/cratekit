@@ -192,6 +192,28 @@ class ApplyPlan:
 THIS_PASS: frozenset[str] = frozenset({energies.GENRE_TOO, genres.DISLIKED, vocals.REMOVED_HERE})
 
 
+_SWIPE_RESTS = frozenset({left.DATABASE, left.KEEP, left.RULE})
+
+#: What each reason an answer is left or kept for rests on, the only things whose change
+#: could let a pass act on it (U1230); one not here rests on everything.
+RESTS: Mapping[str, frozenset[str]] = {
+    plan.NOT_SHOWN: frozenset(),
+    plan.TWO_ROWS: _SWIPE_RESTS, plan.NOT_ITS_FILE: _SWIPE_RESTS,
+    plan.IN_YOURS: _SWIPE_RESTS, plan.UNMEASURED: _SWIPE_RESTS,
+    genres.UNDECLARED: frozenset({left.TAXONOMY}),
+    genres.MULTI_VALUED: frozenset({left.FILE}), genres.UNREADABLE: frozenset({left.FILE}),
+    energies.UNREADABLE: frozenset({left.FILE}), energies.NO_GENRE: frozenset({left.FILE}),
+    energies.NO_SPLIT: frozenset({left.FILE, left.TAXONOMY}),
+    energies.NO_PEAK: frozenset({left.FILE, left.TAXONOMY}),
+    energies.NO_LEVEL: frozenset({left.FILE, left.TAXONOMY}),
+}
+
+
+def _rests(why: str) -> frozenset[str]:
+    """What ``why`` rests on, a reason that names more after it by its own words."""
+    return next((rests for said, rests in RESTS.items() if why.startswith(said)), left.EVERYTHING)
+
+
 def left_waiting(planned: ApplyPlan, history: Iterable[answers.Recorded]) -> dict[int, left.Left]:
     """Each waiting answer this plan writes nothing for, by arrival, and why (U1230): one left,
     kept or of no effect, and the other phones' same swipes of its row, which go with it.
@@ -200,8 +222,7 @@ def left_waiting(planned: ApplyPlan, history: Iterable[answers.Recorded]) -> dic
     nothing, and names beside the answer. One held back only by what THIS pass does to its
     row (:data:`THIS_PASS`) is not here: that work is itself what a review opens on, and an
     undo or a refusal of it leaves the answer to the next pass; :func:`left_by_removal`
-    says it once the row has left. One finished, or not the track shown, stands whatever
-    the library does next (:mod:`cratekit.swipe.left`).
+    says it once the row has left.
     """
     found: dict[int, left.Left] = {}
     favouring = favourites.favouring_answers(history)
@@ -215,7 +236,7 @@ def left_waiting(planned: ApplyPlan, history: Iterable[answers.Recorded]) -> dic
         for arrival in (one.arrival, *beside):
             found[arrival] = left.Left(
                 f"{one.answer}, {_reason(one)}",
-                stands=one.answer == plan.NO_EFFECT or one.why == plan.NOT_SHOWN,
+                frozenset() if one.answer == plan.NO_EFFECT else _rests(one.why),
             )
     return found
 
@@ -228,7 +249,7 @@ def left_by_removal(
     energy or a vocals answer of the row would else wait for a person with nothing to do."""
     gone = {one.content_id for one in (*planned.offered, *planned.finishing)}
     return {
-        one.arrival: left.Left(f"{plan.NO_EFFECT}, {plan.ALREADY_REMOVED}", stands=True)
+        one.arrival: left.Left(f"{plan.NO_EFFECT}, {plan.ALREADY_REMOVED}")
         for one in history
         if one.state is answers.State.WAITING and one.answer.content_id in gone
         and one.answer.kind in (answers.Kind.GENRE, answers.Kind.ENERGY, answers.Kind.VOCALS)

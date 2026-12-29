@@ -12,9 +12,9 @@ holds, so the two never read differently.
   replaced, a genre only confirmed, and one the last plan that read it left, kept
   or found of no effect (not the track the phone was shown, say) are not counted
   and are named with why by ``crate swipe verdicts`` and the phone's History
-  (:func:`cratekit.swipe.left.unacted`). What a plan said holds only while what it
-  read does, so an answer kept or left is counted again once the library, its file or
-  the row's answers change, all but one whose track is not the one shown.
+  (:func:`cratekit.swipe.left.unacted`). What a plan said holds only while what its
+  reason rests on does, so an answer kept or left is counted again once that, or the
+  row's answers, change.
 * ``last_apply`` is the latest apply that recorded who made it (U994's
   ``applied_by``): when, by whom, on which run, and how many rows it removed,
   favourited and gave a genre. ``None`` before the first.
