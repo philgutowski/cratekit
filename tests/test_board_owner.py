@@ -106,6 +106,13 @@ def test_a_card_with_no_author_field_is_nobodys_to_take(board, monkeypatch, caps
     assert "#1    not-owners " in out and "Nothing for the cloud to take" in out, out
 
 
+def test_someone_elses_attended_card_and_one_with_no_mark_are_not_the_owners(board):
+    others = issue(1, "U1: a", labels=("unit", "attended"), by="sam-example")
+    bare = {k: v for k, v in issue(2, "U2: b").items() if k != "owners"}
+    graph = board.build_graph([others, bare])
+    assert [board.cloud_state(graph[n], [])[0] for n in (1, 2)] == ["not-owners"] * 2
+
+
 def _local(board, monkeypatch, issues):
     """The other read, `gh issue list`, which names the opener by login."""
     monkeypatch.setattr(board, "gh", _fake_gh(issues, []))
