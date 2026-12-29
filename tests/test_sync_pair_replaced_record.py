@@ -182,6 +182,37 @@ def test_a_row_no_sync_could_read_may_be_the_tracks(four, side, one, before):
     _nothing_came_off(four, side)
 
 
+@OFF
+@pytest.mark.parametrize("way", ("out-and-back", "an-older-pairs-file"))
+@pytest.mark.parametrize("row", ("9", "4"))
+def test_a_second_row_no_sync_can_know_again_ends_as_beside_one_never_replaced(four, side, one, way, row):
+    """A residual: 7 stands with no track, the one put in for 4 taken as 4 itself, never replaced, is."""
+    if row == "9":
+        _replaced(four, "1239", stays=True)
+        exited(sync())
+        four.right()
+    path, before = _document(four)
+    _beside(four, "7", f"123{row}7")
+    _in_a_wav(four, "7")
+    exited(sync())
+    if way == "out-and-back":
+        four.takes_off("rekordbox", "7")
+        exited(sync())
+        _loses_its_isrc(four, "7", "saved-again-without-its-tags")
+        four.puts(*f"123{row}7", add=("7",))
+        exited(sync())
+        _held(four, f"123{row}7", "1234")
+        four.right()
+    else:
+        path.write_text(json.dumps(before))
+        four.world.account.catalog.pop("7")
+        _loses_its_isrc(four, "7", "given-another")
+    four.takes_off(side, row if side == "rekordbox" else one)
+    exited(sync())
+    assert not {row, "4"} & set(four.held) and "7" in four.held
+    assert "t4" not in four.provider.members
+
+
 # What the record says, and where it is not to be trusted
 
 
@@ -306,6 +337,15 @@ def test_nor_is_it_after_a_sync_that_skipped_a_side(replaced, skipped):
     replaced.takes_off("rekordbox", "9")
     exited(sync())
     assert "4" in replaced.held and "t4" in replaced.provider.members
+
+
+def test_a_sync_reads_another_row_given_its_id_anew(replaced):
+    """Of another recording, it is named for none, whatever the record said of the first."""
+    replaced.world.sql("UPDATE djmdContent SET UUID = 'made-since', ISRC = ? WHERE ID = '9'", isrc("8"))
+    replaced.world.account.catalog.pop("9")
+    replaced.provider.members.append("t8")
+    exited(sync())
+    assert "9" not in _recorded(replaced).get("t4", ())
 
 
 def test_it_back_under_another_id_is_another_row(replaced):

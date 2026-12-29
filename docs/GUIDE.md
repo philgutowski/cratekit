@@ -3624,9 +3624,12 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   its track off Tidal too, and with the track taken off Tidal the row leaves the rekordbox playlist, as
   for a row never replaced: the one you replaced does not come back (R-3195). Nothing comes off
   the other side where which row was the track's is not certain, and mostly what you took off comes
-  back there: the track has several releases, the row you replaced is in the playlist again, another
+  back there: the row was put in before the pair's first sync by this version, another row of
+  the recording was in the playlist beside it at the last sync of both sides or a later one, whatever
+  its file says now, the track has several releases, the row you replaced is in the playlist again, another
   row there now or at the last sync of both sides carries its ISRC, or had no track of its own at
-  that sync and has an ISRC that cannot be read, its file missing or the row no longer in your collection,
+  that sync and has an ISRC that cannot be read, its file missing, the row no longer in your collection
+  or, for one put in since, no ISRC in it,
   Tidal lists the track with no ISRC or another than the row's, Tidal's list was served short, or a
   stopped sync is still to be finished. Nor, with the track taken off Tidal, where the row you
   replaced has no ISRC or another, or the catalogue names several releases for the row put in or no longer

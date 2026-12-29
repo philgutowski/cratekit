@@ -448,7 +448,18 @@ The review found the hole in that: a row whose ISRC is in its file alone, with t
 to compare, and its duplicate taken out took the track off Tidal. So a row whose ISRC cannot be read may be
 the one (`pair_read.says_no_isrc`), unless it was linked to a track of its own at that sync. Asked of the links
 as they stand, that let the same removal through again: a sync that skips a side records links and moves no
-snapshot, so a link says whose row it is now. Only one to a track the snapshot had on the account counts. The two readings are kept apart (`Base.order`), since the one
+snapshot, so a link says whose row it is now. Only one to a track the snapshot had on the account counts.
+
+The third time it was a WAV cut short or saved again without its tags, which opens and shows no ISRC. All three were
+one fault: whose row it was at the last sync was worked out from what the ISRCs and links say today. So the pair
+now writes it down (`pairs.Pair.matched`): every row read as each track's, each kept while it stands in the playlist,
+with its collection row's UUID, and a removal is read only where one is named alone. EVERY ROW AND NOT THE CHOSEN ONE,
+or the row the sync did not choose is forgotten as its file changes. It is begun only from the row the link names, since
+a record made up from an unknown start is the same guess, and a sync that stops or skips a side adds to it, since what it
+read is not read again. The guards on today's ISRCs stay: the record only narrows them. The lesson is to record a past
+fact when it is known and never to infer it later from facts that can change.
+
+The two readings are kept apart (`Base.order`), since the one
 for the order needs to know whose order the snapshot holds and this one does not. When a row was added,
 removed or put back is keyed by the same reading, or the later of two changes is weighed for no track.
 
