@@ -196,6 +196,14 @@ class Unordered:
         assert "".join(self.world.held(self.rekordbox)) == rekordbox
         assert self.tidal == [f"t{one}" for one in tidal]
 
+    def puts_in(self, row: str, order: str, *, old: str = "9") -> None:
+        """A person puts this one in for the one put in for 3, and the playlist in this order."""
+        _same_isrc(self.world, isrc("3"), row)
+        self.world.account.catalog[row] = "t3"
+        self.world.rekordbox_remove(self.rekordbox, old)
+        self.world.rekordbox_add(self.rekordbox, row)
+        self.puts(order)
+
     def syncs(self, rekordbox: str, tidal: Sequence[str]) -> None:
         """Two syncs leave each side so."""
         for _ in range(2):
@@ -555,3 +563,348 @@ def test_moved_after_a_sync_stopped_among_its_moves_it_goes_back_as_it_did(repla
         replaced.right()
         exited(sync())
     _held(replaced, "21539", "21534")
+
+
+# R-3196: a row put in for one that was itself put in, the first left in the collection
+
+AGAIN = pytest.mark.parametrize("new", ("8", "4"), ids=("another", "the-first-back"))
+
+
+def _again(pair: Twice, order: str, *, new: str = "8", old: str = "9") -> None:
+    """A person puts this one in for the one that was put in for 4, and the playlist in this order."""
+    _replaced(pair, order.replace("8", new), old=old, new=new, stays=True)
+
+
+def _all_stand(pair: Twice, order: str, *, new: str = "8") -> None:
+    """Both sides stand so, rekordbox by the row there now, and a further sync changes neither."""
+    for _ in range(2):
+        _held(pair, order.replace("8", new), order.replace("8", "4"))
+        exited(sync())
+
+
+@AGAIN
+@pytest.mark.parametrize("order", ("8123", "1823", "1283", "8321"))
+def test_a_row_put_in_for_one_itself_put_in_stays_where_a_person_puts_it(replaced, order, new):
+    """The first is the card's, which ended 1, 2, 3, 8 on both sides."""
+    _again(replaced, order, new=new)
+    exited(sync())
+    _all_stand(replaced, order, new=new)
+
+
+@AGAIN
+def test_put_in_where_the_other_stood_it_moves_nothing(replaced, new):
+    _again(replaced, "1238", new=new)
+    exited(sync())
+    _all_stand(replaced, "1238", new=new)
+
+
+def test_so_does_each_put_in_after_it(replaced):
+    """Each snapshot says anew which row the track was, though its link names the first."""
+    _again(replaced, "8123")
+    exited(sync())
+    _replaced(replaced, "1723", old="8", new="7", stays=True)
+    exited(sync())
+    _held(replaced, "1723", "1423")
+    _again(replaced, "1238", old="7", new="9")
+    exited(sync())
+    _both(replaced, "1239")
+
+
+@pytest.mark.parametrize("skipped", (None, *SIDES))
+@pytest.mark.parametrize("tidal", ("4123", "2143"))
+def test_tidals_order_made_since_leads_where_the_next_stands_where_the_other_stood(replaced, tidal, skipped):
+    _again(replaced, "1238")
+    if skipped:
+        _skipping(skipped)
+    _on_tidal(replaced, tidal)
+    exited(sync())
+    _all_stand(replaced, tidal.replace("4", "8"))
+
+
+def test_tidals_order_leads_where_the_next_is_put_elsewhere_too(replaced):
+    """As for a row never replaced."""
+    _again(replaced, "8123")
+    _on_tidal(replaced, "2134")
+    exited(sync())
+    _all_stand(replaced, "2138")
+
+
+@AGAIN
+@pytest.mark.parametrize("skipped", SIDES)
+def test_it_stays_where_a_sync_that_skipped_a_side_saw_it_put_in(replaced, skipped, new):
+    _again(replaced, "8123", new=new)
+    _skipping(skipped)
+    exited(sync())
+    _all_stand(replaced, "8123", new=new)
+
+
+def test_and_where_one_saw_it_in_a_pair_whose_tidal_order_is_never_written(unordered):
+    unordered.puts_in("8", "812")
+    _skipping("rekordbox")
+    unordered.syncs("812", "123")
+
+
+@pytest.mark.parametrize("skipped", SIDES)
+def test_it_stays_where_it_is_put_in_after_a_sync_that_skipped_a_side(replaced, skipped):
+    """That sync kept an order the row before it stood in, moved since the snapshot, so rekordbox leads either way."""
+    replaced.puts(*"2139")
+    _skipping(skipped)
+    _again(replaced, "8213")
+    exited(sync())
+    _all_stand(replaced, "8213")
+
+
+def test_it_stays_where_the_sync_before_finished_one_that_stopped(replaced):
+    """That sync's snapshot says which row the track was as any other's does."""
+    replaced.puts(*"9213")
+    replaced.stopped_by(lands=True, move=1)
+    for _ in range(2):
+        replaced.right()
+        exited(sync())
+    _held(replaced, "9213", "4213")
+    _again(replaced, "2183")
+    exited(sync())
+    _all_stand(replaced, "2183")
+
+
+def test_put_in_so_in_a_pair_whose_tidal_order_is_never_written_rekordbox_keeps_it(unordered):
+    unordered.puts_in("8", "812")
+    unordered.syncs("812", "123")
+    unordered.lists("213")
+    unordered.syncs("218", "213")
+
+
+@pytest.mark.parametrize("unread, order, tidal", (("2", "1823", "1324"), ("3", "8123", "3124")), ids=("in-place", "moved"))
+def test_tidals_order_there_is_taken_though_it_was_put_in_beside_a_track_that_does_not_read(four, unread, order, tidal):
+    """A place given to that track on Tidal shows only once it reads, so no snapshot says before that it was taken."""
+    four.world.sql("UPDATE djmdPlaylist SET ParentID = 'root' WHERE ID = ?", four.rekordbox)
+    _replaced(four, "1923", stays=True)
+    exited(sync())
+    _reads(four, unread)
+    _again(four, order)
+    if order == "8123":
+        exited(sync())
+    _on_tidal(four, tidal)
+    exited(sync())
+    _reads(four)
+    for _ in range(2):
+        exited(sync())
+        _held(four, tidal.replace("4", "8"), tidal)
+
+
+def test_put_in_there_beside_a_track_that_does_not_read_it_goes_back_as_it_did(unordered):
+    unordered.unreads("1")
+    unordered.puts_in("8", "182")
+    exited(sync())
+    unordered.stands("128", "123")
+    unordered.unreads()
+    unordered.syncs("128", "123")
+
+
+def test_a_move_on_tidal_at_the_gate_stops_the_write_of_a_plan_the_next_ones_place_led(replaced):
+    """The check before the write reads the row that is gone as the plan did."""
+    _reads(replaced, "1")
+    replaced.puts(*"9213")
+    _skipping("rekordbox")
+    _again(replaced, "2813")
+    assert _approved_after(replaced, "4123")["cause"]["reason"] == "decision-stale"
+
+
+# As it was
+
+
+def _record(pair: Twice) -> tuple[pairs.PairStore, dict]:
+    store = pairs.PairStore(pair.world.cfg)
+    return store, json.loads(store.path.read_text())
+
+
+def _says(pair: Twice, matched: object) -> None:
+    """The pair as its record would stand with this said of which rows each track was, or nothing."""
+    store, document = _record(pair)
+    held = document["pairs"][pair.account_id]
+    assert list(held.pop("matched")["t4"]) == ["9"]
+    if matched is not None:
+        held["matched"] = matched
+    store.path.write_text(json.dumps(document))
+
+
+@pytest.mark.parametrize("said", (None, {"t4": ["9"]}), ids=("a-version-before", "not-rows"))
+def test_a_record_that_does_not_say_which_row_it_was_is_read_as_it_was(replaced, said):
+    """And at each replacement after, the row its link names in none of them."""
+    _says(replaced, said)
+    _again(replaced, "8123")
+    exited(sync())
+    _all_stand(replaced, "1238")
+
+
+def test_nor_is_one_whose_collection_row_is_another_under_its_id(replaced):
+    _again(replaced, "8123")
+    replaced.world.sql("UPDATE djmdContent SET UUID = 'another' WHERE ID = '9'")
+    exited(sync())
+    _held(replaced, "1238", "1234")
+
+
+def test_nor_one_the_record_names_for_another_track_too(replaced):
+    said = _record(replaced)[1]["pairs"][replaced.account_id]["matched"]
+    _says(replaced, {**said, "t1": {**said["t1"], **said["t4"]}})
+    _again(replaced, "8123")
+    exited(sync())
+    _held(replaced, "1238", "1234")
+
+
+def test_nor_beside_another_the_record_names_for_it(replaced):
+    said = _record(replaced)[1]["pairs"][replaced.account_id]["matched"]
+    _says(replaced, {**said, "t4": {**said["t4"], **said["t1"]}, "t1": said["t2"]})
+    _again(replaced, "8123")
+    exited(sync())
+    _held(replaced, "1238", "1234")
+
+
+@pytest.mark.parametrize("skipped", (None, *SIDES))
+def test_nor_is_one_that_has_left_the_collection(replaced, skipped):
+    """Its row says neither whose it was nor its ISRC."""
+    _replaced(replaced, "8123", old="9", new="8")
+    if skipped:
+        _skipping(skipped)
+    exited(sync())
+    _held(replaced, "1238", "1234")
+
+
+def test_nor_is_one_the_catalogue_alone_named(four):
+    """Tidal gives its track the ISRC of the one put in for it, and never had its own."""
+    four.world.codes["t4"] = ""
+    _replaced(four, "1239", stays=True)
+    _same_isrc(four.world, "NLA009999999", "9")
+    exited(sync())
+    _held(four, "1239", "1234")
+    four.world.codes["t4"] = isrc("4")
+    _again(four, "8123")
+    exited(sync())
+    _held(four, "1238", "1234")
+
+
+@pytest.mark.parametrize("track, row", (("", isrc("4")), (isrc("4"), "NLA009999999")), ids=("none-on-tidal", "another"))
+def test_the_next_one_only_the_catalogue_names_is_as_it_was(replaced, track, row):
+    replaced.world.codes["t4"] = track
+    _again(replaced, "8123")
+    _same_isrc(replaced.world, row, "8")
+    exited(sync())
+    _held(replaced, "1238", "1234")
+
+
+def test_the_next_one_for_one_of_two_releases_is_as_it_was(four):
+    four.world.codes["t4d"] = isrc("4")
+    four.provider.members.append("t4d")
+    exited(sync())
+    _replaced(four, "1239", stays=True)
+    exited(sync())
+    _again(four, "8123")
+    exited(sync())
+    assert "".join(four.held) == "1238"
+    assert four.provider.members == ["t1", "t2", "t3", "t4", "t4d"]
+
+
+@pytest.mark.parametrize("skipped", (None, *SIDES))
+def test_with_the_first_gone_from_the_collection_since_it_is_as_it_was(replaced, skipped):
+    """The first is not left there, so its link is another's, one a sync that skipped a side renews."""
+    replaced.world.sql("UPDATE djmdContent SET rb_local_deleted = 1 WHERE ID = '4'")
+    _again(replaced, "8123")
+    if skipped:
+        _skipping(skipped)
+    exited(sync())
+    _held(replaced, "1238", "1234")
+
+
+def test_nor_does_a_sync_that_renewed_that_link_read_it_as_the_track(unordered):
+    """That sync moved no snapshot, whose word of the row is from beside the old link."""
+    unordered.world.sql("UPDATE djmdContent SET rb_local_deleted = 1 WHERE ID = '3'")
+    unordered.puts_in("8", "812")
+    _skipping("rekordbox")
+    unordered.stands("812", "123")
+    unordered.syncs("128", "123")
+
+
+def test_nor_where_such_a_sync_saw_the_first_put_back(unordered):
+    """Nothing says that link is from before it."""
+    unordered.puts_in("3", "312")
+    _skipping("rekordbox")
+    unordered.stands("312", "123")
+    unordered.syncs("123", "123")
+
+
+@pytest.mark.parametrize("beside, then", (("71239", "8123"), ("17239", "1823")))
+def test_nor_where_such_a_sync_saw_a_third_row_of_it(replaced, beside, then):
+    """That one stood for the track in the order it left, so Tidal's order made since leads."""
+    _same_isrc(replaced.world, isrc("4"), "7")
+    replaced.world.account.catalog["7"] = "t4"
+    replaced.puts(*beside, add=("7",))
+    _on_tidal(replaced, "2134")
+    _skipping("rekordbox")
+    replaced.takes_off("rekordbox", "7")
+    _again(replaced, then)
+    exited(sync())
+    _all_stand(replaced, "2138")
+
+
+def test_put_in_for_one_a_second_release_was_linked_to_since_is_as_it_was(replaced):
+    """The service withdrew that release again, and the row's link is its."""
+    replaced.world.codes["t4d"] = isrc("4")
+    replaced.provider.members.append("t4d")
+    _skipping("rekordbox")
+    replaced.provider.members.remove("t4d")
+    replaced.world.account.withdrawn.add("t4d")
+    _again(replaced, "8123")
+    exited(sync())
+    _held(replaced, "1238", "1234")
+
+
+@pytest.mark.parametrize("order, end", (("41239", "12394"), ("49123", "49123")))
+def test_the_first_back_beside_it_is_the_track_and_it_is_none(replaced, order, end):
+    """Tidal lists the track with no ISRC, so the link alone says which it is."""
+    replaced.world.codes["t4"] = ""
+    replaced.puts(*order, add=("4",))
+    exited(sync())
+    _held(replaced, end, end.replace("9", ""))
+
+
+@pytest.mark.parametrize("skipped", SIDES)
+def test_beside_the_first_at_a_sync_that_skipped_a_side_it_is_no_track_there(replaced, skipped):
+    replaced.puts(*"91243", add=("4",))
+    _skipping(skipped)
+    replaced.takes_off("rekordbox", "4")
+    _again(replaced, "1283")
+    exited(sync())
+    _held(replaced, "1238", "1234")
+
+
+@pytest.mark.parametrize("skipped", SIDES)
+def test_put_in_for_one_only_a_sync_that_skipped_a_side_saw_it_is_as_it_was(four, skipped):
+    """The snapshot holds the first, and nothing says whose the one that sync saw was."""
+    _replaced(four, "1239", stays=True)
+    _skipping(skipped)
+    _again(four, "8123")
+    exited(sync())
+    _held(four, "1238", "1234")
+
+
+@pytest.mark.parametrize("skipped", SIDES)
+@pytest.mark.parametrize("beside, then, end", (("12398", "8123", "8123"), ("91283", "1283", "1238"), ("81239", "1238", "1238")))
+def test_beside_the_next_at_a_sync_that_skipped_a_side_it_is_no_track_there(replaced, beside, then, end, skipped):
+    """The one there now is the track in that order, as it was."""
+    _same_isrc(replaced.world, isrc("4"), "8")
+    replaced.world.account.catalog["8"] = "t4"
+    replaced.puts(*beside, add=("8",))
+    _skipping(skipped)
+    replaced.takes_off("rekordbox", "9")
+    replaced.puts(*then)
+    exited(sync())
+    _held(replaced, end, end.replace("8", "4"))
+
+
+@pytest.mark.parametrize("order", ("8123", "1283", "1238"))
+@pytest.mark.parametrize("skipped", SIDES)
+def test_put_in_after_a_sync_that_skipped_a_side_and_moved_nothing(replaced, skipped, order):
+    _skipping(skipped)
+    _again(replaced, order)
+    exited(sync())
+    _all_stand(replaced, order)
