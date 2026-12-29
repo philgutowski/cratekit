@@ -351,6 +351,15 @@ def test_the_backfill_makes_the_folder_and_twin_in_the_accounts_order_and_pairs_
     assert envelope["data"]["totals"]["made"] == 1
 
 
+def test_the_backfill_keeps_the_count_of_the_database_its_twins_are_in(world, cfg):
+    """U1220: an older copy put back lacks the twin's rows, and is told from that database by it."""
+    _phil(world)
+    exited(backfill())
+    with contextlib.closing(sqlite3.connect(cfg.library.db_path)) as conn:
+        now = conn.execute("SELECT int_1 FROM agentRegistry WHERE registry_id = 'localUpdateCount'").fetchone()[0]
+    assert pairs.PairStore(cfg).get(PHIL).counted == now
+
+
 def test_a_second_backfill_plans_nothing_and_asks_nothing(world):
     _phil(world)
     exited(backfill())

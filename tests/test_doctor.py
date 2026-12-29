@@ -45,6 +45,7 @@ from cratekit.cli import (
     doctor_library,
     doctor_model,
     doctor_state,
+    faults,
     gates,
     output,
     prompt,
@@ -4658,7 +4659,7 @@ def test_a_copy_that_gave_up_on_one_member_is_classified_by_its_paths(tmp_path):
         assert refusal.kind is cause_module.AccessKind.PERMISSION
         assert refusal.remedy is Remedy.GRANT_PATH_ACCESS
         # It travels to the dispatcher's blanket, which an unguarded copy reaches.
-        blanket = cli._unhandled_cause(gave_up)
+        blanket = faults.cause_of(gave_up, "run", kept=False)
         assert blanket.reason == "path-permission-denied"
         assert blanket.remediation.remedy is Remedy.GRANT_PATH_ACCESS
         assert str(member) in blanket.message

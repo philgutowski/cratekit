@@ -62,6 +62,8 @@ def landings() -> tuple[list[dict[str, Any]], list[str]]:
         screen = waits.screen
         found.append({
             "run_id": state.run_id, "verb": state.verb, "gate": waits.gate,
+            # An answer recorded there that no longer fits the plan still waits (U1235).
+            "answered": waits.gate in state.decisions,
             "digest": screen.digest if screen is not None else None,
             "shown": screen.shown if screen is not None else None,
         })
@@ -116,7 +118,7 @@ def review_waiting(ctx: Any) -> Any:
 
     started = timestamp()
     cfg = load_config(("swipe", "serve"))
-    done = auto_apply.attempt(cfg, wiring(), verb=approve.VERB, answer=False)
+    done = auto_apply.attempt(cfg, wiring(), verb=approve.VERB, answer=False, limit=None)
     if done.outcome == auto_apply.NOTHING:
         # U1230: never a bare nothing while an answer waits that no review can act on.
         done = dataclasses.replace(done, message=apply_cli.left_said(cfg))

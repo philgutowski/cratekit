@@ -20,6 +20,7 @@ from cratekit.cli import registry
 from cratekit.core import config, jobs, preflight, processes, rb_writer, restore, session, snapshot
 from cratekit.core.cause import CratekitError, Outcome
 from cratekit.core.exit_codes import ExitCode, Remedy
+from cratekit.modules.outbound import pairs
 from cratekit.modules.tools import backup
 from cratekit.session import restore_cli
 from tests import test_restore as restore_suite
@@ -729,6 +730,96 @@ def test_a_transfer_that_succeeds_is_still_reported(cfg, acked):
     """The other direction, so the refusal above is not simply a verb that refuses."""
     report = _one_session(cfg, lambda command: backup.CommandResult(returncode=0, stdout=""))
     assert report.pulled, "a run whose every transfer succeeded reported nothing"
+
+
+def _remembered(cfg_value) -> pairs.PairStore:
+    """One made up playlist pair remembering both sides."""
+    store = pairs.PairStore(cfg_value)
+    store.mark("account-1", "9", name="Opener")
+    store.record("account-1", account=["t1"], rekordbox=[pairs.Membership("1", "11")])
+    return store
+
+
+def _pulls(_command) -> backup.CommandResult:
+    return backup.CommandResult(returncode=0, stdout="")
+
+
+@pytest.mark.parametrize("halves", ("the pull", "both"))
+def test_a_pull_over_the_live_database_lets_go_of_the_pairs_memory_of_it(cfg, acked, record, halves):
+    """U1220."""
+    store = _remembered(cfg)
+    report = _one_session(cfg, _pulls, session_id=record.session_id if halves == "both" else None)
+    assert report.pairs == restore_cli.PairsForgotten(1)
+    held = store.get("account-1")
+    assert held.rekordbox is None and held.account == ("t1",)
+
+
+def _pulls_the_database(cfg_value, *, then_fails: str = ""):
+    """A runner whose database transfer puts another database in place, refusing any label ``then_fails`` starts."""
+
+    def runner(command):
+        if command.label == backup.RESTORE_DATABASE:
+            live = Path(cfg_value.library.db_path)
+            arriving = live.with_name("arriving")
+            arriving.write_bytes(b"an older database")
+            arriving.replace(live)
+        elif then_fails and command.label.startswith(then_fails):
+            return backup.CommandResult(returncode=1, stdout="", stderr="one file would not copy")
+        return _pulls(command)
+
+    return runner
+
+
+def test_a_pull_that_replaced_the_database_and_then_failed_lets_go_of_the_pairs_and_says_so(cfg, acked):
+    """U1220: the database is another one, whatever the transfers beside it did."""
+    store = _remembered(cfg)
+    runner = _pulls_the_database(cfg, then_fails=backup.RESTORE_MIRROR)
+    cause = _refusal(_one_session, cfg, runner, include_mirror=True)
+    assert cause.reason == str(backup.Refusal.RESTORE_TRANSFER_FAILED)
+    assert "1 playlist pair(s) let go" in cause.message
+    held = store.get("account-1")
+    assert held.rekordbox is None and held.account == ("t1",)
+
+
+@pytest.mark.parametrize("how", ("a dry run", "a target", "a failed transfer"))
+def test_a_pull_that_replaces_no_live_database_leaves_the_pairs_as_they_were(cfg, tmp_path, acked, how):
+    """U1220."""
+    store = _remembered(cfg)
+    before = store.path.read_bytes()
+    if how == "a failed transfer":
+        _refusal(_one_session, cfg, _failing)
+    elif how == "a dry run":
+        assert _one_session(cfg, _pulls, dry_run=True).pairs is None
+    else:
+        (tmp_path / "recovered").mkdir()
+        assert _one_session(cfg, _pulls, target=tmp_path / "recovered").pairs is None
+    assert store.path.read_bytes() == before
+
+
+@pytest.mark.parametrize("held", (b"", b"a commit not yet in the database"), ids=("empty", "holding"))
+def test_a_failed_pull_that_cleared_the_log_lets_go_only_where_it_held_something(cfg, acked, held):
+    """U1220: what a log held is in no database once it is cleared."""
+    store = _remembered(cfg)
+    before = store.path.read_bytes()
+    live = Path(cfg.library.db_path)
+    live.with_name(live.name + "-wal").write_bytes(held)
+    cause = _refusal(_one_session, cfg, _failing)
+    assert ("The database had changed before that" in cause.message) is bool(held)
+    assert (store.path.read_bytes() == before) is not bool(held)
+
+
+def test_a_pull_that_landed_lets_go_of_the_pairs_though_the_other_half_refuses(cfg, acked, record, monkeypatch):
+    """U1220: the database was replaced all the same."""
+    store = _remembered(cfg)
+
+    def refused(*_args, **_kwargs):
+        raise OSError("the drive went away")
+
+    monkeypatch.setattr(restore, "run", refused)
+    with pytest.raises(OSError) as raised:
+        _one_session(cfg, _pulls_the_database(cfg), session_id=record.session_id)
+    assert "1 playlist pair(s) let go" in "".join(raised.value.__notes__)
+    assert store.get("account-1").rekordbox is None
 
 
 def test_a_restore_from_a_database_only_snapshot_names_the_absent_sidecar(cfg, tmp_path, acked):

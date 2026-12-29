@@ -205,6 +205,7 @@ KEBAB_LITERALS = {
         'provider-cooldown',
         'provider-gate-held',
         'provider-night-budget',  # 2026-11-21, U293
+        'provider-no-answer',  # 2026-12-29, U1223
         'pyrekordbox-pin-drift',
         'rating-scale-unknown',
         'rclone-missing',

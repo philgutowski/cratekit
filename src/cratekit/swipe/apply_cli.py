@@ -32,12 +32,13 @@ command-line layer.
 from __future__ import annotations
 
 import argparse
+import sqlite3
 from typing import Any
 
 from cratekit.cli.output import Envelope, timestamp
 from cratekit.core import active_taxonomy, analysis_store, config, rb_writer, session, tree_registry
 from cratekit.core.cause import CratekitError, Outcome
-from cratekit.swipe import answers, energies, favourites, genres, marks, plan, store, vocals
+from cratekit.swipe import answers, energies, favourites, genres, left, marks, plan, store, vocals
 from cratekit.swipe import apply as engine
 
 #: The explicit gate a disliked row's removal and its file's move are asked behind.
@@ -296,9 +297,12 @@ def _planned(cfg: config.Config, history: Any, context: Any, asked: dict[str, An
     """The plan, made on a read only copy, which refuses rekordbox and its agent."""
     from cratekit.deletion import run as deletion_run
 
+    # Read before the copy is made, so a change during it is never taken as read (U1230).
+    with store.open_store(cfg) as held:
+        read = left.facts(held.conn, cfg)
     with rb_writer.read_only_copy(rb_writer.live_db_path(cfg), cfg=cfg) as copy:
         planned = engine.plan_apply(cfg, copy, history=history, context=context, **asked)
-        _keep_left(cfg, planned, history)
+        _keep_left(cfg, engine.left_waiting(planned, history), history, read)
         if files and (planned.offered or planned.finishing):
             # BEFORE THE GATE, what would stop the files once the rows are gone; a pass
             # that only makes favourites or tags moves no file (U992).
@@ -310,8 +314,8 @@ def _planned(cfg: config.Config, history: Any, context: Any, asked: dict[str, An
     return planned
 
 
-def _keep_left(cfg: config.Config, planned: engine.ApplyPlan, history: Any) -> None:
-    """Keep what this plan would write nothing for beside the answers, so the status counts what
+def _keep_left(cfg: config.Config, found: Any, history: Any, read: Any) -> None:
+    """Keep what a plan would write nothing for beside the answers, so the status counts what
     a review can act on (U1230). Nothing is kept with the volume away: a file unread for that
     says nothing of its answer, which waits and is counted as before."""
     try:
@@ -319,10 +323,26 @@ def _keep_left(cfg: config.Config, planned: engine.ApplyPlan, history: Any) -> N
     except CratekitError:
         return
     with store.open_store(cfg) as held:
-        store.keep_left(
-            held, (one.arrival for one in history), engine.left_waiting(planned, history),
-            now=timestamp(),
-        )
+        left.keep(held, history, found, read=read, now=timestamp())
+
+
+def _keep_written(cfg: config.Config, planned: engine.ApplyPlan, standing: Any) -> None:
+    """After a pass wrote: ``standing``, what held just before of the answers it left, still
+    does, and the other answers of a row it took out have nothing left to do (U1230).
+
+    NEVER FAILS THE PASS, which has written: what cannot be kept is counted until a plan
+    reads it again."""
+    try:
+        with store.open_store(cfg) as held:
+            left.carry(held, cfg, standing)
+            history = store.history(held)
+            found = engine.left_by_removal(planned, history)
+            left.keep(
+                held, [one for one in history if one.arrival in found], found,
+                read=left.facts(held.conn, cfg), now=timestamp(),
+            )
+    except (CratekitError, OSError, sqlite3.Error):
+        return
 
 
 #: How many answers :func:`left_said` names before it counts the rest.
@@ -333,7 +353,7 @@ def left_said(cfg: config.Config) -> str:
     """The waiting answers the last plan would write nothing for, each named with why, for a
     review that found nothing to apply (U1230); empty when there is none."""
     with store.open_store(cfg) as held:
-        unacted = store.unacted(held.conn)
+        unacted = left.unacted(held.conn, cfg)
         waiting = store.history(held, state=answers.State.WAITING)
     named = [
         f"{one.answer.artist} - {one.answer.title} ({one.answer.kind}): {unacted[one.arrival]}"
@@ -352,9 +372,10 @@ def left_said(cfg: config.Config) -> str:
 
 
 def waiting_plan(cfg: config.Config) -> engine.ApplyPlan:
-    """The plan ``crate swipe apply`` would offer now, read only and by the same code, so
+    """The plan ``crate swipe apply`` would offer now, read on a read only copy by the same code, so
     a phone's counts carry the digest the verb's gate then offers (U1010); empty when
-    nothing waits. Rekordbox running refuses, as the verb's copy does."""
+    nothing waits. Rekordbox running refuses, as the verb's copy does. It
+    writes nothing but what it would leave waiting, beside the answers (U1230)."""
     history, context, records, _unreadable_records = _waiting(cfg, only_swipes=False)
     if not engine.waiting_work(history, records, context):
         return engine.ApplyPlan()
@@ -369,11 +390,14 @@ def swipe_apply(ctx) -> Envelope:
     history, context, records, unreadable = _waiting(cfg, only_swipes=only_swipes)
     warnings = _unreadable(unreadable) + _undone(engine.undone_after_removal(history, records))
     if not engine.waiting_work(history, records, context):
+        ctx.run.withdraw(CONFIRM_GATE)
         return ctx.envelope(data=payload(engine.ApplyPlan()), outcome=Outcome.NO_OP, warnings=warnings)
     asked = _asked(cfg, records, remake=bool(getattr(ctx.args, "remake", False)), only_swipes=only_swipes)
     planned = _planned(cfg, history, context, asked, files=True)
     data = payload(planned)
     if not planned.anything:
+        # A run carried on past its gate with nothing left to do waits no more (U1235).
+        ctx.run.withdraw(CONFIRM_GATE)
         return ctx.envelope(data=data, outcome=Outcome.NO_OP, warnings=warnings)
     # BEFORE THE GATE, and again on the write handle.
     _preconditions(cfg)
@@ -389,6 +413,8 @@ def swipe_apply(ctx) -> Envelope:
     # over the answers read again, and the deletion pass's check the library.
     answered = ctx.gate.state.decisions.get(CONFIRM_GATE)
     by = (ctx.run.run_id, answered.actor if answered is not None else "")
+    with store.open_store(cfg) as held:
+        standing = left.standing(held.conn, cfg)
     db = rb_writer.open_db(rb_writer.live_db_path(cfg), require_closed=True, cfg=cfg)
     try:
         with store.open_store(cfg) as held:
@@ -398,7 +424,10 @@ def swipe_apply(ctx) -> Envelope:
             )
     finally:
         rb_writer.close_db(db)
-    genre = engine.genre_half(cfg, done, declared=asked["declared"], analysis_roots=roots)
+    try:
+        genre = engine.genre_half(cfg, done, declared=asked["declared"], analysis_roots=roots)
+    finally:
+        _keep_written(cfg, planned, standing)
     return ctx.envelope(data=data, warnings=[*warnings, *warnings_of(done), *_skipped(genre)])
 
 

@@ -309,10 +309,14 @@ def test_the_scenarios_cover_the_brief() -> None:
         # U1053: Sift approves on its own, and the swipe screen shows only the music.
         "auto_approve", "auto_approve_refused", "auto_approve_never_removes", "auto_approve_offline", "cover_size",
         "auto_approve_closed_midflight", "auto_approve_overlapping_reads",
+        # U1235: over the removal limit, an Approve is a person's tap.
+        "auto_approve_over_limit",
         # U1058: several phones on one library, two browser contexts against one Mac.
         "several_phones",
         # U1079: the phone cannot reach the Mac.
         "reach_banner", "reach_refused", "reach_nothing_unsent",
+        # U1229: a run that waits for the swiping to stop is read when it starts.
+        "status_after_wait",
     }
 
 
@@ -572,6 +576,20 @@ def test_peak_is_the_fourth_energy_button_and_the_cache_moved_for_u1126() -> Non
     assert int(re.search(r'const CACHE = "sift-shell-(\d+)";', worker).group(1)) >= 22
 
 
+def test_a_tap_says_it_is_one_and_the_cache_moved_for_u1235() -> None:
+    """U1235: an Approve says it was tapped only when it was, and the worker's cache moved so an
+    installed app learns to say it.
+
+    The behaviour is held by the browser scenarios ``auto_approve_over_limit``, ``auto_approve``
+    and ``phone_approval``.
+    """
+    script = (WEB / "app.js").read_text(encoding="utf-8")
+    assert "{ byHand: !automatic }" in script and script.count("api.approve(") == 1
+    assert "body: byHand ? { digest, by_hand: true } : { digest }" in (WEB / "api.js").read_text(encoding="utf-8")
+    worker = (WEB / "sw.js").read_text(encoding="utf-8")
+    assert int(re.search(r'const CACHE = "sift-shell-(\d+)";', worker).group(1)) >= 25
+
+
 def test_every_sheet_is_in_the_one_list_the_deck_reads_and_the_cache_moved_for_u1228() -> None:
     """U1228: a sheet the page has is in ``SHEETS``, is drawn over the deck by the
     stylesheet, and no other array in the script, nor a chain of comparisons, names one.
@@ -596,3 +614,15 @@ def test_every_sheet_is_in_the_one_list_the_deck_reads_and_the_cache_moved_for_u
     assert script.count("deckShown()") == 3, "defined once, read by the drawing and by the clip"
     worker = (WEB / "sw.js").read_text(encoding="utf-8")
     assert int(re.search(r'const CACHE = "sift-shell-(\d+)";', worker).group(1)) >= 23
+
+
+def test_the_read_at_a_runs_start_sends_no_approve_and_the_cache_moved_for_u1229() -> None:
+    """U1229: while a run waits for the swiping to stop the page reads the status once,
+    when it starts, and never lets that read send an automatic Approve.
+
+    The behaviour is held by the browser scenario ``status_after_wait``.
+    """
+    script = (WEB / "app.js").read_text(encoding="utf-8")
+    assert "setTimeout(() => refreshStatus({ auto: false }), (startsIn + 1) * 1000)" in script
+    worker = (WEB / "sw.js").read_text(encoding="utf-8")
+    assert int(re.search(r'const CACHE = "sift-shell-(\d+)";', worker).group(1)) >= 24

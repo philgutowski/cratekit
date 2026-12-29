@@ -12,8 +12,9 @@ holds, so the two never read differently.
   replaced, a genre only confirmed, and one the last plan that read it left, kept
   or found of no effect (not the track the phone was shown, say) are not counted
   and are named with why by ``crate swipe verdicts`` and the phone's History
-  (:func:`cratekit.swipe.store.unacted`). A change made in the library since that
-  plan is read by the next one.
+  (:func:`cratekit.swipe.left.unacted`). What a plan said holds only while what its
+  reason rests on does, so an answer kept or left is counted again once that, or the
+  row's answers, change.
 * ``last_apply`` is the latest apply that recorded who made it (U994's
   ``applied_by``): when, by whom, on which run, and how many rows it removed,
   favourited and gave a genre, a vocals answer and an energy band. ``None``
@@ -32,6 +33,12 @@ holds, so the two never read differently.
   which is never clear. Empty when nothing waits. What only a run finds (the
   rehearsal, the plan, a Trash) is not read here, so an empty list is said as
   those three clear, never as nothing in the way.
+
+* ``over_limit`` is ``{remove, limit}`` while answers wait because the last
+  unattended run's plan would remove more tracks than may go with nobody at the
+  gate (U1235), as that run recorded them, ``remove`` null where it could not
+  count them; None otherwise, and once a person's apply has gone through since.
+  ``reason`` is ``needs_person`` then.
 
 :func:`shares` is each phone's answers waiting and applied and the tracks it
 holds in a deal it has not answered, and all phones' together (U1058), which
@@ -55,7 +62,7 @@ from typing import Any
 
 from cratekit.core import config, session
 from cratekit.core.cause import CratekitError
-from cratekit.swipe import answers, deck, store
+from cratekit.swipe import answers, deck, left, store
 
 #: The waiting reasons, the stable codes the glance and the phone read.
 NONE = "none"
@@ -105,6 +112,7 @@ WAITED, PARTLY, OFF = "waiting", "partly applied", "off"
 #: U1036: the outcome after which a Trash refusal is read as past.
 APPLIED = "applied"
 RUN_REKORDBOX, RUN_BACKUP = "rekordbox-running", "backup-not-fresh"
+RUN_OVER_LIMIT = "over-removal-limit"
 
 #: What a run waited for, by U994's reason, where a code names it; any other
 #: wait is one a person settles.
@@ -130,14 +138,14 @@ _COUNTS: Mapping[str, str] = {
     str(answers.Kind.ENERGY): "energy",
 }
 
-def _waiting(conn: sqlite3.Connection) -> list[tuple[str, str]]:
+def _waiting(conn: sqlite3.Connection, cfg: config.Config) -> list[tuple[str, str]]:
     """Each waiting answer a review can act on, its phone and its kind (U1230)."""
     marks = ", ".join("?" for _ in _COUNTED)
     rows = conn.execute(
         f"SELECT phone, kind, arrival FROM answers WHERE state = ? AND kind IN ({marks})",  # noqa: S608 - marks only
         (str(answers.State.WAITING), *_COUNTED),
     ).fetchall()
-    unacted = store.unacted(conn) if rows else {}
+    unacted = left.unacted(conn, cfg) if rows else {}
     return [(str(row[0]), str(row[1])) for row in rows if int(row[2]) not in unacted]
 
 
@@ -171,6 +179,33 @@ def _last_run(conn: sqlite3.Connection) -> tuple[str, str] | None:
         "SELECT outcome, reason FROM unattended_runs ORDER BY number DESC LIMIT 1"
     ).fetchone()
     return None if row is None else (str(row[0]), str(row[1]))
+
+
+def lifted(conn: sqlite3.Connection) -> bool:
+    """Whether the last run waited over the limit (U1235) and an apply was recorded since it
+    ended, so what it said is past and the answers that wait now came after."""
+    last = _last_run(conn)
+    if last != (WAITED, RUN_OVER_LIMIT):
+        return False
+    return conn.execute(
+        "SELECT 1 FROM applied_by WHERE applied_at > "
+        "(SELECT ended_at FROM unattended_runs ORDER BY number DESC LIMIT 1) LIMIT 1"
+    ).fetchone() is not None
+
+
+def _over_limit(conn: sqlite3.Connection) -> dict[str, Any] | None:
+    """What the last run would have removed and the limit it waited on (U1235), or None when
+    it waited on something else, or its wait is :func:`lifted`."""
+    if _last_run(conn) != (WAITED, RUN_OVER_LIMIT) or lifted(conn):
+        # The table is asked only below, so a store kept before it is still read.
+        return None
+    held = conn.execute(
+        "SELECT removals, allowed FROM unattended_removals "
+        "WHERE number = (SELECT MAX(number) FROM unattended_runs)"
+    ).fetchone()
+    if held is None:
+        return None
+    return {"remove": None if held[0] is None else int(held[0]), "limit": int(held[1])}
 
 
 def reason(kinds: Iterable[str], last: tuple[str, str] | None, *, on: bool) -> str:
@@ -236,19 +271,22 @@ def blockers(
 
 
 def facts(
-    conn: sqlite3.Connection, *, on: bool, holding: Callable[[], list[dict[str, Any]]]
+    conn: sqlite3.Connection, *, cfg: config.Config, on: bool,
+    holding: Callable[[], list[dict[str, Any]]],
 ) -> dict[str, Any]:
-    """``{waiting, last_apply, reason, blockers}`` off one connection to the answers store.
+    """``{waiting, last_apply, reason, blockers, over_limit}`` off one connection to the answers store.
 
     ``holding`` reads the blockers, :func:`blockers` for the library, asked only
     while answers wait, so a quiet library probes nothing.
     """
-    waiting = _waiting(conn)
+    waiting = _waiting(conn, cfg)
     return {
         "waiting": dict(sorted(_by_phone(waiting).items())),
         "last_apply": _last_apply(conn),
-        "reason": reason((kind for _phone, kind in waiting), _last_run(conn), on=on),
+        "reason": reason(
+            (kind for _phone, kind in waiting), None if lifted(conn) else _last_run(conn), on=on),
         "blockers": holding() if waiting else [],
+        "over_limit": _over_limit(conn) if waiting else None,
     }
 
 
@@ -256,14 +294,16 @@ def facts(
 SHARES: tuple[str, ...] = ("waiting", "applied", "held")
 
 
-def shares(conn: sqlite3.Connection, *, now: datetime, waits: deck.Waits) -> dict[str, Any]:
+def shares(
+    conn: sqlite3.Connection, *, cfg: config.Config, now: datetime, waits: deck.Waits,
+) -> dict[str, Any]:
     """Each phone's share of the work and all phones' together (U1058): answers
     ``waiting``, as :func:`facts` counts them, and ``applied`` (the kinds an applier
     settles) and rows ``held`` in a deal not yet answered. ``all`` counts a row two
     phones hold once."""
     marks = ", ".join("?" for _ in _COUNTED)
     phones: dict[str, dict[str, int]] = {}
-    for phone, count in _by_phone(_waiting(conn)).items():
+    for phone, count in _by_phone(_waiting(conn, cfg)).items():
         phones.setdefault(phone, dict.fromkeys(SHARES, 0))["waiting"] = count
     for phone, count in conn.execute(
         f"SELECT phone, COUNT(*) FROM answers WHERE kind IN ({marks}) "  # noqa: S608 - marks only
@@ -284,7 +324,7 @@ def shares(conn: sqlite3.Connection, *, now: datetime, waits: deck.Waits) -> dic
 
 def quiet() -> dict[str, Any]:
     """The facts of a library no phone has answered for."""
-    return {"waiting": {}, "last_apply": None, "reason": NONE, "blockers": []}
+    return {"waiting": {}, "last_apply": None, "reason": NONE, "blockers": [], "over_limit": None}
 
 
 def read(
@@ -301,7 +341,7 @@ def read(
     conn = _read_only(path)
     try:
         return facts(
-            conn, on=cfg.swipe.auto_apply, holding=lambda: blockers(cfg, now=now, lister=lister))
+            conn, cfg=cfg, on=cfg.swipe.auto_apply, holding=lambda: blockers(cfg, now=now, lister=lister))
     finally:
         conn.close()
 

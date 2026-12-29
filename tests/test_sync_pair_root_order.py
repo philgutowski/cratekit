@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+import pytest
+
 from cratekit.core import config
 from cratekit.core.exit_codes import ExitCode
 from cratekit.modules.outbound import pairs
@@ -58,6 +60,20 @@ def test_a_rekordbox_reorder_outside_gig_ready_stays_sync_after_sync(world, monk
         assert pair_cli.NOTHING in _codes(envelope), envelope
     held = pairs.PairStore(cfg).get(ACCOUNT)
     assert held is not None and [member.content_id for member in held.rekordbox] == ["3", "1", "2"]
+
+
+@pytest.mark.parametrize("since", (("3", "1", "2"), ("2", "3", "1")), ids=("neither-moved", "the-account-moved"))
+def test_a_pair_that_forgot_rekordbox_keeps_its_order_unless_the_accounts_changed(world, monkeypatch, cfg, since):
+    """U1220: rekordbox's order apart from the account's is no older one, its database replaced or not."""
+    w = _at_the_root(world, monkeypatch, "1", "2", "3")
+    w.rekordbox_order("3", "1", "2")
+    _again(w)
+    pairs.PairStore(cfg).forget_rekordbox()
+    if since == ("2", "3", "1"):
+        w.account.playlists[ACCOUNT] = ["t2", "t3", "t1"]
+    _again(w)
+    assert w.held() == list(since)
+    assert pairs.PairStore(cfg).get(ACCOUNT).rekordbox is not None
 
 
 def test_an_account_reorder_still_leads_rekordbox_outside_gig_ready(world, monkeypatch):

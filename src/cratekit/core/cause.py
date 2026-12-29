@@ -769,6 +769,9 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         # R-705. Rate limited past the retry ladder, or a cooldown still holds.
         # It lifts at a named time; every opener asks before it logs in.
         "provider-cooldown": ExitCode.UPSTREAM_UNAVAILABLE,
+        # U1223. A provider call met its limit on silence, and nothing nearer
+        # said so: neither a refusal nor a signed out account.
+        "provider-no-answer": ExitCode.UPSTREAM_UNAVAILABLE,
         # U193. One command reached its call ceiling: the person's own line, so
         # the policy code. A park, continued with a higher ceiling for one run.
         "provider-call-ceiling": ExitCode.REFUSED_BY_POLICY,
@@ -1563,6 +1566,51 @@ class JobCancelled(CratekitError):
     """
 
 
+class ProviderNoAnswer(TimeoutError):
+    """A provider call that met its limit on silence (U1223), raised by the gate.
+
+    A BUILT IN TIMEOUT AND NOT A :class:`CratekitError`, so every caller that reads
+    an outage as the item's own still does: a refusal of this product's stops the
+    run instead. ``unknown`` says the call asked for a change that may have been
+    made, so nothing may offer it as plain work to send again.
+    """
+
+    def __init__(self, message: str, *, unknown: bool = False) -> None:
+        super().__init__(message)
+        self.unknown = unknown
+
+
+def no_answer(exc: BaseException | None) -> ProviderNoAnswer | None:
+    """The silence ``exc`` is or was declared to come from, or None. Never by context,
+    since a failure met while handling one is its own (:func:`_chain`)."""
+    return next((link for link in _chain(exc) if isinstance(link, ProviderNoAnswer)), None)
+
+
+def no_answer_cause(
+    silence: ProviderNoAnswer, *, scope: Scope = Scope.RUN, origin: Sequence[str] = (),
+    detail: Mapping[str, Any] | None = None,
+) -> Cause:
+    """The cause of a call Tidal never answered, where nothing nearer says what it was for.
+
+    Retryable unless the call may have changed something.
+    """
+    return Cause(
+        reason="provider-no-answer",
+        message=str(silence),
+        remediation=Remediation(
+            steps=(
+                "check that this computer is online",
+                *(("look at Tidal for whether the change was made",) if silence.unknown else ()),
+                "then run it again",
+            ),
+        ),
+        scope=scope,
+        retryable=not silence.unknown,
+        origin=tuple(origin),
+        detail=dict(detail or {}),
+    )
+
+
 #: The types whose whole meaning is the type. Order is irrelevant, no job is both.
 _CARRIED: tuple[type[CratekitError], ...] = (JobBlocked, JobCancelled)
 
@@ -1625,8 +1673,8 @@ __all__ = [
     "ACCESS_REASONS", "ACCESS_REMEDIES", "DATABASE_ACCESS_ERRORNAMES", "DATABASE_PATH_ATTRIBUTE",
     "NOT_FOUND_STATUS", "PERMISSION_ERRNOS", "READ_ONLY_ERRNOS", "REASONS", "AccessKind",
     "AccessRefusal", "Cause", "CratekitError", "JobBlocked", "JobCancelled", "Outcome",
-    "Remediation", "Scope", "UnknownReason", "access_refusal", "access_remedy",
+    "ProviderNoAnswer", "Remediation", "Scope", "UnknownReason", "access_refusal", "access_remedy",
     "answered_not_found", "answered_status", "classified", "failure_links", "name_the_database",
-    "nearest_status", "permission_denied", "rebuilt", "refuse", "told_without_credentials", "widest_scope",
+    "nearest_status", "no_answer", "no_answer_cause", "permission_denied", "rebuilt", "refuse", "told_without_credentials", "widest_scope",
     "without_credentials",
 ]

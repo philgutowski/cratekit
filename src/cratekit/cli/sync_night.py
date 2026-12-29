@@ -21,8 +21,8 @@ writes nothing.
 
 It never approves a gate, mints the acknowledgment, writes the database or
 opens rekordbox. Each firing writes one record to ``night_status`` that keeps
-whatever is still owed, written before its phone clip cut and again after it,
-both under the staging lock (U1040), read through :func:`settle` by ``--last``, doctor and
+whatever is still owed, written as its pass begins (U1226), before its phone clip
+cut and again after it, all under the staging lock (U1040), read through :func:`settle` by ``--last``, doctor and
 the next firing, and whether the machine was on battery when that was read.
 """
 
@@ -37,7 +37,15 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
-from cratekit.cli import gates, night_retry, registry, sync_owned_step, sync_pair_step, tail
+from cratekit.cli import (
+    faults,
+    gates,
+    night_retry,
+    registry,
+    sync_owned_step,
+    sync_pair_step,
+    tail,
+)
 from cratekit.cli.output import Envelope, PendingHumanAction
 from cratekit.core import (
     config,
@@ -75,9 +83,19 @@ REFUSED = "refused"
 #: A wait that has ended since, by its pass's landing. Never written by a
 #: firing; only :func:`settle` reads a record this way.
 SETTLED = "settled"
+#: Its pass begun and its ending not yet written (U1226): the record of a night
+#: that is running, or of one that was killed. :func:`settle` tells them apart.
+STARTED = "started"
 OUTCOMES: tuple[str, ...] = (
-    WAITING_GATE, WAITING_ACK, WAITING, NOTHING, STOPPED, REFUSED, SETTLED,
+    WAITING_GATE, WAITING_ACK, WAITING, NOTHING, STOPPED, REFUSED, SETTLED, STARTED,
 )
+
+#: What :func:`settle` says of a :data:`STARTED` record: True while its pass runs,
+#: False once it is gone, None when that cannot be read.
+RUNNING_KEY = "running"
+
+#: The checks before the pass, the step of a firing refused at one of them.
+BEFORE_PASS = "before the pass"
 
 #: The outcomes a later firing must not lose: a pass waiting for the session,
 #: or one the next firing continues.
@@ -201,6 +219,11 @@ class _Firing:
             "outcome": outcome,
             "line": line,
             "pass_run": None,
+            # U1226. Where it failed, in words, and the file its traceback is in.
+            "step": None,
+            "cause": None,
+            faults.FILE_KEY: None,
+            faults.UNWRITTEN_KEY: None,
             "gate_run": None,
             "rehearsal_verdict": None,
             "gate": None,
@@ -475,6 +498,7 @@ def _nothing_waits(cfg: config.Config, last: Mapping[str, Any] | None) -> None:
     staging, held = _staged(cfg)
     if not held:
         return
+    failed = _failed_pass(last)
     names = [path.name for path in held]
     shown = ", ".join(names[:5]) + (f" and {len(names) - 5} more" if len(names) > 5 else "")
     steps: list[str] = []
@@ -484,6 +508,8 @@ def _nothing_waits(cfg: config.Config, last: Mapping[str, Any] | None) -> None:
             f"the night pass of {last.get('night')} waits for the session: "
             f"{last.get('pass_line') or last.get('line')}"
         )
+    elif failed and last is not None:
+        steps.append(f"the night pass of {last.get('night')} left them: {_owed_line(last)}")
     steps.append(
         "land what is there at the Mac with the crate-sync skill, which reads "
         "crate sync night --last, or move it out of the folder; the next scheduled run goes ahead then"
@@ -527,27 +553,112 @@ def _config_or_none() -> config.Config | None:
         return None
 
 
+def _owed_line(record: Mapping[str, Any]) -> str:
+    """The owed pass's own line, without a later firing's refusal in front of it."""
+    return str(record.get("pass_line") or record.get("line"))
+
+
+def _failed_pass(record: Mapping[str, Any] | None) -> bool:
+    """Whether a record is the one place that names a pass a fault or a kill ended (U1226).
+
+    No waiting mends either, so no firing continues it, and a later firing
+    refused before its own pass keeps the record as it keeps a waiting one. A
+    fault is known by its reason, or, being an access refusal nothing expected,
+    by the traceback kept or the reason there is none.
+    """
+    if not record:
+        return False
+    if record.get("outcome") == STARTED:
+        return True
+    return (
+        record.get("outcome") == STOPPED
+        and bool(record.get("pass_run"))
+        and (
+            record.get("reason") == "internal-error"
+            or bool(record.get(faults.FILE_KEY) or record.get(faults.UNWRITTEN_KEY))
+        )
+    )
+
+
+def _pass_of(night_run: Any) -> str | None:
+    """The pass a night's ``sync land`` recorded before it died, by the night's run (U1226)."""
+    from cratekit.cli import sync_land  # noqa: PLC0415 - one module's roles
+
+    try:
+        paths = sorted(gates.run_dir().glob("*.json"), reverse=True)
+    except OSError:
+        return None
+    for path in paths:
+        try:
+            state = gates.load(path.stem)
+        except (CratekitError, AttributeError, KeyError, TypeError, ValueError, OSError):
+            continue
+        if state.related_runs.get(sync_land.NIGHT_ROLE) == night_run:
+            return state.related_runs.get(sync_land.PASS_ROLE)
+    return None
+
+
+def _as_started(record: dict[str, Any], lock: Path | None) -> dict[str, Any]:
+    """A :data:`STARTED` record, said as running now or as never ended, by the staging lock."""
+    said = dict(record)
+    running = staging_lock.held_by(str(record.get("run_id")), lock)
+    said[RUNNING_KEY] = running
+    line = f"{record.get('begun') or record.get('line')}"
+    if running:
+        line += ", running now"
+    elif running is None:
+        line += ", and whether it still runs could not be read"
+    else:
+        pass_run = said["pass_run"] = record.get("pass_run") or _pass_of(record.get("run_id"))
+        said["next"] = (
+            f"the next firing continues pass {pass_run}, or at the Mac: "
+            f"crate sync land --pass-run {pass_run}"
+            if _continued(record)
+            else f"at the Mac: crate sync land --pass-run {pass_run} --pairs"
+            if pass_run
+            else "at the Mac: crate sync land, which takes up what it queued"
+        )
+        line += f" and never ended, so it was stopped, killed or the Mac went down; {said['next']}"
+    said["line"] = said["pass_line"] = line
+    firing = record.get("firing")
+    if isinstance(firing, dict) and firing.get("line"):
+        said["line"] = f"{firing['line']}; still owed: {line}"
+    return said
+
+
 def settle(
-    record: dict[str, Any] | None, cfg: config.Config | None = None
+    record: dict[str, Any] | None, cfg: config.Config | None = None, *, lock: Path | None = None
 ) -> dict[str, Any] | None:
     """The record as things stand now, not as the firing that wrote it left them.
 
-    Only the pass's own native landing ends a wait, reading :data:`SETTLED`; an
-    answered gate or an empty staging folder can still leave tracks staged. A
-    wait whose landing cannot be read stays as written.
+    Only the pass's own native landing ends a wait, or what a fault left,
+    reading :data:`SETTLED`; an answered gate or an empty staging folder can
+    still leave tracks staged. A wait whose landing cannot be read stays as
+    written. A record still :data:`STARTED` is said as running or as never
+    ended, by the staging lock, ``lock`` when it is another installation's.
     """
-    if not record or record.get("outcome") not in WAITS:
+    if record and record.get("outcome") == STARTED:
+        record = _as_started(record, lock)
+        if record[RUNNING_KEY] is not False:
+            return record
+    if not record or not (record.get("outcome") in WAITS or _failed_pass(record)):
         return record
     if cfg is None:
         cfg = _config_or_none()
-    if _landed(cfg, record.get("land_name")):
+    name = record.get("land_name")
+    if not name and record.get("pass_run") and _failed_pass(record):
+        # It ended before its listing named the pass, whose name is its run's.
+        from cratekit.intake import beside  # noqa: PLC0415 - one spelling of a pass's name
+
+        name = beside.pass_name(str(record["pass_run"]))
+    if _landed(cfg, name):
         settled = dict(record)
         settled["was"] = record.get("outcome")
         settled["outcome"] = SETTLED
         settled["next"] = None
         settled["line"] = (
             f"{record.get('pass_line') or record.get('line')}; since then pass "
-            f"{record.get('land_name')} has landed, so nothing waits"
+            f"{name} has landed, so nothing waits"
         )
         return settled
     if record.get("outcome") == WAITING_GATE and record.get("gate_run"):
@@ -566,12 +677,16 @@ def _owed(record: Mapping[str, Any] | None) -> bool:
     """Whether a settled record names a pass waiting for a person or to be continued."""
     if not record:
         return False
-    return record.get("outcome") in (*WAITS, WAITING) or bool(_continued(record))
+    return (
+        record.get("outcome") in (*WAITS, WAITING)
+        or bool(_continued(record))
+        or _failed_pass(record)
+    )
 
 
 def _continued(last: Mapping[str, Any] | None) -> str | None:
     """The pass of its own the last firing left to continue, or None."""
-    if not last or last.get("outcome") != STOPPED:
+    if not last or last.get("outcome") not in (STOPPED, STARTED):
         return None
     run = last.get("continue_pass")
     return run if isinstance(run, str) and run else None
@@ -670,7 +785,8 @@ def _pair_fields(summary: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _move_fields(summary: Mapping[str, Any]) -> dict[str, Any]:
-    """The pass's twins to move as the record keeps them (U1204); no field while no folder is mapped."""
+    """The pass's twins to move as the record keeps them (U1204); no field while neither
+    a folder nor a word (U1219) is mapped."""
     moves = summary.get(sync_owned_step.MOVES_KEY)
     if not isinstance(moves, Mapping):
         return {}
@@ -688,8 +804,11 @@ def _move_words(firing: _Firing) -> str:
         return "; the twins to move were not planned, the pass's twin_moves row says why"
     if state != sync_owned_step.WAITING:
         return ""
+    # U1219. A word is no folder of the account's, so with one mapped the line says both.
+    cfg = _config_or_none()
+    changed = "home" if cfg is not None and cfg.outbound.twin_name_homes else "folder"
     return (
-        f"; twins whose folder changed wait to move at {firing.fields['twin_moves_gate']} "
+        f"; twins whose {changed} changed wait to move at {firing.fields['twin_moves_gate']} "
         f"under run {firing.fields['twin_moves_run']}, nothing answered"
     )
 
@@ -751,13 +870,20 @@ def _show_last(ctx: Context) -> Envelope:
     ]
     # Each field a landing needs is a row, so human output names it too.
     for name, title in (
-        ("outcome", "outcome"), ("gate_run", "gate run"),
+        ("outcome", "outcome"), ("step", "step"), ("cause", "cause"),
+        (faults.FILE_KEY, "traceback file"), ("gate_run", "gate run"),
         ("rehearsal_verdict", "rehearsal verdict"), ("pass_run", "pass run"),
         ("land_name", "pass name"), ("staging", "staging folder"), ("next", "next"),
     ):
         if record and record.get(name):
             rows.append({"key": f"sync.night.{name}", "title": title, "status": "info",
                          "detail": str(record[name]), "remedy": None})
+    # A firing refused over an owed pass by a fault of its own (U1226).
+    refused_by = record.get("firing") if record and _owed(record) else None
+    if isinstance(refused_by, dict) and refused_by.get(faults.FILE_KEY):
+        rows.append({"key": f"sync.night.firing.{faults.FILE_KEY}",
+                     "title": "the refused firing's traceback file", "status": "info",
+                     "detail": str(refused_by[faults.FILE_KEY]), "remedy": None})
     # The latest firing's own power: a refused firing kept over an owed record
     # sits under ``firing``, and the record's top is the owed pass's.
     latest = record.get("firing") if record and isinstance(record.get("firing"), dict) else record
@@ -826,6 +952,24 @@ def _envelope(
     )
 
 
+def _why(cause: Cause) -> dict[str, Any]:
+    """The cause as the record keeps it, and the file its traceback is in, or None (U1226)."""
+    return {
+        "cause": f"{cause.reason}: {cause.message}",
+        faults.FILE_KEY: (cause.detail or {}).get(faults.FILE_KEY),
+        faults.UNWRITTEN_KEY: (cause.detail or {}).get(faults.UNWRITTEN_KEY),
+    }
+
+
+def _first_step(cause: Cause) -> str | None:
+    """The cause's first step that a line may carry: never the one naming the
+    traceback's file, since the line is read in the app and the file is this account's."""
+    kept = (cause.detail or {}).get(faults.FILE_KEY)
+    return next(
+        (step for step in cause.remediation.steps if not kept or str(kept) not in step), None
+    )
+
+
 def _refused(
     firing: _Firing, error: CratekitError, last: Mapping[str, Any] | None
 ) -> CratekitError:
@@ -835,13 +979,21 @@ def _refused(
     its line and ``firing`` saying this firing was refused.
     """
     cause = error.cause
+    try:
+        # Another firing may have begun or ended since this one read the record,
+        # and what it wrote is never written over with what stood before (U1226).
+        standing = settle(read_status())
+    except ValueError:
+        standing = None
+    if standing is not None and standing.get("run_id") != firing.run_id:
+        last = standing
     if cause.reason == provider_gate.NIGHT:
         line_head = "refused: the night's provider budget"
     elif cause.reason == staging_lock.HELD:
         line_head = "refused: another pass is staging"
     else:
         line_head = "refused"
-    step = cause.remediation.steps[0] if cause.remediation.steps else None
+    step = _first_step(cause)
     if (cause.detail or {}).get(REFUSAL_KEY) == OFFLINE:
         # Plain words first, the clause the menu bar app shows as the cause, short
         # enough that its title is never cut (U1069).
@@ -853,19 +1005,22 @@ def _refused(
         line = f"{firing.head}: {line_head}: {cause.message}"
     line += _retry_words(firing, cause, line)
     # The firing's own act and power, kept beside an owed record's (U982).
+    where = {"step": BEFORE_PASS, **_why(cause)}
     refusal = {"outcome": REFUSED, "night": firing.night, "run_id": firing.run_id,
-               "ended": _iso(_clock()), "reason": cause.reason, "line": line, "next": step,
+               "ended": _iso(_clock()), "reason": cause.reason, "line": line, "next": step, **where,
                **{key: firing.fields[key] for key in (POWER_KEY,) if key in firing.fields}}
     if _owed(last) and last is not None:
         record = dict(last)
-        pass_line = str(last.get("pass_line") or last.get("line"))
+        pass_line = _owed_line(last)
         record.update(
             firing=refusal,
             pass_line=pass_line,
             line=f"{line}; still owed: {pass_line}",
         )
     else:
-        record = firing.record(REFUSED, line, reason=cause.reason, next=step, firing=refusal)
+        record = firing.record(
+            REFUSED, line, reason=cause.reason, next=step, firing=refusal, **where
+        )
     trouble = _write_status(record)
     detail = {**dict(cause.detail or {}), "sync_night": record}
     if trouble:
@@ -939,6 +1094,8 @@ def sync_night(ctx: Context) -> Envelope:
     except ValueError:
         # An unreadable record continues nothing; the folder check still guards.
         last = None
+    ended: Envelope | CratekitError | None = None
+    dispatched: tuple[int, dict[str, Any]] | None = None
     try:
         _no_answer(ctx)
         cfg = tail.load_config(_ORIGIN)
@@ -975,6 +1132,9 @@ def sync_night(ctx: Context) -> Envelope:
             opened = night_budget.open_night(cfg.provider.night_calls, now=started)
             firing.fields.update(budget=opened.budget, spent_tonight=opened.spent_before)
             argv = [*LAND_ARGV, *((PASS_RUN_FLAG, pass_run) if pass_run else ())]
+            # THE START FIRST, past every refusal, so a night killed in its pass
+            # reads as started and never ended (U1226).
+            _write_status(_begun(firing, pass_run))
             try:
                 with provider_gate.night(
                     opened.start,
@@ -984,12 +1144,23 @@ def sync_night(ctx: Context) -> Envelope:
                     settings=settings,
                 ):
                     code, envelope = tail.dispatch(argv)
+            except CratekitError:
+                raise
+            except (Exception, SystemExit) as exc:  # noqa: BLE001 - ended as a pass that gave this cause
+                met = faults.cause_of(exc, firing.run_id)
+                code, envelope = int(met.code), {"cause": met.to_json()}
             finally:
-                spent = night_budget.close_night(opened)
+                try:
+                    spent = night_budget.close_night(opened)
+                except Exception:  # noqa: BLE001 - how the pass ended is what is reported
+                    # The mark stands, so the next firing charges it to the
+                    # night, and the line says the calls were not read (U1226).
+                    spent = None
                 firing.fields.update(
                     calls=spent,
                     spent_tonight=None if spent is None else opened.spent_before + spent,
                 )
+            dispatched = code, envelope
             # THE RECORD FIRST, so a firing stopped while it cuts still leaves
             # what the pass owes (U1040); then the phone's clips, bounded and
             # never fatal, and the record written again saying them. All of it
@@ -1000,11 +1171,31 @@ def sync_night(ctx: Context) -> Envelope:
             ended = _settled(ctx, firing, code, envelope, continued=pass_run)
             if retry is not None:
                 _retry_ended()
-    except CratekitError as exc:
-        raise _refused(firing, exc, last) from None
+    except (Exception, SystemExit) as exc:  # noqa: BLE001 - a record is left whatever was raised
+        met = (
+            exc if isinstance(exc, CratekitError)
+            else CratekitError(faults.cause_of(exc, firing.run_id))
+        )
+        if dispatched is None:
+            raise _refused(firing, met, last) from None
+        # PAST THE PASS NOTHING IS A REFUSAL OF IT (U1226): what the pass left on
+        # the record stays, and its own failure is the one reported.
+        if not isinstance(ended, CratekitError):
+            code, envelope = dispatched
+            unsaid = ended is None and envelope.get("cause")
+            ended = CratekitError(_cause_of(code, envelope)) if unsaid else met
     if isinstance(ended, CratekitError):
         raise ended
     return ended
+
+
+def _begun(firing: _Firing, continued: str | None) -> dict[str, Any]:
+    """The record a firing leaves as its pass begins, holding what it continues (U1226)."""
+    begun = f"{firing.head}{f', continuing pass {continued}' if continued else ''}: started"
+    return firing.record(
+        STARTED, begun, begun=begun, ended=None, pass_run=continued, continue_pass=continued,
+        next=None,
+    )
 
 
 def _retry_ended() -> None:
@@ -1130,12 +1321,13 @@ def _ended(
         )
     cause = _cause_of(code, envelope)
     detail = cause.detail or {}
+    step = summary.get("stopped_at")
     if int(cause.code) in {int(c) for c in gates.GATE_CODES}:
         # A gate a step of the pass refuses at, other than the landing's, waits here.
         gate = str(detail.get("gate") or cause.reason)
         line = f"{head}: waits for a person at {gate}: {cause.message}; {spend}"
         record = firing.record(
-            WAITING, line, gate=gate, reason=cause.reason,
+            WAITING, line, gate=gate, reason=cause.reason, step=step, **_why(cause),
             next=cause.remediation.steps[0] if cause.remediation.steps else None,
         )
         trouble = _write_status(record)
@@ -1155,9 +1347,11 @@ def _ended(
     if again:
         then = f"the next firing continues pass {again}, or at the Mac: crate sync land --pass-run {again}"
     else:
-        then = cause.remediation.steps[0] if cause.remediation.steps else "read crate sync night --last"
+        then = _first_step(cause) or "read crate sync night --last"
     line = f"{head}: stopped, {cause.reason}: {cause.message}; {spend}; {then}"
-    record = firing.record(STOPPED, line, reason=cause.reason, continue_pass=again, next=then)
+    record = firing.record(
+        STOPPED, line, reason=cause.reason, continue_pass=again, next=then, step=step, **_why(cause)
+    )
     trouble = _write_status(record)
     steps = (then, *(s for s in cause.remediation.steps if s != then))
     carried = {**dict(detail), "sync_night": record}
@@ -1186,6 +1380,7 @@ __all__ = [
     "OFFLINE",
     "OUTCOMES",
     "REFUSED",
+    "STARTED",
     "STATUS_KEY",
     "STATUS_SCHEMA",
     "STOPPED",

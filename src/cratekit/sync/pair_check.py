@@ -604,6 +604,7 @@ def check(
                     catalog=catalog,
                     sift=pair_discover.sift_marks(cfg),
                     twin_tops=twin_homes.values(),
+                    word_tops=cfg.outbound.twin_name_homes.values(),
                 ).found
             }
         for one in todo:
@@ -626,6 +627,7 @@ def check(
                 now = pair_discover.home_of(
                     db, one.target.folder, one.target.title, tops=tops, favorites=favorites,
                     skip=skip, twin_homes=twin_homes,
+                    twin_name_homes=cfg.outbound.twin_name_homes,
                 )
                 if now != one.home:
                     moved.append(

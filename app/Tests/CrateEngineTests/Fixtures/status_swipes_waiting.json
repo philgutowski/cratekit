@@ -70,6 +70,7 @@
             "run_id": "run-fixture-apply",
             "vocals": 0
           },
+          "over_limit": null,
           "reason": "rekordbox_open",
           "waiting": {
             "phone-1": 2
