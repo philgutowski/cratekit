@@ -173,6 +173,7 @@ def _plan_database(
     return PortionPlan(
         portion=backup_facts.Portion.DATABASE, kind=KIND_SNAPSHOT, commands=tuple(commands),
         warnings=tuple(warnings), basis=basis, lister=process_lister,
+        database=(fileset, backup_record.database_fingerprint(fileset, ())),
     )
 
 

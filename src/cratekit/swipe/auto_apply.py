@@ -31,6 +31,14 @@ are read from it when the run starts, so one that arrives during the wait is in
 it, one a person's Approve applied meanwhile is no longer waiting, and a service
 that dies in the wait leaves them all to the next sync.
 
+**Beside a backup** (U1237). A write is refused while a backup copies the
+database, so the wiring's ``dispatch`` asks that first, before a run rehearses
+anything and before an answer is recorded, and the run is kept as waiting. The
+:class:`Runner` then asks for one more a minute later, at most
+:data:`BACKUP_TRIES` in a row, through the wait a batch uses: each is a whole new
+run over the answers as they are then, so none is lost or applied twice. A service
+told to stop asks no more, and the next sync finds them waiting.
+
 **Over the limit** (U1235). A plan that would remove more tracks than
 ``swipe.auto_apply_max_removals`` is never answered here: the run stays at its
 gate, kept with the count and the limit, until a person approves it on a phone
@@ -78,6 +86,9 @@ VERB: tuple[str, ...] = ("swipe", "apply", "--unattended")
 #: longest one waits from the first batch that asked (U1229), in seconds.
 QUIET_SECONDS = 60.0
 LIMIT_SECONDS = 300.0
+#: How many runs in a row are asked for again because a backup was copying the
+#: database (U1237): half an hour, where a backup of it takes minutes.
+BACKUP_TRIES = 30
 
 #: The one gate this answers, and its one option it ever gives.
 GATE = "swipe.apply.confirm"
@@ -99,6 +110,8 @@ AT_GATE = "at gate"
 #: Why a run waited, each said to the phone.
 REKORDBOX = "rekordbox-running"
 BACKUP = "backup-not-fresh"
+#: A backup was copying the database (U1237), which passes on its own.
+BACKING_UP = "backup-running"
 VOLUME = "volume-away"
 REHEARSAL = "rehearsal-refused"
 PLAN = "plan-refused"
@@ -117,6 +130,7 @@ _BY_REASON: Mapping[str, str] = {
     "rekordbox-running": REKORDBOX,
     "backup-acknowledgment-backup-too-old": BACKUP,
     "backup-facts-unreadable": BACKUP,
+    "database-backup-running": BACKING_UP,
     "library-volume-unmounted": VOLUME,
     "library-volume-mismatch": VOLUME,
     "decision-digest-mismatch": STALE,
@@ -127,6 +141,8 @@ _BY_REASON: Mapping[str, str] = {
 SAID: Mapping[str, str] = {
     REKORDBOX: "waits: rekordbox or its agent is running on the Mac; it applies at the next sync after rekordbox is quit",
     BACKUP: "waits: a backup is five days old or its age is unknown; it applies at the next sync after a backup",
+    BACKING_UP: "waits: the Mac is backing up the rekordbox database; it applies once that "
+    "finishes, within a minute or two of it or at the next sync",
     VOLUME: "waits: the library's volume is not on the Mac; it applies at the next sync once it is back",
     REHEARSAL: "waits: the rehearsal on a copy of the library failed or differed, so nothing was written",
     PLAN: "waits: the plan refused, so nothing was written",
@@ -423,6 +439,8 @@ class Runner:
         self._busy = False
         self._running = False
         self._ending = False
+        #: Runs in a row a backup held off (U1237).
+        self._held_off = 0
         #: When the run asked for was first asked, and when an answer last came.
         self._asked = self._latest = 0.0
         self._thread: threading.Thread | None = None
@@ -462,15 +480,27 @@ class Runner:
                 self._running = True
                 # Under the lock a kick takes, so an answer that comes from here on asks again.
                 self._pending = False
+            done = None
             try:
                 with self.guard:
-                    self.run(self.cfg)
+                    done = self.run(self.cfg)
             except Exception as exc:  # noqa: BLE001 - one failed run never stops the service
                 print(f"crate swipe serve: an unattended apply failed: {exc!r}", file=sys.stderr)
             finally:
                 self.runs += 1
                 with self._lock:
                     self._running = False
+                    self._again(getattr(done, "reason", ""))
+
+    def _again(self, reason: str) -> None:
+        """Ask for one more run after one a backup held off (U1237), the lock held."""
+        if reason != BACKING_UP or self._held_off >= BACKUP_TRIES:
+            self._held_off = 0
+            return
+        self._held_off += 1
+        if not self._pending and not self._ending:
+            self._pending = True
+            self._asked = self._latest = self.clock()
 
     def _until(self) -> float:
         """The seconds until the run asked for starts, none once the service is stopping."""
@@ -514,7 +544,7 @@ class Runner:
 
 
 __all__ = [
-    "APPLIED", "APPLIED_KINDS", "AT_GATE", "BACKUP", "BY_A_PERSON", "LIMIT_SECONDS", "OFF", "PARTLY", "PARTLY_SAID", "GATE", "NEXT_SYNC", "NOTHING", "OVER_LIMIT", "PLAN", "QUIET_SECONDS", "REHEARSAL",
+    "APPLIED", "APPLIED_KINDS", "AT_GATE", "BACKING_UP", "BACKUP", "BACKUP_TRIES", "BY_A_PERSON", "LIMIT_SECONDS", "OFF", "PARTLY", "PARTLY_SAID", "GATE", "NEXT_SYNC", "NOTHING", "OVER_LIMIT", "PLAN", "QUIET_SECONDS", "REHEARSAL",
     "REKORDBOX", "REMOVING", "Runner", "SAID", "SOON", "STALE", "TRASH", "VERB", "VOLUME", "WAITED", "Wiring", "attempt",
     "classify", "close_held", "keep", "over_limit", "run_once", "said", "waited",
 ]

@@ -344,7 +344,8 @@ would retire it), the last night pass as `crate sync night --last` reads
 it, and `swipe`: each phone's answers waiting, the last apply (when, by whom,
 and how many dislikes, favourites and genres it applied) and why answers
 wait, one of `none`, `rekordbox_open`, `backup_stale` or `needs_person`, as
-the last unattended run recorded it, `over_limit`, null or `{remove, limit}` while
+the last unattended run recorded it (`none` when it waited for a backup copying
+the database, which passes on its own, U1237), `over_limit`, null or `{remove, limit}` while
 answers wait because that run would have removed more tracks than
 `swipe.auto_apply_max_removals` (U1235), which `crate status` also says in a line of its own, and `blockers`, what holds them right now
 (U1080): while answers wait, each of the apply gate's rekordbox, backup age
@@ -4540,11 +4541,13 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   asked for before it ends; killed or restarted during the minute, it runs
   nothing when it starts again, and the answers, kept in the store, are applied
   at the next sync. It waits, writing nothing, while rekordbox or its agent runs, while
-  either backup is five days old or its age is unknown, while the library's
-  volume is away, when the rehearsal fails or differs, when a disliked
+  either backup is five days old or its age is unknown, while a backup is
+  copying the database, while the library's volume is away, when the rehearsal fails or differs, when a disliked
   track's file has no Trash the service can move it into (U1036), or when the plan
   refuses; the phone's History names the reason beside each waiting
-  dislike and favourite, and the next batch tries again. Should one of those
+  dislike and favourite, and the next batch tries again. A run a backup held
+  off is also tried again on its own a minute later, up to thirty times
+  (U1237). Should one of those
   other than the Trash happen in the seconds after rows have left, the run is kept as partly
   applied, History says so, and the next run finishes the rest, or waits for a
   person where that rest is over the limit below; a Trash that
@@ -6221,13 +6224,28 @@ covering them.
 way the menu bar app does when rekordbox quits and on its schedule; the
 database portion still refuses while rekordbox or its agent runs and still
 snapshots into a new dated folder. While the database portion copies, it
-watches the process table: if rekordbox or its agent opens, or the database
-changed since it was planned, the copy is stopped, the portion refuses
-`rekordbox-running`, and no age is published, so nothing half copied counts as
-a backup. Stopped before the marker that says which library the snapshot is
+watches the process table: if rekordbox or its agent opens, the copy is
+stopped, the portion refuses `rekordbox-running`, and no age is published, so
+nothing half copied counts as a backup. A database that changed since it was
+planned, read before the marker and again once everything has copied, refuses
+`backup-database-changed` the same way (U1237), and the last backup's age
+stands. Stopped before the marker that says which library the snapshot is
 from, the snapshot stays unmarked; stopped later, while its settings or
 analysis share copy, it holds a whole database and is marked, and the refusal
-says which. Each
+says which.
+
+**No write lands while the database is being copied** (U1237). Every guarded
+write refuses `database-backup-running` while a backup's database portion runs,
+naming the job, and writes nothing; run it again once the backup has finished.
+The files portion holds no write back. A backup asked for while a write is
+under way waits up to two minutes for it to end, then refuses
+`session-lock-held` with nothing of the database sent and the last age
+standing. A backup or a write that is killed lets go with its process, so
+nothing is ever cleared by hand. `crate restore run` and the rebuild's recovery
+are never refused for a backup: a backup they overtake refuses
+`backup-database-changed`. A rehearsal writes its own copy and is not held.
+
+Each
 portion's record keeps how long its last run took, how many files it sent and
 how many bytes, which doctor's backup age lines and the menu bar app show.
 
@@ -6908,6 +6926,9 @@ Read the refusal's reason and remedy before retrying, then `crate doctor`.
 | `app-version-probe-refused` | rekordbox updated and a check failed, on a copy or, for a version accepted earlier, on the open database; the message names the check. A changed fingerprint: read it, then `crate rekordbox accept`. A changed schema version or key: update Cratekit. A failed integrity check or canary read: the database's own trouble, `crate doctor` first. |
 | `rekordbox-absence-unconfirmed` | A process the check could not read, usually one still exiting. Wait, then continue with the printed `crate --run RUN_ID ...`. Inspect with `ps -p PID -o pid,stat,comm`. |
 | `backup-acknowledgment-missing` | [The backup acknowledgment](#the-backup-acknowledgment). |
+| `database-backup-running` | A backup is copying the rekordbox database, its job named in the message, and nothing was written. Wait for it, usually a few minutes, then run the same command again. |
+| `backup-database-changed` | The database changed while a backup copied it, by a restore or another program, so no age was published and the last one stands. Run `crate backup run` again. |
+| `session-lock-held` from a backup | A write was still under way after the two minutes the backup waits. Nothing of the database was sent; run `crate backup run` again once it has ended. |
 | `backup-destination-foreign` | `backup.dest` or `backup.archive_root`, named in the message, is another library's, or holds files no marker or record says are this library's. Set it to an empty folder of this library's own; nothing was sent or archived. |
 | `backup-destination-unreadable` | A backup destination could not be listed, so whose it is is unknown. Check the remote is reachable and its credential current in rclone, then back up again. |
 | `library-volume-not-mounted` | A folder would have been made, or the night pass would have run, on a drive that is not mounted: the message names the path and where the drive mounts, which may be a drive other than the library's. Nothing was made in its place, and no provider call was made. Attach that drive and run it again. A scheduled night pass tries again by itself up to three times, hourly in its own window. For the night pass, a Mac asleep on battery unmounts its external drives, so keep it awake with the drive attached at the night's hour, or move the hour with `crate schedule install --at HH:MM`. Full Disk Access does not help; it answers `path-permission-denied`, a mounted path this account may not reach. |

@@ -60,7 +60,8 @@ KEBAB_LITERALS = {
     # 2026-12-08, U1080: the volume refusals its live blockers read as the volume away.
     # 2026-12-29, U1235: a plan over the removal limit, its wait reason.
     'swipe/status.py': [
-        'backup-not-fresh', 'library-volume-mismatch', 'library-volume-unmounted',
+        'backup-not-fresh', 'backup-running',  # 2026-12-29, U1237
+        'library-volume-mismatch', 'library-volume-unmounted',
         'over-removal-limit', 'rekordbox-running',
     ],
     'swipe/service.py': [
@@ -81,6 +82,8 @@ KEBAB_LITERALS = {
     # waits, its wait reasons and its thread's name.
     'swipe/auto_apply.py': [
         'backup-acknowledgment-backup-too-old', 'backup-facts-unreadable', 'backup-not-fresh',
+        'backup-running',  # 2026-12-29, U1237
+        'database-backup-running',  # 2026-12-29, U1237
         'decision-digest-mismatch', 'internal-error', 'library-volume-mismatch',
         # 2026-12-29, U1235: a plan over the removal limit, its wait reason.
         'library-volume-unmounted', 'over-removal-limit', 'plan-changed', 'plan-refused', 'rehearsal-refused',
@@ -140,6 +143,7 @@ LITERAL_HOLDERS = {
     # 2026-12-01, U994: the refusals the unattended apply classes as waits, and its own.
     'swipe/auto_apply.py': [  # U1010 adds the bound answer's refusal, read as plan-changed.
         'backup-acknowledgment-backup-too-old', 'backup-facts-unreadable',
+        'database-backup-running',  # 2026-12-29, U1237
         'decision-digest-mismatch', 'internal-error', 'library-volume-mismatch',
         'library-volume-unmounted', 'rekordbox-running', 'trash-unavailable',
     ],  # 2026-12-01, U1036: the Trash refusal, read as trash-unreachable.
@@ -168,7 +172,14 @@ NAMED_WITH_OWN = {
     'swipe/auto_apply.py': ['rekordbox-running'],
 }
 
+NAMED_WITH_INTEGER = frozenset({
+    # 2026-12-29, U1237: how many runs a backup may hold off, beside the refusal it reads.
+    'swipe/auto_apply.py',
+})
+
 LITERAL_HOLDERS_WITH_INTEGER = frozenset({
+    # 2026-12-29, U1237: how many runs a backup may hold off, beside the refusal it reads.
+    'swipe/auto_apply.py',
     'swipe/deal_cli.py',  # 2026-12-01, U986: the deal's default count beside its refusal.
     'swipe/phones.py',  # 2026-12-01, U993: the code's length and life beside a refusal.
     'swipe/service.py',  # 2026-12-01, U993: the routes' bounds and statuses.

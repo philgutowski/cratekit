@@ -514,7 +514,8 @@ class Intent(StrEnum):
     """What a destructive session is FOR. Two answers, differing on exactly one gate.
 
     Not an override: every gate applies to both. A recovery skips only the
-    unresolved-session latch, whose own remedy is a restore.
+    unresolved-session latch, whose own remedy is a restore, and is never refused for a
+    backup copying the database (U1237).
     """
 
     WRITE = "write"
@@ -620,15 +621,16 @@ def assert_gates(
 ) -> Iterator[Gates]:
     """The one entry point every destructive operation passes through (KTD24).
 
-    Volume, then acknowledgment, then lock, each with its own code, so a
-    refused session writes nothing. ``workflow`` is supplied since this layer
+    Volume, then acknowledgment, then lock, then no backup copying the database,
+    each with its own code, so a refused session writes nothing. ``workflow`` is supplied since this layer
     names no verb (D2), and reaches the log only with ``keep`` (R-375).
 
     ``keep=Keep.RECORD`` is owed by a body that takes a capture, since the log
     is what makes it an undo (R-12). The record opens here, between the lock
     and the analysis watch, so a watch refusal closes it abandoned.
 
-    ``intent=RECOVERY`` skips only the two latches, whose remedy is a recovery,
+    ``intent=RECOVERY`` skips only the two latches, whose remedy is a recovery, a
+    backup copying the database, which finds it changed and publishes no age (U1237),
     and the backup ages an ages rule acknowledgment is judged by at a write
     (U1177), so the way back is never refused by an age.
     ``analysis_roots`` arms the runtime half of R17's fifth surface: analysis
@@ -664,7 +666,15 @@ def assert_gates(
     watched = list(analysis_roots)
     # One claimant, so the record names the process the lock names.
     claimant = holder or current_holder()
-    with session_lock(resolved, path=lock, holder=claimant) as held:
+    # Asked by a write alone, so a command that opens none does not load it.
+    from cratekit.core.backup_lock import held_by_write
+
+    # Held to the end of the session beside the lock, so no backup copies the
+    # database while this writes, and refused beside one that is (U1237).
+    with (
+        session_lock(resolved, path=lock, holder=claimant) as held,
+        held_by_write(resolved, recovery=intent is Intent.RECOVERY),
+    ):
         # A library made before the record existed gains it at its first
         # session, against the identity the gate just matched.
         library_identity.record_volume_if_absent(resolved, belongs_to, now=now)

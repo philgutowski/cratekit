@@ -25,8 +25,8 @@ plan, by Phillip's choice. Its Approve names that digest, and the Mac:
   the run's own offer must be the digest the phone showed.
 
 Every rule of the Mac holds with no override: rekordbox or its agent running,
-a backup five days old or of unknown age, the volume away, a rehearsal that
-fails or differs, each refuses, writes nothing to the database (one refused
+a backup five days old or of unknown age, a backup copying the database (U1237),
+the volume away, a rehearsal that fails or differs, each refuses, writes nothing to the database (one refused
 after rows had left is kept as partly applied, as U994 keeps it), and is kept as
 the last run with its reason; the reply carries the status line's code for it,
 which the phone shows until it next reads the status (U1009).
@@ -215,9 +215,13 @@ def _kept(cfg: config.Config, found: store.UnattendedRun, started: str) -> Appro
 WAITS = "approval-waits"
 
 def status_code(reason: str) -> str:
-    """The status line's code for a run's wait reason, as ``swipe.status`` says it."""
-    return {auto_apply.REKORDBOX: status.REKORDBOX_OPEN, auto_apply.BACKUP: status.BACKUP_STALE}.get(
-        reason, status.NEEDS_PERSON)
+    """The status line's code for a run's wait reason, as ``swipe.status`` says it. A backup
+    copying the database passes on its own, so the phone reads again and offers the Approve
+    again (U1237)."""
+    return {
+        auto_apply.REKORDBOX: status.REKORDBOX_OPEN, auto_apply.BACKUP: status.BACKUP_STALE,
+        auto_apply.BACKING_UP: status.NONE,
+    }.get(reason, status.NEEDS_PERSON)
 
 
 #: How each outcome answers the phone: a status and an error code, or 200.
