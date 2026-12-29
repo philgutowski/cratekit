@@ -221,6 +221,7 @@ def _mirror_document(value: Mapping[str, Any]) -> dict[str, Any]:
                 ),
                 **({"unconfirmed": asked} if (asked := _asked(record)) else {}),
                 **({"removing": taking} if (taking := _listed(record, "removing")) else {}),
+                **({"kept": kept} if (kept := _still_kept(record)) else {}),
             }
             for title, record in (value.get("playlists") or {}).items()
             if isinstance(record, Mapping) and record.get("remote_id")
@@ -231,6 +232,7 @@ def _mirror_document(value: Mapping[str, Any]) -> dict[str, Any]:
             if (placed := _placements(value.get("placed")))
             else {}
         ),
+        **{key: moved for key in _ALONE if (moved := _moved_alone(value, key))},
     }
 
 
@@ -306,6 +308,37 @@ def _placements(value: Any) -> dict[str, dict[str, str]]:
 def _asked(record: Mapping[str, Any]) -> dict[str, str]:
     """A mirrored playlist's unconfirmed adds, track to when each was asked for (R-2986)."""
     return _placements({"asked": record.get("unconfirmed")}).get("asked", {})
+
+
+#: What a mirrored folder remembers of a run over named folders (U1246).
+_ALONE = ("partial", "narrow")
+
+
+def _moved_alone(record: Mapping[str, Any], key: str = "partial") -> dict[str, str]:
+    """Each track a run over named folders moved in one, to when (U1246)."""
+    return _placements({"at": record.get(key)}).get("at", {})
+
+
+def _still_kept(record: Mapping[str, Any]) -> dict[str, dict[str, str]]:
+    """A mirrored playlist's kept tracks its snapshot still holds, by why (U1242).
+
+    One out of the snapshot was taken off in rekordbox too, so it is done with, and
+    put back there later it is a track like any other.
+    """
+    agreed = set(_listed(record, "agreed"))
+    kept = {
+        reason: {track: since for track, since in tracks.items() if track in agreed}
+        for reason, tracks in _placements(record.get("kept")).items()
+    }
+    return {reason: tracks for reason, tracks in kept.items() if tracks}
+
+
+def _kept(record: Mapping[str, Any]) -> dict[str, tuple[str, str]]:
+    """A mirrored playlist's kept tracks, each to why and since when (U1242), stored by why."""
+    return {
+        track: (reason, since)
+        for reason, tracks in _placements(record.get("kept")).items() for track, since in tracks.items()
+    }
 
 
 def _later(candidate: str, recorded: str) -> bool:
@@ -571,6 +604,9 @@ class MirrorPlaylist:
     #: before the removal is sent and still in ``agreed``: the next plan reads one a whole
     #: listing lacks as the mirror's own removal, and one still listed as never taken off.
     removing: frozenset[str] = frozenset()
+    #: Tracks gone from here that a person may not have taken off (U1242), each to why, by
+    #: the edit rule's word, and since when: held until this playlist lists it again.
+    kept: Mapping[str, tuple[str, str]] = field(default_factory=dict)
     #: The rekordbox playlist it mirrors, by node id, or ``""`` before one is
     #: recorded (U1160); INBOX's batches carry none.
     node_id: str = ""
@@ -593,6 +629,12 @@ class MirrorFolder:
     #: account edit placed in rekordbox that the account does not hold yet, to
     #: that membership's time, which the edit rule reads as no person's change.
     placed: Mapping[str, Mapping[str, str]] = field(default_factory=dict)
+    #: Each track a run put on or took off here while another genre folder was left out
+    #: of it, to when (U1246): an edit there from before then was not read.
+    partial: Mapping[str, str] = field(default_factory=dict)
+    #: Each track a run put on here while any folder was left out, to when (U1246): the
+    #: service may have replaced it already on a playlist that run did not read.
+    narrow: Mapping[str, str] = field(default_factory=dict)
     #: The rekordbox folder it mirrors, by node id, or ``""`` (U1160).
     node_id: str = ""
     #: The name the account folder still carries when it is not the record's own (U1160).
@@ -617,12 +659,15 @@ def mirror_folders(cfg: config.Config) -> dict[str, MirrorFolder]:
                     ),
                     unconfirmed=_asked(entry),
                     removing=frozenset(_listed(entry, "removing")),
+                    kept=_kept(entry),
                     node_id=str(entry.get("node_id") or ""),
                     account_title=str(entry.get("account_title") or ""),
                 )
                 for title, entry in (record.get("playlists") or {}).items()
             },
             placed=_placements(record.get("placed")),
+            partial=_moved_alone(record),
+            narrow=_moved_alone(record, "narrow"),
             node_id=str(record.get("node_id") or ""),
             account_name=str(record.get("account_name") or ""),
         )
@@ -751,7 +796,9 @@ from cratekit.modules.outbound.ledger_reserve import (  # noqa: E402, F401
     settle_filing,
 )
 from cratekit.modules.outbound.ledger_settle import (  # noqa: E402, F401
+    follow_swaps,
     forget_label_dated,
+    forget_mirror_partial,
     forget_mirror_playlist,
     forget_set_tracks,
     record_heart,
@@ -760,8 +807,10 @@ from cratekit.modules.outbound.ledger_settle import (  # noqa: E402, F401
     record_mirror_agreed,
     record_mirror_links,
     record_mirror_misses,
+    record_mirror_partial,
     record_mirror_refused,
     record_mirror_removing,
+    record_mirror_swaps,
     record_mirror_unconfirmed,
     record_mirror_withdrawn,
     record_playlist_pruned,

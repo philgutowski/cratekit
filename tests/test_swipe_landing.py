@@ -12,15 +12,19 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import threading
 from datetime import timedelta
 from types import MappingProxyType, SimpleNamespace
 
 import pytest
 
+from cratekit import cli
 from cratekit.cli import gates, swipe_serve
 from cratekit.core import config, preflight, session
+from cratekit.core.backup_lock import RUNNING, STATE_KEY
 from cratekit.core.exit_codes import ExitCode
 from cratekit.intake import land_native, rehearsal
+from cratekit.modules.tools import backup_alone
 from cratekit.swipe import auto_apply, landing, phones, service, status, store
 from tests import test_intake_land_native as land
 from tests.cli_drive import drive
@@ -434,3 +438,46 @@ def test_a_phone_revoked_while_its_approve_waited_for_the_lock_is_refused_as_rev
                            wiring=app.wiring, lock=app._one_apply)
     assert done.outcome == landing.REVOKED
     _undecided(asked["run_id"])
+
+
+# Beside a backup of the database (U1237)
+
+
+def test_a_landing_approved_during_a_backup_records_no_answer_and_lands_after(cfg):
+    app, _phone, token, asked = _ready(cfg)
+    shown = _shown(app, token)
+    with backup_alone.held(cfg, job_id="job-9"):
+        reply = _land(app, token, shown["run_id"], shown["digest"])
+        assert reply.status == 409 and reply.json()["error"]["code"] == "landing-waits"
+        assert reply.json()["reason"] == RUNNING
+        _undecided(asked["run_id"])
+    again = _shown(app, token)
+    assert (again["run_id"], again["digest"]) == (shown["run_id"], shown["digest"])
+    assert _land(app, token, again["run_id"], again["digest"]).status == 200
+
+
+def test_no_backup_starts_between_a_landings_answer_and_its_write(cfg, monkeypatch):
+    met = []
+
+    class Asked:
+        exit_code = 0
+        cause = None
+
+    def driven(_argv, **_):
+        handle, had = config.lock_now(config.state_path(STATE_KEY, cfg))
+        handle.close()
+        met.append(had)
+        return Asked
+
+    monkeypatch.setattr(landing, "_phone", lambda cfg, phone: (True, True))
+    monkeypatch.setattr(landing, "offered", lambda wiring: (landing.Offer("r", "d", {}, ()), ""))
+    monkeypatch.setattr(landing.status, "blockers", lambda cfg: [])
+    monkeypatch.setattr(session, "record_acknowledgment", lambda cfg, **_: None)
+    monkeypatch.setattr(cli, "dispatch", driven)
+    done = landing.approve(
+        cfg, "phone:p", "r", "d", lock=threading.Lock(), wiring=swipe_serve.wiring())
+    assert done.outcome == landing.APPLIED and met == [False]
+    # Let go again, and a run's plan or its answer of no holds nothing.
+    for line in (["swipe", "apply"], ["run", "decide", "r", "g", "abort"]):
+        assert swipe_serve.dispatch(line) is Asked
+    assert met == [False, True, True]

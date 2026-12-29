@@ -235,6 +235,108 @@ def record_mirror_links(cfg: config.Config, links: Mapping[str, tuple[str, str]]
         ledger._write(cfg, document)
 
 
+def record_mirror_swaps(
+    cfg: config.Config, links: Mapping[str, tuple[str, str]], swaps: Mapping[str, str],
+    kept: Mapping[str, Mapping[str, tuple[str, str] | None]] | None = None,
+    listed: Mapping[str, Iterable[str]] | None = None,
+) -> None:
+    """Follow each release the service replaced, old track to new, and keep what it may have taken (U1242).
+
+    ``links`` is :func:`record_mirror_links`'s. EVERY SNAPSHOT FOLLOWS, one of a
+    playlist listing neither too, or its row, linked to the new release, would read
+    as added in rekordbox; and every placement (U236) and kept track with it. The
+    refused record is left alone. BUT NOT ONE THAT STILL LISTS THE OLD RELEASE, put there
+    by a run over named folders (U1246): ``listed`` is each remote playlist to its tracks.
+
+    ``kept`` is each track gone from a mirrored playlist that a person may not have
+    taken off, by its new release: remote playlist to track to why and since when,
+    ``None`` letting one go. BY PLAYLIST, so one listing the track again says nothing
+    of the others. ONE WRITE OF BOTH: a snapshot followed and not kept would read the
+    next run as a person's removal.
+    """
+    kept, listed = kept or {}, listed or {}
+    if not swaps and not kept:
+        return
+    with _open(cfg) as document:
+        for content_id, (remote, isrc) in links.items():
+            document["mirror_links"][str(content_id)] = {"remote": str(remote), "isrc": str(isrc)}
+            document["mirror_misses"].pop(str(content_id), None)
+        for record in document["mirrors"].values():
+            for entry in (record.get("playlists") or {}).values():
+                on = set(listed.get(str(entry.get("remote_id") or ""), ()))
+                if set(_listed(entry, "agreed")) & set(swaps):
+                    entry["agreed"] = sorted(
+                        {one if one in on else swaps.get(one, one) for one in _listed(entry, "agreed")}
+                    )
+                said = {**follow_swaps(_kept(entry), swaps), **kept.get(str(entry.get("remote_id") or ""), {})}
+                _keep(entry, {one: why for one, why in said.items() if why is not None})
+            for title, tracks in _placements(record.get("placed")).items():
+                _place(record, title, follow_swaps(tracks, swaps))
+            _set_partial(record, follow_swaps(_moved_alone(record), swaps))
+        ledger._write(cfg, document)
+
+
+def record_mirror_partial(
+    cfg: config.Config, folder: str, moved: Iterable[str], added: Iterable[str]
+) -> None:
+    """Remember what a run over named folders does in one, now (U1246).
+
+    ``moved`` is what it puts on or takes off with a genre folder left out, ``added``
+    what it puts on with any left out.
+    """
+    at = datetime.now(timezone.utc).isoformat()
+    said = {"partial": {str(one): at for one in moved}, "narrow": {str(one): at for one in added}}
+    if not any(said.values()):
+        return
+    with _open(cfg) as document:
+        # A FOLDER WITH NO RECORD had nothing written in it.
+        if (record := document["mirrors"].get(folder)) is not None:
+            for key, tracks in said.items():
+                _set_partial(record, {**_moved_alone(record, key), **tracks}, key)
+            ledger._write(cfg, document)
+
+
+def forget_mirror_partial(cfg: config.Config, moved: Iterable[str], added: Iterable[str]) -> None:
+    """Forget each such track, once every playlist it waits on was read and no edit of it waits (U1246)."""
+    said = {"partial": set(moved), "narrow": set(added)}
+    if not any(said.values()):
+        return
+    with _open(cfg) as document:
+        for record in document["mirrors"].values():
+            for key, gone in said.items():
+                _set_partial(
+                    record, {one: at for one, at in _moved_alone(record, key).items() if one not in gone}, key
+                )
+        ledger._write(cfg, document)
+
+
+def _set_partial(record: dict[str, Any], tracks: Mapping[str, str], key: str = "partial") -> None:
+    """Set one mirrored folder's tracks moved by a run over named folders, none dropping the field."""
+    if tracks:
+        record[key] = dict(sorted(tracks.items()))
+    else:
+        record.pop(key, None)
+
+
+def follow_swaps(tracks: Mapping[str, Any], swaps: Mapping[str, str]) -> dict[str, Any]:
+    """What is held by track, an old release's under the new one unless that has its own (U1242)."""
+    return {
+        **{swaps[one]: said for one, said in tracks.items() if one in swaps},
+        **{one: said for one, said in tracks.items() if one not in swaps},
+    }
+
+
+def _keep(entry: dict[str, Any], tracks: Mapping[str, tuple[str, str]]) -> None:
+    """Set one mirrored playlist's kept tracks, stored by why, none dropping the field (U1242)."""
+    kept: dict[str, dict[str, str]] = {}
+    for track, (reason, since) in sorted(tracks.items()):
+        kept.setdefault(reason, {})[track] = since
+    if kept:
+        entry["kept"] = kept
+    else:
+        entry.pop("kept", None)
+
+
 def record_mirror_misses(
     cfg: config.Config, misses: Mapping[str, tuple[str, Iterable[str]]]
 ) -> None:
@@ -483,4 +585,13 @@ def settle_mirror_tracks(
 # names at its own foot, so whichever of the two is imported first finds the
 # other's names already bound.
 from cratekit.modules.outbound import ledger  # noqa: E402
-from cratekit.modules.outbound.ledger import _asked, _listed, _open, _placements, _refused, _rows  # noqa: E402
+from cratekit.modules.outbound.ledger import (  # noqa: E402
+    _asked,
+    _kept,
+    _listed,
+    _moved_alone,
+    _open,
+    _placements,
+    _refused,
+    _rows,
+)

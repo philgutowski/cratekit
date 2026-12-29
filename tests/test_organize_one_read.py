@@ -168,9 +168,12 @@ def test_a_failure_nobody_expected_still_closes_the_handle(world, monkeypatch):
 #: rule's of the adoption's gaps (U1194).
 _PLAN = ("read_collection", "_read_tree", "planned", "reading", "read_library", "add_step", "_yours",
          "reading")
+#: After each plan, and before an answer writes, the library is read once more, to
+#: say whether it was written since the plan began (U1246).
+_SINCE = ("read_library",)
 APPLYING = (
-    *((caller, False) for caller in _PLAN * 2),
-    *((caller, False) for caller in _PLAN if caller != "read_library"),
+    *((caller, False) for caller in (*_PLAN, *_SINCE) * 2),
+    *((caller, False) for caller in (*(one for one in _PLAN if one != "read_library"), *_SINCE)),
     ("_read_tree", False), ("_write_memberships", True), ("integrity_ok", False),
     ("refresh_additive", True), ("written", True), ("integrity_ok", False),
 )

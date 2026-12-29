@@ -242,6 +242,17 @@ RESERVATIONS: tuple[Reservation, ...] = (
         ),
     ),
     Reservation(
+        cause="backup-database-changed",
+        code=ExitCode.LIBRARY_BUSY,
+        remedy=Remedy.RETRY_LATER,
+        note=(
+            "U1237. The database is not the one the copy began with, so the copy may "
+            "mix two states and no age is published. A guarded write waits for a "
+            "backup, so what moved it is a recovery or another program, and backing "
+            "up again once it has finished is the fix"
+        ),
+    ),
+    Reservation(
         cause="database-absent",
         code=ExitCode.LIBRARY_UNAVAILABLE,
         remedy=Remedy.MOUNT_LIBRARY_VOLUME,

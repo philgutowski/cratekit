@@ -148,7 +148,8 @@ def test_a_database_changed_during_the_copy_is_stopped_before_its_marker(cfg):
     runner = _recording(on_copy=lambda: database.write_bytes(b"written while copied"))
     outcome = backup.run_backup(cfg, plan, runner=runner, now=MOMENT)
     (portion,) = outcome.portions
-    assert portion.refusal is backup.Refusal.REKORDBOX_RUNNING
+    # U1237: its own reason, since rekordbox was closed throughout.
+    assert portion.refusal is backup.Refusal.DATABASE_CHANGED
     assert "changed while it was copied" in portion.detail
     assert backup.SNAPSHOT_IDENTITY not in [command.label for command in runner.seen]
     assert backup_facts.read_facts(cfg) == {}

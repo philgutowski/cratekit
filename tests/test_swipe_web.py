@@ -294,6 +294,7 @@ def test_the_scenarios_cover_the_brief() -> None:
         "energy_pack_before_update", "energy_no_split_shows_no_marks", "energy_undo_a_correction",
         # U1126: Peak after High.
         "energy_peak_answer", "energy_peak_by_hand", "energy_peak_no_split", "energy_peak_undo",
+        "answer_words", "answer_words_fit",
         # U1032: the deck shares the height, and the Home Screen frame.
         "spacing", "frame_standalone",
         # U1033: the Mac's notice in plain words.
@@ -626,3 +627,22 @@ def test_the_read_at_a_runs_start_sends_no_approve_and_the_cache_moved_for_u1229
     assert "setTimeout(() => refreshStatus({ auto: false }), (startsIn + 1) * 1000)" in script
     worker = (WEB / "sw.js").read_text(encoding="utf-8")
     assert int(re.search(r'const CACHE = "sift-shell-(\d+)";', worker).group(1)) >= 24
+
+
+def test_no_word_on_the_page_says_model_and_the_cache_moved_for_u1247() -> None:
+    """U1247: the buttons read "now", "by hand" or "you", and the one string in the scripts
+    that says model is the class name, which an old stylesheet on the phone still draws.
+
+    The behaviour is held by the browser scenarios ``answer_words`` and ``answer_words_fit``.
+    """
+    page = (WEB / "index.html").read_text(encoding="utf-8")
+    assert not re.search(r"(?i)\bmodel", page)
+    said = []
+    for path in sorted(WEB.glob("*.js")):
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if not line.lstrip().startswith(("//", "*", "/*")) and re.search(r"(?i)\bmodel", line):
+                said.append((path.name, line.strip()))
+    assert said == [("app.js", 'button.classList.toggle("model", filed === value);')]
+    assert ".big.model { border-style: dashed;" in (WEB / "app.css").read_text(encoding="utf-8")
+    worker = (WEB / "sw.js").read_text(encoding="utf-8")
+    assert int(re.search(r'const CACHE = "sift-shell-(\d+)";', worker).group(1)) >= 27

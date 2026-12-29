@@ -1,0 +1,150 @@
+name = "u1243"
+pass_kind = "full"
+
+[[rows]]
+id = "A1_put_back_reads_old"
+description = "_database_changed_at: the inode's change time ignored, so an older database put back reads as unchanged"
+file = "src/cratekit/cli/status_glance.py"
+surface = "user"
+tests = ["tests/test_status_glance.py::test_an_older_database_put_back_reads_as_changed_when_it_was_put_back"]
+old = '''max(max(one.st_mtime, one.st_ctime) for one in held)'''
+new = '''max(one.st_mtime for one in held)'''
+
+[[rows]]
+id = "A2_change_time_alone"
+description = "_database_changed_at: the modification time ignored"
+file = "src/cratekit/cli/status_glance.py"
+surface = "user"
+tests = ["tests/test_status_glance.py::test_a_change_is_the_later_of_the_two_times_on_one_file"]
+old = '''max(max(one.st_mtime, one.st_ctime) for one in held)'''
+new = '''max(one.st_ctime for one in held)'''
+
+[[rows]]
+id = "A3_earliest_not_latest"
+description = "_database_changed_at: the earliest of the database and its log, not the latest"
+file = "src/cratekit/cli/status_glance.py"
+surface = "user"
+tests = ["tests/test_status_glance.py::test_a_log_written_since_is_a_change_but_an_empty_one_and_the_index_are_not"]
+old = '''max(max(one.st_mtime, one.st_ctime) for one in held)'''
+new = '''min(max(one.st_mtime, one.st_ctime) for one in held)'''
+
+[[rows]]
+id = "A4_empty_log_counts"
+description = "_database_changed_at: an empty log a reader made reads as a change"
+file = "src/cratekit/cli/status_glance.py"
+surface = "user"
+tests = ["tests/test_status_glance.py::test_a_log_written_since_is_a_change_but_an_empty_one_and_the_index_are_not"]
+old = '''                if found.st_size:'''
+new = '''                if found.st_size >= 0:'''
+
+[[rows]]
+id = "A5_index_counts"
+description = "_database_changed_at: the shared memory index a reader writes reads as a change"
+file = "src/cratekit/cli/status_glance.py"
+surface = "user"
+tests = ["tests/test_status_glance.py::test_a_log_written_since_is_a_change_but_an_empty_one_and_the_index_are_not"]
+old = '''cfg, restored_only=True):'''
+new = '''cfg, restored_only=False):'''
+
+[[rows]]
+id = "A6_unreadable_log_let_by"
+description = "_database_changed_at: a log that cannot be read is passed over as absent"
+file = "src/cratekit/cli/status_glance.py"
+surface = "user"
+tests = ["tests/test_status_glance.py::test_a_change_time_that_cannot_be_read_is_null_never_a_time"]
+old = '''            with suppress(FileNotFoundError):'''
+new = '''            with suppress(OSError):'''
+
+[[rows]]
+id = "A7_unread_reads_as_long_ago"
+description = "_database_changed_at: a time that cannot be read reads as long ago, so the app would skip a backup"
+file = "src/cratekit/cli/status_glance.py"
+surface = "user"
+tests = ["tests/test_status_glance.py::test_a_change_time_that_cannot_be_read_is_null_never_a_time"]
+old = '''
+    except (OSError, OverflowError, ValueError):
+        return None
+'''
+new = '''
+    except (OSError, OverflowError, ValueError):
+        return _iso(datetime.fromtimestamp(0, timezone.utc))
+'''
+
+[[rows]]
+id = "A8_said_on_the_files"
+description = "backup: the change time put on the files portion"
+file = "src/cratekit/cli/status_glance.py"
+surface = "user"
+tests = ["tests/test_status_glance.py::test_the_glance_says_when_the_database_last_changed"]
+old = '''found[str(backup_facts.Portion.DATABASE)]["changed_at"]'''
+new = '''found[str(backup_facts.Portion.FILES)]["changed_at"]'''
+
+[[rows]]
+id = "B1_unfinished_copies_counted"
+description = "resolve_snapshot: an unmarked folder spends one of the eight, so failed copies hide the last good snapshot"
+file = "src/cratekit/modules/tools/backup_snapshot.py"
+surface = "user"
+tests = ["tests/modules/test_tools.py::test_copies_that_never_finished_do_not_hide_the_last_good_snapshot"]
+old = '''marked += bool(seen[name])'''
+new = '''marked += 1'''
+
+[[rows]]
+id = "B2_no_outer_bound"
+description = "resolve_snapshot: every unmarked folder on the remote is listed, however many"
+file = "src/cratekit/modules/tools/backup_snapshot.py"
+surface = "user"
+tests = ["tests/modules/test_tools.py::test_a_run_of_unmarked_folders_past_the_bound_is_refused_and_counted"]
+old = '''names[::-1][:WALK_BOUND]:'''
+new = '''names[::-1]:'''
+
+[[rows]]
+id = "B3_another_volumes_never_counted"
+description = "resolve_snapshot: another volume's snapshots no longer spend the walk"
+file = "src/cratekit/modules/tools/backup_snapshot.py"
+surface = "user"
+tests = ["tests/modules/test_tools.py::test_another_volumes_snapshots_still_spend_the_walk_among_unmarked_ones", "tests/modules/test_tools.py::test_the_default_walk_is_bounded_and_the_refusal_says_how_far_it_looked"]
+old = '''        if marked == NEWEST_WALK:'''
+new = '''        if marked < 0:'''
+
+[[rows]]
+id = "B4_unmarked_is_the_answer"
+description = "resolve_snapshot: an unmarked folder is pulled without being named"
+file = "src/cratekit/modules/tools/backup_snapshot.py"
+surface = "user"
+tests = ["tests/modules/test_tools.py::test_copies_that_never_finished_do_not_hide_the_last_good_snapshot", "tests/modules/test_tools.py::test_a_run_of_unmarked_folders_past_the_bound_is_refused_and_counted"]
+old = '''
+        if seen[name] == (expected,):
+            return ResolvedSnapshot(stamp=name, recorded_volume=expected, named=False)
+'''
+new = '''
+        if seen[name] in ((expected,), ()):
+            return ResolvedSnapshot(stamp=name, recorded_volume=expected, named=False)
+'''
+
+[[rows]]
+id = "B5_unmarked_count_wrong"
+description = "resolve_snapshot: the refusal counts the marked folders as the unmarked"
+file = "src/cratekit/modules/tools/backup_snapshot.py"
+surface = "user"
+tests = ["tests/modules/test_tools.py::test_another_volumes_snapshots_still_spend_the_walk_among_unmarked_ones"]
+old = '''unmarked=len(seen) - marked,'''
+new = '''unmarked=marked,'''
+
+[[rows]]
+id = "B6_unlisted_folder_stepped_over"
+description = "snapshot_identities: a folder whose listing failed reads as an unmarked one"
+file = "src/cratekit/modules/tools/backup_snapshot.py"
+surface = "user"
+tests = ["tests/modules/test_tools.py::test_a_folder_that_cannot_be_listed_refuses_and_is_never_stepped_over"]
+old = '''
+    if result.returncode != 0:
+        raise BackupRefused(
+            Refusal.SNAPSHOT_LISTING_FAILED,
+            f"the snapshot {snapshot} under {cfg.backup.db_dest_root} could not "
+            f"be listed, so which'''
+new = '''
+    if result.returncode < 0:
+        raise BackupRefused(
+            Refusal.SNAPSHOT_LISTING_FAILED,
+            f"the snapshot {snapshot} under {cfg.backup.db_dest_root} could not "
+            f"be listed, so which'''

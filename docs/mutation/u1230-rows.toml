@@ -1,0 +1,308 @@
+name = "u1230"
+pass_kind = "light"
+
+[[rows]]
+id = "A1_head_not_read"
+description = "_same_title: compare the titles as they are, so an answer stops applying once its track gets its head"
+file = "src/cratekit/swipe/plan.py"
+surface = "user"
+tests = ["tests/test_swipe_shown.py::test_a_title_differing_by_its_key_and_tempo_head_alone_is_the_track_shown", "tests/test_swipe_shown.py::test_a_dislike_is_offered_after_its_head_changed_and_left_for_any_other_difference"]
+old = '''
+    if dealt == held:
+        return True
+    dealt, held ='''
+new = '''
+    if dealt == held:
+        return True
+    return False
+    dealt, held ='''
+
+[[rows]]
+id = "A2_head_at_either_end"
+description = "_same_title: read a head off the end as well, so a title that differs by its ending matches"
+file = "src/cratekit/swipe/plan.py"
+surface = "user"
+tests = ["tests/test_swipe_shown.py::test_a_title_differing_by_anything_else_is_not_the_track_shown"]
+old = '''
+(naming.split_head(one, template=_HEAD)[1].strip() for one in (dealt, held))'''
+new = '''
+(naming.strip_heads(one, template=_HEAD) for one in (dealt, held))'''
+
+[[rows]]
+id = "A4_two_heads_read"
+description = "_same_title: read a second head off the title as well as the first"
+file = "src/cratekit/swipe/plan.py"
+surface = "user"
+tests = ["tests/test_swipe_shown.py::test_a_title_differing_by_anything_else_is_not_the_track_shown"]
+old = '''
+    return bool(dealt) and dealt == held
+'''
+new = '''
+    dealt, held = (naming.split_head(one, template=_HEAD)[1].strip() for one in (dealt, held))
+    return bool(dealt) and dealt == held
+'''
+
+[[rows]]
+id = "A6_artist_not_read"
+description = "_shown: stop asking for the same artist"
+file = "src/cratekit/swipe/plan.py"
+surface = "user"
+tests = ["tests/test_swipe_shown.py::test_another_artist_or_another_file_is_not_the_track_shown_whatever_the_head", "tests/test_swipe_shown.py::test_a_dislike_whose_head_changed_with_its_artist_or_its_file_is_left"]
+old = '''
+        _text(answer.artist) == _text(getattr(row, "ArtistName", ""))
+        and _same_title'''
+new = '''
+        _same_title'''
+
+[[rows]]
+id = "A7_file_not_read"
+description = "_shown: stop asking for the same file location"
+file = "src/cratekit/swipe/plan.py"
+surface = "user"
+tests = ["tests/test_swipe_shown.py::test_another_artist_or_another_file_is_not_the_track_shown_whatever_the_head", "tests/test_swipe_shown.py::test_a_dislike_whose_head_changed_with_its_artist_or_its_file_is_left"]
+old = '''
+        and locations.norm_for_compare(answer.location.strip())
+        == locations.norm_for_compare(str(getattr(row, "FolderPath", "") or "").strip())
+'''
+new = ''
+
+[[rows]]
+id = "A8_marker_read_off"
+description = "_HEAD: read the head with a lossy marker, so a title that gained or lost a marker matches"
+file = "src/cratekit/swipe/plan.py"
+surface = "user"
+tests = ["tests/test_swipe_shown.py::test_a_title_differing_by_anything_else_is_not_the_track_shown"]
+old = '''
+_HEAD = naming.NameTemplate()'''
+new = '''
+_HEAD = naming.NameTemplate.lossy_if_marked("[lossy]")'''
+
+[[rows]]
+id = "B1_replaced_whatever_its_state"
+description = "replaced: name an answer already applied as replaced too, so it would settle twice"
+file = "src/cratekit/swipe/answers.py"
+surface = "user"
+tests = ["tests/test_swipe_shown.py::test_only_an_answer_still_waiting_is_replaced_and_only_by_its_own_kind_and_row"]
+old = '''
+        if one.answer.kind is kind and one.state is State.WAITING and one.arrival not in stands'''
+new = '''
+        if one.answer.kind is kind and one.arrival not in stands'''
+
+[[rows]]
+id = "B2_replaced_genre_not_settled"
+description = "plan_genres: name no replaced answer, so an earlier genre waits for good"
+file = "src/cratekit/swipe/genres.py"
+surface = "user"
+tests = ["tests/test_swipe_shown.py::test_a_genre_answer_a_later_one_replaced_settles_in_either_arrival_order", "tests/test_swipe_shown.py::test_answers_stuck_by_a_head_apply_the_replaced_settle_and_nothing_is_left_waiting"]
+old = '''
+        for one in answers.replaced(history, answers.Kind.GENRE)'''
+new = '''
+        for one in ()'''
+
+[[rows]]
+id = "B3_replaced_genre_out_of_the_digest"
+description = "genres.identity: leave the replaced answers out, so a rehearsal and the live plan could settle different ones on one digest"
+file = "src/cratekit/swipe/genres.py"
+surface = "user"
+tests = ["tests/test_swipe_shown.py::test_a_genre_answer_a_later_one_replaced_settles_in_either_arrival_order"]
+old = '''
+        **({"replaced": [one.identity() for one in planned.replaced]} if planned.replaced else {}),
+'''
+new = ''
+
+[[rows]]
+id = "C2_superseded_swipe_counted"
+description = "idle: stop naming a dislike or favourite a later swipe stands over"
+file = "src/cratekit/swipe/answers.py"
+surface = "user"
+tests = ["tests/test_swipe_shown.py::test_each_waiting_answer_no_pass_writes_for_is_named_from_the_answers_alone"]
+old = '''
+        elif kind in (Kind.DISLIKE, Kind.FAVORITE):'''
+new = '''
+        elif False:'''
+
+[[rows]]
+id = "D1_every_waiting_answer_counted"
+description = "_waiting: count every waiting answer again, whatever a review could act on"
+file = "src/cratekit/swipe/status.py"
+surface = "user"
+tests = ["tests/test_swipe_shown.py::test_an_answer_left_as_not_the_track_shown_is_not_counted_and_is_named_with_why", "tests/test_swipe_shown.py::test_the_count_is_what_the_gate_would_act_on_whatever_else_waits"]
+old = '''
+ for row in rows if int(row[2]) not in unacted]'''
+new = '''
+ for row in rows]'''
+
+[[rows]]
+id = "D3_volume_away_read"
+description = "_keep_left: keep what a plan said with the volume away, so an unread file drops out of the count"
+file = "src/cratekit/swipe/apply_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_shown.py::test_a_plan_made_with_the_volume_away_changes_no_count"]
+old = '''
+    except CratekitError:
+        return
+    with store.open_store(cfg) as held:
+        left.keep('''
+new = '''
+    except CratekitError:
+        pass
+    with store.open_store(cfg) as held:
+        left.keep('''
+
+[[rows]]
+id = "D4_an_older_word_stands"
+description = "keep: leave what the plan before said of an answer read again, so a title put right stays out of the count"
+file = "src/cratekit/swipe/left.py"
+surface = "user"
+tests = ["tests/test_swipe_shown.py::test_an_answer_left_as_not_the_track_shown_is_not_counted_and_is_named_with_why"]
+old = '''
+        conn.executemany("DELETE FROM left_waiting WHERE arrival = ?", [(one.arrival,) for one in rows])
+'''
+new = ''
+
+[[rows]]
+id = "D7_held_back_this_pass"
+description = "left_waiting: name an answer only this pass holds back, so the next pass's work is left out of the count"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_shown.py::test_an_answer_held_back_by_this_pass_alone_is_still_counted"]
+old = '''
+ or one.why in THIS_PASS:'''
+new = '''
+:'''
+
+[[rows]]
+id = "F7_gone_counts_again"
+description = "_moved: read a file gone away as a change, so a drive unplugged brings every kept answer back"
+file = "src/cratekit/swipe/left.py"
+surface = "user"
+tests = ["tests/test_swipe_shown.py::test_what_goes_away_counts_nothing_again"]
+old = '''
+    return any(now[name] and now[name] != held'''
+new = '''
+    return any(now[name] != held'''
+
+[[rows]]
+id = "F1_answers_changed"
+description = "standing: keep what a plan said though the row's answers changed, so an undo never brings another phone's dislike back"
+file = "src/cratekit/swipe/left.py"
+surface = "user"
+tests = ["tests/test_swipe_shown.py::test_an_undo_that_leaves_another_phones_dislike_standing_counts_it_again"]
+old = '''
+        and json.loads(said[one.arrival]["beside"]) == beside[_group(one.answer)]
+'''
+new = '''
+'''
+
+[[rows]]
+id = "F2_what_it_rests_on_changed"
+description = "standing: keep what a plan said though what it rests on changed, so a released track is never offered"
+file = "src/cratekit/swipe/left.py"
+surface = "user"
+tests = ["tests/test_swipe_shown.py::test_a_kept_dislike_is_counted_again_once_no_playlist_of_yours_holds_it", "tests/test_swipe_shown.py::test_a_genre_left_for_its_file_is_counted_again_once_the_file_is_back"]
+old = '''
+        and not _moved(json.loads(said[one.arrival]["rests"]), now(one.answer))
+'''
+new = '''
+'''
+
+[[rows]]
+id = "F4_finished_brought_back"
+description = "left_waiting: rest a finished answer on everything, so any write hands it back to a person"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_shown.py::test_an_answer_finished_or_not_the_track_shown_stands_whatever_is_written_since"]
+old = '''
+                frozenset() if one.answer == plan.NO_EFFECT else _rests(one.why),'''
+new = '''
+                _rests(one.why),'''
+
+[[rows]]
+id = "F5_own_write_forgets"
+description = "_keep_written: leave what was said on the library before the pass's own write, so each pass brings every left answer back"
+file = "src/cratekit/swipe/apply_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_shown.py::test_two_rows_claiming_one_file_stay_left_after_a_pass_writes_that_file"]
+old = '''
+            left.carry(held, cfg, standing)
+'''
+new = '''
+'''
+
+[[rows]]
+id = "F6_removed_rows_answers"
+description = "_keep_written: say nothing of the other answers of a removed row, so a review opens on nothing"
+file = "src/cratekit/swipe/apply_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_shown.py::test_an_unattended_removal_leaves_no_answer_of_its_row_for_a_person"]
+old = '''
+            found = engine.left_by_removal(planned, history)
+'''
+new = '''
+            found = {}
+'''
+
+[[rows]]
+id = "G1_rests_on_too_much"
+description = "_rests: rest every reason on everything, so any write hands a kept genre back with nothing to do"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_shown.py::test_a_reason_rests_on_no_more_than_could_change_it", "tests/test_swipe_shown.py::test_every_reason_an_answer_waits_for_says_what_it_rests_on"]
+old = '''
+    return next((rests for'''
+new = '''
+    return left.EVERYTHING or next((rests for'''
+
+[[rows]]
+id = "G2_settled_beside_not_carried"
+description = "carry: keep the row's answers as they stood before the pass, so one settled beside a left answer brings it back"
+file = "src/cratekit/swipe/left.py"
+surface = "user"
+tests = ["tests/test_swipe_shown.py::test_a_pass_that_settles_an_answer_beside_a_left_one_leaves_it_out"]
+old = '''
+                (json.dumps(told, sort_keys=True),'''
+new = '''
+                (said[one.arrival]["beside"],'''
+
+[[rows]]
+id = "G3_answer_made_meanwhile_carried"
+description = "carry: carry an entry whose row a new answer reached during the pass, so it is never offered"
+file = "src/cratekit/swipe/left.py"
+surface = "user"
+tests = ["tests/test_swipe_shown.py::test_an_answer_that_reaches_a_left_row_while_a_pass_runs_counts_it_again"]
+old = '''
+            if json.loads(said[one.arrival]["beside"]).keys() != told.keys():
+                continue
+'''
+new = '''
+'''
+
+[[rows]]
+id = "G4_a_written_pass_failed"
+description = "_keep_written: let what could not be kept fail a pass that wrote, so the phone is told nothing was written"
+file = "src/cratekit/swipe/apply_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_shown.py::test_a_pass_that_wrote_is_never_failed_by_what_is_kept_after_it"]
+old = '''
+    except (CratekitError, OSError, sqlite3.Error):
+        return
+'''
+new = '''
+    except CratekitError:
+        return
+'''
+
+[[rows]]
+id = "G5_read_after_the_copy"
+description = "_planned: read what a reason rests on after the plan, so a change made meanwhile is taken as read"
+file = "src/cratekit/swipe/apply_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_shown.py::test_a_change_made_while_the_plan_was_read_counts_the_answer_again"]
+old = '''
+        planned = engine.plan_apply(cfg, copy, history=history, context=context, **asked)
+        _keep_left('''
+new = '''
+        planned = engine.plan_apply(cfg, copy, history=history, context=context, **asked)
+        with store.open_store(cfg) as held:
+            read = left.facts(held.conn, cfg)
+        _keep_left('''

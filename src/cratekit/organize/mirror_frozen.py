@@ -37,8 +37,10 @@ if TYPE_CHECKING:
 
 #: The frozen record's own schema version, raised whenever the record gains a
 #: field, so an older record is planned afresh rather than read with that field
-#: lost: 9 since R-3004 froze each playlist's removals not answered for.
-VERSION = 9
+#: lost: 9 since R-3004 froze each playlist's removals not answered for, 10 since
+#: U1242 kept the releases the service replaced, 11 since U1246 kept what ``--folder``
+#: named and left out.
+VERSION = 11
 
 #: How long a frozen plan is kept once another is written.
 KEPT_DAYS = 7
@@ -77,6 +79,9 @@ class Frozen:
     removing: Mapping[str, Mapping[str, frozenset[str]]] = field(default_factory=dict)
     #: Each step of the area as the gate showed it (U222), by its key.
     steps: Mapping[str, Shown] = field(default_factory=dict)
+    #: Each release the service replaced as this run told it (U1242), one line each: the
+    #: ledger follows it at once, so a later act of the run finds none to name.
+    swaps: tuple[str, ...] = ()
     #: Whether a gate showed this plan, or a run that applies planned it afresh
     #: because the gate's own could not be read (U222).
     shown: bool = True
@@ -92,22 +97,25 @@ def _library_json(library: Any) -> dict[str, Any]:
     def rows(source: Any) -> list[list[str]]:
         return [[one.content_id, one.title, one.artist, one.isrc, one.path, one.added] for one in source.rows]
 
+    def folder_json(folder: Any) -> dict[str, Any]:
+        return {
+            "name": folder.name,
+            # THE NODE IDS THE TIE READ (U1160), so the apply ties as the gate did.
+            "node_id": folder.node_id,
+            "playlists": [
+                {"name": one.name, "rows": rows(one), "node_id": one.node_id} for one in folder.playlists
+            ],
+            "retire": folder.retire,
+            "present": sorted(folder.present),
+            "edits": folder.edits,
+            "unmirrored": [list(one) for one in folder.unmirrored],
+        }
+
     return {
-        "folders": [
-            {
-                "name": folder.name,
-                # THE NODE IDS THE TIE READ (U1160), so the apply ties as the gate did.
-                "node_id": folder.node_id,
-                "playlists": [
-                    {"name": one.name, "rows": rows(one), "node_id": one.node_id} for one in folder.playlists
-                ],
-                "retire": folder.retire,
-                "present": sorted(folder.present),
-                "edits": folder.edits,
-                "unmirrored": [list(one) for one in folder.unmirrored],
-            }
-            for folder in library.folders
-        ],
+        "folders": [folder_json(one) for one in library.folders],
+        # WHAT ``--folder`` NAMED AND LEFT OUT (U1246), so an answer applies neither more nor less.
+        "named": list(library.named),
+        "left": [folder_json(one) for one in library.left],
         "refused": {name: cause.to_json() for name, cause in sorted(library.refused.items())},
         "favorites": library.favorites,
         "inbox": library.inbox,
@@ -119,30 +127,32 @@ def _library_of(data: Mapping[str, Any]) -> Any:
     from cratekit.modules.outbound import mirror
     from cratekit.organize import account_mirror
 
+    def folder_of(folder: Mapping[str, Any]) -> mirror.Folder:
+        return mirror.Folder(
+            name=str(folder["name"]),
+            playlists=tuple(
+                mirror.Source(
+                    name=str(source["name"]),
+                    rows=tuple(
+                        mirror.Row(*map(str, (cid, title, artist, isrc, path, added)))
+                        for cid, title, artist, isrc, path, added in source["rows"]
+                    ),
+                    # A PLAN FROZEN BEFORE U1160 carries no node id, which ties by name.
+                    node_id=str(source.get("node_id") or ""),
+                )
+                for source in folder["playlists"]
+            ),
+            node_id=str(folder.get("node_id") or ""),
+            retire=_flag(folder["retire"]),
+            present=_titles(folder["present"]),
+            edits=_rule(folder["edits"]),
+            unmirrored=_unmirrored(folder["unmirrored"]),
+        )
+
     return account_mirror.Library(
-        folders=tuple(
-            mirror.Folder(
-                name=str(folder["name"]),
-                playlists=tuple(
-                    mirror.Source(
-                        name=str(source["name"]),
-                        rows=tuple(
-                            mirror.Row(*map(str, (cid, title, artist, isrc, path, added)))
-                            for cid, title, artist, isrc, path, added in source["rows"]
-                        ),
-                        # A PLAN FROZEN BEFORE U1160 carries no node id, which ties by name.
-                        node_id=str(source.get("node_id") or ""),
-                    )
-                    for source in folder["playlists"]
-                ),
-                node_id=str(folder.get("node_id") or ""),
-                retire=_flag(folder["retire"]),
-                present=_titles(folder["present"]),
-                edits=_rule(folder["edits"]),
-                unmirrored=_unmirrored(folder["unmirrored"]),
-            )
-            for folder in data["folders"]
-        ),
+        folders=tuple(map(folder_of, data["folders"])),
+        named=tuple(sorted(_titles(data["named"]))),
+        left=tuple(map(folder_of, data["left"])),
         refused={str(name): Cause.from_json(cause) for name, cause in data["refused"].items()},
         favorites=str(data["favorites"]),
         inbox=str(data["inbox"]),
@@ -187,6 +197,7 @@ def _flag(value: Any) -> bool:
 def freeze(
     cfg: config.Config, run_id: str, library: Any, matches: Mapping[str, tuple[str, str, str]], *,
     recorded: Mapping[str, ledger.MirrorFolder] | None = None, steps: Iterable[Any] = (), shown: bool = True,
+    swaps: Iterable[str] = (),
 ) -> str:
     """Write this run's frozen plan and prune the old ones. Returns what the gate says of it.
 
@@ -218,6 +229,7 @@ def freeze(
             for name, folder in sorted((recorded or {}).items())
         },
         "steps": {step.key: _shown_json(step) for step in steps},
+        "swaps": list(swaps),
         "shown": shown,
     }
     config.mkdir_mounted(path.parent)
@@ -301,12 +313,15 @@ def load(cfg: config.Config, run_id: str) -> tuple[Frozen | None, str]:
             for name, titles in data["removing"].items()
         }
         steps = _steps_of(data["steps"])
+        if not isinstance(data["swaps"], list):
+            raise ValueError(f"the replaced releases are {data['swaps']!r}, not a list")
+        swaps = tuple(_text(one, "a replaced release") for one in data["swaps"])
         shown = data["shown"]
         if not isinstance(shown, bool):
             raise ValueError(f"whether a gate showed it is {shown!r}, not true or false")
     except (AttributeError, KeyError, TypeError, ValueError) as exc:
         return None, f"the frozen mirror plan of run {run_id} is not one this build reads ({exc})"
-    return Frozen(library, matches, agreed, placed, unconfirmed, removing, steps, shown), ""
+    return Frozen(library, matches, agreed, placed, unconfirmed, removing, steps, swaps, shown), ""
 
 
 def _text(value: Any, what: str) -> str:

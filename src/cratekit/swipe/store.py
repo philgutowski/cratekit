@@ -168,6 +168,19 @@ _SCHEMA = (
         PRIMARY KEY (content_id, person)
     )
     """,
+    # U1230. Each answer the last plan that read it would write nothing for, and why, so
+    # the status counts what a review can act on without opening the library
+    # (cratekit.swipe.left).
+    # Additive, so the store keeps schema 1.
+    """
+    CREATE TABLE IF NOT EXISTS left_waiting (
+        arrival INTEGER PRIMARY KEY REFERENCES answers (arrival),
+        why TEXT NOT NULL,
+        beside TEXT NOT NULL,
+        rests TEXT NOT NULL,
+        read_at TEXT NOT NULL
+    )
+    """,
 )
 
 #: U1003. Columns added to a table an earlier build made, so the store keeps
@@ -629,6 +642,15 @@ def applied_by(store: AnswerStore) -> dict[int, AppliedBy]:
         int(row["arrival"]): AppliedBy(row["run_id"], row["actor"], row["applied_at"])
         for row in rows
     }
+
+
+def beside_waiting(conn: sqlite3.Connection) -> tuple[Recorded, ...]:
+    """Every answer of each row that has one waiting, in arrival order, off any connection to
+    the store, one that cannot write included (U1230)."""
+    rows = conn.execute(
+        "SELECT * FROM answers WHERE content_id IN (SELECT content_id FROM answers WHERE state = ?) "
+        "ORDER BY arrival", (str(State.WAITING),))
+    return tuple(_recorded(row) for row in rows)
 
 
 def record_run(store: AnswerStore, run: UnattendedRun) -> None:
