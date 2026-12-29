@@ -57,6 +57,13 @@ OWNED_KEY = "owned"
 #: person deleted: its account, its name and the rows it landed for it.
 DELETED_KEY = "inbox_deleted"
 
+#: What a landing's record says of each account playlist that lives in a working
+#: folder, which gets no INBOX playlist (U1239): the same, where it lives, and as
+#: :data:`OWNED_KEY` the rows listed that the library held already, so ``sync
+#: pair`` finds every row its INBOX playlist would have held.
+WORKING_KEY = "inbox_working"
+LIVES_KEY = "lives"
+
 #: What a merge's record says it removed: each group's ``pieces`` but its ``keep``.
 #: The rotation records what it removes the same way (U1232), ``keep`` the
 #: playlist that holds the tracks, or a group marked :data:`EXPIRED_KEY` and none.
@@ -174,6 +181,25 @@ def raised(records: Iterable[session.SessionRecord]) -> dict[str, datetime]:
         if moment is not None and entry.get(JOINED_KEY) and entry.get(ADDED_KEY):
             found[str(entry["id"])] = moment
     return found
+
+
+def outside(records: Iterable[session.SessionRecord]) -> dict[str, tuple[str, ...]]:
+    """The rows standing landings brought each account playlist that no INBOX playlist holds.
+
+    For one a person deleted (U1217) and one that lives in a working folder
+    (U1239), so what finds a landed row by its INBOX playlist finds these too.
+    """
+    found: dict[str, list[str]] = {}
+    for record in records:
+        if record.workflow != ingest.INTAKE_WORKFLOW or record.state not in _STANDING:
+            continue
+        for key in (DELETED_KEY, WORKING_KEY):
+            for entry in record.detail.get(key) or ():
+                account = str(entry.get(ingest.INBOX_ACCOUNT_KEY) or "") if isinstance(entry, Mapping) else ""
+                if account:
+                    rows = [*(entry.get(ADDED_KEY) or ()), *(entry.get(OWNED_KEY) or ())]
+                    found.setdefault(account, []).extend(str(one) for one in rows)
+    return {account: tuple(dict.fromkeys(rows)) for account, rows in found.items()}
 
 
 def local_moment(stamp: str) -> datetime | None:
@@ -590,7 +616,9 @@ def write(db: Any, one: Joined, name: str, wanted: Sequence[str], *, root: Any) 
 
 
 __all__ = [
-    "ADDED_KEY", "DELETED_KEY", "EARLIER_UNREAD", "EXPIRED_KEY", "Found", "GIVEN_KEY", "JOINED_KEY", "Joined",
-    "MERGE_KEY", "OWNED_KEY", "Recorded", "Records", "Removals", "Settled", "TAKEN_OFF", "deleted",
-    "find", "local_moment", "raised", "read", "recheck", "recorded", "removals", "write",
+    "ADDED_KEY", "DELETED_KEY", "EARLIER_UNREAD", "EXPIRED_KEY", "Found", "GIVEN_KEY", "JOINED_KEY",
+    "Joined",
+    "LIVES_KEY", "MERGE_KEY", "OWNED_KEY", "Recorded", "Records", "Removals", "Settled", "TAKEN_OFF",
+    "WORKING_KEY", "deleted", "find", "local_moment", "outside", "raised", "read", "recheck",
+    "recorded", "removals", "write",
 ]

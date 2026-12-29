@@ -1,0 +1,255 @@
+name = "u1239"
+pass_kind = "light"
+
+[[rows]]
+id = "M01_not_the_persons"
+description = "Shut.working: a twins' year folder, a tree or another app's folder counts as a working folder"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_inbox_working_folder.py::test_a_year_folder_and_a_folder_a_setting_names_keep_the_inbox_playlist", "tests/test_inbox_working_folder.py::test_a_tree_hung_in_a_persons_folder_is_no_working_folder", "tests/test_inbox_working_folder.py::test_one_at_the_root_or_under_a_cratekit_tree_keeps_the_inbox_playlist"]
+old = '''            _not_the_persons(node, name, self)
+            or any(row'''
+new = '''            any(row'''
+
+[[rows]]
+id = "M02_tree_below"
+description = "Shut.working: a Cratekit tree hung in a person's folder counts as working"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_inbox_working_folder.py::test_a_tree_hung_in_a_persons_folder_is_no_working_folder"]
+old = '''            or any(row in self.roots for row, _name in above)
+'''
+new = ''''''
+
+[[rows]]
+id = "M03_mapped"
+description = "Shut.working: a folder a home setting names counts as working"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_inbox_working_folder.py::test_a_year_folder_and_a_folder_a_setting_names_keep_the_inbox_playlist", "tests/test_inbox_working_folder.py::test_a_tree_hung_in_a_persons_folder_is_no_working_folder"]
+old = '''            or any(removed.same_name(name, one) for one in self.mapped)
+'''
+new = ''''''
+
+[[rows]]
+id = "M04_name_homes"
+description = "shut_for: only twin_homes' folders are read as mapped"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_inbox_working_folder.py::test_a_year_folder_and_a_folder_a_setting_names_keep_the_inbox_playlist"]
+old = '''mapped=(*cfg.outbound.twin_homes.values(), *cfg.outbound.twin_name_homes.values()),'''
+new = '''mapped=(*cfg.outbound.twin_homes.values(),),'''
+
+[[rows]]
+id = "M05_twin_homes"
+description = "shut_for: only twin_name_homes' folders are read as mapped"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_inbox_working_folder.py::test_a_year_folder_and_a_folder_a_setting_names_keep_the_inbox_playlist"]
+old = '''mapped=(*cfg.outbound.twin_homes.values(), *cfg.outbound.twin_name_homes.values()),'''
+new = '''mapped=(*cfg.outbound.twin_name_homes.values(),),'''
+
+[[rows]]
+id = "M06_removed"
+description = "lives_in: a playlist deleted in rekordbox is read as living where it was"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_inbox_working_folder.py::test_one_whose_real_playlist_is_gone_gets_its_inbox_playlist_and_why"]
+old = '''        if found is None or found.removed:
+            return "", "the rekordbox'''
+new = '''        if found is None:
+            return "", "the rekordbox'''
+
+[[rows]]
+id = "M07_folder_gone"
+description = "lives_in: a folder deleted above it is not asked"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_inbox_working_folder.py::test_one_whose_real_playlist_is_gone_gets_its_inbox_playlist_and_why"]
+old = '''if any(row is None or rb_writer.node_removed(row) for row in above) or ('''
+new = '''if any(row is None for row in above) or ('''
+
+[[rows]]
+id = "M08_lives"
+description = "plan_landing: a copy this landing puts in a working folder is not read"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_inbox_working_folder.py::test_a_new_playlist_whose_copy_lands_in_toolbox_gets_no_inbox_one_nor_does_the_next_landing", "tests/test_inbox_working_folder.py::test_a_landing_holding_every_kind_gives_inbox_only_the_ones_with_no_working_folder"]
+old = '''if not why and folder.folder_id and not folder.top
+'''
+new = '''if False
+'''
+
+[[rows]]
+id = "M09_unhomed"
+description = "the planner drops why a paired playlist is nowhere"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_inbox_working_folder.py::test_one_whose_real_playlist_is_gone_gets_its_inbox_playlist_and_why", "tests/test_inbox_working_folder.py::test_pairs_that_cannot_be_read_land_every_inbox_playlist_and_make_no_copy"]
+old = '''unhomed.update({account: why} if why else {})'''
+new = '''unhomed.update({})'''
+
+[[rows]]
+id = "M10_joins"
+description = "split_now: a playlist in a working folder still joins its INBOX one"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_inbox_working_folder.py::test_an_inbox_playlist_from_before_is_never_joined_and_a_person_moves_the_copy_in"]
+old = '''                    and account not in working
+                    and (found'''
+new = '''                    and (found'''
+
+[[rows]]
+id = "M11_gone"
+description = "split_now: one a person deleted is read as deleted though it lives in a working folder"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_inbox_working_folder.py::test_one_whose_inbox_playlist_a_person_deleted_is_said_to_live_there_and_not_deleted"]
+old = '''and account not in joins and account not in working'''
+new = '''and account not in joins'''
+
+[[rows]]
+id = "M12_resplit"
+description = "the INBOX names are not given again once the copy's folder is known"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_inbox_working_folder.py::test_a_new_playlist_whose_copy_lands_in_toolbox_gets_no_inbox_one_nor_does_the_next_landing", "tests/test_inbox_working_folder.py::test_a_landing_holding_every_kind_gives_inbox_only_the_ones_with_no_working_folder"]
+old = '''                working.update(made_in)
+                known, split, emptied = split_now()
+'''
+new = '''                working.update(made_in)
+'''
+
+[[rows]]
+id = "M13_hand_made"
+description = "a playlist made by hand refuses a landing that plans none of its name"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_inbox_working_folder.py::test_jobs_named_outright_land_past_a_hand_made_playlist_of_the_name"]
+old = '''not in {*known, *working}]'''
+new = '''not in known]'''
+
+[[rows]]
+id = "M14_unread"
+description = "unreadable pairs refuse the landing"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_inbox_working_folder.py::test_pairs_that_cannot_be_read_land_every_inbox_playlist_and_make_no_copy"]
+old = '''        return {}, f"which playlists'''
+new = '''        raise
+        return {}, f"which playlists'''
+
+[[rows]]
+id = "M15_unread_twin"
+description = "with the pairs unread a copy is planned as for one no pair holds"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_inbox_working_folder.py::test_pairs_that_cannot_be_read_land_every_inbox_playlist_and_make_no_copy"]
+old = '''    if unread:
+        folder = Folder('''
+new = '''    if False:
+        folder = Folder('''
+
+[[rows]]
+id = "M16_gate_warns"
+description = "the gate's screen carries no warning, so the sync's report names none"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_inbox_working_folder.py::test_the_syncs_own_report_names_the_playlist_where_it_lives_and_what_it_gained", "tests/test_inbox_working_folder.py::test_a_set_made_in_rekordbox_gains_a_track_and_inbox_gets_no_playlist_of_it", "tests/test_inbox_working_folder.py::test_one_whose_real_playlist_is_gone_gets_its_inbox_playlist_and_why"]
+old = '''        if noted:
+            shown["warnings"] = noted
+'''
+new = ''''''
+
+[[rows]]
+id = "M17_written"
+description = "apply_rows: an INBOX playlist is written for one in a working folder"
+file = "src/cratekit/intake/native.py"
+surface = "user"
+tests = ["tests/test_inbox_working_folder.py::test_a_set_made_in_rekordbox_gains_a_track_and_inbox_gets_no_playlist_of_it", "tests/test_inbox_working_folder.py::test_a_new_playlist_whose_copy_lands_in_toolbox_gets_no_inbox_one_nor_does_the_next_landing"]
+old = '''                if not one.in_inbox:
+                    landed_for.append'''
+new = '''                if one.deleted:
+                    landed_for.append'''
+
+[[rows]]
+id = "M18_in_inbox"
+description = "in_inbox: a deleted one counts as INBOX's"
+file = "src/cratekit/intake/native.py"
+surface = "user"
+tests = ["tests/test_inbox_working_folder.py::test_where_it_lives_and_why_it_does_not_are_in_the_digest_only_when_set", "tests/test_inbox_join.py::test_one_a_person_deleted_is_never_made_again_and_its_track_is_in_no_batch"]
+old = '''return not self.deleted and not self.working'''
+new = '''return not self.working'''
+
+[[rows]]
+id = "M19_digest"
+description = "where it lives is not in the digest"
+file = "src/cratekit/intake/native.py"
+surface = "user"
+tests = ["tests/test_inbox_working_folder.py::test_where_it_lives_and_why_it_does_not_are_in_the_digest_only_when_set"]
+old = '''    if one.working:
+        identity["lives"] = one.working
+'''
+new = ''''''
+
+[[rows]]
+id = "M20_twin_alone"
+description = "a copy written with no row and no INBOX membership is recorded nowhere"
+file = "src/cratekit/intake/native.py"
+surface = "user"
+tests = ["tests/test_inbox_working_folder.py::test_a_copy_the_landing_makes_of_tracks_all_held_already_is_recorded_as_a_commit"]
+old = '''        and not twins_written
+'''
+new = ''''''
+
+[[rows]]
+id = "M21_owned"
+description = "the record leaves out the rows the library held"
+file = "src/cratekit/intake/native.py"
+surface = "user"
+tests = ["tests/test_inbox_working_folder.py::test_the_record_names_its_rows_for_the_analysis_check_and_the_next_sync"]
+old = '''if key not in made] if one.working else []'''
+new = '''if key not in made] if False else []'''
+
+[[rows]]
+id = "M22_standing"
+description = "outside: a landing abandoned is read as landed"
+file = "src/cratekit/intake/inbox_join.py"
+surface = "user"
+tests = ["tests/test_inbox_working_folder.py::test_rows_no_inbox_playlist_holds_are_read_off_standing_landings_alone"]
+old = '''        if record.workflow != ingest.INTAKE_WORKFLOW or record.state not in _STANDING:
+            continue
+        for key in (DELETED_KEY'''
+new = '''        if record.workflow != ingest.INTAKE_WORKFLOW:
+            continue
+        for key in (DELETED_KEY'''
+
+[[rows]]
+id = "M23_pair_rows"
+description = "sync pair never reads the rows landed with no INBOX playlist, so it queues them again"
+file = "src/cratekit/sync/pair_read.py"
+surface = "user"
+tests = ["tests/test_sync_pair.py::test_a_track_landed_with_no_inbox_playlist_is_added_and_never_queued"]
+old = '''        return inbox_join.outside(records)
+'''
+new = '''        return {}
+'''
+
+[[rows]]
+id = "M24_pair_anywhere"
+description = "sync pair reads another account playlist's such rows as not landed"
+file = "src/cratekit/sync/pair_read.py"
+surface = "user"
+tests = ["tests/test_sync_pair.py::test_a_track_landed_with_no_inbox_playlist_is_added_and_never_queued"]
+old = '''return _both(found, self.rows_by_code(rows))'''
+new = '''return found'''
+
+[[rows]]
+id = "M25_check"
+description = "analyze check leaves out the rows landed for one in a working folder"
+file = "src/cratekit/intake/rekordbox_check.py"
+surface = "user"
+tests = ["tests/test_inbox_working_folder.py::test_the_record_names_its_rows_for_the_analysis_check_and_the_next_sync"]
+old = '''            *(record.detail.get(inbox_join.WORKING_KEY) or ()),
+'''
+new = ''''''

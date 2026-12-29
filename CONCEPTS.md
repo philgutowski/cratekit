@@ -465,7 +465,9 @@ A playlist made on the streaming account (not hearts, a set or a label year). A
 landing of its pass gives it its own INBOX playlist named as on the account plus
 the landing's month and year, lower case (`Melodic and Deep dec 26`), mirroring it: every track the library holds, in account order.
 A later landing joins that playlist, found by identifier and never by name, and
-takes nothing off it (U1217), and one a person deleted is not made again. A track neither owned nor landed is LEFT and warned. Files still land in the one
+takes nothing off it (U1217), and one a person deleted is not made again. One whose
+rekordbox side lives in a **working folder**, a top level folder of the person's own
+such as `TOOLBOX`, gets none (U1239, `twins.Shut`). A track neither owned nor landed is LEFT and warned. Files still land in the one
 batch folder.
 
 ### Removed track
