@@ -63,9 +63,10 @@ file = "src/cratekit/sync/pair_held.py"
 surface = "user"
 tests = ["tests/test_sync_pair_stale_hours.py"]
 old = '''
-    moments += [] if stop is None else [stop.at, stop.moving_at, *(one.at for one in stop.stops)]
+    stops = [] if stop is None else [stop, *stop.stops]
 '''
 new = '''
+    stops = []
 '''
 
 [[rows]]
@@ -101,3 +102,14 @@ old = '''
 '''
 new = '''
 '''
+
+[[rows]]
+id = "M10_last_move_unread"
+description = "hours_since_write: a stopped order is as old as its first move, not its last"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_hours.py"]
+old = '''
+(one.at, one.moving_at, one.sent_at)]'''
+new = '''
+(one.at, one.moving_at)]'''

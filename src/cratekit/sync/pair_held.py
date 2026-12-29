@@ -185,7 +185,9 @@ def hours_since_write(reader: Any, target: Any, held: Any) -> int:
 
     stop = reader.stopped_write(target.account_id, held)
     moments = [pair_read.moment(recorded_at(held))]
-    moments += [] if stop is None else [stop.at, stop.moving_at, *(one.at for one in stop.stops)]
+    stops = [] if stop is None else [stop, *stop.stops]
+    # AS OLD AS ITS LAST MOVE, where the record says when that was sent (R-3084).
+    moments += [at for one in stops for at in (one.at, one.moving_at, one.sent_at)]
     moments += [one.at for one in reader.asked_rows(target.account_id, held)]
     return hours_past(max((at for at in moments if at is not None), default=None))
 

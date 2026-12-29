@@ -9,7 +9,15 @@ import pytest
 
 from cratekit.core.exit_codes import ExitCode
 from cratekit.modules.outbound import pairs
-from cratekit.sync import held_plan, pair_check, pair_model, pair_read, pair_stopped, unavailable
+from cratekit.sync import (
+    held_plan,
+    pair_check,
+    pair_model,
+    pair_read,
+    pair_stopped,
+    pair_write,
+    unavailable,
+)
 from tests._sync_builders import exited
 from tests.cli_drive import drive
 from tests.test_outbound_failed_add_read_back import lost
@@ -289,19 +297,51 @@ def test_a_list_short_of_its_count_says_what_it_declares_and_served_and_no_hours
 def test_a_sync_that_stopped_since_is_the_last_one_said(pair, order, at, since, said):
     """It put 5 on Tidal, or moved a track there, and lost the answer, so the pair's own record still says the sync before it."""
     _put_there_and_taken_off(pair)
+    synced = _ten_hours_back(pair)
+    pair.puts(*order, add=("5",) if "5" in order else ())
+    pair.stopped_by(lands=True, rekordbox="skip", **{at: 1})
+    assert pair.pair().left_at == synced
+    _in(pair, since)
+    _puts_on_tidal(pair, "7")
+    pair.serves("t1", "t2", "t7")
+    assert said in _left_out(pair)
+
+
+def _ten_hours_back(pair) -> str:
+    """Every moment the pair keeps of its last sync, put ten hours back; when it now says that sync was."""
     held = pair.pair()
-    # ten hours back, every moment the pair keeps of the sync before
-    then = {at: (pair_read.moment(at) - timedelta(hours=10)).isoformat() for at in (held.left_at, held.synced)}
+    then = {at: (pair_read.moment(at) - timedelta(hours=10)).isoformat() for at in (held.left_at, held.synced, held.marked)}
     asked = {
         one: {**row, pair_stopped.AT: (pair_read.moment(row[pair_stopped.AT]) - timedelta(hours=10)).isoformat()}
         for one, row in held.asked.items()
     }
     pairs.PairStore(pair.world.cfg)._replace(
-        pair.account_id, left_at=then[held.left_at], synced=then[held.synced], asked=asked
+        pair.account_id, left_at=then[held.left_at], synced=then[held.synced], marked=then[held.marked], asked=asked
     )
-    pair.puts(*order, add=("5",) if "5" in order else ())
-    pair.stopped_by(lands=True, rekordbox="skip", **{at: 1})
-    assert pair.pair().left_at == then[held.left_at]
+    return then[held.left_at]
+
+
+@pytest.mark.parametrize(
+    ("since", "kept", "said"),
+    ((1, True, "was synced lately and"), (8, True, "was 8 hours ago and it"), (1, False, "was 8 hours ago and it")),
+    ids=("lately", "hours-on", "a-record-from-before"),
+)
+def test_a_stopped_order_is_as_old_as_its_last_move_not_its_first(pair, since, kept, said):
+    """Its second move went out seven hours after it began; a record from before R-3084 says only when that was."""
+    _put_there_and_taken_off(pair)
+    _ten_hours_back(pair)
+    pair.puts("5", "2", "1", "6", add=("5",))
+    began = lambda: datetime.now(UTC) - timedelta(hours=0 if pair.provider.asked["move"] else 7)  # noqa: E731
+    step = pair_stopped.moving_step
+
+    def moving_step(**said):
+        made = step(**said)
+        return made if kept else {key: one for key, one in made.items() if key != pair_stopped.SENT_AT}
+
+    with pair.monkeypatch.context() as patched:
+        patched.setattr(pair_write, "timestamp", lambda: began().isoformat())
+        patched.setattr(pair_stopped, "moving_step", moving_step)
+        pair.stopped_by(lands=True, rekordbox="skip", move=2)
     _in(pair, since)
     _puts_on_tidal(pair, "7")
     pair.serves("t1", "t2", "t7")
