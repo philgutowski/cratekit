@@ -1756,3 +1756,47 @@ for a second Review. A phone's Approve plans every kind at once.
 
 **Closes when:** the glance says which waiting run is unattended and Review
 starts its own past one, or Phillip says two are fine. Ledger only.
+
+---
+
+## R-3294. A top folder the twins' settings map to is left out of sync pair though it is refused as a home
+
+**Found:** at the review of #2001, U1219, 2026-12-29.
+
+**The mechanism.** Discovery in `sync/pair_discover.py` lists what sits under a top folder
+`outbound.twin_homes` or `outbound.twin_name_homes` names by its name alone, and
+never asks whether that folder is refused as a home. Two words whose top folders
+differ by one invisible mark are not refused by the config check either: one
+write makes both folders, and the next move is refused as two of one name.
+
+**Measured cost.** Driven with a word mapped to a keep folder: a playlist made
+there by hand is listed under `not paired`, not synced. The base does the same
+through `outbound.twin_homes`. It takes a setting that names a folder no twin may
+sit in, and the screen says which setting keeps the playlist out.
+
+**Closes when:** the config check or discovery refuses a top folder that is no
+home. Ledger only.
+
+---
+
+## R-3295. A twin whose home comes from its account folder is made beside one of its name that no pair holds elsewhere
+
+**Found:** at the review of #2001, U1219, 2026-12-29.
+
+**The mechanism.** A twin's home by U1133 or U1204 is looked in alone, and the
+year folder only when that home refuses, so a twin an interrupted run made and
+never paired in `Custom Playlists <year>` is not seen by `settle` in
+`sync/twins.py`, and a second is made in the home and paired. A playlist whose
+name a word matches (U1219) reads the year folders and the word's own through
+`Places.loose` and leaves the twin instead, whichever setting homes it, but not
+a mapped folder inside the word's: one unpaired there is doubled once its
+playlist is filed in a year folder alone.
+
+**Measured cost.** Driven by the reviewer on the base commit with `sync twins
+--job`: two playlists of one name, the older one paired with nothing, and the
+same with the older one in a mapped folder. No track, file or row is lost.
+
+**Closes when:** every home reads one list of the playlists no pair holds, the
+mapped folders among them. Ledger only, since it needs a run cut between the
+commit and the pairing, or a twin unpaired and its playlist made again, and for
+the two older homes it changes a plan with every setting empty.
