@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Any
 
 from cratekit.acquire import listing as provider_listing
@@ -32,6 +32,7 @@ from cratekit.sync.pair_model import (
     Relinked,
     Target,
     UnreadMove,
+    _synced_said,
     scoped_tops,
 )
 from cratekit.sync.pair_read import pair_jobs
@@ -1058,9 +1059,11 @@ def _left_there(one: PairPlan, steps: PairSteps, held: Any) -> LeftThere | None:
 
 def _last_write(steps: PairSteps, held: Any) -> Any:
     """When this pair was last written, as recorded: by this run, or else by a sync before it."""
+    from cratekit.sync import pair_held
+
     if steps.has(STEP_ACCOUNT):
         return steps.get(STEP_ACCOUNT)
-    return (held.left_at or held.synced or None) if held is not None else None
+    return pair_held.recorded_at(held)
 
 
 def _gained(one: PairPlan, listing: intake_cli.Readable, planned: datetime | None) -> int:
@@ -1084,13 +1087,10 @@ def _old_said(
     one: PairPlan, listing: intake_cli.Readable, there: LeftThere | None, written: datetime | None
 ) -> str:
     """What the check says of a list served from before a recent change, with the hours since the
-    pair's last sync on record once they are past six (R-3094).
-
-    ON RECORD, since a sync that skips a side and changes nothing on the account records no moment.
-    """
+    pair's last sync on record once they are past six (R-3094)."""
     from cratekit.sync import pair_held
 
-    hours = 0 if pair_held.lately(written) else int((unavailable.now() - written) / timedelta(hours=1))
+    hours = pair_held.hours_past(written)
     short, count = listing.short, len(listing.order)
     if short is not None:
         served = f"it declares {short.declared} track(s) and served {short.listed}"
@@ -1099,8 +1099,7 @@ def _old_said(
             f", {hours} hours after the pair's last sync on record" if hours else ""
         )
     elif there is None or there.doubt(listing.order) is None:
-        ago = f"its last sync on record was {hours} hours ago and it" if hours else "it was synced lately and"
-        served = f"{ago} served {count} track(s) other than the plan's"
+        served = f"{_synced_said(hours)} served {count} track(s) other than the plan's"
     else:
         served = f"this pair was written lately and it served {count} track(s) other than that write left"
     return (

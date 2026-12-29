@@ -76,7 +76,7 @@ tests = [
 ]
 old = '''
         tuple(one for one in stop_places if one in unread and alias(one) not in moved_since)
-        if account_order is not None and not ended
+        if order_skipping is not None and not ended
 '''
 new = '''
         tuple(one for one in stop_places if one in unread and alias(one) not in moved_since)
@@ -93,11 +93,11 @@ tests = [
 ]
 old = '''
         tuple(one for one in stop_places if one in unread and alias(one) not in moved_since)
-        if account_order is not None and not ended
+        if order_skipping is not None and not ended
 '''
 new = '''
         tuple(one for one in stop_places if one in unread and alias(one) not in moved_since)
-        if account_order is not None
+        if order_skipping is not None
 '''
 
 [[rows]]
@@ -111,11 +111,11 @@ tests = [
 ]
 old = '''
         tuple(one for one in stop_places if one in unread and alias(one) not in moved_since)
-        if account_order is not None and not ended
+        if order_skipping is not None and not ended
 '''
 new = '''
         tuple(one for one in unread if alias(one) not in moved_since)
-        if account_order is not None and not ended
+        if order_skipping is not None and not ended
 '''
 
 [[rows]]
@@ -128,11 +128,11 @@ tests = [
 ]
 old = '''
         tuple(one for one in stop_places if one in unread and alias(one) not in moved_since)
-        if account_order is not None and not ended
+        if order_skipping is not None and not ended
 '''
 new = '''
         tuple(one for one in stop_places if one in unread)
-        if account_order is not None and not ended
+        if order_skipping is not None and not ended
 '''
 
 [[rows]]
@@ -161,11 +161,11 @@ tests = [
 ]
 old = '''
         tuple(one for one in stop_places if one in unread and alias(one) not in moved_since)
-        if account_order is not None and not ended
+        if order_skipping is not None and not ended
 '''
 new = '''
         tuple(one for one in taking if one in unread and alias(one) not in moved_since)
-        if account_order is not None and not ended
+        if order_skipping is not None and not ended
 '''
 
 [[dropped]]

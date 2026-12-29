@@ -165,6 +165,33 @@ def lately(at: datetime | None, now: datetime | None = None) -> bool:
     return at is None or (now or unavailable.now()) - at < LATELY
 
 
+def hours_past(at: datetime | None) -> int:
+    """How many whole hours ago a write made ``at`` was, 0 while it is :func:`lately` (R-3094)."""
+    return 0 if lately(at) else int((unavailable.now() - at) / timedelta(hours=1))
+
+
+def recorded_at(held: Any) -> Any:
+    """When a sync last recorded what it left of this pair, as its record says it."""
+    return (held.left_at or held.synced or None) if held is not None else None
+
+
+def hours_since_write(reader: Any, target: Any, held: Any) -> int:
+    """How many hours ago this pair was last written, 0 while that is :func:`lately` or not known (R-3140).
+
+    A SYNC THAT STOPPED SINCE THE LAST ONE ON RECORD counts where it kept its order or a track it
+    asked for. One that stopped at a removal alone kept neither, so it is not known here.
+    """
+    from cratekit.sync import pair_read
+
+    stop = reader.stopped_write(target.account_id, held)
+    moments = [pair_read.moment(recorded_at(held))]
+    stops = [] if stop is None else [stop, *stop.stops]
+    # AS OLD AS ITS LAST MOVE, where the record says when that was sent (R-3084).
+    moments += [at for one in stops for at in (one.at, one.moving_at, one.sent_at)]
+    moments += [one.at for one in reader.asked_rows(target.account_id, held)]
+    return hours_past(max((at for at in moments if at is not None), default=None))
+
+
 def known_gone(
     held: Any, one: pair_stopped.Asked, ids: Sequence[str], dates: Mapping[str, str]
 ) -> bool:
@@ -473,6 +500,6 @@ def read(reader: Any, target: Any, held: Any) -> intake_cli.Readable:
 
 __all__ = [
     "FROM_HELD", "LATELY", "Left", "PAIR_KEY", "PAIR_READER", "PairReads", "UNKEPT", "UNREAD", "fresh_needed",
-    "known_gone", "lately", "left_by", "let_go", "maybe_old_end", "opening_alone", "read", "readable_of",
-    "stored",
+    "hours_past", "hours_since_write", "known_gone", "lately", "left_by", "let_go", "maybe_old_end",
+    "opening_alone", "read", "readable_of", "recorded_at", "stored",
 ]
