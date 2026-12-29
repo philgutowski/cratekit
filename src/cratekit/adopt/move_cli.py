@@ -242,7 +242,11 @@ def move_adoption(ctx) -> Envelope:
             item_ids=(document["digest"],),
             cfg=cfg,
         )
-        return ctx.envelope(data=shell.reported(store, job))
+        return ctx.envelope(
+            data=shell.reported(store, job),
+            # QUEUED IS NOT WRITTEN (U1213), with the command that writes it.
+            warnings=(ctx.approved_not_run(job),),
+        )
 
 
 def _rehearse(ctx, cfg: config.Config, declared: taxonomy.Taxonomy) -> Envelope:

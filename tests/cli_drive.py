@@ -57,6 +57,12 @@ def approve_and_queue(verb: list[str], gate: str, *, rehearse: bool = False) -> 
     return run_id, queued["data"]["job_id"]
 
 
+def approved_not_run() -> list[dict]:
+    """The owed list's entries for jobs an approval queued and nobody ran (U1213)."""
+    _code, envelope = drive(["status", "--owed"])
+    return [one for one in envelope["data"]["summary"]["owed"] if one["kind"] == "approved-not-run"]
+
+
 def drive_human(argv: list[str]) -> tuple[int, str]:
     """Run one invocation in the DEFAULT output mode and return what a person reads.
 
@@ -69,4 +75,4 @@ def drive_human(argv: list[str]) -> tuple[int, str]:
     return code, out.getvalue() or err.getvalue()
 
 
-__all__ = ["approve_and_queue", "drive", "drive_human"]
+__all__ = ["approve_and_queue", "approved_not_run", "drive", "drive_human"]

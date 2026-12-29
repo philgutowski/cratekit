@@ -197,11 +197,13 @@ crate job resume JOB_ID
 
 Queueing is not driving. `job resume` is what puts a queued job into a running
 process, and a job nobody resumes sits in the queue indefinitely looking
-healthy. Handing the identifier back to the verb reports that job rather than
+healthy. The answer that queues it says so with an `approved-not-run` warning,
+and `crate status --owed` lists it until it is run. Handing the identifier back
+to the verb, under the run its gate was answered in, runs that job rather than
 queueing a second one:
 
 ```bash
-crate route resort --job JOB_ID
+crate --run RUN_ID route resort --job JOB_ID
 crate job list --state queued --state blocked
 crate job cancel JOB_ID
 ```
