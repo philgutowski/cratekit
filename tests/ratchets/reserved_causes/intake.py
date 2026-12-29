@@ -11,7 +11,6 @@ KEBAB_LITERALS = {
         'capture-restore',
         'decision-stale',
         'inbox-rotate',
-        'intake-unland',
         'tree-rebuild',
         'whitelist-violation',
     ],

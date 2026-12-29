@@ -935,12 +935,10 @@ def test_a_pass_landing_again_with_no_new_file_of_a_playlist_leaves_it_alone(inb
 
 def test_the_verbs_that_explain_a_playlist_gone_are_the_ones_that_run():
     from cratekit.core import restore
-    from cratekit.intake import unland
     from cratekit.modules.tools import backup
     from cratekit.write import rebuild
 
     assert inbox_join._ROTATED == rotate.WORKFLOW
-    assert inbox_join._UNLANDED == unland.WORKFLOW
     assert inbox_join._RECOVERIES == {
         backup.RESTORE_WORKFLOW, restore.CAPTURE_RESTORE_WORKFLOW, restore.BARE_METAL_WORKFLOW,
         rebuild.REBUILD_WORKFLOW,

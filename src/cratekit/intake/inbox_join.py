@@ -67,9 +67,6 @@ MERGE_KEY = "inbox_merge"
 #: identifier, so a row it removed is known by when.
 _ROTATED = "inbox-rotate"
 
-#: The verb that takes a landing's rows back out of the collection.
-_UNLANDED = "intake-unland"
-
 #: The verbs that put an older library back, after which a playlist not there
 #: at all was never deleted by a person.
 _RECOVERIES = frozenset(
@@ -228,12 +225,12 @@ def _row_ids(record: session.SessionRecord, key: str) -> frozenset[str]:
 
 def _undone(records: Sequence[session.SessionRecord]) -> frozenset[str]:
     """Each playlist whose every landing ``crate intake unland`` took back whole."""
-    from cratekit.intake import native  # noqa: PLC0415 - it imports this module
+    from cratekit.intake import native, unland  # noqa: PLC0415 - they import this module
 
     taken = frozenset().union(
         *(
-            _row_ids(one, rb_writer.RECORDED_REMOVALS_KEY) for one in records
-            if one.workflow == _UNLANDED and one.state in _STANDING
+            _row_ids(one, unland.RECORDED_REMOVALS_KEY) for one in records
+            if one.workflow == unland.WORKFLOW and one.state in _STANDING
         )
     )
     found: set[str] = set()
