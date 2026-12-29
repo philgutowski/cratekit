@@ -1474,3 +1474,43 @@ Beside R-2043, open, a third shape of the same measure: a module handed over oth
 **Measured cost.** Driven on fixtures: a log of three lines with two addresses is counted as two and unchanged. Whether a live log holds any is not read; the first count on the Mac says.
 
 **Closes when:** the count on the Mac finds none there, or a pass rewrites a finished job's log and an ended run's record. Ledger only.
+
+---
+
+## R-3275. A swipe service killed during the minute it waits before an unattended apply starts no run when it is back, so the answers wait for the next sync
+
+**Found:** at the build of #2011, U1229, 2026-12-29.
+
+**The mechanism.** A batch asks for one run, which starts once the answers have
+stopped for a minute, five at most. The ask is held in the process. A service
+stopped with Ctrl-C runs it before it ends; one killed, restarted by launchd or
+cut off with the Mac does not, and starting the service asks for no run, since
+that would be a new trigger for the one write with no person at its gate.
+
+**Measured cost.** Driven: nothing is lost and nothing applied twice. The
+answers stay waiting in the store, the History says `waits for the next sync`,
+and the next batch, an Approve, or the menu bar app at a rekordbox quit where
+that is what they wait on, applies them once. Before U1229 the same gap was the
+seconds a run took to begin.
+
+**Closes when:** Phillip says whether a service that starts with an ask left
+over may run it. Ledger only.
+
+---
+
+## R-3276. During the minute the swipe service waits before an unattended apply, crate swipe verdicts and the menu bar app still say the answers apply at the next sync
+
+**Found:** at the review of #2011, U1229, 2026-12-29.
+
+**The mechanism.** The wait is held in the service's own process. The phone's
+History and status ask that service, so they say it. `crate swipe verdicts` and
+the menu bar app read the answers store alone, which holds no run asked for, and
+say `waits for the next sync` and `They apply at the phone's next sync`.
+
+**Measured cost.** The verb was driven by the review, the app read only. The
+answers are applied within a minute of the last one, five at most, with no
+further sync. Nothing is written wrongly. Before U1229 the same words were
+early by the seconds a run took.
+
+**Closes when:** the store records that a run is asked for, or the words say
+the next sync or a minute after the last. Ledger only.
