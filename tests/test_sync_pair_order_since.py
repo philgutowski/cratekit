@@ -2344,15 +2344,14 @@ def test_both_hold_after_a_later_skipped_sync_though_the_stopped_one_added_a_tra
     _settled_as(four, *last)
 
 
-@pytest.mark.parametrize("last, ends", (("4321", "13742"), ("1234", "12374")), ids=("another order", "as Tidal"))
-def test_a_track_rekordbox_never_held_is_none_taken_out_though_a_sync_skips_a_side_after_the_stop(four, last, ends):
-    """7 is on Tidal alone, and 4 was moved past it and nothing else."""
+def test_a_track_taken_out_that_the_last_whole_sync_did_not_hold_is_none_taken_out(four):
+    """7 came from Tidal by a sync that skipped a side, and 4 was moved past it and nothing else. As it ended before."""
     four.provider.members.append("t7")
-    _told(four, "rekordbox 2134", "skips rekordbox", "unread 4", "account 21374", "rekordbox 1234", "older skips rekordbox")
-    _told(four, "rekordbox 1324", "before skip", "skips rekordbox")
-    assert "7" not in four.held
-    _told(four, f"rekordbox {last}", "unread", "syncs", "syncs")
-    _settled_as(four, *ends)
+    _told(four, "unread 4", "skips rekordbox", "account 12374", "rekordbox 2134", "older skips account")
+    _told(four, "rekordbox 13247", "before skip", "skips account")
+    four.takes_off("rekordbox", "7")
+    _told(four, "rekordbox 4321", "unread", "syncs", "syncs")
+    _settled_as(four, "1", "3", "2", "7", "4")
 
 
 def test_a_track_taken_out_that_only_the_stops_own_moves_passed_leaves_the_move_to_lead(four):
@@ -2451,12 +2450,14 @@ def test_a_track_moved_last_on_tidal_past_those_rekordbox_holds_leads_though_one
 
 
 def test_a_move_past_a_track_rekordbox_does_not_hold_yet_made_last_on_tidal_stays(four):
-    """Review 6. 4 was moved past 6, which Tidal alone holds, after rekordbox was put as the stop found Tidal."""
-    _told(four, "unread 2", "account 2134", "rekordbox 3214", "older skips account", "rekordbox 3241", "move 2")
-    _told(four, "rekordbox 1432", "syncs", "skips rekordbox")
-    four.provider.members.append("t6")
-    _told(four, "skips rekordbox", "rekordbox 2134", "account 21436", "unread", "syncs", "syncs")
-    _settled_as(four, "2", "1", "4", "3", "6")
+    """Review 6. 6 is on Tidal alone, and 1 was moved past it and others after rekordbox was put as it is."""
+    _told(four, "unread 1", "account 2314", "rekordbox 1324", "older skips account", "rekordbox 3412", "skips account")
+    _told(four, "rekordbox 2143", "pending", "skips rekordbox")
+    assert _tidal(four) == "2431"
+    four.provider.members.insert(2, "t6")
+    four.takes_off("rekordbox", "3")
+    _told(four, "rekordbox 214", "account 24316", "unread", "syncs", "syncs")
+    _settled_as(four, "2", "4", "1", "6")
 
 
 def test_a_move_the_stop_does_not_show_past_any_track_leads_as_before(four):
@@ -2521,8 +2522,8 @@ def test_rekordbox_put_as_tidal_stands_after_two_later_skipped_syncs_is_undone_o
     _settled_as(four, *last)
 
 
-def test_neither_question_is_asked_once_a_later_sync_kept_an_order_of_its_own(four):
-    """The first sync since put the stopped order on Tidal, and the second was finishing nothing. As it ended before."""
-    _told(four, "unread 2", "account 1342", "rekordbox 4123", "older skips account", "rekordbox 2314", "before skip")
-    _told(four, "skips rekordbox", "skips rekordbox", "rekordbox 1342", "unread", "syncs", "syncs")
-    _settled_as(four, "3", "1", "4", "2")
+def test_neither_question_is_asked_once_a_later_sync_took_an_order_of_its_own(four):
+    """The first sync since took the order made on Tidal after the stop, and the next was finishing nothing. As before."""
+    _told(four, *KEPT_THEN, "before skip", "account 4123", "skips rekordbox", "skips account")
+    _told(four, "rekordbox 1243", "unread", "syncs", "syncs")
+    _settled_as(four, "4", "1", "3", "2")
