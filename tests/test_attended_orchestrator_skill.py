@@ -526,3 +526,17 @@ def test_readiness_lists_every_permission_and_holds_nothing_on_a_dialog(text):
     assert "with any backup the ages call for already running in the background" in asks
     assert "but the one request for full screen control the plan named" in asks
     assert "one nobody answers is recorded and not sent again until he writes" in asks
+
+
+def test_the_sitting_lists_the_playlists_it_made_as_it_closes(text, flat):
+    """U1241: from the sitting's start, both sides, before the last record, whose form names none."""
+    end = text.split("\n## 5. Before the end", 1)[1]
+    step = " ".join(end[end.index("4a. "): end.index("4b. ")].split())
+    assert "scripts/sitting_playlists.py --since <START> --account --json" in step
+    assert "Before the sitting's last record branch is cut" in step
+    assert "carries what `--show FILE --record` prints" in step
+    assert "one the session did not make is left alone" in step
+    assert "the sitting number, the time it started" in flat
+    script = (REPO_ROOT / "scripts" / "sitting_playlists.py").read_text()
+    for flag in set(re.findall(r"--[a-z]+", step)):
+        assert f'"{flag}"' in script, flag

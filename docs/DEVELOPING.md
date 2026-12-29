@@ -120,6 +120,13 @@ Nothing merges until all three are clean:
   agreement with rekordbox; the detector reads no key since U343, so its rows
   count as unkeyed. After a change to `analysis/detect.py`, `separation.py`
   or `light.py`, re-run them and replace the numbers those modules quote.
+- `scripts/sitting_playlists.py --since TIME` lists every playlist made in
+  rekordbox since a time, and on the account with `--account`, with the run
+  whose session record made it or `no record` (U1241). It only reads.
+  `--json` prints a listing to keep, `--earlier FILE` shows a copy an earlier
+  one held, `--show FILE` prints a kept one, and `--record` prints it with no
+  name for a public record. A verb that records no playlist identifier leaves
+  its playlist reading `no record`, with the run that was going beside it.
 
 ## The refactor's measure and its two checks
 

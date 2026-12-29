@@ -651,6 +651,7 @@ class TidalCatalogue:
                     name=str(getattr(playlist, "name", "") or ""),
                     tracks=count if isinstance(count, int) and not isinstance(count, bool) else None,
                     updated=_stamp(getattr(playlist, "last_updated", None)),
+                    created=_stamp(getattr(playlist, "created", None)),
                 )
             )
         return tuple(own)

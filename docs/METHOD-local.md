@@ -241,6 +241,13 @@ writes `main` at any hour:
    the same files, merge `origin/main` in again just before the merge, and
    run the battery once more if it moved.
 4. Close the card with a comment naming the record's commit.
+5. Before the session ends, list every playlist made since it began, so none
+   made for a test is left behind unsaid (U1241):
+   `.venv/bin/python scripts/sitting_playlists.py --since <START> --account`,
+   with rekordbox closed. It only reads, it lists first the ones no session
+   record says a run made, and it never says whose one is. CLAUDE.md's rule on
+   test playlists says what goes; the `attended-orchestrator` skill's step 4a
+   is how a whole sitting runs it and what its record carries.
 
 **The standing macOS battery, decided by Phillip on 2026-11-24.** The cloud
 runs on Linux, so the tests bound to the machine (METHOD's battery on
