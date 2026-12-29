@@ -55,7 +55,7 @@ Layer: modules.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Any
@@ -287,9 +287,12 @@ def _end_unsure(held: Any, write: Any) -> bool:
     return kept is None or not (kept.finished and kept.finishing == write.run_id)
 
 
-def maybe_old_end(held: Any, write: Any, ids: Sequence[str]) -> bool:
-    """Whether ``ids``, shown as ``write``'s moves leave the account, may be from before them (R-3085)."""
-    return _end_unsure(held, write) and pair_stopped.may_be_from_before(write, ids)
+def maybe_old_end(held: Any, write: Any, ids: Sequence[str], put_anew: Collection[str] = ()) -> bool:
+    """Whether ``ids``, shown as ``write``'s moves leave the account, may be from before them (R-3085).
+
+    ``put_anew`` is :func:`pair_stopped.may_be_from_before`'s.
+    """
+    return _end_unsure(held, write) and pair_stopped.may_be_from_before(write, ids, put_anew)
 
 
 def stored(readable: intake_cli.Readable) -> dict[str, Any] | None:

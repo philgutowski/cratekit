@@ -781,7 +781,8 @@ def _order_ways(one: PairPlan, held: Any, left: Any, account_after: Sequence[str
     WHAT EARLIER SYNCS READ AND HELD IS KNOWN TOO, once this one says where the account
     stands: as this write left it, or as a stopped order was found finished. Where a plan
     took an order two readings agree on, only what was read before those: the last reading may be
-    a person's order, and this list one served late. Never the order it stands in now.
+    a person's order, and this list one served late. Never the order it stands in now. One may hold a
+    track its list lacked, where a stop's moves leave it (R-3143).
     """
     ways = list(held.order_ways)
     if not ways and held.order_left is not None:
@@ -2072,8 +2073,12 @@ def _write_account(
             # that a write whose adds were all answered makes.
             steps.mark(STEP_DATES, {**own_dates(), **(steps.get(STEP_DATES) or {})})
             # THE ORDER THESE LEAVE, which has no track the account refused or never took.
-            stood = pair_stopped.stood_before((way for _until, way in one.ways_gone), end)
-            steps.mark(STEP_MOVING, pair_stopped.moving_step(at=at, start=start, end=end, stood=stood))
+            gone = [way for _until, way in one.ways_gone]
+            stood = {
+                "stood": pair_stopped.stood_before(gone, end),
+                "stood_short": pair_stopped.stood_short(gone, end),
+            }
+            steps.mark(STEP_MOVING, pair_stopped.moving_step(at=at, start=start, end=end, **stood))
             steps.carry()
             moves_sent.append(end)
 
@@ -2084,7 +2089,7 @@ def _write_account(
                 steps.mark(
                     STEP_MOVING,
                     pair_stopped.moving_step(
-                        at=at, start=start, end=end, sent=sent, landed=landed, sent_at=timestamp(), stood=stood
+                        at=at, start=start, end=end, sent=sent, landed=landed, sent_at=timestamp(), **stood
                     ),
                 )
                 steps.carry()
