@@ -772,11 +772,15 @@ def test_the_status_reads_this_phones_count_and_the_last_runs_reason(served, mon
 def test_the_status_says_a_run_under_way_until_it_ends(served):
     from cratekit.swipe import auto_apply
 
-    release = threading.Event()
-    served.runner = auto_apply.Runner(served.cfg, lambda _cfg: release.wait(10))
+    entered, release = threading.Event(), threading.Event()
+    # Its wait for the answers to stop is long over (U1229), so the run is under way.
+    now = iter(range(0, 100_000, 1000))
+    served.runner = auto_apply.Runner(
+        served.cfg, lambda _cfg: (entered.set(), release.wait(10)), clock=lambda: next(now))
     phone, token = _pair(served)
     assert _get(served, f"{API}/status", token).json()["applying"] is False
     assert _post(served, f"{API}/answers", _batch(_answer(phone, "a", "dislike")), token).status == 200
+    assert entered.wait(10)
     assert _get(served, f"{API}/status", token).json()["applying"] is True
     release.set()
     served.runner.join(10)

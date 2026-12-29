@@ -498,11 +498,13 @@ class App:
             # A run the last batch started may still be under way, or a phone's
             # Approve: the phone says so and reads again, never showing the run
             # before it as now.
-            # While a run waits for the answers to stop (U1229) and a person is needed,
-            # it is not said, so the phone still offers its Approve, which waits for nothing.
+            # A run that only waits for the answers to stop (U1229) is said where nothing
+            # holds it. Where anything does, or the last run waited, the phone says that
+            # and offers its Approve, which waits for nothing.
             "applying": self._one_apply.locked() or (
                 self.runner is not None and self.runner.busy
-                and not (self.runner.waiting and found["reason"] == status.NEEDS_PERSON)),
+                and not (self.runner.waiting
+                         and (found["reason"] != status.NONE or found["blockers"]))),
         })
 
     def _shares(self, *, phone: str, **_ignored: Any) -> Response:
@@ -580,7 +582,7 @@ class App:
         one who applied it, on which run and when (U994)."""
         if row.state is answers.State.WAITING:
             waits = auto_apply.said(last, on=self.runner is not None, kind=str(row.answer.kind))
-            if waits == auto_apply.NEXT_SYNC and self.runner is not None and self.runner.busy:
+            if waits == auto_apply.NEXT_SYNC and self.runner is not None and self.runner.waiting:
                 waits = auto_apply.SOON
             return row.reason if waits is None else waits
         found = by.get(row.arrival)

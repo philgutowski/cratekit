@@ -4370,8 +4370,8 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   (off as shipped, read when `swipe serve` starts and again before each run), each batch a phone sends
   asks for one `crate swipe apply --unattended` run once it is recorded, with
   nobody at the gate. The run starts when no new answer has come from any phone
-  for a minute, and at most five minutes after the first one that asked, so an
-  evening's swiping is applied a few times and not after every swipe (U1229);
+  for a minute, and at most five minutes after the first one that asked, so
+  steady swiping is applied every few minutes and not after every swipe (U1229);
   an Approve never waits for it. It applies the dislikes and the favourites only, since a vocals
   answer, a genre chosen and an energy band chosen wait for a person to run
   `crate swipe apply`. A
@@ -4431,7 +4431,7 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   any apply, with `. 3 answers to apply at the next sync` after the line when
   this phone's answers wait on nothing but the next sync, or `Applying your answers on the
   Mac` while a run is under way, or about to start once the swiping stops, with this phone's answers waiting, read again every five
-  seconds until it ends. While a run is only about to start and a person is needed, it says that instead, so the Approve is offered. Offline it shows the last line it read and how long
+  seconds until it ends. While a run is only about to start and something holds the answers, or held the last run, it says that instead, and the Approve is offered. Offline it shows the last line it read and how long
   ago (`, as of 3h ago`). It
   only reads, from the same facts `crate status` carries as `swipe`, and a
   revoked phone is refused it as every route. The one exception is this

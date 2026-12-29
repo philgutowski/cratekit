@@ -114,22 +114,22 @@ old = '''new=any(r.outcome != store.ALREADY_RECORDED for r in replies)'''
 new = '''new=True'''
 
 [[rows]]
-id = "S2_applying_hides_the_approve"
-description = "_status: say applying through the wait whatever is needed, so the phone hides its Approve"
+id = "S2_reason_ignored"
+description = "_status: say applying through the wait whatever held the last run, so the phone hides its Approve"
 file = "src/cratekit/swipe/service.py"
 surface = "user"
-tests = ["tests/test_swipe_apply_wait.py::test_the_status_says_applying_in_the_wait_unless_a_person_is_needed"]
-old = '''found["reason"] == status.NEEDS_PERSON'''
-new = '''found["reason"] == status.NEEDS_PERSON and self._one_apply.locked()'''
+tests = ["tests/test_swipe_apply_wait.py::test_the_status_says_applying_in_the_wait_only_while_nothing_holds_the_answers"]
+old = '''(found["reason"] != status.NONE or found["blockers"])'''
+new = '''found["blockers"]'''
 
 [[rows]]
-id = "S3_wait_never_said"
-description = "_status: never say applying in the wait, so the phone stops reading before the run"
+id = "S3_blockers_ignored"
+description = "_status: say applying through the wait with rekordbox open"
 file = "src/cratekit/swipe/service.py"
 surface = "user"
-tests = ["tests/test_swipe_apply_wait.py::test_the_status_says_applying_in_the_wait_unless_a_person_is_needed"]
-old = '''self.runner.waiting and found["reason"] == status.NEEDS_PERSON'''
-new = '''self.runner.waiting'''
+tests = ["tests/test_swipe_apply_wait.py::test_the_status_says_applying_in_the_wait_only_while_nothing_holds_the_answers"]
+old = '''(found["reason"] != status.NONE or found["blockers"])'''
+new = '''found["reason"] != status.NONE'''
 
 [[rows]]
 id = "S4_soon_unsaid"

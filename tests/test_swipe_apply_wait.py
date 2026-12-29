@@ -241,7 +241,12 @@ def test_a_service_stopped_by_hand_in_the_wait_applies_before_it_ends(
     assert "1" not in _rows(cfg) and _last(cfg).outcome == auto_apply.APPLIED
 
 
-def test_the_status_says_applying_in_the_wait_unless_a_person_is_needed(tree, db, switched, tmp_path, offline):
+@pytest.mark.parametrize(("last", "blocked"), [
+    (auto_apply.PLAN, []), (auto_apply.REKORDBOX, []), (auto_apply.BACKUP, []),
+    (None, [status.REKORDBOX_OPEN]), (auto_apply.REKORDBOX, [status.REKORDBOX_OPEN]),
+])
+def test_the_status_says_applying_in_the_wait_only_while_nothing_holds_the_answers(
+        tree, db, switched, tmp_path, offline, monkeypatch, last, blocked):
     cfg = switched
     _ready(tree, db, cfg)
     app = _app(cfg)
@@ -249,16 +254,19 @@ def test_the_status_says_applying_in_the_wait_unless_a_person_is_needed(tree, db
     entered, release = threading.Event(), threading.Event()
     app.runner.run = lambda _cfg: (entered.set(), release.wait(10))
     _send(app, cfg, phone, token, ("1", "dislike"))
-    assert _status(app, token)["reason"] == status.NONE and _status(app, token)["applying"] is True
-    with store.open_store(cfg) as held:
-        store.record_run(held, store.UnattendedRun(outcome=auto_apply.WAITED, reason=auto_apply.PLAN))
-    # The phone hides its Approve while a run is said to be under way, and this waits for one.
-    shown = _status(app, token)
-    assert (shown["reason"], shown["applying"]) == (status.NEEDS_PERSON, False)
+    free = _status(app, token)
+    assert (free["reason"], free["blockers"], free["applying"]) == (status.NONE, [], True)
+    if last is not None:
+        with store.open_store(cfg) as held:
+            store.record_run(held, store.UnattendedRun(outcome=auto_apply.WAITED, reason=last))
+    monkeypatch.setattr(status, "blockers", lambda _cfg, **_: [{"code": one, "known": True} for one in blocked])
+    # The phone says what holds the answers, and offers its Approve, only where this is false.
+    assert _status(app, token)["applying"] is False
     stopping = threading.Thread(target=app.runner.join)
     stopping.start()
     assert entered.wait(10)
     assert _status(app, token)["applying"] is True
+    assert auto_apply.SOON not in {why for _state, why in _history(app, token).values()}
     release.set()
     stopping.join(10)
     assert _status(app, token)["applying"] is False

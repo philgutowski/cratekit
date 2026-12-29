@@ -140,7 +140,7 @@ APPLIED_KINDS: frozenset[answers.Kind] = frozenset(
 BY_A_PERSON = "waits for a person to run crate swipe apply"
 #: A waiting answer's words before any unattended run has looked at it.
 NEXT_SYNC = "waits for the next sync"
-#: The same, while a run a batch asked for has yet to settle it (U1229).
+#: The same, while the run a batch asked for waits for the answers to stop (U1229).
 SOON = "waits for the swiping to stop for a minute, then it applies"
 
 
@@ -317,7 +317,7 @@ class Runner:
     clock: Callable[[], float] = time.monotonic
 
     def __post_init__(self) -> None:
-        #: Notified when a kick or a stop may move the start.
+        #: Notified when a stop ends the wait; a kick only ever puts the start off.
         self._lock = threading.Condition()
         self._pending = False
         self._busy = False
@@ -341,7 +341,6 @@ class Runner:
                 self._latest = now
             self._pending = True
             if self._busy:
-                self._lock.notify_all()
                 return
             self._busy = True
             # Not a daemon: a service told to stop waits for the run under way,
