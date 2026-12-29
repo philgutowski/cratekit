@@ -1316,3 +1316,41 @@ The same for a track a second stop added, whose place the first stop's moves do 
 **Measured cost.** Synced as 1, 2, 3, 4; 2 and 3 withdrawn and back last over a skipped sync; 4 taken off Tidal, a sync with rekordbox skipped, 4 put back second, then 2 and 3 read: both sides end 1, 2, 3, 4 and not 1, 4, 2, 3. The same with the withdrawn track itself taken off and put back last. A place in the order, no track or row.
 
 **Closes when:** `_held_since` asks the same lists `_held_beside` does. Ledger only, by METHOD's rule on sync order findings.
+
+---
+
+## R-3262. An issue the owner did not open is never offered, and still counts in the order the queue offers cards, in the audit and in the ready label
+
+**Found:** at the review of #2003, U1221, 2026-12-29.
+
+**The mechanism.** U1221 lists a card the owner did not open with why and never offers it. Four smaller readings in `scripts/board.py` still take every issue: `build_graph` counts it among the cards another one releases, which is what `next` and `cloud` rank by; `repointed_residuals` compares its title to the ledger, so `audit` can exit 2 on it; a sync gives a unit card of that kind the ready label; and `next`, when no other card is ready, says every open unit waits on another one under the line that lists it.
+
+**Measured cost.** Driven on made up issues: the order of two cards changed, the audit printed a contradiction, the label was written. The card offered is still the owner's and nothing of the other body is printed. All 1,266 issues on the live board on 2026-12-29 were the owner's, so no live board shows it. All four predate the unit but the last line.
+
+**Closes when:** those four read only the cards the owner opened. Ledger only: nothing is lost, no card is offered that should not be, and no live card is of this kind.
+
+---
+
+## R-3263. Back online with a sheet open, Sift's deck waits for its own retry, up to about half a minute
+
+**Found:** at the review of #2010, U1228, 2026-12-29.
+
+**The mechanism.** The `online` listener at the end of `src/cratekit/swipe/web/app.js` asks the deck to look again only where the screen is `deck`, so a connection that returns while any sheet covers the deck asks for nothing. The deck then waits for the queue's own retry, which backs off to 30 seconds. U1228 left it, since its card changes the page for Stats alone and this is the same under all four sheets.
+
+**Measured cost.** Driven in Chromium against the fake, with an empty pack and the retries backed off: with no sheet open the card shows at once; with the source sheet or Stats open, and closed 0.7 seconds after the connection came back, the deck went on loading for about 31 seconds more. Nothing is lost and the deck recovers alone. The same on `main` before U1228.
+
+**Closes when:** the listener reads `deckShown()`, which the reviewer drove in a copy and which showed the card at once under both sheets, with a scenario over every sheet. Ledger only.
+
+---
+
+## R-3264. The direction check between features misses an import that only a package's own initializer makes, and a name reached through another module that is also imported for typing
+
+**Found:** at the review of #2009, U1227, 2026-12-29.
+
+**The mechanism.** `scripts/refactor_measure.py` reads what an import statement names. Importing `cratekit.swipe.apply` also runs `cratekit/swipe/__init__.py`, and `largest_circle` does not follow that, so a circle closed only by an initializer is not counted. And `upward` drops a name read off a module the file also imports under `TYPE_CHECKING`, taking it for an annotation's, so `plan.apply.other()` at runtime beside a type only import of `swipe.apply` is not found.
+
+**Measured cost.** None today. With every initializer's import added the largest circle on the tree of `b427bd02` is still 83, and the one use the second reading drops, in `intake/native.py`, is an annotation. Both shapes were driven on made up modules.
+
+Beside R-2043, open, a third shape of the same measure: a module handed over other than by a top level import.
+
+**Closes when:** the circle follows the initializers an import runs, and a use says which local name it was read from. Ledger only: no person using a verb pays for it.
