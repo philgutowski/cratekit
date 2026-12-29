@@ -775,7 +775,9 @@ runs the action reads `Preparing the review...`, the window says the review is
 rehearsed on a copy and nothing is changed yet, and it starts nothing more,
 and it, Sync, the app's own apply and Back up now hold each other. A review already
 waiting at its gate for under twelve hours, the backup acknowledgment's
-validity, is opened again rather than run twice. A
+validity, is opened again rather than run twice; one left there over the
+removal limit (U1235) holds dislikes and favourites alone, so genres, vocals
+and energy wait for the Review after it. A
 refusal (rekordbox opened meanwhile, a backup five days old, the volume away,
 a rehearsal that fails or differs, nothing waiting) is said in an alert and
 in the Phones and swipes section, and no gate window opens.
@@ -4394,7 +4396,8 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   refuses; the phone's History names the reason beside each waiting
   dislike and favourite, and the next batch tries again. Should one of those
   other than the Trash happen in the seconds after rows have left, the run is kept as partly
-  applied, History says so, and the next run finishes the rest; a Trash that
+  applied, History says so, and the next run finishes the rest, or waits for a
+  person where that rest is over the limit below; a Trash that
   refuses at the move itself leaves that file in place, named in the run's
   report, as at a terminal. It never starts or quits rekordbox. **At most
   `swipe.auto_apply_max_removals` tracks (50) leave with nobody at the gate**
@@ -4491,7 +4494,8 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   backup, the volume away, a failed rehearsal or a Trash the service cannot
   write refuse and write nothing (one
   that stops the run after rows have left is kept as partly applied, as for a
-  sync, and the next apply finishes the rest), and
+  sync, and the next apply finishes the rest, or waits for a tap where it is over
+  the removal limit), and
   the status line in Stats, with the dot on the Stats button, says what the answers wait on (`3 answers waiting until
   rekordbox is closed`, `Waiting until rekordbox is closed on the Mac` with
   none of its own, or for the volume away or a failed rehearsal `3 answers

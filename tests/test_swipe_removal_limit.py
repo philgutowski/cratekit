@@ -231,7 +231,8 @@ def _by_the_app_when_rekordbox_quits(app, cfg, token):
 def _by_an_automatic_approve(app, cfg, token):
     reply = _approve(app, token)
     assert (reply.status, reply.json()["error"]["code"]) == (409, "approval-over-limit"), reply.body
-    assert "would remove 2 tracks, over the limit of 1" in reply.json()["error"]["message"]
+    message = reply.json()["error"]["message"]
+    assert "would remove 2 tracks, over the limit of 1" in message and message.endswith(approve.TAPPED)
 
 
 def _by_an_approve_that_says_it_was_not_tapped(app, cfg, token):
@@ -430,12 +431,13 @@ def test_more_swipes_keep_the_one_run_waiting_and_an_undo_within_the_limit_appli
     assert _at_gate() == [] and status.read(cfg)["over_limit"] is None
 
 
-def test_a_waiting_run_with_nothing_left_to_do_waits_no_more(tree, db, limited, tmp_path, offline):
+@pytest.mark.parametrize("more", [(), (("2", "dislike"),)], ids=["no answer waits", "one the plan leaves"])
+def test_a_waiting_run_with_nothing_left_to_do_waits_no_more(tree, db, limited, tmp_path, offline, more):
     cfg = limited
     app, phone, token = _served(tree, db, cfg, ("1", "dislike"), ("3", "dislike"))
     before = _database(cfg)
     assert len(_at_gate()) == 1
-    _batch(app, cfg, phone, token, ("1", "undo"), ("3", "undo"), start=5)
+    _batch(app, cfg, phone, token, ("1", "undo"), ("3", "undo"), *more, start=5)
     assert _last(cfg).outcome == auto_apply.NOTHING
     assert _at_gate() == [] and _database(cfg) == before
 

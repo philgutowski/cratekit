@@ -76,6 +76,7 @@ REVOKED = "revoked"
 NOTHING_WAITS = "nothing waits"
 #: U1235: an Approve nobody tapped, of a plan that removes more than the limit.
 OVER_LIMIT = "over the limit"
+TAPPED = "if you tapped Approve, close Sift, open it again and tap it once more"
 
 
 def counts(planned: engine.ApplyPlan) -> dict[str, int]:
@@ -193,7 +194,8 @@ def _approve(
     over = None if by_hand else _over(planned, cfg.swipe.auto_apply_max_removals)
     if over is not None:
         held = auto_apply.keep(cfg, auto_apply.over_limit("", over["remove"], over["limit"]), started)
-        return Approval(OVER_LIMIT, held.message, held)
+        # A phone's page loaded before U1235 never says a person tapped it.
+        return Approval(OVER_LIMIT, f"{held.message}; {TAPPED}", held)
     # No limit left to hold: the run must offer the digest just counted, or nothing is written.
     mine = dataclasses.replace(wiring, actor=phone)
     found = auto_apply.attempt(cfg, mine, verb=VERB, expect=digest, limit=None)

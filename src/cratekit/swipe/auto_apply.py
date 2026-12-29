@@ -19,7 +19,7 @@ any gate but the one it answers. The reason is kept in the
 answers store with the run, the phone's History reads it beside each waiting
 answer, and the next batch tries again. A refusal the pass makes after rows
 have left or favourites were placed is kept as ``partly applied``, said so,
-and the next run finishes the rest.
+and the next run finishes the rest, or waits on it where it is over the limit below.
 
 **When it starts** (U1229). A batch asks for a run, and the run starts once no
 new answer has come for :data:`QUIET_SECONDS`, and never later than
@@ -139,7 +139,7 @@ SAID: Mapping[str, str] = {
 #: A waiting answer's words after a run that stopped part way.
 PARTLY_SAID = (
     "waits: the last run applied part of its plan and then stopped; the rest applies at the next "
-    "sync, and crate restore list names the session that was written"
+    "sync, or waits for your Approve if it is over the removal limit, and crate restore list names the session that was written"
 )
 
 #: The answers an applier settles: a person's run applies all five kinds, the
