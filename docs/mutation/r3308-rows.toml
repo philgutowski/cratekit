@@ -214,7 +214,7 @@ id = "P7_stale_stays"
 description = "letting go of no pair keeps the stamps of a later database"
 file = "src/cratekit/modules/outbound/pairs.py"
 surface = "user"
-tests = ["tests/test_sync_pair_after_restore.py::test_stamps_past_the_databases_count_go_with_a_pair_that_says_none"]
+tests = ["tests/test_sync_pair_after_restore.py::test_stamps_past_the_databases_count_go_though_every_pair_counts_fewer"]
 old = '''if going or drive or document.stamps is not None:'''
 new = '''if going or drive:'''
 

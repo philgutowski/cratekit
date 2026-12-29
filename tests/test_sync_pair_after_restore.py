@@ -450,6 +450,18 @@ def test_stamps_past_the_databases_count_go_with_a_pair_that_says_none(added, cf
     assert added.account.playlists[added.made] == ALL
 
 
+def test_stamps_past_the_databases_count_go_though_every_pair_counts_fewer(added, cfg):
+    """The pair they were kept with was unpaired since, and one synced before the copy keeps its memory."""
+    held = _copy(added, "later.db")
+    _plays(added, 2)
+    pair_forget.remember(cfg, ["another-playlist"])
+    _put_back(added, held)
+    pair_forget.remember(cfg, ["another-playlist"])
+    count = added.sql("SELECT int_1 FROM agentRegistry WHERE registry_id = 'localUpdateCount'")[0][0]
+    assert pairs.PairStore(cfg)._document().stamps.upto == count
+    assert _pair(cfg, added.made).rekordbox is not None
+
+
 def _open() -> str:
     return "rekordbox"
 
