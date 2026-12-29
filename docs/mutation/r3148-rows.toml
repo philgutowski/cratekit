@@ -32,7 +32,7 @@ id = "L3_first_stop"
 description = "as_left: the first of two stops says where Tidal was found, not the last"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_since.py::test_what_the_last_of_two_stops_found_is_what_rekordbox_may_stand_in"]
+tests = ["tests/test_sync_pair_order_since.py::test_a_move_the_last_of_two_stops_found_is_none_made_since"]
 old = '''
                 _last_stop(stopped_write),
                 listed_order or account_now,
@@ -126,7 +126,7 @@ id = "L9_as_found"
 description = "_leads_past_stop: nor its standing as the stop found Tidal"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_since.py::test_both_hold_after_a_later_skipped_sync_though_the_stopped_one_added_a_track", "tests/test_sync_pair_order_since.py::test_what_the_last_of_two_stops_found_is_what_rekordbox_may_stand_in", "tests/test_sync_pair_order_since.py::test_a_track_rekordbox_never_held_is_none_taken_out_though_a_sync_skips_a_side_after_the_stop", "tests/test_sync_pair_order_since.py::test_a_track_not_read_yet_that_came_after_the_stop_says_nothing_of_the_one_that_reads"]
+tests = ["tests/test_sync_pair_order_since.py::test_both_hold_after_a_later_skipped_sync_though_the_stopped_one_added_a_track", "tests/test_sync_pair_order_since.py::test_rekordbox_put_as_the_last_of_two_stops_found_tidal_stays", "tests/test_sync_pair_order_since.py::test_a_track_rekordbox_never_held_is_none_taken_out_though_a_sync_skips_a_side_after_the_stop", "tests/test_sync_pair_order_since.py::test_a_track_not_read_yet_that_came_after_the_stop_says_nothing_of_the_one_that_reads"]
 old = '''
     if not pair_merge.order_changed([key for key in rekordbox if key in both], found):
         return False
@@ -202,7 +202,7 @@ id = "L15_no_later_sync"
 description = "_moved_by_none: what a later sync moved on Tidal reads as a person's"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_order_since.py::test_what_the_last_of_two_stops_found_is_what_rekordbox_may_stand_in", "tests/test_sync_pair_order_since.py::test_a_track_rekordbox_never_held_is_none_taken_out_though_a_sync_skips_a_side_after_the_stop", "tests/test_sync_pair_order_since.py::test_a_track_not_read_yet_that_came_after_the_stop_says_nothing_of_the_one_that_reads"]
+tests = ["tests/test_sync_pair_order_since.py::test_rekordbox_put_as_the_last_of_two_stops_found_tidal_stays", "tests/test_sync_pair_order_since.py::test_a_track_rekordbox_never_held_is_none_taken_out_though_a_sync_skips_a_side_after_the_stop", "tests/test_sync_pair_order_since.py::test_a_track_not_read_yet_that_came_after_the_stop_says_nothing_of_the_one_that_reads"]
 old = '''
             stands.append(pair_merge.distinct(map(alias, end)))
 '''

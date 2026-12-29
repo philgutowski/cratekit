@@ -2363,22 +2363,20 @@ def test_a_track_taken_out_that_only_the_stops_own_moves_passed_leaves_the_move_
     _settled_as(four, "2", "1", "3")
 
 
-@pytest.mark.parametrize(
-    "steps, last",
-    [
-        ((*KEPT_THEN, "before apply", "account 4123", "rekordbox 2314", "before skip"), "4123"),
-        # The first one's own moves are what the last found.
-        (("unread 4", "account 1243", "rekordbox 3124", "older skips account", "rekordbox 1342", "pending", "rekordbox 4213", "before apply"), "1324"),
-        (("unread 3", "account 3124", "rekordbox 3421", "older skips account", "rekordbox 2134", "move 2", "rekordbox 2341", "before apply"), "3214"),
-    ],
-)
-def test_what_the_last_of_two_stops_found_is_what_rekordbox_may_stand_in(four, steps, last):
-    _told(four, *steps)
-    assert _tidal(four) == last
-    _told(four, "skips rekordbox")
-    assert _tidal(four) != last
-    _told(four, f"rekordbox {last}", "unread", "syncs", "syncs")
-    assert "".join(four.held) == last
+def test_rekordbox_put_as_the_last_of_two_stops_found_tidal_stays(four):
+    _told(four, *KEPT_THEN, "before apply", "account 4123", "rekordbox 2314", "before skip", "skips account")
+    _told(four, "rekordbox 4123", "unread", "syncs", "syncs")
+    _settled_as(four, "4", "1", "2", "3")
+
+
+@pytest.mark.parametrize("stop", ("before apply", "before skip"))
+def test_a_move_the_last_of_two_stops_found_is_none_made_since(four, stop):
+    """Read off the first stop, whose moves were sent, the move before the second would say the order was made last."""
+    _told(four, "unread 4", "account 4123", "rekordbox 2134", "older skips account", "rekordbox 2413", "move 1")
+    _told(four, "rekordbox 2431", "account 4213", stop, "skips account")
+    four.takes_off("rekordbox", "4")
+    _told(four, "rekordbox 321", "unread", "syncs", "syncs")
+    _settled_as(four, "3", "2", "1")
 
 
 def test_rekordbox_stands_as_tidal_though_one_of_two_not_read_still_does_not_and_stands_elsewhere(four):
