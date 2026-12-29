@@ -2,9 +2,11 @@ import AppKit
 import CrateEngine
 import SwiftUI
 
-/// The swipe service, the paired phones and pairing, in the menu (U1011).
+/// The swipe service, the paired phones and pairing, in the menu (U1011)
+/// and the window (U1245).
 ///
-/// Read at launch and when the menu opens, never on the minute. Each action runs one existing `crate` verb, then shows what
+/// Read at launch, when the menu opens, and when the app is opened again or
+/// Refresh is chosen, never on the minute. Each action runs one existing `crate` verb, then shows what
 /// that verb said.
 @MainActor
 final class SwipeModel: ObservableObject {
@@ -57,15 +59,38 @@ final class SwipeModel: ObservableObject {
     }
 }
 
+/// Copies the address a phone opens, in the menu and the window.
+struct CopyPhoneAddress: View {
+    let address: String
+
+    var body: some View {
+        Button("Copy phone address") {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(address, forType: .string)
+        }
+    }
+}
+
 /// The swipe row, the Phones submenu and Pair a phone.
 struct SwipeMenuView: View {
+    @ObservedObject var model: SwipeModel
+    let waiting: Readable<SwipeFacts>?
+
+    var body: some View {
+        MenuLinesView(lines: ServiceMenu.lines(model.state.service, down: model.state.serviceDown))
+        SwipeControls(model: model, waiting: waiting)
+    }
+}
+
+/// The service's actions, the Phones menu and Pair a phone, in the menu and
+/// in the window (U1245).
+struct SwipeControls: View {
     @ObservedObject var model: SwipeModel
     /// The glance's swipe facts, for each phone's answers waiting.
     let waiting: Readable<SwipeFacts>?
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        MenuLinesView(lines: ServiceMenu.lines(model.state.service, down: model.state.serviceDown))
         ForEach(ServiceMenu.actions(model.state.service, down: model.state.serviceDown), id: \.self) { action in
             switch action {
             case .install:
@@ -119,7 +144,7 @@ struct PairingView: View {
         VStack(spacing: 12) {
             switch model.state.pairing {
             case .none, .some(.notYet):
-                Text("Choose Pair a phone in the menu.")
+                Text("Choose Pair a phone in the Cratekit menu or window.")
             case .some(.problem(let message)):
                 Label(message, systemImage: "exclamationmark.triangle")
             case .some(.value(let code)):
