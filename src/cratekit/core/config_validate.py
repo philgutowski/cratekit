@@ -52,6 +52,7 @@ from cratekit.core.config_schema import (
     REHEARSAL_THRESHOLD_KEY,
     TOOLS_DIR_KEY,
     TWIN_HOMES_KEY,
+    TWIN_NAME_HOMES_KEY,
     AcquisitionConfig,
     BackupConfig,
     OutboundConfig,
@@ -278,6 +279,7 @@ def validate(data: Mapping) -> list[str]:
     problems += _validate_export_staleness(data)
     problems += _validate_pair_skip_folders(data)
     problems += _validate_twin_homes(data)
+    problems += _validate_twin_name_homes(data)
     problems += _validate_keep_folders(data)
     problems += _validate_tools_dir(data)
     problems += _validate_pair_order_every_pair(data)
@@ -612,6 +614,28 @@ def _validate_twin_homes(data: Mapping) -> list[str]:
         if re.fullmatch(r"[0-9]{4}", name)
     ]
     return problems
+
+
+def _validate_twin_name_homes(data: Mapping) -> list[str]:
+    """The words whose playlists' twins live in a rekordbox folder (U1219): words to names."""
+    value = _dig(data, TWIN_NAME_HOMES_KEY)
+    if value is None:
+        return []
+    if not isinstance(value, Mapping) or not all(
+        isinstance(one, str) and _twin_home_name(one) for pair in value.items() for one in pair
+    ):
+        return [
+            f"{TWIN_NAME_HOMES_KEY} must be a table of words, each the first word of a "
+            f"playlist's name to the name of a rekordbox top level folder, as in "
+            f"{{ \"guest\" = \"GUEST\" }}, found {value!r}. A folder that cannot be named is "
+            f"no home, and its twins would stay where they are unsaid."
+        ]
+    words = [_folded(_twin_home_name(one)) for one in value]
+    return [
+        f"{TWIN_NAME_HOMES_KEY} names the word {word!r} more than once, case and the spaces "
+        f"around a word not counting, so which rekordbox folder it maps to is not said."
+        for word in sorted({one for one in words if words.count(one) > 1})
+    ]
 
 
 #: Characters rclone reads as a pattern in a filter, or as its escape, so a
@@ -1106,12 +1130,17 @@ def _build(cls, raw: Mapping, *, overrides: Mapping[str, object] | None = None):
 def _outbound(raw: Mapping) -> OutboundConfig:
     """The outbound section, the skip list held as a tuple and the twins' homes read only."""
     built = _build(OutboundConfig, raw)
+
+    def named(homes: Mapping[str, str]) -> Mapping[str, str]:
+        return MappingProxyType(
+            {_twin_home_name(key): _twin_home_name(top) for key, top in homes.items()}
+        )
+
     return replace(
         built,
         pair_skip_folders=tuple(str(one) for one in built.pair_skip_folders),
-        twin_homes=MappingProxyType(
-            {_twin_home_name(key): _twin_home_name(top) for key, top in built.twin_homes.items()}
-        ),
+        twin_homes=named(built.twin_homes),
+        twin_name_homes=named(built.twin_name_homes),
     )
 
 

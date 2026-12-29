@@ -45,7 +45,8 @@ gates answers it; nothing here makes it answerable by the app on rekordbox
 quit. ``summary["rotate"]`` says what came of it, under the note ``rotate``.
 
 A TWIN'S MOVE IS PLANNED THE SAME WAY (U1204), just before the rotation and
-only while ``outbound.twin_homes`` maps a folder: ``sync twins --moves`` under
+only while ``outbound.twin_homes`` maps a folder or ``outbound.twin_name_homes`` a
+word (U1219): ``sync twins --moves`` under
 its own run, rehearsed under it and left waiting at ``sync.twins.approve``, or
 no gate when no twin's home changed. Beside a landing waiting at its gate none
 is planned, since that landing may make the same folders. ``summary["twin_moves"]``
