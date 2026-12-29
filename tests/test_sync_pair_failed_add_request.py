@@ -14,7 +14,7 @@ from tidalapi.playlist import UserPlaylist
 
 from cratekit.cli.output import timestamp
 from cratekit.core import provider_gate
-from cratekit.core.cause import CratekitError
+from cratekit.core.cause import CratekitError, ProviderNoAnswer
 from cratekit.modules.outbound import account as account_module
 from cratekit.modules.outbound import pairs, tidal_account
 from cratekit.sync import held_plan, pair_read, pair_stopped, pair_write, unavailable
@@ -36,7 +36,15 @@ from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
 from tests.test_sync_pair_order import _reordered
 from tests.test_sync_pair_unconfirmed_add import Adapted, Sitting
 
-FAULTS = pytest.mark.parametrize("fault", (lost, ceiling), ids=("connection", "ceiling"))
+
+def silent() -> Exception:
+    """A request Tidal never answered, as the provider gate raises it (U1223)."""
+    return ProviderNoAnswer(LOST, unknown=True)
+
+
+FAULTS = pytest.mark.parametrize(
+    "fault", (lost, ceiling, silent), ids=("connection", "ceiling", "silence")
+)
 
 
 class Dropping(Answering):
