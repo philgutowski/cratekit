@@ -1,0 +1,250 @@
+name = "u1234"
+pass_kind = "full"
+
+[[rows]]
+id = "D1_key_rewritten"
+description = "a text that names a record is rewritten as any other"
+file = "src/cratekit/cli/record_cleanup.py"
+surface = "user"
+tests = ["tests/test_repair_records.py::test_a_record_a_digest_covers_or_an_identity_is_left"]
+old = '''why or IDENTITY
+            yield'''
+new = '''why
+            yield'''
+
+[[rows]]
+id = "D2_digest_ignored"
+description = "a record holding a digest is rewritten"
+file = "src/cratekit/cli/record_cleanup.py"
+surface = "user"
+tests = ["tests/test_repair_records.py::test_a_record_a_digest_covers_or_an_identity_is_left", "tests/test_repair_records.py::test_a_record_beside_one_that_is_left_is_still_cleaned"]
+old = '''why = why or DIGESTED'''
+new = '''pass'''
+
+[[rows]]
+id = "D3_identity_ignored"
+description = "a text under an identity's name is rewritten"
+file = "src/cratekit/cli/record_cleanup.py"
+surface = "user"
+tests = ["tests/test_repair_records.py::test_a_record_a_digest_covers_or_an_identity_is_left"]
+old = '''why or (IDENTITY if _IDENTITY_KEY.search(name) else None)'''
+new = '''why'''
+
+[[rows]]
+id = "D4_nested_document"
+description = "a document kept inside a text is cleaned as plain words, which breaks it"
+file = "src/cratekit/cli/record_cleanup.py"
+surface = "user"
+tests = ["tests/test_repair_records.py::test_a_document_kept_inside_a_text_is_still_one_afterwards"]
+old = '''if text.lstrip()[:1] in ("{", "["):'''
+new = '''if False:'''
+
+[[rows]]
+id = "D5_non_ascii_respelled"
+description = "every rewritten text is spelled in ASCII escapes"
+file = "src/cratekit/cli/record_cleanup.py"
+surface = "user"
+tests = ["tests/test_repair_records.py::test_a_document_keeps_its_spacing_its_order_its_numbers_and_its_repeated_keys"]
+old = '''ensure_ascii=spelled.group().isascii()'''
+new = '''ensure_ascii=True'''
+
+[[rows]]
+id = "C1_log_opened_plainly"
+description = "the count opens a database for writing, so it folds in a stopped command's log"
+file = "src/cratekit/cli/record_cleanup.py"
+surface = "user"
+tests = ["tests/test_repair_records.py::test_the_count_leaves_the_log_a_stopped_command_left"]
+old = '''f"{path.absolute().as_uri()}?{how}", uri=True,'''
+new = '''str(path),'''
+
+[[rows]]
+id = "C2_unread_unsaid"
+description = "a file that could not be read is counted as holding nothing"
+file = "src/cratekit/cli/record_cleanup.py"
+surface = "user"
+tests = ["tests/test_repair_records.py::test_a_file_that_cannot_be_read_is_named_and_the_rest_is_cleaned"]
+old = '''    except _UNREADABLE:
+        place.unread += 1
+        return
+    lines'''
+new = '''    except _UNREADABLE:
+        return
+    lines'''
+
+[[rows]]
+id = "C3_database_unread_unsaid"
+description = "a database that could not be read is counted as holding nothing"
+file = "src/cratekit/cli/record_cleanup.py"
+surface = "user"
+tests = ["tests/test_repair_records.py::test_a_file_that_cannot_be_read_is_named_and_the_rest_is_cleaned"]
+old = '''    except _UNREADABLE:
+        place.unread += 1
+        return
+    place.add'''
+new = '''    except _UNREADABLE:
+        return
+    place.add'''
+
+[[rows]]
+id = "C4_away_unsaid"
+description = "a drive that is away is read as a library with no records"
+file = "src/cratekit/cli/record_cleanup.py"
+surface = "user"
+tests = ["tests/test_repair_records.py::test_a_drive_that_is_away_is_said_and_never_read_as_clean"]
+old = '''return not cfg.library.root.is_dir()'''
+new = '''return False'''
+
+[[rows]]
+id = "C5_free_pages_unseen"
+description = "copies in free pages and the log are not looked for"
+file = "src/cratekit/cli/record_cleanup.py"
+surface = "user"
+tests = ["tests/test_repair_records.py::test_a_deleted_rows_words_leave_the_free_pages", "tests/test_repair_records.py::test_a_log_a_reader_holds_is_told_and_the_next_run_finishes"]
+old = '''    if not raw:
+'''
+new = '''    if raw is not None:
+'''
+
+[[rows]]
+id = "C6_snapshots_opened"
+description = "the snapshots and the rekordbox database are read"
+file = "src/cratekit/cli/record_cleanup.py"
+surface = "user"
+tests = ["tests/test_repair_records.py::test_backups_the_rekordbox_database_and_music_are_left_byte_for_byte"]
+old = '''NEVER_OPENED = frozenset({"rekordbox_db", "snapshots"})'''
+new = '''NEVER_OPENED = frozenset()'''
+
+[[rows]]
+id = "C7_every_kind_opened"
+description = "a file of any kind in a folder is opened"
+file = "src/cratekit/cli/record_cleanup.py"
+surface = "user"
+tests = ["tests/test_repair_records.py::test_backups_the_rekordbox_database_and_music_are_left_byte_for_byte"]
+old = '''if path.is_symlink() or path.suffix not in _TEXT_SUFFIXES:'''
+new = '''if path.is_symlink():'''
+
+[[rows]]
+id = "W1_payload_rewritten"
+description = "a job's frozen payload is rewritten with its cause"
+file = "src/cratekit/cli/record_cleanup.py"
+surface = "user"
+tests = ["tests/test_repair_records.py::test_a_jobs_frozen_payload_and_settings_are_left"]
+old = '''{"jobs": ("cause",),'''
+new = '''{"jobs": ("cause", "payload"),'''
+
+[[rows]]
+id = "W2_jobs_own_cause"
+description = "the cause on the job's own row is not rewritten"
+file = "src/cratekit/cli/record_cleanup.py"
+surface = "user"
+tests = ["tests/test_repair_records.py::test_a_job_that_stopped_on_one_is_cleaned_in_its_own_row"]
+old = '''{"jobs": ("cause",),'''
+new = '''{"jobs": (),'''
+
+[[rows]]
+id = "W3_hold_missed"
+description = "a hold's payload and detail are not rewritten"
+file = "src/cratekit/cli/record_cleanup.py"
+surface = "user"
+tests = ["tests/test_repair_records.py::test_a_review_item_and_a_hold_are_cleaned_and_keep_their_identity"]
+old = '''"held_offers": ("payload", "detail")'''
+new = '''"held_offers": ()'''
+
+[[rows]]
+id = "W4_no_vacuum"
+description = "the database is not written afresh"
+file = "src/cratekit/cli/record_cleanup.py"
+surface = "user"
+tests = ["tests/test_repair_records.py::test_a_deleted_rows_words_leave_the_free_pages"]
+old = '''    store.conn.execute("VACUUM")
+'''
+new = ''''''
+
+[[rows]]
+id = "W5_no_checkpoint"
+description = "the log is not emptied"
+file = "src/cratekit/cli/record_cleanup.py"
+surface = "user"
+tests = ["tests/test_repair_records.py::test_the_log_another_connection_keeps_is_emptied"]
+old = '''    store.conn.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchall()
+'''
+new = ''''''
+
+[[rows]]
+id = "W6_mode_lost"
+description = "a rewritten file takes the default permissions"
+file = "src/cratekit/cli/record_cleanup.py"
+surface = "user"
+tests = ["tests/test_repair_records.py::test_a_files_permissions_are_kept"]
+old = ''', mode=stat.S_IMODE(path.stat().st_mode)'''
+new = ''''''
+
+[[rows]]
+id = "W7_other_build"
+description = "another build's database is rewritten"
+file = "src/cratekit/cli/record_cleanup.py"
+surface = "user"
+tests = ["tests/test_repair_records.py::test_another_builds_database_is_left_and_counted"]
+old = '''if row is None or row[0] != spec.version:'''
+new = '''if row is None:'''
+
+[[rows]]
+id = "W8_one_failure_ends_it"
+description = "a file that cannot be written ends the run"
+file = "src/cratekit/cli/record_cleanup.py"
+surface = "user"
+tests = ["tests/test_repair_records.py::test_a_file_that_cannot_be_written_is_told_and_the_rest_is_cleaned"]
+old = '''except (*_UNREADABLE, CratekitError):'''
+new = '''except CratekitError:'''
+
+[[rows]]
+id = "L1_running_job"
+description = "a job still open is not asked whether it runs"
+file = "src/cratekit/cli/record_cleanup.py"
+surface = "user"
+tests = ["tests/test_repair_records.py::test_it_refuses_while_a_job_runs"]
+old = '''if state not in jobs.TERMINAL_STATES'''
+new = '''if False'''
+
+[[rows]]
+id = "L2_lock_ignored"
+description = "a lock another command holds is passed over"
+file = "src/cratekit/cli/record_cleanup.py"
+surface = "user"
+tests = ["tests/test_repair_records.py::test_it_refuses_while_another_command_holds_a_record", "tests/test_repair_records.py::test_it_refuses_while_the_job_a_quality_record_is_of_runs_again"]
+old = '''    if not had:
+'''
+new = '''    if False:
+'''
+
+[[rows]]
+id = "L3_writer_ignored"
+description = "a database another command is writing is found only at its own rewrite"
+file = "src/cratekit/cli/record_cleanup.py"
+surface = "user"
+tests = ["tests/test_repair_records.py::test_it_refuses_while_another_command_writes_a_database"]
+old = '''                    with store.immediate():
+                        pass
+'''
+new = ''''''
+
+[[rows]]
+id = "V1_apply_always"
+description = "the plain command rewrites"
+file = "src/cratekit/cli/verbs/repair_records.py"
+surface = "user"
+tests = ["tests/test_repair_records.py::test_the_plain_command_counts_each_place_and_writes_nothing"]
+old = '''applied = bool(ctx.args.apply)'''
+new = '''applied = True'''
+
+[[rows]]
+id = "V2_no_second_count"
+description = "after the rewrite the first count is told again"
+file = "src/cratekit/cli/verbs/repair_records.py"
+surface = "user"
+tests = ["tests/test_repair_records.py::test_apply_takes_every_one_out_and_no_file_keeps_its_bytes"]
+old = '''        record_cleanup.clean(cfg, places)
+        places = record_cleanup.census(cfg)
+'''
+new = '''        record_cleanup.clean(cfg, places)
+'''
