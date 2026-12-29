@@ -1,0 +1,601 @@
+{
+  "name": "r3121",
+  "pass_kind": "full",
+  "branch": "land/1942",
+  "head": "9c92f8824",
+  "when": "2026-12-29 02:42 UTC",
+  "valid": true,
+  "invalid_reason": "",
+  "baseline_collected": 34362,
+  "baseline_exit": 1,
+  "pytest_runs": 30,
+  "state_guarded": "~/.config/cratekit (0 entries); ~/.local/state/cratekit (2 entries); the names directly under / (25)",
+  "reused_rows": 0,
+  "known_failures": 28,
+  "known_source": ".cloud-battery/baseline.txt",
+  "temp_place": "disk",
+  "temp_on_disk": 0,
+  "baseline_source": "read",
+  "baseline_note": "read from the battery's verdict, `.cloud-battery/verdict.json`, written by `cloud_battery.py compare` at 2026-12-29 00:25 UTC for commit `9c92f8824a0b`: the same commit on a clean tree, the same machine, checkout and interpreter, and the same known failures file",
+  "subset_baselines": 10,
+  "control": {
+    "id": "NULL_CONTROL",
+    "description": "Automatic control: append a comment line to src/cratekit/sync/pair_plan.py. Semantically empty, so it must kill zero. Any death here means the measuring apparatus is broken, not the code.",
+    "file": "src/cratekit/sync/pair_plan.py",
+    "kind": "null-control",
+    "surface": "maintainer",
+    "pairs_with": null,
+    "fingerprint": "9887a4846bb18fd7",
+    "subset": null,
+    "subset_reason": "full suite",
+    "status": "zero",
+    "deaths": 0,
+    "collected": 34362,
+    "baseline_collected": 34362,
+    "collect_drift": false,
+    "collect_errors": [],
+    "killed": [],
+    "promoted": false,
+    "subset_deaths": null,
+    "note": "measured on the full suite",
+    "runs": 1,
+    "head_verified": true,
+    "old": "",
+    "new": "\n# mutation driver null control, restored automatically\n"
+  },
+  "rows": [
+    {
+      "id": "R1_never_asked",
+      "description": "plan_pair: a finish of a stop that wrote rekordbox follows none",
+      "file": "src/cratekit/sync/pair_plan.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "8be21b3b86709306",
+      "subset": [
+        "tests/test_sync_pair_unread_place.py::test_one_put_back_exactly_where_that_stop_had_it_goes_back"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_pair_unread_place.py::test_one_put_back_exactly_where_that_stop_had_it_goes_back"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "if ordered.written and not (finishing_still and stopped.leader == pair_merge.REKORDBOX):",
+      "new": "if False and not (finishing_still and stopped.leader == pair_merge.REKORDBOX):"
+    },
+    {
+      "id": "R2_after_a_later_sync",
+      "description": "plan_pair: asked after a sync that finished the stop by rekordbox's order",
+      "file": "src/cratekit/sync/pair_plan.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "2d423d35c7a844bd",
+      "subset": [
+        "tests/test_sync_pair_unread_place.py::test_nor_is_that_order_undone_after_a_sync_that_skipped_a_side"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 2,
+      "baseline_collected": 2,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_pair_unread_place.py::test_nor_is_that_order_undone_after_a_sync_that_skipped_a_side[account]",
+        "tests/test_sync_pair_unread_place.py::test_nor_is_that_order_undone_after_a_sync_that_skipped_a_side[rekordbox]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "if ordered.written and not (finishing_still and stopped.leader == pair_merge.REKORDBOX):",
+      "new": "if ordered.written:"
+    },
+    {
+      "id": "R3_since_the_start",
+      "description": "plan_pair: a stop that sent moves is judged from where they began, not from where they settled",
+      "file": "src/cratekit/sync/pair_plan.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "7780dd7acdb67d9a",
+      "subset": [
+        "tests/test_sync_pair_unread_place.py::test_after_a_stop_among_its_moves_that_wrote_rekordbox_only_one_moved_since_is_followed"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 3,
+      "baseline_collected": 3,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_pair_unread_place.py::test_after_a_stop_among_its_moves_that_wrote_rekordbox_only_one_moved_since_is_followed[54213-43521]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "stood_in = [stopped_write.start if unread_unsent else kept_after.order if moved_unread else ()]",
+      "new": "stood_in = [stopped_write.start]"
+    },
+    {
+      "id": "R4_since_the_second_stop",
+      "description": "plan_pair: a second stop read beside the first is not asked where it began",
+      "file": "src/cratekit/sync/pair_plan.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "39af30903826f9b4",
+      "subset": [
+        "tests/test_sync_pair_unread_place.py::test_nor_where_that_stop_was_of_tidals_order"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_pair_unread_place.py::test_nor_where_that_stop_was_of_tidals_order"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "            if ordered is stopped_write.owed:\n",
+      "new": "            if False:\n"
+    },
+    {
+      "id": "R5_since_the_skip",
+      "description": "plan_pair: one put back since a sync that skipped a side is not followed",
+      "file": "src/cratekit/sync/pair_plan.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "cd99e20a1e9e215e",
+      "subset": [
+        "tests/test_sync_pair_unread_place.py::test_one_put_back_exactly_where_that_stop_had_it_goes_back"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_pair_unread_place.py::test_one_put_back_exactly_where_that_stop_had_it_goes_back"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "since_left = judge([order_left.account]) if finishing_still else {}",
+      "new": "since_left = {}"
+    },
+    {
+      "id": "R6_leader",
+      "description": "plan_pair: rekordbox's order leads still where it led that stop",
+      "file": "src/cratekit/sync/pair_plan.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "26e68619cb4b8fe6",
+      "subset": [
+        "tests/test_sync_pair_unread_place.py::test_one_put_back_exactly_where_that_stop_had_it_goes_back"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_pair_unread_place.py::test_one_put_back_exactly_where_that_stop_had_it_goes_back"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "judged = stopped = replace(stopped, leader=pair_merge.ACCOUNT)",
+      "new": "judged = stopped"
+    },
+    {
+      "id": "R7_by_the_stops_add",
+      "description": "plan_pair: the moved track is placed by the track the stop added too",
+      "file": "src/cratekit/sync/pair_plan.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "90563dfba168b207",
+      "subset": [
+        "tests/test_sync_pair_unread_place.py::test_the_same_where_the_first_stop_sent_moves"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_pair_unread_place.py::test_the_same_where_the_first_stop_sent_moves"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "began_with = [one for one in listed_order if one in stopped_write.start and alias(one) not in gone]",
+      "new": "began_with = [one for one in listed_order if alias(one) not in gone]"
+    },
+    {
+      "id": "R8_moved_past",
+      "description": "plan_pair: one with no such place is not placed by the tracks it was moved past",
+      "file": "src/cratekit/sync/pair_plan.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "1a382e5b147a0c2f",
+      "subset": [
+        "tests/test_sync_pair_unread_place.py::test_one_put_back_exactly_where_that_stop_had_it_goes_back"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_pair_unread_place.py::test_one_put_back_exactly_where_that_stop_had_it_goes_back"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "(began_with, [x for x in began_with if x in past])",
+      "new": "(began_with,)"
+    },
+    {
+      "id": "R9_tidal_place",
+      "description": "plan_pair: Tidal's order keeps the moved track behind its neighbour, whatever rekordbox does",
+      "file": "src/cratekit/sync/pair_plan.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "09135f9692da0c6f",
+      "subset": [
+        "tests/test_sync_pair_unread_place.py::test_one_put_back_exactly_where_that_stop_had_it_goes_back"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_pair_unread_place.py::test_one_put_back_exactly_where_that_stop_had_it_goes_back"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "                taking = account_stands = places\n",
+      "new": "                pass\n"
+    },
+    {
+      "id": "R10_carried_off",
+      "description": "plan_pair: a row that did not move is placed by the row before it, one moved among them",
+      "file": "src/cratekit/sync/pair_plan.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "52ed1abc5bd2e53f",
+      "subset": [
+        "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_since_a_stop_that_wrote_rekordbox_goes_where_it_was_moved"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 5,
+      "baseline_collected": 5,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_since_a_stop_that_wrote_rekordbox_goes_where_it_was_moved[14-43215-43521-43521]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "reads, staying, set(staying).difference(reads), placed_as",
+      "new": "reads, staying, (), placed_as"
+    },
+    {
+      "id": "R11_not_lifted",
+      "description": "plan_pair: the moved are not lifted out of rekordbox's order first",
+      "file": "src/cratekit/sync/pair_plan.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "947085f945fec4ea",
+      "subset": [
+        "tests/test_sync_pair_unread_place.py::test_one_put_back_exactly_where_that_stop_had_it_goes_back"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_pair_unread_place.py::test_one_put_back_exactly_where_that_stop_had_it_goes_back"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "staying = [key for key in rekordbox_keys if key not in followed]",
+      "new": "staying = list(rekordbox_keys)"
+    },
+    {
+      "id": "R12_owed_by_the_next_stop",
+      "description": "plan_pair: a stop that skips rekordbox says it owes a row followed for a move",
+      "file": "src/cratekit/sync/pair_plan.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "4dbdbc36feea9f67",
+      "subset": [
+        "tests/test_sync_pair_unread_place.py::test_one_put_back_after_a_second_stop_that_skipped_rekordbox_leaves_its_row"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_pair_unread_place.py::test_one_put_back_after_a_second_stop_that_skipped_rekordbox_leaves_its_row"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "or key in followed and key not in moved_since",
+      "new": "or key in followed"
+    },
+    {
+      "id": "R13_not_surely",
+      "description": "_finish_moved: one another's move explains as well is followed",
+      "file": "src/cratekit/sync/pair_plan.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "d7a543dc02491963",
+      "subset": [
+        "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_since_a_stop_that_wrote_rekordbox_goes_where_it_was_moved"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 5,
+      "baseline_collected": 5,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_since_a_stop_that_wrote_rekordbox_goes_where_it_was_moved[13-34215-43521-34521]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "now, surely, reads, surely=True)",
+      "new": "now, surely, reads, in_doubt=True)"
+    },
+    {
+      "id": "R14_beside_unread",
+      "description": "_finish_moved: judged by tracks that do not read too",
+      "file": "src/cratekit/sync/pair_plan.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "f1f81f9a2ea3c838",
+      "subset": [
+        "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_since_a_stop_that_wrote_rekordbox_goes_where_it_was_moved"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 5,
+      "baseline_collected": 5,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_pair_unread_place.py::test_one_moved_on_tidal_since_a_stop_that_wrote_rekordbox_goes_where_it_was_moved[14-32145-35214-35214]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "reads={alias(one) for one in finished},",
+      "new": "reads={alias(one) for one in listed_order},"
+    },
+    {
+      "id": "R15_first_release",
+      "description": "_finish_moved: placed by another release than the first then",
+      "file": "src/cratekit/sync/pair_plan.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "34d7546fe30a6a55",
+      "subset": [
+        "tests/test_sync_pair_unread_place.py::test_one_whose_first_release_left_tidal_since_a_stop_that_wrote_rekordbox_is_not_followed"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_pair_unread_place.py::test_one_whose_first_release_left_tidal_since_a_stop_that_wrote_rekordbox_is_not_followed"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        surely = {key for key in surely if then[key] == here[key]}\n",
+      "new": ""
+    },
+    {
+      "id": "R16_written_unsaid",
+      "description": "_with_owed: the second stop does not say it wrote rekordbox",
+      "file": "src/cratekit/sync/pair_stopped.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "e117244ea8ad705e",
+      "subset": [
+        "tests/test_sync_pair_unread_place.py::test_the_same_where_the_first_stop_sent_moves"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_pair_unread_place.py::test_the_same_where_the_first_stop_sent_moves"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "last.row_order, last.written)",
+      "new": "last.row_order)"
+    },
+    {
+      "id": "R17_gate_leader",
+      "description": "facts: the gate says the finish is of Tidal's order",
+      "file": "src/cratekit/sync/pair_screen.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "bf5cd0963313b923",
+      "subset": [
+        "tests/test_sync_pair_unread_place.py::test_and_that_the_order_finished_is_rekordboxs_where_it_led_the_stop"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_pair_unread_place.py::test_and_that_the_order_finished_is_rekordboxs_where_it_led_the_stop"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "lead = \"the account's\" if (one.finish_led or one.merged.leader)",
+      "new": "lead = \"the account's\" if (one.merged.leader)"
+    },
+    {
+      "id": "R18_put_back_exactly",
+      "description": "plan_pair: one put back where the stop had it is placed only by an order moved since",
+      "file": "src/cratekit/sync/pair_plan.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "295ebc08a556e04e",
+      "subset": [
+        "tests/test_sync_pair_unread_place.py::test_one_put_back_exactly_where_that_stop_had_it_goes_back"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_pair_unread_place.py::test_one_put_back_exactly_where_that_stop_had_it_goes_back"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "began_with = [one for one in listed_order if one in stopped_write.start and alias(one) not in gone]",
+      "new": "began_with = [one for one in listed_order if one in stood_in[0] and alias(one) not in gone]"
+    },
+    {
+      "id": "R19_taken_off",
+      "description": "plan_pair: a track taken off in rekordbox places the moved one",
+      "file": "src/cratekit/sync/pair_plan.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "fc188db987667d6f",
+      "subset": [
+        "tests/test_sync_pair_unread_place.py::test_a_track_taken_off_in_rekordbox_has_no_say_in_where_the_moved_one_goes"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_pair_unread_place.py::test_a_track_taken_off_in_rekordbox_has_no_say_in_where_the_moved_one_goes"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "gone = set(base.rekordbox).difference(rekordbox_keys)\n                began_with = [one",
+      "new": "gone = set()\n                began_with = [one"
+    }
+  ],
+  "dropped": []
+}
