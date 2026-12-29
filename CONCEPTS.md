@@ -532,7 +532,8 @@ Each side of a playlist pair as its last whole sync left it (account tracks
 with dates, rekordbox memberships, links). It moves only when both gates
 applied, every write landed and the account listed whole. No snapshot means a
 first sync, which only adds. Its rekordbox half is let go of when an older
-database is put back (U1220), by `restore run` or by the sync that reads the
+database is put back (U1220), by `restore run`, by `restore bare-metal` on the
+new drive's record (R-3307) or by the sync that reads the
 database's update count below the one the pair keeps, so nothing is then read as
 taken out of rekordbox; its account half stays.
 
