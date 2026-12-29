@@ -2714,3 +2714,51 @@ track stays on both sides. Before R-3281 it was so where the last whole sync had
 
 **Closes when:** the row put in again is the one the sync took out, driven through `sync pair`. Ledger only: it takes a skipped
 sync, no track is lost, and the row can be put in again by hand.
+
+---
+
+## R-3357. A whole mirror run planned again in place with --folder keeps the command of the whole one.
+
+**Found:** at the review of #2031, U1246, 2026-12-29.
+
+**The mechanism.** A run keeps the command line it began with. One begun as `organize --only mirror`, stopped at its gate and planned again as `--run RUN_ID organize --only mirror --folder NAME`, freezes the narrower plan, and every command printed for it is still the one that names no folder.
+
+**Measured cost.** Driven at the review: `crate run decide --continue` refuses, since the plan covers other folders than the command names, and nothing is written. The command with `--folder` typed again applies it.
+
+**Closes when:** a run planned again in place keeps the command that planned it. Ledger only: it fails safe, and its refusal names the folders to give.
+
+---
+
+## R-3358. A named folder that took the old name of one left out has its first answer refused as stale.
+
+**Found:** at the review of #2031, U1246, 2026-12-29.
+
+**The mechanism.** The gate records the named folder's rename, `account_mirror._read`, before it asks. When a folder left out was renamed too, onto the name the first one had, its tie reads differently once that is recorded, and the plan the answer rebuilds has another digest.
+
+**Measured cost.** Driven at the review: the answer is refused `decision-stale` though nothing moved, and nothing is written. The next plan and its answer go through.
+
+**Closes when:** the answer's tie is read from the plan's own frozen one, or the rename is recorded by the apply. Ledger only: one refused answer, on two renames at once.
+
+---
+
+## R-3359. A named mirror run does not count a folder the library refuses as one it left out.
+
+**Found:** at both reviews of #2031, U1246, 2026-12-29.
+
+**The mechanism.** `mirror_scope.narrowed` keeps the folders left out that could be read. One the library refuses, such as two folders of one name, is in neither list, so with every other genre folder named nothing is held for it, nothing is remembered, and a track moved into it is not said to have moved.
+
+**Measured cost.** Driven at the reviews: the track is taken off its old playlist, as a mirror naming no folder does, and the step does not say where it went; and an edit on the refused folder is decided by the next full run by its dates. A run naming no folder writes past a refused folder the same way.
+
+**Closes when:** a refused folder is counted as one not read, by a run over named folders and by a whole one. Ledger only.
+
+---
+
+## R-3360. A release the service replaced stays beside the new one after a named mirror run put it on another playlist.
+
+**Found:** at the second and third reviews of #2031, U1246, 2026-12-29.
+
+**The mechanism.** `mirror_swaps.find` tells no swap while the old release is still listed on any mirrored playlist (U1242). When the service replaced a release, the library then moved its row to a folder a run names, and the account still takes the old release, that run puts the old one on, since the playlists listing the new one are left out and not read. The next full run finds the old release listed and follows no swap.
+
+**Measured cost.** Driven at the reviews: the new release stays where the service put it and the old one on the named playlist, each named and held on every full run. The library's place and genre do not change, and nothing is downloaded, though one line on the account fact can say the new one is queued. Taking the new release off the playlist the track left, then putting it in place of the old one, settles it whole; the old one taken off first reads as the track put back, and rekordbox follows, as it does with no folder named when the service replaces a release on some playlists only (R-3323). Remembering what a named run put on was tried and taken out: it followed a release a person swapped by hand, and lost an edit made after an unanswered gate. Keeping the old name in the snapshot on a run over every folder too was tried and taken out: it undid a person's later move on the account each time.
+
+**Closes when:** a named run can tell that the release was replaced before it puts it on, or the full run can tell its own listing apart by playlist. Ledger only: it is named, and has a way out the guide gives.
