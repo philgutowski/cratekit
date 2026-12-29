@@ -313,6 +313,8 @@ def test_the_scenarios_cover_the_brief() -> None:
         "several_phones",
         # U1079: the phone cannot reach the Mac.
         "reach_banner", "reach_refused", "reach_nothing_unsent",
+        # U1229: a run that waits for the swiping to stop is read when it starts.
+        "status_after_wait",
     }
 
 
@@ -596,3 +598,15 @@ def test_every_sheet_is_in_the_one_list_the_deck_reads_and_the_cache_moved_for_u
     assert script.count("deckShown()") == 3, "defined once, read by the drawing and by the clip"
     worker = (WEB / "sw.js").read_text(encoding="utf-8")
     assert int(re.search(r'const CACHE = "sift-shell-(\d+)";', worker).group(1)) >= 23
+
+
+def test_the_read_at_a_runs_start_sends_no_approve_and_the_cache_moved_for_u1229() -> None:
+    """U1229: while a run waits for the swiping to stop the page reads the status once,
+    when it starts, and never lets that read send an automatic Approve.
+
+    The behaviour is held by the browser scenario ``status_after_wait``.
+    """
+    script = (WEB / "app.js").read_text(encoding="utf-8")
+    assert "setTimeout(() => refreshStatus({ auto: false }), (startsIn + 1) * 1000)" in script
+    worker = (WEB / "sw.js").read_text(encoding="utf-8")
+    assert int(re.search(r'const CACHE = "sift-shell-(\d+)";', worker).group(1)) >= 24
