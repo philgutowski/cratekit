@@ -107,8 +107,8 @@ sitting still walks them first. The restore's gate names its own `--dry-run`
 command under `dry run`, and a rebuild is run on a disposable copy by hand.
 
 **What the phone app applied on its own** (U994): with `swipe.auto_apply` on,
-`crate swipe serve` runs `crate swipe apply --unattended` after each batch a
-phone sends, and the menu bar app runs the same run through `crate swipe serve
+`crate swipe serve` runs `crate swipe apply --unattended` once the answers a
+phone sends stop coming for a minute (U1229), and the menu bar app runs the same run through `crate swipe serve
 --apply-waiting` when rekordbox quits (U1012), each answering its gate as `app`. A sitting reads it before opening
 rekordbox: `crate swipe verdicts --state applied` lists each answer applied,
 its `applied_by` naming the run, the actor (`app` for the service or the menu bar app) and the
@@ -279,13 +279,16 @@ installed, and writes the line above into its job log, its run summary and its
 its line names the failing ids new since the run before and those gone since
 it, read from the ids each run keeps in an Actions cache entry, or says that
 no earlier run's ids were found, which is no comparison and never nothing
-new. It settles the rest of what a clean macOS settles. It cannot settle what
-reads this Mac (the timing calibration's magnitude, which a runner refuses to
-size a threshold from while its test proves the file's shape there, the
-library volume, the live account, rekordbox, the keychain). Since U1175 a
-green line means a clean macOS passed the whole battery, analysis included; a
-red one is read by its new ids first, each against the ledger, never filed whole. A sitting reads its last
-verdict on the Actions page and runs the standing battery for what it leaves. Whether a green
-nightly verdict stands in for the standing battery on a merge is Phillip's
-call at the next sitting; until then the standing battery is still run.
+new. It runs in two parts at once (U1222), and the line is its last job's, over
+both: a part cut off or missing reads `suite missing` and red. It settles the
+rest of what a clean macOS settles. It cannot settle what reads this Mac (the
+timing calibration's magnitude, which a runner refuses to size a threshold from
+while its test proves the file's shape there, the library volume, the live
+account, rekordbox, the keychain). Since U1175 a green line means a clean macOS
+passed the whole battery, analysis included; a red one is read by its new ids
+first, each against the ledger, never filed whole. A sitting reads its last
+verdict on the Actions page and runs the standing battery for what it leaves.
+Whether a green nightly verdict stands in for the standing battery on a merge
+is Phillip's call at the next sitting; until then the standing battery is still
+run.
 
