@@ -599,6 +599,14 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     if not first_sync and based_on is None:
         # NEVER WHILE A STOP IS ON RECORD, one that leaves no order to finish among them (R-3081).
         put_in = _put_in_for(content_of, links, certain=certain)
+        if order_kept or not unread_keys:
+            # NOR BESIDE A TRACK THAT DOES NOT READ where the account's order is never written: the new
+            # row moves the snapshot, which would take in a place given to that track there and not here.
+            members = {member.content_id for member in base_members}
+            put_in = {
+                **_put_in_before(reader, held.matched, members, content_of, links, codes=codes, certain=certain),
+                **put_in,
+            }
 
     def order_keys(content_ids: Sequence[str]) -> tuple[str, ...]:
         return _order_keys(content_ids, put_in, as_key=as_key)
@@ -3025,6 +3033,47 @@ def _put_in_for(
     return {matches[track]: (remote_key(track), links[track]) for track in certain(matches)}
 
 
+def _put_in_before(
+    reader: _Reader,
+    matched: Mapping[str, Mapping[str, str]],
+    members: Collection[str],
+    content_of: Mapping[str, str],
+    links: Mapping[str, str],
+    *,
+    codes: Mapping[str, str],
+    certain: Callable[[Mapping[str, str]], Collection[str]],
+) -> dict[str, tuple[str, str]]:
+    """Each row of the last snapshot (``members``) put in for another as :func:`_put_in_for`'s are, and gone since, with the key it was read as and the row there now (R-3196).
+
+    ONLY WHERE THE PAIR'S RECORD NAMES IT for the track, for no other, and no third row beside it and
+    the one there now (``matched``), which a sync that skipped a side may have seen stand for the
+    track in the order it left. And where it carries the track's ISRC still, its collection row
+    the same one, as the row there now does and no other in the playlist (``certain``). NEVER WHERE
+    THAT RECORD NAMES THE LINKED ROW: it stood beside this one, or such a sync saw it put in and
+    may have made the link. Nor one another release was linked to since, which it may have stood for.
+    """
+    named = Counter(row for one in matched.values() for row in one)
+    was: dict[str, str] = {}
+    for track, rows in matched.items():
+        if track not in links or links[track] in rows or remote_key(track) not in content_of:
+            continue
+        stood = [row for row in rows if row in members]
+        before = [row for row in rows if row != content_of[remote_key(track)]]
+        if len(stood) == 1 and stood == before and named[stood[0]] == 1 and stood[0] not in links.values():
+            was[track] = stood[0]
+    if not was:
+        return {}
+    gone = playlist_pair.content(reader.db, was.values())
+    marks = playlist_pair.marks(reader.db, was.values())
+    now = {
+        track: content_of[remote_key(track)]
+        for track, row in was.items()
+        if row in gone and matched[track][row] == marks.get(row)
+        and codes.get(track, "") == _code(reader.cfg, gone[row])
+    }
+    return {was[track]: (remote_key(track), now[track]) for track in certain(now)}
+
+
 def _rows_for(
     cfg: config.Config,
     known: Mapping[str, str],
@@ -3137,7 +3186,7 @@ def _order_keys(
     """The keys of the rows a side stood in, for who changed its order alone (R-3113).
 
     A row ``put_in`` for one its track's link still names stood as that track there too,
-    unless the linked one stood beside it.
+    unless the linked one stood beside it, or the one put in for it since (R-3196).
     """
     return tuple(
         put_in[one][0] if one in put_in and put_in[one][1] not in content_ids else as_key(one)

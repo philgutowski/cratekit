@@ -152,6 +152,7 @@ final class StatusFixtureTests: XCTestCase {
         XCTAssertEqual(facts.reason, .rekordboxOpen)
         let last = try XCTUnwrap(facts.lastApply)
         XCTAssertEqual(last.removed, 1)
+        XCTAssertEqual([last.vocals, last.energy], [0, 0])
         let shown = try texts("status_swipes_waiting")
         XCTAssertEqual(shown.first,
             "swipes-waiting: a phone's answers wait, the last unattended run found rekordbox open or a backup stale")

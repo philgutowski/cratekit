@@ -1978,3 +1978,28 @@ def test_the_diagnostic_survives_a_record_every_other_reader_refuses(cfg, adopte
     assert result["summary"]["record_readable"] is False
     assert converge_cli.MATCHING not in {entry["status"] for entry in result["checks"]}
     assert any(entry["key"] == "record.unreadable" for entry in result["checks"])
+
+
+def test_converge_refuses_a_tree_the_registry_does_not_hold(cfg):
+    """U1225: it ended in an internal error. Refused by name whether or not any tree is
+    held, and a tree that is held still answers for itself alone."""
+    from tests.cli_drive import drive, drive_human
+
+    code, refused = drive(["converge", "--tree", "no-such-shelf"])
+    assert (code, refused["cause"]["reason"]) == (
+        int(ExitCode.LIBRARY_PREREQUISITE), "converge-tree-unknown")
+    assert "'no-such-shelf'" in refused["cause"]["message"]
+    assert "it holds no tree yet" in refused["cause"]["message"]
+
+    tree_registry.write(cfg, _registry("root-row-nowhere"))
+    code, refused = drive(["converge", "--tree", "no-such-shelf"])
+    assert (code, refused["cause"]["reason"]) == (
+        int(ExitCode.LIBRARY_PREREQUISITE), "converge-tree-unknown")
+    assert f"it holds {TREE_ID}" in refused["cause"]["message"]
+    assert refused["cause"]["detail"]["trees"] == [TREE_ID]
+    code, shown = drive_human(["converge", "--tree", "no-such-shelf"])
+    assert code == int(ExitCode.LIBRARY_PREREQUISITE) and "no-such-shelf" in shown
+
+    code, known = drive(["converge", "--tree", TREE_ID])
+    assert code == int(ExitCode.OK)
+    assert [check["key"] for check in known["data"]["checks"]] == [f"tree.{TREE_ID}"]

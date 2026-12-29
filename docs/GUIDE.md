@@ -341,8 +341,8 @@ the same facts as one object, `data.summary.glance`: both backup ages, whether
 rekordbox is `closed`, `open` or `unknown`, the running jobs, every run at a
 gate (with whether it writes the database and whether `crate run retire`
 would retire it), the last night pass as `crate sync night --last` reads
-it, and `swipe`: each phone's answers waiting, the last apply (when, by whom,
-and how many dislikes, favourites and genres it applied) and why answers
+it, and `swipe`: each phone's answers waiting that a review can act on (U1230), the last apply (when, by whom,
+and how many dislikes, favourites, genres, vocals answers and energy bands it applied) and why answers
 wait, one of `none`, `rekordbox_open`, `backup_stale` or `needs_person`, as
 the last unattended run recorded it, `over_limit`, null or `{remove, limit}` while
 answers wait because that run would have removed more tracks than
@@ -442,7 +442,8 @@ review`, `They wait until rekordbox is closed`, `They wait for a fresh
 backup`, `They apply at the phone's next sync`), what is in the way now (`In
 the way now: rekordbox is open; a backup is five days old or of unknown age`,
 or `Rekordbox, the backups and the volume: clear now`, U1080) and the last
-apply (`Last applied 2 days ago by the Mac app: 1 removed`, zeros left out),
+apply (`Last applied 2 days ago by the Mac app: 1 removed, 2 energy bands set`,
+zeros left out),
 under Needs you, Library, Sync and night pass, Phones and swipes, Jobs and
 Older approvals, a problem in red. Every id, code and instant the window
 showed before is still there, selectable, under a **Details** disclosure in
@@ -464,9 +465,25 @@ record, the phone's swipes, a key this app does not know), `Check the Mac's
 date and time, then back up now` for a backup recorded ahead of now, and
 `Update the app` for a word from a newer `crate`. A failed status call leads
 the list with why status could not be read. Each line stays in its own
-section too. Beside the list are Refresh and **Copy details**, which copies the
+section too. Beside the list are Refresh, always there, and, while a problem is
+listed, **Copy details**, which copies the
 verdict, every problem with its step and message, and when status was read,
 as text to hand to a session; one still there after a refresh is for that.
+
+**If you cannot see the icon**, open the app again from Finder, Spotlight or
+Launchpad: opening it while it runs opens the Cratekit window (U1245), which
+does everything the menu does, Phones and swipes holding Copy phone address,
+the swipe service, each phone's settings and Pair a phone, even while status
+cannot be read, and Quit Cratekit at its foot. A Mac whose display has a camera notch gives the menu bar less room,
+and when it is full macOS puts an icon under the notch, or off the display,
+where it is neither drawn nor clickable, while the app runs as it should. The
+window then says so in one line, as it does for an icon a menu bar manager
+hides. To make room, quit an app whose menu bar icon you do not need, or show
+Cratekit's in the manager if you use one.
+The first launch that finds its icon hidden, for some seconds within its first
+minute, opens the window by itself to say it, once and never at a later launch;
+while the icon can be seen, or its place cannot be read, launching opens no
+window. The app never moves its icon or another app's.
 
 Library carries **Back up now** (U1081), with one sentence saying what it
 does: it copies the library's files to the backup and takes a snapshot of the
@@ -560,7 +577,8 @@ the verdict in words. The same record, in colour, is the app's icon in Finder
 and on its notifications.
 
 It runs `crate --output json status` by the path in its settings, every
-minute and when the menu opens, never two status calls at once. A
+minute, when the menu opens and when the app is opened again, never two status
+calls at once. A
 call that fails (no `crate` at the path, a refusal, a non zero exit, output
 that is not an envelope, or no answer within 30 seconds) turns the icon to
 `fail` and leads the menu with what went wrong, the time it failed, and the
@@ -781,11 +799,14 @@ removal limit (U1235) holds dislikes and favourites alone, so genres, vocals
 and energy wait for the Review after it. A
 refusal (rekordbox opened meanwhile, a backup five days old, the volume away,
 a rehearsal that fails or differs, nothing waiting) is said in an alert and
-in the Phones and swipes section, and no gate window opens.
+in the Phones and swipes section, and no gate window opens. N counts only the
+answers a review can act on (U1230): one the last plan left, kept or found of no
+effect is not in it, and a review that finds nothing to apply names each such
+answer with why.
 
 Under the Phones line, the swipe menu (U1011) shows the phone's side, read at
-launch and when the menu opens and never on the minute, each fact from a verb under
-`--output json`. The swipe row reads `crate swipe serve --installed`: the
+launch, when the menu opens, when the app is opened again and on the window's
+Refresh, never on the minute, each fact from a verb under `--output json`. The swipe row reads `crate swipe serve --installed`: the
 service answering on its port, installed and not answering, or no login item
 installed, with any way the login item differs from what this build writes,
 and the address Tailscale gives the Mac, or why there is none. It offers
@@ -1268,7 +1289,7 @@ noted. A `crate swipe apply` pass, run by the swipe service or at the terminal,
 notes a disliked track's file gone to the Trash (R-2971), in the pass that took
 its row out or a later one that finished it, and a file given a genre, an energy
 band or a Peak mark chosen on the phone (R-2987). `crate tag set`, `tag rows`,
-`tag suggest`, `tag peak`, `analyze adopt`, the account's edits taken into
+`tag suggest`, `tag peak`, `tag energy`, `analyze adopt`, the account's edits taken into
 rekordbox by a sync pass, `intake unland` and `tag campaign`'s rows and suggest
 steps note theirs too (R-3000), each in its own session record. A command that keeps no such record
 notes its files in a journal of their own, `file_steps.jsonl` in the
@@ -3815,7 +3836,13 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   Tidal and could not say that you took it off: Tidal served a short list or no longer offered the
   track, or did not say, or the row could not be matched. Nor, with the track taken off Tidal, where
   the row you replaced has no ISRC or another, or the catalogue names several releases for the row put
-  in or no longer this one. Where Tidal's order
+  in or no longer this one. Under the limits on its order above, a row put in for one that was itself put in, both of
+  those still in your collection, stays where you put it in rekordbox, and so does the first where you
+  put it back (R-3196). The last sync that recorded both sides had to have the one it replaces, with
+  its track's ISRC on it still, and one by this version had to see the first in the playlist. Not in a
+  pair whose Tidal order is never written while any track of it cannot be read, nor the first put back
+  there where a sync that skipped a side saw it before, nor in any pair where such a sync saw a third
+  row of the recording. Where Tidal's order
   leads and such a track keeps rekordbox's place, it goes in Tidal's order where every other track
   stands on the side of it rekordbox has it on, whether or not another such track
   follows Tidal. A track you added on Tidal ahead of it stays ahead of it, unless
@@ -4091,7 +4118,8 @@ crate swipe unheart
   a Delete after a Keep removes it, while a removal already applied is never
   undone by a later Keep. Vocals, genre and energy each keep their own latest.
   Every answer stays in the history. `swipe verdicts` names each answer's
-  phone by its paired name (`label`), and beside a row's standing swipe the
+  phone by its paired name (`label`), says beside each waiting one why it waits
+  (`waits`), and beside a row's standing swipe the
   swipe it replaced when another phone gave that one (`reverses`), so a cross
   phone reversal shows (U1058).
 - **Undo.** Retracts that phone's last swipe on the row made at or before it, while
@@ -4101,6 +4129,29 @@ crate swipe unheart
 - **States.** `waiting`, `applied`, `kept` with its reason, or `no effect` with
   its reason. The answers live in `.cratekit/local/swipe/`, a restore
   leaves them as they are, and a fork starts without them.
+- **Still the track the phone was shown** (U1230). For every kind of answer a row
+  is the track shown when its artist and file location are the ones dealt and
+  its title is too, one leading key and tempo head apart: `crate analyze adopt`
+  gives a title its head after the phone was dealt it, so a head added, changed
+  or taken off since is the same track. Any other difference is not: a word of
+  the title, its case, a key or a tempo alone, a head at the end, a lossy
+  marker, another artist, a moved file. A dislike of such a row removes nothing.
+- **Which answers are counted as waiting** (U1230). Sift's status and Stats,
+  `crate status` and the menu bar app read one count, of the answers a pass
+  would write something for. Left out are an answer a later one replaced, a
+  genre only confirmed, and one the last plan that read it left, kept or found
+  of no effect, such as one on a row that is no longer the track shown. Each
+  stays `waiting`, and `crate swipe verdicts` and the phone's History say why.
+  What a plan said holds only while what its reason rests on does, and an
+  answer is counted again, until a plan reads it, once that changes: a dislike
+  kept by a playlist of yours rests on the rekordbox database, the keep folders
+  and what a dislike may do, a genre or an energy answer left for its file on
+  that file, one the taxonomy cannot place on the taxonomy too. One that is
+  finished, or whose row is no longer the track shown, rests on none of them
+  and stays out until a new answer or an undo reaches its row or a plan of its
+  kind finds otherwise: a phone's sync plans the swipes, and a review, an
+  Approve or Sift's Stats every kind. A plan made with the library volume away changes no
+  count.
 - **What a dislike would do.** `crate swipe plan` answers each row's
   standing dislike, the one the latest rule picks, against a read only copy
   of the database and writes nothing to it: `no effect` when the row is
@@ -4242,7 +4293,8 @@ crate swipe unheart
   refuses over once the rest has landed, leaves its answer waiting here and
   is named, and the pass goes on. A `verified` answer is a record only: it
   writes nothing, never starts a pass of its own, and reads `no effect` once
-  a pass runs. A genre the active taxonomy no longer declares is `kept` with
+  a pass runs, and so does an earlier genre answer a later one replaced, the
+  later one waiting or applied already (U1230). A genre the active taxonomy no longer declares is `kept` with
   that reason, and so is a file holding several genres. A row the pass takes
   out of the collection gets the removal alone, its genre answer `no
   effect`; a dislike kept by a playlist of yours, or left, does not hold the
@@ -4581,7 +4633,7 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   at start, after each sync and when the connection comes back, and shows it
   in the Stats sheet's The Mac card, never on the swipe screen, where a dot on
   the Stats button is the one sign that the Mac waits on something (U1048,
-  U1053). The line reads `Applied 2h ago: 9 deleted, 1 favourited` after an apply, or how
+  U1053). The line reads `Applied 2h ago: 9 deleted, 1 favourited, 2 energy bands` after an apply, or how
   many of this phone's answers wait and on what, naming every blocker the Mac
   reads now together (U1080: `3 answers waiting until rekordbox is closed and a
   fresh backup`, `3 answers waiting until rekordbox is closed`, `3 answers
@@ -4799,8 +4851,11 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   same, and the lock screen's play plays even while the app is put away.
   Putting the app away pauses the clip, and coming back plays it again
   unless it was paused by hand.
-- **Vocals and genre.** Two large buttons, Vocals and No vocals, mark the
-  model's answer and any hand answer; a hand answer outranks the model from
+- **Vocals and genre.** Two large buttons, Vocals and No vocals. The answer the
+  track is filed under now, which nobody has checked, reads "now" in a dashed
+  outline. An answer you give reads "you", and one set by hand before reads "by
+  hand" (U1247); either way "now" goes, and where you gave the other answer the dashed
+  outline stays on the one the track had. A hand answer outranks the one it had from
   the moment the Mac records it, and `crate swipe apply` sets the tag. The genre button verifies the genre with
   a tap; the button beside it opens every genre folder to choose another,
   the non electronic ones included (U1065): each genre bucket in the
@@ -4816,15 +4871,15 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   a folder that only another genre's word reaches, since choosing it would
   write that other genre. Neither button moves the card on.
 - **Energy.** Four buttons, Low, Med, High and Peak, sit under Vocals: the band
-  the model's energy level files the track in within its genre folder is
-  marked, and a tap records your band, held offline and undoable like a
-  vocals answer, without moving the card on. Peak (U1126) is never the
-  model's, since no level files a track there; a track whose file carries the
+  the track's energy level files it in within its genre folder reads "now" in a
+  dashed outline until a band is set by hand, and a tap records your band, marked "you", held offline and undoable like a
+  vocals answer, without moving the card on. Peak (U1126) never
+  reads "now", since no level files a track there; a track whose file carries the
   Peak mark shows it chosen "by hand". A genre folder with no energy
   split, one that files by source genre instead, or a taxonomy whose energy is
   not three bands, shows all four greyed, marked "no split". When the Mac could
   not read its taxonomy, or the track was carried from before this button
-  existed, they stay live with no band marked. The Mac keeps the answer, the
+  existed, they stay live with no band reading "now". The Mac keeps the answer, the
   latest standing per track, and `crate swipe verdicts` lists it waiting for a
   person: `crate swipe apply`, or a phone's Approve, moves the track to that
   band (U1024), or for Peak marks it Peak, and the unattended run leaves it
@@ -5002,13 +5057,34 @@ does not hold the batch: it is filed, and its playlist kept and named after.
   rekordbox's Genre column keeps the old word until rekordbox reads the file
   again. The first organize after the
   mirror exists reads every difference as rekordbox's.
+- **A track Tidal moves to a new release is not one you took off** (U1242).
+  When the old release leaves a mirrored playlist and a track added there
+  carries the same ISRC, the two are one swap: nothing of the track changes,
+  nothing is taken off, added back or downloaded, and the mirror follows the
+  new release from then on. The gate counts these on a line of their own,
+  `mirror releases replaced by the service`, each named, and never among the
+  edits. If you also moved the new release to another band, genre or month,
+  that move is taken as usual.
+- **A track gone from Tidal that you may not have taken off keeps its genre and
+  energy**, its heart and its INBOX batch, and is named by `mirror-edits`: one
+  whose playlist lists its ISRC under another release, one beside a track you
+  do not hold whose title is like it (which is then not downloaded either),
+  and one Tidal no longer offers, cannot say it offers, or could not be asked
+  about. It stays kept on each playlist it left until that playlist lists it
+  again, whatever Tidal says of it later; only a track Tidal could not be asked
+  about is asked about again. If you did take it off, take it off in rekordbox
+  too. Any other removal is yours, and is taken.
+- **A run that would unfile more than `swipe.auto_apply_max_removals` tracks (50)
+  waits for you**: the gate says the count first, a yes recorded by a session
+  with no terminal is not taken (`organize-over-removal-limit`), and neither
+  side is written until you approve it in the menu bar app or at a terminal.
 - A genre folder's Peak playlist is mirrored like its bands, and an edit on
   Tidal never marks a track or moves a marked one: a track moved into
   `Deep House Peak`, and any edit of a track you marked Peak (moved to a
   band, to another genre's playlist, or taken off every genre playlist), is
   named on the gate as not taken and nothing is written, since no energy
-  level files a track into Peak and only `crate tag peak` sets or clears the
-  mark. A track with no mark that you dragged into a Peak playlist in
+  level files a track into Peak and only you set or clear the mark, with
+  `crate tag peak`, `crate tag energy` or an answer in Sift. A track with no mark that you dragged into a Peak playlist in
   rekordbox does move out by an edit that puts it in a band.
 - A track with a second genre (`tag second`) sits in two genre folders, and
   an edit in one leaves the other: a band move inside either changes the
@@ -5380,6 +5456,7 @@ Electronica / Other.
 | `tag measure [FOLDER] [--sample N] [--floor N] [--seed N]` | Measures how well a small model trained on the library's own tracks names a genre, beside `tag guess`'s rule and the commonest genre; writes no genre, only its report and its kept listening. |
 | `tag second GENRE \| --clear (--row ID \| --rows-file PATH \| --playlist PATH) [--leave ID]` | Sets or clears a second genre on chosen files, which files each track into that genre's folder too, in its own energy band; writes no row. |
 | `tag peak ROW... [--from-playlist PATH] [--clear] [--leave ID] [--rehearse]` | Marks chosen tracks Peak by hand, or clears the mark, on each file, and moves each track between its energy band and its genre's Peak playlist; writes file and tree, never an energy level. |
+| `tag energy low\|med\|high ROW... [--from-playlist PATH] [--leave ID] [--rehearse]` | Puts chosen tracks in Low, Med or High by hand: the nearest level inside the band and its hand mark on each file, any Peak mark taken off, and each track moved to that band's playlist; writes file and tree, never a genre. |
 | `taxonomy alias WORD GENRE [--folder]` | Saves an unplaced genre word as an alias of a genre folder and retags the files whose one genre is that word. |
 | `taxonomy folder WORD [--like GENRE]` | Makes the word a genre folder of its own with energy bands, copying family, tempo window and rating. |
 | `taxonomy upgrade` | Adds the classes, buckets, source vocabulary tables (`[vocabulary.discogs]`, `[vocabulary.deezer]`) and the Peak band (`[energy.peak]`) the shipped template has and your copy lacks, never changing one your copy holds. A table you hold gains only the rows shipped after it, and only for a word no row, alias or tagging rule of your copy answers and a folder it has. |
@@ -5590,17 +5667,40 @@ and the filing after a landing file a marked track Peak. `adopt move` moves a
 marked track from its level's band into Peak, and takes a marked track out of
 a Peak playlist only with its genre, when you gave it another one. Sift's
 Peak button marks a track as `crate tag peak` does, at `crate swipe apply`
-(U1126), and a phone's Low, Med or High answer on a marked track takes the
-mark off and files the track in that band, so the latest answer always says
-where it is.
+(U1126), and a phone's Low, Med or High answer or `crate tag energy` on a
+marked track takes the mark off and files the track in that band, so the latest
+answer always says where it is.
 
 A track you drag into a Peak playlist in rekordbox without marking it is
 never taken out by an automatic pass: `adopt move` names it as left. It is
-not protected from your own answers, though: a phone's band answer or an edit
-on the account that puts it in a band moves it there, and the next `route
+not protected from your own answers, though: a phone's band answer, `crate tag
+energy` or an edit on the account that puts it in a band moves it there, and the next `route
 resort` also adds it to its level's band. Mark it with `crate tag peak` to
 keep it Peak. A library set up before the band shipped gets it with
 `crate taxonomy upgrade`.
+
+**A band set by hand.** `crate tag energy low 1234 5678` puts the tracks named
+in Low, and `med` or `high` in that band; `--from-playlist "Sets / Warm Up"`
+takes every track of one playlist, which is only read, and `--leave ID` holds a
+row out. It is what a Low, Med or High answer in Sift does, from the terminal,
+for a track Sift does not deal again. Behind `tag.energy.confirm` it writes the
+energy level nearest the file's own inside the band, with the hand mark that
+keeps `analyze restamp` and a landing's analysis off it, takes a Peak mark off,
+and moves the track to that band's playlist in each genre folder that files it,
+out of any other place in the genre tree that routing does not file it into, in
+one write. The gate lists each playlist it leaves and joins. A track already in the band gets the mark alone. No genre, title,
+tempo, beat grid or key is written.
+
+A row that cannot be filed there is left whole and named with why, and the rest
+are written: gone from the collection, a file that cannot be found or read, no
+genre, a genre routing leaves out of the tree, a genre whose folder has no
+energy split, no level that files into the band, or the band's playlist not in
+the tree of a folder that files the track (`route resort` makes it) or there
+twice (settle that in rekordbox). Every write is rehearsed first, as `tag
+peak`'s is: run the same command with `--rehearse`, which moves the memberships
+on a copy and writes no file, then answer the gate; an apply with no equal
+rehearsal is refused `rehearsal-required`. `crate restore run` of its session
+puts the memberships back, and each file's level, hand mark and Peak mark.
 
 **A second genre folder.** A track can sit in a second genre folder of BY
 GENRE + ENERGY beside the one its genre names, with its energy band in each.
@@ -5849,7 +5949,7 @@ crate metadata mytags-vocals [--apply | --rehearse [--if-required]]
   it in `voxdetector`, and `analyze vocals --unscored` scores only the files
   `analyze run` measured that carry no `voxlevel`; a file `analyze adopt` stamped keeps a name with no head and
   is skipped by its mark. `analyze restamp` writes the energy tag alone. A
-  level you chose on the phone (U1024) carries a hand mark, and neither writes
+  level you chose on the phone (U1024) or with `tag energy` carries a hand mark, and neither writes
   over it: `analyze run` writes the rest, `analyze restamp` reports the file
   `set-by-hand`.
   Doctor's `install.extras` row says whether `analyze vocals` can run here;
@@ -6399,7 +6499,7 @@ days are dropped.
 **Restore** puts the database and its coupled state back to a recorded write
 session. It does not undo values written into audio files, with one
 exception: the title tag, key tag, `voxlevel` and `voxdetector` an `analyze adopt` session kept, and the
-genre and its hand mark a `tag set` session kept, and the Peak mark a `tag peak` session kept, are put back, for that session and for every session after it, committed or not, the
+genre and its hand mark a `tag set` session kept, and the Peak mark a `tag peak` session kept, and the energy level and marks a `tag energy` session kept, are put back, for that session and for every session after it, committed or not, the
 earliest kept value winning, before the restore says it finished. A file that
 does not take its old tags back is named and the restore ends refused under
 `restore-tags-unwritten`; run the same restore again once it can be written.
@@ -6724,6 +6824,7 @@ ceiling stop it met is named once (U1131).
 | `tag.set.confirm` | apply | `tag set` |
 | `tag.second.confirm` | apply | `tag second` |
 | `tag.peak.confirm` | apply | `tag peak` |
+| `tag.energy.confirm` | apply | `tag energy` |
 | `tag.campaign.approve` | apply | `tag campaign` |
 | `taxonomy.upgrade.apply` | approve | `taxonomy upgrade` |
 | `taxonomy.alias.apply` | approve | `taxonomy alias` |
@@ -7048,7 +7149,7 @@ wins over the profile's preset), `[taxonomy]`, `[naming]`, `[acquisition]`,
 | `swipe.new_days` | 30 (how far back Sift's New downloads reaches by Date Added, read on the Mac) |
 | `swipe.night_clips` | 500 (how many phone clips one `crate sync night` cuts, about a second each; the rest wait for the next run) |
 | `swipe.auto_apply` | false (true applies a phone's dislikes and favourites with nobody at the gate once the swiping has stopped for a minute, U994, U1229, and when rekordbox quits with the menu bar app running, U1012) |
-| `swipe.auto_apply_max_removals` | 50 (the most tracks a run or a phone's automatic Approve may remove with nobody at the gate; a plan that removes more waits for a person, and 0 makes every removal wait, U1235) |
+| `swipe.auto_apply_max_removals` | 50 (the most tracks a run or a phone's automatic Approve may remove with nobody at the gate; a plan that removes more waits for a person, and 0 makes every removal wait, U1235; and the most an `organize` a session approves may unfile, U1242) |
 
 Each `swipe` wait is a whole number of days from 1 to 3650. `swipe.like` is
 `keep` or `playlist`, `swipe.dislike` is `remove` or `mark`, and a phone's cap

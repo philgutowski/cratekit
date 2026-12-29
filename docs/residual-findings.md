@@ -440,6 +440,8 @@ R-3082 names the same function for another cause, a stop before the reorder.
 
 **Closes when:** the row a track was last matched to is kept beside its link, so the gone row is known as that track's, driven through `sync pair`. An issue: an order a person made in rekordbox is undone and the pair said synced.
 
+**Closed 2026-12-28, #1995.** The pair's record names the rows each track was read as (`pairs.Pair.matched`, R-3195), and one gone from the playlist since is read as that track for who changed the order alone, while it and the first row are still in the collection and the match is certain (`pair_plan._put_in_before`, `docs/restart/r3196.md`). `tests/test_sync_pair_replaced_moved.py` drives it.
+
 ---
 
 ## R-3197. A row put in for another of its recording left in the collection, moved in rekordbox after a sync pair stopped among the moves it sent to Tidal, goes back where it was
@@ -1590,3 +1592,63 @@ the next sync or a minute after the last. Ledger only.
 R-3261 is the other way about in the same function: a row held where it should be let go.
 
 **Closes when:** only the rows such a track could change places with are let go, driven through `sync pair`. Ledger only, by Phillip's rule of 2026-12-27: it takes skipped syncs, and no track, row or file can be lost.
+
+---
+
+## R-3283. An error nothing expected inside one item of a job keeps its sentence and no traceback
+
+**Found:** at the build of #2008, U1226, 2026-12-29.
+
+**The mechanism.** The job driver turns whatever one item raises into that item's cause in `core/jobs_drive.py`, so the other items go on. It keeps the type and the words. The traceback file U1226 added is written where the dispatcher and the sync pass convert, in `cli/faults.py`, and `core` may not import `cli`.
+
+**Measured cost.** Read, not driven. A download or a landing whose one item fails on a defect says what was raised and never where, at night as by day.
+
+**Closes when:** an item's fault keeps its traceback the way a verb's does, with the same cutting. Ledger only: no such fault was met since the night began.
+
+---
+
+## R-3284. A night that stopped for a plain reason with tracks staged is forgotten when the next night is refused beside them
+
+**Found:** at the review of #2008, U1226, 2026-12-29.
+
+**The mechanism.** A refused firing keeps the last record only when that names a pass waiting at a gate, one the next firing continues, or, since U1226, one a fault or a kill ended. A pass stopped by an ordinary refusal after its download, such as `intake-list-unusable`, or by a provider that never answered (`provider-no-answer`, U1223), is none of them, so the next night, refused over the staged tracks, writes its own refusal in its place.
+
+**Measured cost.** Driven on fakes: a night stopped as `unavailable-transient`, and one as `intake-list-unusable`, each with a track staged, then a refused night, left no pass on the record. The same before U1226. The night's record then names no pass, so its command has to be found in `crate run show` of that night's run.
+
+**Closes when:** every stop that leaves tracks staged keeps its pass until it lands, told apart from a stop that staged nothing, which must not read as owed for ever. Ledger only.
+
+---
+
+## R-3285. Reading the record of a night that died takes the staging lock for a moment, and a pass starting then is refused
+
+**Found:** at the review of #2008, U1226, 2026-12-29.
+
+**The mechanism.** Whether a night still runs is asked of the kernel, since the words in the lock file outlive a process that died, and `flock` has no way to ask without taking. So `held_by` in `core/staging_lock.py` takes the lock and lets it go, only over a dead night's own name in the file. A pass that asks for the lock in that moment is refused as if another pass were staging, naming the dead run.
+
+**Measured cost.** Driven in a tight loop, one process looking and one taking 3,000 times, 190 were refused. In use the look is `crate doctor`, `--last`, `schedule show` or the `crate status` the app reads every minute, each holding it for one open and close, and only after a night was killed and before the next one began. The rate there was not measured.
+
+**Closes when:** the look asks without excluding, a shared lock the takers wait out for a moment, or the taker tries once more. Ledger only.
+
+---
+
+## R-3286. A playlist sync that stops part way through an order does not say where the order it had before is kept
+
+**Found:** at the review of #2006, U1224, 2026-12-29.
+
+**The mechanism.** `pair_orders.keep` writes both earlier orders before the first write, and `sync_pair` names the folder and the run in its closing message alone. A sync refused after that, its Tidal moves stopped part way for one, raises through a cause that never mentions `pair_orders`.
+
+**Measured cost.** Driven on fakes: an order stopped before its first move left one kept file, and nothing in the whole envelope named it. The command that continues the run, or the next sync, names the folder. The file is there either way, and `docs/GUIDE.md` says where. Nothing false is said and no order is lost.
+
+**Closes when:** a refusal raised after an order was kept names the folder and the run beside its steps, asserted on the envelope. Ledger only, by the board bar: nothing is lost and the guide holds the path.
+
+---
+
+## R-3287. The count of Tidal tracks that move is asked again where rekordbox is skipped, and no sync is known where it differs
+
+**Found:** at the review of #2006, U1224, 2026-12-29.
+
+**The mechanism.** R-3131 gives Tidal another order where rekordbox is skipped, so `pair_orders.account_moves` takes `rekordbox` and counts that one. `pair_screen.per_pair` and the closing message pass it, and dropping it there fails no test through the verb. The `order` item of the account gate counts the first order whatever was answered.
+
+**Measured cost.** None found. Over the 87 tests of the unread added and later order suites the two counts were compared at every call and never differed, since R-3131 moves the place of an added track alone, which is no track that moves. The function itself is held by a test.
+
+**Closes when:** a plan is found whose two orders move a different number of held tracks, and the item, the row and the message are tested on it, or the parameter is taken out of the counts. Ledger only, by the board bar.

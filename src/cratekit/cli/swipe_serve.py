@@ -136,12 +136,14 @@ def review_waiting(ctx: Any) -> Any:
     is kept, since the glance's reason is the unattended run's.
     """
     from cratekit.cli.output import load_config, timestamp
-    from cratekit.swipe import approve, auto_apply
+    from cratekit.swipe import apply_cli, approve, auto_apply
 
     started = timestamp()
-    done = auto_apply.attempt(
-        load_config(("swipe", "serve")), wiring(), verb=approve.VERB, answer=False, limit=None,
-    )
+    cfg = load_config(("swipe", "serve"))
+    done = auto_apply.attempt(cfg, wiring(), verb=approve.VERB, answer=False, limit=None)
+    if done.outcome == auto_apply.NOTHING:
+        # U1230: never a bare nothing while an answer waits that no review can act on.
+        done = dataclasses.replace(done, message=apply_cli.left_said(cfg))
     summary = _summary(dataclasses.replace(done, started_at=started, ended_at=timestamp()))
     if done.outcome == auto_apply.AT_GATE:
         summary["gate"] = auto_apply.GATE

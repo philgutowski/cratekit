@@ -25,6 +25,10 @@ Each row's standing genre answer still waiting gets the first answer that holds:
   cannot be read, the volume away included, so the answer waits for it while
   nothing else in the pass is held back.
 
+An earlier genre answer still waiting that a later one replaced settles as of no
+effect (U1230), whether the later one waits, is written on this pass or was
+applied before it arrived.
+
 And since U1065, :func:`folders`: the genre folders the phone offers, read from the
 taxonomy with the word that files each, for the service's genre route.
 
@@ -56,6 +60,7 @@ UNDECLARED = "no longer a genre the active taxonomy declares"
 ALREADY = "the file and the row already carry it"
 MULTI_VALUED = "its file holds several genres, which tag set leaves"
 UNREADABLE = "its file cannot be read, so the genre waits for it"
+REPLACED = "a later genre answer replaced it"
 NOT_READ_BACK = "its file did not read back carrying the genre, so the answer waits"
 
 
@@ -80,6 +85,8 @@ class GenrePlan:
     """Every standing genre answer answered, and ``tag set``'s plan for each genre chosen."""
 
     answers: tuple[plan.Planned, ...] = ()
+    #: The earlier answers a later one replaced (U1230).
+    replaced: tuple[plan.Planned, ...] = ()
     #: One ``tag set`` plan a genre, in the genre's order, each over its rows in arrival order.
     sets: tuple[genre_set.SetPlan, ...] = ()
 
@@ -90,8 +97,8 @@ class GenrePlan:
 
     @property
     def settled(self) -> tuple[plan.Planned, ...]:
-        """The genre answers settled with their reason: no effect and kept."""
-        return tuple(one for one in self.answers if one.answer in (plan.NO_EFFECT, plan.KEPT))
+        """The genre answers settled with their reason: no effect and kept, the replaced among them."""
+        return plan.settled(self.answers, self.replaced)
 
     @property
     def writes(self) -> bool:
@@ -108,6 +115,8 @@ def identity(planned: GenrePlan) -> dict[str, Any]:
     return {
         "answers": [one.identity() for one in planned.answers],
         "sets": [{"genre": one.genre, "digest": one.digest} for one in planned.sets],
+        # Only where an earlier answer was replaced (U1230), so a pass with none digests as before.
+        **({"replaced": [one.identity() for one in planned.replaced]} if planned.replaced else {}),
     }
 
 
@@ -155,6 +164,10 @@ def plan_genres(
     leaves removes nothing, so the genre chosen goes ahead (review round one).
     """
     dislikes = frozenset(str(one) for one in removing)
+    gone = tuple(
+        plan.Planned(arrival=one.arrival, dealt=one.answer, answer=plan.NO_EFFECT, why=REPLACED)
+        for one in answers.replaced(history, answers.Kind.GENRE)
+    )
     planned: list[plan.Planned] = []
     for recorded in waiting(history):
         one = plan.Planned(arrival=recorded.arrival, dealt=recorded.answer, answer=GENRE)
@@ -173,7 +186,7 @@ def plan_genres(
             planned.append(one)
     chosen = [one for one in planned if one.answer == GENRE]
     if not chosen:
-        return GenrePlan(answers=tuple(planned))
+        return GenrePlan(answers=tuple(planned), replaced=gone)
     tree = held(cfg, db, declared, registry)
     sets: list[genre_set.SetPlan] = []
     outcome: dict[int, plan.Planned] = {}
@@ -186,7 +199,7 @@ def plan_genres(
         outcome.update({one.arrival: _by_outcome(one, items[one.content_id]) for one in group})
         sets.append(made)
     return GenrePlan(
-        answers=tuple(outcome.get(one.arrival, one) for one in planned), sets=tuple(sets)
+        answers=tuple(outcome.get(one.arrival, one) for one in planned), replaced=gone, sets=tuple(sets)
     )
 
 
@@ -357,6 +370,6 @@ def folders(declared: taxonomy.Taxonomy) -> tuple[Folder, ...]:
 
 __all__ = [
     "ALREADY", "DISLIKED", "GENRE", "Folder", "GenrePlan", "GenresWritten", "MULTI_VALUED",
-    "NOT_READ_BACK", "UNDECLARED", "UNREADABLE", "VERIFIED", "apply_genres", "folders", "held",
+    "NOT_READ_BACK", "REPLACED", "UNDECLARED", "UNREADABLE", "VERIFIED", "apply_genres", "folders", "held",
     "identity", "plan_genres", "said", "to_write", "waiting",
 ]
