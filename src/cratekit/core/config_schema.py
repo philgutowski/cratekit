@@ -642,6 +642,7 @@ class SwipeConfig:
     auto_apply: bool = False
     #: U1235. The most tracks a run with nobody at the gate may remove; a plan that
     #: removes more waits for a person's Approve. Zero makes every removal wait.
+    #: ``crate organize`` holds a session's yes to it by what it would unfile (U1242).
     auto_apply_max_removals: int = 50
     #: U1040. How many clips ``crate sync night`` cuts in one firing, the rest
     #: left for the next; about a second each, measured on a six minute file.

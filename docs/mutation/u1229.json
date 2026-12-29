@@ -1,0 +1,788 @@
+{
+  "name": "u1229",
+  "pass_kind": "full",
+  "branch": "cloud/2011-deal-fast-apply-once",
+  "head": "02375baf6",
+  "when": "2026-12-29 15:08 UTC",
+  "valid": true,
+  "invalid_reason": "",
+  "baseline_collected": 35368,
+  "baseline_exit": 1,
+  "pytest_runs": 43,
+  "state_guarded": "~/.config/cratekit (0 entries); ~/.local/state/cratekit (0 entries); the names directly under / (25)",
+  "reused_rows": 0,
+  "known_failures": 28,
+  "known_source": ".cloud-battery/baseline.txt",
+  "temp_place": "disk",
+  "temp_on_disk": 0,
+  "baseline_source": "read",
+  "baseline_note": "read from the battery's verdict, `.cloud-battery/verdict.json`, written by `cloud_battery.py compare` at 2026-12-29 15:07 UTC for commit `02375baf6c96`: the same commit on a clean tree, the same machine, checkout and interpreter, and the same known failures file",
+  "subset_baselines": 17,
+  "control": {
+    "id": "NULL_CONTROL",
+    "description": "Automatic control: append a comment line to src/cratekit/swipe/auto_apply.py. Semantically empty, so it must kill zero. Any death here means the measuring apparatus is broken, not the code.",
+    "file": "src/cratekit/swipe/auto_apply.py",
+    "kind": "null-control",
+    "surface": "maintainer",
+    "pairs_with": null,
+    "fingerprint": "8f792ba1df3a41a8",
+    "subset": null,
+    "subset_reason": "full suite",
+    "status": "zero",
+    "deaths": 0,
+    "collected": 35368,
+    "baseline_collected": 35368,
+    "collect_drift": false,
+    "collect_errors": [],
+    "killed": [],
+    "promoted": false,
+    "subset_deaths": null,
+    "note": "measured on the full suite",
+    "runs": 1,
+    "head_verified": true,
+    "old": "",
+    "new": "\n# mutation driver null control, restored automatically\n"
+  },
+  "rows": [
+    {
+      "id": "A1_no_quiet",
+      "description": "Runner: start as soon as a batch asks, with no minute of quiet",
+      "file": "src/cratekit/swipe/auto_apply.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "e2b5c28ed894ed48",
+      "subset": [
+        "tests/test_swipe_apply_wait.py::test_twenty_swipes_make_one_run_a_minute_after_the_last"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_apply_wait.py::test_twenty_swipes_make_one_run_a_minute_after_the_last"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "min(self._latest + QUIET_SECONDS, self._asked + LIMIT_SECONDS)",
+      "new": "min(self._latest, self._asked + LIMIT_SECONDS)"
+    },
+    {
+      "id": "A2_no_limit",
+      "description": "Runner: drop the limit, so swiping that never pauses holds the run off for ever",
+      "file": "src/cratekit/swipe/auto_apply.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "d5e467d15a8e453b",
+      "subset": [
+        "tests/test_swipe_apply_wait.py::test_swiping_that_never_pauses_runs_at_the_limit_and_waits_anew_after_it"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_apply_wait.py::test_swiping_that_never_pauses_runs_at_the_limit_and_waits_anew_after_it"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "min(self._latest + QUIET_SECONDS, self._asked + LIMIT_SECONDS)",
+      "new": "(self._latest + QUIET_SECONDS)"
+    },
+    {
+      "id": "A3_limit_from_the_last",
+      "description": "Runner: count the limit from the last answer, which is no limit",
+      "file": "src/cratekit/swipe/auto_apply.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "58917a12819d0db5",
+      "subset": [
+        "tests/test_swipe_apply_wait.py::test_swiping_that_never_pauses_runs_at_the_limit_and_waits_anew_after_it"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_apply_wait.py::test_swiping_that_never_pauses_runs_at_the_limit_and_waits_anew_after_it"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "self._asked + LIMIT_SECONDS)",
+      "new": "self._latest + LIMIT_SECONDS)"
+    },
+    {
+      "id": "A4_limit_never_reset",
+      "description": "Runner: keep the first ask ever as the limit's start, so a later run waits for nothing",
+      "file": "src/cratekit/swipe/auto_apply.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "fedffb7e76f9be4a",
+      "subset": [
+        "tests/test_swipe_apply_wait.py::test_swiping_that_never_pauses_runs_at_the_limit_and_waits_anew_after_it"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_apply_wait.py::test_swiping_that_never_pauses_runs_at_the_limit_and_waits_anew_after_it"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "                self._asked = self._latest = now\n",
+      "new": "                self._asked, self._latest = self._asked or now, now\n"
+    },
+    {
+      "id": "A5_resent_puts_off",
+      "description": "Runner.kick: a batch resent with nothing new puts the run off too",
+      "file": "src/cratekit/swipe/auto_apply.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "d1a31f573976913e",
+      "subset": [
+        "tests/test_swipe_apply_wait.py::test_a_batch_with_nothing_new_asks_for_a_run_and_puts_none_off"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_apply_wait.py::test_a_batch_with_nothing_new_asks_for_a_run_and_puts_none_off"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "            elif new:\n",
+      "new": "            else:\n"
+    },
+    {
+      "id": "A6_new_puts_nothing_off",
+      "description": "Runner.kick: an answer during the wait does not put the run off",
+      "file": "src/cratekit/swipe/auto_apply.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "58fa9795d1fb3f07",
+      "subset": [
+        "tests/test_swipe_apply_wait.py::test_twenty_swipes_make_one_run_a_minute_after_the_last"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_apply_wait.py::test_twenty_swipes_make_one_run_a_minute_after_the_last"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "            elif new:\n",
+      "new": "            elif not new:\n"
+    },
+    {
+      "id": "A7_kick_in_a_run_lost",
+      "description": "Runner.kick: a batch that arrives during a run marks no run after it",
+      "file": "src/cratekit/swipe/auto_apply.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "b416815f1e686e08",
+      "subset": [
+        "tests/test_swipe_apply_wait.py::test_an_answer_that_comes_during_a_run_waits_its_own_minute_and_is_run_after"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_apply_wait.py::test_an_answer_that_comes_during_a_run_waits_its_own_minute_and_is_run_after"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "            self._pending = True\n",
+      "new": "            self._pending = not self._running\n"
+    },
+    {
+      "id": "A8_stop_keeps_waiting",
+      "description": "Runner.join: a stopping service does not end the wait",
+      "file": "src/cratekit/swipe/auto_apply.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "906b67f226408ba5",
+      "subset": [
+        "tests/test_swipe_apply_wait.py::test_the_wait_holds_no_lock_and_a_stopping_service_ends_it"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_apply_wait.py::test_the_wait_holds_no_lock_and_a_stopping_service_ends_it"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "            self._ending = True\n",
+      "new": "            self._ending = False\n"
+    },
+    {
+      "id": "A9_wait_holds_the_lock",
+      "description": "Runner: hold the one apply lock through the wait, so an Approve waits it out",
+      "file": "src/cratekit/swipe/auto_apply.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "2b0985631f416779",
+      "subset": [
+        "tests/test_swipe_apply_wait.py::test_the_wait_holds_no_lock_and_a_stopping_service_ends_it"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_apply_wait.py::test_the_wait_holds_no_lock_and_a_stopping_service_ends_it"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "                    self._lock.wait(left)\n",
+      "new": "                    with self.guard:\n                        self._lock.wait(left)\n"
+    },
+    {
+      "id": "A10_waiting_in_a_run",
+      "description": "Runner.waiting: read as waiting while the run is under way",
+      "file": "src/cratekit/swipe/auto_apply.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "9d39608b461ec89e",
+      "subset": [
+        "tests/test_swipe_apply_wait.py::test_an_answer_that_comes_during_a_run_waits_its_own_minute_and_is_run_after"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_apply_wait.py::test_an_answer_that_comes_during_a_run_waits_its_own_minute_and_is_run_after"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "return self._busy and not self._running",
+      "new": "return self._busy"
+    },
+    {
+      "id": "S1_every_batch_new",
+      "description": "_answers: say every batch brought something new",
+      "file": "src/cratekit/swipe/service.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "ec96163c7fa9e49d",
+      "subset": [
+        "tests/test_swipe_apply_wait.py::test_only_a_batch_that_brings_an_answer_puts_the_run_off"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_apply_wait.py::test_only_a_batch_that_brings_an_answer_puts_the_run_off"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "new=any(r.outcome != store.ALREADY_RECORDED for r in replies)",
+      "new": "new=True"
+    },
+    {
+      "id": "S2_reason_ignored",
+      "description": "_status: say applying through the wait whatever held the last run, so the phone hides its Approve",
+      "file": "src/cratekit/swipe/service.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "d32c1b55980ba6ef",
+      "subset": [
+        "tests/test_swipe_apply_wait.py::test_the_status_says_applying_in_the_wait_only_while_nothing_holds_the_answers"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 3,
+      "collected": 5,
+      "baseline_collected": 5,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_apply_wait.py::test_the_status_says_applying_in_the_wait_only_while_nothing_holds_the_answers[backup-not-fresh-blocked2]",
+        "tests/test_swipe_apply_wait.py::test_the_status_says_applying_in_the_wait_only_while_nothing_holds_the_answers[plan-refused-blocked0]",
+        "tests/test_swipe_apply_wait.py::test_the_status_says_applying_in_the_wait_only_while_nothing_holds_the_answers[rekordbox-running-blocked1]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "(found[\"reason\"] != status.NONE or found[\"blockers\"])",
+      "new": "found[\"blockers\"]"
+    },
+    {
+      "id": "S3_blockers_ignored",
+      "description": "_status: say applying through the wait with rekordbox open",
+      "file": "src/cratekit/swipe/service.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "2866e845fff45122",
+      "subset": [
+        "tests/test_swipe_apply_wait.py::test_the_status_says_applying_in_the_wait_only_while_nothing_holds_the_answers"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 5,
+      "baseline_collected": 5,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_apply_wait.py::test_the_status_says_applying_in_the_wait_only_while_nothing_holds_the_answers[None-blocked3]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "(found[\"reason\"] != status.NONE or found[\"blockers\"])",
+      "new": "found[\"reason\"] != status.NONE"
+    },
+    {
+      "id": "S4_start_said_in_a_run",
+      "description": "Runner.starts_in: say a start while the run is under way, so the phone reads late",
+      "file": "src/cratekit/swipe/auto_apply.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "f2e81fa8945c3256",
+      "subset": [
+        "tests/test_swipe_apply_wait.py::test_the_status_says_applying_in_the_wait_only_while_nothing_holds_the_answers"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 5,
+      "collected": 5,
+      "baseline_collected": 5,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_apply_wait.py::test_the_status_says_applying_in_the_wait_only_while_nothing_holds_the_answers[None-blocked3]",
+        "tests/test_swipe_apply_wait.py::test_the_status_says_applying_in_the_wait_only_while_nothing_holds_the_answers[backup-not-fresh-blocked2]",
+        "tests/test_swipe_apply_wait.py::test_the_status_says_applying_in_the_wait_only_while_nothing_holds_the_answers[plan-refused-blocked0]",
+        "tests/test_swipe_apply_wait.py::test_the_status_says_applying_in_the_wait_only_while_nothing_holds_the_answers[rekordbox-running-blocked1]",
+        "tests/test_swipe_apply_wait.py::test_the_status_says_applying_in_the_wait_only_while_nothing_holds_the_answers[rekordbox-running-blocked4]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "if self._busy and not self._running else None",
+      "new": "if self._busy else None"
+    },
+    {
+      "id": "S5_three_deals",
+      "description": "_deal: let three deals run at once",
+      "file": "src/cratekit/swipe/service.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "ef321ff96b28d1d6",
+      "subset": [
+        "tests/test_swipe_deal_large.py::test_a_third_deal_is_told_to_try_again_and_one_after_a_place_frees_is_dealt",
+        "tests/test_swipe_deal_large.py::test_a_third_deal_takes_the_first_place_that_frees"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 2,
+      "baseline_collected": 2,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_deal_large.py::test_a_third_deal_is_told_to_try_again_and_one_after_a_place_frees_is_dealt",
+        "tests/test_swipe_deal_large.py::test_a_third_deal_takes_the_first_place_that_frees"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "DEALS_AT_ONCE = 2",
+      "new": "DEALS_AT_ONCE = 3"
+    },
+    {
+      "id": "S6_failed_deal_keeps_its_place",
+      "description": "_deal: a deal that fails never lets its place go",
+      "file": "src/cratekit/swipe/service.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "b7b001f02ccf9e91",
+      "subset": [
+        "tests/test_swipe_deal_large.py::test_a_deal_that_fails_lets_its_place_go"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_deal_large.py::test_a_deal_that_fails_lets_its_place_go"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        finally:\n            self._deals.release()\n",
+      "new": "        except KeyError:\n            raise\n        else:\n            self._deals.release()\n"
+    },
+    {
+      "id": "S7_missing_file_dealt",
+      "description": "_deal: never look for the clip's file, so a track that cannot play is dealt",
+      "file": "src/cratekit/swipe/service.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "b9fa95ea3430ba21",
+      "subset": [
+        "tests/test_swipe_service.py::test_a_track_whose_clip_file_is_gone_is_not_dealt",
+        "tests/test_swipe_deal_large.py::test_the_service_deals_a_full_deal_past_the_missing_files_in_order"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 2,
+      "baseline_collected": 2,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_deal_large.py::test_the_service_deals_a_full_deal_past_the_missing_files_in_order",
+        "tests/test_swipe_service.py::test_a_track_whose_clip_file_is_gone_is_not_dealt"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "present=lambda content_id: cached(self.folder, content_id, \"clip\", index) is not None",
+      "new": "present=None"
+    },
+    {
+      "id": "S8_every_file_looked_for",
+      "description": "_deal: look for every row's file again",
+      "file": "src/cratekit/swipe/service.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "02ca86d8a5d9cc0d",
+      "subset": [
+        "tests/test_swipe_deal_large.py::test_the_service_looks_for_the_files_of_the_tracks_it_sends_alone"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_deal_large.py::test_the_service_looks_for_the_files_of_the_tracks_it_sends_alone"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "keep=lambda content_id: _named(index, content_id, \"clip\") is not None",
+      "new": "keep=lambda content_id: cached(self.folder, content_id, \"clip\", index) is not None"
+    },
+    {
+      "id": "T1_present_ignored",
+      "description": "store.deal: take a row whose file is missing",
+      "file": "src/cratekit/swipe/store.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "34171bc82a9a3618",
+      "subset": [
+        "tests/test_swipe_deal_large.py::test_a_row_whose_file_is_missing_is_passed_over_never_recorded_and_another_taken"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_deal_large.py::test_a_row_whose_file_is_missing_is_passed_over_never_recorded_and_another_taken"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "if present is None or present(content_id):",
+      "new": "if present is None or present(content_id) is not None:"
+    },
+    {
+      "id": "T2_missing_counted_left",
+      "description": "store.deal: count a row passed over as still left",
+      "file": "src/cratekit/swipe/store.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "6f939359d51936a2",
+      "subset": [
+        "tests/test_swipe_deal_large.py::test_a_row_whose_file_is_missing_is_passed_over_never_recorded_and_another_taken",
+        "tests/test_swipe_deal_large.py::test_fewer_tracks_than_a_deal_are_all_dealt_and_none_is_said_to_be_left"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 2,
+      "baseline_collected": 2,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_deal_large.py::test_a_row_whose_file_is_missing_is_passed_over_never_recorded_and_another_taken",
+        "tests/test_swipe_deal_large.py::test_fewer_tracks_than_a_deal_are_all_dealt_and_none_is_said_to_be_left"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "len(ordered) - len(chosen) - passed",
+      "new": "len(ordered) - len(chosen)"
+    },
+    {
+      "id": "D1_rows_with_no_artist_lost",
+      "description": "_live_rows: join the artists inner, so a row with none is never dealt",
+      "file": "src/cratekit/swipe/deal_cli.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "508eea699aabe551",
+      "subset": [
+        "tests/test_swipe_deal_large.py::test_the_tracks_dealt_and_what_is_said_of_them_are_the_ones_dealt_before"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_deal_large.py::test_the_tracks_dealt_and_what_is_said_of_them_are_the_ones_dealt_before"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": ".outerjoin(tables.DjmdArtist,",
+      "new": ".join(tables.DjmdArtist,"
+    },
+    {
+      "id": "D2_removed_genre_unnamed",
+      "description": "_live_rows: name no genre marked removed, which was named before",
+      "file": "src/cratekit/swipe/deal_cli.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "80241cc59bab8009",
+      "subset": [
+        "tests/test_swipe_deal_large.py::test_the_tracks_dealt_and_what_is_said_of_them_are_the_ones_dealt_before"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_deal_large.py::test_the_tracks_dealt_and_what_is_said_of_them_are_the_ones_dealt_before"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "tables.DjmdGenre.ID == row.GenreID)",
+      "new": "(tables.DjmdGenre.ID == row.GenreID) & (tables.DjmdGenre.rb_local_deleted == 0))"
+    },
+    {
+      "id": "D3_removed_rows_dealt",
+      "description": "_live_rows: keep a row marked removed",
+      "file": "src/cratekit/swipe/deal_cli.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "b23bd373bdfcfbf9",
+      "subset": [
+        "tests/test_swipe_deal_large.py::test_the_tracks_dealt_and_what_is_said_of_them_are_the_ones_dealt_before",
+        "tests/test_swipe_deck.py::test_deal_gives_every_live_row_once_with_its_facts"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 2,
+      "baseline_collected": 2,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_deal_large.py::test_the_tracks_dealt_and_what_is_said_of_them_are_the_ones_dealt_before",
+        "tests/test_swipe_deck.py::test_deal_gives_every_live_row_once_with_its_facts"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "for one in found if not trees.soft_delete_marker(one)}",
+      "new": "for one in found if trees.soft_delete_marker(one) is not None}"
+    },
+    {
+      "id": "D4_library_read_twice",
+      "description": "deal_items: read every row again for the colours",
+      "file": "src/cratekit/swipe/deal_cli.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "eaac7778b0c09a24",
+      "subset": [
+        "tests/test_swipe_deal_large.py::test_a_deal_of_twenty_thousand_rows_asks_the_database_what_a_deal_of_two_does"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_deal_large.py::test_a_deal_of_twenty_thousand_rows_asks_the_database_what_a_deal_of_two_does"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "favoured = favourites(db, declared, live)",
+      "new": "favoured = favourites(db, declared)"
+    },
+    {
+      "id": "D5_pink_alone",
+      "description": "favourites: read Pink alone, so a Blue or Purple favourite shows no heart",
+      "file": "src/cratekit/swipe/deal_cli.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "2bd99fd11b0795ab",
+      "subset": [
+        "tests/test_swipe_apply_people.py::test_sifts_highlight_and_the_leaving_favourites_read_blue_and_purple"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_apply_people.py::test_sifts_highlight_and_the_leaving_favourites_read_blue_and_purple"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "frozenset(colour.favourite_colour_ids(db).values())",
+      "new": "frozenset({colour.pink_colour_id(db)})"
+    }
+  ],
+  "dropped": []
+}

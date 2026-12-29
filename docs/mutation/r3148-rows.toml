@@ -14,6 +14,7 @@ new = '''
         if False:
 '''
 
+# Measured apart from the rest, on another machine at the same commit: docs/restart/r3148.md.
 [[rows]]
 id = "L2_any_kept_order"
 description = "as_left: both are asked of an order that was finishing no stopped one"

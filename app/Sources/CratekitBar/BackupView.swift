@@ -4,12 +4,13 @@ import SwiftUI
 /// Back up now (U1081): one backup at a time, run as a person types it, in a
 /// process group of its own, then status read again so the ages show. And
 /// the backups the app starts on its own (U1102): the database when
-/// rekordbox quits and the files on their schedule, as `BackupWatch` says.
+/// rekordbox quits or changed since its last one, the files on their schedule,
+/// and one that failed again (U1243), as `BackupWatch` says.
 @MainActor
 final class BackupModel: ObservableObject {
     @Published private(set) var phase = BackupPhase.idle
-    /// What an owed backup waits for, in the menu's words, nil when none waits.
-    @Published private(set) var waiting: String?
+    /// What is owed, why its last try failed and when the next is (U1243).
+    @Published private(set) var owed: [MenuLine] = []
     private var controller: BackupController!
     private var watch = BackupWatch()
 
@@ -36,9 +37,18 @@ final class BackupModel: ObservableObject {
     /// Run a backup when `availability` allows one; a click while held or
     /// while one runs starts nothing.
     func start(_ availability: BackupAvailability, status: StatusModel) {
-        guard let run = controller.start(availability) else { return }
+        guard let run = controller.begin(availability) else { return }
+        watch.started(BackupPortionName.allCases, at: Date())
+        owed = watch.lines(after: .none)
+        follow(run, status: status)
+    }
+
+    /// Tell the watch how each portion of `run` ended, then read status again.
+    private func follow(_ run: Task<BackupEndings, Never>, status: StatusModel) {
         Task {
-            _ = await run.value
+            let endings = await run.value
+            watch.ended(endings.byPortion, now: Date())
+            owed = watch.lines(after: .none)
             await status.refresh()
         }
     }
@@ -50,31 +60,34 @@ final class BackupModel: ObservableObject {
         let holds = BackupHolds(
             backingUp: running, syncRunning: sync.phase.isRunning,
             applying: stuck.applying, reviewing: stuck.reviewing)
-        switch watch.read(glance, holds: holds, applyDue: applyDue, now: Date(), filesAt: BackupSchedule.time()) {
-        case .none:
-            waiting = nil
-        case .waiting(let portions, let why):
-            waiting = "A backup of \(BackupPortionName.said(portions)) is owed: \(why)"
-        case .start(let portions):
-            waiting = nil
-            guard let run = controller.start(.available, portions: portions) else { return }
-            Task {
-                _ = await run.value
-                await status.refresh()
+        let step = watch.read(glance, holds: holds, applyDue: applyDue, now: Date(), filesAt: BackupSchedule.time())
+        if case .start(let portions) = step {
+            if let run = controller.begin(.available, portions: portions) {
+                follow(run, status: status)
+            } else {
+                watch.abandoned()
             }
         }
+        owed = watch.lines(after: step)
     }
 
     /// What the last backup came to, for the Library section, after a backup
-    /// running and what an owed one waits for; one found already under way is
-    /// said only while the glance still shows it.
+    /// running and what is owed, which says why a failed one failed; one found
+    /// already under way is said only while the glance still shows it.
     func lines(_ status: StatusModel) -> [MenuLine] {
         var made: [MenuLine] = []
         if running { made.append(MenuLine(.item, "Backing up \(BackupPortionName.said(controller.portions))")) }
-        if let waiting { made.append(MenuLine(.item, waiting)) }
+        made += owed
         guard case .ended(let ending) = phase else { return made }
-        if ending == .underWay && !BackupAvailability.isRunning(status.state, backingUp: false) { return made }
-        return made + ending.lines
+        switch ending {
+        case .backedUp:
+            return made + ending.lines
+        case .underWay:
+            return BackupAvailability.isRunning(status.state, backingUp: false) ? made + ending.lines : made
+        case .refused, .failed:
+            // Said with what is owed until a backup settles it.
+            return made
+        }
     }
 }
 

@@ -77,6 +77,9 @@ public struct BackupPortion: Equatable, Sendable {
     public let completedAt: String?
     /// The last run's figures (U1102), nil from a crate older than them.
     public var lastRun: BackupFigures? = nil
+    /// The database portion's alone (U1243): when the database last changed,
+    /// nil where that could not be read or a crate older than it does not say.
+    public var changedAt: String? = nil
 }
 
 /// How long a portion's last run took and what it sent (U1102), each nil
@@ -202,6 +205,10 @@ public struct LastApply: Equatable, Sendable {
     public let removed: Int
     public let favourited: Int
     public let genres: Int
+    /// The vocals answers and energy bands it set, nil from a crate before
+    /// U1225, which counted neither.
+    public var vocals: Int? = nil
+    public var energy: Int? = nil
 }
 
 /// One thing that stops waiting answers applying right now, read live at the
@@ -365,7 +372,8 @@ extension Glance {
                     sentBytes: try run.member("sent_bytes").optionalInt())
                 // None recorded is no figures, as a crate older than them says.
                 return figures.seconds == nil && figures.sent == nil && figures.sentBytes == nil ? nil : figures
-            })
+            },
+            changedAt: try field.optionalMember("changed_at")?.optionalString())
     }
 
     private static func job(_ field: Field) throws -> RunningJob {
@@ -405,7 +413,9 @@ extension Glance {
             actor: try lastField.member("actor").string(),
             removed: try lastField.member("removed").int(),
             favourited: try lastField.member("favourited").int(),
-            genres: try lastField.member("genres").int())
+            genres: try lastField.member("genres").int(),
+            vocals: try lastField.optionalMember("vocals")?.int(),
+            energy: try lastField.optionalMember("energy")?.int())
         let blockers = try field.optionalMember("blockers")?.array().map { one in
             SwipeBlocker(code: try one.member("code").string(), known: try one.member("known").bool())
         }

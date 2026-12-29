@@ -4,7 +4,8 @@ The analyze adopt verb writes each file's title tag and ``initialkey`` beside
 the row's ``Title``, and its ``voxlevel`` and ``voxdetector`` beside the ``vox``
 My Tag (U973), and ``tag set`` each file's genre and its hand mark
 (U1025) beside the row's ``GenreID``, and ``tag peak`` each file's Peak mark
-(U1125) beside the tree memberships it moves; each keeps every old value in its session
+(U1125) and ``tag energy`` each file's energy level and its hand mark (U1244) beside
+the tree memberships they move; each keeps every old value in its session
 record before the first file is written, under its own key. A restore of that session replaces the
 database, which puts the rows back; this part puts the files back from the same
 record, so the two surfaces agree again. A file is put back only in the tags its
@@ -57,9 +58,14 @@ GENRE_RECORD_KEY = "genre_set_before"
 #: ``cratekit.organize.mirror_edits.PEAK_RECORD_KEY`` is the same name.
 PEAK_RECORD_KEY = "tag_peak_before"
 
+#: Where ``tag energy`` keeps each file's energy level and its hand mark as they stood
+#: (U1244); ``cratekit.organize.band_set.RECORD_KEY`` is the same name.
+ENERGY_RECORD_KEY = "tag_energy_before"
+
 #: Every tag a restore puts back, as ``core.tags`` names them.
 FIELDS: tuple[str, ...] = (
     "title", "initialkey", "genre", "genrehand", "voxlevel", "voxdetector", "peakhand",
+    "energylevel", "energyhand",
 )
 
 #: Each record key, the tags its entries keep, and each tag's entry key. THE
@@ -70,6 +76,7 @@ _KEPT: Mapping[str, Mapping[str, str]] = {
     GENRE_RECORD_KEY: {"genre": "genre", "genrehand": "genrehand"},
     VOCAL_RECORD_KEY: {"voxlevel": "voxlevel", "voxdetector": "voxdetector"},
     PEAK_RECORD_KEY: {"peakhand": "peakhand"},
+    ENERGY_RECORD_KEY: {"energylevel": "energylevel", "energyhand": "energyhand"},
 }
 
 #: Kept tags an entry may lack: ``tag set`` keeps the genre's hand mark since
@@ -97,6 +104,9 @@ class FileBefore:
     voxdetector: str | None = None
     #: The Peak mark (U1125), kept by ``tag peak``, blank for a file that carried none.
     peakhand: str | None = None
+    #: The energy level and its hand mark (U1244), kept by ``tag energy``.
+    energylevel: str | None = None
+    energyhand: str | None = None
 
     def value(self, name: str) -> str | None:
         return getattr(self, name)
@@ -203,6 +213,8 @@ def _entry(
         voxlevel=values.get("voxlevel"),
         voxdetector=values.get("voxdetector"),
         peakhand=values.get("peakhand"),
+        energylevel=values.get("energylevel"),
+        energyhand=values.get("energyhand"),
         session_id=record.session_id,
     )
 

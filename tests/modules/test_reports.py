@@ -1073,6 +1073,8 @@ FILESYSTEM_MUTATIONS = frozenset(
         "atomic_write_bytes",
         "chmod",
         "hardlink_to",
+        # U1237: creates the lock file a write holds a database backup off with.
+        "held_by_write",
         "lchmod",
         "mkdir",
         "rename",
@@ -5104,6 +5106,7 @@ _EVERY_MUTATING_NAME = (
     "atomic_write_bytes",
     "chmod",
     "hardlink_to",
+    "held_by_write",
     "lchmod",
     "mkdir",
     "rename",

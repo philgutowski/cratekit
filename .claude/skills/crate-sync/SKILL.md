@@ -245,8 +245,8 @@ status:
   rekordbox or its agent was open when the tail ended (U1149); everything
   before is kept. Ask Phillip to quit rekordbox, confirm `rekordbox` and
   `rekordboxAgent` are both gone, then continue with the `--pass-run` command
-  its last step names; it downloads nothing again. A `job-driver-held` refusal
-  there is a backup running: wait for it, then continue the same way.
+  its last step names; it downloads nothing again. A `job-driver-held` or
+  `database-backup-running` refusal there is a backup running: wait for it, then continue the same way.
 - **It failed.** The refusal names the step and its remedy. Act on the remedy
   when a rule covers it, and continue the pass with the `--pass-run` command
   its steps name; otherwise stop, and report the step and its message.

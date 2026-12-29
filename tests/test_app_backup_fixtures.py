@@ -27,7 +27,7 @@ from cratekit import cli
 from cratekit.backup import cli as backup_cli
 from cratekit.cli import jobs as cli_jobs
 from cratekit.cli import output
-from cratekit.core import jobs
+from cratekit.core import cause, jobs
 from cratekit.modules.tools import backup
 from tests.test_app_fixtures import (
     FIXTURES,
@@ -102,6 +102,24 @@ def backup_refused_drive(cfg, patch) -> dict[str, Any]:
     return document
 
 
+def backup_no_room(cfg, patch) -> dict[str, Any]:
+    """A destination with no room for the database, in rclone 1.60.1's own words over a full disk."""
+    said = "Failed to copy: preallocate: file too big for remaining disk space"
+    real = backup.subprocess_runner
+
+    def full(command: backup.Command) -> backup.CommandResult:
+        if command.label == backup.SNAPSHOT_DATABASE:
+            return backup.CommandResult(returncode=1, stderr=said)
+        return real(command)
+
+    patch.setattr(backup, "subprocess_runner", full)
+    document = _driven(_queued()["data"]["job_id"])
+    inner = document["cause"]["inner"]
+    assert inner["reason"] == "backup-transfer-failed" and said in inner["message"], document
+    assert inner["detail"]["portions"] == ["database"], document
+    return document
+
+
 def backup_twin_emptied(cfg, patch) -> dict[str, Any]:
     """A person's ``backup run --library-emptied`` left queued, then the app's ask."""
     held = emitted(["backup", "run", backup.EMPTIED_FLAG])
@@ -115,6 +133,7 @@ BACKUPS: dict[str, Callable[[Any, pytest.MonkeyPatch], dict[str, Any]]] = {
     "backup_done": backup_done,
     "backup_refused_rekordbox": backup_refused_rekordbox,
     "backup_refused_drive": backup_refused_drive,
+    "backup_no_room": backup_no_room,
     "backup_twin_emptied": backup_twin_emptied,
 }
 
@@ -237,6 +256,22 @@ def test_the_apps_backup_words_are_reasons_the_verb_refuses_with():
     assert SETTLED_AT_THE_MAC <= said, said
     order = source.split("public static let precedence", 1)[1].split("]\n", 1)[0]
     assert set(re.findall(r'"([a-z-]+)"', order)) == said, "every worded reason has its place in the order"
+
+
+def test_the_refusals_the_app_tries_again_or_leaves_are_reasons_the_verb_gives():
+    """A reason renamed in the engine would be retried for ever, or never (U1243)."""
+    source = SWIFT.read_text(encoding="utf-8")
+    named = {
+        name: set(re.findall(r'"([a-z-]+)"', source.split(f"public static let {name}: Set<String>", 1)[1].split("]", 1)[0]))
+        for name in ("driveAway", "settled")
+    }
+    assert named["driveAway"] and named["settled"], named
+    assert 'cancelled = "cancelled"' in source
+    others = {"backup-facts-unreadable", "cancelled"}
+    assert 'reason == "backup-transfer-failed"' in source and "backup-transfer-failed" in cause.REASONS
+    assert others <= set(cause.REASONS)
+    assert named["driveAway"] | named["settled"] <= {str(refusal) for refusal in backup.REFUSALS} | others, named
+    assert not named["driveAway"] & named["settled"], named
 
 
 @pytest.mark.parametrize("flag", [None, "--check", "--full", backup.EMPTIED_FLAG])

@@ -27,6 +27,9 @@ Its Approve names that run and digest, and the Mac:
   any check it could not read counted as refusing;
 * mints the backup acknowledgment by the ages rule as the phone, never the
   terminal rule;
+* refuses, still recording no answer, while a backup copies the database, and
+  otherwise keeps one from starting until the landing ends (U1237, the
+  wiring's ``dispatch``), so an answer recorded is never refused for a backup;
 * and answers with ``run decide RUN intake.land.native apply --actor PHONE
   --expect-digest DIGEST --continue``, the menu bar app's own command. The
   landing then plans again and its bound gate refuses a plan that moved, and an

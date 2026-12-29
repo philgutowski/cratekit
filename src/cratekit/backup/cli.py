@@ -16,6 +16,7 @@ Builders take an untyped ``entry`` so this file does not import the CLI registry
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 from dataclasses import replace
 from datetime import datetime
 from typing import Any, NoReturn
@@ -27,7 +28,7 @@ from cratekit.cli.output import Envelope, load_config
 from cratekit.core import backup_facts, config, jobs
 from cratekit.core.cause import Cause, CratekitError, rebuilt, refuse
 from cratekit.core.exit_codes import Remedy
-from cratekit.modules.tools import backup
+from cratekit.modules.tools import backup, backup_alone
 
 #: Payload keys this build freezes. Named once so the handler and the argv
 #: builder cannot drift: a resume that lost one would do different work from
@@ -699,9 +700,25 @@ def perform_backup(
     rehearsal's item on every resume; the shell's resume branch reads instead.
     ``outcome_to`` is a job and item pair a failed run's outcome is written
     under before the refusal is raised (R-349). Engine refusals are translated
-    into causes with their reserved remediation.
+    into causes with their reserved remediation. A run that copies the database
+    holds every guarded write out until its age is published (U1237).
     """
     cfg = load_config(("backup.cli",)) if cfg is None else cfg
+    alone = not payload.get(DRY_RUN) and portion is not backup_facts.Portion.FILES
+    job_id = None if outcome_to is None else outcome_to[0]
+    with backup_alone.held(cfg, job_id=job_id) if alone else nullcontext():
+        return _performed(
+            payload, portion=portion, cfg=cfg, runner=runner, now=now,
+            process_lister=process_lister, read_back=read_back, outcome_to=outcome_to,
+        )
+
+
+def _performed(
+    payload: dict[str, Any], *, portion: backup_facts.Portion | None, cfg: config.Config,
+    runner, now: datetime | None, process_lister, read_back: bool,
+    outcome_to: tuple[str, str] | None,
+) -> dict:
+    """Plan the run, make it and report it, for :func:`perform_backup`."""
     dry_run = bool(payload.get(DRY_RUN))
     try:
         plan = backup.plan_backup(

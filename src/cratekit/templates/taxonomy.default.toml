@@ -166,7 +166,8 @@ cuts = [
 # by energy, which NO ENERGY LEVEL FILES A TRACK INTO. The energy measure
 # saturates at the top of its scale, so it cannot tell a peak time track from a
 # high one, and that call is a person's. A track is Peak when its file carries
-# the peak hand mark, which `crate tag peak` sets and clears; its energy level
+# the peak hand mark, which `crate tag peak` sets and clears, as Sift does, and
+# `crate tag energy` clears; its energy level
 # is kept as it is, so a track whose mark is taken off goes back to the band its
 # level names, and a marked track files Peak whatever its level. No automatic
 # pass sets or clears the mark. The playlist is made in a genre folder the first
