@@ -16,6 +16,7 @@ import SwiftUI
 /// nothing itself.
 @main
 struct CratekitBarApp: App {
+    @NSApplicationDelegateAdaptor(WindowOpener.self) private var opener
     @StateObject private var model: StatusModel
     @StateObject private var sync: SyncModel
     @StateObject private var gate: GateModel
@@ -45,22 +46,13 @@ struct CratekitBarApp: App {
         MenuBarExtra {
             StatusMenuView(model: model, sync: sync, gate: gate, swipe: swipe, stuck: stuck, detail: detail, schedule: schedule, backup: backup)
         } label: {
-            let summary = model.summary(phones: swipe.facts, sync: sync, backup: backup)
-            HStack(spacing: 2) {
-                // The record with the state's badge; the plain symbol when
-                // the app runs unbundled and has no mark in its resources.
-                if let mark = MenuBarMark.image(badge: summary.symbolName) {
-                    Image(nsImage: mark)
-                } else {
-                    Image(systemName: summary.symbolName)
-                }
-                if let badge = summary.badge { Text(badge) }
+            MenuBarLabel(summary: model.summary(phones: swipe.facts, sync: sync, backup: backup), opener: opener) {
+                Task { await model.refresh() }
+                Task { await swipe.refresh() }
             }
-            .accessibilityLabel(summary.label)
-            .help(summary.label)
         }
         Window("Cratekit", id: DetailModel.windowId) {
-            DetailView(detail: detail, status: model, sync: sync, swipe: swipe, stuck: stuck, gate: gate, schedule: schedule, backup: backup)
+            DetailView(opener: opener, detail: detail, status: model, sync: sync, swipe: swipe, stuck: stuck, gate: gate, schedule: schedule, backup: backup)
         }
         Window(PlainWords.approvalWindow, id: GateModel.windowId) {
             GateView(gate: gate, status: model, sync: sync, detail: detail)
@@ -69,6 +61,35 @@ struct CratekitBarApp: App {
             PairingView(model: swipe)
         }
         .windowResizability(.contentSize)
+    }
+}
+
+/// The icon in the menu bar. macOS draws it at launch, so it is also where
+/// the app's delegate learns how to open a window (U1245).
+struct MenuBarLabel: View {
+    let summary: MenuSummary
+    let opener: WindowOpener
+    /// Reads again what the menu reads when it opens.
+    let refresh: @MainActor () -> Void
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        let _ = opener.hand {
+            openWindow(id: DetailModel.windowId)
+            refresh()
+        }
+        HStack(spacing: 2) {
+            // The record with the state's badge; the plain symbol when
+            // the app runs unbundled and has no mark in its resources.
+            if let mark = MenuBarMark.image(badge: summary.symbolName) {
+                Image(nsImage: mark)
+            } else {
+                Image(systemName: summary.symbolName)
+            }
+            if let badge = summary.badge { Text(badge) }
+        }
+        .accessibilityLabel(summary.label)
+        .help(summary.label)
     }
 }
 
@@ -269,10 +290,7 @@ struct StatusMenuView: View {
             // A phone away over a day, in full (U1079).
             ForEach(PhoneReach.sentences(swipe.facts, now: Date()), id: \.self) { Text($0) }
             if let address = summary.phoneAddress {
-                Button("Copy phone address") {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(address, forType: .string)
-                }
+                CopyPhoneAddress(address: address)
                 Divider()
             }
             SwipeMenuView(model: swipe, waiting: model.swipeWaiting)
