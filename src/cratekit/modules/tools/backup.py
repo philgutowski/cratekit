@@ -35,7 +35,7 @@ from cratekit.core.session import (
     rekordbox_processes_running,
     running_process_names,
 )
-from cratekit.modules.tools import backup_measure, backup_record, backup_stores
+from cratekit.modules.tools import backup_alone, backup_measure, backup_record, backup_stores
 from cratekit.modules.tools.backup_proof import EMPTIED_FLAG, _history, _unproven  # noqa: F401
 from cratekit.modules.tools.backup_stores import STORE_ARCHIVE, STORE_SEND
 
@@ -155,6 +155,8 @@ class Refusal(StrEnum):
     LIBRARY_ROOT_FOREIGN = "library-root-foreign"
     LIBRARY_ROOT_UNPROVEN = "library-root-unproven"
     REKORDBOX_RUNNING = "rekordbox-running"
+    # U1237. The database is not the one the copy began with.
+    DATABASE_CHANGED = "backup-database-changed"
     # The scan met a process it could not read, so "quit rekordbox" would be
     # false; the database portion refuses alone.
     REKORDBOX_ABSENCE_UNCONFIRMED = "rekordbox-absence-unconfirmed"
@@ -283,6 +285,11 @@ class PortionPlan:
     read: tuple[tuple[Command, CommandResult], ...] = field(default_factory=tuple)
     #: The database portion's process scan, which its run asks again (U1102).
     lister: ProcessLister | None = field(default=None, compare=False, repr=False)
+    #: The database set the database portion copies and its digest as planned, None
+    #: where it could not be read (U1237); the run holds the set to it.
+    database: tuple[tuple[Path, ...], str | None] | None = field(
+        default=None, compare=False, repr=False
+    )
     #: The trusted record a quick run was planned against (U1127), which a run
     #: that fails part way is kept from; None for every other kind.
     recorded: Mapping[str, backup_record.Entry] | None = field(
@@ -698,12 +705,11 @@ def _record_unpublished(cfg: config.Config, manifest: backup_record.Manifest) ->
 
 def _self_written(cfg: config.Config) -> frozenset[str]:
     """The fact file under the library root, which every run rewrites after its
-    transfer, so counting it would make every run a change."""
-    try:
-        rel = config.state_path("backup_facts", cfg).relative_to(cfg.library.root)
-    except ValueError:
-        return frozenset()
-    return frozenset({rel.as_posix()})
+    transfer, and the lock a database portion names itself in (U1237), so
+    counting them would make every run a change."""
+    own = (config.state_path(key, cfg) for key in ("backup_facts", backup_alone.STATE_KEY))
+    root = cfg.library.root
+    return frozenset(path.relative_to(root).as_posix() for path in own if path.is_relative_to(root))
 
 
 def _plan_files(
@@ -1386,7 +1392,7 @@ def run_backup(
         # asked again before each command and before its marker.
         watched = entry.portion is backup_facts.Portion.DATABASE and not dry_run
         portion_runner = backup_watch.watched_runner(runner, entry.lister) if watched else runner
-        stopped = ""
+        stopped = moved = ""
 
         def recorded(
             command: Command, _executed: list[Command] = executed, _run: Runner = portion_runner
@@ -1452,7 +1458,9 @@ def run_backup(
                     )
                     break
             if watched:
-                stopped = backup_watch.reopened(entry, marker=command.label == SNAPSHOT_IDENTITY)
+                stopped = backup_watch.reopened(entry)
+                if not stopped and command.label == SNAPSHOT_IDENTITY:
+                    stopped = moved = backup_watch.changed(entry, beside=True)
                 if stopped:
                     break
             result = recorded(command)
@@ -1495,6 +1503,9 @@ def run_backup(
             made = staging.unsent()
             if made:
                 failed = CommandResult(returncode=1, stderr=made)
+        if watched and entry.commands and failed is None and not stopped:
+            # U1237: asked again once all of it has copied, before any age is published.
+            stopped = moved = backup_watch.changed(entry)
         if stopped:
             # Said by whether the marker was written (review round one): the marker
             # follows the whole database, so a marked copy holds one, checked.
@@ -1510,11 +1521,15 @@ def run_backup(
                 "not pull it unless named"
             )
             outcomes.append(PortionOutcome(
-                portion=entry.portion, ran=False, refusal=Refusal.REKORDBOX_RUNNING,
+                portion=entry.portion, ran=False,
+                refusal=Refusal.DATABASE_CHANGED if moved else Refusal.REKORDBOX_RUNNING,
                 detail=(
                     f"{stopped}, so this backup of the database was stopped before it "
-                    f"finished and no backup age was published. {kept}. It runs again "
-                    f"once rekordbox and its agent have quit"
+                    f"finished and no backup age was published. {kept}. "
+                    + (
+                        "The last backup's age stands; back up again"
+                        if moved else "It runs again once rekordbox and its agent have quit"
+                    )
                 ),
                 results=tuple(results), warnings=tuple(warnings), commands=tuple(executed),
                 seconds=time.monotonic() - started, **planned,

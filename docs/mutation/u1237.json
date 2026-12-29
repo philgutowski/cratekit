@@ -1,0 +1,791 @@
+{
+  "name": "u1237",
+  "pass_kind": "full",
+  "branch": "cloud/2022-no-write-during-a-database-backup",
+  "head": "bcd3761c5",
+  "when": "2026-12-29 19:22 UTC",
+  "valid": true,
+  "invalid_reason": "",
+  "baseline_collected": 36529,
+  "baseline_exit": 1,
+  "pytest_runs": 49,
+  "state_guarded": "~/.config/cratekit (0 entries); ~/.local/state/cratekit (0 entries); the names directly under / (25)",
+  "reused_rows": 0,
+  "known_failures": 34,
+  "known_source": ".cloud-battery/baseline.txt",
+  "temp_place": "disk",
+  "temp_on_disk": 0,
+  "baseline_source": "read",
+  "baseline_note": "read from the battery's verdict, `.cloud-battery/verdict.json`, written by `cloud_battery.py compare` at 2026-12-29 19:22 UTC for commit `bcd3761c544b`: the same commit on a clean tree, the same machine, checkout and interpreter, and the same known failures file",
+  "subset_baselines": 23,
+  "control": {
+    "id": "NULL_CONTROL",
+    "description": "Automatic control: append a comment line to src/cratekit/core/session.py. Semantically empty, so it must kill zero. Any death here means the measuring apparatus is broken, not the code.",
+    "file": "src/cratekit/core/session.py",
+    "kind": "null-control",
+    "surface": "maintainer",
+    "pairs_with": null,
+    "fingerprint": "b3ba8ce442961754",
+    "subset": null,
+    "subset_reason": "full suite",
+    "status": "zero",
+    "deaths": 0,
+    "collected": 36529,
+    "baseline_collected": 36529,
+    "collect_drift": false,
+    "collect_errors": [],
+    "killed": [],
+    "promoted": false,
+    "subset_deaths": null,
+    "note": "measured on the full suite",
+    "runs": 1,
+    "head_verified": true,
+    "old": "",
+    "new": "\n# mutation driver null control, restored automatically\n"
+  },
+  "rows": [
+    {
+      "id": "A1_gate_never_asks",
+      "description": "assert_gates: the write session never asks for the lock",
+      "file": "src/cratekit/core/session.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "31632ad68ac009ad",
+      "subset": [
+        "tests/test_backup_beside_write.py::test_a_write_during_a_database_portion_is_refused_by_name_and_writes_nothing",
+        "tests/test_backup_beside_write.py::test_a_backup_asked_for_during_a_write_waits_then_says_so_with_nothing_sent"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 2,
+      "baseline_collected": 2,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_backup_beside_write.py::test_a_backup_asked_for_during_a_write_waits_then_says_so_with_nothing_sent",
+        "tests/test_backup_beside_write.py::test_a_write_during_a_database_portion_is_refused_by_name_and_writes_nothing"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        held_by_write(resolved, recovery=intent is Intent.RECOVERY),\n",
+      "new": ""
+    },
+    {
+      "id": "A2_recovery_refused",
+      "description": "assert_gates: a recovery is asked as a write is",
+      "file": "src/cratekit/core/session.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "e6690213a06a1130",
+      "subset": [
+        "tests/test_backup_beside_write.py::test_a_recovery_goes_on_beside_a_backup_which_then_is_no_good_backup",
+        "tests/test_backup_beside_write.py::test_a_lock_that_cannot_be_opened_refuses_a_write_and_never_a_recovery"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 2,
+      "baseline_collected": 2,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_backup_beside_write.py::test_a_lock_that_cannot_be_opened_refuses_a_write_and_never_a_recovery",
+        "tests/test_backup_beside_write.py::test_a_recovery_goes_on_beside_a_backup_which_then_is_no_good_backup"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "recovery=intent is Intent.RECOVERY)",
+      "new": "recovery=False)"
+    },
+    {
+      "id": "A3_resort_is_a_recovery",
+      "description": "_Tree.write: route resort writes as a recovery, so a backup does not stop it",
+      "file": "src/cratekit/write/rebuild.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "1d0a785755760f3f",
+      "subset": [
+        "tests/test_resort_scope.py::test_a_resort_beside_a_backup_of_the_database_is_refused_and_runs_after"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_resort_scope.py::test_a_resort_beside_a_backup_of_the_database_is_refused_and_runs_after"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "session.Intent.RECOVERY if mine else session.Intent.BORROWED",
+      "new": "session.Intent.RECOVERY"
+    },
+    {
+      "id": "A4_recovery_flag_dropped",
+      "description": "held_by_write: a recovery beside a backup is refused",
+      "file": "src/cratekit/core/backup_lock.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "decf22f5cd1e641a",
+      "subset": [
+        "tests/test_backup_beside_write.py::test_a_recovery_goes_on_beside_a_backup_which_then_is_no_good_backup"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_backup_beside_write.py::test_a_recovery_goes_on_beside_a_backup_which_then_is_no_good_backup"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        if not had and not recovery:\n",
+      "new": "        if not had:\n"
+    },
+    {
+      "id": "A5_unopened_lock_lets_a_write_by",
+      "description": "held_by_write: a lock that cannot be opened lets a write go on",
+      "file": "src/cratekit/core/backup_lock.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "2ed2ca3de7b25a8d",
+      "subset": [
+        "tests/test_backup_beside_write.py::test_a_lock_that_cannot_be_opened_refuses_a_write_and_never_a_recovery"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_backup_beside_write.py::test_a_lock_that_cannot_be_opened_refuses_a_write_and_never_a_recovery"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "            if not recovery:\n                raise\n",
+      "new": ""
+    },
+    {
+      "id": "A6_let_go_at_once",
+      "description": "held_by_write: the lock is let go before the write runs",
+      "file": "src/cratekit/core/backup_lock.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "65e80c2c9b1798eb",
+      "subset": [
+        "tests/test_backup_beside_write.py::test_a_backup_asked_for_during_a_write_waits_then_says_so_with_nothing_sent",
+        "tests/test_backup_beside_write.py::test_writes_and_backups_that_meet_are_never_in_together_and_never_wait_for_ever"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 2,
+      "baseline_collected": 2,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_backup_beside_write.py::test_a_backup_asked_for_during_a_write_waits_then_says_so_with_nothing_sent",
+        "tests/test_backup_beside_write.py::test_writes_and_backups_that_meet_are_never_in_together_and_never_wait_for_ever"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        yield\n    finally:\n",
+      "new": "        if handle is not None:\n            handle.close()\n        yield\n    finally:\n"
+    },
+    {
+      "id": "A7_writes_exclude_writes",
+      "description": "held_by_write: a write holds it alone, so one inside another is refused",
+      "file": "src/cratekit/core/backup_lock.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "7a0207cd230be5b3",
+      "subset": [
+        "tests/test_swipe_landing.py::test_a_landing_approved_during_a_backup_records_no_answer_and_lands_after"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_landing.py::test_a_landing_approved_during_a_backup_records_no_answer_and_lands_after"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "cfg), shared=True)",
+      "new": "cfg), shared=False)"
+    },
+    {
+      "id": "B1_backup_never_waits_or_refuses",
+      "description": "backup held: a write under way does not stop it",
+      "file": "src/cratekit/modules/tools/backup_alone.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "e49394296817618b",
+      "subset": [
+        "tests/test_backup_beside_write.py::test_a_backup_asked_for_during_a_write_waits_then_says_so_with_nothing_sent",
+        "tests/test_backup_beside_write.py::test_writes_and_backups_that_meet_are_never_in_together_and_never_wait_for_ever"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 2,
+      "baseline_collected": 2,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_backup_beside_write.py::test_a_backup_asked_for_during_a_write_waits_then_says_so_with_nothing_sent",
+        "tests/test_backup_beside_write.py::test_writes_and_backups_that_meet_are_never_in_together_and_never_wait_for_ever"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        if not had:\n",
+      "new": "        if False:\n"
+    },
+    {
+      "id": "B2_wait_unbounded",
+      "description": "backup held: the wait is an hour",
+      "file": "src/cratekit/modules/tools/backup_alone.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "61e82667f3586399",
+      "subset": [
+        "tests/test_backup_beside_write.py::test_the_wait_is_bounded_and_short"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_backup_beside_write.py::test_the_wait_is_bounded_and_short"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "WAIT_SECONDS = 120.0\n",
+      "new": "WAIT_SECONDS = 3600.0\n"
+    },
+    {
+      "id": "B3_absent_library",
+      "description": "backup held: a lock file is made where a drive would mount",
+      "file": "src/cratekit/modules/tools/backup_alone.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "461ac8901d2f9078",
+      "subset": [
+        "tests/test_backup_beside_write.py::test_a_library_that_is_not_there_gains_no_folder_and_is_refused_as_before"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_backup_beside_write.py::test_a_library_that_is_not_there_gains_no_folder_and_is_refused_as_before"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    if not cfg.library.root.is_dir():\n",
+      "new": "    if False:\n"
+    },
+    {
+      "id": "B4_job_unnamed",
+      "description": "backup held: the job is not written in the lock",
+      "file": "src/cratekit/modules/tools/backup_alone.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "4e9ffb3884a5172d",
+      "subset": [
+        "tests/test_backup_beside_write.py::test_a_write_during_a_database_portion_is_refused_by_name_and_writes_nothing",
+        "tests/test_backup_beside_write.py::test_the_queued_job_names_itself_to_the_write_it_refuses"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 2,
+      "baseline_collected": 2,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_backup_beside_write.py::test_a_write_during_a_database_portion_is_refused_by_name_and_writes_nothing",
+        "tests/test_backup_beside_write.py::test_the_queued_job_names_itself_to_the_write_it_refuses"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        path.write_text(json.dumps(said), encoding=\"utf-8\")\n",
+      "new": ""
+    },
+    {
+      "id": "B5_name_left_behind",
+      "description": "backup held: the last job's name stays after it ends",
+      "file": "src/cratekit/modules/tools/backup_alone.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "2184e764ae5f783c",
+      "subset": [
+        "tests/test_backup_beside_write.py::test_the_lock_a_backup_names_itself_in_is_no_change_to_the_next_files_backup"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_backup_beside_write.py::test_the_lock_a_backup_names_itself_in_is_no_change_to_the_next_files_backup"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "                path.write_text(\"\", encoding=\"utf-8\")\n",
+      "new": "                pass\n"
+    },
+    {
+      "id": "B6_files_hold_writes_off",
+      "description": "perform_backup: a files portion refuses writes",
+      "file": "src/cratekit/backup/cli.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "9ae8ca544bcd07e7",
+      "subset": [
+        "tests/test_backup_beside_write.py::test_a_write_during_a_files_portion_goes_on"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_backup_beside_write.py::test_a_write_during_a_files_portion_goes_on"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    alone = not payload.get(DRY_RUN) and portion is not backup_facts.Portion.FILES\n",
+      "new": "    alone = not payload.get(DRY_RUN)\n"
+    },
+    {
+      "id": "B7_dry_run_holds_writes_off",
+      "description": "perform_backup: a dry run refuses writes",
+      "file": "src/cratekit/backup/cli.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "d039f06f9dab9667",
+      "subset": [
+        "tests/test_backup_beside_write.py::test_a_rehearsed_backup_holds_no_write_off"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_backup_beside_write.py::test_a_rehearsed_backup_holds_no_write_off"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    alone = not payload.get(DRY_RUN) and portion",
+      "new": "    alone = portion"
+    },
+    {
+      "id": "C1_no_last_look",
+      "description": "run_backup: a change after the marker's check is a good backup",
+      "file": "src/cratekit/modules/tools/backup.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "4150f19d681b8902",
+      "subset": [
+        "tests/test_backup_beside_write.py::test_a_database_changed_as_it_is_copied_publishes_no_age_and_the_last_stands"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 2,
+      "baseline_collected": 2,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_backup_beside_write.py::test_a_database_changed_as_it_is_copied_publishes_no_age_and_the_last_stands[snapshot-identity]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "            stopped = moved = backup_watch.changed(entry)\n",
+      "new": "            pass\n"
+    },
+    {
+      "id": "C2_marker_written",
+      "description": "run_backup: a changed database is marked as this library's",
+      "file": "src/cratekit/modules/tools/backup.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "6287b5af384abde0",
+      "subset": [
+        "tests/test_backup_on_quit.py::test_a_database_changed_during_the_copy_is_stopped_before_its_marker"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_backup_on_quit.py::test_a_database_changed_during_the_copy_is_stopped_before_its_marker"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "                if not stopped and command.label == SNAPSHOT_IDENTITY:\n",
+      "new": "                if False:\n"
+    },
+    {
+      "id": "C3_said_as_rekordbox",
+      "description": "run_backup: a changed database is said to be rekordbox open",
+      "file": "src/cratekit/modules/tools/backup.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "8f370072700aef91",
+      "subset": [
+        "tests/test_backup_beside_write.py::test_a_database_changed_as_it_is_copied_publishes_no_age_and_the_last_stands",
+        "tests/test_backup_on_quit.py::test_a_database_changed_during_the_copy_is_stopped_before_its_marker"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 3,
+      "collected": 3,
+      "baseline_collected": 3,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_backup_beside_write.py::test_a_database_changed_as_it_is_copied_publishes_no_age_and_the_last_stands[snapshot-database]",
+        "tests/test_backup_beside_write.py::test_a_database_changed_as_it_is_copied_publishes_no_age_and_the_last_stands[snapshot-identity]",
+        "tests/test_backup_on_quit.py::test_a_database_changed_during_the_copy_is_stopped_before_its_marker"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "refusal=Refusal.DATABASE_CHANGED if moved else Refusal.REKORDBOX_RUNNING,",
+      "new": "refusal=Refusal.REKORDBOX_RUNNING,"
+    },
+    {
+      "id": "C4_unread_is_unchanged",
+      "description": "changed: a database unread as planned is called unchanged",
+      "file": "src/cratekit/modules/tools/backup_watch.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "52b7aa4b7e4ffca7",
+      "subset": [
+        "tests/test_backup_beside_write.py::test_a_database_that_could_not_be_read_as_planned_is_not_called_unchanged"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_backup_beside_write.py::test_a_database_that_could_not_be_read_as_planned_is_not_called_unchanged"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "            return \"the database could not be read to tell whether it changed while it was copied\"\n",
+      "new": "            return \"\"\n"
+    },
+    {
+      "id": "C5_lock_is_a_change",
+      "description": "_self_written: the lock makes the next files backup a change",
+      "file": "src/cratekit/modules/tools/backup.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "750e4e1264e2bfa7",
+      "subset": [
+        "tests/test_backup_beside_write.py::test_the_lock_a_backup_names_itself_in_is_no_change_to_the_next_files_backup"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_backup_beside_write.py::test_the_lock_a_backup_names_itself_in_is_no_change_to_the_next_files_backup"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "for key in (\"backup_facts\", backup_alone.STATE_KEY))",
+      "new": "for key in (\"backup_facts\",))"
+    },
+    {
+      "id": "D1_dispatch_never_asks",
+      "description": "dispatch: an answer is recorded, then refused for a backup",
+      "file": "src/cratekit/cli/swipe_serve.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "4a053a53eb23117f",
+      "subset": [
+        "tests/test_swipe_landing.py::test_a_landing_approved_during_a_backup_records_no_answer_and_lands_after",
+        "tests/test_swipe_beside_backup.py::test_an_answer_of_no_is_recorded_during_a_backup"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 2,
+      "baseline_collected": 2,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_beside_backup.py::test_an_answer_of_no_is_recorded_during_a_backup",
+        "tests/test_swipe_landing.py::test_a_landing_approved_during_a_backup_records_no_answer_and_lands_after"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        if applies or not answers:\n",
+      "new": "        if False:\n"
+    },
+    {
+      "id": "D2_dispatch_lets_go",
+      "description": "dispatch: a backup may start between an answer and its write",
+      "file": "src/cratekit/cli/swipe_serve.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "56985322b48719e1",
+      "subset": [
+        "tests/test_swipe_landing.py::test_no_backup_starts_between_a_landings_answer_and_its_write"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_landing.py::test_no_backup_starts_between_a_landings_answer_and_its_write"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        if not applies:\n            held.close()\n",
+      "new": "        held.close()\n"
+    },
+    {
+      "id": "D3_not_asked_again",
+      "description": "_again: a run a backup held off is never tried again",
+      "file": "src/cratekit/swipe/auto_apply.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "6f0f5ef00b399728",
+      "subset": [
+        "tests/test_swipe_beside_backup.py::test_a_run_a_backup_held_off_is_asked_for_again_a_minute_later_until_it_applies"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_beside_backup.py::test_a_run_a_backup_held_off_is_asked_for_again_a_minute_later_until_it_applies"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        if reason != BACKING_UP or self._held_off >= BACKUP_TRIES:\n",
+      "new": "        if True:\n"
+    },
+    {
+      "id": "D4_asked_for_ever",
+      "description": "_again: the tries have no bound",
+      "file": "src/cratekit/swipe/auto_apply.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "9aaad4fda62a57b4",
+      "subset": [
+        "tests/test_swipe_beside_backup.py::test_the_runs_asked_for_again_are_bounded_and_the_next_batch_starts_the_count_anew"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_beside_backup.py::test_the_runs_asked_for_again_are_bounded_and_the_next_batch_starts_the_count_anew"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        if reason != BACKING_UP or self._held_off >= BACKUP_TRIES:\n",
+      "new": "        if reason != BACKING_UP:\n"
+    },
+    {
+      "id": "D5_every_wait_tried_again",
+      "description": "_again: any wait is tried again",
+      "file": "src/cratekit/swipe/auto_apply.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "e70c4c908bb47e10",
+      "subset": [
+        "tests/test_swipe_beside_backup.py::test_no_other_wait_is_asked_for_again"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 3,
+      "collected": 3,
+      "baseline_collected": 3,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_beside_backup.py::test_no_other_wait_is_asked_for_again[over-removal-limit]",
+        "tests/test_swipe_beside_backup.py::test_no_other_wait_is_asked_for_again[plan-refused]",
+        "tests/test_swipe_beside_backup.py::test_no_other_wait_is_asked_for_again[rekordbox-running]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        if reason != BACKING_UP or self._held_off >= BACKUP_TRIES:\n",
+      "new": "        if not reason or self._held_off >= BACKUP_TRIES:\n"
+    },
+    {
+      "id": "D6_asked_while_stopping",
+      "description": "_again: a service told to stop starts another run",
+      "file": "src/cratekit/swipe/auto_apply.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "4a385fc50d552567",
+      "subset": [
+        "tests/test_swipe_beside_backup.py::test_a_service_told_to_stop_asks_for_no_more"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_beside_backup.py::test_a_service_told_to_stop_asks_for_no_more"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        if not self._pending and not self._ending:\n",
+      "new": "        if not self._pending:\n"
+    }
+  ],
+  "dropped": []
+}

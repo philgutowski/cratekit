@@ -15,6 +15,7 @@ Layer: cli.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import dataclasses
 import io
 from collections.abc import Sequence
@@ -22,13 +23,34 @@ from typing import Any
 
 from cratekit.cli import gates
 from cratekit.core import session
+from cratekit.core.backup_lock import held_by_write
+
+#: What records an answer that writes: ``run decide RUN GATE apply``.
+_ANSWERS = ("run", "decide")
+_APPLY = "apply"
 
 
 def dispatch(argv: Sequence[str]) -> Any:
-    """One command line through the real dispatcher, in this process, its envelope back."""
-    from cratekit import cli
+    """One command line through the real dispatcher, in this process, its envelope back.
 
-    return cli.dispatch(list(argv), stderr=io.StringIO())
+    Refused while a backup copies the database (U1237), before a plan is rehearsed
+    or an answer recorded. An answer that applies keeps a backup from starting
+    until its write ends, so none is recorded and then refused for one; a plan
+    lets go at once, since the write asks again. An answer of no writes nothing
+    and is not asked.
+    """
+    from cratekit import cli
+    from cratekit.cli.output import load_config
+
+    line = list(argv)
+    answers = tuple(line[:2]) == _ANSWERS
+    applies = answers and line[4:5] == [_APPLY]
+    with contextlib.ExitStack() as held:
+        if applies or not answers:
+            held.enter_context(held_by_write(load_config(("swipe", "serve"))))
+        if not applies:
+            held.close()
+        return cli.dispatch(line, stderr=io.StringIO())
 
 
 def offered(run_id: str, gate: str) -> str | None:
