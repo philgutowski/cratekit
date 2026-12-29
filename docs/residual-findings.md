@@ -2008,3 +2008,39 @@ A smaller neighbour: after a deletion, `inbox refill` by the account's name stil
 **Measured cost.** Driven on fixtures: a genre left for its title, the title put right, and the count stays at nothing until a plan of every kind is made, which then counts and offers it. `crate swipe verdicts` names it with why throughout. Nothing is lost or written wrongly.
 
 **Closes when:** something that already reads the library, such as the check after rekordbox quits, plans every kind and keeps what it says. Ledger only.
+
+---
+
+## R-3313. crate swipe record on a very deeply nested batch ends in an internal error, where the swipe service refuses it in words
+
+**Found:** at the review of #2007, U1225, 2026-12-29.
+
+**The mechanism.** The swipe service's answers route catches the `RecursionError` Python's JSON reader raises and answers with the batch's own refusal. The terminal's `crate swipe record` reads a batch through the same parser and does not catch it.
+
+**Measured cost.** Driven with 100,000 open brackets: exit 1 and `internal-error` at the terminal, 400 and the batch refusal through the service, nothing recorded by either. No phone sends such a batch.
+
+**Closes when:** the parser refuses the nesting itself, so both callers say it in words. Ledger only: no input a phone makes reaches it.
+
+---
+
+## R-3314. The phone's Approve counts "1 vocal tag" where its last apply line counts "1 vocals answer", though a No writes no tag
+
+**Found:** at the review of #2007, U1225, 2026-12-29.
+
+**The mechanism.** The Approve line in the phone page and its example in `docs/GUIDE.md` have said `vocal tag` for every vocals answer, a No among them. The last apply line, which counts vocals since U1225, says `vocals answer`, since a No on a row with no tag writes nothing.
+
+**Measured cost.** Wording alone, read in the page and not driven: the count is the same in both.
+
+**Closes when:** the Approve line, its browser scenarios and the GUIDE's example say `vocals answer`. Ledger only.
+
+---
+
+## R-3315. The phone still says an answer waits on the Mac after its approval read found nothing to apply, until its next status read
+
+**Found:** at the review of #2007, U1225, 2026-12-29.
+
+**The mechanism.** The page reads the status, and only then the approval, whose plan keeps what no pass would act on, so the Mac's count is lower from that moment. The page does not read the status again after an approval that offers nothing.
+
+**Measured cost.** Driven in Chromium against a fake answering as the service does: `1 answer waiting on the Mac`, and the dot on the Stats button, stood 4.5 seconds later and with Stats open, with no Approve offered. The next sync cleared both.
+
+**Closes when:** the page reads the status once more after an approval read that offers nothing. Ledger only: the next status read ends it.
