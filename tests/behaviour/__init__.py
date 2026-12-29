@@ -133,11 +133,13 @@ def pin(patch):
     included. The monotonic clocks stand still, so a wait never times out. File
     times are set by ``Stage.settle``, and by :func:`pin_noted_times` where a
     command reads back the time of its own write; the process id and inodes are
-    the capture's own, which ``compare`` knows by name.
+    the capture's own, which ``compare`` knows by name, but for an inode that is
+    sorted by (:func:`pin_file_claims`).
     """
     if _PINS["on"]:
         raise RuntimeError("the pins are already on, and one scenario runs at a time")
     pin_noted_times(patch)
+    pin_file_claims(patch)
     counted = Counted()
     stamp = INSTANT.timestamp()
 
@@ -271,6 +273,34 @@ def pin_noted_times(patch) -> None:
         return hashlib.sha256(os.fsencode("\0\0".join(named))).hexdigest()
 
     patch.setattr(file_steps, "held_in", held_in)
+
+
+def pin_file_claims(patch) -> None:
+    """Make the revert ledger's claim about a file count the inodes it met (R-2947).
+
+    The ledger is held, and a revert restores, in the order of the claim's text, so files at
+    inodes 9 and 10 were taken the other way round from files at 8 and 9. The nth inode a
+    scenario claims becomes n, padded so that the text sorts as the number. Two claims are
+    the same here exactly where the disk's are; what is written is still compared in order.
+    """
+    try:
+        from cratekit.adopt import revert, revert_record
+    except ImportError:
+        return  # a revision from before the revert ledger
+    real = getattr(revert_record, "identity_of", None)
+    if real is None:
+        return
+    met = {}
+
+    def identity_of(path):
+        found = real(path)
+        if not _PINS["on"]:
+            return found
+        return f"{found.rpartition(':')[0]}:{met.setdefault(found, len(met) + 1):06d}"
+
+    for module in (revert_record, revert):
+        if getattr(module, "identity_of", None) is real:
+            patch.setattr(module, "identity_of", identity_of)
 
 
 @dataclass(frozen=True)
