@@ -498,6 +498,21 @@ and the review found four ways that lacked both and were in doubt. So the pair s
 every track read, and taken off before a sync writes rekordbox. A record without it is read as before. Record
 what is known, and let its absence mean not known. A row never replaced has that defect still.
 
+Where that row is itself replaced, it is in no playlist to be matched, and the link names neither it nor the
+one there now, so a place given with the second replacement was no change of order again (R-3196, 2026-12-28).
+Its match is known while it is there and never after, so the pair's record keeps it (`pairs.Pair.matched`), and a
+gone row is read by what was said of it and never by the link. The record does not say how the match was
+made, so the row has to carry its track's ISRC still, and one deleted from the collection has none to show.
+A name is good only beside the link it was taken with: a sync that skips a side records links and moves no
+snapshot, so where the record names the linked row and the snapshot does not hold it, the link may be that
+sync's, and a row the collection lost would be read by a rule for one that stayed. The name is not dropped
+for that, since it is also what stops a removal being read off the wrong row (R-3195): the reader asks.
+
+Reading an order as unchanged is not free either. Where the account's order is never written, a sync with
+nothing to write still moves the snapshot when a row was replaced, and beside a track that does not read that
+snapshot takes in a place given to the track on Tidal that rekordbox never had. The review found it lost for
+good, so there the gone row is still read as none.
+
 ## Where two sides stand says nothing of whose place it is (R-3053, 2026-12-24)
 
 After a skipped sync the sides stand apart by design, so that same disagreement is no longer a place
