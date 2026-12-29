@@ -18,8 +18,7 @@ Layer: core.
 from __future__ import annotations
 
 import sqlite3
-import time
-from contextlib import closing, contextmanager
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Callable, Iterator
 
@@ -172,51 +171,6 @@ def read_only(path: Path, *, version_table: str, version: int) -> ReadOnlyStore 
     return ReadOnlyStore(path, conn)
 
 
-#: How long a copy waits on a lock another process holds on the store.
-COPY_TIMEOUT = 30.0
-
-
-def copy_whole(source: Path, target: Path) -> None:
-    """``source`` copied to ``target`` as one database file holding everything
-    committed to it, what only its write-ahead log holds included (U1231).
-
-    Through SQLite's own backup in one step, so the copy is one moment of the
-    store whoever is writing it, and off a connection that cannot write. The
-    copy is then opened and checked, so a damaged store raises here rather than
-    being kept as a copy nobody can read. Raises ``sqlite3.Error``.
-    """
-    deadline = time.monotonic() + COPY_TIMEOUT
-
-    def waiting(status: int, remaining: int, total: int) -> None:
-        # The driver retries a locked store for as long as it is locked.
-        if status != sqlite3.SQLITE_DONE and time.monotonic() > deadline:
-            raise sqlite3.OperationalError("the store stayed locked by another process")
-
-    with closing(sqlite3.connect(
-        f"{source.absolute().as_uri()}?mode=ro", uri=True, timeout=READ_ONLY_TIMEOUT
-    )) as live, closing(sqlite3.connect(str(target))) as copy:
-        live.backup(copy, progress=waiting)
-    # Immutable: read as the one file it is, with no side file made beside it.
-    with closing(sqlite3.connect(
-        f"{target.absolute().as_uri()}?mode=ro&immutable=1", uri=True
-    )) as copy:
-        found = [str(row[0]) for row in copy.execute("PRAGMA quick_check(1)")]
-    if found != ["ok"]:
-        raise sqlite3.DatabaseError(f"its copy did not pass SQLite's check: {'; '.join(found)}")
-
-
-def fold_log(path: Path) -> bool:
-    """Checkpoint a store's write-ahead log into its main file, and say whether
-    it was all folded in. False for a store that cannot be opened or that
-    another process holds, whose log is left as it is (U1231)."""
-    try:
-        with closing(sqlite3.connect(str(path), timeout=READ_ONLY_TIMEOUT)) as conn:
-            busy, _, _ = conn.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
-    except sqlite3.Error:
-        return False
-    return not busy
-
-
 class StoreVersionMismatch(Exception):
     """A store this build would refuse to open, met by a reader (U1188)."""
 
@@ -229,6 +183,6 @@ class StoreVersionMismatch(Exception):
 
 
 __all__ = [
-    "COPY_TIMEOUT", "READ_ONLY_TIMEOUT", "PrivateStore", "ReadOnlyStore", "StoreVersionMismatch",
-    "copy_whole", "fold_log", "make_private", "read_only",
+    "READ_ONLY_TIMEOUT", "PrivateStore", "ReadOnlyStore", "StoreVersionMismatch",
+    "make_private", "read_only",
 ]

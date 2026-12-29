@@ -24,12 +24,13 @@ import hashlib
 import os
 import sqlite3
 import tempfile
+import time
 from collections.abc import Iterable, Mapping, Sequence
-from contextlib import suppress
+from contextlib import closing, suppress
 from dataclasses import replace
 from pathlib import Path
 
-from cratekit.core import config, private_store
+from cratekit.core import config
 from cratekit.modules.tools import backup_measure, backup_record
 from cratekit.modules.tools.backup import (
     KIND_QUICK,
@@ -80,6 +81,52 @@ def excludes(cfg: config.Config) -> tuple[str, ...]:
     return tuple(f"/{path}" for path in (*stores, *sides(stores)))
 
 
+#: How long a copy waits on a lock another process holds on the store, and how
+#: long one attempt at it does.
+COPY_SECONDS = 30.0
+LOCK_SECONDS = 2.0
+
+
+def copy_whole(source: Path, target: Path) -> None:
+    """``source`` copied to ``target`` as one database file holding everything
+    committed to it, what only its write-ahead log holds included (U1231).
+
+    Through SQLite's own backup in one step, so the copy is one moment of the
+    store whoever is writing it, and off a connection that cannot write. The
+    copy is then opened and checked, so a damaged store raises here rather than
+    being kept as a copy nobody can read. Raises ``sqlite3.Error``.
+    """
+    deadline = time.monotonic() + COPY_SECONDS
+
+    def waiting(status: int, remaining: int, total: int) -> None:
+        # The driver retries a locked store for as long as it is locked.
+        if status != sqlite3.SQLITE_DONE and time.monotonic() > deadline:
+            raise sqlite3.OperationalError("the store stayed locked by another process")
+
+    with closing(sqlite3.connect(
+        f"{source.absolute().as_uri()}?mode=ro", uri=True, timeout=LOCK_SECONDS
+    )) as live, closing(sqlite3.connect(str(target))) as copy:
+        live.backup(copy, progress=waiting)
+    # Immutable: read as the one file it is, with no side file made beside it.
+    with closing(sqlite3.connect(
+        f"{target.absolute().as_uri()}?mode=ro&immutable=1", uri=True
+    )) as copy:
+        found = [str(row[0]) for row in copy.execute("PRAGMA quick_check(1)")]
+    if found != ["ok"]:
+        raise sqlite3.DatabaseError(f"its copy did not pass SQLite's check: {'; '.join(found)}")
+
+
+def fold_log(path: Path) -> None:
+    """Checkpoint a store's write-ahead log into its main file, as far as it goes:
+    a store that cannot be opened, or that another process is reading, keeps
+    what is left of its log for the caller to find."""
+    with (
+        suppress(sqlite3.Error),
+        closing(sqlite3.connect(str(path), timeout=LOCK_SECONDS)) as conn,
+    ):
+        conn.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
+
+
 def _there(path: Path) -> bool:
     """Whether a store is there. Only a missing path is absence: one that cannot
     be looked at raises, and is never read as a store nobody made."""
@@ -100,7 +147,7 @@ def _copy(root: Path, store: str, into: Path) -> backup_record.Entry | None:
         return None
     try:
         config.mkdir_private(target.parent)
-        private_store.copy_whole(source, target)
+        copy_whole(source, target)
         return backup_record.Entry(
             size=target.stat().st_size, mtime_ns=0, sha256=hashlib.sha256(target.read_bytes()).hexdigest()
         )
@@ -255,13 +302,13 @@ def fold_target(cfg: config.Config, target: Path) -> None:
         path = target / store
         log, index = (target / side for side in sides((store,)))
         if path.exists():
-            private_store.fold_log(path)
+            fold_log(path)
         if log.exists() and log.stat().st_size:
             os.replace(log, log.with_name(log.name + SET_ASIDE))
             index.unlink(missing_ok=True)
 
 
 __all__ = [
-    "COPIES", "LABELS", "SET_ASIDE", "Staging", "StoreUnread", "commands", "excludes",
-    "fold_target", "names", "present", "settled", "sides", "walked",
+    "COPIES", "LABELS", "SET_ASIDE", "Staging", "StoreUnread", "commands", "copy_whole",
+    "excludes", "fold_log", "fold_target", "names", "present", "settled", "sides", "walked",
 ]

@@ -473,18 +473,18 @@ def test_a_copy_that_does_not_pass_the_check_is_refused(tmp_path):
     raw[4096 * 5 : 4096 * 6] = b"\xff" * 4096
     source.write_bytes(raw)
     with pytest.raises(sqlite3.DatabaseError):
-        private_store.copy_whole(source, tmp_path / "copy.db")
+        backup_stores.copy_whole(source, tmp_path / "copy.db")
 
 
 def test_a_store_that_stays_locked_is_given_up_on(tmp_path, monkeypatch):
     source = tmp_path / "source.db"
-    monkeypatch.setattr(private_store, "COPY_TIMEOUT", 0.0)
-    monkeypatch.setattr(private_store, "READ_ONLY_TIMEOUT", 0.0)
+    monkeypatch.setattr(backup_stores, "COPY_SECONDS", 0.0)
+    monkeypatch.setattr(backup_stores, "LOCK_SECONDS", 0.0)
     with closing(sqlite3.connect(source, isolation_level=None)) as conn:
         conn.execute("CREATE TABLE a (x TEXT)")
         conn.execute("BEGIN EXCLUSIVE")
         with pytest.raises(sqlite3.OperationalError, match="locked"):
-            private_store.copy_whole(source, tmp_path / "copy.db")
+            backup_stores.copy_whole(source, tmp_path / "copy.db")
 
 
 def test_a_failed_send_of_a_store_is_sent_again_by_the_next_quick_run(cfg, music, tmp_path):

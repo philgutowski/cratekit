@@ -2,7 +2,7 @@
 title: A write ahead store mirrored file by file can succeed without a committed answer, and leaving out its side files alone makes that worse
 date: 2026-12-29
 category: integration-issues
-module: "src/cratekit/modules/tools/backup_stores.py, src/cratekit/modules/tools/backup.py, src/cratekit/core/private_store.py"
+module: "src/cratekit/modules/tools/backup_stores.py, src/cratekit/modules/tools/backup.py, src/cratekit/core/state_files.py"
 problem_type: integration_issue
 component: backup
 root_cause: incorrect_assumption
