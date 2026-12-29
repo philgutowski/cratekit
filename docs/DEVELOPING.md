@@ -465,7 +465,15 @@ the one line verdict `scripts/macos_battery_summary.py` writes, followed by
 the failing ids new and gone since the run before (U1175), whose ids each run
 saves in an Actions cache entry `macos-battery-ids-<run>` that the next
 restores by prefix, and its `macos-battery-<sha>` artifact holds that line and
-the junit report. `.github/workflows/release.yml` (U1181) starts only when
+the junit report. It runs in two parts at once (U1222), and
+`scripts/battery_parts.py` is both ends of that: `split` divides the test files
+once by the seconds each took in the run before, kept in the same cache entry, a
+file with none by its size; each `part` job runs ruff, its files and the scan;
+and `gather`, in the `battery` job, joins the two reports, checks that every file
+ran once in its own part (a test file holding no test at all reads red), and
+reads a part with no record or report as `missing`, which is red. The summary ends with each part's minutes, and a warning at 80 percent of
+the limit, which is the time to raise `PARTS` and the workflow's `part` list
+together. `.github/workflows/release.yml` (U1181) starts only when
 dispatched by hand, with a `bump`, the `sha` it was judged on and `cut`, false
 by default. It writes `release.py plan` into its summary, calls the battery
 workflow above as it stands (`workflow_call`), and only when `cut` is true and

@@ -273,7 +273,10 @@ job log carries the standing battery's one line verdict (a cloud session
 reads it over REST, `actions/jobs/<id>/logs`; the artifact `macos-battery-<sha>`
 with the junit report is out of the container's reach). It installs the dev and
 analysis extras, and its line names the failing ids new and gone since the run
-before, or says no earlier run's ids were found (U1175).
+before, or says no earlier run's ids were found (U1175). It runs in two parts at
+once, split by file (U1222): the verdict is the `battery` job's, red when a part
+is red, cut off or missing, and its summary gives each part's minutes and warns
+at 80 percent of the limit.
 
 ## Committing and merging
 
