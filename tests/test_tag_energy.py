@@ -37,6 +37,7 @@ from tests.test_genre_favorites import db as db  # noqa: PLC0414
 from tests.test_genre_favorites import gates_pass as gates_pass  # noqa: PLC0414
 from tests.test_genre_favorites import library as library  # noqa: PLC0414
 from tests.test_genre_favorites import tree as tree  # noqa: PLC0414
+from tests.test_routing_workers import _calibrated
 from tests.test_swipe_apply_genres import silence as silence  # noqa: PLC0414
 from tests.test_tag_peak import FLAT, _afro, _bands_of, _doubled, _file, _members, _playlist, _state
 from tests.test_tag_peak import filed as filed  # noqa: PLC0414
@@ -615,3 +616,48 @@ def test_the_plan_refuses_a_calibration_it_cannot_read(banded):
     assert _state(cfg) == before
     with pytest.raises(CratekitError):
         metadata_cli.load_vocal_threshold(cfg)
+
+
+def _held_vocal(cfg, level: int = 50) -> str:
+    """Row 1 in Deep House's ``with vox`` beside its band, its file at vocal ``level``."""
+    handle = rb_writer.open_db(cfg.library.db_path, unlock=False, cfg=cfg)
+    try:
+        high = handle.get_playlist(Name="High").one()
+        vox = handle.create_playlist("with vox", parent=handle.get_playlist(ID=high.ParentID))
+        handle.add_to_playlist(vox, "1")
+        handle.session.commit()
+        made = str(vox.ID)
+    finally:
+        rb_writer.close_db(handle)
+    assert tags.write_tags(_file(cfg, "1"), {"voxlevel": level})
+    return made
+
+
+def test_with_no_vocal_calibration_the_band_moves_and_with_vox_is_kept(banded):
+    """R-3325. Nothing is known of vocals, so the place held stays and a row in none joins none."""
+    cfg, ids = banded
+    vox = _held_vocal(cfg)
+    # As vocal as row 1 by its file, so a join by the bare score would be seen.
+    assert tags.write_tags(_file(cfg, "2"), {"voxlevel": 50})
+    assert metadata_cli.load_vocal_threshold(cfg) is None
+
+    refused = _gated("low", "1", "2")
+    shown = {one["content_id"]: (one["leaves"], one["joins"]) for one in _shown(refused)}
+    moved = ([f"{DEEP.display} / High"], [f"{DEEP.display} / Low"])
+    assert shown == {"1": moved, "2": moved}, "the gate names the places as they are written"
+    _applied("low", "1", "2")
+
+    assert _members(cfg, ids["Low"]) == {"1", "2"} and _members(cfg, ids["High"]) == set()
+    assert _members(cfg, vox) == {"1"}
+
+
+@pytest.mark.parametrize("level, kept", [(6, {"1"}), (4, set())], ids=["above", "below"])
+def test_with_a_vocal_calibration_with_vox_is_read_as_before(banded, level, kept):
+    """The cut decides: a track it reads above keeps ``with vox``, one below leaves it."""
+    cfg, ids = banded
+    vox = _held_vocal(cfg, level)
+    _calibrated(cfg)
+
+    _applied("low", "1")
+
+    assert _members(cfg, ids["Low"]) == {"1"} and _members(cfg, vox) == kept
