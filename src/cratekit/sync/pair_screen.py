@@ -939,9 +939,11 @@ def _said_again(one: PairPlan, kept: Any) -> bool:
     from cratekit.sync import pair_write
 
     # R-3053. WHAT IS OWED IS NO DIFFERENCE where nothing else is one: a record from before it
-    # was kept says nothing of it, and a list served short only guesses at it anew.
+    # was kept says nothing of it, and a list served short only guesses at it anew. R-3108. NOR IS
+    # WHAT MAY LEAD where a list is short: one let go of that it leaves out stands where it was kept.
     said = kept.order_left
-    return replace(pair_write.order_left(one, kept), at=said.at, owed=said.owed) == said
+    again = replace(pair_write.order_left(one, kept), at=said.at, owed=said.owed)
+    return (replace(again, leading=said.leading) if one.withheld else again) == said
 
 
 def per_pair(planned: Plan, unsettled: frozenset[str] = frozenset()) -> list[dict[str, Any]]:

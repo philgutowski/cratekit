@@ -3568,12 +3568,11 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   last whole sync, or one no sync read, is not always known for one, nor after a stop
   that followed a sync that skipped a side, so look at the order the gate shows
   (R-3110). After a sync that
-  skipped rekordbox where such a move had Tidal's order lead, look at the order
-  the next one asks you to approve before you approve it, since there an order
-  you made after the skipped sync can still be undone: one you then make in
-  rekordbox, once the track reads; and where you reorder both, one you make on
-  Tidal by putting the track back as it reads, or by moving another that Tidal
-  lists with no title and that it had passed. After a sync that
+  skipped a side where such a move had Tidal's order lead, an order you make on
+  either side leads as it does for any track, once the moved one reads too, but for
+  one put back or moved on Tidal after a sync that stopped, where a sync since skipped a
+  side, and one put back on Tidal while rekordbox's order was still to send: the other
+  order may then lead. After a sync that
   skipped a side, rekordbox's place is kept where rekordbox's order led that sync
   or an earlier one Tidal has not caught up with, unless a sync since saw the
   track moved on Tidal or read it where Tidal's order led, and Tidal's stands

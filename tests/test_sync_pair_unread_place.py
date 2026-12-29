@@ -44,6 +44,7 @@ from tests.test_sync_pair_order_since import (
     _skipping,
     _stops_at_the_queue,
     _stops_before_a_move,
+    _told,
 )
 from tests.test_sync_pair_order_since import four as four  # noqa: PLC0414
 from tests.test_sync_pair_stopped_add_moved import _dates, _serving
@@ -188,15 +189,15 @@ def test_tidals_order_skipped_for_rekordbox_reads_as_no_place_rekordbox_gave_it(
     _stands(four, "2134", "2134")
 
 
-def test_a_place_rekordbox_was_skipped_for_still_leads(four):
-    """Not taken, so once it reads both sides changed and Tidal's order leads, though rekordbox's was made since."""
+def test_an_order_made_after_a_place_rekordbox_was_skipped_for_leads(four):
+    """R-3108. The sync that skipped rekordbox took the move as Tidal's order, and rekordbox's was made since."""
     _reads(four, "1")
     _on_tidal(four, "2341")
     _skipping("rekordbox")
     four.puts("1", "2", "4", "3")
     _reads(four)
     exited(sync())
-    _settled_as(four, *"2341")
+    _settled_as(four, *"1243")
 
 
 @pytest.mark.parametrize(
@@ -1359,12 +1360,8 @@ def test_a_release_the_service_brought_back_elsewhere_is_no_move_on_tidal(four):
     assert [one for one in four.held if one != "1"] == ["3", "2", "4"]
 
 
-def test_known_wrong_an_order_made_in_rekordbox_over_two_skipped_syncs_is_undone(four):
-    """KNOWN WRONG, pinned so the card that mends it sees it change. It should end 3, 2, 1, 4, the order made last.
-
-    Filed as docs/residuals/r3054-a-track-kept-as-moved-by-a-skipped-sync-undoes-a-later-rekordbox-order.md,
-    whose number the ledger gives.
-    """
+def test_an_order_made_in_rekordbox_over_two_skipped_syncs_stays(four):
+    """R-3108. The first sync took the move of 1, so the order made in rekordbox last leads."""
     _reads(four, "1")
     four.puts("1", "3", "2", "4")
     _on_tidal(four, "2134")
@@ -1374,15 +1371,11 @@ def test_known_wrong_an_order_made_in_rekordbox_over_two_skipped_syncs_is_undone
     _skipping("account")
     _reads(four)
     exited(sync())
-    _settled_as(four, *"2134")
+    _settled_as(four, *"3214")
 
 
-def test_known_wrong_a_track_moved_unread_and_put_back_as_it_reads_is_no_order_on_tidal(four):
-    """KNOWN WRONG, pinned so the card that mends it sees it change. It should end 1, 2, 3, 4, both sides reordered.
-
-    Filed as docs/residuals/r3054-an-order-made-on-tidal-after-a-skipped-sync-that-counted-an-unread-move-is-undone.md,
-    whose number the ledger gives.
-    """
+def test_a_track_moved_unread_and_put_back_as_it_reads_is_an_order_on_tidal(four):
+    """R-3109. The skipped sync took the move and kept where 3 stood, so both sides were reordered since."""
     _reads(four, "3")
     four.puts("2", "4", "3", "1")
     _on_tidal(four, "1243")
@@ -1392,11 +1385,11 @@ def test_known_wrong_a_track_moved_unread_and_put_back_as_it_reads_is_no_order_o
     _on_tidal(four, "1234")
     four.puts("2", "1", "4", "3")
     exited(sync())
-    _settled_as(four, *"2143")
+    _settled_as(four, *"1234")
 
 
-def test_known_wrong_a_move_of_the_other_of_two_unread_tracks_that_passed_is_undone(four):
-    """KNOWN WRONG, and filed with the one above. It should end 4, 1, 3, 2: which had moved first was not known."""
+def test_a_move_of_the_other_of_two_unread_tracks_that_passed_leads(four):
+    """R-3109. Which of 3 and 4 had moved first is not known, but the skipped sync kept where both stood."""
     _reads(four, "3", "4")
     four.puts("2", "1", "4", "3")
     _on_tidal(four, "4123")
@@ -1407,7 +1400,147 @@ def test_known_wrong_a_move_of_the_other_of_two_unread_tracks_that_passed_is_und
     exited(sync())
     _reads(four)
     exited(sync())
-    _settled_as(four, *"2413")
+    _settled_as(four, *"4132")
+
+
+#: R-3108. Each history, and the end the same history has with every track read.
+TAKEN = (
+    # The card: the first sync counts the move of 1, and the order made in rekordbox after it is the later.
+    (("unread 1", "rekordbox 1324", "account 2134", "skips rekordbox", "rekordbox 3214", "skips account"), "3214"),
+    (("unread 1", "rekordbox 1324", "account 2134", "skips rekordbox", "rekordbox 3214"), "3214"),
+    (("unread 1", "rekordbox 1324", "account 2134", "skips rekordbox", "rekordbox 3214", "before apply"), "3214"),
+    (("unread 1", "rekordbox 1324", "account 2134", "skips rekordbox", "rekordbox 3214", "move 1"), "3214"),
+    # The move alone, with nothing made in rekordbox beside it.
+    (("unread 4", "account 1243", "skips rekordbox", "rekordbox 3142", "skips rekordbox"), "3142"),
+    # The first sync, from before R-3054, could not count it, though Tidal's order led.
+    (("unread 1", "account 2134", "older skips rekordbox", "rekordbox 3214", "skips account"), "3214"),
+    # Both sides made since the last whole sync, then a skipped side, then one more order in rekordbox.
+    (("unread 4", "rekordbox 1324", "account 1243", "syncs", "rekordbox 3241", "account 2134", "skips rekordbox", "rekordbox 3421"), "3421"),
+    (("unread 4", "account 1243", "rekordbox 1342", "skips rekordbox", "rekordbox 3142", "move 1"), "3142"),
+    (
+        ("unread 1", "account 2134", "rekordbox 3124", "skips rekordbox", "rekordbox 2314", "syncs", "account 1234")
+        + ("rekordbox 2341", "skips rekordbox", "rekordbox 3241", "move 1"),
+        "3241",
+    ),
+    # Put back on Tidal after a stop, whose order the next sync finishes, taking 4 first again.
+    (
+        ("unread 4", "account 4123", "rekordbox 2134", "skips account", "rekordbox 3214", "move 1", "account 2134")
+        + ("syncs", "rekordbox 2314", "skips rekordbox", "rekordbox 1324"),
+        "1324",
+    ),
+    # Tidal's order led by a track that reads, and that sync counted no move of 1 or 3.
+    (
+        ("unread 13", "account 2134", "syncs", "rekordbox 1342", "skips rekordbox", "rekordbox 4312", "account 2314")
+        + ("skips rekordbox", "rekordbox 1432"),
+        "1432",
+    ),
+    # Rekordbox's order, owed, led and was sent, which took 3 back to where it was last known.
+    (
+        ("unread 3", "rekordbox 2431", "skips rekordbox", "account 3241", "skips rekordbox", "rekordbox 1423", "skips rekordbox")
+        + ("rekordbox 4231", "skips account"),
+        "4231",
+    ),
+    (("unread 4", "rekordbox 2134", "skips rekordbox", "account 2143", "skips rekordbox", "rekordbox 2314", "skips rekordbox", "rekordbox 3214"), "3214"),
+    # R-3109: an order made on Tidal after such a sync, with rekordbox reordered too.
+    (("unread 3", "rekordbox 2431", "account 1243", "skips rekordbox", "unread", "account 1234", "rekordbox 2143"), "1234"),
+    (("unread 34", "rekordbox 2143", "account 4123", "skips rekordbox", "account 4132", "rekordbox 2413", "syncs"), "4132"),
+    (("unread 13", "account 2341", "rekordbox 1432", "skips rekordbox", "account 3241", "rekordbox 4321", "skips rekordbox"), "3241"),
+    # A move no sync knew of, and one a sync counted while rekordbox's order, still owed, led: each still leads.
+    (("unread 3", "rekordbox 2134", "skips account", "account 3124"), "3124"),
+    (("unread 3", "rekordbox 2134", "skips rekordbox", "account 3214", "skips rekordbox"), "3214"),
+    # A move let go, then a stopped write still in hand: where the account stands since is no later move of it.
+    (
+        ("unread 1", "account 2314", "skips rekordbox", "rekordbox 1342", "move 1", "account 4123", "syncs")
+        + ("rekordbox 2314", "skips account"),
+        "2314",
+    ),
+    (("unread 1", "account 2314", "skips rekordbox", "rekordbox 1342", "move 1", "account 4123", "syncs", "skips account"), "1342"),
+    (("unread 2", "account 1342", "skips rekordbox", "rekordbox 2341", "move 1 skip", "account 1243", "syncs", "before apply", "rekordbox 4321"), "4321"),
+    (("unread 2", "account 2134", "skips rekordbox", "rekordbox 4321", "move 1 skip", "account 1243", "syncs", "before apply"), "4321"),
+    # The same with two not read that changed places, of which neither is said to be the one moved.
+    (
+        ("unread 34", "account 1243", "skips rekordbox", "rekordbox 3241", "move 1", "account 1234", "syncs")
+        + ("rekordbox 2341", "skips account"),
+        "2341",
+    ),
+    (
+        ("unread 23", "account 1342", "skips rekordbox", "rekordbox 3241", "before skip", "account 1234", "skips account")
+        + ("rekordbox 1243",),
+        "1243",
+    ),
+    # With no stop, one let go and moved again on Tidal is a person's, though back where it first stood.
+    (("unread 1", "account 2314", "skips rekordbox", "rekordbox 3214", "skips rekordbox", "account 1324", "skips rekordbox"), "1324"),
+    # Two that changed places on Tidal then: which one moved is not known, and neither is let go.
+    (("unread 12", "rekordbox 3124", "skips rekordbox", "account 2134", "skips rekordbox"), "2134"),
+    # Put back where it first stood, with rekordbox's order still owed and no stop: Tidal's is the last made.
+    (("unread 4", "account 1243", "skips rekordbox", "rekordbox 2134", "skips account", "account 1234", "skips account"), "1234"),
+)
+
+
+@pytest.mark.parametrize("every", (False, True), ids=("one-unread", "every-track-read"))
+@pytest.mark.parametrize("steps, last", TAKEN)
+def test_a_move_a_sync_took_as_tidals_order_leads_over_none_made_since(four, steps, last, every):
+    """R-3108. Each ends as it does with every track read, which is what says the end is right."""
+    if every:
+        steps = [step for step in steps if not step.startswith("unread")]
+    _told(four, *steps, "unread", "syncs", "syncs")
+    _settled_as(four, *last)
+
+
+def test_known_wrong_an_order_made_after_one_put_back_under_an_owed_order_ends_1243_not_4231(four):
+    """R-3108's residual: that sync keeps the move back, which leads over the order made in rekordbox after it."""
+    _told(four, "unread 2", "account 2134", "skips rekordbox", "rekordbox 1243", "skips account", "account 1234")
+    _told(four, "skips rekordbox", "rekordbox 4231", "unread", "syncs", "syncs")
+    _settled_as(four, "1", "2", "4", "3")
+
+
+@pytest.mark.parametrize("synced, last", (((), "2134"), (("skips account",), "3214")), ids=("read-at-once", "synced-first"))
+def test_an_order_kept_by_a_sync_from_before_this_reads_as_it_did(four, synced, last):
+    """R-3108. It says nothing of what may lead, so all it kept as moved does, until a sync since lets go of it."""
+    with four.monkeypatch.context() as older:
+        older.setattr(pair_write, "_leading", lambda *given, **_said: given[-1])
+        _told(four, "unread 1", "rekordbox 1324", "account 2134", "skips rekordbox")
+    assert "leading" not in four.pair().order_left.to_json()
+    _told(four, "rekordbox 3214", *synced, "unread", "syncs", "syncs")
+    _settled_as(four, *last)
+
+
+def test_a_place_guessed_for_a_track_a_sync_did_not_list_is_no_move_of_it(four):
+    """R-3108. Tidal's order led without 4, whose place the order kept only guesses, so 4 back last is nobody's move."""
+    _told(four, "unread 4", "account 2314")
+    with four.monkeypatch.context() as short:
+        four.provider.members.remove("t4")
+        short.setattr(LivePlaylist, "num_tracks", property(lambda one: len(four.provider.members) + 1))
+        _skipping("rekordbox")
+    four.provider.members.append("t4")
+    _told(four, "rekordbox 3421", "unread", "syncs", "syncs")
+    _settled_as(four, *"3421")
+
+
+@pytest.mark.parametrize("every", (False, True), ids=("one-unread", "every-track-read"))
+@pytest.mark.parametrize(
+    "steps, hid, last",
+    (
+        # The one let go is not listed, and is not named again from the order kept since.
+        (("unread 1", "account 2134", "skips rekordbox", "rekordbox 2431", "pending", "account 1243"), "1", "2431"),
+        (("unread 12", "account 1342", "skips rekordbox", "rekordbox 4213", "pending", "account 1243"), "2", "4213"),
+        # 1 and 3 changed places over 2, which is not listed, so nothing says they did not.
+        (("unread 13", "account 2314", "skips rekordbox", "rekordbox 1342", "before apply", "account 2134"), "2", "2134"),
+    ),
+)
+def test_a_short_listing_after_a_stop_says_no_move_was_made_since(four, steps, hid, last, every):
+    """R-3108. Tidal lists all but one track to a sync that skips it, after a stop, then all of them again."""
+    if every:
+        steps = [step for step in steps if not step.startswith("unread")]
+    _told(four, *steps)
+    listed = list(four.provider.members)
+    with four.monkeypatch.context() as short:
+        four.provider.members.remove(f"t{hid}")
+        short.setattr(LivePlaylist, "num_tracks", property(lambda one: len(four.provider.members) + 1))
+        _skipping("account")
+    four.provider.members[:] = listed
+    _told(four, "unread", "syncs", "syncs")
+    _settled_as(four, *last)
 
 
 def test_a_move_beside_a_short_listing_is_counted_once_all_is_listed(four):
@@ -1436,8 +1569,8 @@ def test_one_the_service_withdrew_and_brought_back_is_no_move_on_tidal(four):
     assert four.held == ["1", "2", "4", "3"]
 
 
-def test_one_put_back_on_tidal_as_it_reads_counts_for_no_other(four):
-    """R-3054. 3 was moved unread and is back; 1, still not read, was never moved, so rekordbox's order leads."""
+def test_one_put_back_on_tidal_as_it_reads_leads_beside_another_that_does_not(four):
+    """R-3108. A sync took the move of 3, unread, so putting it back is an order made on Tidal; 1 was never moved."""
     _reads(four, "1", "3")
     _on_tidal(four, "1243")
     _skipping("rekordbox")
@@ -1445,7 +1578,7 @@ def test_one_put_back_on_tidal_as_it_reads_counts_for_no_other(four):
     _on_tidal(four, "1234")
     _reads(four, "1")
     exited(sync())
-    assert [one for one in four.held if one != "1"] == ["4", "2", "3"]
+    assert [one for one in four.held if one != "1"] == ["2", "3", "4"]
 
 
 def test_a_second_release_moved_after_the_plan_holds_nothing(four):

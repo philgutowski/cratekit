@@ -563,3 +563,21 @@ beside it each gave a plan one more thing to read (R-3070, R-3096, R-3110), and 
 text or nearly so while the check went on asking the old question. So the plan and the check share the
 functions that answer it (`pair_plan.counted_move`, `pair_plan._stood_in`), and a random history is held to
 one rule: the check refuses exactly where a plan made at that moment would be led by Tidal.
+
+## And one a sync took is not one to keep (R-3108, 2026-12-26)
+
+R-3042 kept a track not read as moved since the sync could not know of the move. Once the account's order
+leads a sync, the order that sync keeps says where every track listed stands, the moved one too. Kept as
+moved too, the move led again over an order made in rekordbox after it (R-3108), and a later move on the
+account was judged against the place from before it (R-3109). So what a sync keeps of a track it could not
+read depends on what led it, not only on what it could read.
+
+Three traps. Counting is not leading: where rekordbox's order was still owed it leads all the same, no write
+took the move, and it must be kept. And one fact had two readers. The kept move also says a row is owed no
+place in rekordbox, so letting go of it gave a row half of an order nobody made. The two are kept apart
+now, `OrderLeft.unseen` for where a row is placed and `may_lead` for who leads, and only the second lets go.
+It took hundreds of random histories to show it once: every script of the finding ended right without it.
+And a move let go is judged next from the order kept as it was let go, so where a stopped write is in hand,
+what that write left on the account read as a later move. What may lead is therefore held within what is
+kept, and by both ways a track is kept there: said to be moved, or named with another that changed places
+with it, neither said to be the one moved. The first review found one way and the second the other.
