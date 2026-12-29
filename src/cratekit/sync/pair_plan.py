@@ -1221,9 +1221,12 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             account_before = tuple(listed_order or account_now)
 
     # R-3137. Not once a sync since finished that order: what is placed again is then what it
-    # left, with any move of a person's it kept.
+    # left, with any move of a person's it kept. NOR ONE THIS FINISH FOLLOWS (R-3121), which its
+    # order has where the person put it.
     unread_finished = (
-        tuple(one for one in taking if one in unread) if account_order is not None and not ended else ()
+        tuple(one for one in taking if one in unread and alias(one) not in moved_since)
+        if account_order is not None and not ended
+        else ()
     )
     for remote_id in acquire:
         reader.asked.setdefault(remote_id, (target.key, name))
