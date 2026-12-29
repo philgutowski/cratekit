@@ -239,6 +239,18 @@ def test_the_apps_backup_words_are_reasons_the_verb_refuses_with():
     assert set(re.findall(r'"([a-z-]+)"', order)) == said, "every worded reason has its place in the order"
 
 
+def test_the_refusals_the_app_tries_again_or_leaves_are_reasons_the_verb_gives():
+    """A reason renamed in the engine would be retried for ever, or never (U1243)."""
+    source = SWIFT.read_text(encoding="utf-8")
+    named = {
+        name: set(re.findall(r'"([a-z-]+)"', source.split(f"public static let {name}: Set<String>", 1)[1].split("]", 1)[0]))
+        for name in ("driveAway", "settled")
+    }
+    assert named["driveAway"] and named["settled"], named
+    assert named["driveAway"] | named["settled"] <= {str(refusal) for refusal in backup.REFUSALS}, named
+    assert not named["driveAway"] & named["settled"], named
+
+
 @pytest.mark.parametrize("flag", [None, "--check", "--full", backup.EMPTIED_FLAG])
 def test_every_job_already_open_is_reported_with_the_warning_the_app_leaves_alone(flag, cfg):
     """A job already open may carry ``--check`` or the emptied override, which

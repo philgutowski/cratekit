@@ -30,6 +30,7 @@
         "backup": {
           "database": {
             "age_seconds": null,
+            "changed_at": null,
             "completed_at": null,
             "last_run": {
               "seconds": null,
