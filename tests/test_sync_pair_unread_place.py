@@ -3323,6 +3323,31 @@ def test_a_row_put_before_one_whose_place_a_person_gave_goes_before_it_once_it_r
     _reads_again(four, "32164")
 
 
+def test_a_row_the_add_left_last_carries_no_held_track_past_another(four):
+    """4 keeps its side of 3, which the last whole sync held, wherever 6 stands."""
+    _reads(four, "3", "4")
+    _on_tidal(four, "3421")
+    exited(sync())
+    four.puts(*"2413")
+    exited(sync())
+    four.puts(*"26413", add=("6",))
+    _short_of(four, "4", skips_rekordbox=True)
+    # The add that sync made, last there.
+    four.provider.members.append("t6")
+    four.right()
+    _reads_again(four, "24163")
+
+
+def test_two_rows_each_put_before_one_that_reads_again_go_before_their_own(four):
+    """5 stood behind 2 when it was put there, so nobody moved it behind since."""
+    _reads(four, "1", "2")
+    _on_tidal(four, "4321")
+    exited(sync())
+    four.puts(*"436251", add=("5", "6"))
+    _skipping("rekordbox")
+    _reads_again(four, "436251")
+
+
 @pytest.mark.parametrize("tidal", ("43621", "64321", "46321"))
 def test_one_moved_on_tidal_since_keeps_tidals_place_once_the_other_reads(four, tidal):
     _added_behind(four)

@@ -994,8 +994,9 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             stay.difference(leading),
             reads=stay,
             given=given,
-            # R-3133. One of these keeps its side of a row a skipped sync added last too.
-            held_then=held_then | late,
+            held_then=held_then,
+            # R-3133. One of these goes behind a row a skipped sync added last, put before it in rekordbox.
+            last=late,
         )
         leading, unplaced = pair_merge.standing_as(
             leading, rekordbox_keys, keeping | withheld, listed_as, gained if stopped is None else ()
@@ -2458,6 +2459,7 @@ def _with_rows_left(
     reads: Collection[str],
     given: Collection[str] = (),
     held_then: Collection[str],
+    last: Collection[str] = (),
 ) -> tuple[str, ...]:
     """``leading`` with each key of ``left`` put behind the row before it in rekordbox, its place there (R-3072).
 
@@ -2465,7 +2467,8 @@ def _with_rows_left(
     there and is ``listed`` ahead of it, so one put first on the account stays first, as it
     does once every track reads. One that ``reads`` goes by every row held then and not by the
     one before it alone, which may be new or stand elsewhere on the account (R-3099). One whose
-    place a person has ``given`` goes behind no track rekordbox has behind it (R-3114). One
+    place a person has ``given`` goes behind no track rekordbox has behind it (R-3114). It goes
+    behind each of ``last`` that stands there and rekordbox has ahead of it (R-3133). One
     not ``listed``, which a short listing does not show, goes behind every row before it, so no
     key of ``left`` changes sides with it (R-3106).
     """
@@ -2477,6 +2480,7 @@ def _with_rows_left(
             placed.insert(max((placed.index(one) + 1 for one in rows[:index] if one in placed), default=0), key)
             continue
         ahead = set(listed[: listed.index(key)]).difference(held_then, rows[index:] if key in given else ())
+        ahead.update(set(last).intersection(rows[:index]))
         by = placed if key not in reads else set(held_then).intersection(placed)
         at = next((placed.index(one) + 1 for one in reversed(rows[:index]) if one in by), 0)
         if key in reads:
@@ -2713,7 +2717,7 @@ def _left_behind(
         return frozenset()
     keys = [alias(one) for one in kept.account]
     rows = {key: index for index, key in enumerate(map(as_key, kept.rekordbox))}
-    found: set[str] = set()
+    found: set[tuple[str, str]] = set()
     for index, key in enumerate(keys):
         if key not in late:
             continue
@@ -2722,10 +2726,10 @@ def _left_behind(
                 continue
             if rows.get(one, len(rows)) < rows[key]:
                 break
-            found.add(one)
+            found.add((one, key))
     now = {key: index for index, key in enumerate(here)}
-    since = {one for one in found for key in late if now.get(one, len(now)) < now.get(key, len(now))}
-    return frozenset(found - since)
+    since = {one for one, key in found if now.get(one, len(now)) < now.get(key, len(now))}
+    return frozenset({one for one, _key in found} - since)
 
 
 def _put_before_unsent(write: pair_stopped.StoppedWrite, held: Any, unread: Collection[str]) -> bool:

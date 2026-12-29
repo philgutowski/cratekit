@@ -97,10 +97,10 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py"]
 old = '''                break
-            found.add(one)
+            found.add((one, key))
 '''
 new = '''                break
-            found.add(one)
+            found.add((one, key))
             break
 '''
 
@@ -119,9 +119,9 @@ description = "_left_behind: a track the row was put behind in rekordbox since i
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py"]
-old = '''    return frozenset(found - since)
+old = '''    return frozenset({one for one, _key in found} - since)
 '''
-new = '''    return frozenset(found)
+new = '''    return frozenset({one for one, _key in found})
 '''
 
 [[rows]]
@@ -150,5 +150,27 @@ description = "plan_pair: a track kept in rekordbox's place goes behind the rows
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_returned.py"]
-old = '''held_then=held_then | late,'''
-new = '''held_then=held_then,'''
+old = '''            last=late,
+'''
+new = '''            last=(),
+'''
+
+[[rows]]
+id = "R16_held_weighs_with_it"
+description = "plan_pair: a row added last counts among the rows a kept track goes by"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py", "tests/test_sync_pair_unread_returned.py"]
+old = '''            held_then=held_then,
+            # R-3133. One'''
+new = '''            held_then=held_then | late,
+            # R-3133. One'''
+
+[[rows]]
+id = "R17_any_row_behind"
+description = "_left_behind: a row that already stood behind the track in rekordbox reads as put there since"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_place.py"]
+old = '''for one, key in found if now.get'''
+new = '''for one, _key in found for key in late if now.get'''
