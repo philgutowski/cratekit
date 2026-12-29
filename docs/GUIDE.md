@@ -2218,8 +2218,9 @@ joined and the gate names the others. The gate shows each joined playlist with
 its tracks before, added and after, and any rename or return, all of them
 changes on the rehearsal rule. The landing record names the playlist and the
 tracks this landing added to it, and `crate intake unland` of those tracks
-takes out nothing else. An intake tree on the xml bridge joins nothing: a second
-landing there still gets ` 2`.
+takes out nothing else. `inbox split`, below, still makes its own playlists, and an
+intake tree on the xml bridge joins nothing: a second landing there still gets
+` 2`.
 
 **Land account playlists taken by hand as a pass lands them** (U1171). For a
 new account playlist not taken yet, `crate intake playlist REF --as-pass`

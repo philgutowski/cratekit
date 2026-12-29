@@ -403,6 +403,15 @@ def test_a_session_record_that_cannot_be_read_refuses_and_nothing_is_joined_by_n
     assert (Path(inbox.cfg.paths.download_staging) / "Two.flac").is_file()
 
 
+def test_the_finder_itself_refuses_a_record_it_cannot_read_unless_it_joins_nothing(inbox):
+    _first(inbox, "One")
+    (session.log_dir(inbox.cfg) / "9999-damaged.json").write_text("{")
+    with pytest.raises(CratekitError) as refused:
+        inbox_join.read(inbox.cfg)
+    assert refused.value.cause.reason == "internal-error"
+    assert set(inbox_join.read(inbox.cfg, strict=False).by_account) == {A}
+
+
 def test_a_playlist_of_the_name_no_record_names_is_never_joined(inbox):
     acct._made(inbox.cfg, inbox.root_id, WARMUP)
     inbox.lands({A: ("Sunset Warmup", ("One",))}, "One")
