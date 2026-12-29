@@ -6,7 +6,7 @@ id = "R1_not_read"
 description = "plan_pair: what the stopped sync added is not read, so its row ends the run as before"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py"]
+tests = ["tests/test_sync_pair_unread_place.py::test_each_row_a_stopped_sync_added_beside_it_stays_before_it"]
 old = '''        added_unsent = _added_unsent(held, stopped_write)
 '''
 new = '''        added_unsent = ()
@@ -17,7 +17,7 @@ id = "R2_owed_alone"
 description = "_added_last: the row is owed its place and not said to have been last on Tidal"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py"]
+tests = ["tests/test_sync_pair_unread_place.py::test_each_row_a_stopped_sync_added_beside_it_stays_before_it"]
 old = '''for ids in ((*kept.account, *added), listed))'''
 new = '''for ids in (kept.account, listed))'''
 
@@ -26,7 +26,7 @@ id = "R3_last_alone"
 description = "_added_last: the row was last on Tidal and is not owed its place"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py"]
+tests = ["tests/test_sync_pair_unread_place.py::test_each_row_a_stopped_sync_added_beside_it_stays_before_it"]
 old = '''    owed = {*map(as_key, kept.owed), *map(alias, added)}
 '''
 new = '''    owed = {*map(as_key, kept.owed)}
@@ -37,7 +37,7 @@ id = "R4_whatever_it_listed"
 description = "_added_unsent: a row a person added on Tidal before that sync reads as its own add"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py"]
+tests = ["tests/test_sync_pair_unread_place.py::test_known_wrong_beside_one_a_person_added_on_tidal_that_does_not_read_either"]
 old = '''    astray = pair_merge.crossed(last.start, last.target).difference(held.order_left.account)
 '''
 new = '''    astray = pair_merge.crossed(last.start, last.target)
@@ -48,7 +48,7 @@ id = "R5_every_add"
 description = "_added_unsent: every add is owed a place, one the sync's own order left behind the track too"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py"]
+tests = ["tests/test_sync_pair_unread_place.py::test_one_the_stopped_syncs_own_order_put_behind_one_stays_behind"]
 old = '''    astray = pair_merge.crossed(last.start, last.target).difference(held.order_left.account)
 '''
 new = '''    astray = frozenset(last.start).difference(held.order_left.account)
@@ -59,7 +59,7 @@ id = "R6_the_first_stop"
 description = "_added_unsent: read from the first stop since the snapshot, not the last"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py"]
+tests = ["tests/test_sync_pair_unread_place.py::test_a_second_stop_adding_another_forgets_none"]
 old = '''    last = _last_stop(write)
     astray'''
 new = '''    last = (*write.stops, write)[0]
@@ -70,7 +70,7 @@ id = "R7_as_its_order_had_them"
 description = "_added_unsent: in the order the stop owed, not the one its adds landed in"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py"]
+tests = ["tests/test_sync_pair_unread_place.py::test_each_row_a_stopped_sync_added_beside_it_stays_before_it"]
 old = '''    return tuple(one for one in last.start if one in astray)
 '''
 new = '''    return tuple(one for one in reversed(last.start) if one in astray)
@@ -81,7 +81,7 @@ id = "R8_the_trade"
 description = "_added_last: of two that traded places on Tidal both are put back"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py"]
+tests = ["tests/test_sync_pair_unread_place.py::test_one_of_the_two_moved_on_tidal_since_keeps_tidals_place"]
 old = '''    return frozenset(set(was) & set(now)) - pair_merge.crossed(was, now)
 '''
 new = '''    return frozenset(set(was) & set(now))
@@ -92,7 +92,7 @@ id = "R9_set_aside_not_asked"
 description = "_put_before_unsent: such a stop is finished as a stopped order, which moves no track that reads"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py"]
+tests = ["tests/test_sync_pair_unread_place.py::test_each_row_a_stopped_sync_added_beside_it_stays_before_it"]
 old = '''    return all(map(alone, write.stops or (write,)))
 '''
 new = '''    return False
@@ -103,7 +103,7 @@ id = "R10_past_a_sync_since"
 description = "_added_unsent: read from the stop though a sync since kept another order"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_unread_place.py"]
+tests = ["tests/test_sync_pair_unread_place.py::test_one_taken_off_tidal_and_put_back_last_past_a_skipped_sync_since_keeps_tidals_place"]
 old = '''    if _kept_order(held, write) is not None:
         return ()
     last = _last_stop(write)
