@@ -1,0 +1,329 @@
+name = "r3123"
+pass_kind = "full"
+
+[[rows]]
+id = "N1_not_after_moves"
+description = "_may_stand: nothing in doubt once moves were read back, as before R-3123"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py::test_the_order_moves_planned_from_an_old_list_made_is_nobodys", "tests/test_sync_pair_order_after_stop.py::test_so_is_the_one_they_made_beside_a_removal"]
+old = '''
+    if moved and not one.account_adds:
+'''
+new = '''
+    if moved:
+'''
+
+[[rows]]
+id = "N2_moves_forgotten"
+description = "_may_stand: an order in doubt is said as before the moves"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py::test_the_order_moves_planned_from_an_old_list_made_is_nobodys", "tests/test_sync_pair_order_after_stop.py::test_so_is_the_one_they_made_beside_a_removal"]
+old = '''
+            orders = _as_moved(one, now, orders)
+'''
+new = '''
+            pass
+'''
+
+[[rows]]
+id = "N3_moves_with_no_add"
+description = "_may_stand: an order in doubt is carried on past moves sent with no track added"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py::test_moves_sent_over_an_order_in_doubt_end_the_doubt"]
+old = '''
+    if moved and not one.account_adds:
+        return (), (), ()
+'''
+new = '''
+    if False:
+        return (), (), ()
+'''
+
+[[rows]]
+id = "N4_asked_again_is_last"
+description = "_may_stand: a track asked for again is said to stand last"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py::test_two_more_added_over_the_same_old_list_leave_the_first_where_the_moves_put_it", "tests/test_sync_pair_order_after_stop.py::test_so_it_is_where_the_first_was_added_over_a_right_list"]
+old = '''
+            for gone in ((), one.account_adds)
+'''
+new = '''
+            for gone in (one.account_adds,)
+'''
+
+[[rows]]
+id = "N5_asked_without_its_additions"
+description = "_may_stand: before the account is asked, an order is held against the list without the additions"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py::test_so_it_is_where_the_first_was_added_over_a_right_list"]
+old = '''
+        now = pair_merge.appended(now, (), one.account_adds)
+'''
+new = '''
+'''
+
+[[rows]]
+id = "N6_gone_track_counts_in_the_start"
+description = "_as_moved: the places are read off a list still holding what this write took off"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py::test_so_is_the_one_they_made_beside_a_removal"]
+old = '''
+(one.account_listed, (), one.account_adds) if track in held]'''
+new = '''
+(one.account_listed, (), one.account_adds)]'''
+
+[[rows]]
+id = "N7_gone_track_counts_in_the_doubt"
+description = "_as_moved: an order in doubt keeps what this write took off, which shifts its places"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py::test_so_is_the_one_they_made_beside_a_removal"]
+old = '''
+[track for track in order if track in held])
+'''
+new = '''
+list(order))
+'''
+
+[[rows]]
+id = "N8_adds_not_in_the_start"
+description = "_as_moved: the moves are planned from the list without the additions"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py::test_the_order_moves_planned_from_an_old_list_made_is_nobodys", "tests/test_sync_pair_order_after_stop.py::test_so_is_the_one_they_made_beside_a_removal"]
+old = '''
+pair_merge.appended(one.account_listed, (), one.account_adds) if'''
+new = '''
+one.account_listed if'''
+
+[[rows]]
+id = "N9_asked_again_never_last"
+description = "_may_stand: a track asked for again is said to stand in its old place alone"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py::test_a_track_taken_off_tidal_and_added_again_over_an_old_list_is_last_there"]
+old = '''
+            for gone in ((), one.account_adds)
+'''
+new = '''
+            for gone in ((),)
+'''
+
+[[rows]]
+id = "N10_late_list_tells_nothing"
+description = "_may_stand: a list no older than every move sent ends no doubt without the track in it"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py::test_a_list_read_past_the_hours_ends_the_doubt_though_the_track_is_off", "tests/test_sync_pair_order_after_stop.py::test_a_list_read_past_the_hours_ends_the_doubt_of_an_earlier_add_though_that_sync_moves_tracks"]
+old = '''
+    if _since_moves(one, _sent_at(one, held)):
+'''
+new = '''
+    if False:
+'''
+
+[[rows]]
+id = "N11_any_list_is_late"
+description = "_may_stand: a list without the track ends the doubt within the hours too"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py::test_a_list_read_within_the_hours_and_applied_past_them_ends_no_doubt", "tests/test_sync_pair_order_after_stop.py::test_two_more_added_over_the_same_old_list_leave_the_first_where_the_moves_put_it"]
+old = '''
+    if _since_moves(one, _sent_at(one, held)):
+'''
+new = '''
+    if True:
+'''
+
+[[rows]]
+id = "N12_readings_before_the_moves_tell"
+description = "_may_stand: a list from before the moves ends the doubt they leave"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py::test_a_reading_from_before_the_moves_does_not_end_the_doubt_they_leave", "tests/test_sync_pair_order_after_stop.py::test_a_track_asked_for_again_that_a_reading_before_the_moves_holds_ends_no_doubt"]
+old = '''
+            added = tuple(track for track in added if track not in before)
+'''
+new = '''
+            pass
+'''
+
+[[rows]]
+id = "N13_from_its_own_moves"
+description = "order_left: the hours count from this write's own moves, so a list past them leaves a half done order to the add"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py::test_an_add_moved_over_a_list_read_past_the_hours_lands_on_no_half_done_order"]
+old = '''
+proven=read and _since_moves(one, _sent_at(one, held))
+'''
+new = '''
+proven=read and _since_moves(one, sent_at)
+'''
+
+[[rows]]
+id = "C1_by_the_track"
+description = "carried: each move takes the track it names, wherever that stands"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py::test_the_order_moves_planned_from_an_old_list_made_is_nobodys", "tests/test_sync_pair_order_after_stop.py::test_so_is_the_one_they_made_of_a_second_stops_half_done_order"]
+old = '''
+        result.insert(0, result.pop(at))
+'''
+new = '''
+        result.insert(0, result.pop(result.index(one)))
+'''
+
+[[rows]]
+id = "C2_places_of_the_first_list"
+description = "carried: each place is read off the list before any move"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py::test_the_order_moves_planned_from_an_old_list_made_is_nobodys", "tests/test_sync_pair_order_after_stop.py::test_so_is_the_one_they_made_of_a_second_stops_half_done_order"]
+old = '''
+        now.insert(0, now.pop(at))
+        result'''
+new = '''
+        result'''
+
+[[rows]]
+id = "C3_first_move_alone"
+description = "carried: only the first move is followed"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py::test_the_order_moves_planned_from_an_old_list_made_is_nobodys", "tests/test_sync_pair_order_after_stop.py::test_so_is_the_one_they_made_of_a_second_stops_half_done_order"]
+old = '''
+    for one in front_moves(now, order):
+        at = now.index(one)
+        now.insert(0, now.pop(at))
+        result'''
+new = '''
+    for one in front_moves(now, order)[:1]:
+        at = now.index(one)
+        now.insert(0, now.pop(at))
+        result'''
+
+[[rows]]
+id = "P1_the_hours_end_it"
+description = "_since_finished: an order in doubt is a person's past the six hours"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py::test_the_order_moves_planned_from_an_old_list_made_is_nobodys", "tests/test_sync_pair_order_after_stop.py::test_so_is_the_one_they_made_of_a_second_stops_half_done_order"]
+old = '''
+        # however long since: it is where the account stands, not a list served late.
+        return False
+'''
+new = '''
+        # however long since: it is where the account stands, not a list served late.
+        return pair_model._now() >= (_old_until(kept) or pair_model._now())
+'''
+
+[[rows]]
+id = "P2_doubt_ignored"
+description = "_since_finished: an order the account may stand in is a person's"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py::test_the_order_moves_planned_from_an_old_list_made_is_nobodys", "tests/test_sync_pair_order_after_stop.py::test_so_is_the_one_they_made_of_a_second_stops_half_done_order"]
+old = '''
+    if any(pair_stopped.shows(order, reading) for order in doubted):
+'''
+new = '''
+    if False:
+'''
+
+[[rows]]
+id = "P3_told_ignored"
+description = "_since_finished: an order in doubt stays so though a kept reading tells"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py::test_once_a_list_shows_where_the_moves_left_tidal_the_order_in_doubt_is_a_persons", "tests/test_sync_pair_order_after_stop.py::test_once_a_list_shows_where_the_track_was_added_the_order_before_is_a_persons"]
+old = '''
+    doubted = pair_stopped.in_doubt(kept, (*held.readings, *held.read_past))
+'''
+new = '''
+    doubted = kept.may_stand
+'''
+
+[[rows]]
+id = "P4_past_readings_ignored"
+description = "_since_finished: only the readings held now tell, none before them"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py::test_once_a_list_shows_where_the_moves_left_tidal_the_order_in_doubt_is_a_persons", "tests/test_sync_pair_order_after_stop.py::test_once_a_list_shows_where_the_track_was_added_the_order_before_is_a_persons"]
+old = '''
+    doubted = pair_stopped.in_doubt(kept, (*held.readings, *held.read_past))
+'''
+new = '''
+    doubted = pair_stopped.in_doubt(kept, held.readings)
+'''
+
+[[rows]]
+id = "W1_stop_ways_ignored"
+description = "sample, _may_stand: after a stop, only the order last kept is said"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py::test_so_it_is_after_a_stop_whose_moves_had_all_landed"]
+old = '''
+            for order in one.stop_ways or (tuple(was), *stop_left, *orders)
+'''
+new = '''
+            for order in (tuple(was), *stop_left, *orders)
+'''
+
+[[rows]]
+id = "W2_first_add_forgotten"
+description = "sample, _may_stand: a second add forgets the orders the first left in doubt"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py::test_two_more_added_over_the_same_old_list_leave_the_first_where_the_moves_put_it", "tests/test_sync_pair_order_after_stop.py::test_a_second_track_added_over_an_old_list_is_under_tidals_own_order_too"]
+old = '''
+            for order in one.stop_ways or (tuple(was), *stop_left, *orders)
+'''
+new = '''
+            for order in one.stop_ways or (tuple(was), *stop_left)
+'''
+
+[[rows]]
+id = "W3_its_own_order_too"
+description = "sample, _may_stand: the order left is said among the others"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py::test_so_it_is_where_the_first_was_added_over_a_right_list"]
+old = '''
+    orders = tuple(order for order in dict.fromkeys(orders) if not pair_stopped.shows(now, order))
+'''
+new = '''
+    orders = tuple(dict.fromkeys(orders))
+'''
+
+[[rows]]
+id = "W4_not_before_asking"
+description = "sample, apply_pair: not said before the account is asked"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py::test_so_it_is_where_the_first_was_added_over_a_right_list"]
+old = '''
+            _keep_order(cfg, one, rekordbox_after=rekordbox_after, keep=keeping, asking=True)
+'''
+new = '''
+            _keep_order(cfg, one, rekordbox_after=rekordbox_after, keep=keeping)
+'''
+
+[[rows]]
+id = "W5_half_done_order_not_moved"
+description = "_may_stand: where a second stop's moves can have left the account is not carried by an add that moves"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_after_stop.py::test_so_is_the_one_moves_planned_from_that_list_made_of_a_half_done_order"]
+old = '''
+            for order in one.stop_ways or (tuple(was), *stop_left, *orders)
+'''
+new = '''
+            for order in one.stop_ways or (tuple(was), *orders)
+'''

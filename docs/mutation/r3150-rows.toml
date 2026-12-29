@@ -50,9 +50,9 @@ tests = [
     "tests/test_sync_pair_unread_returned.py::test_after_a_stop_and_a_skipped_sync_one_added_since_and_moved_leads_as_with_no_stop",
 ]
 old = '''    if _kept_order(held, write) is not None:
-'''
+        stay = '''
 new = '''    if False:
-'''
+        stay = '''
 
 [[rows]]
 id = "R5_its_adds_not_placed"
@@ -135,7 +135,7 @@ tests = [
     "tests/test_sync_pair_unread_returned.py::test_one_withdrawn_again_after_the_stop_is_still_said_and_then_goes_where_tidal_has_it",
     "tests/test_sync_pair_unread_returned.py::test_any_track_a_sync_read_the_list_without_leads_where_it_is_put_back",
 ]
-old = '''held.order_left if held is not None else None,
+old = '''judged_pair.order_left if held is not None else None,
 '''
 new = '''order_left,
 '''
