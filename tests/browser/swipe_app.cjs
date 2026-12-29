@@ -1353,6 +1353,35 @@ const scenarios = {
     return page;
   },
 
+  async status_after_wait(browser) {
+    // U1229: a run asked for waits for the swiping to stop. While something held the
+    // last run the page says so and offers its Approve; it reads the status once more,
+    // when the run starts, and that read sends no automatic Approve.
+    const fake = new Fake();
+    fake.status = { reason: "none", waiting: 0, last_apply: null, applying: false, starts_in: null, blockers: [] };
+    const page = await open(browser, fake, { origin: SECURE });
+    await controlled(page);
+    await startDeck(page);
+    const reads = () => fake.log.filter((r) => r.path === "/api/v1/status").length;
+    const line = (said) => page.waitForFunction((want) => document.querySelector("#mac-status").textContent.startsWith(want), said);
+    fake.status = { reason: "rekordbox_open", waiting: 2, last_apply: null, applying: false, starts_in: 60, blockers: [] };
+    await swipe(page, "dislike");
+    await send(page);
+    await line("No longer held: 2 answers");
+    // The run applied them, and nothing but the page's own timer reads it.
+    const before = reads();
+    fake.status = { reason: "none", waiting: 0, applying: false, starts_in: null, blockers: [],
+      last_apply: { at: new Date(await page.evaluate(() => Date.now())).toISOString(), run_id: "r1", actor: "app", removed: 2, favourited: 0, genres: 0 } };
+    await page.clock.fastForward(55 * 1000);
+    assert.equal(reads(), before, "not read before the run starts");
+    await page.clock.fastForward(7 * 1000);
+    await line("Applied");
+    assert.equal(reads(), before + 1);
+    await page.clock.fastForward(300 * 1000);
+    assert.equal(reads(), before + 1, "read once, never on a loop");
+    return page;
+  },
+
   async reach_banner(browser) {
     // U1079: the phone off the tailnet, the browser still online: each request gets
     // no answer, so the banner says so with this phone's answers waiting and the
