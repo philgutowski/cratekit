@@ -44,6 +44,7 @@ from cratekit.core import config, convergence, rb_writer, session, taxonomy, tre
 from cratekit.core.cause import Remedy, refuse
 from cratekit.intake import (
     account_playlists,
+    archive_removal,
     batch_name,
     inbox_join,
     inbox_order,
@@ -63,8 +64,8 @@ WORKFLOW = ingest.INTAKE_WORKFLOW
 RECORD_KEY = "inbox_split"
 
 #: The tables the split's commit admits a soft delete in: memberships, and the
-#: emptied batch playlist's own row.
-REMOVALS: tuple[str, ...] = (rb_writer.PLAYLIST_TABLE, rb_writer.MEMBERSHIP_TABLE)
+#: emptied batch playlist's own row. The rotation's removals are held to the same (U1232).
+REMOVALS = archive_removal.REMOVALS
 
 #: The refusals this module owns, reserved in the cause vocabulary.
 BATCH_UNFOUND = "inbox-split-batch-unfound"

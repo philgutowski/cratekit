@@ -1002,8 +1002,8 @@ With `--pairs`, a pass that ends with no landing waiting at its gate (its
 landing has landed, or there was nothing to land) also leaves `crate inbox
 rotate --if-writes` waiting at `inbox.rotate.approve` under a run of its own,
 rehearsed under that run with `--rehearse` and shown again (U1119), so a batch
-moves into `Archive / <year>` at 30 days and stays there for good (U1120)
-with nobody typing the verb.
+moves into `Archive / <year>` at 30 days, and an archived playlist that another
+one holds whole, or 90 days old, goes (U1232), with nobody typing the verb.
 `data.summary.rotate` says what came of it, as an owned entry does, and the
 `sync.land.rotate` row is info while it waits and a warning when it could
 not be planned or its rehearsal failed. A rotation with nothing to write asks
@@ -5412,10 +5412,21 @@ crate inbox rotate
 - `inbox rotate` moves a batch older than `reports.intake_stale_days` (30),
   counted from the last landing that added tracks to it,
   into `INBOX / Archive / <year>`, the year of the batch's creation, making
-  the year folder when it is absent, and keeps it there for good: it removes
-  no playlist and never a track (U1120). `reports.intake_expired_days` is no
-  longer read by it, and `crate doctor` says so once while your config still
-  carries it. It moves the old layout over by itself: a playlist loose in
+  the year folder when it is absent. It then removes an archived playlist
+  that a landing made, never a track, for one of two reasons (U1232): one
+  playlist elsewhere holds every track of it, at any age, or
+  `reports.intake_expired_days` (90) have passed since its newest landing.
+  A playlist in INBOX or its Archive, in the genre or the label tree, of the
+  Favorites, `Sets and Long Tracks`, another app's, a smart one, or one in a
+  deleted folder never counts as that one. Only the playlist goes: every track
+  stays in the collection and in every other playlist. The screen names each
+  one, why, and the playlist that holds its tracks, which is read again as the
+  removal is written. One you made by hand, one with no date, one paired with an
+  account playlist, and every one while a session record cannot be read, is
+  kept and listed; so is a year folder left empty, which you may delete in
+  rekordbox. A batch it moves on one run is judged on the next. When the
+  account playlist of a removed one gains a track later, its landing makes a
+  new INBOX playlist. The rotation also moves the old layout over by itself: a playlist loose in
   Archive is filed into its year, a folder named `Old` under INBOX is renamed
   `Archive` when there is none, and when both are there Old's playlists are
   filed into Archive's years and the emptied Old is listed for you to remove
@@ -7183,7 +7194,7 @@ wins over the profile's preset), `[taxonomy]`, `[naming]`, `[acquisition]`,
 | `backup.db_dest_root` | unset, an rclone `remote:path` |
 | `backup.exclude` | unset, folders under the library root the files backup never sends (U1124) |
 | `reports.intake_stale_days` | 30 |
-| `reports.intake_expired_days` | 90 (the intake aging report's expired band only, for a playlist under INBOX outside its Archive; one in INBOX / Archive or an `Old` not yet moved over reads as kept, and the rotation no longer reads it, U1120) |
+| `reports.intake_expired_days` | 90 (the days after its newest landing at which `inbox rotate` removes a playlist from INBOX / Archive, U1232, and the intake aging report's expired band for one under INBOX outside its Archive; the report reads one in Archive, or in an `Old` not yet moved over, as kept) |
 | `reports.open_gate_stale_days` | 7 |
 | `gates.rehearsal_threshold` | 300 (a plan holding more items is rehearsed on a copy even when it only adds; 0 rehearses every plan) |
 | `outbound.export_stale_days` | 7 (past this age an export's plan says it is old; never a refusal) |

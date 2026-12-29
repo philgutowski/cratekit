@@ -65,10 +65,13 @@ WORKING_KEY = "inbox_working"
 LIVES_KEY = "lives"
 
 #: What a merge's record says it removed: each group's ``pieces`` but its ``keep``.
+#: The rotation records what it removes the same way (U1232), ``keep`` the
+#: playlist that holds the tracks, or a group marked :data:`EXPIRED_KEY` and none.
 MERGE_KEY = "inbox_merge"
+EXPIRED_KEY = "expired"
 
 #: The verb that removed INBOX playlists for their age until U1120, recording no
-#: identifier, so a row it removed is known by when.
+#: identifier, so a row it removed then is known by when. Since U1232 it names each.
 _ROTATED = "inbox-rotate"
 
 #: ``crate intake unland``'s workflow, and where a removal's record and a
@@ -212,7 +215,7 @@ def local_moment(stamp: str) -> datetime | None:
 class Removals:
     """What the session records say Cratekit itself removed, for :func:`deleted`."""
 
-    #: Each playlist a merge removed, its tracks in the one it kept.
+    #: Each playlist a merge removed, its tracks in the one it kept, or the rotation did (U1232).
     merged: frozenset[str] = frozenset()
     #: When each rotation ran, begun and ended.
     rotated: tuple[tuple[datetime, datetime], ...] = ()
@@ -290,7 +293,8 @@ def removals(records: Iterable[session.SessionRecord]) -> Removals:
             for group in groups:
                 keep = _identifier(group["keep"])
                 pieces = [_identifier(one) for one in group["pieces"] or ()]
-                unread = unread or not keep or not pieces or "" in pieces
+                named = bool(keep) or group.get(EXPIRED_KEY) is True
+                unread = unread or not named or not pieces or "" in pieces
                 merged.update(one for one in pieces if one and one != keep)
             unread = unread or not groups
     return Removals(
@@ -612,7 +616,8 @@ def write(db: Any, one: Joined, name: str, wanted: Sequence[str], *, root: Any) 
 
 
 __all__ = [
-    "ADDED_KEY", "DELETED_KEY", "EARLIER_UNREAD", "Found", "GIVEN_KEY", "JOINED_KEY", "Joined",
+    "ADDED_KEY", "DELETED_KEY", "EARLIER_UNREAD", "EXPIRED_KEY", "Found", "GIVEN_KEY", "JOINED_KEY",
+    "Joined",
     "LIVES_KEY", "MERGE_KEY", "OWNED_KEY", "Recorded", "Records", "Removals", "Settled", "TAKEN_OFF",
     "WORKING_KEY", "deleted", "find", "local_moment", "outside", "raised", "read", "recheck",
     "recorded", "removals", "write",

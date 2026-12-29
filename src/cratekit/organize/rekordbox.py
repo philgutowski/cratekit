@@ -217,6 +217,7 @@ def _rotation_step(cfg: config.Config, declared, plan: rotate.RotationPlan) -> S
         rotate.assert_read_back(rotated)
         return {
             "moved": len(rotated.moved), "filed": len(rotated.filed),
+            "removed": len(rotated.removed),
             "archive created": rotated.archive_created, "renamed": rotated.renamed,
             "years created": rotated.years_created, "session": rotated.session_id,
             "repositioned": rotated.repositioned,
@@ -226,13 +227,14 @@ def _rotation_step(cfg: config.Config, declared, plan: rotate.RotationPlan) -> S
     step = planned_step(
         ROTATE, f"rotate {declared.intake.display}", plan.writes,
         f"move {len(plan.moves)} batch(es) into the years of {plan.archive_display} and "
-        f"file {len(plan.filed)}, removing nothing, and reposition {plan.repositioned} "
+        f"file {len(plan.filed)}, remove {len(plan.removals)} archived playlist(s) and never "
+        f"a track, and reposition {plan.repositioned} "
         f"row(s) so INBOX, {plan.archive_display} and each year read newest first"
         if plan.writes
         else f"nothing to rotate: {len(plan.kept)} batch(es) kept",
         digest=plan.digest, items=shown["items"], apply=apply,
         counts={
-            **{key: totals[key] for key in ("move", "file", "keep", "left alone")},
+            **{key: totals[key] for key in ("remove", "move", "file", "keep", "keep in archive", "left alone")},
             "repositioned": plan.repositioned,
         },
         changes=rotate_cli.classify(plan).changed,

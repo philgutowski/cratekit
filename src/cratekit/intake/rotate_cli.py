@@ -1,4 +1,4 @@
-"""``crate inbox rotate``: keep INBOX short, every batch kept for good in Archive (U111, U1120).
+"""``crate inbox rotate``: keep INBOX and its Archive short, no track ever removed (U111, U1232).
 
 The engine is :mod:`cratekit.intake.rotate`. This is the order a person meets
 it in, ``tag rows``'s: the backup acknowledgment before the plan and the gate
@@ -9,13 +9,14 @@ to write, where the engine takes the plan again and refuses ``decision-stale``.
 
 THE GATE TAKES NO INLINE ANSWER: a move changes where a person finds a
 playlist, so it is answered by a separate recorded act with an actor (R34).
-NOTHING IS REMOVED (U1120): a batch moved into ``Archive / <year>`` stays there
-for good. The items are every node looked at, what stays as well as what
-moves, and the totals count the rows the plan repositions in each folder
-(U1119).
+AN ARCHIVED PLAYLIST A LANDING MADE IS REMOVED (U1232) once one playlist
+elsewhere holds every track of it, or 90 days after its newest landing; the
+gate names each one, why, and the playlist that holds its tracks. The items are
+every node looked at, what stays as well as what moves or goes, and the totals
+count the rows the plan repositions in each folder (U1119).
 
-ON THE REHEARSAL RULE, ALWAYS REHEARSED (U1119): a move, a filing, the rename
-of Old and a reorder each change what is there, so no plan that writes is adds
+ON THE REHEARSAL RULE, ALWAYS REHEARSED (U1119): a move, a filing, a removal, the
+rename of Old and a reorder each change what is there, so no plan that writes is adds
 only; making Archive or a year folder is the one add.
 ``--rehearse`` writes the approved plan on a copy and records its digest, and
 an apply is refused ``rehearsal-required`` for every actor unless an equal
@@ -40,10 +41,10 @@ from cratekit.intake import inbox_order, native, rehearsal_rule, rehearsal_verbs
 #: The explicit gate the rotation is asked behind.
 APPROVE_GATE = "inbox.rotate.approve"
 
-#: The plan moves, files and reorders nothing.
+#: The plan moves, files, removes and reorders nothing.
 NOTHING_TO_ROTATE = "rotate-nothing-planned"
 
-#: What the apply moved and filed, read back.
+#: What the apply moved, filed and removed, read back.
 ROTATED = "rotate-applied"
 
 #: Session records that could not be read, so some batches aged from the row.
@@ -78,7 +79,7 @@ def build(parser, entry) -> None:
         "--rehearse", action="store_true",
         help=(
             "rehearse the rotation instead of asking to apply it: write the moves, the "
-            "filing and the order on a copy of the database in a scratch area of this "
+            "filing, the removals and the order on a copy of the database in a scratch area of this "
             "run's own, check the copy, record the plan's digest and remove the area; "
             "nothing in the library is written"
         ),
@@ -86,7 +87,7 @@ def build(parser, entry) -> None:
     parser.add_argument(
         "--if-writes", dest="if_writes", action="store_true",
         help=(
-            "end with no question when the plan moves, files, renames and reorders nothing, "
+            "end with no question when the plan moves, files, removes, renames and reorders nothing, "
             "as a sync pass asks it"
         ),
     )
@@ -132,18 +133,22 @@ def _approve_gate(entry):
 
 def plan_payload(plan: rotate.RotationPlan) -> dict[str, Any]:
     """The plan as the gate digests it and the envelope carries it, public for ``crate organize``."""
-    items = [batch.to_json() for batch in plan.moves]
+    items = [one.to_json() for one in plan.removals]
+    items += [batch.to_json() for batch in plan.moves]
     items += [one.to_json() for one in plan.filed]
     items += [batch.to_json() for batch in plan.kept]
+    items += [one.to_json() for one in plan.archived]
     items += [{"action": LEAVE, **node.to_json()} for node in plan.left]
     return {
         "digest": plan.digest,
         "items": items,
         "totals": {
             "count": len(items),
+            "remove": len(plan.removals),
             "move": len(plan.moves),
             "file": len(plan.filed),
             "keep": len(plan.kept),
+            "keep in archive": len(plan.archived),
             "left alone": len(plan.left),
             "rename": int(plan.renamed_from is not None),
             "years made": len(plan.years_made),
@@ -172,8 +177,12 @@ def _facts(plan: rotate.RotationPlan) -> dict[str, Any]:
         "year folders made": years or "none",
         "as of": plan.as_of.isoformat(),
         "moves into the archive after": f"{plan.stale_days} days",
-        "kept": f"for good: a batch in {plan.archive_display} is never removed, nor any "
-        f"playlist or track; every track stays in the collection and every other playlist",
+        "playlists removed": [one.said() for one in plan.removals] or "none",
+        "removed from the archive": (
+            f"a playlist a landing made, once one playlist elsewhere holds every track of it, or "
+            f"{plan.expired_days} days after its newest landing; only the playlist goes, and "
+            f"every track stays in the collection and every other playlist"
+        ),
         "order": _order_said(plan),
     }
 
@@ -199,9 +208,10 @@ def _order_said(plan: rotate.RotationPlan) -> str:
 
 
 def classify(plan: rotate.RotationPlan) -> rehearsal_rule.Classified:
-    """Every move, filing, rename and repositioned row a change; making a folder the one add."""
+    """Every removal, move, filing, rename and repositioned row a change; making a folder the one add."""
     archive = plan.archive_display
-    changed = [f"move {batch.name!r} into {archive} / {batch.year}" for batch in plan.moves]
+    changed = [f"remove the playlist {one.name!r}: {one.why}" for one in plan.removals]
+    changed += [f"move {batch.name!r} into {archive} / {batch.year}" for batch in plan.moves]
     changed += [f"file {one.name!r} into {archive} / {one.year}" for one in plan.filed]
     if plan.renamed_from is not None:
         changed.append(f"rename {inbox_order.LEGACY_OLD} ({plan.renamed_from}) {archive}")
@@ -231,7 +241,10 @@ def records_warnings(plan: rotate.RotationPlan) -> list[dict[str, str]]:
         else f"{plan.unreadable_records} session record(s) could not be read, so a "
         f"batch one of them names"
     )
-    message = f"{unread} was aged from its playlist's creation date"
+    message = (
+        f"{unread} was aged from its playlist's creation date, and nothing is removed from the "
+        f"archive until every one can be read"
+    )
     return [{"code": RECORDS_UNREADABLE, "message": message}]
 
 
@@ -275,9 +288,10 @@ def written(cfg: config.Config, declared, plan: rotate.RotationPlan) -> rotate.R
 
 def _nothing(plan: rotate.RotationPlan) -> dict[str, str]:
     said = (
-        f"no batch is old enough to move, nothing waits to be filed or renamed and every "
+        f"no batch is old enough to move, nothing waits to be filed, removed or renamed and every "
         f"row is in its place: "
-        f"{len(plan.kept)} kept and {len(plan.left)} node(s) left alone, each listed"
+        f"{len(plan.kept)} kept, {len(plan.archived)} kept in {plan.archive_display} and "
+        f"{len(plan.left)} node(s) left alone, each listed"
     )
     return {"code": NOTHING_TO_ROTATE, "message": said}
 
@@ -293,7 +307,7 @@ def _rehearsed_write(cfg: config.Config, declared, approved: rotate.RotationPlan
         )
         rotate.assert_read_back(done)
         return {
-            "moved": len(done.moved), "filed": len(done.filed),
+            "moved": len(done.moved), "filed": len(done.filed), "removed": len(done.removed),
             "renamed": done.renamed, "repositioned": done.repositioned,
         }
 
@@ -323,7 +337,7 @@ def _rehearse(ctx, cfg, declared, plan, data, warnings, needed) -> Envelope:
     )
     said = (
         f"the rotation was rehearsed on a copy: {facts['moved']} moved, {facts['filed']} "
-        f"filed and {facts['repositioned']} repositioned, read back and checked; nothing "
+        f"filed, {facts['removed']} removed and {facts['repositioned']} repositioned, read back and checked; nothing "
         f"in the library was written, so run crate inbox rotate to apply it"
     )
     return ctx.envelope(
@@ -333,7 +347,7 @@ def _rehearse(ctx, cfg, declared, plan, data, warnings, needed) -> Envelope:
 
 
 def inbox_rotate(ctx) -> Envelope:
-    """Plan the rotation, ask, then move, file and reorder, and read it back."""
+    """Plan the rotation, ask, then move, file, remove and reorder, and read it back."""
     cfg = load_config(("intake.rotate_cli",))
     declared = active_taxonomy.load(cfg)
     spec = _approve_gate(ctx.entry)
@@ -381,6 +395,7 @@ def inbox_rotate(ctx) -> Envelope:
         **data["totals"],
         "moved": len(rotated.moved),
         "filed": len(rotated.filed),
+        "removed": len(rotated.removed),
         "archive created": rotated.archive_created,
         "years created": rotated.years_created,
         "renamed": rotated.renamed,
@@ -391,10 +406,10 @@ def inbox_rotate(ctx) -> Envelope:
     )
     done = (
         f"{renamed}{len(rotated.moved)} batch playlist(s) moved and {len(rotated.filed)} "
-        f"filed into the years of {plan.archive_display}, kept there for good, "
-        f"{rotated.repositioned} row(s) repositioned so INBOX, {plan.archive_display} and "
+        f"filed into the years of {plan.archive_display}, {len(rotated.removed)} archived "
+        f"playlist(s) removed, {rotated.repositioned} row(s) repositioned so INBOX, {plan.archive_display} and "
         f"each year read newest first; every node read back from the database where the "
-        f"plan put it, nothing removed and no track left the collection; undo with a "
+        f"plan put it and no track left the collection; undo with a "
         f"restore of session {rotated.session_id}"
     )
     return ctx.envelope(data=data, warnings=[*warnings, {"code": ROTATED, "message": done}])
