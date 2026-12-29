@@ -6,7 +6,7 @@ id = "M1_lately_always"
 description = "_served_stale: the pair is said synced lately whatever the hours"
 file = "src/cratekit/sync/pair_model.py"
 surface = "user"
-tests = ["tests/test_sync_pair_stale_hours.py"]
+tests = ["tests/test_sync_pair_stale_hours.py::test_a_pair_left_out_over_an_old_list_says_the_hours_once_they_are_six", "tests/test_sync_pair_stale_hours.py::test_a_sync_that_stopped_since_is_the_last_one_said", "tests/test_sync_pair_stale_hours.py::test_a_stopped_order_is_as_old_as_its_last_move_not_its_first", "tests/test_sync_pair_stale_hours.py::test_inside_six_hours_a_list_that_gained_a_track_names_a_new_run_too"]
 old = '''
 'was served stale: {_synced_said(hours)}' if hours else'''
 new = '''
@@ -17,7 +17,7 @@ id = "M2_check_lately_always"
 description = "_synced_said: the shared clause never says the hours"
 file = "src/cratekit/sync/pair_model.py"
 surface = "user"
-tests = ["tests/test_sync_pair_stale_hours.py"]
+tests = ["tests/test_sync_pair_stale_hours.py::test_a_pair_left_out_over_an_old_list_says_the_hours_once_they_are_six", "tests/test_sync_pair_stale_hours.py::test_a_sync_that_stopped_since_is_the_last_one_said", "tests/test_sync_pair_stale_hours.py::test_a_stopped_order_is_as_old_as_its_last_move_not_its_first", "tests/test_sync_pair_stale_hours.py::test_inside_six_hours_a_list_that_gained_a_track_names_a_new_run_too"]
 old = '''
 hours ago and it" if hours else'''
 new = '''
@@ -28,7 +28,7 @@ id = "M3_plan_passes_none"
 description = "plan_pair: the hours are not passed to the sentence"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_stale_hours.py"]
+tests = ["tests/test_sync_pair_stale_hours.py::test_a_pair_left_out_over_an_old_list_says_the_hours_once_they_are_six", "tests/test_sync_pair_stale_hours.py::test_a_sync_that_stopped_since_is_the_last_one_said", "tests/test_sync_pair_stale_hours.py::test_a_stopped_order_is_as_old_as_its_last_move_not_its_first", "tests/test_sync_pair_stale_hours.py::test_inside_six_hours_a_list_that_gained_a_track_names_a_new_run_too"]
 old = '''
 len(listing.order), hours)'''
 new = '''
@@ -39,7 +39,7 @@ id = "M4_days_for_hours"
 description = "hours_past: the hours counted in days"
 file = "src/cratekit/sync/pair_held.py"
 surface = "user"
-tests = ["tests/test_sync_pair_stale_hours.py"]
+tests = ["tests/test_sync_pair_stale_hours.py::test_a_pair_left_out_over_an_old_list_says_the_hours_once_they_are_six", "tests/test_sync_pair_stale_hours.py::test_a_sync_that_stopped_since_is_the_last_one_said", "tests/test_sync_pair_stale_hours.py::test_a_stopped_order_is_as_old_as_its_last_move_not_its_first", "tests/test_sync_pair_stale_hours.py::test_inside_six_hours_a_list_that_gained_a_track_names_a_new_run_too"]
 old = '''
 unavailable.now() - at) / timedelta(hours=1))'''
 new = '''
@@ -50,7 +50,7 @@ id = "M5_hours_inside_six"
 description = "hours_past: the hours said inside six too"
 file = "src/cratekit/sync/pair_held.py"
 surface = "user"
-tests = ["tests/test_sync_pair_stale_hours.py"]
+tests = ["tests/test_sync_pair_stale_hours.py::test_a_pair_left_out_over_an_old_list_says_the_hours_once_they_are_six", "tests/test_sync_pair_stale_hours.py::test_a_sync_that_stopped_since_is_the_last_one_said", "tests/test_sync_pair_stale_hours.py::test_a_stopped_order_is_as_old_as_its_last_move_not_its_first", "tests/test_sync_pair_stale_hours.py::test_inside_six_hours_a_list_that_gained_a_track_names_a_new_run_too"]
 old = '''
 return 0 if lately(at) else int('''
 new = '''
@@ -61,7 +61,7 @@ id = "M6_stopped_order_unread"
 description = "hours_since_write: a stopped order does not count as the last write"
 file = "src/cratekit/sync/pair_held.py"
 surface = "user"
-tests = ["tests/test_sync_pair_stale_hours.py"]
+tests = ["tests/test_sync_pair_stale_hours.py::test_a_pair_left_out_over_an_old_list_says_the_hours_once_they_are_six", "tests/test_sync_pair_stale_hours.py::test_a_sync_that_stopped_since_is_the_last_one_said", "tests/test_sync_pair_stale_hours.py::test_a_stopped_order_is_as_old_as_its_last_move_not_its_first", "tests/test_sync_pair_stale_hours.py::test_inside_six_hours_a_list_that_gained_a_track_names_a_new_run_too"]
 old = '''
     stops = [] if stop is None else [stop, *stop.stops]
 '''
@@ -74,7 +74,7 @@ id = "M7_first_moment"
 description = "hours_since_write: the earliest moment is read, not the latest"
 file = "src/cratekit/sync/pair_held.py"
 surface = "user"
-tests = ["tests/test_sync_pair_stale_hours.py"]
+tests = ["tests/test_sync_pair_stale_hours.py::test_a_pair_left_out_over_an_old_list_says_the_hours_once_they_are_six", "tests/test_sync_pair_stale_hours.py::test_a_sync_that_stopped_since_is_the_last_one_said", "tests/test_sync_pair_stale_hours.py::test_a_stopped_order_is_as_old_as_its_last_move_not_its_first", "tests/test_sync_pair_stale_hours.py::test_inside_six_hours_a_list_that_gained_a_track_names_a_new_run_too"]
 old = '''
 return hours_past(max((at for at'''
 new = '''
@@ -85,7 +85,7 @@ id = "M8_record_unread"
 description = "recorded_at: when a sync left the pair is read off its snapshot alone"
 file = "src/cratekit/sync/pair_held.py"
 surface = "user"
-tests = ["tests/test_sync_pair_stale_hours.py"]
+tests = ["tests/test_sync_pair_stale_hours.py::test_a_pair_left_out_over_an_old_list_says_the_hours_once_they_are_six", "tests/test_sync_pair_stale_hours.py::test_a_sync_that_stopped_since_is_the_last_one_said", "tests/test_sync_pair_stale_hours.py::test_a_stopped_order_is_as_old_as_its_last_move_not_its_first", "tests/test_sync_pair_stale_hours.py::test_inside_six_hours_a_list_that_gained_a_track_names_a_new_run_too"]
 old = '''
 return (held.left_at or held.synced or None)'''
 new = '''
@@ -96,7 +96,7 @@ id = "M9_stopped_add_unread"
 description = "hours_since_write: a stopped add does not count as the last write"
 file = "src/cratekit/sync/pair_held.py"
 surface = "user"
-tests = ["tests/test_sync_pair_stale_hours.py"]
+tests = ["tests/test_sync_pair_stale_hours.py::test_a_pair_left_out_over_an_old_list_says_the_hours_once_they_are_six", "tests/test_sync_pair_stale_hours.py::test_a_sync_that_stopped_since_is_the_last_one_said", "tests/test_sync_pair_stale_hours.py::test_a_stopped_order_is_as_old_as_its_last_move_not_its_first", "tests/test_sync_pair_stale_hours.py::test_inside_six_hours_a_list_that_gained_a_track_names_a_new_run_too"]
 old = '''
     moments += [one.at for one in reader.asked_rows(target.account_id, held)]
 '''
@@ -108,7 +108,7 @@ id = "M10_last_move_unread"
 description = "hours_since_write: a stopped order is as old as its first move, not its last"
 file = "src/cratekit/sync/pair_held.py"
 surface = "user"
-tests = ["tests/test_sync_pair_stale_hours.py"]
+tests = ["tests/test_sync_pair_stale_hours.py::test_a_pair_left_out_over_an_old_list_says_the_hours_once_they_are_six", "tests/test_sync_pair_stale_hours.py::test_a_sync_that_stopped_since_is_the_last_one_said", "tests/test_sync_pair_stale_hours.py::test_a_stopped_order_is_as_old_as_its_last_move_not_its_first", "tests/test_sync_pair_stale_hours.py::test_inside_six_hours_a_list_that_gained_a_track_names_a_new_run_too"]
 old = '''
 (one.at, one.moving_at, one.sent_at)]'''
 new = '''
