@@ -370,6 +370,7 @@ def test_a_held_run_and_a_run_waiting_for_the_swiping_to_stop_never_hide_each_ot
         said = _get(app, token, "status")
         assert (said["reason"], said["over_limit"], said["applying"]) == (
             status.NEEDS_PERSON, {"remove": 2, "limit": 1}, False)
+        assert said["starts_in"], "the phone reads again when the waiting run starts"
         told = [why for state, why in _history(app, token).values() if state == WAITING]
         assert any("more than the limit" in why or "over the limit" in why for why in told), told
         assert auto_apply.SOON not in told

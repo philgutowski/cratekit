@@ -83,10 +83,12 @@ def test_twenty_swipes_make_one_run_a_minute_after_the_last(waiting):
     # Five seconds of the minute have gone since the twentieth.
     waiting.later(QUIET - 6)
     assert waiting.still() and waiting.runner.waiting
+    assert waiting.runner.starts_in() == 1
     waiting.later(1)
     assert waiting.starts()
     waiting.later(LIMIT)
     assert waiting.still() and waiting.runner.runs == 1
+    assert waiting.runner.starts_in() is None
 
 
 def test_swiping_that_never_pauses_runs_at_the_limit_and_waits_anew_after_it(waiting):
@@ -107,6 +109,7 @@ def test_swiping_that_never_pauses_runs_at_the_limit_and_waits_anew_after_it(wai
 
 def test_a_batch_with_nothing_new_asks_for_a_run_and_puts_none_off(waiting):
     waiting.runner.kick()
+    assert waiting.runner.starts_in() == QUIET
     waiting.later(QUIET - 10)
     waiting.runner.kick(new=False)
     waiting.later(10)
@@ -261,11 +264,13 @@ def test_the_status_says_applying_in_the_wait_only_while_nothing_holds_the_answe
             store.record_run(held, store.UnattendedRun(outcome=auto_apply.WAITED, reason=last))
     monkeypatch.setattr(status, "blockers", lambda _cfg, **_: [{"code": one, "known": True} for one in blocked])
     # The phone says what holds the answers, and offers its Approve, only where this is false.
-    assert _status(app, token)["applying"] is False
+    held_back = _status(app, token)
+    assert held_back["applying"] is False and 0 < held_back["starts_in"] <= QUIET
     stopping = threading.Thread(target=app.runner.join)
     stopping.start()
     assert entered.wait(10)
-    assert _status(app, token)["applying"] is True
+    under_way = _status(app, token)
+    assert (under_way["applying"], under_way["starts_in"]) == (True, None)
     assert auto_apply.SOON not in {why for _state, why in _history(app, token).values()}
     release.set()
     stopping.join(10)

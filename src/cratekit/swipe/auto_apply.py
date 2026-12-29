@@ -56,6 +56,7 @@ the ``swipe serve`` verb's own layer; this names nothing of ``cli`` but
 
 from __future__ import annotations
 
+import math
 import sys
 import threading
 import time
@@ -482,6 +483,12 @@ class Runner:
         """Whether the run asked for still waits for the answers to stop (U1229)."""
         with self._lock:
             return self._busy and not self._running
+
+    def starts_in(self) -> int | None:
+        """The whole seconds until the run asked for starts, or None when none waits,
+        for a phone to read the status again then (U1229)."""
+        with self._lock:
+            return max(1, math.ceil(self._until())) if self._busy and not self._running else None
 
     @property
     def busy(self) -> bool:

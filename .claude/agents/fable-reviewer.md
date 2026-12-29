@@ -14,9 +14,8 @@ ends.
 
 **Read first:** `docs/METHOD.md`, the sections "The merge bar", "What a green
 suite cannot see", "The four recurring defect patterns" and "Driver rules".
-Then the brief, which is the issue the branch names (`gh api
-repos/<owner>/<repo>/issues/<n> --jq .body`; `gh issue` is refused on a cloud
-container), and the diff. **Round one** reads the whole branch, `git diff
+Then the brief, which is the issue the branch names (`.venv/bin/python
+scripts/board.py show <n>`, its comments with `board.py comments <n>`), and the diff. **Round one** reads the whole branch, `git diff
 origin/main...HEAD`. **Round two** is told round one's head and reviews the
 fix commits, `git diff <round one head>..HEAD`, reading the whole branch only
 for context: a fix round's own defects, and the same shape one file over, are

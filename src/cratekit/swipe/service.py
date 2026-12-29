@@ -501,12 +501,13 @@ class App:
             # Approve: the phone says so and reads again, never showing the run
             # before it as now.
             # A run that only waits for the answers to stop (U1229) is said where nothing
-            # holds it. Where anything does, or the last run waited, the phone says that
-            # and offers its Approve, which waits for nothing.
+            # holds it. Where anything does, or the last run waited, the phone says that,
+            # and may offer its Approve, which waits for nothing.
             "applying": self._one_apply.locked() or (
                 self.runner is not None and self.runner.busy
                 and not (self.runner.waiting
                          and (found["reason"] != status.NONE or found["blockers"]))),
+            "starts_in": None if self.runner is None else self.runner.starts_in(),
         })
 
     def _shares(self, *, phone: str, **_ignored: Any) -> Response:

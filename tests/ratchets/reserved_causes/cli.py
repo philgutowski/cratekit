@@ -3,6 +3,8 @@
 Read and explained by ``tests/_pinned_reserved_populations.py``."""
 
 KEBAB_LITERALS = {
+    # 2026-12-29, U1234.
+    'cli/record_cleanup.py': ['job-driver-held', 'latin-1', 'path-permission-denied', 'utf-8'],
     # 2026-12-23, U1184: the line a playlist queued by hand carries, a warning code.
     'cli/verbs/intake_playlist.py': ['intake-playlist-by-hand'],
     # 2026-12-22, U1203.
@@ -430,6 +432,8 @@ NAMED_WITH_OWN = {
 }
 
 LITERAL_HOLDERS = {
+    # 2026-12-29, U1234: a running job, or a record another command holds, refuses the rewrite.
+    'cli/record_cleanup.py': ['job-driver-held', 'path-permission-denied'],
     # 2026-12-22, U1203.
     'cli/verbs/tag_measure.py': ['library-volume-unmounted', 'source-missing'],
     # 2026-12-22, U1199: the retry names the drive refusal it waits on, raised by core/config.py.

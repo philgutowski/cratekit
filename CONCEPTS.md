@@ -314,6 +314,10 @@ counts calls and rate limits, and allows one call in flight. Settings are
 `[provider]`.
 - **Trip**: six consecutive rate limit answers, or a `Retry-After` at or above
   the cooldown; parks the job like an interrupt.
+- **Silence**: a call that cannot connect within `connect_timeout_s` (10) or
+  hears nothing for `read_timeout_s` (60) ends as `ProviderNoAnswer` and lets the
+  lock go (U1223). Never a limit on how long an answer takes, and after a write
+  never said as refused: it may have landed.
 - **Cooldown**: the window after a trip, in the gate's state file; every opener
   refuses until it lifts.
 - **Call ceiling**: most calls per `crate` invocation,
@@ -942,9 +946,21 @@ together can form a window that was never there, which is a new copy.
 ### Allowance
 A file of lines, one per place a package may still hold something a rule
 forbids, under `tests/ratchets/`: one file per package for copied blocks and one
-for seam crossings. Every one is empty, the copied block allowances since
+for seam crossings. Every one of those is empty, the copied block allowances since
 U329 and the seam crossing ones since U331, and any line in one fails.
 `scripts/refactor_measure.py prune` removes lines and can add none.
+
+### Feature order
+The feature packages from bottom to top, `PACKAGE_ORDER` in
+`tests/test_import_rules.py` (U1227): a feature may import only from one below
+it. The imports that already pointed up are listed by module pair and name
+under `tests/ratchets/direction/`, a list that only shrinks and, unlike the
+other allowances, fails on a line whose import is gone.
+
+### Largest circle
+The largest set of modules that each reach every other by the imports that run,
+those inside functions included. Its size is held in
+`tests/ratchets/direction/largest_circle.limit`, which only goes down (U1227).
 
 ### Named interface
 The core modules a feature package may import, `CORE_INTERFACE` in
