@@ -279,13 +279,16 @@ installed, and writes the line above into its job log, its run summary and its
 its line names the failing ids new since the run before and those gone since
 it, read from the ids each run keeps in an Actions cache entry, or says that
 no earlier run's ids were found, which is no comparison and never nothing
-new. It settles the rest of what a clean macOS settles. It cannot settle what
-reads this Mac (the timing calibration's magnitude, which a runner refuses to
-size a threshold from while its test proves the file's shape there, the
-library volume, the live account, rekordbox, the keychain). Since U1175 a
-green line means a clean macOS passed the whole battery, analysis included; a
-red one is read by its new ids first, each against the ledger, never filed whole. A sitting reads its last
-verdict on the Actions page and runs the standing battery for what it leaves. Whether a green
-nightly verdict stands in for the standing battery on a merge is Phillip's
-call at the next sitting; until then the standing battery is still run.
+new. It runs in two parts at once (U1222), and the line is its last job's, over
+both: a part cut off or missing reads `suite missing` and red. It settles the
+rest of what a clean macOS settles. It cannot settle what reads this Mac (the
+timing calibration's magnitude, which a runner refuses to size a threshold from
+while its test proves the file's shape there, the library volume, the live
+account, rekordbox, the keychain). Since U1175 a green line means a clean macOS
+passed the whole battery, analysis included; a red one is read by its new ids
+first, each against the ledger, never filed whole. A sitting reads its last
+verdict on the Actions page and runs the standing battery for what it leaves.
+Whether a green nightly verdict stands in for the standing battery on a merge
+is Phillip's call at the next sitting; until then the standing battery is still
+run.
 
