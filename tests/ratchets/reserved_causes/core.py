@@ -66,6 +66,7 @@ KEBAB_LITERALS = {
         'collection-row-unmapped',
         'collection-unreadable',
         'config-unusable',
+        'converge-tree-unknown',  # 2026-12-29, U1225
         'credential-index-unreadable',
         'credential-missing',
         'cutover-already-recorded',
