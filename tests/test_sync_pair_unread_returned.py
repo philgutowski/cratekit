@@ -1189,6 +1189,22 @@ def test_any_track_a_sync_read_the_list_without_leads_where_it_is_put_back(
     _reads_and_settles(four, ends)
 
 
+@pytest.mark.parametrize(("skipped", "ends"), (("rekordbox", "235417"), ("account", "234175")))
+def test_a_move_after_the_stop_of_one_added_since_the_last_whole_sync_is_followed(four, skipped, ends):
+    """7 was read by the skipped sync alone. Without it asked about, 1 stayed and the move of 7 was undone."""
+    _withdrawn(four, "1")
+    _back(four, "2341", "1")
+    _lists(four, "27341")
+    _skipping("account")
+    four.puts(*four.held[:-1], "5", four.held[-1], add=("5",))
+    _stops_before_a_move(four, rekordbox="apply")
+    _lists(four, "234175")
+    _reads(four, "7")
+    four.right()
+    _skipping(skipped)
+    _reads_and_settles(four, ends)
+
+
 # R-3115: rekordbox back in the last whole sync's order after a sync that skipped a side
 
 

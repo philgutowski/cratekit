@@ -2112,8 +2112,8 @@ def _held_beside(
     alone shows, since what a stop sent may be what put it there. After a sync since that skipped a
     side, by :func:`_held_since` as it is. Before one, EACH WHERE THE ACCOUNT LISTS IT AS THE LAST
     STOP LEFT IT, as far as its moves may have gone and what it asked for last: one a person may have
-    moved past another follows that move, and so do all where the last snapshot's tracks stand in an
-    order that stop cannot have left.
+    moved past another follows that move, and so do all where the tracks of the last snapshot, or of
+    the order that sync kept, stand in an order that stop cannot have left.
 
     AND BY EVERY LIST A SYNC HAS READ SINCE THE SNAPSHOT, one that left the pair out among them: a
     place a person moved it from since, and put it back to, is theirs. So is any where a track the
@@ -2128,6 +2128,8 @@ def _held_beside(
 
     names, now = keys(*kept.returned), keys(*listed)
     known = {*keys(*(held.account or ())), *names}
+    # One that sync read and the snapshot lacks is a person's to move all the same.
+    judged = known.union(keys(*kept.account))
     readings = [keys(*one) for one in (*held.readings, *held.read_past)]
     lists = [*readings, *(keys(*one) for way in held.order_ways for one in way)]
     back = {key for key in known.intersection(now) if any(key not in one for one in lists)}
@@ -2135,7 +2137,7 @@ def _held_beside(
         return frozenset()
 
     def unmoved(reading: Sequence[str], ways: Sequence[Sequence[str]]) -> frozenset[str]:
-        stood = [way for way in ways if not pair_merge.order_changed([one for one in way if one in known], reading)]
+        stood = [way for way in ways if not pair_merge.order_changed([one for one in way if one in judged], reading)]
         return frozenset(
             key for key in names if any(key not in pair_merge.moved_among(way, reading, (key,), reading) for way in stood)
         )

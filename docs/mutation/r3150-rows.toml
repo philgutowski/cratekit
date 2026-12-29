@@ -18,7 +18,7 @@ description = "_held_beside: an order the stop left counts though the last snaps
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_unread_returned.py"]
-old = '''    stood = [way for way in ways if not pair_merge.order_changed([one for one in way if one in known], reading)]'''
+old = '''    stood = [way for way in ways if not pair_merge.order_changed([one for one in way if one in judged], reading)]'''
 new = '''    stood = ways'''
 
 [[rows]]
@@ -154,3 +154,12 @@ surface = "user"
 tests = ["tests/test_sync_pair_unread_returned.py"]
 old = '''known = {*keys(*(held.account or ())), *names}'''
 new = '''known = {*keys(*(held.account or ())), *names, *now}'''
+
+[[rows]]
+id = "R17_one_added_since_the_snapshot"
+description = "_held_beside: a track the skipped sync read and the last whole one did not is not asked about"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unread_returned.py"]
+old = '''judged = known.union(keys(*kept.account))'''
+new = '''judged = known'''
