@@ -1328,3 +1328,101 @@ The same for a track a second stop added, whose place the first stop's moves do 
 **Measured cost.** Driven on made up issues: the order of two cards changed, the audit printed a contradiction, the label was written. The card offered is still the owner's and nothing of the other body is printed. All 1,266 issues on the live board on 2026-12-29 were the owner's, so no live board shows it. All four predate the unit but the last line.
 
 **Closes when:** those four read only the cards the owner opened. Ledger only: nothing is lost, no card is offered that should not be, and no live card is of this kind.
+
+---
+
+## R-3263. Back online with a sheet open, Sift's deck waits for its own retry, up to about half a minute
+
+**Found:** at the review of #2010, U1228, 2026-12-29.
+
+**The mechanism.** The `online` listener at the end of `src/cratekit/swipe/web/app.js` asks the deck to look again only where the screen is `deck`, so a connection that returns while any sheet covers the deck asks for nothing. The deck then waits for the queue's own retry, which backs off to 30 seconds. U1228 left it, since its card changes the page for Stats alone and this is the same under all four sheets.
+
+**Measured cost.** Driven in Chromium against the fake, with an empty pack and the retries backed off: with no sheet open the card shows at once; with the source sheet or Stats open, and closed 0.7 seconds after the connection came back, the deck went on loading for about 31 seconds more. Nothing is lost and the deck recovers alone. The same on `main` before U1228.
+
+**Closes when:** the listener reads `deckShown()`, which the reviewer drove in a copy and which showed the card at once under both sheets, with a scenario over every sheet. Ledger only.
+
+---
+
+## R-3264. The direction check between features misses an import that only a package's own initializer makes, and a name reached through another module that is also imported for typing
+
+**Found:** at the review of #2009, U1227, 2026-12-29.
+
+**The mechanism.** `scripts/refactor_measure.py` reads what an import statement names. Importing `cratekit.swipe.apply` also runs `cratekit/swipe/__init__.py`, and `largest_circle` does not follow that, so a circle closed only by an initializer is not counted. And `upward` drops a name read off a module the file also imports under `TYPE_CHECKING`, taking it for an annotation's, so `plan.apply.other()` at runtime beside a type only import of `swipe.apply` is not found.
+
+**Measured cost.** None today. With every initializer's import added the largest circle on the tree of `b427bd02` is still 83, and the one use the second reading drops, in `intake/native.py`, is an annotation. Both shapes were driven on made up modules.
+
+Beside R-2043, open, a third shape of the same measure: a module handed over other than by a top level import.
+
+**Closes when:** the circle follows the initializers an import runs, and a use says which local name it was read from. Ledger only: no person using a verb pays for it.
+
+---
+
+## R-3265. An export's stop at a create without a known end takes some that had one, and misses a sign in refused just after a create that landed
+
+**Found:** at the second review of #2005, U1223, 2026-12-29.
+
+**The mechanism.** `_create` in `modules/outbound/export.py` parks on every `unavailable-transient`, which a 400, a 429 and a call that never connected also are, and its message can say to resume while its steps say to look first. The client's own create asks for the new playlist after making it: a 401 or a 403 on that read is taken for the create's own, so the playlist that landed is not said, and a later create makes a second.
+
+**Measured cost.** Driven with the statuses set by hand on fakes and a listener: told to look for a playlist that was not made, or one stray empty playlist. Whether Tidal ever answers so there is not known.
+
+**Closes when:** the create says whether its own request was answered, apart from the read after it. Ledger only.
+
+---
+
+## R-3266. The downloader's own login reads a provider that could not be reached as a session no longer valid
+
+**Found:** at the build of #2005, U1223, 2026-12-29.
+
+**The mechanism.** The downloader's login answers "no" over every failure. `_VendoredSource._authenticate` asks the gate first whether the call was parked or, since U1223, met silence; any other outage, a connection refused or reset or a name that does not resolve, still ends as "the stored provider session is no longer valid" and asks for a sign in.
+
+**Measured cost.** Driven on a listener that refuses the connection: the person is told to sign in again while offline, which cannot work and is not needed. Nothing is lost.
+
+**Closes when:** the login says an outage as one, whatever ended the call. Ledger only.
+
+---
+
+## R-3267. A night pass stopped by a call Tidal never answered is not continued by the next firing
+
+**Found:** at the review of #2005, U1223, 2026-12-29.
+
+**The mechanism.** `CONTINUES` in `cli/sync_night.py` lists the stops waiting mends, and `provider-no-answer` is not in it. It cannot simply join, since the same reason stands for a change that may have been made, which a pass continued without a look could send again.
+
+**Measured cost.** Driven on fakes: the record holds no pass to continue, where a cooldown's does, and the next firing begins a new one. What was landed stays landed.
+
+**Closes when:** a silence that asked for no change is continued and one that did is not. Ledger only.
+
+---
+
+## R-3268. One organize can make a year's folder twice on Tidal when the first create gets no answer
+
+**Found:** at the second review of #2005, U1223, 2026-12-29.
+
+**The mechanism.** `crate organize` goes on to its next step after one fails. The step that files sets by year and the one that tidies the account's root both reach `move_into_year` in `organize/filing.py`, which makes the year's folder when none is recorded, and a create with no answer records none.
+
+**Measured cost.** Driven through the verb and the client on a silent listener: two folders of one year's name. It needs both kinds of move in one run and no folder for the year yet. The refusal says to look at Tidal, the second folder is recorded and reused, and nothing is lost.
+
+**Closes when:** a later step of one organize does not make a folder whose create got no answer. Ledger only.
+
+---
+
+## R-3269. A queued job over a dead connection waits out the whole of a read's tries for every track
+
+**Found:** at the review of #2005, U1223, 2026-12-29.
+
+**The mechanism.** A read that meets silence is asked again up to six times, then fails its own item, and the job goes on to the next. Nothing counts silences in a row across items, as the gate's breaker does for rate limits.
+
+**Measured cost.** 20 hearts with every call silent: 120 calls, about 130 minutes at the settings as shipped before the job says so. Before U1223 it never ended. The lock is let go between calls, so other commands go on. `crate job cancel` does not stop one already running (R-1119).
+
+**Closes when:** silences in a row over more than one item park the job, one item that always hangs still failing alone. Ledger only.
+
+---
+
+## R-3270. A change to Tidal that was never sent can be said as one that may have been made
+
+**Found:** at the review of #2005, U1223, 2026-12-29.
+
+**The mechanism.** The HTTP library names silence while a secure connection is being agreed, or while a proxy opens one, a read timeout, the same as silence after the request went, so `_silence` in `core/provider_gate.py` calls the change not known. And a create that never connected keeps "no connection was made" from the gate while the outbound client, which cannot tell why a call sent once failed, adds that it may have been done all the same.
+
+**Measured cost.** Driven on a listener that takes a connection and says nothing: the person looks at Tidal for a change that is not there. The words err on the safe side, so nothing is sent twice.
+
+**Closes when:** the two are told apart by whether the request's first byte went. Ledger only.
