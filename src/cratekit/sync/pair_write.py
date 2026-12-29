@@ -1233,10 +1233,17 @@ def apply_pair(
         pairs.PairStore(cfg).mark(one.target.account_id, one.target.rekordbox_id, name=one.name)
         done.marked = not one.target.marked
         there = {content_id for content_id, _row in one.rekordbox_before}
+        off = frozenset(one.kept_off)
         pairs.PairStore(cfg).saw_rows(
             one.target.account_id,
             {
-                track: {row: one.row_marks[row] for row in rows if row in there and row in one.row_marks}
+                # AND THE LINKED ROW OF ONE THE SERVICE WITHDREW, there or not: no snapshot may say it was kept,
+                # and offered again it would read as taken off by a person (R-3095). Two rows named say nothing.
+                track: {
+                    row: one.row_marks[row]
+                    for row in rows
+                    if (row in there or track in off) and row in one.row_marks
+                }
                 for track, rows in one.rows_for.items()
             },
         )

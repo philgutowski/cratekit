@@ -134,15 +134,6 @@ old = '''        one in linked or one in members and pair_read.says_no_isrc(read
 new = '''        one in linked'''
 
 [[rows]]
-id = "R27_deleted_linked"
-description = "_stood_for: a deleted row with a track of its own may be this one's"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = ["tests/test_sync_pair_replaced_off.py"]
-old = '''    if not left.difference(gone) <= set(linked):'''
-new = '''    if left.difference(gone):'''
-
-[[rows]]
 id = "R30_no_file"
 description = "says_no_isrc: a file that is not there is read as one that has none"
 file = "src/cratekit/sync/pair_read.py"
@@ -246,3 +237,12 @@ surface = "user"
 tests = ["tests/test_sync_pair_replaced_record.py"]
 old = '''linked), *carrying))'''
 new = '''linked)))'''
+
+[[rows]]
+id = "R51_withdrawn"
+description = "apply_pair: a track a sync that skips a side finds withdrawn has its record left as it was"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_record.py"]
+old = '''                    if (row in there or track in off) and row in one.row_marks'''
+new = '''                    if row in there and row in one.row_marks'''

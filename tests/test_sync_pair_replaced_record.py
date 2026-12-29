@@ -213,6 +213,55 @@ def test_a_second_row_no_sync_can_know_again_ends_as_beside_one_never_replaced(f
     assert "t4" not in four.provider.members
 
 
+SKIPS = pytest.mark.parametrize("skips", (("rekordbox",), ("account",), ("rekordbox", "account")), ids="+".join)
+
+
+def _withdrawn(pair: Twice) -> None:
+    pair.world.account.withdrawn.add("t4")
+    pair.takes_off("account", "4")
+
+
+@SKIPS
+def test_a_track_withdrawn_at_a_skipped_sync_and_offered_again_was_not_taken_off(replaced, skips):
+    """No snapshot says it was kept. A row never replaced is taken out here, R-3095."""
+    _withdrawn(replaced)
+    for side in skips:
+        _skipping(side)
+        assert "".join(replaced.held) == "1239"
+        assert _recorded(replaced)["t4"] == {"4", "9"}
+        replaced.right()
+    replaced.world.account.withdrawn.discard("t4")
+    _ends(replaced, "1239", "1234")
+
+
+@OFF
+@SKIPS
+def test_listed_again_and_synced_it_comes_off_as_before(replaced, side, one, skips):
+    _withdrawn(replaced)
+    for skipped in skips:
+        _skipping(skipped)
+        replaced.right()
+    replaced.world.account.withdrawn.discard("t4")
+    replaced.provider.members.append("t4")
+    exited(sync())
+    assert _recorded(replaced)["t4"] == {"9"}
+    replaced.right()
+    replaced.takes_off(side, one)
+    _ends(replaced, "123", "123")
+
+
+@pytest.mark.parametrize("row", ("9", "4"))
+def test_one_withdrawn_and_offered_again_before_any_sync_is_as_one_never_replaced(four, row):
+    """A residual: it stands as one a person took off does, and no sync saw the difference."""
+    if row == "9":
+        _replaced(four, "1239", stays=True)
+        exited(sync())
+        four.right()
+    _withdrawn(four)
+    four.world.account.withdrawn.discard("t4")
+    _ends(four, "123", "123")
+
+
 # What the record says, and where it is not to be trusted
 
 
