@@ -1915,6 +1915,8 @@ A smaller neighbour: after a deletion, `inbox refill` by the account's name stil
 
 **Closes when:** the restore or the sync names each such track with the command that lands it again, or the sync queues again one whose landing the log says was undone. Earns an issue, since a sync cannot finish the pair by itself.
 
+**Closed 2026-12-29, #2066.** The landed file is still in the library with no row, and `crate intake file FILE` adds it again. `crate restore run` names each such file with that command, `crate sync pair` each its pairs list, and neither downloads it again.
+
 ---
 
 ## R-3305. A twin or a hand pair whose rekordbox playlist an older database lacks stays paired to nothing
