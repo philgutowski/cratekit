@@ -212,6 +212,20 @@ def content(db: Any, content_ids: Iterable[str]) -> dict[str, Row]:
     }
 
 
+def marks(db: Any, content_ids: Iterable[str]) -> dict[str, str]:
+    """The UUID of each live content row among ``content_ids``, which another given its id has not (R-3195)."""
+    from sqlalchemy import bindparam, text
+
+    wanted = sorted({str(one) for one in content_ids if str(one)})
+    if not wanted:
+        return {}
+    statement = text(
+        f"SELECT ID, UUID FROM {rb_writer.CONTENT_TABLE} "
+        f"WHERE ID IN :ids AND COALESCE({rb_writer.SOFT_DELETE_COLUMN}, 0) = 0"
+    ).bindparams(bindparam("ids", expanding=True))
+    return {_text(one[0]): _text(one[1]) for one in db.session.execute(statement, {"ids": wanted}).fetchall()}
+
+
 def rows_by_isrc(db: Any, fold) -> dict[str, tuple[str, ...]]:
     """Every live content row carrying an ISRC, by the folded code, ids in id order.
 
@@ -490,6 +504,7 @@ def by_content(rows: Iterable[Row]) -> Mapping[str, Row]:
 
 __all__ = [
     "PLAIN_PLAYLIST", "ROOT_PARENT", "WORKFLOW", "Change", "Playlist", "Row", "Stamp", "Written",
-    "apply", "assert_read_back", "by_content", "content", "held_moves", "members", "numbered",
+    "apply", "assert_read_back", "by_content", "content", "held_moves", "marks", "members",
+    "numbered",
     "read_playlist", "renumber", "rows_by_isrc", "stamps",
 ]

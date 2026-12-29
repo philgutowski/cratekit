@@ -147,8 +147,10 @@ def _record(
     store = pairs.PairStore(cfg)
     owed: tuple[str, ...] = ()
     order_told = False
+    matched: dict[str, dict[str, str]] = {}
     if whole and (held := store.get(one.target.account_id)) is not None:
         order_told = _order_told(one, held, account_after, rekordbox_after, told=told or held.order_told)
+        matched = _matched_now(one, held, rekordbox_after)
         if one.unread:
             owed = _owed_places(one, account_after, rekordbox_after, links={**held.links, **one.links})
     recorded = store.record(
@@ -175,12 +177,34 @@ def _record(
         ways_before=_ways_before(store.get(one.target.account_id), one, account_after) if whole else (),
         owed=owed,
         order_told=order_told,
-        put_in=one.put_in,
+        matched=matched,
     )
     if whole:
         _let_go_passed(one.target.account_id, recorded.synced)
     return whole
 
+
+
+def _matched_now(
+    one: PairPlan, held: Any, rekordbox_after: Sequence[playlist_pair.Row]
+) -> dict[str, dict[str, str]]:
+    """Each account track's rows in the rekordbox side recorded now, those its record named among them (R-3195).
+
+    A TRACK WITH NO RECORD BEGINS ONE ONLY FROM THE ROW ITS LINK NAMES: any other may be a second row
+    of its recording, the first unread now. A row now another under the same id is read anew.
+    """
+    after = {row.content_id for row in rekordbox_after}.intersection(one.row_marks)
+    links = {**held.links, **one.links}
+    found = {}
+    for track in {*held.matched, *one.rows_for}:
+        was = held.matched.get(track, {})
+        if not was and links.get(track) not in after:
+            continue
+        kept = [row for row, mark in was.items() if one.row_marks.get(row) == mark]
+        rows = {row: one.row_marks[row] for row in (*kept, *one.rows_for.get(track, ())) if row in after}
+        if rows:
+            found[track] = rows
+    return found
 
 
 def _stand_as(
@@ -1102,6 +1126,14 @@ def apply_pair(
     else:
         pairs.PairStore(cfg).mark(one.target.account_id, one.target.rekordbox_id, name=one.name)
         done.marked = not one.target.marked
+        there = {content_id for content_id, _row in one.rekordbox_before}
+        pairs.PairStore(cfg).saw_rows(
+            one.target.account_id,
+            {
+                track: {row: one.row_marks[row] for row in rows if row in there and row in one.row_marks}
+                for track, rows in one.rows_for.items()
+            },
+        )
 
     # R-3044. A PAIR WHOSE ACCOUNT ORDER IS WRITTEN keeps it whether or not one did before.
     kept_before = _order_kept(cfg, one)

@@ -641,6 +641,10 @@ class PairPlan:
     names: dict[str, Named] = field(default_factory=dict)
     #: Remote id to content id for every key the plan resolved.
     content_of: dict[str, str] = field(default_factory=dict)
+    #: R-3195. The rows of the playlist read as each account track's now, by remote id, the one its
+    #: link names among them whether or not it stands there; and the UUID of each of those rows.
+    rows_for: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    row_marks: dict[str, str] = field(default_factory=dict)
     #: ``ListingShortfall.block()`` when the account listing was short.
     withheld: dict[str, int] | None = None
     #: R-1264. Unread account tracks in listing order, named with what they lack.
@@ -741,8 +745,6 @@ class PairPlan:
     unread_reordered: bool = False
     #: R-3111. What a move of one after this plan is judged by, where rekordbox's order leads it.
     unread_move: UnreadMove | None = None
-    #: R-3196. Each track matched for certain to a row put in for the one its link still names, to that row.
-    put_in: dict[str, str] = field(default_factory=dict)
     #: U1112. Rows kept for a release the service swapped in for the one held.
     relinked: tuple[Relinked, ...] = ()
     #: U1112. Rows kept for an account track gone from the playlist that the

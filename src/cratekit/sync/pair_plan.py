@@ -418,9 +418,37 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         current_rows: dict[str, set[str]] = {}
         for row in rekordbox.rows:
             current_rows.setdefault(row.content_id, set()).add(row.row_id)
-        base_rekordbox = tuple(as_key(member.content_id) for member in base_members)
+        # R-3195. A ROW PUT IN FOR ONE LEFT IN THE COLLECTION IS ITS TRACK where a side has it no
+        # more, or its removal reads as an addition on the other. NEVER WHILE A STOP IS ON RECORD or
+        # one did not read, nor off a short listing, which may not show another release.
+        stood_for: Mapping[str, str] = {}
+        if stopped_write is None and not reader.stopped[1] and short is None:
+            stood_for = _stood_for(
+                reader,
+                {member.content_id for member in base_members},
+                matched=held.matched,
+                links=links,
+                # A LINK SAYS WHOSE ROW IT IS NOW: one a sync that skipped a side recorded since
+                # says nothing of whose it was at the last whole one.
+                linked=frozenset(recorded[one] for one in held.account or () if one in recorded),
+                live=live,
+                then=frozenset(base_account),
+                listed=frozenset(account_keys),
+                content_of=content_of,
+                rows=rows,
+                identities=identities,
+                codes=codes,
+                on_account=on_account,
+                tied=frozenset(named.content_id for named in tied),
+            )
+
+        def held_as(content_id: str) -> str:
+            """The key a row is read as for which tracks rekordbox held, and when it went."""
+            return stood_for.get(content_id) or as_key(content_id)
+
+        base_rekordbox = tuple(held_as(member.content_id) for member in base_members)
         readded = {
-            as_key(content_id)
+            held_as(content_id)
             for content_id, row_ids in current_rows.items()
             if content_id in base_rows and not (row_ids & base_rows[content_id])
         }
@@ -483,7 +511,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                 and one.updated is not None
                 for one in read
             ):
-                rekordbox_removed[as_key(content_id)] = max(
+                rekordbox_removed[held_as(content_id)] = max(
                     one.updated for one in read if one is not None and one.updated is not None
                 )
         in_order = None
@@ -539,14 +567,17 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     order_left = _kept_order(held, stopped_write) if judging else None
     matched = {content_of[key]: key for key in rekordbox_keys}
     put_in: Mapping[str, tuple[str, tuple[str, ...]]] = {}
-    matched_in = _put_in_for(content_of, links, certain=certain)
     if not first_sync and based_on is None:
         # NEVER WHILE A STOP IS ON RECORD, one that leaves no order to finish among them (R-3081).
-        put_in = dict(matched_in)
+        put_in = _put_in_for(content_of, links, certain=certain)
         if order_kept or not unread_keys:
             # NOR BESIDE A TRACK THAT DOES NOT READ where the account's order is never written: the new
             # row moves the snapshot, which would take in a place given to that track there and not here.
-            put_in = {**_put_in_before(held.put_in, content_of, links, certain=certain), **matched_in}
+            members = {member.content_id for member in base_members}
+            put_in = {
+                **_put_in_before(reader, held.matched, members, content_of, links, codes=codes, certain=certain),
+                **put_in,
+            }
 
     def order_keys(content_ids: Sequence[str]) -> tuple[str, ...]:
         return _order_keys(content_ids, put_in, as_key=as_key)
@@ -555,7 +586,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         # R-3070, R-3113. For who changed the order alone, never for which tracks each side held. THE
         # SNAPSHOT'S IS READ SO ONLY WHERE IT SAYS WHOSE ORDER IT IS, or one made on the account and
         # never taken, or a sync's own write to rekordbox, would read as an order made there.
-        stood = base_rekordbox
+        stood = tuple(as_key(member.content_id) for member in base_members)
         if held.order_told:
             stood = order_keys([member.content_id for member in base_members])
         if judging:
@@ -1172,6 +1203,10 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
 
     for remote_id in acquire:
         reader.asked.setdefault(remote_id, (target.key, name))
+    rows_for = _rows_for(
+        cfg, {**known, **links, **made}, live=live, content_of=content_of, rows=rows, identities=identities,
+        codes=codes,
+    )
     plan = PairPlan(
         target=target,
         name=name,
@@ -1195,6 +1230,8 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         links=made,
         names=names,
         content_of=content_of,
+        rows_for=rows_for,
+        row_marks=playlist_pair.marks(reader.db, {*rows, *(row for one in rows_for.values() for row in one)}),
         withheld=short.block() if short is not None else None,
         unread=tuple(
             Named(
@@ -1311,7 +1348,6 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         rekordbox_owed=rekordbox_owed,
         unread_reordered=unread_reordered,
         unread_move=unread_move if merged.leader == pair_merge.REKORDBOX else None,
-        put_in={remote_of(key): row for row, (key, _beside) in matched_in.items()},
         relinked=relinked,
         withdrawn=withdrawn,
         own_adds_off=tuple(one for one in account_removes if alias(one) in taken_off),
@@ -2502,25 +2538,152 @@ def _put_in_for(
 
 
 def _put_in_before(
-    before: Mapping[str, str],
+    reader: _Reader,
+    matched: Mapping[str, Mapping[str, str]],
+    members: Collection[str],
     content_of: Mapping[str, str],
     links: Mapping[str, str],
     *,
+    codes: Mapping[str, str],
     certain: Callable[[Mapping[str, str]], Collection[str]],
 ) -> dict[str, tuple[str, tuple[str, ...]]]:
-    """Each row :func:`_put_in_for` had at the last snapshot (``before``) that is gone since, another put in for it (R-3196).
+    """Each row of the last snapshot (``members``) put in for another as :func:`_put_in_for`'s are, and gone since, another put in for it (R-3196).
 
     With the key it was read as, and the rows that are the track where one stands beside it: the
     one its link names, still in the collection, and the one there now, whose match is ``certain``.
-    Never one another release was linked to since, as which of the two it stood for is not known.
+    ONLY WHERE THE PAIR'S RECORD NAMES IT, of those members, alone for the track and for no other
+    (``matched``), and it carries the track's ISRC still, its collection row the same one. Never one
+    another release was linked to since, as which of the two it stood for is not known. NOR WHERE A SYNC
+    THAT SKIPPED A SIDE SAW THE LINKED ROW put in: the link may be that sync's, its first row deleted.
     """
     taken = {*content_of.values(), *links.values()}
+    named = Counter(row for one in matched.values() for row in one)
+    was: dict[str, str] = {}
+    for track, rows in matched.items():
+        stood = [row for row in rows if row in members]
+        if track not in links or remote_key(track) not in content_of:
+            continue
+        if links[track] in rows and links[track] not in members:
+            continue
+        if len(stood) == 1 and named[stood[0]] == 1 and stood[0] not in taken:
+            was[track] = stood[0]
+    if not was:
+        return {}
+    gone = playlist_pair.content(reader.db, was.values())
+    marks = playlist_pair.marks(reader.db, was.values())
     now = {
         track: content_of[remote_key(track)]
-        for track, row in before.items()
-        if row not in taken and track in links and remote_key(track) in content_of
+        for track, row in was.items()
+        if row in gone and matched[track][row] == marks.get(row)
+        and codes.get(track, "") == _code(reader.cfg, gone[row])
     }
-    return {before[track]: (remote_key(track), (links[track], now[track])) for track in certain(now)}
+    return {was[track]: (remote_key(track), (links[track], now[track])) for track in certain(now)}
+
+
+def _rows_for(
+    cfg: config.Config,
+    known: Mapping[str, str],
+    *,
+    live: Mapping[str, playlist_pair.Row],
+    content_of: Mapping[str, str],
+    rows: Mapping[str, playlist_pair.Row],
+    identities: Mapping[str, tuple[str, str]],
+    codes: Mapping[str, str],
+) -> dict[str, tuple[str, ...]]:
+    """Each ``known`` track's rows: the one its link names, the one matched to it here, and every
+    other of the playlist under its ISRC, as the account or that linked row says it (R-3195).
+
+    BESIDE A ROW OTHER THAN THE LINKED ONE, EACH WITH NO TRACK THAT COULD NOT BE READ TOO: it may be
+    that track's, and its file can come back since with no ISRC to say so.
+    """
+    under: dict[str, list[str]] = {}
+    for content_id, row in rows.items():
+        code = identities[content_id][0] if content_id in identities else match.isrc_token(row.isrc)
+        under.setdefault(code, []).append(content_id)
+    found = {}
+    replaced = []
+    for track, linked in known.items():
+        said = {codes.get(track, ""), match.isrc_token(live[linked].isrc) if linked in live else ""} - {""}
+        carrying = [one for code in said for one in under.get(code, ())]
+        found[track] = pair_merge.distinct((linked, content_of.get(remote_key(track), linked), *carrying))
+        if any(one in rows for one in found[track][1:]):
+            replaced.append(track)
+    if replaced:
+        unread = [
+            one for one in under.get("", ()) if one in identities and not pair_read.says_no_isrc(cfg, rows[one].path)
+        ]
+        for track in replaced:
+            found[track] = pair_merge.distinct((*found[track], *unread))
+    return found
+
+
+def _stood_for(
+    reader: _Reader,
+    members: Collection[str],
+    *,
+    matched: Mapping[str, Mapping[str, str]],
+    links: Mapping[str, str],
+    linked: Collection[str],
+    live: Mapping[str, playlist_pair.Row],
+    then: Collection[str],
+    listed: Collection[str],
+    content_of: Mapping[str, str],
+    rows: Mapping[str, playlist_pair.Row],
+    identities: Mapping[str, tuple[str, str]],
+    codes: Mapping[str, str],
+    on_account: Mapping[str, Sequence[str]],
+    tied: Collection[str],
+) -> dict[str, str]:
+    """Each row put in for one still in the collection, with its track's key, where one side has that track no more (R-3195).
+
+    Its track's link names the other row, so the removal of this one reads as of no track, and of
+    its track as an addition here. ONLY WHERE THE LAST SYNC'S RECORD NAMES THIS ROW as the track's, it
+    alone and for no other track (``matched``), AND NOTHING ELSE CAN BE THE TRACK'S: the account held it
+    ``then``, the row its link names has that one release, and this row, gone from the playlist or
+    matched to the track in it, alone carries its ISRC, here and among the ``members`` of the last
+    sync, with no other track ``listed`` under it. So never with the linked row beside it. The
+    account says that ISRC, or once the track is off it the row the link names, and then the
+    catalogue names the track for this row, not ``tied``. ANOTHER ROW WHOSE ISRC CANNOT BE READ,
+    gone from the collection or its file not there, may be the track's, and so may one that says it has
+    none and was put in since, unless it was ``linked`` to one of its own that the account held then.
+    """
+    releases = Counter(links.values())
+    named = Counter(row for one in matched.values() for row in one)
+    wanted: dict[str, str] = {}
+    for track, row in links.items():
+        key = remote_key(track)
+        if len(matched.get(track, ())) != 1 or key not in then or releases[row] > 1:
+            continue
+        if (key in listed) == (key in content_of):
+            continue
+        code = codes.get(track, "") if key in listed else _code(reader.cfg, live[row])
+        if list(on_account.get(code, ())) == ([track] if key in listed else []):
+            wanted[key] = code
+    if not wanted:
+        return {}
+    left = set(members).difference(rows)
+    gone = playlist_pair.content(reader.db, left)
+    if not left.difference(gone) <= set(linked):
+        return {}
+    either = {**rows, **gone}
+    carriers = _carriers(reader.cfg, either, identities)
+    if not all(
+        one in linked or one in members and pair_read.says_no_isrc(reader.cfg, either[one].path)
+        for one in carriers.get("", ())
+    ):
+        return {}
+    marks = playlist_pair.marks(reader.db, either)
+    found = {}
+    for key, code in wanted.items():
+        carrying = carriers.get(code, set())
+        row = next(iter(carrying), "")
+        if len(carrying) != 1 or releases[row] or row in tied:
+            continue
+        if named[row] != 1 or matched[remote_of(key)].get(row) != marks[row]:
+            continue
+        if content_of[key] == row if key in content_of else row in gone:
+            found[row] = key
+    return found
 
 
 def _order_keys(
@@ -2581,14 +2744,7 @@ def _certain(
     """
     if not matches:
         return frozenset()
-    carriers: dict[str, set[str]] = {}
-    for content_id, row in rows.items():
-        code = (
-            identities[content_id][0]
-            if content_id in identities
-            else match.isrc_token(row.isrc) or pair_read.file_identity(cfg, row.path)[0]
-        )
-        carriers.setdefault(code, set()).add(content_id)
+    carriers = _carriers(cfg, rows, identities)
     sure = set()
     for one, row in matches.items():
         code = codes.get(one, "")
@@ -2600,6 +2756,22 @@ def _certain(
         ):
             sure.add(one)
     return frozenset(sure)
+
+
+def _code(cfg: config.Config, row: playlist_pair.Row) -> str:
+    """The ISRC a collection row carries, from the database or else its file."""
+    return match.isrc_token(row.isrc) or pair_read.file_identity(cfg, row.path)[0]
+
+
+def _carriers(
+    cfg: config.Config, rows: Mapping[str, playlist_pair.Row], identities: Mapping[str, tuple[str, str]]
+) -> dict[str, set[str]]:
+    """The ``rows`` that carry each ISRC, one read already in ``identities`` not read again."""
+    carriers: dict[str, set[str]] = {}
+    for content_id, row in rows.items():
+        code = identities[content_id][0] if content_id in identities else _code(cfg, row)
+        carriers.setdefault(code, set()).add(content_id)
+    return carriers
 
 
 def _finish_followed(

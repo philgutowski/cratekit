@@ -1,0 +1,246 @@
+name = "r3195"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_called"
+description = "plan_pair: no row put in is read as its track for which tracks a side held"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_off.py", "tests/test_sync_pair_replaced_moved.py"]
+old = '''        if stopped_write is None and not reader.stopped[1] and short is None:
+            stood_for'''
+new = '''        if False:
+            stood_for'''
+
+[[rows]]
+id = "R2_stop"
+description = "plan_pair: read so beside a stopped write too"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_off.py", "tests/test_sync_pair_replaced_moved.py"]
+old = '''        if stopped_write is None and not reader.stopped[1] and short is None:
+            stood_for'''
+new = '''        if not reader.stopped[1] and short is None:
+            stood_for'''
+
+[[rows]]
+id = "R3_unread_stop"
+description = "plan_pair: read so though a stopped write's record did not read"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_off.py", "tests/test_sync_pair_replaced_moved.py"]
+old = '''        if stopped_write is None and not reader.stopped[1] and short is None:
+            stood_for'''
+new = '''        if stopped_write is None and short is None:
+            stood_for'''
+
+[[rows]]
+id = "R4_short"
+description = "plan_pair: read so off a short listing too"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_off.py", "tests/test_sync_pair_replaced_moved.py"]
+old = '''        if stopped_write is None and not reader.stopped[1] and short is None:
+            stood_for'''
+new = '''        if stopped_write is None and not reader.stopped[1]:
+            stood_for'''
+
+[[rows]]
+id = "R5_readded"
+description = "plan_pair: a row put back since is keyed by its link, as no track"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_off.py", "tests/test_sync_pair_replaced_moved.py"]
+old = '''        readded = {
+            held_as(content_id)'''
+new = '''        readded = {
+            as_key(content_id)'''
+
+[[rows]]
+id = "R6_removed_when"
+description = "plan_pair: when a row left rekordbox is keyed by its link, as no track's moment"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_off.py", "tests/test_sync_pair_replaced_moved.py"]
+old = '''                rekordbox_removed[held_as(content_id)] = max('''
+new = '''                rekordbox_removed[as_key(content_id)] = max('''
+
+[[rows]]
+id = "R8_order_apart"
+description = "plan_pair: the order is read by which tracks a side held, never apart from it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_off.py", "tests/test_sync_pair_replaced_moved.py"]
+old = '''        stood = tuple(as_key(member.content_id) for member in base_members)
+'''
+new = '''        stood = base_rekordbox
+'''
+
+[[rows]]
+id = "R9_then"
+description = "_stood_for: read so for a track the last sync did not have on the account"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_off.py", "tests/test_sync_pair_replaced_moved.py"]
+old = '''        if key not in then or releases[row] > 1 or (key'''
+new = '''        if releases[row] > 1 or (key'''
+
+[[rows]]
+id = "R10_one_release"
+description = "_stood_for: read so for a row several releases link"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_off.py", "tests/test_sync_pair_replaced_moved.py"]
+old = '''        if key not in then or releases[row] > 1 or (key'''
+new = '''        if key not in then or (key'''
+
+[[rows]]
+id = "R13_one_side"
+description = "_stood_for: read so for a track both sides or neither has now"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_off.py", "tests/test_sync_pair_replaced_moved.py"]
+old = ''' or (key in listed) == (key in content_of):'''
+new = ''':'''
+
+[[rows]]
+id = "R14_linked_code"
+description = "_stood_for: off the account, the row's own ISRC stands for the linked one's"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_off.py", "tests/test_sync_pair_replaced_moved.py"]
+old = '''else _code(reader.cfg, live[row])
+'''
+new = '''else identities.get(content_of[key], ("", ""))[0]
+'''
+
+[[rows]]
+id = "R15_only_listed"
+description = "_stood_for: another listed track may carry the ISRC"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_off.py", "tests/test_sync_pair_replaced_moved.py"]
+old = '''        if list(on_account.get(code, ())) == ([track] if key in listed else []):'''
+new = '''        if code or not on_account:'''
+
+[[rows]]
+id = "R16_deleted"
+description = "_stood_for: a row gone from the collection too is not counted as one that may have been it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_off.py", "tests/test_sync_pair_replaced_moved.py"]
+old = '''    if not left.difference(gone) <= set(linked):
+        return {}
+'''
+new = ''''''
+
+[[rows]]
+id = "R17_gone_carriers"
+description = "_stood_for: a row the last sync held and the playlist no more is no other carrier"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_off.py", "tests/test_sync_pair_replaced_moved.py"]
+old = '''    carriers = _carriers(reader.cfg, either, identities)'''
+new = '''    carriers = _carriers(reader.cfg, rows if set(wanted) <= set(content_of) else either, identities)'''
+
+[[rows]]
+id = "R18_here_carriers"
+description = "_stood_for: another row of the playlist now is no other carrier"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_off.py", "tests/test_sync_pair_replaced_moved.py"]
+old = '''    carriers = _carriers(reader.cfg, either, identities)'''
+new = '''    carriers = _carriers(reader.cfg, gone if not set(wanted) <= set(content_of) else either, identities)'''
+
+[[rows]]
+id = "R20_own_link"
+description = "_stood_for: a row linked to another track is read so"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_off.py", "tests/test_sync_pair_replaced_moved.py"]
+old = '''or releases[row] or row in tied:'''
+new = '''or row in tied:'''
+
+[[rows]]
+id = "R21_tied"
+description = "_stood_for: a release the catalogue chose of several is taken as certain"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_off.py", "tests/test_sync_pair_replaced_moved.py"]
+old = '''or releases[row] or row in tied:'''
+new = '''or releases[row]:'''
+
+[[rows]]
+id = "R22_the_row"
+description = "_stood_for: the row that carries the ISRC need not be the one gone, or the one matched"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_off.py", "tests/test_sync_pair_replaced_moved.py"]
+old = '''        if content_of[key] == row if key in content_of else row in gone:
+            found[row] = key'''
+new = '''        found[row] = key'''
+
+[[rows]]
+id = "R25_unread_file"
+description = "_stood_for: a row whose ISRC cannot be read is no other the track's row may be"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_off.py", "tests/test_sync_pair_replaced_moved.py"]
+old = '''        one in linked or pair_read.says_no_isrc(reader.cfg, either[one].path) for one'''
+new = '''        True for one'''
+
+[[rows]]
+id = "R26_no_isrc_blocks"
+description = "_stood_for: a row read whole and found to have no ISRC may be the track's"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_off.py", "tests/test_sync_pair_replaced_moved.py"]
+old = '''        one in linked or pair_read.says_no_isrc(reader.cfg, either[one].path) for one'''
+new = '''        one in linked for one'''
+
+[[rows]]
+id = "R27_deleted_linked"
+description = "_stood_for: a deleted row with a track of its own may be this one's"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_off.py", "tests/test_sync_pair_replaced_moved.py"]
+old = '''    if not left.difference(gone) <= set(linked):'''
+new = '''    if left.difference(gone):'''
+
+[[rows]]
+id = "R28_unread_linked"
+description = "_stood_for: a row with a track of its own whose ISRC cannot be read may be this one's"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_off.py", "tests/test_sync_pair_replaced_moved.py"]
+old = '''        one in linked or pair_read.says_no_isrc('''
+new = '''        pair_read.says_no_isrc('''
+
+[[rows]]
+id = "R29_not_whole"
+description = "says_no_isrc: a damaged file is read as one that has none"
+file = "src/cratekit/sync/pair_read.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_off.py", "tests/test_sync_pair_replaced_moved.py"]
+old = '''    return whole and not match.isrc_token(read["isrc"])'''
+new = '''    return not match.isrc_token(read["isrc"])'''
+
+[[rows]]
+id = "R30_no_file"
+description = "says_no_isrc: a file that is not there is read as one that has none"
+file = "src/cratekit/sync/pair_read.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_off.py", "tests/test_sync_pair_replaced_moved.py"]
+old = '''    if path is None:
+        return False'''
+new = '''    if path is None:
+        return True'''
+
+[[rows]]
+id = "R31_linked_since"
+description = "plan_pair: a row linked since the last whole sync counts as one with a track of its own then"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_off.py", "tests/test_sync_pair_replaced_moved.py"]
+old = '''                linked=frozenset(recorded[one] for one in held.account or () if one in recorded),'''
+new = '''                linked=frozenset(recorded.values()),'''
