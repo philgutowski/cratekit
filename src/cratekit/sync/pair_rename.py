@@ -8,6 +8,9 @@ stands, it is said once, and the pair keeps it as theirs
 (``outbound.pairs.Pair.own_name``), so it stands where the account later takes
 that name too. A twin given its account name back follows again.
 
+A RENAME IS NOTED ON THE PAIR BEFORE ITS COMMIT (``Pair.naming``), so one that landed in a
+command that then failed or was killed is known for ours by the next plan.
+
 Decided once a plan, over every pair, since two twins of one folder may want
 one name. ``write/playlist_pair.py`` writes it, beside the pair's own change.
 
@@ -18,7 +21,8 @@ from __future__ import annotations
 
 import unicodedata
 from collections import Counter
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
+from contextlib import contextmanager, suppress
 from dataclasses import replace
 from typing import Any
 
@@ -51,14 +55,19 @@ def decide(
         if pair is None or not pair.twin or one.target.new or one.target.rekordbox_new:
             continue
         wanted, now = twin_name(one.name), one.rekordbox_name
-        last = twin_name(pair.name)
+        landed = bool(pair.naming) and _nfc(now) == _nfc(twin_name(pair.naming))
+        if pair.naming:
+            one.name_landed = pair.naming if landed else ""
+        last = twin_name(pair.naming if landed else pair.name)
         if not last and _nfc(wanted) == _nfc(now):
             continue
-        if _nfc(now) != _nfc(last) or _nfc(now) == _nfc(pair.own_name):
+        if _nfc(now) != _nfc(last) or (not landed and _nfc(now) == _nfc(pair.own_name)):
             _keep(one, pair, wanted)
         elif _nfc(wanted) != _nfc(now):
             wants[one.target.key] = (playlist_pair.parent_of(db, one.target.rekordbox_id), wanted)
     asked = Counter((parent, _nfc(name)) for parent, name in wants.values())
+    # A playlist this plan makes in rekordbox (U202) takes its name in its folder too.
+    asked.update((one.home.parent, _nfc(one.home.name)) for one in pairs if one.home is not None)
     for one in pairs:
         if one.target.key not in wants:
             continue
@@ -98,10 +107,38 @@ def recorded(one: PairPlan) -> str | None:
 
 
 def remember(store: Any, pairs: Sequence[PairPlan]) -> None:
-    """Keep each name a plan let stand, before any gate, so no later sync says it again."""
+    """Keep each name a plan let stand, before any gate, so no later sync says it again.
+
+    And settle a rename an earlier command noted: recorded where it landed, forgotten where not.
+    """
     for one in pairs:
         if one.name_own:
             store.named(one.target.account_id, name=one.name, own=one.name_own)
+        elif one.name_landed:
+            store.named(one.target.account_id, name=one.name_landed)
+        elif one.name_landed is not None:
+            store.naming(one.target.account_id, "")
+
+
+@contextmanager
+def noted(store: Any, db: Any, one: PairPlan) -> Iterator[None]:
+    """Write ``one`` with its rename noted on the pair first and recorded as soon as it landed.
+
+    A write that failed with the twin's name as it was takes the note back. One whose name
+    landed, or that a kill cut short, leaves it for the next plan to settle (:func:`remember`).
+    """
+    if not one.change.rename:
+        yield
+        return
+    store.naming(one.target.account_id, one.name)
+    try:
+        yield
+    except Exception:
+        with suppress(Exception):
+            if playlist_pair.name_of(db, one.target.rekordbox_id) == one.change.named:
+                store.naming(one.target.account_id, "")
+        raise
+    store.named(one.target.account_id, name=one.name)
 
 
 def items(one: PairPlan) -> list[dict[str, str]]:
@@ -137,6 +174,12 @@ def warnings(pairs: Sequence[PairPlan]) -> list[dict[str, str]]:
                 f"playlist has now, so each keeps the one it has: "
                 + "; ".join(f"{one.rekordbox_name!r}, since {one.name_refused}" for one in refused)
                 + "; rename or move the other in rekordbox, and the next sync renames it"
+                + (
+                    ". Where the other is itself one of these, give it its own account name once "
+                    "that sync has run"
+                    if len(refused) > 1
+                    else ""
+                )
             ),
         })
     kept = [one for one in pairs if one.name_kept]
@@ -157,13 +200,16 @@ def moved(db: Any, one: PairPlan) -> str:
     """Why the rename the plan read cannot be written now, or ``""``."""
     if not one.change.rename:
         return ""
-    if playlist_pair.name_of(db, one.target.rekordbox_id) != one.change.named:
+    now = playlist_pair.name_of(db, one.target.rekordbox_id)
+    if now == one.change.rename:
+        return "already has the name the plan gives it"
+    if now != one.change.named:
         return "was renamed in rekordbox since the plan, which renames it"
     why = refusal(one.change.rename, playlist_pair.names_beside(db, one.target.rekordbox_id))
     return f"cannot be renamed as the plan read, since {why}" if why else ""
 
 
 __all__ = [
-    "ACTION", "KEPT", "REFUSED", "decide", "items", "moved", "recorded", "refusal", "remember",
+    "ACTION", "KEPT", "REFUSED", "decide", "items", "moved", "noted", "recorded", "refusal", "remember",
     "said", "warnings",
 ]

@@ -3368,11 +3368,12 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   once more. So does any name Cratekit cannot say who gave: a pair recorded
   with none, a twin whose Tidal playlist was renamed before a sync that ran
   before this landed, and one an older database brought back. To have such a
-  twin follow again, give it its Tidal name in rekordbox. A name the twin's folder already holds, or two twins of it would
-  take, is refused by name at each sync until it is free
-  (`sync-pair-name-refused`), and the rest of the pair still syncs. A sync that
-  skips rekordbox leaves the rename for the next one. Playlists you made in
-  rekordbox, and pairs you made by hand, keep the name you gave them.
+  twin follow again, give it its Tidal name in rekordbox. A name the twin's
+  folder already holds, or that two playlists of it would take, is refused by name at
+  each sync until it is free (`sync-pair-name-refused`), and the rest of the
+  pair still syncs. A sync that skips rekordbox leaves the rename for the next
+  one. Playlists you made in rekordbox, and pairs you made by hand, keep the
+  name you gave them.
 - **A sync keeps the pairs (U1089).** The `crate-sync` skill runs `sync pair` on every
   pass, after the landing and before the rekordbox visit (U1137), so a track you add on Tidal to a playlist already
   downloaded reaches its twin with no second verb: added at once when the

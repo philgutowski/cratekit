@@ -7,8 +7,8 @@ description = "decide: a twin a person named is renamed to the account's name"
 file = "src/cratekit/sync/pair_rename.py"
 surface = "user"
 tests = ["tests/test_sync_pair_rename.py::test_renamed_on_both_sides_keeps_the_rekordbox_name_and_says_so_once"]
-old = '''        if _nfc(now) != _nfc(last) or _nfc(now) == _nfc(pair.own_name):'''
-new = '''        if _nfc(now) == _nfc(pair.own_name):'''
+old = '''        if _nfc(now) != _nfc(last) or (not landed and _nfc(now) == _nfc(pair.own_name)):'''
+new = '''        if not landed and _nfc(now) == _nfc(pair.own_name):'''
 
 [[rows]]
 id = "R2_own_name_forgotten"
@@ -16,7 +16,7 @@ description = "decide: a name kept as a person's is ours once the account takes 
 file = "src/cratekit/sync/pair_rename.py"
 surface = "user"
 tests = ["tests/test_sync_pair_rename.py::test_a_persons_name_the_account_takes_later_is_still_the_persons", "tests/test_sync_pair_rename.py::test_a_name_both_sides_took_is_still_the_persons_when_the_account_moves_on"]
-old = '''        if _nfc(now) != _nfc(last) or _nfc(now) == _nfc(pair.own_name):'''
+old = '''        if _nfc(now) != _nfc(last) or (not landed and _nfc(now) == _nfc(pair.own_name)):'''
 new = '''        if _nfc(now) != _nfc(last):'''
 
 [[rows]]
@@ -114,13 +114,13 @@ new = '''        if one.change.rename and one.change.removes:
             changed.append('''
 
 [[rows]]
-id = "R13_remember_not_called"
-description = "sync pair: the names a plan let stand are never kept"
-file = "src/cratekit/sync/pair_cli.py"
+id = "R13_note_kept_after_nothing_landed"
+description = "noted: a rename that failed with nothing written stays noted, so a person's name later reads as ours"
+file = "src/cratekit/sync/pair_rename.py"
 surface = "user"
-tests = ["tests/test_sync_pair_rename.py::test_renamed_on_both_sides_keeps_the_rekordbox_name_and_says_so_once"]
-old = '''            pair_rename.remember(store_of_pairs, planned.pairs)'''
-new = '''            pair_rename.remember(store_of_pairs, ())'''
+tests = ["tests/test_sync_pair_rename.py::test_a_rename_that_failed_with_nothing_landed_leaves_a_persons_name_theirs"]
+old = '''            if playlist_pair.name_of(db, one.target.rekordbox_id) == one.change.named:'''
+new = '''            if not playlist_pair.name_of(db, one.target.rekordbox_id):'''
 
 [[rows]]
 id = "R14_check_before_write"
@@ -133,14 +133,13 @@ new = '''            if (why := pair_rename.moved(db, one)) and one.target.new:'
 
 [[rows]]
 id = "R15_record_after_rename"
-description = "apply_pair: the pair is not told of the name as it lands"
-file = "src/cratekit/sync/pair_write.py"
+description = "noted: the pair is not told of the name as it lands"
+file = "src/cratekit/sync/pair_rename.py"
 surface = "user"
 tests = ["tests/test_sync_pair_rename.py::test_renamed_on_the_account_renames_the_twin_and_nothing_else"]
-old = '''                    if one.change.rename:
-                        # U1238.'''
-new = '''                    if one.change.rename and one.change.adds:
-                        # U1238.'''
+old = '''        raise
+    store.named(one.target.account_id, name=one.name)'''
+new = '''        raise'''
 
 [[rows]]
 id = "R16_write_handle_name_moved"
@@ -218,3 +217,21 @@ surface = "user"
 tests = ["tests/test_sync_pair_rename.py::test_a_refused_name_holds_back_nothing_else_of_the_pair"]
 old = '''    return None if one.change.rename or one.name_refused else one.name'''
 new = '''    return None if one.change.rename else one.name'''
+
+[[rows]]
+id = "R24_name_made_by_the_same_plan"
+description = "decide: a name a playlist made by the same plan takes is not counted"
+file = "src/cratekit/sync/pair_rename.py"
+surface = "user"
+tests = ["tests/test_sync_pair_rename_made.py::test_a_name_a_playlist_made_by_the_same_sync_takes_is_refused_and_the_rest_syncs"]
+old = '''for one in pairs if one.home is not None)'''
+new = '''for one in pairs if one.home is not None and one.target.key in wants)'''
+
+[[rows]]
+id = "R25_landed_rename_a_persons"
+description = "decide: a rename that landed in a command that then failed reads as a person's name"
+file = "src/cratekit/sync/pair_rename.py"
+surface = "user"
+tests = ["tests/test_sync_pair_rename.py::test_a_rename_that_landed_before_its_command_failed_is_still_ours"]
+old = '''        landed = bool(pair.naming) and _nfc(now)'''
+new = '''        landed = not pair.naming and _nfc(now)'''

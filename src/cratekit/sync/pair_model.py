@@ -802,6 +802,9 @@ class PairPlan:
     name_refused: str = ""
     name_own: str = ""
     name_kept: str = ""
+    #: The account name a rename an earlier command noted left the twin with, ``""`` where that
+    #: rename never landed, None where none was noted.
+    name_landed: str | None = None
 
     @property
     def kept_off(self) -> tuple[str, ...]:

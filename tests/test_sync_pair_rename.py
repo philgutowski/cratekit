@@ -377,3 +377,69 @@ def test_the_store_keeps_a_persons_name_and_reads_a_record_without_one(cfg):
     assert store.get("a").own_name == "" and "own_name" not in store.get("a").to_json()
     store.named("a", name="y", own="z")
     assert (store.get("a").name, store.get("a").own_name) == ("y", "z")
+
+
+# A rename that landed in a command that then failed
+
+
+def approved() -> list[str]:
+    """The verb with both sides approved, its write next."""
+    run_id = gate()["run_id"]
+    exited(pair_decide([run_id, pair_cli.REKORDBOX_GATE, "apply", "--actor", "a-person"]))
+    exited(drive(["--run", run_id, *VERB]), ExitCode.DECISION_REQUIRED)
+    exited(pair_decide([run_id, pair_cli.ACCOUNT_GATE, "apply", "--actor", "a-person"]))
+    return ["--run", run_id, *VERB]
+
+
+@pytest.mark.parametrize("at", ["save", "record"])
+def test_a_rename_that_landed_before_its_command_failed_is_still_ours(world, mia, monkeypatch, at):
+    tidal(world, "Mia Peak")
+    write = approved()
+    with monkeypatch.context() as patch:
+        if at == "save":
+            real = rb_writer.commit_guarded
+
+            def lands_then_raises(db, *args, **kwargs):
+                real(db, *args, **kwargs)
+                raise IsADirectoryError("the legacy playlist file could not be saved")
+
+            patch.setattr(rb_writer, "commit_guarded", lands_then_raises)
+        else:
+
+            def full(*_args, **_kwargs):
+                raise OSError(28, "No space left on device")
+
+            patch.setattr(pairs.PairStore, "named", full)
+        assert drive(write)[1]["outcome"] == "failed"
+    assert (name(world, mia), held(world).name, held(world).naming) == ("Mia Peak", "Mia Warmup", "Mia Peak")
+    quiet(exited(drive(VERB)))
+    assert (held(world).name, held(world).own_name, held(world).naming) == ("Mia Peak", "", "")
+    tidal(world, "Mia Late")
+    exited(sync_pair())
+    assert name(world, mia) == "Mia Late"
+
+
+def test_a_rename_that_failed_with_nothing_landed_leaves_a_persons_name_theirs(world, mia, monkeypatch):
+    tidal(world, "Mia Peak")
+    write = approved()
+    with monkeypatch.context() as patch:
+
+        def refuses(*_args, **_kwargs):
+            raise OSError("not written")
+
+        patch.setattr(rb_writer, "commit_guarded", refuses)
+        assert drive(write)[1]["outcome"] == "failed"
+    assert (name(world, mia), held(world).naming) == ("Mia Warmup", "")
+    by_hand(world, mia, "Mia Peak")
+    quiet(exited(drive(VERB)))
+    assert held(world).own_name == "Mia Peak"
+
+
+def test_a_rename_killed_before_its_commit_is_offered_again_and_its_note_forgotten(world, mia):
+    pairs.PairStore(world.cfg).naming(ACCOUNT, "Mia Peak")
+    quiet(exited(drive(VERB)))
+    assert (held(world).name, held(world).naming) == ("Mia Warmup", "")
+    tidal(world, "Mia Peak")
+    pairs.PairStore(world.cfg).naming(ACCOUNT, "Mia Peak")
+    exited(sync_pair())
+    assert (name(world, mia), held(world).name, held(world).naming) == ("Mia Peak", "Mia Peak", "")

@@ -1307,7 +1307,10 @@ def apply_pair(
                     # R-3113. BEFORE THE COMMIT, since what follows may record no snapshot.
                     told = not one.change.empty and pairs.PairStore(cfg).doubt_order(one.target.account_id)
                     _forget_asked(one.target.account_id, one.change.removes, cfg)
-                    with rb_writer.adds_only(db, adds_only):
+                    with (
+                        pair_rename.noted(pairs.PairStore(cfg), db, one),
+                        rb_writer.adds_only(db, adds_only),
+                    ):
                         written = playlist_pair.apply(
                             cfg,
                             db,
@@ -1315,10 +1318,7 @@ def apply_pair(
                             source=f"{PAIR_SOURCE}:{one.target.rekordbox_id}",
                             analysis_roots=analysis_store.watch_roots(cfg),
                         )
-                    playlist_pair.assert_read_back(written, one.change)
-                    if one.change.rename:
-                        # U1238. AS SOON AS IT LANDED, or the next plan reads it as a person's.
-                        pairs.PairStore(cfg).named(one.target.account_id, name=one.name)
+                        playlist_pair.assert_read_back(written, one.change)
                     done.rekordbox = written
                     rekordbox_after = written.read_back
                 else:
