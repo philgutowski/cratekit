@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pytest
 
-from cratekit.core import backup_facts, config, jobs, private_store, review
+from cratekit.core import backup_facts, jobs, private_store, review
 from cratekit.modules.tools import backup, backup_record, backup_stores
 from cratekit.swipe import answers
 from cratekit.swipe import store as swipe_store
@@ -562,7 +562,7 @@ def test_a_rehearsal_sends_no_store_and_its_argv_names_the_copy(cfg, music, tmp_
 
 
 def test_every_store_kept_under_the_library_is_named_by_the_inventory(cfg):
-    named = config.library_stores(cfg)
+    named = [cfg.library.root / store for store in backup_stores.names(cfg)]
     assert set(named) == {_swipe(cfg), review.queue_path(cfg)}
 
     def kinds(base):

@@ -1478,15 +1478,6 @@ def sidecar_paths(key: str, config: Config, *, restored_only: bool = False) -> t
     )
 
 
-def library_stores(config: Config) -> tuple[Path, ...]:
-    """Each SQLite database this program keeps under the library's state folder,
-    there or not. rekordbox's own is not among them. Touches no disk (Rule 1)."""
-    return tuple(
-        state_path(entry.key, config) / entry.store
-        for entry in state_files_for(StateRoot.LIBRARY) if entry.store
-    )
-
-
 def snapshot_sources(config: Config) -> tuple[Path, ...]:
     """Every path a KTD21b capture copies: the coupled directory, the database,
     and the database's SQLite sidecars.

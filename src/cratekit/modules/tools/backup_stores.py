@@ -59,7 +59,10 @@ class StoreUnread(Exception):
 def names(cfg: config.Config) -> tuple[str, ...]:
     """Each store's path under the library root, there or not, as the walk spells it."""
     found = []
-    for path in config.library_stores(cfg):
+    for entry in config.STATE_FILES:
+        if not entry.store:
+            continue
+        path = config.state_path(entry.key, cfg) / entry.store
         try:
             found.append(path.relative_to(cfg.library.root).as_posix())
         except ValueError:
@@ -69,10 +72,10 @@ def names(cfg: config.Config) -> tuple[str, ...]:
 
 
 def sides(stores: Iterable[str]) -> tuple[str, ...]:
-    """The side files SQLite keeps beside ``stores``."""
-    return tuple(
-        f"{store}{sidecar.suffix}" for store in stores for sidecar in config.SQLITE_SIDECARS
-    )
+    """The side files SQLite keeps beside ``stores``, by the suffixes the state
+    inventory gives any SQLite database."""
+    kept = config.state_file("rekordbox_db").sidecars
+    return tuple(f"{store}{sidecar.suffix}" for store in stores for sidecar in kept)
 
 
 def excludes(cfg: config.Config) -> tuple[str, ...]:
