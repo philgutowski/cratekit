@@ -640,6 +640,9 @@ class SwipeConfig:
     #: with nobody at the gate, once they stop coming (U1229). Off as shipped: the
     #: answers then wait for a person to run ``crate swipe apply``.
     auto_apply: bool = False
+    #: U1235. The most tracks a run with nobody at the gate may remove; a plan that
+    #: removes more waits for a person's Approve. Zero makes every removal wait.
+    auto_apply_max_removals: int = 50
     #: U1040. How many clips ``crate sync night`` cuts in one firing, the rest
     #: left for the next; about a second each, measured on a six minute file.
     night_clips: int = 500

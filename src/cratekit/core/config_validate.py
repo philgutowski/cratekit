@@ -353,6 +353,12 @@ def _validate_swipe(data: Mapping) -> list[str]:
     auto = _dig(data, "swipe.auto_apply")
     if auto is not None and not isinstance(auto, bool):
         problems.append(f"swipe.auto_apply must be true or false, found {auto!r}.")
+    # U1235. How many tracks a run with nobody at the gate may remove; zero makes each wait.
+    most = _dig(data, "swipe.auto_apply_max_removals")
+    if most is not None and (not isinstance(most, int) or isinstance(most, bool) or most < 0):
+        problems.append(
+            f"swipe.auto_apply_max_removals must be a whole number, 0 or more, found {most!r}."
+        )
     # U1040. A count of clips, never none, since a night that cuts none never fills.
     cap = _dig(data, "swipe.night_clips")
     if cap is not None and (

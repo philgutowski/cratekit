@@ -244,4 +244,6 @@ def test_the_apps_words_cover_every_wait_and_outcome_the_engine_names():
     assert set(said) == set(auto_apply.SAID), "each wait the engine names has the app's words, and no other"
     assert f'atGate = "{auto_apply.AT_GATE}"' in source
     assert f'nothing = "{auto_apply.NOTHING}"' in source
+    watch = SWIFT.with_name("SwipeWatch.swift").read_text(encoding="utf-8")
+    assert f'overLimit = "{auto_apply.OVER_LIMIT}"' in watch
     assert '"--review-waiting"' in source
