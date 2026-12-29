@@ -1980,12 +1980,15 @@ def test_a_rerun_after_a_cut_mirror_lets_go_of_the_pairs_the_first_run_laid_down
     assert _pair_on(cfg, target).rekordbox is None
 
 
-def test_the_pairs_of_another_library_on_the_drive_are_left_and_said(cfg, target):
-    before = _remembered(_at(cfg, target, "another-volume")).path.read_bytes()
+@pytest.mark.parametrize("volume", ("another-volume", NEW_DRIVE))
+def test_the_pairs_of_another_library_on_the_drive_are_left_and_said(cfg, target, volume):
+    """One kept on this very drive names it, and the next sync would read it as this library's."""
+    before = _remembered(_at(cfg, target, volume)).path.read_bytes()
     report = _recover(cfg, target, _Remote(cfg), **_onto(cfg))
     assert _record_on(cfg, target).read_bytes() == before
     (warned,) = report.pairs.warnings()
-    assert warned["code"] == restore_cli.PAIRS_LEFT and "volume another-volume" in warned["message"]
+    assert warned["code"] == restore_cli.PAIRS_LEFT and f"names volume {volume}" in warned["message"]
+    assert "reads one that names this drive as this library's" in warned["message"]
     assert restore_cli._recovered(report)["totals"]["playlist_pairs"]["left"] == warned["message"]
 
 
@@ -2026,7 +2029,29 @@ def test_a_pairs_record_that_can_be_neither_read_nor_moved_is_said(cfg, target, 
     report = _recover(cfg, target, _Remote(cfg, carries=dict.fromkeys(mirrored, b"{")), **_onto(cfg))
     assert (target / "db" / "master.db").exists() and _record_on(cfg, target).read_bytes() == b"{"
     (warned,) = report.pairs.warnings()
-    assert warned["code"] == restore_cli.PAIRS_KEPT and "read only" in warned["message"]
+    assert warned["code"] == restore_cli.PAIRS_LEFT and "read only" in warned["message"]
+
+
+def test_a_pairs_record_that_cannot_be_rewritten_is_said_with_the_recovery_to_run_again(
+    cfg, target, mirrored, monkeypatch
+):
+    def refused(*_args, **_kwargs):
+        raise PermissionError("read only")
+
+    monkeypatch.setattr(pairs.PairStore, "_write", refused)
+    report = _recover(cfg, target, _Remote(cfg, carries=mirrored), **_onto(cfg))
+    assert _record_on(cfg, target).read_bytes() == next(iter(mirrored.values()))
+    (warned,) = report.pairs.warnings()
+    assert warned["code"] == restore_cli.PAIRS_LEFT
+    assert "read only" in warned["message"] and "run no crate sync pair before the recovery" in warned["message"]
+
+
+def test_a_record_that_holds_no_pair_names_the_new_drive_too(cfg, target, mirrored):
+    said = {**json.loads(next(iter(mirrored.values()))), "pairs": {}}
+    held = dict.fromkeys(mirrored, json.dumps(said).encode())
+    report = _recover(cfg, target, _Remote(cfg, carries=held), **_onto(cfg))
+    assert report.pairs == restore_cli.PairsForgotten(volume=NEW_DRIVE) and report.pairs.warnings() == ()
+    assert pairs.PairStore(_at(cfg, target, NEW_DRIVE)).all() == {}
 
 
 def test_a_recovery_whose_mirror_holds_no_pairs_says_nothing_and_makes_no_record(cfg, target):

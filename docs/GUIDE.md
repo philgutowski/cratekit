@@ -6629,10 +6629,13 @@ counted past that number, nor for a pair not synced since U1220, so restore with
   cannot read is moved aside there, whole, and named under
   `restore-pairs-set-aside`: `sync pair` then takes nothing off either side, and
   leaves out each playlist whose copy the other side holds until the two are
-  paired again. A record that names another library's volume was on the drive
-  before and is left as it was, under `restore-pairs-of-another-volume`: move it
-  out of the state folder before `sync pair`, which refuses it. The same warning
-  says when the new drive reports no identity for the record to name. A dry run,
+  paired again. A record that names neither the lost drive nor the volume
+  `--snapshot-volume` named is left as it was, under `restore-pairs-left`: move it
+  out of the state folder before `sync pair`, which refuses one of another volume
+  and would act on one that names the new drive, as a library kept on it before
+  left there. The same warning says when the record could not be rewritten, so the
+  recovery is to be run again, and when the new drive reports no identity for it
+  to name. A dry run,
   and a database that was never on the lost drive, change no pair, so in that
   layout the record still names the lost drive and `sync pair` refuses it once
   setup records the new one. Afterwards run `crate doctor` and
