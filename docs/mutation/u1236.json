@@ -1,0 +1,792 @@
+{
+  "name": "u1236",
+  "pass_kind": "full",
+  "branch": "cloud/2021-automatic-prune",
+  "head": "cd5f46c39",
+  "when": "2026-12-29 16:09 UTC",
+  "valid": true,
+  "invalid_reason": "",
+  "baseline_collected": 35858,
+  "baseline_exit": 1,
+  "pytest_runs": 45,
+  "state_guarded": "~/.config/cratekit (0 entries); ~/.local/state/cratekit (0 entries); the names directly under / (25)",
+  "reused_rows": 0,
+  "known_failures": 28,
+  "known_source": ".cloud-battery/baseline.txt",
+  "temp_place": "disk",
+  "temp_on_disk": 0,
+  "baseline_source": "read",
+  "baseline_note": "read from the battery's verdict, `.cloud-battery/verdict.json`, written by `cloud_battery.py compare` at 2026-12-29 16:09 UTC for commit `cd5f46c396fb`: the same commit on a clean tree, the same machine, checkout and interpreter, and the same known failures file",
+  "subset_baselines": 19,
+  "control": {
+    "id": "NULL_CONTROL",
+    "description": "Automatic control: append a comment line to src/cratekit/core/restore_retention.py. Semantically empty, so it must kill zero. Any death here means the measuring apparatus is broken, not the code.",
+    "file": "src/cratekit/core/restore_retention.py",
+    "kind": "null-control",
+    "surface": "maintainer",
+    "pairs_with": null,
+    "fingerprint": "8cb2ad6aee1ea236",
+    "subset": null,
+    "subset_reason": "full suite",
+    "status": "zero",
+    "deaths": 0,
+    "collected": 35858,
+    "baseline_collected": 35858,
+    "collect_drift": false,
+    "collect_errors": [],
+    "killed": [],
+    "promoted": false,
+    "subset_deaths": null,
+    "note": "measured on the full suite",
+    "runs": 1,
+    "head_verified": true,
+    "old": "",
+    "new": "\n# mutation driver null control, restored automatically\n"
+  },
+  "rows": [
+    {
+      "id": "P1_refuses_on_any_open_session",
+      "description": "prune: the prune after a write no longer reads the holds, so any open session refuses it again",
+      "file": "src/cratekit/core/restore_retention.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "b7a656b3df0eb6af",
+      "subset": [
+        "tests/test_snapshot_prune.py::test_a_write_prunes_behind_open_sessions_that_hold_nothing",
+        "tests/test_snapshot_prune.py::test_a_write_keeps_the_snapshot_an_open_session_names_however_spelled"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 6,
+      "collected": 6,
+      "baseline_collected": 6,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_snapshot_prune.py::test_a_write_keeps_the_snapshot_an_open_session_names_however_spelled[_by_a_file_on_another_mount]",
+        "tests/test_snapshot_prune.py::test_a_write_keeps_the_snapshot_an_open_session_names_however_spelled[_by_an_alias]",
+        "tests/test_snapshot_prune.py::test_a_write_keeps_the_snapshot_an_open_session_names_however_spelled[_by_another_mount]",
+        "tests/test_snapshot_prune.py::test_a_write_keeps_the_snapshot_an_open_session_names_however_spelled[_by_database]",
+        "tests/test_snapshot_prune.py::test_a_write_keeps_the_snapshot_an_open_session_names_however_spelled[_by_directory]",
+        "tests/test_snapshot_prune.py::test_a_write_prunes_behind_open_sessions_that_hold_nothing"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    if owning is None and (hold_open_sessions or unattended):",
+      "new": "    if owning is None and hold_open_sessions:"
+    },
+    {
+      "id": "P2_unread_record_let_through",
+      "description": "prune: an unreadable session record no longer refuses, so what it holds is deleted",
+      "file": "src/cratekit/core/restore_retention.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "ce7e7e93ca1436f5",
+      "subset": [
+        "tests/test_snapshot_prune.py::test_an_unreadable_record_refuses_the_whole_prune_after_a_write"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_snapshot_prune.py::test_an_unreadable_record_refuses_the_whole_prune_after_a_write"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        if read.unread:\n            raise refuse(",
+      "new": "        if False:\n            raise refuse("
+    },
+    {
+      "id": "P4_unreconciled_restore_let_through",
+      "description": "prune: a restore not seen to finish no longer refuses",
+      "file": "src/cratekit/core/restore_retention.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "1819050fc133c200",
+      "subset": [
+        "tests/test_snapshot_prune.py::test_a_restore_not_seen_to_finish_keeps_the_capture_it_restores_from"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_snapshot_prune.py::test_a_restore_not_seen_to_finish_keeps_the_capture_it_restores_from"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    reconcile.assert_converged(cfg)\n",
+      "new": ""
+    },
+    {
+      "id": "P5_floor_dropped",
+      "description": "prune: the floor on age is not read, so snapshots from before it are deleted with nobody asked",
+      "file": "src/cratekit/core/restore_retention.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "fd39294e67afd6c6",
+      "subset": [
+        "tests/test_snapshot_prune.py::test_a_write_prunes_behind_open_sessions_that_hold_nothing"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_snapshot_prune.py::test_a_write_prunes_behind_open_sessions_that_hold_nothing"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        if floor is not None and entry.modified < floor:",
+      "new": "        if False and entry.modified < floor:"
+    },
+    {
+      "id": "P7_unread_protection_is_clean",
+      "description": "prune: protected snapshots that could not be read are reported as a clean prune",
+      "file": "src/cratekit/core/restore_retention.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "6f2f791dca0c8ef7",
+      "subset": [
+        "tests/test_snapshot_prune.py::test_a_protection_that_cannot_be_read_is_a_refusal_not_a_clean_prune"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_snapshot_prune.py::test_a_protection_that_cannot_be_read_is_a_refusal_not_a_clean_prune"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    if unattended and decided.protection_unread:",
+      "new": "    if False and decided.protection_unread:"
+    },
+    {
+      "id": "P8_no_way_back",
+      "description": "prune: the way back of a session naming no snapshot is not kept",
+      "file": "src/cratekit/core/restore_retention.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "d90bf9a5b0882b2b",
+      "subset": [
+        "tests/test_snapshot_prune.py::test_a_session_naming_no_snapshot_keeps_the_newest_one_made_before_it_began",
+        "tests/test_snapshot_prune.py::test_a_session_whose_own_snapshot_is_gone_keeps_the_one_before_it"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 3,
+      "collected": 3,
+      "baseline_collected": 3,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_snapshot_prune.py::test_a_session_naming_no_snapshot_keeps_the_newest_one_made_before_it_began[awaiting-import]",
+        "tests/test_snapshot_prune.py::test_a_session_naming_no_snapshot_keeps_the_newest_one_made_before_it_began[open]",
+        "tests/test_snapshot_prune.py::test_a_session_whose_own_snapshot_is_gone_keeps_the_one_before_it"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    good, passed = ways_back(decided, read) if unattended else ({}, {})",
+      "new": "    good, passed = {}, {}"
+    },
+    {
+      "id": "W1_first_before_is_enough",
+      "description": "ways_back: the newest snapshot before the session is taken whatever its state, so a failed write's stands in for the good one",
+      "file": "src/cratekit/core/restore_retention.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "43ee7566a42e8746",
+      "subset": [
+        "tests/test_snapshot_prune.py::test_a_snapshot_no_restore_could_use_is_kept_and_never_stands_in_for_a_good_one"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 5,
+      "collected": 5,
+      "baseline_collected": 5,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_snapshot_prune.py::test_a_snapshot_no_restore_could_use_is_kept_and_never_stands_in_for_a_good_one[_killed_before_its_manifest]",
+        "tests/test_snapshot_prune.py::test_a_snapshot_no_restore_could_use_is_kept_and_never_stands_in_for_a_good_one[_missing_a_file]",
+        "tests/test_snapshot_prune.py::test_a_snapshot_no_restore_could_use_is_kept_and_never_stands_in_for_a_good_one[_named_by_no_session]",
+        "tests/test_snapshot_prune.py::test_a_snapshot_no_restore_could_use_is_kept_and_never_stands_in_for_a_good_one[_of_a_later_shape]",
+        "tests/test_snapshot_prune.py::test_a_snapshot_no_restore_could_use_is_kept_and_never_stands_in_for_a_good_one[_unverified]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "            usable = entry.root.name in read.recorded_names and _restorable(entry)",
+      "new": "            usable = True"
+    },
+    {
+      "id": "W2_after_not_before",
+      "description": "ways_back: the snapshots made after the session began are read as before it",
+      "file": "src/cratekit/core/restore_retention.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "16aaf462aef37f23",
+      "subset": [
+        "tests/test_snapshot_prune.py::test_a_session_naming_no_snapshot_keeps_the_newest_one_made_before_it_began"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 2,
+      "baseline_collected": 2,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_snapshot_prune.py::test_a_session_naming_no_snapshot_keeps_the_newest_one_made_before_it_began[awaiting-import]",
+        "tests/test_snapshot_prune.py::test_a_session_naming_no_snapshot_keeps_the_newest_one_made_before_it_began[open]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "_made(entry) <= began.timestamp()]",
+      "new": "_made(entry) >= began.timestamp()]"
+    },
+    {
+      "id": "W3_unnamed_stands_in",
+      "description": "ways_back: a snapshot no session names stands in for the one a restore could be run from",
+      "file": "src/cratekit/core/restore_retention.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "472d845fc472a04a",
+      "subset": [
+        "tests/test_snapshot_prune.py::test_a_snapshot_no_restore_could_use_is_kept_and_never_stands_in_for_a_good_one"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 5,
+      "baseline_collected": 5,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_snapshot_prune.py::test_a_snapshot_no_restore_could_use_is_kept_and_never_stands_in_for_a_good_one[_named_by_no_session]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "            usable = entry.root.name in read.recorded_names and _restorable(entry)",
+      "new": "            usable = _restorable(entry)"
+    },
+    {
+      "id": "W4_recorded_path_trusted",
+      "description": "ways_back: a session naming a snapshot no longer in the store keeps nothing",
+      "file": "src/cratekit/core/restore_retention.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "fdc6da5163c5e515",
+      "subset": [
+        "tests/test_snapshot_prune.py::test_a_session_whose_own_snapshot_is_gone_keeps_the_one_before_it"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_snapshot_prune.py::test_a_session_whose_own_snapshot_is_gone_keeps_the_one_before_it"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        if any(hold.session_id in entry.held_by and _restorable(entry) for entry in stored):",
+      "new": "        if hold.recorded is not None:"
+    },
+    {
+      "id": "W5_own_bad_snapshot_is_enough",
+      "description": "ways_back: a session whose own snapshot is no good keeps nothing before it",
+      "file": "src/cratekit/core/restore_retention.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "eee9d8cef89a9803",
+      "subset": [
+        "tests/test_snapshot_prune.py::test_a_session_whose_own_snapshot_is_no_good_keeps_the_one_before_it_too"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_snapshot_prune.py::test_a_session_whose_own_snapshot_is_no_good_keeps_the_one_before_it_too"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        if any(hold.session_id in entry.held_by and _restorable(entry) for entry in stored):",
+      "new": "        if any(hold.session_id in entry.held_by for entry in stored):"
+    },
+    {
+      "id": "W6_unread_start_holds_nothing",
+      "description": "ways_back: a start that cannot be read is passed over, so its way back is deleted",
+      "file": "src/cratekit/core/restore_retention.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "1252df05d1978fcc",
+      "subset": [
+        "tests/test_snapshot_prune.py::test_a_session_that_does_not_say_when_it_began_refuses_the_whole_prune"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_snapshot_prune.py::test_a_session_that_does_not_say_when_it_began_refuses_the_whole_prune"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        except ValueError as exc:\n            raise refuse(",
+      "new": "        except ValueError as exc:\n            continue\n            raise refuse("
+    },
+    {
+      "id": "W7_never_stops",
+      "description": "ways_back: the walk back never stops at a good snapshot, so everything before the session is kept",
+      "file": "src/cratekit/core/restore_retention.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "7c57d3aa03f62a71",
+      "subset": [
+        "tests/test_snapshot_prune.py::test_a_session_naming_no_snapshot_keeps_the_newest_one_made_before_it_began"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 2,
+      "baseline_collected": 2,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_snapshot_prune.py::test_a_session_naming_no_snapshot_keeps_the_newest_one_made_before_it_began[awaiting-import]",
+        "tests/test_snapshot_prune.py::test_a_session_naming_no_snapshot_keeps_the_newest_one_made_before_it_began[open]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "            if usable:\n                break\n",
+      "new": ""
+    },
+    {
+      "id": "W8_missing_files_are_good",
+      "description": "_restorable: a snapshot missing a file it lists is good",
+      "file": "src/cratekit/core/restore_retention.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "ca17d4833443a1f8",
+      "subset": [
+        "tests/test_snapshot_prune.py::test_a_snapshot_no_restore_could_use_is_kept_and_never_stands_in_for_a_good_one"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 5,
+      "baseline_collected": 5,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_snapshot_prune.py::test_a_snapshot_no_restore_could_use_is_kept_and_never_stands_in_for_a_good_one[_missing_a_file]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        snapshot.assert_sources_present(capture)\n",
+      "new": ""
+    },
+    {
+      "id": "W9_unverified_is_good",
+      "description": "_restorable: a snapshot that failed its check is good",
+      "file": "src/cratekit/core/restore_retention.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "5337cb474a014c50",
+      "subset": [
+        "tests/test_snapshot_prune.py::test_a_snapshot_no_restore_could_use_is_kept_and_never_stands_in_for_a_good_one"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 5,
+      "baseline_collected": 5,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_snapshot_prune.py::test_a_snapshot_no_restore_could_use_is_kept_and_never_stands_in_for_a_good_one[_unverified]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        snapshot.assert_verified(capture)\n",
+      "new": ""
+    },
+    {
+      "id": "W10_folder_time_alone",
+      "description": "_made: the folder's time alone says when, so anything written into it later moves it",
+      "file": "src/cratekit/core/restore_retention.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "b3c56ba32cea4c64",
+      "subset": [
+        "tests/test_snapshot_prune.py::test_a_snapshot_written_into_since_is_still_read_as_made_when_its_name_says"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_snapshot_prune.py::test_a_snapshot_written_into_since_is_still_read_as_made_when_its_name_says"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    return min(entry.modified, stamp.replace(tzinfo=timezone.utc).timestamp())",
+      "new": "    return entry.modified"
+    },
+    {
+      "id": "H1_name_alone_no_longer_holds",
+      "description": "_held_by: a snapshot recorded under another mount is not held by its name",
+      "file": "src/cratekit/core/restore_retention.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "986407187e42251e",
+      "subset": [
+        "tests/test_snapshot_prune.py::test_a_write_keeps_the_snapshot_an_open_session_names_however_spelled"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 5,
+      "baseline_collected": 5,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_snapshot_prune.py::test_a_write_keeps_the_snapshot_an_open_session_names_however_spelled[_by_a_file_on_another_mount]",
+        "tests/test_snapshot_prune.py::test_a_write_keeps_the_snapshot_an_open_session_names_however_spelled[_by_another_mount]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        if directory.name in (hold.recorded.name, hold.recorded.parent.name):",
+      "new": "        if False:"
+    },
+    {
+      "id": "H3_resolved_path_unread",
+      "description": "_held_by: an alias of the snapshot no longer holds it",
+      "file": "src/cratekit/core/restore_retention.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "f26a687cca6d0be5",
+      "subset": [
+        "tests/test_snapshot_prune.py::test_a_write_keeps_the_snapshot_an_open_session_names_however_spelled"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 5,
+      "baseline_collected": 5,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_snapshot_prune.py::test_a_write_keeps_the_snapshot_an_open_session_names_however_spelled[_by_an_alias]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        if here in (named, named.parent):",
+      "new": "        if False:"
+    },
+    {
+      "id": "H4_ended_sessions_hold",
+      "description": "open_session_holds: ended sessions hold as open ones do",
+      "file": "src/cratekit/core/restore_retention.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "2fe442a970e6813b",
+      "subset": [
+        "tests/test_snapshot_prune.py::test_an_ended_session_keeps_nothing_from_the_prune_after_a_write"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_snapshot_prune.py::test_an_ended_session_keeps_nothing_from_the_prune_after_a_write"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        if not record.terminal\n    )",
+      "new": "    )"
+    },
+    {
+      "id": "R1_refusal_not_recorded",
+      "description": "_record_pruned: the reason a prune refused is not kept in the write's record",
+      "file": "src/cratekit/core/session.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "a9364ec54bca64bd",
+      "subset": [
+        "tests/test_snapshot_prune.py::test_doctor_says_when_the_last_prune_after_a_write_refused_and_why"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_snapshot_prune.py::test_doctor_says_when_the_last_prune_after_a_write_refused_and_why"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "\"refused\": refused}",
+      "new": "\"refused\": None}"
+    },
+    {
+      "id": "R3_oldest_prune_is_last",
+      "description": "_last_prune: the oldest prune is read as the last",
+      "file": "src/cratekit/core/restore_retention.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "f29ca2311b121ec1",
+      "subset": [
+        "tests/test_snapshot_prune.py::test_doctor_says_when_the_last_prune_after_a_write_refused_and_why"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_snapshot_prune.py::test_doctor_says_when_the_last_prune_after_a_write_refused_and_why"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    return max(named, key=lambda entry: entry.at, default=None)",
+      "new": "    return min(named, key=lambda entry: entry.at, default=None)"
+    },
+    {
+      "id": "D1_refused_under_the_rule_reads_ok",
+      "description": "_check_snapshot_store: a refusal over a store within the rule reads OK and is unsaid",
+      "file": "src/cratekit/cli/doctor_state.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "0c270498543f5019",
+      "subset": [
+        "tests/test_snapshot_prune.py::test_doctor_says_when_the_last_prune_after_a_write_refused_and_why",
+        "tests/test_snapshot_prune.py::test_doctor_says_the_refusal_beside_whatever_else_it_says"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 4,
+      "baseline_collected": 4,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_snapshot_prune.py::test_doctor_says_the_refusal_beside_whatever_else_it_says[ages0-False]",
+        "tests/test_snapshot_prune.py::test_doctor_says_when_the_last_prune_after_a_write_refused_and_why"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    if decided.held_back or refused:",
+      "new": "    if decided.held_back:"
+    },
+    {
+      "id": "D4_bad_said_as_way_back",
+      "description": "_way_back_clause: a snapshot no restore could be run from is said to put the database back",
+      "file": "src/cratekit/cli/doctor_state.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "8a41172477bfca44",
+      "subset": [
+        "tests/test_snapshot_prune.py::test_doctor_never_calls_a_snapshot_no_restore_could_use_a_way_back"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_snapshot_prune.py::test_doctor_never_calls_a_snapshot_no_restore_could_use_a_way_back"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        (passed, \"cannot be restored from, and came just before\"),",
+      "new": "        (passed, \"would put the database back to before\"),"
+    },
+    {
+      "id": "D3_way_back_unsaid",
+      "description": "_held_clause: doctor says the open sessions hold none of a backlog that holds their way back",
+      "file": "src/cratekit/cli/doctor_state.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "a43b621e50d429f9",
+      "subset": [
+        "tests/test_snapshot_prune.py::test_doctor_names_the_way_back_the_gated_prune_would_delete"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_snapshot_prune.py::test_doctor_names_the_way_back_the_gated_prune_would_delete"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    return _way_back_clause(decided, read) or (",
+      "new": "    return ("
+    },
+    {
+      "id": "D2_refused_beside_a_backlog_unsaid",
+      "description": "_check_snapshot_store: a refusal is not said while snapshots are past the rule",
+      "file": "src/cratekit/cli/doctor_state.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "998cd1e4cc058d8b",
+      "subset": [
+        "tests/test_snapshot_prune.py::test_doctor_says_the_refusal_beside_whatever_else_it_says"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 3,
+      "baseline_collected": 3,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_snapshot_prune.py::test_doctor_says_the_refusal_beside_whatever_else_it_says[ages1-False]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "deletes them at its gate{held}{refused}\"",
+      "new": "deletes them at its gate{held}\""
+    }
+  ],
+  "dropped": []
+}
