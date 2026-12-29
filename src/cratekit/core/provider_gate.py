@@ -841,12 +841,13 @@ def _links(exc: BaseException) -> Iterator[BaseException]:
         pending.extend((*one.args, getattr(one, "reason", None), one.__cause__))
 
 
-def _silence(exc: Exception, method: object, url: object, limit: object) -> ProviderNoAnswer | None:
+def _silence(exc: Exception, method: object, url: object) -> ProviderNoAnswer | None:
     """``exc`` as a call that met its limit on silence, or None for any other failure (U1223).
 
     AN ANSWER THAT STOPS HALF WAY is named a connection error by the HTTP library, so
     what it carries is read and not its name. The words quote no address, which
-    holds the account's session, and none of the digits or words a refusal is read by.
+    holds the account's session, and none of the digits or words a refusal is read by; nor
+    which limit, since a secure connection still being agreed waits on either.
     """
     from requests import exceptions as sent  # noqa: PLC0415 - only a failed call needs them
     from urllib3 import exceptions as wire  # noqa: PLC0415
@@ -858,12 +859,9 @@ def _silence(exc: Exception, method: object, url: object, limit: object) -> Prov
     unconnected = any(
         isinstance(one, (sent.ConnectTimeout, wire.ConnectTimeoutError)) for one in links
     )
-    if isinstance(limit, tuple) and len(limit) == 2:
-        limit = limit[0 if unconnected else 1]
-    waited = f" within {limit:g} seconds" if isinstance(limit, (int, float)) else ""
     if unconnected:
-        return ProviderNoAnswer(f"Tidal did not answer in time: no connection was made{waited}")
-    said = f"Tidal did not answer in time: nothing more came{waited}"
+        return ProviderNoAnswer("Tidal did not answer in time: no connection was made")
+    said = "Tidal did not answer in time: nothing more came"
     # A sign in changes nothing a person would look for.
     if str(method).upper() in READS or str(url).rstrip("/").endswith("/token"):
         return ProviderNoAnswer(said)
@@ -1281,7 +1279,7 @@ class Gate:
                 try:
                     return original(method, url, *args, **kwargs)
                 except Exception as exc:
-                    silence = _silence(exc, method, url, kwargs.get("timeout"))
+                    silence = _silence(exc, method, url)
                     if silence is None:
                         raise
                     self._last_silence = silence

@@ -455,7 +455,8 @@ def _validate_provider(data: Mapping) -> list[str]:
             f"no value that switches its ceiling off; a pass run with --calls sets it "
             f"for that run."
         )
-    # U1223. The longest is the wait another command gives the one call at a time lock.
+    # U1223. The longest either may be is the wait another command gives the one call at
+    # a time lock; a call that meets both, or several addresses, can still outlast it.
     for key, what in (
         ("provider.connect_timeout_s", "a call to the streaming provider may take to connect"),
         ("provider.read_timeout_s", "a call to the streaming provider may hear nothing"),

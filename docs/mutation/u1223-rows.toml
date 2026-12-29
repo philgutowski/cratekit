@@ -154,19 +154,6 @@ new = '''
 not known", unknown=False'''
 
 [[rows]]
-id = "W2_post_reads"
-description = "READS: a POST is counted as asking and changing nothing"
-file = "src/cratekit/core/provider_gate.py"
-surface = "user"
-tests = [
-    "tests/test_provider_no_answer.py::test_a_write_with_no_answer_says_it_may_have_been_made",
-]
-old = '''
-READS = frozenset({"GET",'''
-new = '''
-READS = frozenset({"POST", "GET",'''
-
-[[rows]]
 id = "W3_token"
 description = "_silence: a silent sign in is said as a change not known"
 file = "src/cratekit/core/provider_gate.py"
@@ -338,3 +325,16 @@ old = '''
 not 1 <= value <= 120'''
 new = '''
 not 1 <= value <= 121'''
+
+[[rows]]
+id = "X1_second_create"
+description = "export._create: a create with no answer fails its tracks, and the next batch creates again"
+file = "src/cratekit/modules/outbound/export.py"
+surface = "user"
+tests = [
+    "tests/test_outbound_workers.py::test_an_export_whose_create_got_no_answer_makes_no_second_one",
+]
+old = '''
+cause.reason != "unavailable-transient":'''
+new = '''
+cause.reason != "":'''

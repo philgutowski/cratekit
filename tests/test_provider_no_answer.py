@@ -173,7 +173,7 @@ def test_a_call_that_meets_silence_ends_and_the_next_can_start(listener, gate, w
     """Never a word, or half an answer and then none: the lock is free and the next call goes."""
     listener.answers = lambda _method, path: how if path == "/first" else {}
     met = silence(lambda: web.get(f"{listener.url}/first"))
-    assert f"within {READ_S:g} seconds" in str(met) and not met.unknown
+    assert "nothing more came" in str(met) and not met.unknown
     assert lock_is_free(gate)
     assert web.get(f"{listener.url}/second").status_code == 200
 
@@ -205,7 +205,7 @@ def test_a_provider_that_takes_no_connection_ends_at_the_other_limit(web):
         finally:
             for one in fillers:
                 one.close()
-    assert f"no connection was made within {CONNECT_S:g} seconds" in str(met)
+    assert "no connection was made" in str(met)
     assert not met.unknown, "a request never sent changed nothing"
 
 
@@ -231,7 +231,9 @@ def test_a_callers_own_limit_is_kept_and_every_other_call_gets_the_gates(gate):
 
 def test_a_callers_own_shorter_limit_ends_the_call(listener, web):
     listener.answers = lambda _method, _path: SILENT
-    assert "within 0.1 seconds" in str(silence(lambda: web.get(listener.url, timeout=0.1)))
+    began = time.monotonic()
+    silence(lambda: web.get(listener.url, timeout=0.05))
+    assert time.monotonic() - began < READ_S
 
 
 def test_a_connection_refused_or_reset_is_not_silence(gate, web):
@@ -497,5 +499,5 @@ def test_the_ends_of_the_range_are_taken(tmp_path, value):
     assert config.validate(_config_data(tmp_path, provider=dict.fromkeys(KEYS, value))) == []
 
 
-def test_the_longest_limit_is_the_wait_another_command_gives_the_lock():
+def test_the_longest_either_limit_may_be_is_the_wait_another_command_gives_the_lock():
     assert provider_gate.LOCK_WAIT_S == 120
