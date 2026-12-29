@@ -2113,7 +2113,7 @@ def _held_beside(
     side, by :func:`_held_since` as it is. Before one, EACH WHERE THE ACCOUNT LISTS IT AS THE LAST
     STOP LEFT IT, as far as its moves may have gone and what it asked for last: one a person may have
     moved past another follows that move, and so do all where the tracks of the last snapshot, or of
-    the order that sync kept, stand in an order that stop cannot have left.
+    the order kept since, stand in an order that stop cannot have left.
 
     AND BY EVERY LIST A SYNC HAS READ SINCE THE SNAPSHOT, one that left the pair out among them: a
     place a person moved it from since, and put it back to, is theirs. So is any where a track the
@@ -2128,7 +2128,7 @@ def _held_beside(
 
     names, now = keys(*kept.returned), keys(*listed)
     known = {*keys(*(held.account or ())), *names}
-    # One that sync read and the snapshot lacks is a person's to move all the same.
+    # One a sync since read and the snapshot lacks is a person's to move all the same.
     judged = known.union(keys(*kept.account))
     readings = [keys(*one) for one in (*held.readings, *held.read_past)]
     lists = [*readings, *(keys(*one) for way in held.order_ways for one in way)]
