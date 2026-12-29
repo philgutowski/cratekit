@@ -39,7 +39,7 @@ the run record, else the row's ``created_at``; with neither, or dated after the
 day asked, it is left alone rather than guessed at.
 
 INBOX, ARCHIVE AND EACH YEAR READ NEWEST FIRST (U1119, U1120): INBOX with
-Analyze first and Archive last, Archive with its years newest year first and
+Archive then Analyze last (U1248), Archive with its years newest year first and
 anything else of a person's after them in its order, each year newest first by
 :mod:`cratekit.intake.inbox_order`'s key. The plan names each folder's order
 after its moves, and the rows it repositions, in its digest; the write
@@ -923,7 +923,7 @@ def _orders(
         # THE LANDING'S READING, so the two orders agree: an Old beside Archive
         # just above it (U1120), and one a landing added to by that day (U1217).
         one = inbox_order.child(
-            row, first=native.ANALYZE, last=plan.archive_display, raised=raised
+            row, last=plan.archive_display, bottom=native.ANALYZE, raised=raised
         )
         # ARCHIVE PINNED LAST BY IDENTIFIER, so the Old renamed this run is too.
         return replace(one, role=inbox_order.LAST) if one.playlist_id == plan.archive_id else one
