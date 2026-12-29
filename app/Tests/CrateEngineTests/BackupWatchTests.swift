@@ -357,7 +357,7 @@ final class BackupWatchTests: XCTestCase {
         XCTAssertEqual(read(&watch, try glance(), at: soon), .start([.database]))
         // The second run answers the second quit, and is not asked for twice.
         XCTAssertEqual(read(&watch, try glance(), at: soon), .none)
-        watch.ended([.database: backedUp], now: soon)
+        watch.ended([.database: .backedUp([])], now: soon)
         XCTAssertEqual(read(&watch, try glance(), at: soon), .none)
         XCTAssertNil(watch.owed[.database])
     }

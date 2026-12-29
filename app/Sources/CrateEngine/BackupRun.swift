@@ -57,6 +57,9 @@ public enum BackupCall {
     /// The reason a job a person cancelled ends with, which the engine would run again.
     public static let cancelled = "cancelled"
 
+    /// What the files are said to wait for when the database ended the job for both.
+    static let oneJobStopped = "the job that also held the database did not finish"
+
     /// What rclone's message holds when the destination has no room left: a
     /// disk's own words, then what the storage services answer.
     static let noRoomWords = [
@@ -303,8 +306,8 @@ public enum BackupEnding: Equatable, Sendable {
     /// What one job for both portions, ended so, says of the files: a
     /// destination with no room for the database settles nothing about them.
     var ofTheFiles: BackupEnding {
-        guard case .refused(BackupCall.noRoomSaid, let message, _) = self else { return self }
-        return .refused(words: nil, message: message)
+        guard case .refused(BackupCall.noRoomSaid, _, _) = self else { return self }
+        return .refused(words: nil, message: BackupCall.oneJobStopped)
     }
 
     /// Whether this ending is worth trying again; only a refusal can be not.

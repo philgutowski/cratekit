@@ -354,7 +354,7 @@ final class BackupRunTests: XCTestCase {
         // One job for both portions says nothing of the files, tried again.
         let files = try XCTUnwrap(endings.byPortion[.files])
         XCTAssertEqual(files.retry, .later)
-        XCTAssertFalse(files.lines.contains { $0.text.contains(BackupCall.noRoomSaid) })
+        XCTAssertEqual(files.lines.map(\.text), ["Not backed up: \(BackupCall.oneJobStopped)"])
     }
 
     func testAFullDiskOnThisMacIsNotSaidAsAFullDestination() {
