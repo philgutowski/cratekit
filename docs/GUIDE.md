@@ -470,12 +470,13 @@ as text to hand to a session; one still there after a refresh is for that.
 **If you cannot see the icon**, open the app again from Finder, Spotlight or
 Launchpad: opening it while it runs opens the Cratekit window (U1245), which
 does everything the menu does, Phones and swipes holding Copy phone address,
-the swipe service, each phone's settings and Pair a phone, and Quit Cratekit at
-its foot. A Mac whose display has a camera notch gives the menu bar less room,
+the swipe service, each phone's settings and Pair a phone, even while status
+cannot be read, and Quit Cratekit at its foot. A Mac whose display has a camera notch gives the menu bar less room,
 and when it is full macOS puts an icon under the notch, or off the display,
 where it is neither drawn nor clickable, while the app runs as it should. The
-window then says so in one line. To make room, quit an app whose menu bar icon
-you do not need, or show Cratekit's in your menu bar manager if you use one.
+window then says so in one line, as it does for an icon a menu bar manager
+hides. To make room, quit an app whose menu bar icon you do not need, or show
+Cratekit's in the manager if you use one.
 The first launch that finds its icon hidden, for some seconds within its first
 minute, opens the window by itself to say it, once and never at a later launch;
 while the icon can be seen, or its place cannot be read, launching opens no
@@ -573,7 +574,8 @@ the verdict in words. The same record, in colour, is the app's icon in Finder
 and on its notifications.
 
 It runs `crate --output json status` by the path in its settings, every
-minute and when the menu opens, never two status calls at once. A
+minute, when the menu opens and when the app is opened again, never two status
+calls at once. A
 call that fails (no `crate` at the path, a refusal, a non zero exit, output
 that is not an envelope, or no answer within 30 seconds) turns the icon to
 `fail` and leads the menu with what went wrong, the time it failed, and the
@@ -794,8 +796,8 @@ a rehearsal that fails or differs, nothing waiting) is said in an alert and
 in the Phones and swipes section, and no gate window opens.
 
 Under the Phones line, the swipe menu (U1011) shows the phone's side, read at
-launch and when the menu opens and never on the minute, each fact from a verb under
-`--output json`. The swipe row reads `crate swipe serve --installed`: the
+launch, when the menu opens, when the app is opened again and on the window's
+Refresh, never on the minute, each fact from a verb under `--output json`. The swipe row reads `crate swipe serve --installed`: the
 service answering on its port, installed and not answering, or no login item
 installed, with any way the login item differs from what this build writes,
 and the address Tailscale gives the Mac, or why there is none. It offers

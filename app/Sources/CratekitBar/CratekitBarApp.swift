@@ -131,8 +131,8 @@ final class StatusModel: ObservableObject {
                 try? await Task.sleep(nanoseconds: UInt64(StatusRefresher.interval * 1_000_000_000))
             }
         }
-        // The menu bar extra's menu is the app's only menu, so a menu that
-        // begins tracking is the status menu opening.
+        // The status menu opening, or one of the window's own (U1245), which
+        // reads again to no harm.
         menuOpens = NotificationCenter.default.addObserver(
             forName: NSMenu.didBeginTrackingNotification, object: nil, queue: .main
         ) { [weak self] _ in

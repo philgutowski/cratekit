@@ -14,7 +14,7 @@ public enum PlainWords {
     public static let noApprovalOpen = "No approval is open. Choose one from the Cratekit menu."
     /// The window's line while macOS draws the menu bar icon nowhere (U1245).
     public static let iconHidden =
-        "macOS has no room for the Cratekit icon in the menu bar, so it is hidden. Quit an app whose icon you do not need there, or show it in your menu bar manager; until then, open Cratekit again to get this window."
+        "The Cratekit icon is hidden: macOS has no room for it in the menu bar, or a menu bar manager hides it. Quit an app whose icon you do not need there, or show Cratekit in the manager; until then, open Cratekit again to get this window."
     /// What a gate that writes the database does, after its name.
     public static let changesLibrary = "changes the rekordbox library"
     /// The confirm's sentence for a gate that writes the database.

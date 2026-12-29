@@ -58,11 +58,28 @@ final class IconPlaceTests: XCTestCase {
             rightOfNotch: CGRect(x: 849, y: 950, width: 663, height: 32))
         XCTAssertEqual(read([icon(814 - 1512)], [moved, Self.plain]), .hidden)
         XCTAssertEqual(read([icon(814)], [moved, Self.plain]), .seen)
+        XCTAssertEqual(read([icon(1212 - 1512)], [moved, Self.plain]), .seen)
     }
 
     func testADisplayAboveTheNotchedOneIsNotReadAsItsMenuBar() {
         let above = IconScreen(frame: CGRect(x: 0, y: 982, width: 1512, height: 982))
         XCTAssertEqual(read([icon(814, y: 1936)], [Self.notched, above]), .seen)
+    }
+
+    func testAMenuBarThatHidesItselfIsItsOwnDisplaysWhereTwoAreStacked() {
+        let above = IconScreen(frame: CGRect(x: 0, y: 982, width: 1920, height: 1080))
+        XCTAssertEqual(read([icon(814, y: 982)], [Self.notched, above]), .hidden)
+        XCTAssertEqual(read([icon(814, y: 982)], [above, Self.notched]), .hidden)
+        // The other way up, the lower display's bar shows the same column.
+        let below = IconScreen(frame: CGRect(x: 0, y: -1080, width: 1920, height: 1080))
+        XCTAssertEqual(read([icon(740, y: 0)], [Self.notched, below]), .seen)
+    }
+
+    func testAreasThatMeetOrStandAloneAreNoNotch() {
+        let whole = CGRect(x: 0, y: 950, width: 1000, height: 32)
+        let frame = Self.notched.frame
+        XCTAssertEqual(read([icon(814)], [IconScreen(frame: frame, leftOfNotch: whole, rightOfNotch: whole)]), .seen)
+        XCTAssertEqual(read([icon(814)], [IconScreen(frame: frame, leftOfNotch: whole)]), .seen)
     }
 
     func testOneIconSeenOnAnyMenuBarIsEnough() {
@@ -77,6 +94,8 @@ final class IconPlaceTests: XCTestCase {
     func testAFrameThatCannotBeReadIsNeverHidden() {
         XCTAssertEqual(read([], [Self.notched]), .unknown)
         XCTAssertEqual(read([.zero], [Self.notched]), .unknown)
+        XCTAssertEqual(read([icon(814, width: 0)], [Self.notched]), .unknown)
+        XCTAssertEqual(read([CGRect(x: 814, y: 954, width: 36, height: 0)], [Self.notched]), .unknown)
         XCTAssertEqual(read([icon(814)], []), .unknown)
         XCTAssertEqual(read([.zero, icon(814)], [Self.notched]), .hidden)
     }
@@ -99,6 +118,7 @@ final class IconPlaceTests: XCTestCase {
     }
 
     func testTheWatchStopsSilentlyOnAnIconSeenOrUnread() {
+        XCTAssertEqual(IconWatch.interval, 5)
         let minute = Array(repeating: IconWatch.Step.again, count: 11) + [.stop]
         XCTAssertEqual(steps(Array(repeating: .seen, count: 20)), minute)
         XCTAssertEqual(steps(Array(repeating: .unknown, count: 20)), minute)
@@ -106,6 +126,10 @@ final class IconPlaceTests: XCTestCase {
 
     func testAnIconPushedUnderTheNotchLateInTheMinuteIsShown() {
         XCTAssertEqual(steps(Array(repeating: .seen, count: 9) + [.hidden, .hidden, .hidden]).last, .show)
+    }
+
+    func testTheWindowKeepsThePhonesWhileStatusIsNotRead() {
+        XCTAssertEqual(DetailSections.of(.initial).map(\.section), [.needsYou, .phones])
     }
 
     func testTheHiddenLineSaysWhyAndTheRemedyInPlainWords() {

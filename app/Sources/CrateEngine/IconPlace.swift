@@ -22,10 +22,14 @@ public struct IconScreen: Equatable, Sendable {
         return from < to ? from...to : nil
     }
 
-    /// Whether a menu bar icon centred at `point` is this display's: on it, or
-    /// straight above it, where a menu bar that hides itself waits.
-    func holds(_ point: CGPoint) -> Bool {
-        frame.minX <= point.x && point.x < frame.maxX && point.y >= frame.minY
+    /// More than any menu bar's height.
+    static let barHeight: CGFloat = 40
+
+    /// Whether `point` is just above this display, where its menu bar waits
+    /// when it hides itself.
+    func waitsAbove(_ point: CGPoint) -> Bool {
+        frame.minX <= point.x && point.x < frame.maxX
+            && frame.maxY <= point.y && point.y < frame.maxY + Self.barHeight
     }
 }
 
@@ -46,9 +50,10 @@ public enum IconPlace: Equatable, Sendable {
 
     private static func shown(_ icon: CGRect, on screens: [IconScreen]) -> Bool {
         let middle = CGPoint(x: icon.midX, y: icon.midY)
-        // The display it is on comes before one it only stands above.
-        guard let screen = screens.first(where: { $0.frame.contains(middle) })
-            ?? screens.first(where: { $0.holds(middle) }) else { return false }
+        // No menu bar sits at a display's foot, so an icon just above one
+        // display is that display's even where another is stacked over it.
+        guard let screen = screens.first(where: { $0.waitsAbove(middle) })
+            ?? screens.first(where: { $0.frame.contains(middle) }) else { return false }
         return !(screen.notch?.contains(middle.x) ?? false)
     }
 }
@@ -69,7 +74,7 @@ public struct IconWatch: Equatable, Sendable {
     public static let interval: TimeInterval = 5
     static let agree = 3
     static let looks = 12
-    /// The defaults key set once a launch has said it, so no later one does.
+    /// The defaults key set once a launch has opened the window, so no later one does.
     public static let saidKey = "iconHiddenSaid"
 
     private var taken = 0

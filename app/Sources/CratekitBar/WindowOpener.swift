@@ -21,6 +21,7 @@ final class WindowOpener: NSObject, NSApplicationDelegate, ObservableObject {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        guard !said else { return }
         Task { await watch() }
     }
 
@@ -43,14 +44,15 @@ final class WindowOpener: NSObject, NSApplicationDelegate, ObservableObject {
         var watch = IconWatch()
         while true {
             try? await Task.sleep(nanoseconds: UInt64(IconWatch.interval * 1_000_000_000))
-            // Read after the wait: opening the app meanwhile may have said it.
-            guard !said else { return }
             look()
             switch watch.take(place) {
             case .again: continue
             case .stop: return
             case .show:
-                _ = show()
+                // Already open, the window says it without being raised again.
+                if !isOpen { _ = show() }
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                said = isOpen
                 return
             }
         }
@@ -61,15 +63,16 @@ final class WindowOpener: NSObject, NSApplicationDelegate, ObservableObject {
         guard let open else { return false }
         look()
         open()
-        // The window says it, so no launch has to open it again.
-        if place == .hidden { said = true }
-        for window in NSApplication.shared.windows
-        where window.isMiniaturized && window.title == "Cratekit" {
-            window.deminiaturize(nil)
-        }
+        if let window = Self.window, window.isMiniaturized { window.deminiaturize(nil) }
         NSApplication.shared.activate(ignoringOtherApps: true)
         return true
     }
+
+    private static var window: NSWindow? {
+        NSApplication.shared.windows.first { $0.title == "Cratekit" }
+    }
+
+    private var isOpen: Bool { Self.window?.isVisible ?? false }
 
     /// The frame of each window AppKit draws the menu bar icon in, none when
     /// macOS gives the app no such window.
