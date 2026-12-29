@@ -241,6 +241,15 @@ right list. A list that holds the track is from after the add, and in none of th
 ends it. Asked instead whether it shows the order kept, one short of the track that tells two orders
 apart ended it wrongly, and one a person had since put in a third order never did.
 
+Where a stop's moves can have left the account is lost sooner than that add (R-3124). Two syncs that
+skipped the account over the same old list agree on it, and the second keeps it as the order the account
+was left in, so the add after them named that list's order and none of the stop's. What is known of a
+stop is said again by each sync that learns nothing more (`OrderLeft.stop_left`), never only by the first,
+until the add takes it over. And the doubt then ends one order at a time: a list with the track in it that
+shows the account in one of them tells it is in none of the rest. Carried past a list that proves itself,
+the doubt undid a person's order: one read six hours after the last move, or in the order those moves end in
+where the account never stood before, is right, so it ends there and not at the add.
+
 Past those six hours a list does prove its age (R-3084), or a stop whose every move had landed, finished
 by a sync that sent none, would never start the hours at all. One asked for six hours after the last move ANY write sent
 is from after them all, whatever orders the account ever stood in. Three traps in that bound. A stop
@@ -327,9 +336,29 @@ so one that says moved says it as of then: the plan asks whether the track stood
 finishes began.
 
 A stop keeps this for itself too (R-3073): before its first move it writes down what it could not read, so
-the record is there with no skipped sync before it. It is read only while that is the one stop since the
+the record is there with no skipped sync before it. It was read only while that was the one stop since the
 snapshot, since a second one's record is judged from where the first one's moves left the rest, and it said a
 track nobody touched was moved.
+
+After several stops in a row (R-3102) two things are asked. A stop keeps a move an earlier one knew of while
+the whole list stands as that one's own moves can have left it, or a move of ours past the track reads as the
+person having put it back. And the record alone does not lead: it can name a track nobody moved, where the
+last move is not known to have landed and another track was moved since. So the plan walks the stops in turn
+and asks for one that found the track moved from EVERY order the one before it can have left. Reading the
+record as enough led for such a track in one of the first 48 random histories. The same walk says which
+orders the person made on Tidal: rekordbox put as any of the stops found it or left it is no disagreement.
+
+The plan comes to such a move by two ways, and both must ask this. Where the first stop left rekordbox out,
+the second's record reads as one a later sync kept while still finishing the first, and that way led by the
+record alone: the review found it undoing an order the person had made on both sides. And of two tracks not
+read, the one the record does not name as moved is asked of the walk too, or our own moves name it.
+
+Leading is only ever by the order the last stop owes, so a move that order does not hold must not lead: it
+undoes the order made last in rekordbox and gives the person nothing for it. Once any stop has sent moves,
+the orders owed after it put a track not read back where they had it (R-3049). So the walk counts a move
+found while nothing had been sent, and lets go of a track found moved again after. The review found the
+first shape; the second led back to where the person had FIRST put the track, and a stop that sent none
+between two that did hid the first from a build that asked only the stop just before.
 
 A kept move is a reason to lead only while the two sides disagree about it. The first build led for one the
 person had since made in rekordbox too, and rewrote both sides, which already agreed, to the stopped order;
@@ -424,6 +453,24 @@ never by the row. The first build read it off the order the skipped sync kept, w
 the review undid that: a row the sides had agreed on, imported again, stands last because rekordbox puts it
 there, so standing apart after the replacement says nothing of whose place it is.
 
+A row put in for one left in the collection was no track in a past order for every other question too, so
+a person's move of it in rekordbox was no change of the order there, and Tidal's undid it with every track
+reading (R-3113, 2026-12-26). Who changed the order is now asked of the rows as the tracks they are matched
+to today (`pair_plan._put_in_for`), in the snapshot and in the order a skipped sync kept. That is not the
+reading of a gone row by its link that went wrong before: the row is in the playlist now, its match is
+certain, its track has one release, and the row the link names did not stand beside it. Which tracks a side
+held is still read by the link, since read otherwise a removal would be decided by a guess.
+
+The trap in it was that seeing the row in the snapshot shows the sides apart, and a snapshot does not say
+whose order that is. It is rekordbox's where rekordbox led and that order never crosses. It is Tidal's, never
+taken, where a track did not read. And rekordbox may stand as a sync wrote it, one that stopped, was served
+short or skipped a side, with no snapshot taken. Each undid an order made on Tidal that the blind reading had
+let through. The first fix looked for the doubt in what the record lacked, no place owed and no order kept,
+and the review found four ways that lacked both and were in doubt. So the pair says the certainty instead
+(`pairs.Pair.order_told`): set with the snapshot where the sides stand alike or rekordbox's order led with
+every track read, and taken off before a sync writes rekordbox. A record without it is read as before. Record
+what is known, and let its absence mean not known. A row never replaced has that defect still.
+
 ## Where two sides stand says nothing of whose place it is (R-3053, 2026-12-24)
 
 After a skipped sync the sides stand apart by design, so that same disagreement is no longer a place
@@ -436,16 +483,45 @@ Four traps. What one plan follows is not what is owed: the first build let a pla
 row, or guessed where one not listed stands, clear the record too, and as that sync skipped rekordbox the
 place was forgotten though nothing had taken it. Nor is which of two rows that traded places was moved: the
 plan has to pick one, and a record of that pick settles the other's place for good. A track that read at the skipped sync may not at the next, so it is said of every row and
-not of the unread ones alone. And not knowing, a record from before this or a stop being finished, is
+not of the unread ones alone. And not knowing, a record from before this or a stop that sent moves, is
 kept apart from knowing that nothing is owed (None and an empty list), and is judged as it was.
 
 A stop with nothing left to finish knows as much as a skipped sync does (R-3079). It stays on record
 until a whole sync, so "a stopped write is on record" is not "its order is being finished", and read as
 that it left every sync after the stop not knowing. What the stop kept before it asked the account
-anything says what was owed then, and holds only while it sent no move: a half done move carries a track
-the merge cannot read past others, and the place that leaves it in is nobody's. The sync
-that passes the stop is to place the row by it as well as say it (R-3118): where that sync is whole it moves the
+anything says what was owed then, and holds where its moves cannot be why a track stands where it does: a
+half done move carries a track the merge cannot read past others, and the place that leaves it in is
+nobody's. Which places those are is read off the moves it recorded, one other track at a time (R-3116),
+not by comparing whole places: a person who then moves a third track gives the first a place no move
+passed through, and it is still behind the one a move put before it. The sync
+that passes a stop which sent none is to place the row by it as well as say it (R-3118): where that sync is whole it moves the
 snapshot with the row where rekordbox had it, and the next reads the sides standing apart as a place still owed.
+
+What is owed was read only while the track did not read (R-3114, 2026-12-26). Once it did, the kept order
+was asked who had led, and the account had, by default: a place given to a track no merge reads moves
+neither side's order. So a row still owed is held where it stands once its track reads, as R-3099 holds
+one, and each sync that skips a side goes on saying so.
+
+Two traps, both found by the review. Whether anyone moved something on the account since was first asked of
+the snapshot and the last kept order alone, and a move one skipped sync read and the next saw put back is in
+neither, so a person's last order there was undone. It is asked of the orders the syncs since found
+(`Pair.order_ways`, which leaves out a list served short and keeps the last forty), a way our own write
+took it left out. And the account's order written for such a row
+carried a track that does not read along with it, since one of those stays behind the track it follows:
+rekordbox then followed it to a place nobody gave it. It now stays behind the one before that, but where two such
+rows change places and it follows the second.
+
+And rekordbox standing where the snapshot has it does not mean the snapshot is the last word (R-3115). A
+person can put it back there, and a skipped sync that order led has then moved the others on the account
+around a track it could not read. Asked whether rekordbox had changed, the plan judged by a snapshot whose
+sides agree. But the kept order names every row that stands on another side of any, so one is held only where
+a track that reads is between, or one of two that stand apart on each other alone.
+
+Nor is a sync that finishes the stopped order one that knows nothing (R-3117, 2026-12-26). Where it puts each row and
+what is owed are two questions: the stopped order answers the first, and what the stop kept still answers the second.
+Asked as one, the plan said not known, and as each write that keeps an order replaces the last, a plain second try that
+stopped the same way wiped what the first had known. A record written again by every later write must be handed on by
+every kind of plan, or the one that has no use for it is the one that loses it.
 
 ## The order owed one side is not the order owed the other (R-3052, 2026-12-24)
 
@@ -484,3 +560,44 @@ Two traps. A plan decides who leads before either gate is answered, so it cannot
 skip a side otherwise. And once a fact is judged against the snapshot, a sync with nothing to write must
 still move the snapshot when that fact changed: `pair_screen._settled` set an unread track's place aside
 since no merge read it, and a move already matched in rekordbox would have read as new at every later sync.
+
+It first led only over an order made in rekordbox since the last sync, never over one that sync left
+owed, on the ground that rekordbox had not changed. But the move is measured against what that sync left,
+so it is the later of the two, as a move of a track that reads is (R-3110). The trap is an old list served
+again: such a track carries no date, so its place in one reads as a move, and the first build let it undo
+the order in rekordbox. So the move leads only where the tracks stand as in no order Tidal is known to have
+had since the snapshot. A six hour limit on that question was wrong: the reading is new by then, but a sync
+that read an old list had kept it as the order it left, so the true list after it read as the move. How old
+a reading may be says nothing of how old the order it is measured against is.
+
+The plan is held while its gates wait, so the check before the write has to judge the same move
+again (R-3111). It asks the plan's own functions and the merge of the list it has just read
+(`pair_plan.unread_move_leads`), with what the plan knew of the tracks held beside it
+(`pair_model.UnreadMove`). The first build held the answer to half of it, whether such a move would
+have Tidal's order lead, as the plan found the pair. Another sync may skip a side while the gate waits
+and change that answer both ways, so who leads is asked of the record as it stands at the check. It also
+asked only of keys no release of which reads, and an unread release listed first places its row's key. A later
+trim then gave the merge the record with the unread tracks in it, and it read an order still owed that
+no plan would: whatever a plan leaves out of a merge, one asked again must leave out too. Three cards that landed
+beside it each gave a plan one more thing to read (R-3070, R-3096, R-3110), and each time git merged the
+text or nearly so while the check went on asking the old question. So the plan and the check share the
+functions that answer it (`pair_plan.counted_move`, `pair_plan._stood_in`), and a random history is held to
+one rule: the check refuses exactly where a plan made at that moment would be led by Tidal.
+
+## And one a sync took is not one to keep (R-3108, 2026-12-26)
+
+R-3042 kept a track not read as moved since the sync could not know of the move. Once the account's order
+leads a sync, the order that sync keeps says where every track listed stands, the moved one too. Kept as
+moved too, the move led again over an order made in rekordbox after it (R-3108), and a later move on the
+account was judged against the place from before it (R-3109). So what a sync keeps of a track it could not
+read depends on what led it, not only on what it could read.
+
+Three traps. Counting is not leading: where rekordbox's order was still owed it leads all the same, no write
+took the move, and it must be kept. And one fact had two readers. The kept move also says a row is owed no
+place in rekordbox, so letting go of it gave a row half of an order nobody made. The two are kept apart
+now, `OrderLeft.unseen` for where a row is placed and `may_lead` for who leads, and only the second lets go.
+It took hundreds of random histories to show it once: every script of the finding ended right without it.
+And a move let go is judged next from the order kept as it was let go, so where a stopped write is in hand,
+what that write left on the account read as a later move. What may lead is therefore held within what is
+kept, and by both ways a track is kept there: said to be moved, or named with another that changed places
+with it, neither said to be the one moved. The first review found one way and the second the other.

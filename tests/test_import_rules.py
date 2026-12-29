@@ -192,7 +192,14 @@ TOGGLE_HOMES = {
 #: pass notes each music file it rewrites or trashes as it goes, so a rehearsal beside
 #: it follows the file. No trade was open: record_commit would say a commit landed that
 #: has not, and a second writer of the record would be a copy of this one.
-CORE_NAMES_CEILING = 441
+#:
+#: 2026-12-27, R-3149, asked of the orchestrator for #1975, raised by one for
+#: cause.without_credentials, which takes an account's session identifier out of an HTTP
+#: error's text: the acquire adapters call it where a message is made and the leftovers log
+#: where one is read and written, and core's own Cause calls it for every job record and
+#: envelope. No trade was open: it replaces no name a feature package used, and the
+#: alternative was a copy of the rule in acquire and another in sync.
+CORE_NAMES_CEILING = 442
 
 
 # ── Fixtures: a package of synthetic modules ─────────────────────────────────

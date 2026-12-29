@@ -21,7 +21,12 @@ from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
 from tests.test_sync_pair_order_since import _on_tidal, _skipping
 from tests.test_sync_pair_order_since import four as four  # noqa: PLC0414
 from tests.test_sync_pair_two_stops import pair as pair  # noqa: PLC0414
-from tests.test_sync_pair_unread_place import _approved, _reads, _stands
+from tests.test_sync_pair_unread_place import (
+    _approved,
+    _owed_where_rekordbox_was_put_back,
+    _reads,
+    _stands,
+)
 
 
 class Hand:
@@ -98,16 +103,20 @@ def _same_isrc(world, code: str, *rows: str) -> None:
 
 
 @pytest.mark.parametrize("again", (False, True))
-def test_a_first_sync_places_no_row_of_two_with_its_isrc(world, again):
-    """Either row may be it, a link from the sync that skipped rekordbox or none."""
+@pytest.mark.parametrize("rekordbox, tidal, ends", (("1234", "421", "2134"), ("12345", "5421", "52134")))
+def test_a_first_sync_places_no_row_of_two_with_its_isrc(world, again, rekordbox, tidal, ends):
+    """Either row may be it, a link from the sync that skipped rekordbox or none.
+
+    It keeps rekordbox's place behind 1 and 2, and 5, last there, stays first as Tidal has it (R-3106).
+    """
     world.account.catalog.pop("3")
     _same_isrc(world, isrc("4"), "3", "4")
-    hand = Hand(world, "1234", "421")
+    hand = Hand(world, rekordbox, tidal)
     hand.unread("4")
     if again:
         hand.syncs(rekordbox="skip")
     hand.syncs()
-    assert "".join(world.held(hand.rekordbox)) == "2341"
+    assert "".join(world.held(hand.rekordbox)) == ends
 
 
 @pytest.mark.parametrize("again", (False, True))
@@ -188,6 +197,20 @@ def _swapped(pair, old: str, new: str, *, code: str = "", at: int | None = None)
     place = members.index(f"t{old}")
     members.remove(f"t{old}")
     members.insert(place if at is None else at, f"t{new}")
+
+
+@pytest.mark.parametrize("tidal, ends", (("3214", "4321"), ("2413", "2413")), ids=("left-there", "moved-there"))
+def test_a_release_swapped_in_is_held_in_a_place_owed_with_rekordbox_back_in_the_last_whole_syncs_order(
+    four, tidal, ends
+):
+    """R-3115. The swap is nobody's move, and one moved there since goes where it was moved."""
+    _owed_where_rekordbox_was_put_back(four)
+    four.puts("4", "1", "3", "2")
+    _on_tidal(four, tidal)
+    _swapped(four, "4", "4r")
+    exited(sync())
+    assert "".join(four.held) == ends
+    assert four.provider.members == [f"t{one}".replace("t4", "t4r") for one in tidal]
 
 
 @pytest.mark.parametrize("skipped", ((), ("rekordbox",), ("account",), ("rekordbox", "rekordbox")))

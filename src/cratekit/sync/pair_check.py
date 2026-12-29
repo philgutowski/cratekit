@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -11,7 +11,7 @@ from cratekit.acquire import listing as provider_listing
 from cratekit.core import config, rb_writer
 from cratekit.core.cause import CratekitError, refuse
 from cratekit.intake import cli as intake_cli
-from cratekit.sync import pair_merge, pair_stopped, unavailable
+from cratekit.sync import pair_merge, pair_plan, pair_stopped, unavailable
 from cratekit.sync.pair_model import (
     _ORIGIN,
     ACCOUNT_GATE,
@@ -31,6 +31,7 @@ from cratekit.sync.pair_model import (
     Place,
     Relinked,
     Target,
+    UnreadMove,
     scoped_tops,
 )
 from cratekit.sync.pair_read import pair_jobs
@@ -64,6 +65,7 @@ def _held_classes() -> dict[str, type]:
         Place,
         Relinked,
         Unpaired,
+        UnreadMove,
         pair_merge.Merged,
         pair_merge.Call,
         playlist_pair.Change,
@@ -339,6 +341,13 @@ def check(
                     )
                 )
                 continue
+            if listing.window == provider_listing.WINDOW_STALE and _old_place_alone(
+                one, document.pairs.get(account_id), there, listing
+            ):
+                # R-3111. NO MOVE, so the write goes on from the order the plan read.
+                listing = replace(
+                    listing, window=provider_listing.WINDOW_AGREES, order=one.account_listed
+                )
             if listing.window == provider_listing.WINDOW_STALE:
                 # R-2926. Served from before a recent change, so never read as withheld.
                 written = pair_read.moment(_last_write(of(one), document.pairs.get(account_id)))
@@ -371,7 +380,8 @@ def check(
                 continue
             withheld = listing.short.block() if listing.short is not None else None
             # AS A SET (R-1264): where an unread track sits decides nothing the merge did,
-            # but for one whose row goes where the plan read it listed (R-3043), below.
+            # but for one whose row goes where the plan read it listed (R-3043), and one
+            # whose move would have the account's order lead a new plan (R-3111), below.
             unread_moved = set(listing.unread) != {named.remote_id for named in one.unread}
             #: R-1264. Said when only the tracks it cannot read moved.
             unread_said = "lists a different set of tracks it cannot read than the plan read"
@@ -442,6 +452,17 @@ def check(
                         account_id,
                         one.name,
                         "lists a track it cannot read in another place than the plan read",
+                        listed=True,
+                    )
+                )
+            elif _unread_leads(one, document.pairs.get(account_id), listing.order, listing.dates):
+                moved.append(
+                    Moved(
+                        ACCOUNT_SIDE,
+                        account_id,
+                        one.name,
+                        "lists a track with no title or no artist in another place than the "
+                        "plan read, so it may have been moved there since",
                         listed=True,
                     )
                 )
@@ -853,6 +874,43 @@ def _unread_replaced(one: PairPlan, now: Sequence[str]) -> bool:
     return bool(pair_merge.out_of_run(was, now, judged))
 
 
+def _unread_leads(
+    one: PairPlan, held: Any, now: Sequence[str], dates: Mapping[str, str] | None = None
+) -> bool:
+    """Whether a track it cannot read moved on the account since a plan rekordbox's order leads, so a new one is led by the account's (R-3111).
+
+    Written anyway, the snapshot would hold the new place beside rekordbox's order, and the
+    move be undone once the track reads. ``dates`` is when the account says each track was
+    added, or None where the list is only asked about, never refused by.
+    """
+    from cratekit.sync import held_plan, pair_read
+
+    if held is None or one.unread_move is None:
+        return False
+    # Read only for an order still owed, over which a move leads where the list is newer (R-3110).
+    records = held_plan.carried()[0] if held.order_left is not None else ()
+    asked = pair_read.asked_rows(records, held.account_id, held)
+    return pair_plan.unread_move_leads(one, held, now, asked=asked, dates=dates)
+
+
+def _old_place_alone(one: PairPlan, held: Any, there: Any, listing: intake_cli.Readable) -> bool:
+    """Whether an old listing differs from the plan's only in where such a track stands (R-3111).
+
+    It was asked about again for that alone (:func:`_as_planned`), so where the track stands
+    in it says nothing of a move since the plan. Not where every such plan's list is asked
+    about, since a track put back may be what it hides (R-3067). NOR WHERE IT IS FROM BEFORE
+    A WRITE THE PAIR RECORDS (``there``), another sync's while the gate waited, whose order
+    the plan's would undo.
+    """
+    return (
+        listing.short is None
+        and not one.taken_off_there
+        and (there is None or there.doubt(listing.order) is None)
+        and pair_merge.distinct(listing.tracks) == tuple(one.account_now)
+        and _unread_leads(one, held, listing.order)
+    )
+
+
 def _ordered_by_this_run(one: PairPlan, steps: PairSteps) -> bool:
     """Whether a part written pair's account order can be this run's own doing, so the check leaves it unread.
 
@@ -1084,7 +1142,11 @@ def _as_planned(
         now = tuple(track for track in dict.fromkeys(ids) if track not in unread)
         if one.target.new or steps.has(STEP_ACCOUNT):
             return 0 if _beyond(one, now, ordering=_ordered_by_this_run(one, steps)) else None
-        return pair_held.first_difference(now, one.account_now)
+        differs = pair_held.first_difference(now, one.account_now)
+        if differs is None and _unread_leads(one, held, ids):
+            # R-3111. ONE THAT DOES NOT READ ALONE STANDS ELSEWHERE, as an old list has it too.
+            return pair_held.first_difference(tuple(dict.fromkeys(ids)), one.account_listed)
+        return differs
 
     return doubt
 

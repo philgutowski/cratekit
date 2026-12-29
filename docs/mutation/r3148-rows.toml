@@ -8,11 +8,10 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_since.py"]
 old = '''
-                or left.finishing != stopped_write.run_id
+        if stood.unseen_moved and stopped_write is not None and left.finishing == stopped_write.run_id:
 '''
 new = '''
-                or left.finishing == stopped_write.run_id
-                or left.finishing != stopped_write.run_id
+        if False:
 '''
 
 [[rows]]
@@ -22,9 +21,10 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_since.py"]
 old = '''
-                or left.finishing != stopped_write.run_id
+        if stood.unseen_moved and stopped_write is not None and left.finishing == stopped_write.run_id:
 '''
 new = '''
+        if stood.unseen_moved and stopped_write is not None:
 '''
 
 [[rows]]
@@ -34,12 +34,12 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_since.py"]
 old = '''
-                    _last_stop(stopped_write),
-                    listed_order or account_now,
+                _last_stop(stopped_write),
+                listed_order or account_now,
 '''
 new = '''
-                    stopped_write,
-                    listed_order or account_now,
+                stopped_write,
+                listed_order or account_now,
 '''
 
 [[rows]]
@@ -49,10 +49,10 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = ["tests/test_sync_pair_order_since.py"]
 old = '''
-                    gone=frozenset(base.rekordbox).difference(rekordbox_keys),
+                gone=frozenset(base.rekordbox).difference(rekordbox_keys),
 '''
 new = '''
-                    gone=frozenset(listed_keys).difference(rekordbox_keys),
+                gone=frozenset(listed_keys).difference(rekordbox_keys),
 '''
 
 [[rows]]
@@ -243,4 +243,17 @@ new = '''
             and known.issubset(one)
             for one in stands
         )
+'''
+
+[[rows]]
+id = "L19_all_not_placed"
+description = "_leads_past_stop: a move a sync has already let lead is asked about too (R-3108)"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_order_since.py"]
+old = '''
+    waited = {alias(one) for unseen in left.may_lead for one in unseen.tracks}.intersection(now)
+'''
+new = '''
+    waited = {alias(one) for unseen in left.unseen for one in unseen.tracks}.intersection(now)
 '''
