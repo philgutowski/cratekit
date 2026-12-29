@@ -4379,3 +4379,21 @@ From 15:39Z in one attended session, on Phillip's "go" after a status check. Rea
 **Filed from this sitting:** one residual, a pair that queues for download a track landed the same day as a favourite alone.
 
 **The measure:** 15:39Z to 16:57Z, 1 h 18 min for two landings and two visits, and 7 messages from Phillip after the first, besides one card of three questions, against sitting 47's 25 messages and about three hours. The second visit was made only because the first request for full screen control went unanswered.
+
+### Sitting 138, the morning after, 2026-12-29: the menu bar app found, Sift checked on the phone, and two stuck picks set by hand
+
+From 12:30Z to 13:25Z in the same session, on Phillip's "drive my desktop" and then "use my picks", over the installed 0.25.0. A second attended session, on the INBOX pieces of U1218, wrote the library at 12:47Z and 13:10Z.
+
+| Step | What ran | What it read | State |
+|---|---|---|---|
+| The menu bar icon | the app was running with its icon hidden behind the notch; quit, its `NSStatusItem Preferred Position Item-0` set from 552 to 300, launched again | the icon shows, and its menu, window and Refresh answer | done |
+| Sift on the phone | through iPhone Mirroring | the card, artwork, waveform, play and pause, Stats, History and the picker all work; no answer recorded; the source put back to House / Funky House / Disco, Med | done |
+| The backups | the app's own at launch, then `crate backup run` | the database good at 12:40Z; the files refused at 09:47Z with the drive not mounted, then failed as the internet dropped, then failed on `answers.db-shm` coming back while Sift was in use (U1231, #2013); good at 13:00Z, job `2026-12-29T13:00:48Z-3582b87d7dc5e163`, a full check, 134 s | done |
+| The 4 swipes the menu counts | `crate swipe verdicts` read against the rows | none can apply: two genres a later answer replaced, two held because the title's head changed since the phone was dealt it (U1230, #2012) | the menu reads 4 until U1230 is built |
+| The two picks | `crate tag set`, runs `2026-12-29T13:05:59Z-eec8c825c4bff9f1` (`8dcde30b4a806359`) and `2026-12-29T13:06:03Z-2ffa0b5c43c65d5d` (`c071a58f5c286c13`), each rehearsed `equal` | Midnight City (M83) to Nu Disco / Indie Dance, Catch Feelings (JKriv, Jason Lindner) to House / Funky House / Disco | done |
+| Their filing | `adopt apply`, run `2026-12-29T13:06:27Z-b4ee254c451e64a5` (`f1f57309d377bdc6`, `skipped`, 3 adds), then `adopt move`, run `2026-12-29T13:08:20Z-dfb9dbcb6e659ba7` (`bf8bd897be0083bf`, rehearsed `equal`), each job run under its answered run | 2 tracks moved, 3 memberships taken off; both read back from a copy in their new folder's Med | done |
+| Midnight City's Low | not applied: Sift does not deal an answered track again, and no verb sets a band by hand | it files at Med, its answer of Low still waiting | waits on U1230 |
+| The mirror, planned and dropped | `crate organize --only mirror --if-writes`, run `2026-12-29T13:09:22Z-f433f30a58c27679` (`c69890eb5703b4a7`) | the other session wrote while it planned, so it was answered `abort`; the snapshots before and after that session's writes were compared: 12,254 tracks in the collection in both, and every track of the merged INBOX pieces still in INBOX | nothing written |
+| The mirror | run `2026-12-29T13:14:30Z-3fe890acc015cc09` (`edb4ac1c6bd17808`), planned after the other session said it had no more writes, answered `apply` as the session | both picks moved on the account; 118 tracks added to INBOX playlists and 26 INBOX playlists removed, each read against that session's own list; nothing refused; 1,249 calls to apply. Two left on the account, each holding a track added there: `INBOX Duncan Recs Related dec 26` (khen, Sweet Break Up) and `INBOX lisa_12/7/26 dec 26 3` (khen, Makebo, Famous) | done |
+
+**Filed:** U1230 (#2012) and U1231 (#2013).
