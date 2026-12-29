@@ -316,7 +316,7 @@ def plan(
         for one in planned:
             if one.rekordbox_writes and not one.target.rekordbox_new:
                 one.held_moves = playlist_pair.held_moves(db, one.change)
-        pair_rename.decide(db, held, planned)
+        pair_rename.decide(db, held, planned, twin_name=playlists.untaken_name)
         stopped = ""
         if stop is not None:
             stopped = (

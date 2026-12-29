@@ -18,11 +18,10 @@ from __future__ import annotations
 
 import unicodedata
 from collections import Counter
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import replace
 from typing import Any
 
-from cratekit.sync.playlists import untaken_name
 from cratekit.write import playlist_pair
 
 #: ``pair_model.PairPlan``, by name alone, as ``pair_orders`` does: importing that module
@@ -39,15 +38,20 @@ def _nfc(name: str) -> str:
     return unicodedata.normalize("NFC", name)
 
 
-def decide(db: Any, held: Mapping[str, Any], pairs: Sequence[PairPlan]) -> None:
-    """Say on each twin's plan whether it is renamed, refused the name, or keeps its own."""
+def decide(
+    db: Any, held: Mapping[str, Any], pairs: Sequence[PairPlan], *, twin_name: Callable[[str], str]
+) -> None:
+    """Say on each twin's plan whether it is renamed, refused the name, or keeps its own.
+
+    ``twin_name`` gives a twin's name for its account playlist's.
+    """
     wants: dict[str, tuple[str, str]] = {}
     for one in pairs:
         pair = held.get(one.target.account_id)
         if pair is None or not pair.twin or one.target.new or one.target.rekordbox_new:
             continue
-        wanted, now = untaken_name(one.name), one.rekordbox_name
-        last = untaken_name(pair.name)
+        wanted, now = twin_name(one.name), one.rekordbox_name
+        last = twin_name(pair.name)
         if not last and _nfc(wanted) == _nfc(now):
             continue
         if _nfc(now) != _nfc(last) or _nfc(now) == _nfc(pair.own_name):
