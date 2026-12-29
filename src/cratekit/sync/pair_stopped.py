@@ -165,8 +165,8 @@ class Asked:
 class Owed:
     """The order a later stop owed while it finished an earlier one that stands (R-3020).
 
-    ``start``, ``target``, ``leader`` and ``rekordbox`` are the later write's, as a
-    :class:`StoppedWrite` holds them.
+    ``start``, ``target``, ``leader``, ``rekordbox`` and ``written`` are the later write's, as
+    a :class:`StoppedWrite` holds them.
     """
 
     run_id: str
@@ -175,6 +175,7 @@ class Owed:
     leader: str
     rekordbox: tuple[tuple[str, str], ...]
     row_order: tuple[str, ...] | None = None
+    written: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -879,7 +880,7 @@ def _with_owed(write: StoppedWrite, finishing: Iterable[StoppedWrite]) -> Stoppe
     if not later:
         return write
     last = max(later, key=lambda one: one.at)
-    owed = Owed(last.run_id, last.start, last.target, last.leader, last.rekordbox, last.row_order)
+    owed = Owed(last.run_id, last.start, last.target, last.leader, last.rekordbox, last.row_order, last.written)
     return replace(write, owed=owed)
 
 
@@ -987,6 +988,52 @@ def positions(start: Sequence[str], target: Sequence[str], now: Sequence[str]) -
         for index, state in enumerate(passed(start, target))
         if [one for one in dict.fromkeys(state) if one in common] == shown
     )
+
+
+def may_have_placed(
+    stops: Iterable[StoppedWrite],
+    now: Sequence[str],
+    tracks: Iterable[str],
+    *,
+    whole: bool,
+    alias: Callable[[str], str],
+) -> bool:
+    """Whether the moves of ``stops`` may be why one of ``tracks``, by key, stands where ``now`` lists it (R-3116).
+
+    HALF DONE MOVES CARRY A TRACK PAST OTHERS where nobody chose, so one still on that side of
+    any they took it past, in some order they went through, may stand where they left it. Not
+    where every reading of the fewest moves since has the track itself moved
+    (``pair_merge.surely_moved``): that place is read as a person's. Nor where it is back on the
+    side it was on before them.
+
+    EVERY MOVE THAT MAY HAVE BEEN SENT COUNTS, landed or not. One of ``tracks`` those moves
+    knew and ``now`` does not list may stand anywhere, and so may any where the list is not
+    ``whole``, a row or none. Where one is gone, one of ``tracks`` they never knew may be it, in
+    another release the service swapped in, which no row tells. A stop that does not say whether it
+    sent a move may have sent any.
+    """
+    asked = tuple(tracks)
+    listed = pair_merge.distinct(map(alias, now))
+    for stop in stops:
+        if stop.sent_nothing:
+            continue
+        if not stop.pending:
+            return True
+        began, *ways = [
+            pair_merge.distinct(map(alias, way))
+            for way in passed(stop.start, stop.target)[: stop.sent + 1]
+        ]
+        strange = set(asked).intersection(listed).difference(began)
+        if (strange or not whole) and not set(began) <= set(listed):
+            return True
+        for one in set(asked).intersection(began):
+            if one not in listed:
+                return True
+            for way in ways:
+                carried = pair_merge.passed_by(one, way, began).intersection(listed)
+                if carried - pair_merge.passed_by(one, listed, way) and not pair_merge.surely_moved(one, way, listed):
+                    return True
+    return False
 
 
 def stood_before(ways: Iterable[tuple[Sequence[str], Sequence[str]]], order: Sequence[str]) -> tuple[str, ...]:
@@ -1142,6 +1189,7 @@ def told_since(kept: Any, readings: Iterable[Sequence[str]]) -> bool:
 __all__ = [
     "Asked", "LeftOnBoth", "Owed", "StoppedWrite", "account_left", "adds_moved", "account_of", "asked_lately", "asked_row", "asked_rows",
     "began_before", "doubted_since", "finished", "front_moves", "known_off", "last_sent", "left_on_both", "left_out", "may_be_from_before",
+    "may_have_placed",
     "moving_step", "row_of", "shows", "ordering_step", "passed", "passed_by", "positions", "reached", "reordered", "stood_before",
     "stood_short", "stopped_writes", "told_since", "went_since", "with_dates"
 ]

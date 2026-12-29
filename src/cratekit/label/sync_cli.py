@@ -34,7 +34,7 @@ from cratekit.acquire import match_cli
 from cratekit.cli import prompt
 from cratekit.cli.output import Envelope, count_of, from_cause, timestamp
 from cratekit.core import active_taxonomy, config, provider_gate, review
-from cratekit.core.cause import Cause, CratekitError, Outcome, Scope, refuse
+from cratekit.core.cause import Cause, CratekitError, Outcome, Scope, refuse, without_credentials
 from cratekit.core.review import Queue, Verdict
 from cratekit.core.routing import KindVerdict
 from cratekit.core.taxonomy import Taxonomy
@@ -302,12 +302,17 @@ class Offered:
     @classmethod
     def from_json(cls, raw: Mapping[str, Any]) -> Offered:
         payload = raw.get("payload")
+        # An older record's note may quote an address with the account in it (R-3149).
+        told = {
+            name: without_credentials(held) if isinstance(held, str) else held
+            for name, held in (payload.items() if isinstance(payload, Mapping) else ())
+        }
         return cls(
             *(str(raw.get(name) or "") for name in _OFFERED_FIELDS[:4]),
             tracks=count_of(raw.get("tracks")),
             size=count_of(raw.get("size")),
             item_id=str(raw["item_id"]) if raw.get("item_id") else None,
-            payload=dict(payload) if isinstance(payload, Mapping) else {},
+            payload=told,
             short=_short_of(raw.get("shortfall")),
         )
 
@@ -541,7 +546,7 @@ def _question_for(
     try:
         candidates = source.list_recent(-1)
     except run.LookupFailure as exc:
-        return _Listed(skipped=f"its catalogue could not be listed: {exc}")
+        return _Listed(skipped=f"its catalogue could not be listed: {without_credentials(str(exc))}")
     ((_swept, listing),) = source.listings
     unconfirmed = len(source.dropped) + source.held_unconfirmed
     if not candidates and source.dropped and unconfirmed == source.read:

@@ -148,6 +148,7 @@ def _adoption(
                     "tree": plan.tree, "digest": plan.digest(),
                     # WHO ANSWERED THIS AREA, as ``adopt apply`` freezes its own actor.
                     apply_cli.ACTOR_KEY: decision.actor if decision is not None else "",
+                    apply_cli.UNREAD_KEY: apply_cli.unread_tracks(plan),
                     jobs.GATE_RUN_KEY: gate_run,
                 },
                 item_ids=(plan.digest(),),

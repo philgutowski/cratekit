@@ -26,6 +26,9 @@ BATCH_VERSION = 1
 
 _ORIGIN = ("swipe", "answers")
 
+#: Why a genre was turned down: the sentence, the steps and the detail.
+WhyNot = Callable[[str], tuple[str, tuple[str, ...], Mapping[str, Any]]]
+
 
 class Kind(StrEnum):
     """What a phone can answer about one track."""
@@ -128,12 +131,15 @@ class Latest:
     energy: Recorded | None = None
 
 
-def _invalid(message: str, index: int | None, detail: Mapping[str, Any] | None = None):
+def _invalid(
+    message: str, index: int | None, detail: Mapping[str, Any] | None = None,
+    steps: tuple[str, ...] = (),
+):
     where = "the batch" if index is None else f"answer {index}"
     return refuse(
         "swipe-batch-invalid",
         f"{where}: {message}, so the whole batch was refused and nothing in it was recorded",
-        steps=("send the batch again from the phone once it is corrected",),
+        steps=(*steps, "send the batch again from the phone once it is corrected"),
         origin=_ORIGIN,
         detail={"answer": index, **(detail or {})},
     )
@@ -170,7 +176,7 @@ def _text(raw: Mapping[str, Any], field: str, index: int, *, required: bool) -> 
     return text
 
 
-def _answer(raw: Any, index: int, is_genre: Callable[[str], bool]) -> Answer:
+def _answer(raw: Any, index: int, is_genre: Callable[[str], bool], why: WhyNot | None) -> Answer:
     if not isinstance(raw, Mapping):
         raise _invalid("it is not an object", index)
     phone = _text(raw, "phone", index, required=True)
@@ -191,10 +197,10 @@ def _answer(raw: Any, index: int, is_genre: Callable[[str], bool]) -> Answer:
         raise _invalid(f"its energy answer {value!r} is not low, medium, high or peak",
                        index, {"value": value})
     if kind is Kind.GENRE and value != GENRE_VERIFIED and not is_genre(value):
-        raise _invalid(
-            f"its genre {value!r} is not a genre the active taxonomy declares",
-            index, {"genre": value},
+        sentence, steps, detail = why(value) if why is not None else (
+            f"{value!r} is not a genre the active taxonomy declares", (), {"genre": value},
         )
+        raise _invalid(f"its genre {sentence}", index, detail, steps)
     if kind not in _VALUED and value:
         raise _invalid(f"a {kind} answer carries no value, and this one carries {value!r}",
                        index, {"value": value})
@@ -222,8 +228,13 @@ def genres_named(text: str) -> bool:
         return False
 
 
-def parse_batch(text: str, is_genre: Callable[[str], bool]) -> tuple[Answer, ...]:
-    """Every answer of a batch, in its order, or a refusal of the whole batch."""
+def parse_batch(
+    text: str, is_genre: Callable[[str], bool], why: WhyNot | None = None
+) -> tuple[Answer, ...]:
+    """Every answer of a batch, in its order, or a refusal of the whole batch.
+
+    ``why`` says why ``is_genre`` turned a genre down, in the words ``tag set``
+    gives the same word (U1214)."""
     try:
         document = json.loads(text)
     except ValueError as exc:
@@ -239,7 +250,7 @@ def parse_batch(text: str, is_genre: Callable[[str], bool]) -> tuple[Answer, ...
     raws = document.get("answers")
     if not isinstance(raws, list):
         raise _invalid("it carries no list of answers", None)
-    answers = tuple(_answer(raw, index, is_genre) for index, raw in enumerate(raws))
+    answers = tuple(_answer(raw, index, is_genre, why) for index, raw in enumerate(raws))
     seen: dict[tuple[str, str], Answer] = {}
     for index, answer in enumerate(answers):
         key = (answer.phone, answer.answer_id)
