@@ -52,8 +52,8 @@ else. **The `placeholder-track` skill is the exception**, decided by Phillip on
 whatever the ages. The menu bar app backs the database up each time it sees
 rekordbox quit and the files once a day from the time its Sync and night pass section
 keeps (U1102), so a sitting normally finds both ages fresh and runs no
-backup; its Library section says while one runs or what an owed one waits
-for. **The backup acknowledgment** is one
+backup; its Library section says while one runs, and for an owed one what it
+waits for, or why the last try failed and when the next is (U1243). **The backup acknowledgment** is one
 command since U184, `crate session ack --as session`, with no gate and no run
 left waiting; since U138 the verb accepts that answer with no controlling
 terminal and itself refuses unless both ages are under five days. Since

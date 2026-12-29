@@ -9,6 +9,7 @@ KEBAB_LITERALS = {
         'analysis-share-absent',
         'archive-listing-failed',
         'archive-purge-failed',
+        'backup-database-changed',  # 2026-12-29, U1237
         'backup-destination-foreign',  # 2026-11-30, U977.
         'backup-destination-unreadable',  # 2026-11-30, U977.
         'backup-record-kept-unsettled',  # 2026-12-17, U1127: a failed quick run kept its record.
@@ -52,6 +53,7 @@ KEBAB_LITERALS = {
         'snapshot-settings',
         'snapshot-share',
     ],
+    'modules/tools/backup_alone.py': ['session-lock-held', 'utf-8'],  # 2026-12-29, U1237
     'modules/tools/backup_record.py': ['utf-8'],  # 2026-11-21, U317
     'modules/tools/backup_rotation.py': [  # 2026-12-10, U1102
         'list-snapshot-rotation',
@@ -98,6 +100,7 @@ NAMED_WITHOUT_OWN = {
     # plan to backup_snapshot.py, whose Refusal names the reader resolves in
     # the declaring module only.
     'modules/tools/backup.py': [
+        'backup-database-changed',  # 2026-12-29, U1237
         'backup-destination-foreign',  # 2026-11-30, U977.
         'backup-destination-unreadable',  # 2026-11-30, U977.
         'destination-not-configured',
@@ -126,6 +129,7 @@ NAMED_WITH_OWN = {
     # plan to backup_snapshot.py, whose Refusal names the reader resolves in
     # the declaring module only.
     'modules/tools/backup.py': [
+        'backup-database-changed',  # 2026-12-29, U1237
         'backup-destination-foreign',  # 2026-11-30, U977.
         'backup-destination-unreadable',  # 2026-11-30, U977.
         'destination-not-configured',
@@ -155,6 +159,7 @@ NAMED_WITH_INTEGER = frozenset({
 
 LITERAL_HOLDERS = {
     'modules/tools/backup.py': [
+        'backup-database-changed',  # 2026-12-29, U1237
         'backup-destination-foreign',  # 2026-11-30, U977.
         'backup-destination-unreadable',  # 2026-11-30, U977.
         'database-absent',
@@ -175,6 +180,7 @@ LITERAL_HOLDERS = {
         'snapshot-listing-failed',
         'snapshot-name-invalid',
     ],
+    'modules/tools/backup_alone.py': ['session-lock-held'],  # 2026-12-29, U1237
     'modules/tools/mastering.py': [
         'archive-holds-a-different-recording',
         'archive-verify-failed',

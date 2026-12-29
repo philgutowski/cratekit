@@ -16,6 +16,10 @@
         "state": {"enum": ["known", "never-recorded", "recorded-in-the-future"]},
         "age_seconds": {"type": ["integer", "null"]},
         "completed_at": {"type": ["string", "null"]},
+        "changed_at": {
+          "$comment": "U1243: the database portion's alone, when the rekordbox database last changed, null when that could not be read. Optional, so a glance from before it still reads.",
+          "type": ["string", "null"]
+        },
         "last_run": {
           "$comment": "U1102: the last run's whole seconds, files sent and bytes sent, each null where the fact recorded none. Optional, so a glance from before it still reads.",
           "type": "object",

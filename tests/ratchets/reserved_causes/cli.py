@@ -63,6 +63,7 @@ KEBAB_LITERALS = {
     'cli/exit_codes.py': [
         'archive-holds-a-different-recording',
         'archive-verify-failed',
+        'backup-database-changed',  # 2026-12-29, U1237
         'backup-destination-foreign',  # 2026-11-30, U977.
         'backup-destination-unreadable',  # 2026-11-30, U977.
         'database-absent',

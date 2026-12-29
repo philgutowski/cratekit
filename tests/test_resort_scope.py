@@ -30,6 +30,7 @@ from cratekit.core import (
 )
 from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode
+from cratekit.modules.tools import backup_alone
 from cratekit.write import rebuild, routing_cli
 from tests import _rehearse_witness as witness
 from tests.cli_drive import approve_and_queue, approved_not_run
@@ -355,6 +356,21 @@ def test_a_library_that_moved_after_the_gate_refuses_before_writing(
     assert _below(cfg, both_native["genre"]) == {}, "the worker wrote a plan nobody approved"
 
 
+def test_a_resort_beside_a_backup_of_the_database_is_refused_and_runs_after(both_native):
+    """U1237: it writes with the rebuild's engine and is no recovery."""
+    cfg = config.load()
+    run_id, job_id = approve_and_queue(["route", "resort"], GATE, rehearse=True)
+    job = ["--run", run_id, "route", "resort", "--job", job_id]
+    with backup_alone.held(cfg, job_id="job-9"):
+        code, refused = _drive(job)
+        assert code != int(ExitCode.OK), refused
+        inner = refused["cause"]["inner"]
+        assert (inner["reason"], inner["detail"]["job_id"]) == ("database-backup-running", "job-9")
+        assert _below(cfg, both_native["genre"]) == {}, "the resort wrote beside a backup"
+    _exited(_resort())
+    assert _below(cfg, both_native["genre"])
+
+
 def test_an_answer_over_one_database_file_does_not_approve_another(both_native):
     """An apply recorded over a copy refuses over the live file (U161), by the file pin alone."""
     cfg = config.load()
@@ -398,6 +414,14 @@ def test_a_rebuild_of_every_tree_leaves_the_intake_tree_alone(both_native):
     _exited(_drive(["rebuild", "--actor", "a-person", "--job", queued["data"]["job_id"]]))
     assert _below(cfg, both_native["intake"]) == {BATCH: {"1", "2"}}
     assert _below(cfg, both_native["genre"])[f"{BUCKET_FOLDER} / {GENRE_SUB}"] == {"1", "2"}
+
+
+def test_a_rebuild_is_a_recovery_and_goes_on_beside_a_backup(both_native):
+    cfg = config.load()
+    queued = _exited(_drive(["rebuild", "--actor", "a-person"]))
+    with backup_alone.held(cfg, job_id="job-9"):
+        _exited(_drive(["rebuild", "--actor", "a-person", "--job", queued["data"]["job_id"]]))
+    assert _below(cfg, both_native["genre"])
 
 
 def test_converge_reads_the_intake_tree_as_not_compared(both_native):

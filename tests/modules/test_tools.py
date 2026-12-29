@@ -24,7 +24,7 @@ from cratekit.core import backup_facts, config, profiles
 from cratekit.core.naming import MarkerRule, NameTemplate
 from cratekit.core.taxonomy import default_taxonomy
 from cratekit.modules import tools
-from cratekit.modules.tools import backup, mastering, setbuilder
+from cratekit.modules.tools import backup, backup_snapshot, mastering, setbuilder
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 SRC_ROOT = REPO_ROOT / "src"
@@ -2416,6 +2416,54 @@ def test_the_default_walk_is_bounded_and_the_refusal_says_how_far_it_looked(cfg,
     assert len(remote.asked_about()) == backup.NEWEST_WALK
     assert f"{backup.NEWEST_WALK} newest" in refused.detail
     assert "0000-aaaa" in refused.detail
+
+
+def _unfinished(count: int) -> dict[str, tuple[str, ...]]:
+    """The unmarked folders a backup tried again every hour leaves (U1243)."""
+    first = datetime(2026, 8, 2, tzinfo=timezone.utc)
+    return {backup.stamp_for(first + timedelta(hours=hour)): () for hour in range(count)}
+
+
+LAST_GOOD = "2026-08-01T000000Z"
+
+
+@pytest.mark.parametrize("count", [backup.NEWEST_WALK, backup.NEWEST_WALK + 1, backup_snapshot.WALK_BOUND - 1])
+def test_copies_that_never_finished_do_not_hide_the_last_good_snapshot(cfg, tmp_path, rclone, count):
+    remote = RemoteOf(cfg, {LAST_GOOD: ("F1E2-D3C4",), **_unfinished(count)})
+    assert _restore(cfg, target=tmp_path, runner=remote).snapshot == LAST_GOOD
+
+
+def test_a_run_of_unmarked_folders_past_the_bound_is_refused_and_counted(cfg, tmp_path, rclone):
+    bound = backup_snapshot.WALK_BOUND
+    remote = RemoteOf(cfg, {LAST_GOOD: ("F1E2-D3C4",), **_unfinished(bound)})
+    refused = _restore_refused(cfg, target=tmp_path, runner=remote)
+    assert refused.refusal is backup.Refusal.SNAPSHOT_IDENTITY_UNRECORDED
+    assert len(remote.asked_about()) == bound and LAST_GOOD not in remote.asked_about()
+    assert f"none of the {bound} newest snapshots" in refused.detail
+    assert f"{bound} of them carry no marker" in refused.detail
+
+
+def test_another_volumes_snapshots_still_spend_the_walk_among_unmarked_ones(cfg, tmp_path, rclone):
+    foreign = {f"2026-07-{day:02d}T000000Z": ("0000-AAAA",) for day in range(2, backup.NEWEST_WALK + 2)}
+    remote = RemoteOf(cfg, {"2026-07-01T000000Z": ("F1E2-D3C4",), **foreign, **_unfinished(9)})
+    refused = _restore_refused(cfg, target=tmp_path, runner=remote)
+    assert len(remote.asked_about()) == 9 + backup.NEWEST_WALK
+    assert "9 of them carry no marker" in refused.detail
+
+
+def test_a_folder_that_cannot_be_listed_refuses_and_is_never_stepped_over(cfg, tmp_path, rclone):
+    unfinished = _unfinished(3)
+    remote = RemoteOf(cfg, {LAST_GOOD: ("F1E2-D3C4",), **unfinished})
+    broken = sorted(unfinished)[1]
+
+    def runner(command):
+        if command.label == backup.LIST_SNAPSHOT_IDENTITY and broken in command.argv[2]:
+            return backup.CommandResult(returncode=1)
+        return remote(command)
+
+    refused = _restore_refused(cfg, target=tmp_path, runner=runner)
+    assert refused.refusal is backup.Refusal.SNAPSHOT_LISTING_FAILED
+    assert broken in refused.detail
 
 
 def test_the_replaced_drive_identity_selects_the_newest_of_the_old_volumes(cfg, tmp_path, rclone):
