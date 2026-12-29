@@ -11,25 +11,7 @@ old = '''and not text[len(folded) : len(folded) + 1].isalpha()'''
 new = ''''''
 
 [[rows]]
-id = "M02_case"
-description = "word_of: the name's case counts"
-file = "src/cratekit/sync/twins.py"
-surface = "user"
-tests = ["tests/test_twin_name_homes.py::test_a_name_starts_with_the_word_when_no_letter_follows_it"]
-old = '''twin_name(name)).strip().casefold()'''
-new = '''twin_name(name)).strip()'''
-
-[[rows]]
-id = "M03_prefix"
-description = "word_of: the old downloaded prefix is read as part of the name"
-file = "src/cratekit/sync/twins.py"
-surface = "user"
-tests = ["tests/test_twin_name_homes.py::test_a_name_starts_with_the_word_when_no_letter_follows_it"]
-old = '''unicodedata.normalize("NFC", twin_name(name))'''
-new = '''unicodedata.normalize("NFC", name)'''
-
-[[rows]]
-id = "M04_longest"
+id = "M02_longest"
 description = "word_of: the shorter of two matching words wins"
 file = "src/cratekit/sync/twins.py"
 surface = "user"
@@ -38,7 +20,7 @@ old = '''return max((one for one in words if starts(one)), key=len'''
 new = '''return min((one for one in words if starts(one)), key=len'''
 
 [[rows]]
-id = "M05_mapped_wins"
+id = "M03_mapped_wins"
 description = "Places.asked: the word wins over the mapped folder"
 file = "src/cratekit/sync/twins.py"
 surface = "user"
@@ -47,7 +29,7 @@ old = '''if worded is None or entry is not None or any(self.entry(one) for one i
 new = '''if worded is None or any(self.entry(one) for one in twice):'''
 
 [[rows]]
-id = "M06_twice_mapped"
+id = "M04_twice_mapped"
 description = "Places.asked: the word decides though one of two folders is mapped"
 file = "src/cratekit/sync/twins.py"
 surface = "user"
@@ -56,7 +38,7 @@ old = '''or entry is not None or any(self.entry(one) for one in twice):'''
 new = '''or entry is not None:'''
 
 [[rows]]
-id = "M07_shut"
+id = "M05_shut"
 description = "_word_home: drop the refusal of a tree, year, foreign or keep folder"
 file = "src/cratekit/sync/twins.py"
 surface = "user"
@@ -66,7 +48,7 @@ old = '''        _shut_why(folder.folder_id, top, shut)
 new = '''        _marked_why(worded.word'''
 
 [[rows]]
-id = "M08_marked"
+id = "M06_marked"
 description = "_word_home: drop the invisible mark refusal"
 file = "src/cratekit/sync/twins.py"
 surface = "user"
@@ -76,7 +58,7 @@ old = '''        or _marked_why(worded.word, top, shut, "outbound.twin_name_home
 new = ''''''
 
 [[rows]]
-id = "M09_doubled"
+id = "M07_doubled"
 description = "_find_worded: two top folders of the name read as none"
 file = "src/cratekit/sync/twins.py"
 surface = "user"
@@ -95,7 +77,7 @@ new = '''    folder = Folder(year=str(year), name=top, word=word)
         return folder'''
 
 [[rows]]
-id = "M10_favourites"
+id = "M08_favourites"
 description = "_word_home: accept the folder holding the favourites"
 file = "src/cratekit/sync/twins.py"
 surface = "user"
@@ -104,7 +86,7 @@ old = '''if not why and shut.favorites and shut.favorites in folder.held:'''
 new = '''if False:'''
 
 [[rows]]
-id = "M11_held_name"
+id = "M09_held_name"
 description = "Folder.refuses: a home already holding the name takes the twin"
 file = "src/cratekit/sync/twins.py"
 surface = "user"
@@ -115,7 +97,7 @@ new = '''        if False:
             return f"{self.where!r} already'''
 
 [[rows]]
-id = "M12_inner_name"
+id = "M10_inner_name"
 description = "Folder.refuses: a twin may take a mapped folder's own name"
 file = "src/cratekit/sync/twins.py"
 surface = "user"
@@ -124,7 +106,7 @@ old = '''if any(removed.shadow_key(one) == key for one in self.inner):'''
 new = '''if False:'''
 
 [[rows]]
-id = "M13_one_top"
+id = "M11_one_top"
 description = "Folder.key: a name home's folder is another than a mapped home's top"
 file = "src/cratekit/sync/twins.py"
 surface = "user"
@@ -133,7 +115,7 @@ old = '''return f"top:{self.name}"'''
 new = '''return f"new:{self.name}"'''
 
 [[rows]]
-id = "M14_made_names"
+id = "M12_made_names"
 description = "plan_moves: ignore the names the same write's twins take"
 file = "src/cratekit/sync/twins.py"
 surface = "user"
@@ -144,7 +126,7 @@ new = '''        pass
     homes'''
 
 [[rows]]
-id = "M15_seat_word"
+id = "M13_seat_word"
 description = "_seat: any twin directly in a mapped word's folder is one the word put there"
 file = "src/cratekit/sync/twins.py"
 surface = "user"
@@ -155,7 +137,7 @@ new = '''             if one is not None and removed.same_name(one.top, title)),
             Worded(title, title),'''
 
 [[rows]]
-id = "M16_seat_own_name"
+id = "M14_seat_own_name"
 description = "_seat: only the account's name now says a twin is in its name home"
 file = "src/cratekit/sync/twins.py"
 surface = "user"
@@ -164,7 +146,7 @@ old = '''map(where.worded, (account_name, found.name))'''
 new = '''map(where.worded, (account_name,))'''
 
 [[rows]]
-id = "M17_unpaired_said"
+id = "M15_unpaired_said"
 description = "plan_moves: an unpaired match in a year folder goes unsaid"
 file = "src/cratekit/sync/twins.py"
 surface = "user"
@@ -175,16 +157,25 @@ new = '''    if False:
         planned.extend('''
 
 [[rows]]
-id = "M18_unpaired_held"
-description = "_unpaired: one a pair made by hand holds is listed as unpaired"
+id = "M16_hand_pair"
+description = "_untwinned: a playlist a pair made by hand holds goes unsaid"
 file = "src/cratekit/sync/twins.py"
 surface = "user"
-tests = ["tests/test_twin_name_homes.py::test_a_match_no_pair_holds_is_left_and_listed_with_why", "tests/test_twin_name_homes.py::test_twins_move_from_two_years_into_the_folder_made_once_keeping_everything"]
-old = '''if worded is None or playlist_id in paired:'''
-new = '''if worded is None:'''
+tests = ["tests/test_twin_name_homes.py::test_a_match_no_pair_holds_is_left_and_listed_with_why"]
+old = '''if worded is None or paired.get(playlist_id):'''
+new = '''if worded is None or playlist_id in paired:'''
 
 [[rows]]
-id = "M19_refind"
+id = "M17_loose"
+description = "Places.left: a second twin is made beside one no pair holds"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_name_homes.py::test_a_playlist_of_the_name_no_pair_holds_is_never_made_a_second_time", "tests/test_twin_name_homes.py::test_a_twin_unpaired_and_its_playlist_made_again_is_not_doubled_by_a_job", "tests/test_twin_name_homes_landing.py::test_a_playlist_of_the_name_no_pair_holds_is_never_landed_a_second_time"]
+old = '''if asked.worded is None or name not in self.loose:'''
+new = '''if True:'''
+
+[[rows]]
+id = "M18_refind"
 description = "_refind: a name home is read again as the year folder"
 file = "src/cratekit/sync/twins.py"
 surface = "user"
@@ -195,25 +186,25 @@ new = '''    if False:
         return _find_worded('''
 
 [[rows]]
-id = "M20_current_name"
+id = "M19_current_name"
 description = "read_places: the landing reads no name off the account"
 file = "src/cratekit/sync/twins.py"
 surface = "user"
 tests = ["tests/test_twin_name_homes_landing.py::test_a_matching_playlist_lands_its_twin_in_the_folder_found_or_made", "tests/test_twin_name_homes_landing.py::test_a_listing_it_cannot_read_lands_in_the_year_folder_and_says_so"]
-old = '''names=current_names(cfg) if names is None else names,'''
-new = '''names={} if names is None else names,'''
+old = '''asked, current_names(cfg) if names is None else names'''
+new = '''asked, {} if names is None else names'''
 
 [[rows]]
-id = "M21_backfill_home"
+id = "M20_backfill_home"
 description = "planned: a new matching twin is made in its year folder"
 file = "src/cratekit/sync/twins_cli.py"
 surface = "user"
 tests = ["tests/test_twin_name_homes.py::test_a_new_twin_is_made_in_the_folder_and_no_year_folder_for_it", "tests/test_twin_name_homes.py::test_a_new_twin_of_a_mapped_folder_is_made_in_its_mapped_home"]
-old = '''if remote is not None and cfg.outbound.twin_name_homes:'''
+old = '''if remote is not None and words:'''
 new = '''if False:'''
 
 [[rows]]
-id = "M22_pass_step"
+id = "M21_pass_step"
 description = "sync land: no move is planned while only a word is mapped"
 file = "src/cratekit/cli/sync_land.py"
 surface = "user"
@@ -222,7 +213,7 @@ old = '''if cfg.outbound.twin_homes or cfg.outbound.twin_name_homes:'''
 new = '''if cfg.outbound.twin_homes:'''
 
 [[rows]]
-id = "M23_listed"
+id = "M22_listed"
 description = "discover: a playlist under the word's folder is offered to the account"
 file = "src/cratekit/sync/pair_discover.py"
 surface = "user"
@@ -231,7 +222,7 @@ old = '''elif _attribute(top) == FOLDER and _is_named(top_name, worded):'''
 new = '''elif False:'''
 
 [[rows]]
-id = "M24_not_brought"
+id = "M23_not_brought"
 description = "home_of: a matching account playlist is made as an ordinary pair"
 file = "src/cratekit/sync/pair_discover.py"
 surface = "user"
@@ -242,10 +233,21 @@ new = '''    if False:
         # U1219.'''
 
 [[rows]]
-id = "M25_word_twice"
-description = "config check: a word given twice but for case is accepted"
-file = "src/cratekit/core/config_validate.py"
+id = "M24_check_found"
+description = "pair_check: discovery is read again without the words"
+file = "src/cratekit/sync/pair_check.py"
 surface = "user"
-tests = ["tests/test_twin_name_homes.py::test_the_setting_is_a_table_of_words_and_says_why_when_it_is_not"]
-old = '''for word in sorted({one for one in words if words.count(one) > 1})'''
-new = '''for word in ()'''
+tests = ["tests/test_twin_name_homes.py::test_a_word_mapped_after_the_sync_was_approved_refuses_it_as_stale"]
+old = '''                    word_tops=cfg.outbound.twin_name_homes.values(),
+'''
+new = ''''''
+
+[[rows]]
+id = "M25_check_home"
+description = "pair_check: a place on the way back is read again without the words"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_twin_name_homes.py::test_a_word_mapped_after_the_sync_was_approved_refuses_it_as_stale"]
+old = '''                    twin_name_homes=cfg.outbound.twin_name_homes,
+'''
+new = ''''''

@@ -4,7 +4,7 @@ found: at the review of #2001, U1219, 2026-12-29.
 issue: no
 ---
 
-**The mechanism.** `pair_discover.discover` lists what sits under a top folder
+**The mechanism.** Discovery in `sync/pair_discover.py` lists what sits under a top folder
 `outbound.twin_homes` or `outbound.twin_name_homes` names by its name alone, and
 never asks whether that folder is refused as a home. Two words whose top folders
 differ by one invisible mark are not refused by the config check either: one
