@@ -20,9 +20,6 @@ from cratekit.intake import label_filing, landing
 from tests import cutover_fixtures
 from tests import test_intake_land_native as land
 from tests.cli_drive import drive
-
-# Autouse: a move of Analyze (U1248) would ask a rehearsal, no subject of this file's.
-from tests.test_filing_rehearsal import _inbox_order_out_of_scope as _inbox_order_out_of_scope
 from tests.test_intake_land_hearts_native import cfg as cfg  # noqa: PLC0414 - the fixture
 from tests.test_intake_land_native import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_intake_land_native import _release_process_locks as _release_process_locks
@@ -43,6 +40,16 @@ def _handle(cfg: config.Config):
         yield handle
     finally:
         rb_writer.close_db(handle)
+
+
+@pytest.fixture
+def inbox_order_left_alone(monkeypatch):
+    """A file already landed at its target cannot be rehearsed (the U1248 residual), and Analyze
+    moving down asks for one, so the three tests landing such a file leave INBOX as it is."""
+    from cratekit.intake import native, native_plan
+
+    monkeypatch.setattr(native, "put_inbox_in_order", lambda *_args: ())
+    monkeypatch.setattr(native_plan, "inbox_moves", lambda *_args: ())
 
 
 def _dated(cfg: config.Config, silence: Path, name: str, day: str | None) -> Path:
@@ -278,6 +285,7 @@ def test_an_existing_year_playlist_gains_members_and_loses_none(cfg, silence):
     assert added["PULS 2022"]["created"] is True
 
 
+@pytest.mark.usefixtures("inbox_order_left_alone")
 def test_the_same_files_landed_again_add_no_second_membership(cfg, silence):
     """A held file is present and in its year already; ``--label`` names no provider track."""
     _dated(cfg, silence, "One.flac", "2021")
@@ -490,6 +498,7 @@ def test_a_year_playlist_made_after_the_answer_makes_the_answer_stale(cfg, silen
     assert land._staged_names(cfg) == ["One.flac"]
 
 
+@pytest.mark.usefixtures("inbox_order_left_alone")
 @pytest.mark.parametrize("again", ["2021", "2020"])
 def test_a_file_the_move_refused_is_named_and_its_year_holds_the_rest(cfg, silence, again):
     """One.flac again onto its landed target is refused, Two.flac lands; an empty year makes none"""

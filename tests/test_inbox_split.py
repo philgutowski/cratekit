@@ -342,24 +342,60 @@ def test_a_split_leaves_inbox_in_order_and_its_plan_names_each_row_that_moves(
     assert not plan.repositioned
 
 
-def test_a_split_reads_a_playlist_a_later_landing_added_to_by_that_landing_as_the_rotation_does(
+def test_a_split_names_every_move_it_makes_beside_an_adopted_a_joined_and_a_held_child(
         native_library, silence, offline, monkeypatch):
-    """U1217's day of a joined playlist, so a split and the rotation after it agree."""
+    """The plan's moves against SQL, and the rotation after it, which reads U1217's joined day too."""
     cfg, root_id = native_library
     ids = _two_playlists(cfg, silence)
     _landed(["intake", "land"])
     made = {}
     with _handle(cfg) as handle:
-        for name, age in (("Older", 40), ("Newer", 20)):
-            row = handle.create_playlist(name, parent=handle.get_playlist(ID=root_id))
+        root = handle.get_playlist(ID=root_id)
+        for name, age in (("Older", 25), (WARMUP, 10), ("Lisa picks", 9), ("Newer", 20)):
+            make = handle.create_playlist_folder if name == "Lisa picks" else handle.create_playlist
+            row = make(name, parent=root)
             row.created_at = datetime.now() - timedelta(days=age)
             handle.session.commit()
             made[name] = str(row.ID)
     joined = {made["Older"]: datetime.now() - timedelta(days=3)}
     monkeypatch.setattr(inbox_join, "raised", lambda _records: dict(joined))
+    before = dict(_order(cfg, root_id))
+    _code, rehearsed = drive([*_split_verb(ids), "--rehearse"])
     _split(ids)
-    order = [one for one, _seq in _order(cfg, root_id)]
-    assert order[-3:] == [made["Older"], made["Newer"], _playlist_id(cfg, root_id, native.ANALYZE)]
+    after = _order(cfg, root_id)
+    held = [one for one, _seq in after]
+    # Older reads by its later landing, above the adopted one and Newer; the folder keeps its slot.
+    assert [one for one in held if one in (made["Older"], made[WARMUP], made["Newer"])] == [
+        made["Older"], made[WARMUP], made["Newer"]
+    ]
+    assert held[-1] == _playlist_id(cfg, root_id, native.ANALYZE)
+    moved = {one: before[one] for one, seq in after if one in before and before[one] != seq}
+    changed = rehearsed["data"]["totals"]["rehearsal"]["changed"]
+    assert [one for one in changed if one.startswith("the playlist ")] == [
+        f"the playlist {one} already in INBOX at place {seq} moves, as INBOX is put newest first"
+        for one, seq in sorted(moved.items(), key=lambda pair: pair[1])
+    ]
+    with _handle(cfg) as handle:
+        plan = rotate.plan_rotation(
+            cfg, handle, declared=DECLARED, registry=tree_registry.read(cfg), today=DAY
+        )
+    assert not plan.repositioned
+
+
+def test_a_split_that_writes_nothing_says_nothing_of_inboxs_order(native_library, silence, offline):
+    """No job holds a row of the batch, so INBOX stays as it reads, Analyze where it is."""
+    cfg, root_id = native_library
+    ids = _hand_jobs(cfg, {"pl-none": ("Nothing Here", ("Ghost",))})
+    _stage(cfg, silence, "New1")
+    _landed(["intake", "land"])
+    with _handle(cfg) as handle:
+        rows = [handle.get_playlist(ID=one) for one, _seq in reversed(_order(cfg, root_id))]
+        rb_writer.reorder_children(handle, handle.get_playlist(ID=root_id), rows)
+        handle.session.commit()
+    code, refused = drive(_split_verb(ids))
+    assert code == int(ExitCode.DECISION_REQUIRED), refused
+    shown = refused["cause"]["detail"]["shown"]
+    assert shown["playlists"] == [] and "order" not in shown
 
 
 def test_an_approval_of_a_split_never_covers_another_order_of_inbox(native_library, silence, offline):

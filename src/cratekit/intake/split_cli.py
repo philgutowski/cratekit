@@ -158,9 +158,12 @@ def facts(plan: split.SplitPlan) -> dict[str, Any]:
             if plan.empties
             else f"{len(plan.moved())} row(s) leave it, {len(plan.stays())} stay"
         ),
-        "order": inbox_order.order_said(
-            plan.root_name, plan.inbox_moves, last=plan.old_display, bottom=native.ANALYZE
-        ),
+        # ONLY OF A PLAN THAT MOVES ONE: a plan of nothing leaves INBOX however it reads.
+        **({
+            "order": inbox_order.order_said(
+                plan.root_name, plan.inbox_moves, last=plan.old_display, bottom=native.ANALYZE
+            )
+        } if plan.inbox_moves else {}),
         "writes": (
             "memberships and places under the intake folder and, when the batch holds nothing "
             "after, its playlist: no track, no file, no row of the collection"

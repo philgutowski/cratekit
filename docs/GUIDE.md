@@ -2537,9 +2537,9 @@ analyze adopt` after the visit. Neither is a warning.
   an account playlist already has that the landing adds to, reorders, renames
   or brings back from Archive, U1217, and each playlist already in INBOX that the landing's new playlists push down, since a
   landing leaves INBOX newest first, then `Archive`, then `Analyze` last, U1119
-  and U1248; so a landing into an INBOX holding any playlist, `Analyze` alone
-  among them, is rehearsed, and its gate says how many move and the order
-  after), and
+  and U1248; so a landing that may make a playlist in an INBOX already holding
+  one, `Analyze` alone included, is rehearsed, and its gate says up to how many
+  move and the order after), and
   `rehearsal requirement`, why a
   rehearsal is required or `adds only, not rehearsed`. One is required when
   the plan holds a change, holds more items than `gates.rehearsal_threshold`
