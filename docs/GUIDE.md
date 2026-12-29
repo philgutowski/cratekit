@@ -5073,11 +5073,13 @@ each because a folder left out has a say in it:
   is held as you made it, since where else you put the track is not read. Taken in by
   `mirror-edits` or a full organize, it lands as ever. An edit you had made on a genre
   playlist left out, of a track that same run moved, is neither taken nor undone: the
-  next full organize names it and leaves both sides, on every run, until you file it in
-  rekordbox where you want it or undo it on Tidal. So is one you make after that run
-  and before the full one, unless Tidal's date shows it came later: then it is taken.
+  next full organize names it and leaves both sides, on every run, until you move it in
+  rekordbox to where you want it or, if it is there already, undo it on Tidal. One you
+  make after that run and before the full one can be held the same way.
 - A release Tidal replaced that a folder left out holds too is followed by the next
-  full mirror. Until then a named folder the track moved to is given the old release.
+  full mirror. But where the track moved to a named folder and Tidal still took the old
+  release there, both releases stay, named by each full organize with nothing downloaded,
+  until you take the old one off that playlist on Tidal.
 - A track Tidal refused is not checked again while a folder left out was refused it
   too, or holds it.
 

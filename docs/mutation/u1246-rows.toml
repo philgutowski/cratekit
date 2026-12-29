@@ -123,7 +123,18 @@ old = '''"left": [folder_json(one) for one in library.left],'''
 new = '''"left": [],'''
 
 [[rows]]
-id = "M13_gate_read_again"
+id = "M13_answer_warns"
+description = "an answer over a library written since says nothing on its result"
+file = "src/cratekit/organize/cli.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_folders.py::test_a_library_written_since_is_said_by_the_gate_read_again_and_by_the_answer"]
+old = '''        if run.decided:
+            area.warnings.append('''
+new = '''        if False:
+            area.warnings.append('''
+
+[[rows]]
+id = "M14_gate_read_again"
 description = "the gate read again says nothing of a library written since"
 file = "src/cratekit/cli/verbs/runs.py"
 surface = "user"
@@ -132,7 +143,7 @@ old = '''            "gate": _since_shown(state, waiting_gate(state)),'''
 new = '''            "gate": waiting_gate(state),'''
 
 [[rows]]
-id = "M14_swap_left_out"
+id = "M15_swap_left_out"
 description = "a release replaced on a folder left out too is followed there by a named run"
 file = "src/cratekit/organize/account_mirror.py"
 surface = "user"
@@ -141,7 +152,7 @@ old = '''(*said, *mirror_scope.unheard(reading.library, reading.recorded))'''
 new = '''said'''
 
 [[rows]]
-id = "M15_edit_unread_held"
+id = "M16_edit_unread_held"
 description = "an edit a named run could not read is taken as the later one"
 file = "src/cratekit/organize/mirror_scope.py"
 surface = "user"
@@ -150,7 +161,7 @@ old = '''            if at := _maybe_before(decision, moved, read):'''
 new = '''            if at := "":'''
 
 [[rows]]
-id = "M16_edit_later_taken"
+id = "M17_edit_later_taken"
 description = "an edit the account dates after a named run is held as if it came before"
 file = "src/cratekit/organize/mirror_scope.py"
 surface = "user"
@@ -159,26 +170,26 @@ old = '''return "" if since(new, "account_added") else at'''
 new = '''return at'''
 
 [[rows]]
-id = "M17_move_remembered"
+id = "M18_move_remembered"
 description = "a named run does not remember what it moved with a genre folder unread"
 file = "src/cratekit/organize/account_mirror.py"
 surface = "user"
 tests = ["tests/test_organize_mirror_folders.py::test_what_a_named_run_moves_is_remembered_before_its_first_write"]
-old = '''            ledger.record_mirror_partial(cfg, planned.name, *alone)
+old = '''            ledger.record_mirror_partial(cfg, planned.name, alone)
             mirror.apply('''
 new = '''            mirror.apply('''
 
 [[rows]]
-id = "M18_forgotten_unread"
+id = "M19_forgotten_unread"
 description = "what a named run moved is forgotten by a run that could not read every genre playlist"
 file = "src/cratekit/organize/mirror_scope.py"
 surface = "user"
 tests = ["tests/test_organize_mirror_folders.py::test_what_a_named_run_moved_is_kept_until_every_genre_playlist_is_read"]
-old = '''_genre_left(library) or edits.GENRE in unread'''
+old = '''_genre_left(library) or any(one.place.tree == edits.GENRE and one.silent for one in read)'''
 new = '''_genre_left(library)'''
 
 [[rows]]
-id = "M19_out_of_every_genre"
+id = "M20_out_of_every_genre"
 description = "a track in no genre folder named is taken off with a genre folder unread"
 file = "src/cratekit/organize/mirror_scope.py"
 surface = "user"
@@ -187,7 +198,7 @@ old = '''waits or (by_genre and partial and one not in genres and one not in fil
 new = '''waits'''
 
 [[rows]]
-id = "M20_beaten_edit_kept"
+id = "M21_beaten_edit_kept"
 description = "an edit a named run could not read is undone when rekordbox's side would win"
 file = "src/cratekit/organize/mirror_scope.py"
 surface = "user"
@@ -196,7 +207,7 @@ old = '''decision.outcome in edits.CARRIED or decision.outcome == edits.REKORDBO
 new = '''decision.outcome in edits.CARRIED'''
 
 [[rows]]
-id = "M21_filed_since_settles"
+id = "M22_filed_since_settles"
 description = "a held track filed again in rekordbox is held for ever"
 file = "src/cratekit/organize/mirror_scope.py"
 surface = "user"
@@ -205,38 +216,29 @@ old = '''return "" if since(set(decision.rekordbox) - set(decision.was), "rekord
 new = '''return at'''
 
 [[rows]]
-id = "M22_made_folder_remembered"
+id = "M23_made_folder_remembered"
 description = "what a named run puts in a folder it makes is not remembered"
 file = "src/cratekit/organize/account_mirror.py"
 surface = "user"
 tests = ["tests/test_organize_mirror_folders.py::test_what_a_named_run_puts_in_a_folder_it_makes_is_remembered_too"]
 old = '''            # AND NOW FOR A FOLDER THE WRITE MADE, dated after what it wrote.
-            ledger.record_mirror_partial(cfg, planned.name, *alone)'''
+            ledger.record_mirror_partial(cfg, planned.name, alone)'''
 new = '''            pass'''
 
 [[rows]]
-id = "M23_own_listing_counted"
-description = "a release a named run listed itself says the service never replaced it"
-file = "src/cratekit/organize/mirror_swaps.py"
-surface = "user"
-tests = ["tests/test_organize_mirror_folders.py::test_a_release_replaced_before_a_named_run_moved_it_is_followed_by_the_next_full_one"]
-old = '''one.on - one.narrow for one in heard'''
-new = '''one.on for one in heard'''
-
-[[rows]]
-id = "M24_own_refusal_asked"
-description = "a replaced release a named run was refused loses its link before it is followed"
+id = "M24_replaced_kept"
+description = "a release that may be replaced leaves the snapshot, and the new one reads as an edit"
 file = "src/cratekit/organize/mirror_scope.py"
 surface = "user"
-tests = ["tests/test_organize_mirror_folders.py::test_a_release_replaced_before_a_named_run_moved_it_is_followed_by_the_next_full_one"]
-old = '''of(recorded.values()) - {one for held in recorded.values() for one in held.narrow}'''
-new = '''of(recorded.values())'''
+tests = ["tests/test_organize_mirror_folders.py::test_a_release_replaced_where_rekordbox_took_it_off_is_no_edit_after_a_named_run"]
+old = '''stay=was.stay | stay'''
+new = '''stay=was.stay'''
 
 [[rows]]
-id = "M25_listed_release_followed"
-description = "a snapshot follows a release its playlist does not list yet"
-file = "src/cratekit/modules/outbound/ledger_settle.py"
+id = "M25_refusal_remembered"
+description = "a refusal of a release that may be replaced is remembered, and its link dropped"
+file = "src/cratekit/organize/account_mirror.py"
 surface = "user"
-tests = ["tests/test_organize_mirror_folders.py::test_a_release_replaced_before_a_named_run_moved_it_is_followed_by_the_next_full_one"]
-old = '''one if one in on else swaps.get(one, one)'''
-new = '''swaps.get(one, one)'''
+tests = ["tests/test_organize_mirror_folders.py::test_a_replaced_release_a_named_run_was_refused_is_followed_by_the_next_full_one"]
+old = '''            ledger.forget_mirror_refused(cfg, planned.name, apart)'''
+new = '''            pass'''
