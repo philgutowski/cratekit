@@ -537,8 +537,8 @@ class PairsForgotten:
                         f"rekordbox database this restore replaced, and kept all they hold of the "
                         f"account: the next crate sync pair takes no track off the account for one "
                         f"this database lacks. It puts back in rekordbox each its collection still "
-                        f"holds; one whose landing was undone waits until it is landed again. A "
-                        f"track taken off the account or a rekordbox playlist since the last sync "
+                        f"holds; one it no longer holds waits until it is landed again where a sync "
+                        f"had queued it, and is queued for download where none had. A track taken off the account or a rekordbox playlist since the last sync "
                         f"this database holds may come back"
                     ),
                 }
@@ -548,8 +548,8 @@ class PairsForgotten:
                 {
                     "code": PAIRS_KEPT,
                     "message": (
-                        f"the database was restored, and what the playlist pairs remember of the one "
-                        f"it replaced could not be let go of ({self.trouble}); repair the playlist "
+                        f"the rekordbox database is not the one it was, and what the playlist pairs "
+                        f"remember of that one could not be let go of ({self.trouble}); repair the playlist "
                         f"pairs record and read the plan of the next crate sync pair before "
                         f"approving its account gate, which may take off the account each track "
                         f"added since this database was made"
@@ -596,18 +596,19 @@ def _database_as_it_stands(cfg: config.Config) -> tuple[tuple[int, int, int] | N
 
 
 @contextmanager
-def _pairs_let_go_on_a_failure(cfg: config.Config, *, dry_run: bool) -> Iterator[None]:
+def _pairs_let_go_on_a_failure(cfg: config.Config) -> Iterator[None]:
     """Let go of the pairs' memory where a restore REPLACED the database and then failed (U1220).
 
     A transfer beside the database's own, or a step after it, can fail with the database already
-    another one, and the next sync would read each track it lacks as taken out. A failure that
-    left the database as it was leaves the pairs as they were.
+    another one, and the next sync would read each track it lacks as taken out. So can one that
+    cleared a log holding what was not yet in the database. A failure that left the database as
+    it was, and so every dry run, leaves the pairs as they were.
     """
     before = _database_as_it_stands(cfg)
     try:
         yield
     except BaseException as error:
-        if dry_run or _database_as_it_stands(cfg) == before:
+        if _database_as_it_stands(cfg) == before:
             raise
         said = " ".join(one["message"] for one in _forget_pairs(cfg).warnings())
         if not said:
@@ -617,7 +618,10 @@ def _pairs_let_go_on_a_failure(cfg: config.Config, *, dry_run: bool) -> Iterator
             raise
         told = error.declared_cause
         raise CratekitError(
-            replace(told, message=f"{told.message} The database was replaced before that: {said}.")
+            replace(
+                told,
+                message=f"{told.message.rstrip('. ')}. The database had changed before that: {said}.",
+            )
         ) from error.__cause__
 
 
@@ -649,7 +653,7 @@ def restore_under_one_session(
         analysis_roots=watched,
         identity_provider=identity_provider,
         mount_enumerator=mount_enumerator,
-    ) as held, _pairs_let_go_on_a_failure(cfg, dry_run=dry_run):
+    ) as held, _pairs_let_go_on_a_failure(cfg):
         transferred: tuple[str, ...] = ()
         missing: tuple[str, ...] = ()
         arrived: dict[str, Any] = {}
