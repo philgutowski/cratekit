@@ -1328,3 +1328,15 @@ The same for a track a second stop added, whose place the first stop's moves do 
 **Measured cost.** Driven on made up issues: the order of two cards changed, the audit printed a contradiction, the label was written. The card offered is still the owner's and nothing of the other body is printed. All 1,266 issues on the live board on 2026-12-29 were the owner's, so no live board shows it. All four predate the unit but the last line.
 
 **Closes when:** those four read only the cards the owner opened. Ledger only: nothing is lost, no card is offered that should not be, and no live card is of this kind.
+
+---
+
+## R-3263. Back online with a sheet open, Sift's deck waits for its own retry, up to about half a minute
+
+**Found:** at the review of #2010, U1228, 2026-12-29.
+
+**The mechanism.** The `online` listener at the end of `src/cratekit/swipe/web/app.js` asks the deck to look again only where the screen is `deck`, so a connection that returns while any sheet covers the deck asks for nothing. The deck then waits for the queue's own retry, which backs off to 30 seconds. U1228 left it, since its card changes the page for Stats alone and this is the same under all four sheets.
+
+**Measured cost.** Driven in Chromium against the fake, with an empty pack and the retries backed off: with no sheet open the card shows at once; with the source sheet or Stats open, and closed 0.7 seconds after the connection came back, the deck went on loading for about 31 seconds more. Nothing is lost and the deck recovers alone. The same on `main` before U1228.
+
+**Closes when:** the listener reads `deckShown()`, which the reviewer drove in a copy and which showed the card at once under both sheets, with a scenario over every sheet. Ledger only.
