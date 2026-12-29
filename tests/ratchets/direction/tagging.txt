@@ -1,0 +1,24 @@
+# What tagging imports from a feature above it in PACKAGE_ORDER (U1227): a module pair, then each
+# name used over it. Lines only leave. After removing an import, run
+#   .venv/bin/python scripts/refactor_measure.py direction --refresh
+# A line is written by hand to follow a module renamed or split, or on the orchestrator's yes
+# with a dated reason here.
+tagging.cli > label.harvest
+tagging.cli > label.harvest labels_from_copyright
+tagging.cli > label.registry
+tagging.cli > label.registry LabelEntry
+tagging.cli > label.registry Registry
+tagging.cli > label.registry RegistryStore
+tagging.cli > label.registry slug
+tagging.cli > label.verify
+tagging.cli > label.verify credit_names
+tagging.peak > organize.account_mirror
+tagging.peak > organize.account_mirror resolve_path
+tagging.peak > organize.mirror_edits
+tagging.peak > organize.mirror_edits Change
+tagging.peak > organize.mirror_edits PEAK_RECORD_KEY
+tagging.peak > organize.mirror_edits PeakMove
+tagging.peak > organize.mirror_edits Planned
+tagging.peak > organize.mirror_edits peak_place
+tagging.peak > organize.mirror_edits plan_peak_moves
+tagging.peak > organize.mirror_edits write

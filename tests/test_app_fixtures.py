@@ -653,8 +653,8 @@ SYNC_ENDINGS: dict[str, tuple[Callable[..., None], str | None]] = {
     "sync_land_acknowledgment": (sync_to_the_acknowledgment, "backup-acknowledgment-missing"),
     "sync_land_nothing": (sync_with_nothing_to_land, "missing"),
     "sync_land_open_passes": (sync_with_open_passes, "sync"),
-    # Refused before the chain began, so its envelope carries no summary.
-    "sync_land_refused": (sync_refused_with_rekordbox_open, None),
+    # Refused before its first step, which it names as any stop does (U1226).
+    "sync_land_refused": (sync_refused_with_rekordbox_open, "preflight"),
 }
 
 

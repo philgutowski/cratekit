@@ -114,11 +114,13 @@
             {
               "account": "GIG READY Opener",
               "account_adds": 0,
+              "account_moves": 0,
               "account_removes": 0,
               "acquire": 0,
               "on_hold": 0,
               "pair": "rekordbox-playlist-fixture-2",
               "rekordbox_adds": 0,
+              "rekordbox_moves": 0,
               "rekordbox_removes": 1,
               "twin": "Opener",
               "writes": true
@@ -140,6 +142,10 @@
             "rehearsal_digest": "digest-fixture-1",
             "rehearsal_run": "run-fixture-pair",
             "verdict": "equal"
+          },
+          "tracks that change place": {
+            "account": 0,
+            "rekordbox": 0
           }
         },
         "writes_database": true

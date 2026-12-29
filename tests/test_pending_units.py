@@ -527,6 +527,7 @@ def _issue(number: int, title: str, *, closed: bool, unit: bool, body: str = "")
         "state": "CLOSED" if closed else "OPEN",
         "body": body,
         "labels": [{"name": "unit"}] if unit else [],
+        "author": {"login": "owner"},
     }
 
 

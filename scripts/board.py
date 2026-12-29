@@ -129,6 +129,14 @@ def short_of_count(rows: list, total, what: str) -> None:
         )
 
 
+def by_owner(row: dict) -> bool:
+    """True when GitHub marks this REST issue or comment as the repository owner's (U1221).
+
+    Read off the field GitHub sends, never the text; a row without it is not the owner's.
+    """
+    return row.get("author_association") == "OWNER"
+
+
 def load_issues() -> list[dict]:
     # Counted BEFORE the read, so an issue filed between the two is never refused.
     try:
@@ -145,10 +153,14 @@ def load_issues() -> list[dict]:
         "all",
         "--limit",
         str(READ_LIMIT),
-        "--json", "number,title,state,body,labels", parse=True,
+        "--json", "number,title,state,body,labels,author", parse=True,
     )
     whole(issues, "issue")
     short_of_count(issues, int(total) if total.isdigit() else total, "issue")
+    # This read carries the opener's login and not the association REST sends.
+    owner = repo_slug()[0].lower()
+    for row in issues:
+        row["owners"] = ((row.get("author") or {}).get("login") or "").lower() == owner
     return issues
 
 
@@ -163,6 +175,7 @@ def load_issues_rest() -> list[dict]:
             "state": str(row.get("state", "")).upper(),
             "body": row.get("body") or "",
             "labels": [{"name": label["name"]} for label in row.get("labels") or []],
+            "owners": by_owner(row),
         }
         for row in rows
         if "pull_request" not in row
@@ -208,7 +221,7 @@ def build_graph(issues: list[dict]) -> dict:
         by_number[issue["number"]] = {
             "number": issue["number"], "title": issue["title"],
             "closed": issue["state"] == "CLOSED", "labels": labels, "unit": is_unit,
-            "attended": "attended" in labels,
+            "attended": "attended" in labels, "owners": bool(issue.get("owners")),
             "deps": parse_deps(issue["body"]) if is_unit else closes_with(issue["body"]),
             "needs": parse_needs(issue["body"]), "body": issue["body"], "unblocks": [],
         }
@@ -234,6 +247,21 @@ def build_graph(issues: list[dict]) -> dict:
             d for d in (node["deps"] or []) if d in by_number and not by_number[d]["closed"]
         ]
     return by_number
+
+
+#: Why a card is never offered, whatever its labels say (U1221).
+NOT_OWNERS = "not opened by the repository's owner, so no session takes it"
+
+
+def split_owners(cards: list[dict]) -> list[dict]:
+    """The cards the owner opened; the others are listed with why, never offered."""
+    others = [n for n in cards if not n["owners"]]
+    if others:
+        print(f"Set aside, {NOT_OWNERS}:")
+        for node in others:
+            print(f"  #{node['number']:<4} {node['title'][:72]}")
+        print()
+    return [n for n in cards if n["owners"]]
 
 
 def derive_status(node: dict, current: str | None) -> str:
@@ -601,7 +629,7 @@ def cmd_next(args) -> int:
     held = {number for number, item in items.items() if item.get("status") in UNDERWAY}
     in_progress = [n for n in graph.values() if n["number"] in held]
     busy = {n["number"] for n in in_progress}
-    ready = [n for n in ready if n["number"] not in busy]
+    ready = split_owners([n for n in ready if n["number"] not in busy])
     ready.sort(key=lambda n: (-n["reach"], -len(n["unblocks"]), n["number"]))
 
     if in_progress:
@@ -640,6 +668,9 @@ def cmd_show(args) -> int:
     print(f"state: {'closed' if node['closed'] else 'open'}")
     if node["open_deps"]:
         print(f"blocked by: {', '.join('#' + str(d) for d in node['open_deps'])}")
+    if not node["owners"]:
+        print(f"\nThe body is not printed: {NOT_OWNERS}.")
+        return 1
     print(f"\n{node['body']}")
     return 0
 
@@ -662,6 +693,8 @@ def cmd_start(args) -> int:
     node = _issue(graph, args.number)
     if node["closed"]:
         raise Fail(f"#{args.number} is already closed")
+    if not node["owners"]:
+        raise Fail(f"#{args.number} is {NOT_OWNERS}")
     if node["open_deps"]:
         blockers = ", ".join(f"#{d} ({graph[d]['title'].split(':')[0]})" for d in node["open_deps"])
         raise Fail(f"#{args.number} is blocked by {blockers}. Pick something ready.")
@@ -1379,7 +1412,7 @@ STALE_HOURS = 8
 # What the cloud takes, in the order it takes them; the rest is never offered.
 CLOUD_TAKE = ("answered", "resume", "ready")
 CLOUD_SKIP = ("underway", "waiting-on-phillip", "set-aside", "landed-open", "blocked", "attended",
-              "on-hold")
+              "on-hold", "not-owners")
 # Phillip's hold on a card, a label every builder reads (U1015): never offered
 # until he takes the label off, so a paused card is never resumed as stale.
 HOLD_LABEL = "on-hold"
@@ -1427,6 +1460,8 @@ def _when(comment: dict) -> str:
 def cloud_state(node: dict, comments: list[dict]) -> tuple[str, str]:
     """A card's cloud state and why, from its comments: the session's last heading
     is its hold, and a later comment without the footer is the person's reply."""
+    if not node["owners"]:
+        return "not-owners", NOT_OWNERS
     if node["attended"]:
         return "attended", "needs Phillip at the machine"
     if HOLD_LABEL in node["labels"]:
@@ -1476,9 +1511,25 @@ def _hours_since(stamp: str) -> float | None:
     return (datetime.now(timezone.utc) - then).total_seconds() / 3600
 
 
-def load_comments(number: int) -> list[dict]:
+def load_comments(number: int) -> tuple[list[dict], int]:
+    """A card's comments by the repository's owner, and how many others were set aside.
+
+    Every reader of a comment goes through here (U1221). A session's comments are the
+    owner's too, since every builder posts through the owner's account.
+    """
     owner, name = repo_slug()
-    return rest_pages(f"repos/{owner}/{name}/issues/{number}/comments", f"#{number} comment")
+    rows = rest_pages(f"repos/{owner}/{name}/issues/{number}/comments", f"#{number} comment")
+    kept = [row for row in rows if by_owner(row)]
+    return kept, len(rows) - len(kept)
+
+
+def cmd_comments(args) -> int:
+    """The owner's comments on one card, oldest first, and the count of any others."""
+    kept, aside = load_comments(args.number)
+    for comment in sorted(kept, key=_when):
+        print(f"--- {_when(comment)}\n{comment.get('body') or ''}\n")
+    print(f"#{args.number}: {len(kept)} comment(s) by the repository's owner, {aside} set aside.")
+    return 0
 
 
 def cloud_branch(node: dict) -> str:
@@ -1528,7 +1579,12 @@ def cmd_cloud(args) -> int:
     if not cards:
         print("No open unit or residual card. Nothing is the cloud's.")
         return 0
-    comments = {n["number"]: load_comments(n["number"]) for n in cards}
+    comments, aside = {}, {}
+    for number in (n["number"] for n in cards):
+        comments[number], aside[number] = load_comments(number)
+    if any(aside.values()):
+        print("Comments set aside, not by the repository's owner, who can look on GitHub: "
+              + ", ".join(f"#{n} ({count})" for n, count in aside.items() if count) + "\n")
     states = {n["number"]: cloud_state(n, comments[n["number"]]) for n in cards}
     held = [n for n in cards if states[n["number"]][0] == "underway"]
     twice = [n for n in held if started_twice(comments[n["number"]])]
@@ -1598,8 +1654,9 @@ def _needs_rank(needs: set[str] | None) -> tuple:
 def cmd_local(args) -> int:
     """The work only Phillip's Mac can do: every open card labelled attended."""
     graph = build_graph(load_issues())
-    cards = sorted((n for n in graph.values() if n["attended"] and not n["closed"]),
-                   key=lambda n: n["number"])
+    cards = split_owners(sorted(
+        (n for n in graph.values() if n["attended"] and not n["closed"]),
+        key=lambda n: n["number"]))
     if not cards:
         print("Nothing waits on your Mac.")
         return 0
@@ -1646,6 +1703,8 @@ def main() -> int:
 
     command("next", "the ready queue, ranked by leverage", cmd_next)
     command("show", "print one issue's brief", cmd_show, number=True)
+    command("comments", "print the owner's comments on one card, oldest first, and count any others",
+            cmd_comments, number=True)
     command("start", "branch and mark In Progress", cmd_start, number=True)
     command("sync", "make the board match the repository", cmd_sync)(
         "--labels-only", action="store_true",

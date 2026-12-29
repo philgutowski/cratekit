@@ -1,4 +1,4 @@
-"""R-3072, R-3099: a track Tidal withdrew that is back last with no title moves no row while nothing else moved. D1 applies."""
+"""R-3072, R-3099, R-3150, R-3151: a track Tidal withdrew that is back last with no title moves no row while nothing else moved. D1 applies."""
 
 from __future__ import annotations
 
@@ -907,6 +907,320 @@ def test_an_order_made_on_tidal_after_a_stop_leads_though_it_is_the_one_the_trac
     _reads_and_settles(four, "1243")
 
 
+# R-3150: a sync that stops after the one that skipped a side
+
+
+def _stopped_after_a_skip(pair: Twice, skipped: str, *, gone: str = "3", tidal: str = "1243", puts: str = "51234", **stop):
+    """The card: 3 back last over a skipped sync, 5 put first in rekordbox, and that sync stopped at its add."""
+    _back_over_a_skip(pair, gone, tidal, skipped)
+    pair.puts(*puts, add=("5",))
+    pair.stopped_by(**{"lands": True, **({} if "move" in stop else {"add": 1}), **stop})
+    pair.right()
+
+
+@pytest.mark.parametrize("skipped", ("rekordbox", "account"))
+@pytest.mark.parametrize("rekordbox", ("apply", "skip"))
+@pytest.mark.parametrize(
+    "stop", ({"add": 1}, {"add": 1, "lands": False}, {"move": 1}), ids=str
+)
+def test_one_that_reads_after_a_stop_that_came_after_a_skipped_side_keeps_its_place(four, skipped, rekordbox, stop):
+    """Both sides ended 5, 1, 2, 4, 3, as the stopped order had it on Tidal."""
+    _stopped_after_a_skip(four, skipped, rekordbox=rekordbox, **stop)
+    _reads_and_settles(four, "51234")
+
+
+@pytest.mark.parametrize("rekordbox", ("apply", "skip"))
+@pytest.mark.parametrize(
+    ("gone", "tidal", "puts"), (("1", "2341", "51234"), ("23", "1423", "51234"), ("3", "1243", "12345"))
+)
+def test_the_same_for_others_withdrawn_and_other_places_owed(four, gone, tidal, puts, rekordbox):
+    _stopped_after_a_skip(four, "rekordbox", gone=gone, tidal=tidal, puts=puts, rekordbox=rekordbox)
+    _reads_and_settles(four, puts)
+
+
+@pytest.mark.parametrize("skipped", ("rekordbox", "account"))
+@pytest.mark.parametrize("then", (("rekordbox",), ("account",), ("rekordbox", "account"), ("account", "rekordbox")))
+@pytest.mark.parametrize("read", (True, False))
+def test_a_second_sync_that_skips_a_side_after_the_stop_says_the_row_again(four, skipped, then, read):
+    _stopped_after_a_skip(four, skipped)
+    if read:
+        _reads(four)
+    for side in then:
+        _skipping(side)
+        assert four.held == ["5", "1", "2", "3", "4"] and four.pair().order_left.returned == ("t3",)
+    _reads_and_settles(four, "51234")
+
+
+@pytest.mark.parametrize("rekordbox", ("apply", "skip"))
+def test_one_still_with_no_title_as_the_stop_is_finished_keeps_its_place(four, rekordbox):
+    _stopped_after_a_skip(four, "rekordbox", rekordbox=rekordbox)
+    _stays(four, "51234", "51243")
+    _reads_and_settles(four, "51234")
+
+
+@pytest.mark.parametrize("skipped", ("rekordbox", "account"))
+@pytest.mark.parametrize(
+    ("last", "ends"),
+    (("31245", "31245"), ("41235", "41235"), ("12453", "12453"), ("15243", "15234")),
+    ids=("itself", "another it was synced with", "itself or the one added, not known which", "the one added alone"),
+)
+def test_a_track_moved_on_tidal_after_the_stop_is_followed(four, skipped, last, ends):
+    """Its row stays only where nothing says a person moved it past another: Tidal's order leads each."""
+    _back_over_a_skip(four, "3", "1243", skipped)
+    four.puts("5", "1", "2", "3", "4", add=("5",))
+    _stops_before_a_move(four, rekordbox="apply")
+    _on_tidal(four, last)
+    _reads_and_settles(four, ends)
+
+
+@pytest.mark.parametrize(
+    ("stop", "last"),
+    (({"add": 1}, "12453"), ({"move": 1}, "45123")),
+    ids=("itself past the one added, which no answer said landed", "another it was synced with, after a move"),
+)
+def test_a_move_on_tidal_the_finish_of_the_stop_takes_back_ends_as_before(four, stop, last):
+    """The stopped order is finished over it, as with every track read, and Tidal's place for 3 with it."""
+    _stopped_after_a_skip(four, "rekordbox", **stop)
+    _back(four, last)
+    if "move" in stop:
+        _stays(four, "51234", last)
+    _reads_and_settles(four, "51243")
+
+
+def test_one_keeps_its_place_with_the_stopped_moves_half_done(four):
+    """Tidal stands as no person and no whole write left it, others it was synced with among those moved."""
+    _stopped_after_a_skip(four, "rekordbox", puts="12534", move=2)
+    assert four.provider.members == ["t2", "t5", "t1", "t4", "t3"]
+    _stays(four, "12534", "25143")
+    _reads_and_settles(four, "12534")
+
+
+@pytest.mark.parametrize("skipped", ("rekordbox", "account"))
+def test_a_row_moved_in_rekordbox_after_the_stop_leads(four, skipped):
+    _stopped_after_a_skip(four, skipped)
+    four.puts("5", "3", "1", "2", "4")
+    _reads_and_settles(four, "53124")
+
+
+@pytest.mark.parametrize("rekordbox", ("apply", "skip"))
+@pytest.mark.parametrize("gone, tidal, puts", (("2", "1342", "12534"), ("3", "1243", "12354"), ("3", "1243", "12534")))
+def test_a_row_the_stop_added_beside_it_stands_where_rekordbox_has_the_two(four, gone, tidal, puts, rekordbox):
+    """Nobody placed 5 on Tidal: the stop added it, and with no title there the first ended 1, 5, 2, 3, 4."""
+    _back_over_a_skip(four, gone, tidal, "account")
+    four.puts(*puts, add=("5",))
+    _stops_before_a_move(four, rekordbox=rekordbox)
+    four.right()
+    _reads_and_settles(four, puts)
+
+
+def test_a_second_stop_keeps_its_place_too(four):
+    _stopped_after_a_skip(four, "rekordbox")
+    four.puts("5", "1", "6", "2", "3", "4", add=("6",))
+    four.stopped_by(lands=True, add=1)
+    _reads_and_settles(four, "516234")
+
+
+def test_a_stop_with_no_side_skipped_before_it_names_none(four):
+    """As it was: only a sync that skipped a side says which rows it left."""
+    _withdrawn(four, "3")
+    _back(four, "1243", "3")
+    four.puts("5", "1", "2", "3", "4", add=("5",))
+    four.stopped_by(lands=True, add=1)
+    four.right()
+    _skipping("rekordbox")
+    assert four.pair().order_left.returned == ()
+
+
+def test_the_gate_of_the_sync_that_finishes_the_stop_says_the_row_stays(four):
+    _stopped_after_a_skip(four, "rekordbox")
+    _reads(four)
+    _code, asked = drive(["sync", "pair"])
+    (fact,) = [str(one) for key, one in asked["cause"]["detail"]["shown"].items() if key.startswith("pair ")]
+    assert "keeps its place in rekordbox and the account's order is written to match" in fact
+
+
+def test_one_withdrawn_again_after_the_stop_is_still_said_and_then_goes_where_tidal_has_it(four):
+    """A sync read the list without it, so whether Tidal or a person put it back last is not known. As it was."""
+    _stopped_after_a_skip(four, "rekordbox")
+    four.world.account.withdrawn.add("t3")
+    four.provider.members.remove("t3")
+    _skipping("account")
+    assert four.held == ["5", "1", "2", "3", "4"] and four.pair().order_left.returned == ("t3",)
+    _back(four, "12453")
+    _reads_and_settles(four, "51243")
+
+
+@pytest.mark.parametrize(
+    ("tidal", "rows", "held_then", "ends"),
+    (
+        ("1253x", "12x53", "12x3", "125x3"),
+        ("5123x", "51x23", "1x23", "51x23"),
+        ("123x5", "12x53", "12x3", "12x35"),
+        ("12x5", "125x", "12x", "12x5"),
+    ),
+)
+def test_with_no_stop_on_record_a_new_row_beside_one_left_goes_where_it_did(tidal, rows, held_then, ends):
+    """The ends of R-3099, read off it: only a stopped sync's own adds go by rekordbox's order."""
+    placed = pair_plan._with_rows_left(
+        tidal.replace("x", ""), rows, tidal, {"x"}, reads={"x"}, held_then=set(held_then)
+    )
+    assert "".join(placed) == ends
+
+
+@pytest.mark.parametrize("stopped", (True, False))
+def test_only_beside_a_stop_does_a_syncs_own_add_go_by_rekordboxs_order(four, monkeypatch, stopped):
+    _back_over_a_skip(four, "3", "1243", "rekordbox")
+    four.puts("1", "2", "3", "5", "4", add=("5",))
+    if stopped:
+        _stops_before_a_move(four)
+    else:
+        _skipping("rekordbox")
+    four.right()
+    _reads(four)
+    given, asked = pair_plan._with_rows_left, []
+    monkeypatch.setattr(pair_plan, "_with_rows_left", lambda *a, **said: asked.append(said.get("own")) or given(*a, **said))
+    _skipping("rekordbox")
+    assert asked and any(asked) is stopped
+
+
+def test_after_a_stop_and_a_skipped_sync_one_added_since_and_moved_leads_as_with_no_stop(four):
+    """R-3099's rule there, stop or none: 5 was known to that sync, so moved since it takes the row along."""
+    _stopped_after_a_skip(four, "account")
+    _skipping("rekordbox")
+    assert four.provider.members == ["t5", "t1", "t2", "t4", "t3"] and four.pair().order_left.returned == ("t3",)
+    _back(four, "15243")
+    _reads_and_settles(four, "15243")
+
+
+@pytest.mark.parametrize("skipped", ("rekordbox", "account"))
+@pytest.mark.parametrize("stop", ({"add": 1}, {"add": 1, "lands": False}, {"move": 1}), ids=str)
+@pytest.mark.parametrize("then", ("", "rekordbox"))
+def test_another_a_person_took_off_tidal_and_put_back_last_after_the_stop_leads(four, skipped, stop, then):
+    """3 was off Tidal as the stop came, so no order kept says where it stood: last is where a person put it."""
+    _back_over_a_skip(four, "4", "1234", skipped)
+    four.provider.members.remove("t3")
+    _skipping("rekordbox")
+    four.puts("5", "1", "2", "3", "4", add=("5",))
+    four.stopped_by(**{"lands": True, "rekordbox": "skip", **stop})
+    if then:
+        four.right()
+        _skipping(then)
+    four.provider.members.append("t3")
+    _reads(four)
+    four.right()
+    exited(sync())
+    assert four.held == ["5", "1", "2", "4", "3"]
+
+
+@pytest.mark.parametrize("skipped", ("rekordbox", "account"))
+@pytest.mark.parametrize("then", ("", "rekordbox"))
+def test_another_a_person_took_off_tidal_and_put_back_last_before_the_stop_leads(four, skipped, then):
+    _back_over_a_skip(four, "4", "1234", skipped)
+    four.provider.members.remove("t3")
+    _skipping("rekordbox")
+    four.provider.members.append("t3")
+    four.puts("5", "1", "2", "3", "4", add=("5",))
+    four.stopped_by(lands=True, rekordbox="skip", add=1)
+    four.right()
+    if then:
+        _skipping(then)
+    _reads_and_settles(four, "51243")
+
+
+def _lists(pair: Twice, order: str) -> None:
+    pair.provider.members[:] = [f"t{one}" for one in order]
+
+
+@pytest.mark.parametrize("between", ("", "rekordbox", "account"))
+@pytest.mark.parametrize("moved", ("35124", "25143"))
+def test_a_move_on_tidal_a_sync_after_the_stop_read_leads_though_put_back(four, between, moved):
+    """That sync leaves the pair out, a reading of the list all it keeps: 3, or 2, is a person's then."""
+    _stopped_after_a_skip(four, "rekordbox", move=1)
+    order = "".join(one[1:] for one in four.provider.members)
+    _lists(four, moved)
+    if between:
+        _skipping(between)
+    else:
+        exited(sync())
+    assert four.pair().readings or between
+    _lists(four, order)
+    _reads_and_settles(four, "51243")
+
+
+@pytest.mark.parametrize("skips", ((), ("account",), ("rekordbox",)))
+def test_one_keeps_its_place_over_a_sync_after_the_stop_that_read_an_order_the_stop_left(four, skips):
+    """The list from before its move served again, which that sync keeps: it says nothing of a person."""
+    _stopped_after_a_skip(four, "rekordbox", move=1)
+    left = "".join(one[1:] for one in four.provider.members)
+    _lists(four, "12435")
+    exited(sync())
+    assert four.pair().readings == (("t1", "t2", "t4", "t3", "t5"),)
+    _lists(four, left)
+    for side in skips:
+        _skipping(side)
+        four.right()
+    _reads_and_settles(four, "51234")
+
+
+@pytest.mark.parametrize("between", ("rekordbox", "account"))
+def test_one_keeps_its_place_over_two_stops_with_a_side_skipped_between(four, between):
+    """The later stop's order is the one Tidal is read against."""
+    _stopped_after_a_skip(four, "rekordbox")
+    _skipping(between)
+    four.puts("6", "5", "1", "2", "3", "4", add=("6",))
+    four.stopped_by(lands=True, add=1)
+    four.right()
+    _reads_and_settles(four, "651234")
+
+
+@pytest.mark.parametrize("before", (True, False))
+@pytest.mark.parametrize("lands", (True, False))
+@pytest.mark.parametrize(
+    ("gone", "tidal", "off", "skipped", "ends"),
+    (
+        ("3", "1243", "3", "rekordbox", "51243"),
+        ("3", "1243", "3", "account", "51243"),
+        ("23", "1423", "4", "rekordbox", "51423"),
+        ("3", "1243", "2", "rekordbox", "51243"),
+    ),
+)
+def test_any_track_a_sync_read_the_list_without_leads_where_it_is_put_back(
+    four, before, lands, gone, tidal, off, skipped, ends
+):
+    """The withdrawn one itself among them, before the stop or after it: that place is a person's, so as it was."""
+    def taken_off_and_put_back() -> None:
+        four.provider.members.remove(f"t{off}")
+        _skipping(skipped)
+        at = four.provider.members.index("t1") + 1 if off not in gone else len(four.provider.members)
+        four.provider.members.insert(at, f"t{off}")
+
+    _back_over_a_skip(four, gone, tidal, "rekordbox")
+    if before:
+        taken_off_and_put_back()
+    four.puts("5", "1", "2", "3", "4", add=("5",))
+    four.stopped_by(lands=lands, add=1)
+    four.right()
+    if not before:
+        taken_off_and_put_back()
+    _reads_and_settles(four, ends)
+
+
+@pytest.mark.parametrize(("skipped", "ends"), (("rekordbox", "235417"), ("account", "234175")))
+def test_a_move_after_the_stop_of_one_added_since_the_last_whole_sync_is_followed(four, skipped, ends):
+    """7 was read by the skipped sync alone. Without it asked about, 1 stayed and the move of 7 was undone."""
+    _withdrawn(four, "1")
+    _back(four, "2341", "1")
+    _lists(four, "27341")
+    _skipping("account")
+    four.puts(*four.held[:-1], "5", four.held[-1], add=("5",))
+    _stops_before_a_move(four, rekordbox="apply")
+    _lists(four, "234175")
+    _reads(four, "7")
+    four.right()
+    _skipping(skipped)
+    _reads_and_settles(four, ends)
+
+
 # R-3115: rekordbox back in the last whole sync's order after a sync that skipped a side
 
 
@@ -924,3 +1238,373 @@ def test_one_the_service_put_last_is_owed_no_place_over_a_later_tidal_order(four
     exited(sync())
     assert "".join(four.held) == tidal
     _reads_and_settles(four, tidal)
+
+
+# R-3151: a sync that skipped a side was the first to miss it
+
+
+def _missed_over_a_skip(pair: Twice, gone: str, *skipped: str) -> None:
+    """The service withdraws those, and each sync that misses them skips a side, or none does."""
+    pair.right()
+    for row in gone:
+        pair.world.account.withdrawn.add(f"t{row}")
+        pair.provider.members.remove(f"t{row}")
+    for side in skipped:
+        pair.right()
+        _skipping(side)
+    if not skipped:
+        exited(sync())
+    assert pair.held == ["1", "2", "3", "4"]
+
+
+def _named(pair: Twice) -> tuple[str, ...]:
+    """The tracks the order a skipped sync kept says are to keep their rows' places."""
+    return pair.pair().order_left.returned
+
+
+@pytest.mark.parametrize("skipped", (*SKIPS, ()))
+@pytest.mark.parametrize("reads", (True, False))
+@pytest.mark.parametrize(
+    "gone, tidal, ends",
+    (("3", "1243", "1234"), ("3", "51243", "51234"), ("1", "2341", "1234"), ("23", "1423", "1234")),
+)
+def test_one_a_skipped_side_was_first_to_miss_keeps_its_place_back_last(four, gone, tidal, ends, reads, skipped):
+    """The first is the card's: both sides ended 1, 2, 4, 3, but where no side was skipped."""
+    _missed_over_a_skip(four, gone, *skipped)
+    _back(four, tidal, *("" if reads else gone))
+    if not reads:
+        _stays(four, ends, tidal)
+    _reads_and_settles(four, ends)
+
+
+@pytest.mark.parametrize("skipped", ("rekordbox", "account"))
+@pytest.mark.parametrize("reads", (True, False))
+def test_one_missed_over_a_skipped_side_and_back_at_another_keeps_its_place(four, reads, skipped):
+    _missed_over_a_skip(four, "3", "rekordbox")
+    assert _named(four) == ("t3",)
+    _back(four, "1243", *("" if reads else "3"))
+    _skipping(skipped)
+    assert four.held == ["1", "2", "3", "4"]
+    _reads_and_settles(four, "1234")
+
+
+def test_a_whole_sync_after_the_skipped_one_keeps_it_off_as_ever(four):
+    _missed_over_a_skip(four, "3", "rekordbox")
+    exited(sync())
+    assert four.pair().order_left is None and four.pair().kept_off == ("t3",)
+    _back(four, "1243")
+    _reads_and_settles(four, "1234")
+
+
+@pytest.mark.parametrize("reads", (True, False))
+def test_one_a_person_takes_off_tidal_and_puts_back_last_over_a_skipped_side_goes_last(four, reads):
+    """The catalogue offers it, so no service withdrew it."""
+    four.takes_off("account", "3")
+    _skipping("rekordbox")
+    assert _named(four) == ()
+    _back(four, "1243", *("" if reads else "3"))
+    exited(sync())
+    _reads_and_settles(four, "1243")
+
+
+@pytest.mark.parametrize("skipped", ("rekordbox", "account"))
+@pytest.mark.parametrize("gone, doubt", (("3", "3"), ("34", "4")))
+def test_one_the_catalogue_cannot_answer_for_is_not_said_withdrawn_nor_is_one_beside_it(four, gone, doubt, skipped):
+    """A person may have taken it off. The other named alone, the two would end as 3, 4, which Tidal does not list."""
+    four.world.account.offer_unknown.add(f"t{doubt}")
+    _missed_over_a_skip(four, gone, skipped)
+    assert _named(four) == ()
+    four.world.account.offer_unknown.clear()
+    tidal = "1243"
+    _back(four, tidal)
+    _reads_and_settles(four, tidal)
+
+
+@pytest.mark.parametrize("skipped", ("rekordbox", "account"))
+@pytest.mark.parametrize("tidal", ("2143", "3124", "1324"))
+def test_an_order_made_on_tidal_since_it_was_missed_leads(four, tidal, skipped):
+    _missed_over_a_skip(four, "3", skipped)
+    _back(four, tidal)
+    _reads_and_settles(four, tidal)
+
+
+@pytest.mark.parametrize("skipped", ("rekordbox", "account"))
+@pytest.mark.parametrize("before", (True, False))
+def test_an_order_made_in_rekordbox_beside_one_missed_leads(four, before, skipped):
+    """Made before the sync that missed it or after."""
+    if not before:
+        _missed_over_a_skip(four, "3", skipped)
+    four.puts("4", "3", "1", "2")
+    if before:
+        four.world.account.withdrawn.add("t3")
+        four.provider.members.remove("t3")
+        _skipping(skipped)
+        assert _named(four) == ()
+    _back(four, "".join(one[1:] for one in four.provider.members) + "3")
+    _reads_and_settles(four, "4312")
+
+
+@pytest.mark.parametrize("why", ("one in doubt", "a row put in for one"))
+def test_one_missed_beside_one_already_named_takes_its_name_from_it_never(four, why):
+    """As it was for the one back since: what is not known of 4 says nothing of 3."""
+    _back_over_a_skip(four, "3", "1243", "rekordbox")
+    assert _named(four) == ("t3",)
+    if why == "one in doubt":
+        four.world.account.offer_unknown.add("t4")
+    else:
+        _replaced(four, "4", "9", "1", "2", "3", "9")
+    four.world.account.withdrawn.add("t4")
+    four.provider.members.remove("t4")
+    _skipping("rekordbox")
+    assert _named(four) == ("t3",)
+
+
+@pytest.mark.parametrize("times", (1, 2))
+@pytest.mark.parametrize("gone, tidal", (("2", "1342"), ("3", "1243")))
+def test_one_a_person_had_moved_on_tidal_before_it_was_missed_goes_where_they_put_it(four, gone, tidal, times):
+    """Rekordbox was not given that move yet, nor does a second sync that misses it forget it.
+
+    Of 3 and 4, which traded places, either may be the one moved.
+    """
+    _on_tidal(four, tidal)
+    _skipping("rekordbox")
+    four.world.account.withdrawn.add(f"t{gone}")
+    four.provider.members.remove(f"t{gone}")
+    for _ in range(times):
+        four.right()
+        _skipping("account")
+        assert _named(four) == ()
+    _back(four, tidal)
+    _reads_and_settles(four, tidal)
+
+
+@pytest.mark.parametrize("times", (1, 2))
+def test_an_order_made_on_tidal_by_the_sync_that_missed_it_leads(four, times):
+    """As it does where a whole sync was the first to miss it."""
+    four.provider.members[:] = ["t2", "t4", "t1"]
+    four.world.account.withdrawn.add("t3")
+    for _ in range(times):
+        four.right()
+        _skipping("rekordbox")
+        assert _named(four) == ()
+    _back(four, "2413")
+    _reads_and_settles(four, "2413")
+
+
+@pytest.mark.parametrize("doubt", (True, False))
+def test_one_a_whole_sync_kept_off_is_named_by_no_skipped_one_after(four, doubt):
+    """As it was: that sync keeps one the catalogue could not answer for too, which a person may have taken off."""
+    if doubt:
+        four.world.account.offer_unknown.add("t3")
+    _withdrawn(four, "3")
+    four.puts("1", "2", "3", "4", "5", add=("5",))
+    _skipping("rekordbox")
+    assert _named(four) == ()
+    _back(four, "12453")
+    _reads_and_settles(four, "12453")
+
+
+@pytest.mark.parametrize("before", ("whole", "skipped", "unread", "missed"))
+@pytest.mark.parametrize("gone, tidal, off, ends", (("2", "13542", "3", "1254"), ("3", "12453", "4", "1235")))
+def test_a_row_taken_off_behind_the_held_one_lets_no_new_track_past_it(four, gone, tidal, off, ends, before):
+    """Rekordbox has them in this order, and nobody moved either."""
+    if before == "missed":
+        _missed_over_a_skip(four, gone, "rekordbox")
+    else:
+        _withdrawn(four, gone)
+    _back(four, tidal, *(gone if before != "missed" else ""))
+    if before == "whole":
+        _reads(four)
+        exited(sync())
+    else:
+        _skipping("account")
+    four.takes_off("rekordbox", off)
+    assert "".join(four.held) == ends
+    if before == "unread":
+        four.right()
+        exited(sync())
+        assert "".join(four.held) == ends
+    _reads_and_settles(four, ends)
+
+
+def _goes(pair: Twice, track: str, *, by: str) -> None:
+    """Gone from Tidal, by the service's doing or a person's."""
+    pair.right()
+    if by == "service":
+        pair.world.account.withdrawn.add(f"t{track}")
+    pair.provider.members.remove(f"t{track}")
+
+
+@pytest.mark.parametrize("skipped", ((), ("rekordbox",), ("rekordbox", "rekordbox"), ("account", "rekordbox")))
+def test_one_a_person_took_off_tidal_and_put_back_last_beside_one_missed_goes_last(four, skipped):
+    """At the sync that missed 4 or the next. Held, 4 went behind 3, whose place Tidal lost."""
+    _goes(four, "4", by="service")
+    if len(skipped) < 2:
+        _goes(four, "3", by="person")
+    for index, side in enumerate(skipped):
+        if index:
+            _goes(four, "3", by="person")
+        _skipping(side)
+    if not skipped:
+        exited(sync())
+    _back(four, "1243")
+    _reads_and_settles(four, "1243")
+
+
+@pytest.mark.parametrize("doubt", (True, False))
+def test_the_same_where_the_one_missed_is_the_later_of_the_two(four, doubt):
+    _missed_over_a_skip(four, "3", "rekordbox")
+    if doubt:
+        four.world.account.offer_unknown.add("t2")
+    _goes(four, "2", by="person")
+    _skipping("rekordbox")
+    four.world.account.offer_unknown.clear()
+    _back(four, "1432")
+    _reads_and_settles(four, "1432")
+
+
+@pytest.mark.parametrize("skipped", ("rekordbox", "account", ""))
+def test_two_back_the_other_way_about_one_kept_off_by_a_whole_sync_go_where_tidal_lists_them(four, skipped):
+    _withdrawn(four, "3")
+    _goes(four, "2", by="service")
+    _skipping(skipped) if skipped else exited(sync())
+    _back(four, "1432")
+    _reads_and_settles(four, "1432")
+
+
+def test_one_still_off_beside_it_takes_nothing_from_one_missed(four):
+    """A track withdrawn for good is off at every sync."""
+    _withdrawn(four, "2")
+    _goes(four, "3", by="service")
+    _skipping("rekordbox")
+    assert _named(four) == ("t3",)
+    _back(four, "143")
+    four.world.account.withdrawn.add("t2")
+    exited(sync())
+    assert four.held == ["1", "2", "3", "4"] and four.provider.members == ["t1", "t3", "t4"]
+
+
+@pytest.mark.parametrize("skipped", ("rekordbox", "account"))
+def test_one_kept_off_by_a_whole_sync_and_back_later_than_another_keeps_both_their_places(four, skipped):
+    """R-3099's own rows: the last whole sync says the service withdrew 3, so back it is no person's."""
+    _withdrawn(four, "3", "4")
+    _back(four, "124", "4")
+    _skipping(skipped)
+    assert _named(four) == ("t4",)
+    _back(four, "1243")
+    _reads_and_settles(four, "1234")
+
+
+def test_one_a_person_took_off_and_put_back_last_beside_one_back_with_no_title_goes_last(four):
+    """R-3099's own rows: both sides ended 1, 2, 3, 4."""
+    _back_over_a_skip(four, "4", "1234", "rekordbox")
+    _reads(four)
+    _goes(four, "3", by="person")
+    _skipping("rekordbox")
+    _back(four, "1243")
+    _reads_and_settles(four, "1243")
+
+
+def test_another_moved_on_tidal_between_two_syncs_that_missed_it_leads(four):
+    _missed_over_a_skip(four, "3", "rekordbox")
+    four.provider.members[:] = ["t2", "t4", "t1"]
+    _skipping("rekordbox")
+    assert _named(four) == ()
+    _back(four, "2413")
+    _reads_and_settles(four, "2413")
+
+
+def test_one_missed_a_sync_after_another_is_named_beside_it(four):
+    _missed_over_a_skip(four, "2", "rekordbox")
+    _missed_over_a_skip(four, "3", "rekordbox")
+    assert _named(four) == ("t2", "t3")
+    _back(four, "1423")
+    _reads_and_settles(four, "1234")
+
+
+@pytest.mark.parametrize("off, ends", (("3", "1254"), ("", "12354")))
+@pytest.mark.parametrize("missed", (True, False))
+def test_a_row_taken_off_beside_one_held_leaves_a_new_track_before_it(four, missed, off, ends):
+    """Both sides had 5 before 4, and nobody moved either: they ended 1, 2, 4, 5."""
+    if missed:
+        _missed_over_a_skip(four, "4", "rekordbox")
+        four.puts("1", "2", "3", "5", "4", add=("5",))
+        _back(four, "12354")
+    else:
+        _back_over_a_skip(four, "4", "1234", "rekordbox")
+        four.puts("1", "2", "3", "5", "4", add=("5",))
+        _back(four, "12354", "4")
+    _skipping("rekordbox")
+    if off:
+        four.takes_off("rekordbox", off)
+    _reads_and_settles(four, ends)
+
+
+@pytest.mark.parametrize("tidal_skipped", (True, False))
+def test_a_row_taken_off_beside_one_that_does_not_read_leaves_a_new_track_before_it(four, tidal_skipped):
+    """5, put third on Tidal, goes before 3 as it does with 2 there: with Tidal skipped both ended 1, 3, 5, 4."""
+    _withdrawn(four, "3")
+    _back(four, "12543", "3")
+    four.takes_off("rekordbox", "2")
+    _skipping("account") if tidal_skipped else exited(sync())
+    assert four.held == ["1", "5", "3", "4"]
+    _reads_and_settles(four, "1534")
+
+
+def test_one_missed_over_a_skipped_side_and_listed_as_a_new_release_keeps_its_place(four):
+    _missed_over_a_skip(four, "3", "rekordbox")
+    four.world.codes["t3r"] = isrc("3")
+    four.right()
+    four.provider.members.append("t3r")
+    exited(sync())
+    assert four.held == ["1", "2", "3", "4"] and four.provider.members == ["t1", "t2", "t3r", "t4"]
+
+
+def test_the_gate_says_the_row_of_one_missed_over_a_skipped_side_stays(four):
+    _missed_over_a_skip(four, "3", "rekordbox")
+    _back(four, "1243")
+    _code, asked = drive(["sync", "pair"])
+    (fact,) = [str(one) for key, one in asked["cause"]["detail"]["shown"].items() if key.startswith("pair ")]
+    assert "withdrew 1 track(s)" in fact
+
+@pytest.mark.parametrize("skipped", ("rekordbox", "account"))
+@pytest.mark.parametrize("off, ends", (("1", "56234"), ("2", "56134"), ("4", "56123"), ("", "561234")))
+def test_a_row_taken_off_beside_one_kept_over_a_stop_leaves_a_new_track_before_it(four, skipped, off, ends):
+    """R-3150 with R-3151: the sync that finishes the stop takes the row off, 6 put second on Tidal since."""
+    _stopped_after_a_skip(four, skipped)
+    _back(four, "561243")
+    if off:
+        four.takes_off("rekordbox", off)
+    _reads_and_settles(four, ends)
+
+
+@pytest.mark.parametrize("skipped", ("rekordbox", "account"))
+@pytest.mark.parametrize("rekordbox", ("apply", "skip"))
+@pytest.mark.parametrize("again", ((), ("rekordbox",)))
+def test_one_a_person_took_off_tidal_and_put_back_last_beside_one_kept_over_a_stop_goes_last(
+    four, again, rekordbox, skipped
+):
+    """No row is held beside it with a stop on record either, finished or passed by a sync that skipped a side."""
+    _back_over_a_skip(four, "4", "1234", skipped)
+    _goes(four, "3", by="person")
+    _skipping("rekordbox")
+    four.puts("5", *four.held, add=("5",))
+    four.stopped_by(lands=True, add=1, rekordbox=rekordbox)
+    for side in again:
+        four.right()
+        _skipping(side)
+    _back(four, "51243")
+    _reads_and_settles(four, "51243")
+
+
+@pytest.mark.parametrize("read", (True, False))
+def test_the_gate_says_the_service_withdrew_one_missed_at_a_skipped_side_and_back_at_another(four, read):
+    """Not that a person placed it while it had no title, R-3114's words, whose rows such a sync names too."""
+    _missed_over_a_skip(four, "3", "rekordbox")
+    _back(four, "1243", *("" if read else "3"))
+    _skipping("account")
+    _reads(four)
+    four.right()
+    _code, asked = drive(["sync", "pair"])
+    (fact,) = [str(one) for key, one in asked["cause"]["detail"]["shown"].items() if key.startswith("pair ")]
+    assert "the account withdrew 1 track(s) and lists each again" in fact and "with no title or no artist read" not in fact

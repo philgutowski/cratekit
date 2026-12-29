@@ -19,7 +19,7 @@ from typing import Any
 
 from cratekit.core.exit_codes import ExitCode
 from cratekit.sync import pair_cli
-from tests._sync_builders import exited, rehearse_pair_run
+from tests._sync_builders import exited, pair_decide, rehearse_pair_run
 from tests.cli_drive import drive
 from tests.test_app_fixtures import FIXTURES, check, gate_fixed, sync_fixed, text_of
 from tests.test_app_fixtures import places as places  # noqa: PLC0414
@@ -37,6 +37,7 @@ PLAYLIST_FIXTURE = "rekordbox-playlist-fixture"
 #: Every fixture this file writes, which the fixture folder's census reads.
 PAIR_FIXTURES = (
     "run_show_pair_rekordbox", "run_show_pair_account", "decide_pair_next_gate", "sync_land_pairs",
+    "run_show_pair_order_rekordbox", "run_show_pair_order_account",
 )
 #: What the pair run is put as in every fixture, so a screen and the answer on it name one run.
 PAIR_RUN_FIXTURE = "run-fixture-pair"
@@ -118,6 +119,32 @@ def test_an_app_answer_on_the_first_pair_gate_continues_to_the_second(world, pla
     account = _shown(run_id)
     assert account["data"]["summary"]["gate"]["name"] == pair_cli.ACCOUNT_GATE
     _held("run_show_pair_account", _fixed(account, w, places, run_id))
+
+
+def test_a_pair_gate_over_an_order_alone_fixture_is_what_run_show_emits(world, places):
+    """U1224: an order made on Tidal alone, read at the rekordbox gate."""
+    w = paired(world, ("1", "2", "3", "4"), ("1", "2", "3", "4"))
+    w.account.playlists[ACCOUNT] = ["t2", "t1", "t4", "t3"]
+    run_id = _first_gate(w)["run_id"]
+    document = _shown(run_id)
+    (row,) = document["data"]["summary"]["gate"]["shown"]["pairs to sync"]
+    assert (row["rekordbox_moves"], row["account_moves"], row["rekordbox_adds"]) == (2, 0, 0), row
+    _held("run_show_pair_order_rekordbox", _fixed(document, w, places, run_id))
+
+
+def test_an_account_gate_over_an_order_alone_fixture_is_what_run_show_emits(world, places):
+    """U1224: an order made in rekordbox alone, read at the account gate."""
+    w = paired(world, ("1", "2", "3"), ("1", "2", "3"))
+    w.rekordbox_order("3", "1", "2")
+    run_id = _first_gate(w)["run_id"]
+    exited(pair_decide([run_id, pair_cli.REKORDBOX_GATE, "apply", "--actor", "a-person"]))
+    exited(drive(["--run", run_id, *VERB]), ExitCode.DECISION_REQUIRED)
+    document = _shown(run_id)
+    gate = document["data"]["summary"]["gate"]
+    assert gate["name"] == pair_cli.ACCOUNT_GATE
+    (row,) = gate["shown"]["pairs to sync"]
+    assert (row["rekordbox_moves"], row["account_moves"], row["account_adds"]) == (0, 1, 0), row
+    _held("run_show_pair_order_account", _fixed(document, w, places, run_id))
 
 
 def test_a_pass_with_nothing_new_and_pairs_waiting_fixture_is_what_the_pass_emits(

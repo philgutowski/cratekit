@@ -139,6 +139,15 @@ and branch on `data.summary.night.outcome`:
 - **`waiting-at-acknowledgment`.** Mint the acknowledgment as below, then
   continue the night's pass with `crate --output json sync land --pass-run
   PASS_RUN`, the run in `data.summary.night.pass_run`, and read it as below.
+- **`started` with `running` true.** The night's pass is running now; wait for
+  it to end and read the record again.
+- **`stopped` with `reason` `internal-error`, a `fault_file` or a
+  `fault_unwritten`, or `started` with `running` false, and a `pass_run`**
+  (U1226). A fault or a kill ended the night's pass and left what it staged:
+  continue it with the command in
+  `data.summary.night.next`, and read it as below. Put
+  `data.summary.night.cause` and `step` in the report, never the traceback in
+  `fault_file`, which stays on the Mac.
 - **Anything else**, or no record: run the pass below. A night that stopped
   or was refused says why in `data.summary.night.line`; carry it into the
   report. `settled` means the night's pass has landed since, by its native
@@ -363,7 +372,7 @@ account lists the track settles it, or, where that add did not land, the first
 pass six hours after that write.
 Otherwise it stops at `sync.pair.rekordbox`, whose screen is the whole plan:
 `cause.detail.shown` carries `pairs to sync` (each twin and account
-playlist with its adds, removes, queues and holds), `left out` (a pair the
+playlist with its adds, removes, tracks that change place, queues and holds), `left out` (a pair the
 account read stale, its paged read lagging a write or its tracks served from
 before a recent change, short of the count or as long as it, is named there and left
 for the next sync, never merged over, as is a pair synced in the last six hours whose
@@ -846,8 +855,8 @@ One message, in this order, and nothing before it except a stop:
    rows with no vocal reading and their state, the rows cleared from
    INBOX / Analyze, and, after the visit's background route, each row it
    left owed a Dynamic run or a run on the standard's fields.
-3. **The pairs.** From step 4: the pairs synced and what each side gained
-   and lost, each twin with a hold and its count, each pair left for the
+3. **The pairs.** From step 4: the pairs synced and what each side gained,
+   lost and moved, where the earlier orders are kept when any moved, each twin with a hold and its count, each pair left for the
    next sync and why, and each track queued for download, saying it waits for
    the next pass, or that this pass took it (`pair_downloads_taken`).
    Then each twin moved to another folder (`sync twins --moves`), from where

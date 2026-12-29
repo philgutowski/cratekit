@@ -86,10 +86,26 @@ def _kind(node: Any) -> str:
 
 
 def _live_rows(db: Any) -> dict[str, Any]:
-    """Every live collection row by id; a row marked removed is not one."""
+    """Every live collection row by id, with what a deal reads of it, in one joined
+    statement (U1229); a row marked removed is not one.
+
+    The mapped columns are asked for, never raw text, so the creation time comes
+    back as the time ``day_added`` reads a day off. A name is the linked row's
+    whether or not that row is marked removed, as the binding's own properties read it.
+    """
+    from pyrekordbox.db6 import tables
+
     from cratekit.write import trees
 
-    return {str(row.ID): row for row in db.get_content() if not trees.soft_delete_marker(row)}
+    row = tables.DjmdContent
+    found = (
+        db.query(row.ID, row.Title, row.FolderPath, row.StockDate, row.created_at, row.ColorID,
+                 row.rb_local_deleted, tables.DjmdArtist.Name.label("ArtistName"),
+                 tables.DjmdGenre.Name.label("GenreName"))
+        .outerjoin(tables.DjmdArtist, tables.DjmdArtist.ID == row.ArtistID)
+        .outerjoin(tables.DjmdGenre, tables.DjmdGenre.ID == row.GenreID)
+    )
+    return {str(one.ID): one for one in found if not trees.soft_delete_marker(one)}
 
 
 def _members(db: Any, live: Iterable[str]) -> dict[str, set[str]]:
@@ -186,18 +202,22 @@ def new_downloads(cfg: config.Config, today: date | None = None,
     return {"days": cfg.swipe.new_days, "since": since, "count": count}
 
 
-def favourites(db: Any, declared: taxonomy.Taxonomy | None) -> frozenset[str]:
+def favourites(db: Any, declared: taxonomy.Taxonomy | None,
+               live: Mapping[str, Any] | None = None) -> frozenset[str]:
     """The rows that are favourites now, as ``sync favorites`` reads one (U1063): Pink,
     Blue or Purple (U1066), or a live member of All Favorites, the home the favourites placement fills.
 
     A colour or a home that cannot be read names no favourite, so the phone shows
-    its usual button; a deal is never refused over it.
+    its usual button; a deal is never refused over it. ``live`` is the rows
+    :func:`_live_rows` already read, when the caller has them.
     """
     from cratekit.favorites import colour, placement
 
     rows: set[str] = set()
     try:
-        rows.update(colour.favourite_content_ids(db))
+        ids = frozenset(colour.favourite_colour_ids(db).values())
+        rows.update(cid for cid, row in (_live_rows(db) if live is None else live).items()
+                    if str(getattr(row, colour.COLUMN) or "") in ids)
     except CratekitError:
         pass
     if declared is None:
@@ -313,10 +333,13 @@ def deal_items(
     seed: int | None, keep: Callable[[str], bool] | None = None,
     released: Sequence[str] = (), order: str | None = None,
     source: str | None = None, today: date | None = None,
+    present: Callable[[str], bool] | None = None,
 ) -> tuple[list[dict[str, Any]], int]:
     """The next tracks for one phone, recorded as dealt to it, and how many more
     could be dealt. ``keep``, when given, is the test a row must pass to be dealt
-    at all: the service deals only rows with a clip (U993). ``released`` names
+    at all: the service deals only rows with a clip (U993). ``present``, when
+    given, is asked of a row only as it is about to be dealt, by :func:`store.deal`:
+    the service looks for the clip's file there and nowhere else (U1229). ``released`` names
     the rows the phone let go unanswered (U1027, U1045).
     ``order`` deals by :func:`deck.order`'s shuffle or by the day added (U1046),
     and each item carries that day as ``added``, or None when the row has none.
@@ -344,7 +367,7 @@ def deal_items(
         scope = _scope(db, live, playlist, since)
         if keep is not None:
             scope = {content_id for content_id in scope if keep(content_id)}
-        favoured = favourites(db, declared)
+        favoured = favourites(db, declared, live)
         facts = {
             cid: {
                 "artist": str(getattr(row, "ArtistName", "") or ""),
@@ -359,7 +382,7 @@ def deal_items(
     with store.open_store(cfg) as held:
         chosen, left, standing = store.deal(
             held, phone=phone, rows=facts, now=now, waits=waits(cfg),
-            count=count, seed=seed, released=released, sort=order,
+            count=count, seed=seed, released=released, sort=order, present=present,
             added={cid: fact["added"] for cid, fact in facts.items() if fact["added"]})
     cut = _cut(cfg)
     items = []

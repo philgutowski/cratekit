@@ -10,7 +10,7 @@ from typing import Any
 from cratekit.cli.output import digest_of
 from cratekit.core import config, jobs, rb_writer, session
 from cratekit.core.cause import CratekitError
-from cratekit.sync import pair_calls, pair_merge, playlists
+from cratekit.sync import pair_calls, pair_merge, pair_orders, playlists
 from cratekit.sync.pair_model import (
     AMBIGUOUS,
     AWAITING,
@@ -644,9 +644,7 @@ def _discovered_back(cfg: config.Config, reader: _Reader, db: Any, document) -> 
 
 def _items(one: PairPlan) -> list[dict[str, Any]]:
     """Every change one pair's sync makes, by name, both sides, in the order it is written."""
-    by_content = {content_id: one.names.get(key) for key, content_id in one.content_of.items()}
-    by_remote = {named.remote_id: named for named in one.names.values() if named.remote_id}
-    by_remote.update(one.siblings)
+    by_content, by_remote = pair_orders.named(one)
 
     def row(side: str, action: str, named: Named | None, **extra: Any) -> dict[str, Any]:
         return {
@@ -688,7 +686,12 @@ def _items(one: PairPlan) -> list[dict[str, Any]]:
     for content_id in one.change.adds:
         items.append(row("rekordbox", "add", by_content.get(content_id), content_id=content_id))
     if one.change.order and not one.change.empty and _reordered(one):
-        items.append(row("rekordbox", "order", None, tracks=len(one.change.order)))
+        items.append(
+            row(
+                "rekordbox", "order", None,
+                tracks=len(one.change.order), moved=pair_orders.rekordbox_moves(one),
+            )
+        )
     for remote_id in one.account_removes:
         items.append(row("account", "remove", by_remote.get(remote_id)))
     broken = {named.remote_id for named in one.tied}
@@ -702,7 +705,12 @@ def _items(one: PairPlan) -> list[dict[str, Any]]:
             )
         )
     if one.account_order:
-        items.append(row("account", "order", None, tracks=len(one.account_order)))
+        items.append(
+            row(
+                "account", "order", None,
+                tracks=len(one.account_order), moved=pair_orders.account_moves(one),
+            )
+        )
     for remote_id in one.acquire:
         items.append(row("library", "acquire", by_remote.get(remote_id)))
     for named in one.awaiting:
@@ -785,6 +793,9 @@ def payload(planned: Plan) -> dict[str, Any]:
             "rekordbox_removes": count("rekordbox", "remove"),
             "account_adds": count("account", "add"),
             "account_removes": count("account", "remove"),
+            # U1224. Tracks each side holds that change place, the fewest that have to move.
+            "rekordbox_moves": sum(pair_orders.rekordbox_moves(one) for one in planned.pairs),
+            "account_moves": sum(pair_orders.account_moves(one) for one in planned.pairs),
             "acquire": count("library", "acquire"),
             "awaiting": count("library", "awaiting"),
             # U221. A twin's tracks held for the author's choice.
@@ -824,6 +835,8 @@ PAIRS_FACT = "pairs to sync"
 WAITING_FACT = "pairs waiting"
 LEFT_OUT_FACT = "left out"
 CALLS_FACT = "calls to continue"
+#: U1224. How many tracks change place on each side, over every pair.
+MOVED_FACT = "tracks that change place"
 #: U1115. Where a plan the call ceiling or the hour stopped part way stopped.
 STOPPED_FACT = "plan stopped"
 #: U1112. The screen's headings for each row kept where the account no longer
@@ -946,7 +959,20 @@ def _said_again(one: PairPlan, kept: Any) -> bool:
     return (replace(again, leading=said.leading) if one.withheld else again) == said
 
 
-def per_pair(planned: Plan, unsettled: frozenset[str] = frozenset()) -> list[dict[str, Any]]:
+def moved(planned: Plan, *, rekordbox: bool = True) -> dict[str, int]:
+    """The tracks that change place on each side written (U1224), ``rekordbox`` False where it was skipped."""
+    account = sum(pair_orders.account_moves(one, rekordbox=rekordbox) for one in planned.pairs)
+    if not rekordbox:
+        return {"account": account}
+    return {
+        "rekordbox": sum(pair_orders.rekordbox_moves(one) for one in planned.pairs),
+        "account": account,
+    }
+
+
+def per_pair(
+    planned: Plan, unsettled: frozenset[str] = frozenset(), *, rekordbox: bool = True
+) -> list[dict[str, Any]]:
     """Each pair's changes counted, both playlists named (U1089).
 
     ``writes`` is whether approving it changes anything: a side's track
@@ -955,6 +981,7 @@ def per_pair(planned: Plan, unsettled: frozenset[str] = frozenset()) -> list[dic
     move (``unsettled``, :func:`unsettled`'s keys). A pair whose ``writes``
     is false is already the same list on both sides, as last recorded, or stands as
     last recorded while it waits for a stopped write's own add to show (R-3035).
+    ``rekordbox`` False counts no track moved on that side, skipped at its gate (U1224).
     """
     rows: list[dict[str, Any]] = []
     for one in planned.pairs:
@@ -975,6 +1002,8 @@ def per_pair(planned: Plan, unsettled: frozenset[str] = frozenset()) -> list[dic
                 "rekordbox_removes": count("rekordbox", "remove"),
                 "account_adds": count("account", "add"),
                 "account_removes": count("account", "remove"),
+                "rekordbox_moves": pair_orders.rekordbox_moves(one) if rekordbox else 0,
+                "account_moves": pair_orders.account_moves(one, rekordbox=rekordbox),
                 "acquire": count("library", "acquire"),
                 "on_hold": len(one.on_hold),
                 "writes": bool(
@@ -1009,7 +1038,12 @@ def _rows_go(one: PairPlan) -> str:
 
 
 def _goes_behind(one: PairPlan) -> str:
-    """What the account's order does to a track not read whose place it changes, or nothing (R-3081)."""
+    """What the account's order does to a track not read whose place it changes, or nothing (R-3081, R-3131)."""
+    if one.adds_before:
+        return (
+            "the account's order puts a row a sync adds there before the one it stands just "
+            "before in rekordbox, unless rekordbox is skipped, where it goes behind that one"
+        )
     if not (one.unread_behind and one.account_order):
         return ""
     return (
@@ -1219,6 +1253,7 @@ def facts(planned: Plan, unsettled: frozenset[str] = frozenset()) -> dict[str, A
     # U1089. What a pass and the app's approval window read, by name.
     shown[PAIRS_FACT] = per_pair(planned, unsettled)
     shown[WAITING_FACT] = waiting(planned, unsettled)
+    shown[MOVED_FACT] = moved(planned)
     if planned.left_out:
         shown[LEFT_OUT_FACT] = [
             f"{account_id}: {why}" for account_id, why in planned.left_out.items()

@@ -158,7 +158,8 @@ def serve(ctx: Any, *, wiring: Any = None) -> Envelope:
     finally:
         server.server_close()
         if app.runner is not None:
-            # An unattended run under way finishes before the service ends (U994).
+            # An unattended run under way finishes before the service ends (U994), and one
+            # still waiting for the answers to stop runs now (U1229).
             app.runner.join()
     summary = {"address": service.LOOPBACK, "port": bound, "requests": app.served}
     return ctx.envelope(data={"checks": [], "summary": summary})

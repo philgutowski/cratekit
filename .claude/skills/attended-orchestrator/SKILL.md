@@ -71,8 +71,8 @@ list of what could run next is the failure this skill exists to prevent
 3. `git checkout main && git pull --ff-only`, then
    `.venv/bin/python scripts/board.py local` and
    `.venv/bin/python scripts/board.py cloud`. The open attended cards are the
-   work list, and nothing else is. Read each with `board.py show N` and its
-   comments: the issue is the brief, and its steps are the steps. Read its
+   work list, and nothing else is. Read each with `board.py show N` and
+   `board.py comments N`, and no other way: the issue is the brief, and its steps are the steps. Read its
    dependency line and whether each card it names is closed.
 4. **Which `crate` runs each card.** Read `crate --version` and the latest
    tag. For each card, find the merge commit of the unit it proves
@@ -130,7 +130,9 @@ prompt nobody saw).
   `timeout`, so the keychain touch's watchdog is a loop: a shell loop that
   checks the run's process each second and gives up after twenty.
 - **The night.** `crate sync night --last`: a `started` and `ended` hours
-  apart with few calls is a night that sat on a prompt.
+  apart with few calls is a night that sat on a prompt; an outcome `started`
+  that never ended is one that was killed; a `fault_file` is where a fault was
+  raised, read on the Mac and never pasted into a card.
 - **rekordbox closed, no job running, both backup ages under five days**, as
   `crate doctor` reads them.
 - **For a phone card, the way in.** Tailscale running on the Mac and
@@ -598,7 +600,9 @@ purchase or a seller he has not registered.
    `main`, list the rest for Phillip, and never touch a `grok/` branch.
 4. rekordbox and rekordboxAgent both gone, no Cratekit job running, desktop
    control released, the volume copies folder deleted with every copy in
-   it, and the throwaway audio deleted.
+   it, and the throwaway audio deleted. Every test playlist the sitting or a
+   worker made is gone from rekordbox and the account with its copies, or named
+   on an open card, as CLAUDE.md's rule on test playlists says.
 4a. **The keychain handed to the night.** After the sitting's last account
    call, run `keychain_touch.py` with the night's interpreter while Phillip
    is still at the Mac, so a prompt the night would meet at its hour is
