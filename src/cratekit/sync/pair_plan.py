@@ -1826,15 +1826,16 @@ def _another_put_in(
     BESIDE ITS TRACK, which went after it: the pair's record names it, and that sync's snapshot does not.
     So only of a track that record names a row of, which one from an older version does not. BUT ONE PUT
     IN AGAIN SINCE is new, where that record keeps the memberships such a sync saw of it (``Pair.stood``)
-    and none of them is among those ``there`` now (R-3386).
+    and none of them is among those ``there`` now (R-3386), but one first seen once its track had gone (R-3397).
     """
     from cratekit.modules.outbound import pairs
 
     own = {said.get(pairs.ROW_BACK) for said in held.rows_out.values()}
     seen = {row for its in held.matched.values() for row in its}
     seen.difference_update(member.content_id for member in held.rekordbox or ())
-    stood = held.stood or ()
-    seen.difference_update({one.content_id for one in stood} - {one.content_id for one in stood if one.row_id in there})
+    seen.difference_update(
+        {one.content_id for one in held.stood or ()} - {one.content_id for one in held.seen_beside if one.row_id in there}
+    )
     return {
         key for key in map(alias, held.matched)
         if (theirs := set(rows.get(key, ())) - own) and theirs.isdisjoint(then) and content_of.get(key) not in seen
@@ -1956,13 +1957,13 @@ def _copies_added(
 
     ``then`` is what the last whole sync held. Such a copy a person added since, so a track off the account is
     weighed against it as against a row put in again, though the first still stands. A ROW THAT ONLY LOST A
-    COPY HAS NONE, nor is one a sync that skipped a side or stopped saw beside its track (``Pair.stood``).
+    COPY HAS NONE, nor is one a sync that skipped a side or stopped saw beside its track (``Pair.seen_beside``).
     None where the record does not say what such a sync saw. A row with no copy seen is not asked of here.
     """
     if held.stood is None:
         return set()
     seen = {row: set(row_ids) for row, row_ids in then.items()}
-    for member in held.stood:
+    for member in held.seen_beside:
         seen.setdefault(member.content_id, set()).add(member.row_id)
     return {row for row, row_ids in now.items() if 0 < len(seen.get(row, set()).intersection(row_ids)) < len(row_ids)}
 

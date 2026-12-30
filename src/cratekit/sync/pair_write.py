@@ -275,18 +275,55 @@ def _order_told(
 
 
 
+def _perhaps_put_in_since(one: PairPlan) -> set[tuple[str, str]]:
+    """Each row beside a track that ``one`` cannot say a person took off, or did not, with that track (R-3395).
+
+    Its list was short of the account's count and has not the track, or the catalogue did not say whether
+    it offers it still. So the row may be one put in after the track went, and named it would go with it.
+    One the record names already stays so. NEVER THE LINKED ROW, first in ``PairPlan.rows_for``: that left
+    out, a track withdrawn and offered again would read as a person's removal off the other alone (R-3095).
+    """
+    untold = {named.remote_id for named in one.withdrawn if named.reason == pair_model.OFFER_UNTOLD}
+    return {
+        (track, row)
+        for track, rows in one.rows_for.items()
+        if track not in one.account_listed and (one.withheld or track in untold)
+        for row in rows[1:]
+    }
+
+
+def _rows_off(one: PairPlan, held: Any) -> tuple[frozenset[str], frozenset[str]]:
+    """The rows whose every track a person is known to have taken off the account, and those with a track listed there (R-3397).
+
+    Every track, by what this sync read each as and by what the pair's record names each for: another release
+    of the recording, one the service withdrew and one from a list served short each leave a row out of the first.
+    """
+    took = set(one.person_took)
+    tracks_of: dict[str, set[str]] = {}
+    for named in (one.rows_for, held.matched if held is not None else {}):
+        for track, rows in named.items():
+            for row in rows:
+                tracks_of.setdefault(row, set()).add(track)
+    return (
+        frozenset(row for row, tracks in tracks_of.items() if tracks <= took),
+        frozenset(row for row, tracks in tracks_of.items() if not tracks.isdisjoint(one.account_listed)),
+    )
+
+
 def _keep_rows_seen(store: Any, one: PairPlan) -> None:
     """Keep the rows ``one`` read as each account track's, and each membership beside its track, before it writes (R-3195, R-3383).
 
     NOT ONE PUT IN AFTER ITS TRACK WENT (R-3354), NOR IS ANY NAMED FOR A TRACK A PERSON IS KNOWN TO HAVE
-    TAKEN OFF (R-3387), since what stands there now no sync has seen beside it. Of any other track off
-    the account its linked row is named, there or not: withdrawn, no snapshot may say so, and offered
-    again it would read as their removal (R-3095). Two rows named say nothing. Another release of the
-    recording still names each, as it did, so where one is listed a row beside the first leaves with it.
+    TAKEN OFF (R-3387), since what stands there now no sync has seen beside it, NOR ONE THAT MAY BE SO
+    (:func:`_perhaps_put_in_since`). Of any other track off the account its linked row is named, there or
+    not: withdrawn, no snapshot may say so, and offered again it would read as their removal (R-3095). Two
+    rows named say nothing. Another release of the recording still names each, as it did, so where one is
+    listed a row beside the first leaves with it.
     ITS MEMBERSHIP IS KEPT ALL THE SAME: hidden, a row another release names would read as put in since.
     """
     there = {content_id for content_id, _row in one.rekordbox_before}
     after = {one.content_of.get(call.key) for call in one.merged.calls if call.added_on == pair_merge.REKORDBOX}
+    unsaid = _perhaps_put_in_since(one)
     store.saw_rows(
         one.target.account_id,
         {
@@ -294,13 +331,16 @@ def _keep_rows_seen(store: Any, one: PairPlan) -> None:
                 row: one.row_marks[row]
                 for row in rows
                 if (row in there or track not in one.account_listed) and row in one.row_marks and row not in after
+                and (track, row) not in unsaid
             }
             for track, rows in one.rows_for.items()
             if track not in one.person_took
         },
     )
+    off, listed = _rows_off(one, store.get(one.target.account_id))
     store.saw_copies(
-        one.target.account_id, [(row, row_id) for row, row_id in one.rekordbox_before if row not in after]
+        one.target.account_id, [(row, row_id) for row, row_id in one.rekordbox_before if row not in after],
+        off=off, listed=listed,
     )
 
 
