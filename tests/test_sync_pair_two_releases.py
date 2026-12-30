@@ -160,6 +160,13 @@ def test_a_person_s_later_word_wins(nine, act, synced):
     assert not nine.pair().files_left
 
 
+def test_the_first_file_put_back_leaves_none_without_its_track(nine):
+    """Both stand for the track again, so the gate says of neither that it is left."""
+    _off_tidal(nine)
+    nine.add("3")
+    assert pair_model.FILE_LEFT not in dict(_said(_ends(nine, *NINE, "3", tidal=ON))).values()
+
+
 def test_the_file_with_its_isrc_gone_and_back_stays_left(nine):
     _off_tidal(nine)
     _ends(nine, *NINE, tidal=OFF)
