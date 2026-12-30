@@ -1,0 +1,88 @@
+name = "r3382"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_nothing_begun"
+description = "sync_pair: a sync with nothing to write keeps no row it read, as before"
+file = "src/cratekit/sync/pair_cli.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_rows_read_whole.py::test_one_whole_sync_brings_an_older_pair_up_to_date",
+    "tests/test_sync_pair_rows_read_whole.py::test_one_put_in_and_seen_by_a_whole_sync_goes_with_its_track",
+]
+old = '''
+            keep_rows_read(cfg, planned.pairs)
+'''
+new = '''
+'''
+
+[[rows]]
+id = "R2_a_short_list_begins_it"
+description = "keep_rows_read: a Tidal list shorter than its count is read as whole"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_rows_read_whole.py::test_nor_one_that_read_tidals_list_shorter_than_its_count"]
+old = '''
+        if held is None or one.withheld or one.own_adds_awaited:'''
+new = '''
+        if held is None or one.own_adds_awaited:'''
+
+[[rows]]
+id = "R3_one_that_waits_begins_it"
+description = "keep_rows_read: a pair waiting for a stopped sync's own add is read as whole"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_rows_read_whole.py::test_nor_does_one_that_waits_for_a_stopped_syncs_own_add"]
+old = '''
+        if held is None or one.withheld or one.own_adds_awaited:'''
+new = '''
+        if held is None or one.withheld:'''
+
+[[rows]]
+id = "R4_a_named_track_is_said_anew"
+description = "began_rows: a track the record names a row of takes what was read now in its place"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_rows_read_whole.py::test_a_track_the_record_names_a_row_of_is_left_as_it_is"]
+old = '''
+for track, rows in read.items() if track not in held.matched}'''
+new = '''
+for track, rows in read.items()}'''
+
+[[rows]]
+id = "R5_written_every_time"
+description = "began_rows: a record with nothing to begin is written again"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "maintainer"
+tests = ["tests/test_sync_pair_rows_read_whole.py::test_a_record_that_names_every_row_is_not_written_again"]
+old = '''
+        if begun:
+'''
+new = '''
+        if begun is not None:
+'''
+
+[[rows]]
+id = "R6_the_named_are_forgotten"
+description = "began_rows: what is begun replaces the rows the record already names"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_rows_read_whole.py::test_a_track_the_record_names_a_row_of_is_left_as_it_is"]
+old = '''
+matched=_matched({**held.matched, **begun}))'''
+new = '''
+matched=_matched(begun))'''
+
+[[rows]]
+id = "R7_a_parked_run_begins_it"
+description = "sync_pair: a run stopped with pairs left unread keeps the rows of those it read"
+file = "src/cratekit/sync/pair_cli.py"
+surface = "user"
+tests = ["tests/test_sync_pair_rows_read_whole.py::test_nor_does_a_run_that_left_a_pair_unread_and_the_next_begins_them_all"]
+old = '''
+            if planned.stop is not None:
+                # U1115. NOTHING'''
+new = '''
+            keep_rows_read(cfg, planned.pairs)
+            if planned.stop is not None:
+                # U1115. NOTHING'''

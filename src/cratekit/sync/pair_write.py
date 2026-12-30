@@ -218,6 +218,25 @@ def _matched_now(
     return found
 
 
+def keep_rows_read(cfg: config.Config, planned: Iterable[PairPlan]) -> None:
+    """Begin the record of each pair's rows where a sync of both sides has nothing to write (R-3382).
+
+    Only a snapshot began it, so a pair an older version last wrote had none for as long as it stayed
+    the same. THE SNAPSHOT STANDS AS BOTH SIDES DO, so what is begun is what one taken now would say.
+    Never off a list short of its count, or beside a stopped write's own add not known to be there,
+    over which no snapshot is taken either.
+    """
+    from cratekit.modules.outbound import pairs
+
+    store = pairs.PairStore(cfg)
+    for one in planned:
+        held = store.get(one.target.account_id)
+        if held is None or one.withheld or one.own_adds_awaited:
+            continue
+        store.began_rows(one.target.account_id, _matched_now(one, held, held.rekordbox or ()))
+        store.began_copies(one.target.account_id)
+
+
 def _stand_as(
     one: PairPlan, account: Sequence[str], rekordbox: Sequence[playlist_pair.Row]
 ) -> tuple[tuple[str, ...], tuple[str, ...]]:
@@ -254,6 +273,35 @@ def _order_told(
         or pair_merge.order_changed(before, [member.content_id for member in held.rekordbox])
     )
 
+
+
+def _keep_rows_seen(store: Any, one: PairPlan) -> None:
+    """Keep the rows ``one`` read as each account track's, and each membership beside its track, before it writes (R-3195, R-3383).
+
+    NOT ONE PUT IN AFTER ITS TRACK WENT (R-3354), NOR IS ANY NAMED FOR A TRACK A PERSON IS KNOWN TO HAVE
+    TAKEN OFF (R-3387), since what stands there now no sync has seen beside it. Of any other track off
+    the account its linked row is named, there or not: withdrawn, no snapshot may say so, and offered
+    again it would read as their removal (R-3095). Two rows named say nothing. Another release of the
+    recording still names each, as it did, so where one is listed a row beside the first leaves with it.
+    ITS MEMBERSHIP IS KEPT ALL THE SAME: hidden, a row another release names would read as put in since.
+    """
+    there = {content_id for content_id, _row in one.rekordbox_before}
+    after = {one.content_of.get(call.key) for call in one.merged.calls if call.added_on == pair_merge.REKORDBOX}
+    store.saw_rows(
+        one.target.account_id,
+        {
+            track: {
+                row: one.row_marks[row]
+                for row in rows
+                if (row in there or track not in one.account_listed) and row in one.row_marks and row not in after
+            }
+            for track, rows in one.rows_for.items()
+            if track not in one.person_took
+        },
+    )
+    store.saw_copies(
+        one.target.account_id, [(row, row_id) for row, row_id in one.rekordbox_before if row not in after]
+    )
 
 
 def _moved_off(
@@ -1322,26 +1370,9 @@ def apply_pair(
     else:
         pairs.PairStore(cfg).mark(one.target.account_id, one.target.rekordbox_id, name=one.name)
         done.marked = not one.target.marked
-        there = {content_id for content_id, _row in one.rekordbox_before}
-        told = {*one.account_listed, *one.person_took}
-        # R-3354. NOT ONE PUT IN AFTER ITS TRACK WENT, which no sync has seen beside it.
-        after = {one.content_of.get(call.key) for call in one.merged.calls if call.added_on == pair_merge.REKORDBOX}
         # U1220. ITS ROWS ARE THIS DATABASE'S, and a sync may stop before anything else is kept.
         pair_forget.remember(cfg, [one.target.account_id])
-        pairs.PairStore(cfg).saw_rows(
-            one.target.account_id,
-            {
-                # AND THE LINKED ROW OF ONE OFF THE ACCOUNT, there or not, unless a person is known to have taken it
-                # off: withdrawn, no snapshot may say so, and offered again it would read as their removal
-                # (R-3095). Two rows named say nothing.
-                track: {
-                    row: one.row_marks[row]
-                    for row in rows
-                    if (row in there or track not in told) and row in one.row_marks and row not in after
-                }
-                for track, rows in one.rows_for.items()
-            },
-        )
+        _keep_rows_seen(pairs.PairStore(cfg), one)
 
     # R-3044. A PAIR WHOSE ACCOUNT ORDER IS WRITTEN keeps it whether or not one did before.
     kept_before = _order_kept(cfg, one)

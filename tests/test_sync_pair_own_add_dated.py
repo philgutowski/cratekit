@@ -49,6 +49,8 @@ class Dating(Moving):
         #: Its clock beside this one, and how long after the playlist's own date it dates the track.
         self.ahead, self.later = LONG_AGO, timedelta(0)
         self.last: datetime | None = None
+        #: When the playlist last changed, which it says beside it.
+        self.updated: datetime | None = None
         #: The answer inside an add serves the playlist's date from before it, or none.
         self.lags = self.silent = False
         #: Or the date of a person's add just before it, from between the two, with the count of then.
@@ -59,7 +61,7 @@ class Dating(Moving):
         return datetime.now(UTC) + self.ahead
 
     def stamps(self, track: str, after: timedelta = timedelta(0)) -> None:
-        self.last = self.now + after
+        self.last = self.updated = self.now + after
         self.dates[track] = self.last + self.later
 
     def wrote(self, before: list[str]) -> None:
@@ -73,6 +75,7 @@ class DatingPlaylist(MovingPlaylist):
     def __init__(self, *args) -> None:
         super().__init__(*args)
         self.last_item_added_at = None if self.provider.silent else self.provider.last
+        self.last_updated = self.provider.updated
 
     def tracks(self, limit=None, offset=0):
         dates = self.provider.dates
@@ -82,7 +85,7 @@ class DatingPlaylist(MovingPlaylist):
         said = super().add(media_ids)
         self.num_tracks = self.provider.declared
         if not (self.provider.lags or self.provider.silent):
-            self.last_item_added_at = self.provider.last
+            self.last_item_added_at, self.last_updated = self.provider.last, self.provider.updated
         if self.provider.between is not None:
             self.last_item_added_at, self.num_tracks = self.provider.between, self.num_tracks - len(said)
         return said

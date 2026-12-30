@@ -533,8 +533,11 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             if key not in rekordbox_added or stamp.created > rekordbox_added[key]:
                 rekordbox_added[key] = stamp.created
         readded |= _another_put_in(
-            held, track_rows, then={member.row_id for member in base_members}, content_of=content_of, alias=alias
+            held, track_rows, then={member.row_id for member in base_members},
+            there={row.row_id for row in rekordbox.rows}, content_of=content_of, alias=alias,
         )
+        copied = _copies_added(held, base_rows, current_rows)
+        readded |= {key for key, content_id in content_of.items() if content_id in copied}
         for content_id, row_ids in base_rows.items():
             if content_id in current_rows:
                 continue
@@ -1811,6 +1814,7 @@ def _another_put_in(
     rows: Mapping[str, Collection[str]],
     *,
     then: Collection[str],
+    there: Collection[str],
     content_of: Mapping[str, str],
     alias: Callable[[str], str],
 ) -> set[str]:
@@ -1820,13 +1824,17 @@ def _another_put_in(
     is weighed against the row as against the same row put in again. Never where one of ``then`` still
     stands, a row a sync put in being nobody's. NOR ONE A SYNC THAT SKIPPED A SIDE OR STOPPED HAS SEEN
     BESIDE ITS TRACK, which went after it: the pair's record names it, and that sync's snapshot does not.
-    So only of a track that record names a row of, which one from an older version does not.
+    So only of a track that record names a row of, which one from an older version does not. BUT ONE PUT
+    IN AGAIN SINCE is new, where that record keeps the memberships such a sync saw of it (``Pair.stood``)
+    and none of them is among those ``there`` now (R-3386).
     """
     from cratekit.modules.outbound import pairs
 
     own = {said.get(pairs.ROW_BACK) for said in held.rows_out.values()}
     seen = {row for its in held.matched.values() for row in its}
     seen.difference_update(member.content_id for member in held.rekordbox or ())
+    stood = held.stood or ()
+    seen.difference_update({one.content_id for one in stood} - {one.content_id for one in stood if one.row_id in there})
     return {
         key for key in map(alias, held.matched)
         if (theirs := set(rows.get(key, ())) - own) and theirs.isdisjoint(then) and content_of.get(key) not in seen
@@ -1939,6 +1947,24 @@ def _files_left(
             was = held.files_left.get(track, {}).get(row.row_id, "")
             found.setdefault(track, {})[row.row_id] = _code(cfg, row) or was
     return found
+
+
+def _copies_added(
+    held: Any, then: Mapping[str, Collection[str]], now: Mapping[str, Collection[str]]
+) -> set[str]:
+    """The rows with a copy standing ``now`` that no sync has seen, beside one that a sync has (R-3383).
+
+    ``then`` is what the last whole sync held. Such a copy a person added since, so a track off the account is
+    weighed against it as against a row put in again, though the first still stands. A ROW THAT ONLY LOST A
+    COPY HAS NONE, nor is one a sync that skipped a side or stopped saw beside its track (``Pair.stood``).
+    None where the record does not say what such a sync saw. A row with no copy seen is not asked of here.
+    """
+    if held.stood is None:
+        return set()
+    seen = {row: set(row_ids) for row, row_ids in then.items()}
+    for member in held.stood:
+        seen.setdefault(member.content_id, set()).add(member.row_id)
+    return {row for row, row_ids in now.items() if 0 < len(seen.get(row, set()).intersection(row_ids)) < len(row_ids)}
 
 
 def _put_back_since(held: Any, dates: Mapping[str, str], *, synced: datetime) -> dict[str, datetime]:
