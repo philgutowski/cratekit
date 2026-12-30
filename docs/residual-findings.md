@@ -3144,3 +3144,15 @@ The other way, a row a person did place there goes to Tidal's place, as before R
 **Measured cost.** Driven on fakes through `sync pair`: a pair synced as 1, 2, 3, 4; 9, of 3's recording, put in for 3; a sync while Tidal's count was one above its list; the count right again; `t3` taken off Tidal. The next sync puts `t3` back there, where before R-3354 it took 9 out. Row 3 itself taken out and put in again ends so already, before R-3354 too. Taken off once more, it stays off. How often Tidal counts one more than it lists is not measured.
 
 **Closes when:** a sync keeps which rows it saw beside their tracks though it writes nothing else. Ledger only: it needs a short list at the one sync between, and undoes a removal once with no track or file lost.
+
+---
+
+## R-3389. A sync pair with nothing to write fails where the pairs record cannot be written and an older pair's rows are still to be begun
+
+**Found:** at the review of R-3382, #2104, 2026-12-30.
+
+**The mechanism.** A whole sync with nothing to write begins the rows of each track an older pair's record names none of (`pair_write.keep_rows_read`). That is a write of the pairs record where the same sync made none before, and it raises where the write does.
+
+**Measured cost.** Driven with the write made to raise "no space left": the sync ends 1 with the bare error, where it ended `no_op` before. Neither playlist is touched and nothing is lost. Only while a pair still has rows to begin, so once at most for a record that can be written. What would make the write fail was not driven.
+
+**Closes when:** such a failure is said as a warning and the sync still ends `no_op`. Ledger only: a full disk fails the run's own record as well.
