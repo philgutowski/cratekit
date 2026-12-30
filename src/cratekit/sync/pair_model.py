@@ -828,7 +828,8 @@ class PairPlan:
     name_own: str = ""
     name_kept: str = ""
     #: The account name a rename an earlier command noted left the twin with, ``""`` where that
-    #: rename never landed, None where none was noted.
+    #: rename never landed, None where none was noted. Or the name Cratekit gave it that an older
+    #: database brought back (R-3336).
     name_landed: str | None = None
 
     @property

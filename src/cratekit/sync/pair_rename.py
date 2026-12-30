@@ -11,6 +11,11 @@ that name too. A twin given its account name back follows again.
 A RENAME IS NOTED ON THE PAIR BEFORE ITS COMMIT (``Pair.naming``), so one that landed in a
 command that then failed or was killed is known for ours by the next plan.
 
+AN OLDER DATABASE PUT BACK GIVES THE TWIN THE NAME IT HAD THEN (R-3336). So each rename keeps
+the twin's row, under the name it had and the one it was given (``Pair.given``), and on a pair
+that let go of rekordbox since (``Pair.forgotten``) a twin whose row is one of those follows
+again from that name. THE NAME ALONE NEVER TELLS, since a person may type one Cratekit gave.
+
 Decided once a plan, over every pair, since two twins of one folder may want
 one name. ``write/playlist_pair.py`` writes it, beside the pair's own change.
 
@@ -59,6 +64,8 @@ def decide(
         if pair.naming:
             one.name_landed = pair.naming if landed else ""
         last = twin_name(pair.naming if landed else pair.name)
+        if _nfc(now) != _nfc(last) and _brought_back(db, one, pair):
+            one.name_landed, last = now, twin_name(now)
         if not last and _nfc(wanted) == _nfc(now):
             continue
         if _nfc(now) != _nfc(last) or (not landed and _nfc(now) == _nfc(pair.own_name)):
@@ -79,6 +86,16 @@ def decide(
             one.name_refused = why
         else:
             one.change = replace(one.change, named=one.rekordbox_name, rename=wanted)
+
+
+def _brought_back(db: Any, one: PairPlan, pair: Any) -> bool:
+    """Whether an older database put back gave the twin the row it had under a name of Cratekit's.
+
+    NEVER ON A PAIR THAT KEEPS A PERSON'S NAME, who named the twin after whatever is kept of it.
+    """
+    if not pair.forgotten or pair.own_name:
+        return False
+    return playlist_pair.row_state(db, one.target.rekordbox_id) in pair.given
 
 
 def refusal(name: str, beside: Collection[str]) -> str:
@@ -131,7 +148,7 @@ def noted(store: Any, db: Any, one: PairPlan) -> Iterator[None]:
     if not one.change.rename:
         yield
         return
-    store.naming(one.target.account_id, one.name)
+    store.naming(one.target.account_id, one.name, given=_given(db, one, one.change.named))
     try:
         yield
     except BaseException:
@@ -139,7 +156,13 @@ def noted(store: Any, db: Any, one: PairPlan) -> Iterator[None]:
             if playlist_pair.name_of(db, one.target.rekordbox_id) == one.change.named:
                 store.naming(one.target.account_id, "")
         raise
-    store.named(one.target.account_id, name=one.name)
+    store.named(one.target.account_id, name=one.name, given=_given(db, one, one.change.rename))
+
+
+def _given(db: Any, one: PairPlan, name: str) -> tuple[tuple[str, str], ...]:
+    """The twin's row while it carries ``name``, one Cratekit gave it, as the pair keeps it, or none."""
+    now, state = playlist_pair.row_state(db, one.target.rekordbox_id)
+    return ((now, state),) if state and now == name else ()
 
 
 def items(one: PairPlan) -> list[dict[str, str]]:
