@@ -1,4 +1,5 @@
-"""R-3354: a row a person puts in after its track was taken off Tidal stays, whichever row of the recording it is. D1 applies."""
+"""R-3354, R-3386, R-3387: a row a person puts in after its track was taken off Tidal stays, whichever row of the
+recording it is, and whatever a sync that skipped a side or stopped has seen of it. D1 applies."""
 
 from __future__ import annotations
 
@@ -14,7 +15,7 @@ from tests.test_rebuild import cfg as cfg  # noqa: PLC0414
 from tests.test_rebuild import gates_pass as gates_pass  # noqa: PLC0414
 from tests.test_rebuild import library as library  # noqa: PLC0414
 from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
-from tests.test_sync_pair_discover import sync
+from tests.test_sync_pair_discover import isrc, sync
 from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
 from tests.test_sync_pair_order_since import SIDES, _skipping
 from tests.test_sync_pair_put_back_after_skip import (
@@ -120,14 +121,88 @@ def test_in_a_pair_an_older_version_recorded_it_goes_as_it_did(four, cfg, skippe
     _ends(four, "1", "2", "4")
 
 
+def _nine_again_after_its_track_went(pair: Twice) -> None:
+    _off_tidal(pair)
+    _out_of_rekordbox(pair, None, "9")
+    pair.puts("1", "2", "4", "9", add=("9",))
+
+
+@pytest.mark.parametrize("then", (None, *SIDES))
 @pytest.mark.parametrize("skipped", SIDES)
-def test_one_put_in_again_after_such_a_sync_goes_as_it_did(four, skipped):
-    """The record names the row and not when it was put in."""
+def test_one_put_in_again_after_such_a_sync_stays(four, skipped, then):
+    """R-3386: the record says the membership that sync saw, and one after its track went adds none."""
     _nine_for_three(four)
     _skipping(skipped)
+    _nine_again_after_its_track_went(four)
+    if then:
+        _skipping(then)
+        four.right()
+    _ends(four, "1", "2", "4", "9", **KEPT)
+
+
+@pytest.mark.parametrize("seen", (False, True), ids=("no-sync-between", "a-skipped-sync-between"))
+def test_so_it_is_where_its_track_went_after_unless_a_sync_came_between(four, seen):
+    """Tidal gives no moment of a removal, so the two orders read the same (R-3354)."""
+    _nine_for_three(four)
+    _skipping("rekordbox")
+    _out_of_rekordbox(four, None, "9")
+    four.add("9")
+    if seen:
+        _skipping("rekordbox")
+    four.right()
+    _off_tidal(four)
+    _ends(four, "1", "2", "4", *(() if seen else ("9",)), **({} if seen else KEPT))
+
+
+@pytest.mark.parametrize("said", (None, "9", []), ids=("none", "does-not-read", "not-of-this-row"))
+def test_one_put_in_again_goes_as_it_did_where_the_record_says_no_membership_of_it(four, cfg, said):
+    """As a version from before the record kept them leaves it."""
+    _nine_for_three(four)
+    _skipping("rekordbox")
+    assert [one.content_id for one in four.pair().stood] == ["9"]
+    _edited(cfg, four.account_id, lambda one: one.pop("stood") if said is None else one.update(stood=said))
+    _nine_again_after_its_track_went(four)
+    _ends(four, "1", "2", "4")
+
+
+@pytest.mark.parametrize("then", (None, *SIDES))
+def test_one_added_beside_the_first_after_their_track_went_stays(four, then):
+    """R-3387: 3 goes and 9 stays, whichever side the sync between skipped."""
+    _off_tidal(four)
+    _another_of_its_recording(four)
+    if then:
+        _skipping(then)
+    _ends(four, "1", "2", "4", "9", **KEPT)
+
+
+@pytest.mark.parametrize("rekordbox", ("apply", "skip"))
+def test_so_does_one_added_beside_it_before_a_sync_that_stopped(four, rekordbox):
+    _off_tidal(four)
+    _another_of_its_recording(four)
+    four.add("5")
+    four.stopped_by(lands=False, add=1, rekordbox=rekordbox)
+    _ends(four, "1", "2", "4", "9", "5", tidal=("1", "2", "4", "3", "5"))
+
+
+@pytest.mark.parametrize("skipped", SIDES)
+def test_one_seen_beside_the_first_before_their_track_went_goes(four, skipped):
+    """That sync saw both beside it, so the one after, which takes 3 out, leaves 9 as it was read."""
+    _another_of_its_recording(four)
+    _skipping(skipped)
+    _off_tidal(four)
+    _skipping("account")
+    assert four.held == ["1", "2", "4", "9"]
+    _ends(four, "1", "2", "4")
+
+
+def test_one_put_in_again_beside_the_first_and_seen_again_after_goes_as_it_did(four):
+    """Two such syncs, one before their track went and one after, saw 9 by each membership."""
+    _another_of_its_recording(four)
+    _skipping("rekordbox")
     _off_tidal(four)
     _out_of_rekordbox(four, None, "9")
-    four.puts("1", "2", "4", "9", add=("9",))
+    four.add("9")
+    _skipping("account")
     _ends(four, "1", "2", "4")
 
 
@@ -157,6 +232,58 @@ def test_one_put_in_after_its_track_went_stays_past_a_sync_that_skipped_a_side(f
     _skipping(skipped)
     assert four.held == ["1", "2", "4", "9"]
     _ends(four, "1", "2", "4", "9", **KEPT)
+
+
+@pytest.fixture
+def released_twice(world, monkeypatch) -> Twice:
+    """Synced as 1, 2, 3, 4, 6, where 3 and 6 are two releases of one recording, 9 another row of 3's and 7 of 6's."""
+    monkeypatch.setattr(one_stop, "DroppingClient", MovingClient)
+    world.codes["t6"] = isrc("3")
+    world.sql("UPDATE djmdContent SET ISRC = ? WHERE ID IN ('6', '7', '9')", isrc("3"))
+    world.account.catalog.update({"9": "t3", "7": "t6"})
+    made = Twice(world, monkeypatch)
+    made.puts("1", "2", "3", "4", "6", add=("3", "4", "6"))
+    exited(sync())
+    made.right()
+    exited(sync())
+    made.right()
+    return made
+
+
+@pytest.mark.parametrize("skipped", SIDES)
+def test_nor_does_one_put_in_for_it_where_another_release_is_listed(released_twice, skipped):
+    """9 carries that release's ISRC too, and stays with the track."""
+    released_twice.takes_off("account", "3")
+    _out_of_rekordbox(released_twice, None)
+    released_twice.add("9")
+    _skipping(skipped)
+    for _ in range(3):
+        released_twice.right()
+        exited(sync())
+    assert sorted(released_twice.held) == ["1", "2", "4", "6", "9"]
+    assert sorted(released_twice.provider.members) == ["t1", "t2", "t3", "t4", "t6"]
+
+
+def test_but_one_added_beside_the_first_there_goes_as_it_did(released_twice):
+    """The recording stays by that release on both sides."""
+    released_twice.takes_off("account", "3")
+    released_twice.add("9")
+    _skipping("account")
+    released_twice.right()
+    _ends(released_twice, "1", "2", "4", "6")
+
+
+@pytest.mark.parametrize("skipped", SIDES)
+def test_so_does_one_read_as_that_release(released_twice, skipped):
+    """7 put in for 6 and seen as it by a sync that found 3 taken off: 6 taken off since stays off."""
+    _out_of_rekordbox(released_twice, None, "6")
+    released_twice.add("7")
+    released_twice.takes_off("account", "3")
+    _skipping(skipped)
+    assert "7" in released_twice.held
+    released_twice.right()
+    released_twice.takes_off("account", "6")
+    _ends(released_twice, "1", "2", "4")
 
 
 def test_one_put_in_after_a_sync_took_the_first_out_stays(four):
@@ -195,3 +322,32 @@ def test_one_put_in_past_the_row_a_stopped_sync_put_in_stays(four, out, put, hel
     if put:
         four.puts(*held, add=(put,))
     _ends(four, *held, tidal=("1", "2", "3", "6", *(("4",) if put else ())))
+
+
+@pytest.mark.parametrize("skipped", SIDES)
+def test_a_copy_of_the_other_release_s_row_seen_after_the_first_went_goes_with_that_release(released_twice, skipped):
+    """A second copy of 6, seen beside its own track, is no addition once that is taken off."""
+    released_twice.takes_off("account", "3")
+    released_twice.add("6")
+    _skipping(skipped)
+    assert released_twice.held.count("6") == 2
+    released_twice.right()
+    released_twice.takes_off("account", "6")
+    _ends(released_twice, "1", "2", "4")
+
+
+@pytest.mark.parametrize("again", (False, True), ids=("a-copy", "put-in-again"))
+def test_so_does_another_file_of_that_release_seen_again_after_the_first_went(released_twice, again):
+    """7 beside 6, seen by a sync before 3 went and by one after, is no addition once 6 is off both sides."""
+    released_twice.add("7")
+    _skipping("rekordbox")
+    released_twice.right()
+    released_twice.takes_off("account", "3")
+    if again:
+        _out_of_rekordbox(released_twice, None, "7")
+    released_twice.add("7")
+    _skipping("account")
+    released_twice.right()
+    released_twice.takes_off("account", "6")
+    _out_of_rekordbox(released_twice, None, "6")
+    _ends(released_twice, "1", "2", "4")

@@ -801,6 +801,14 @@ a sync read beside their tracks (`Pair.stood`), empty at each snapshot. The row 
 under (`content_of`): one put in for another is its track there, while the link still names the first. A record without that list, from an older version,
 says nothing of what was seen, and is not read as an empty one until a sync of both sides has read them as the snapshot has them.
 
+Those memberships also tell a row such a sync saw from the same row taken out and put in again since (R-3386): it is seen only
+while a membership kept of it stands. And what a sync reads beside a track is evidence only while the track is there: one that
+finds the track taken off, and another file beside the row it takes out, had kept that file as seen with it, so the next sync
+took it out too (R-3387). A track a person is known to have taken off has no row named for it. Another release of the
+recording, listed still, keeps naming them, and their memberships are kept as ever: hiding either brought a track taken off
+back in three forms, each found by random histories against the base or by reading names and memberships side by side.
+**A row the record names and whose membership it does not keep reads as put in since, so no membership is hidden while a name may stand.**
+
 ## And a track the snapshot's own sync added is dated by the answer to that add, read on one clock (R-3355, 2026-12-29)
 
 A whole sync records the dates its list gave, so a track it added is in the snapshot with none, and until the next whole
