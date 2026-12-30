@@ -274,7 +274,7 @@ def test_where_the_record_does_not_say_its_track_was_gone_it_goes_as_it_did(four
     _ends(four, "1", "2", "4")
 
 
-@pytest.mark.parametrize("answer", ("offer_unknown", "withdrawn"))
+@pytest.mark.parametrize("answer", ("withdrawn",))
 def test_nor_is_it_said_of_a_track_not_known_to_be_taken_off(four, monkeypatch, answer):
     """Tidal did not say it offers t3 still, so nobody was known to have taken it off."""
     _another_of_its_recording(four)
@@ -287,6 +287,23 @@ def test_nor_is_it_said_of_a_track_not_known_to_be_taken_off(four, monkeypatch, 
         untold.setattr(four.world.account, answer, {"t3"})
         _skipping("account")
     assert [one.content_id for one in four.pair().stood] == ["9", "9"] and four.pair().stood_off == ()
+    _ends(four, "1", "2", "4")
+
+
+def test_where_tidal_did_not_say_whether_it_offers_the_track_it_stays(four, monkeypatch):
+    """R-3406. That sync keeps nothing of 9 as seen, and t3 taken off once more stays off."""
+    _another_of_its_recording(four)
+    _skipping("rekordbox")
+    _off_tidal(four)
+    _out_of_rekordbox(four, None)
+    _out_of_rekordbox(four, None, "9")
+    four.puts("1", "2", "4", "9", add=("9",))
+    with monkeypatch.context() as untold:
+        untold.setattr(four.world.account, "offer_unknown", {"t3"})
+        _skipping("account")
+    assert [one.content_id for one in four.pair().stood] == ["9"] and four.pair().stood_off == ()
+    _ends(four, "1", "2", "4", "9", **KEPT)
+    _off_tidal(four)
     _ends(four, "1", "2", "4")
 
 
