@@ -1,0 +1,787 @@
+{
+  "name": "u1232",
+  "pass_kind": "full",
+  "branch": "cloud/2014-landing",
+  "head": "0b4c4aae1",
+  "when": "2026-12-29 22:07 UTC",
+  "valid": true,
+  "invalid_reason": "",
+  "baseline_collected": 36683,
+  "baseline_exit": 1,
+  "pytest_runs": 45,
+  "state_guarded": "~/.config/cratekit (0 entries); ~/.local/state/cratekit (0 entries); the names directly under / (25)",
+  "reused_rows": 0,
+  "known_failures": 28,
+  "known_source": ".cloud-battery/baseline.txt",
+  "temp_place": "disk",
+  "temp_on_disk": 0,
+  "baseline_source": "read",
+  "baseline_note": "read from the battery's verdict, `.cloud-battery/verdict.json`, written by `cloud_battery.py compare` at 2026-12-29 22:07 UTC for commit `0b4c4aae1831`: the same commit on a clean tree, the same machine, checkout and interpreter, and the same known failures file",
+  "subset_baselines": 19,
+  "control": {
+    "id": "NULL_CONTROL",
+    "description": "Automatic control: append a comment line to src/cratekit/intake/archive_removal.py. Semantically empty, so it must kill zero. Any death here means the measuring apparatus is broken, not the code.",
+    "file": "src/cratekit/intake/archive_removal.py",
+    "kind": "null-control",
+    "surface": "maintainer",
+    "pairs_with": null,
+    "fingerprint": "44033fe39229e997",
+    "subset": null,
+    "subset_reason": "full suite",
+    "status": "zero",
+    "deaths": 0,
+    "collected": 36683,
+    "baseline_collected": 36683,
+    "collect_drift": false,
+    "collect_errors": [],
+    "killed": [],
+    "promoted": false,
+    "subset_deaths": null,
+    "note": "measured on the full suite",
+    "runs": 1,
+    "head_verified": true,
+    "old": "",
+    "new": "\n# mutation driver null control, restored automatically\n"
+  },
+  "rows": [
+    {
+      "id": "R1_part_held",
+      "description": "holding: a playlist that holds one of the tracks counts as holding them all",
+      "file": "src/cratekit/intake/archive_removal.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "52ede8e67ff6484d",
+      "subset": [
+        "tests/test_inbox_archive_removal.py::test_tracks_spread_over_two_playlists_are_no_duplicate_and_one_of_both_is"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_inbox_archive_removal.py::test_tracks_spread_over_two_playlists_are_no_duplicate_and_one_of_both_is"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "if wanted <= held]",
+      "new": "if wanted & held]"
+    },
+    {
+      "id": "R2_empty_is_duplicate",
+      "description": "holding: an empty playlist is a duplicate of anything",
+      "file": "src/cratekit/intake/archive_removal.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "fd51a83f22283652",
+      "subset": [
+        "tests/test_inbox_archive_removal.py::test_an_empty_one_is_no_duplicate_and_waits_its_days"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_inbox_archive_removal.py::test_an_empty_one_is_no_duplicate_and_waits_its_days"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        if not wanted:\n            return None\n",
+      "new": ""
+    },
+    {
+      "id": "R4_inbox_counts",
+      "description": "_shut: the INBOX the plan reads is not known by its row",
+      "file": "src/cratekit/intake/archive_removal.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "9758be8e6dabc0dd",
+      "subset": [
+        "tests/test_inbox_archive_removal.py::test_the_inbox_the_plan_reads_is_known_by_its_row_whatever_its_name"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_inbox_archive_removal.py::test_the_inbox_the_plan_reads_is_known_by_its_row_whatever_its_name"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "found = {str(root_id)}",
+      "new": "found = set()"
+    },
+    {
+      "id": "R5_tree_by_root",
+      "description": "_shut: a tree renamed since its cutover is not known by its root",
+      "file": "src/cratekit/intake/archive_removal.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "a3e5482d806df1aa",
+      "subset": [
+        "tests/test_inbox_archive_removal.py::test_a_genre_tree_renamed_since_its_cutover_is_known_by_its_root"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_inbox_archive_removal.py::test_a_genre_tree_renamed_since_its_cutover_is_known_by_its_root"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "            found.add(str(record.root_id))\n        found |= registry.anchored(tree.id)\n",
+      "new": "            pass\n"
+    },
+    {
+      "id": "R6_tree_by_name",
+      "description": "_shut: a tree with no root recorded is not known by its name",
+      "file": "src/cratekit/intake/archive_removal.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "3cafc362b69a90fe",
+      "subset": [
+        "tests/test_inbox_archive_removal.py::test_a_tree_of_cratekits_own_or_another_apps_is_never_the_one_that_holds_it"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 4,
+      "collected": 6,
+      "baseline_collected": 6,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_inbox_archive_removal.py::test_a_tree_of_cratekits_own_or_another_apps_is_never_the_one_that_holds_it[BY GENRE + ENERGY-Low]",
+        "tests/test_inbox_archive_removal.py::test_a_tree_of_cratekits_own_or_another_apps_is_never_the_one_that_holds_it[DEADCA7-Pushed]",
+        "tests/test_inbox_archive_removal.py::test_a_tree_of_cratekits_own_or_another_apps_is_never_the_one_that_holds_it[Record Labels-2026]",
+        "tests/test_inbox_archive_removal.py::test_a_tree_of_cratekits_own_or_another_apps_is_never_the_one_that_holds_it[by genre + energy -Low]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        if node.foreign or (node.at_top and folded in named):\n            found.add(key)\n",
+      "new": ""
+    },
+    {
+      "id": "R7_months_count",
+      "description": "_shut: a playlist named as a month of the Favorites counts",
+      "file": "src/cratekit/intake/archive_removal.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "200ae40c21aae9ff",
+      "subset": [
+        "tests/test_inbox_archive_removal.py::test_a_tree_of_cratekits_own_or_another_apps_is_never_the_one_that_holds_it"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 6,
+      "baseline_collected": 6,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_inbox_archive_removal.py::test_a_tree_of_cratekits_own_or_another_apps_is_never_the_one_that_holds_it[My hearts-2026-10]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "if folded in favourites or favorite_names.is_filing(node.name):",
+      "new": "if folded in favourites:"
+    },
+    {
+      "id": "R8_favorites_folder",
+      "description": "_shut: what sits beside All Favorites in its folder counts",
+      "file": "src/cratekit/intake/archive_removal.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "3dc6533da80f4fdf",
+      "subset": [
+        "tests/test_inbox_archive_removal.py::test_a_tree_of_cratekits_own_or_another_apps_is_never_the_one_that_holds_it"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 6,
+      "baseline_collected": 6,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_inbox_archive_removal.py::test_a_tree_of_cratekits_own_or_another_apps_is_never_the_one_that_holds_it[Favorites-All Favorites]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        if folded == source and not node.at_top:\n            found.add(node.parent)\n",
+      "new": ""
+    },
+    {
+      "id": "R9_removed_holder",
+      "description": "elsewhere: a removed or smart playlist counts",
+      "file": "src/cratekit/intake/archive_removal.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "f2990c25418292f0",
+      "subset": [
+        "tests/test_inbox_archive_removal.py::test_a_playlist_nobody_can_see_or_a_smart_one_never_counts"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_inbox_archive_removal.py::test_a_playlist_nobody_can_see_or_a_smart_one_never_counts"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "if node.live and node.plain and key not in shut",
+      "new": "if key not in shut"
+    },
+    {
+      "id": "R11_removed_membership",
+      "description": "elsewhere: a track taken off the holder still counts",
+      "file": "src/cratekit/intake/archive_removal.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "914e0c15d3abb665",
+      "subset": [
+        "tests/test_inbox_archive_removal.py::test_a_playlist_nobody_can_see_or_a_smart_one_never_counts"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_inbox_archive_removal.py::test_a_playlist_nobody_can_see_or_a_smart_one_never_counts"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "WHERE {rb_writer.SOFT_DELETE_COLUMN} = 0 AND ContentID",
+      "new": "WHERE ContentID"
+    },
+    {
+      "id": "R12_day_after",
+      "description": "Rule.of: the 90th day still keeps it",
+      "file": "src/cratekit/intake/archive_removal.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "b9d248eaec9a7382",
+      "subset": [
+        "tests/test_inbox_archive_removal.py::test_the_89th_day_keeps_it_and_the_90th_removes_it",
+        "tests/test_inbox_archive_removal.py::test_the_days_are_the_configured_ones"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 2,
+      "baseline_collected": 2,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_inbox_archive_removal.py::test_the_89th_day_keeps_it_and_the_90th_removes_it",
+        "tests/test_inbox_archive_removal.py::test_the_days_are_the_configured_ones"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "if age >= self.expired_days:",
+      "new": "if age > self.expired_days:"
+    },
+    {
+      "id": "R13_day_before",
+      "description": "Rule.of: the 89th day removes it",
+      "file": "src/cratekit/intake/archive_removal.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "c9a36a06eca31d59",
+      "subset": [
+        "tests/test_inbox_archive_removal.py::test_the_89th_day_keeps_it_and_the_90th_removes_it",
+        "tests/test_inbox_archive_removal.py::test_the_days_are_the_configured_ones"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 2,
+      "baseline_collected": 2,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_inbox_archive_removal.py::test_the_89th_day_keeps_it_and_the_90th_removes_it"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "if age >= self.expired_days:",
+      "new": "if age >= self.expired_days - 1:"
+    },
+    {
+      "id": "R14_doubt_ignored",
+      "description": "Rule.of: an unread record or pairs file removes anyway",
+      "file": "src/cratekit/intake/archive_removal.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "007bf280daba93ad",
+      "subset": [
+        "tests/test_inbox_archive_removal.py::test_a_session_record_that_cannot_be_read_keeps_every_one_and_says_so",
+        "tests/test_inbox_archive_removal.py::test_one_paired_with_an_account_playlist_is_the_pairs_and_so_is_one_when_pairs_are_unread"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 2,
+      "baseline_collected": 2,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_inbox_archive_removal.py::test_a_session_record_that_cannot_be_read_keeps_every_one_and_says_so",
+        "tests/test_inbox_archive_removal.py::test_one_paired_with_an_account_playlist_is_the_pairs_and_so_is_one_when_pairs_are_unread"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "if self.doubt or doubt:",
+      "new": "if doubt:"
+    },
+    {
+      "id": "R15_paired_goes",
+      "description": "Rule.of: one paired with an account playlist goes",
+      "file": "src/cratekit/intake/archive_removal.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "be2ef1754e2353da",
+      "subset": [
+        "tests/test_inbox_archive_removal.py::test_one_paired_with_an_account_playlist_is_the_pairs_and_so_is_one_when_pairs_are_unread"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_inbox_archive_removal.py::test_one_paired_with_an_account_playlist_is_the_pairs_and_so_is_one_when_pairs_are_unread"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        if playlist_id in self.paired:\n",
+      "new": "        if False:\n"
+    },
+    {
+      "id": "R16_holder_not_read_again",
+      "description": "apply: the holding playlist is not read again at the write",
+      "file": "src/cratekit/intake/archive_removal.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "4cb520f8be6c42bc",
+      "subset": [
+        "tests/test_inbox_archive_removal.py::test_the_holding_playlist_is_read_again_inside_the_write_and_a_change_rolls_back"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_inbox_archive_removal.py::test_the_holding_playlist_is_read_again_inside_the_write_and_a_change_rolls_back"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    if lost:\n",
+      "new": "    if False:\n"
+    },
+    {
+      "id": "R18_expired_unread",
+      "description": "inbox_join.removals: a group with no keep is unread however marked",
+      "file": "src/cratekit/intake/inbox_join.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "ab96e43ba60b867b",
+      "subset": [
+        "tests/test_inbox_archive_removal.py::test_the_record_names_each_removal_as_cratekits_own"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_inbox_archive_removal.py::test_the_record_names_each_removal_as_cratekits_own"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "named = bool(keep) or group.get(EXPIRED_KEY) is True",
+      "new": "named = bool(keep)"
+    },
+    {
+      "id": "R19_removal_unrecorded",
+      "description": "the session record does not say what was removed",
+      "file": "src/cratekit/intake/rotate.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "b0a1271dea99274a",
+      "subset": [
+        "tests/test_inbox_archive_removal.py::test_the_record_names_each_removal_as_cratekits_own"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_inbox_archive_removal.py::test_the_record_names_each_removal_as_cratekits_own"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        record.detail[inbox_join.MERGE_KEY] = archive_removal.recorded(plan.removals)\n",
+      "new": "        pass\n"
+    },
+    {
+      "id": "R20_guard_always_admits",
+      "description": "apply: every commit of the rotation admits a removal",
+      "file": "src/cratekit/intake/rotate.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "4afc7b74f9089356",
+      "subset": [
+        "tests/test_inbox_archive_removal.py::test_a_commit_of_a_plan_that_removes_nothing_still_admits_no_removal"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_inbox_archive_removal.py::test_a_commit_of_a_plan_that_removes_nothing_still_admits_no_removal"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "removals=archive_removal.REMOVALS if plan.removals else ()",
+      "new": "removals=archive_removal.REMOVALS"
+    },
+    {
+      "id": "R21_removal_undigested",
+      "description": "identity: a removal is not in the digest",
+      "file": "src/cratekit/intake/rotate.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "d6c9a72ad010214d",
+      "subset": [
+        "tests/test_inbox_archive_removal.py::test_the_digest_takes_a_removals_tracks_and_its_holder"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_inbox_archive_removal.py::test_the_digest_takes_a_removals_tracks_and_its_holder"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        \"removals\": [one.identity() for one in plan.removals],\n",
+      "new": ""
+    },
+    {
+      "id": "R22_read_back_blind",
+      "description": "read back: a removed row still shown is clean",
+      "file": "src/cratekit/intake/rotate.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "9974fcfbecbe528d",
+      "subset": [
+        "tests/test_inbox_archive_removal.py::test_a_row_the_database_still_shows_is_no_clean_read_back"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_inbox_archive_removal.py::test_a_row_the_database_still_shows_is_no_clean_read_back"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "if row is None or not row[1] or still:",
+      "new": "if False:"
+    },
+    {
+      "id": "R23_removal_no_change",
+      "description": "classify: a removal is no change, so nothing rehearses it",
+      "file": "src/cratekit/intake/rotate_cli.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "f6f160fb7f479cb4",
+      "subset": [
+        "tests/test_inbox_archive_removal.py::test_a_plan_holding_only_a_removal_is_refused_unrehearsed",
+        "tests/test_inbox_archive_removal.py::test_organize_shows_the_removal_and_counts_it_a_change"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 2,
+      "baseline_collected": 2,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_inbox_archive_removal.py::test_a_plan_holding_only_a_removal_is_refused_unrehearsed",
+        "tests/test_inbox_archive_removal.py::test_organize_shows_the_removal_and_counts_it_a_change"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "changed = [f\"remove the playlist {one.name!r}: {one.why}\" for one in plan.removals]",
+      "new": "changed = []"
+    },
+    {
+      "id": "R25_first_landing_ages",
+      "description": "_judged: a batch landed into again counts from its first landing",
+      "file": "src/cratekit/intake/rotate.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "3e20862fc1456f54",
+      "subset": [
+        "tests/test_inbox_archive_removal.py::test_a_batch_playlist_landed_into_again_counts_from_its_newest_landing"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 2,
+      "baseline_collected": 2,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_inbox_archive_removal.py::test_a_batch_playlist_landed_into_again_counts_from_its_newest_landing[abandoned]",
+        "tests/test_inbox_archive_removal.py::test_a_batch_playlist_landed_into_again_counts_from_its_newest_landing[closed]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "                if newest > one.landed:\n",
+      "new": "                if False:\n"
+    },
+    {
+      "id": "R26_hand_made_goes",
+      "description": "_by_hand: one there before the first landing that names it goes",
+      "file": "src/cratekit/intake/rotate.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "f714d3ab0e2d4dc6",
+      "subset": [
+        "tests/test_inbox_archive_removal.py::test_one_there_before_the_first_landing_that_names_it_is_a_persons_and_kept"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_inbox_archive_removal.py::test_one_there_before_the_first_landing_that_names_it_is_a_persons_and_kept"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    if created < first:\n",
+      "new": "    if False:\n"
+    },
+    {
+      "id": "R28_rows_lost",
+      "description": "outside: the rows a removed playlist held are not handed to a pair",
+      "file": "src/cratekit/intake/inbox_join.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "66a184b420b69fc0",
+      "subset": [
+        "tests/test_sync_pair.py::test_a_track_whose_inbox_playlist_the_rotation_removed_is_added_and_never_queued"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 2,
+      "baseline_collected": 2,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_pair.py::test_a_track_whose_inbox_playlist_the_rotation_removed_is_added_and_never_queued[acc-other]",
+        "tests/test_sync_pair.py::test_a_track_whose_inbox_playlist_the_rotation_removed_is_added_and_never_queued[acc-sunset]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "                if account and isinstance(piece, Mapping):",
+      "new": "                if False:"
+    },
+    {
+      "id": "R29_abandoned_unread",
+      "description": "removals: a rotation that ended abandoned removed nothing",
+      "file": "src/cratekit/intake/inbox_join.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "75ba33836ab71609",
+      "subset": [
+        "tests/test_inbox_join.py::test_a_rotation_stopped_after_its_commit_still_reads_as_cratekits_removal"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 2,
+      "baseline_collected": 2,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_inbox_join.py::test_a_rotation_stopped_after_its_commit_still_reads_as_cratekits_removal[_read_back]",
+        "tests/test_inbox_join.py::test_a_rotation_stopped_after_its_commit_still_reads_as_cratekits_removal[_record_rotation_commit]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "if record.workflow != _ROTATED or MERGE_KEY not in record.detail:",
+      "new": "if True:"
+    },
+    {
+      "id": "R10_removed_folder",
+      "description": "elsewhere: a playlist in a removed folder counts",
+      "file": "src/cratekit/intake/archive_removal.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "3a5ef9f5f641a717",
+      "subset": [
+        "tests/test_inbox_archive_removal.py::test_a_playlist_nobody_can_see_or_a_smart_one_never_counts"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_inbox_archive_removal.py::test_a_playlist_nobody_can_see_or_a_smart_one_never_counts"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "if node is not None and node.live and node.folder and key not in shut:",
+      "new": "if node is not None and node.folder and key not in shut:"
+    }
+  ],
+  "dropped": []
+}
