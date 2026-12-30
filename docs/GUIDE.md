@@ -3399,8 +3399,9 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   A track the last whole sync put on Tidal itself, taken off both sides since and put back on Tidal by you, stays on both sides
   where Tidal dates it more than a minute after that sync finished, by the date Tidal's answer to the add gave it (R-3355).
   Taken out of rekordbox after that, it goes where rekordbox kept when; where it deleted the row and kept no time, the track
-  stays and is named, and taken out once more after that sync, it goes. Where the answer gave no date, as for the first tracks put on an empty playlist, it is taken off
-  Tidal again, and added once more after that, it stays. A track new
+  stays and is named, and taken out once more after that sync, it goes. The first tracks a sync puts on an empty playlist are dated so
+  too, where Tidal says the playlist changed since it was seen empty (R-3379). Where the answer gave no date, or one that may be from
+  before the add, it is taken off Tidal again, and added once more after that, it stays. A track new
   since the last whole sync, put on Tidal by a sync that skipped rekordbox and taken off in rekordbox since, stays off both
   sides too (R-3057), where Tidal dates it no later than its answer to that sync. With a later date, or none, you may have
   put it there since, so it is kept, and taking it off once more after that holds. Where the sync that takes it off Tidal

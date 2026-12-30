@@ -801,3 +801,8 @@ against the snapshot's own time and a removal in rekordbox, and both are by this
 ahead, a row a person took out minutes after the put back would come back. So the put back is counted from when this machine
 asked, by how much later the account dates it than its own answer. Asked and never answered, and with the minute R-3059
 holds over the answer, it is never said later than it was, so what cannot be told falls to what was done before.
+
+The first tracks on an empty playlist had no date before them to be later than, so none was said (R-3379). A date there is
+of a track put on since only if the reading is from since: served from before a person emptied the playlist, it gives a date
+and a count that fit the add. So that reading is held to when the playlist last changed (`lastUpdated`), later than it said
+when it was opened empty. A sitting saw that stamp move on a swap and on an add (A228).
