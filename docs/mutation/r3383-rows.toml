@@ -1,0 +1,181 @@
+name = "r3383"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_rule_off"
+description = "plan_pair: a copy more is no addition, as before"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_copy_added.py::test_a_copy_added_beside_the_first_stays_with_its_track",
+    "tests/test_sync_pair_copy_added.py::test_a_copy_more_than_such_a_sync_saw_stays",
+]
+old = '''
+        more = _copies_added(held, base_rows, current_rows)'''
+new = '''
+        more = _copies_added(held, base_rows, {})'''
+
+[[rows]]
+id = "R2_as_many_is_more"
+description = "_copies_added: as many copies as were seen is a copy more"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_copy_added.py::test_a_copy_lost_and_another_added_is_no_copy_more",
+    "tests/test_sync_pair_copy_added.py::test_a_copy_synced_beside_the_first_goes_with_its_track",
+]
+old = '''
+if len(now.get(row, ())) > len(row_ids)}'''
+new = '''
+if len(now.get(row, ())) >= len(row_ids)}'''
+
+[[rows]]
+id = "R3_any_new_membership_is_more"
+description = "_copies_added: a membership not seen is a copy more, though another was lost"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_copy_added.py::test_a_copy_lost_and_another_added_is_no_copy_more",
+]
+old = '''
+if len(now.get(row, ())) > len(row_ids)}'''
+new = '''
+if set(now.get(row, ())) - row_ids}'''
+
+[[rows]]
+id = "R4_what_a_skipped_sync_saw_ignored"
+description = "_copies_added: only the last whole sync's copies are counted"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_copy_added.py::test_so_does_one_a_sync_that_skipped_a_side_saw",
+    "tests/test_sync_pair_copy_added.py::test_so_does_one_a_sync_that_stopped_saw",
+    "tests/test_sync_pair_copy_added.py::test_and_where_the_tidal_order_is_never_written",
+]
+old = '''
+        seen.setdefault(member.content_id, set()).add(member.row_id)'''
+new = '''
+        continue'''
+
+[[rows]]
+id = "R5_an_older_record_reads_as_none_seen"
+description = "_stood: a record that does not say is read as one that saw nothing"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_copy_added.py::test_in_a_pair_an_older_version_recorded_it_goes_as_it_did",
+    "tests/test_sync_pair_copy_added.py::test_a_record_of_them_that_does_not_read_says_nothing",
+]
+old = '''
+    if not isinstance(value, list) or not all(_ids(one) and len(one) == 2 for one in value):
+        return None
+'''
+new = '''
+    if not isinstance(value, list) or not all(_ids(one) and len(one) == 2 for one in value):
+        return ()
+'''
+
+[[rows]]
+id = "R6_copies_never_kept"
+description = "saw_copies: what a sync saw is not kept"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_copy_added.py::test_so_does_one_a_sync_that_skipped_a_side_saw",
+    "tests/test_sync_pair_copy_added.py::test_so_does_one_a_sync_that_stopped_saw",
+]
+old = '''
+        if now != held.stood:
+            self._replace(account_id, stood=now)
+'''
+new = '''
+        if now != held.stood:
+            return
+'''
+
+[[rows]]
+id = "R7_a_copy_put_in_after_is_named_seen"
+description = "apply_pair: a copy added after its track went is kept as seen beside it"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_copy_added.py::test_a_copy_added_after_its_track_went_stays_past_such_a_sync",
+]
+old = '''
+for row, row_id in one.rekordbox_before if row not in after]'''
+new = '''
+for row, row_id in one.rekordbox_before]'''
+
+[[rows]]
+id = "R8_a_snapshot_keeps_what_was_seen"
+description = "record: a snapshot does not begin the list anew"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_copy_added.py::test_a_copy_synced_beside_the_first_goes_with_its_track",
+    "tests/test_sync_pair_copy_added.py::test_a_copy_added_beside_the_first_stays_with_its_track",
+    "tests/test_sync_pair_copy_added.py::test_in_a_pair_an_older_version_recorded_it_goes_as_it_did",
+]
+old = '''
+stood=() if rekordbox is not None else held.stood,'''
+new = '''
+stood=held.stood,'''
+
+[[rows]]
+id = "R9_a_skipped_sync_begins_an_older_record"
+description = "saw_copies: a sync that skips a side begins the list where none says"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_copy_added.py::test_in_a_pair_an_older_version_recorded_it_goes_as_it_did",
+]
+old = '''
+        if held is None or held.stood is None:
+            return
+        seen = dict.fromkeys((*held.stood, *('''
+new = '''
+        if held is None:
+            return
+        seen = dict.fromkeys((*(held.stood or ()), *('''
+
+[[rows]]
+id = "R10_let_go_keeps_it"
+description = "without_rekordbox: the list stays where an older database was put back"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "maintainer"
+tests = [
+    "tests/test_sync_pair_copy_added.py::test_what_an_older_database_put_back_makes_unknown_is_let_go_of_with_the_rest",
+]
+old = '''
+            stood=None,
+            order_left=None if order'''
+new = '''
+            order_left=None if order'''
+
+[[rows]]
+id = "R11_a_whole_sync_begins_none"
+description = "keep_rows_read: a whole sync with nothing to write does not begin the copies of an older record"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_copy_added.py::test_until_a_whole_sync_with_nothing_to_write_has_read_it",
+]
+old = '''
+        store.began_copies(one.target.account_id)
+'''
+new = '''
+        store.get(one.target.account_id)
+'''
+
+[[rows]]
+id = "R12_keyed_by_its_link"
+description = "plan_pair: a row put in for another is keyed as the row its link does not name"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_copy_added.py::test_so_does_one_of_a_row_put_in_for_another",
+]
+old = '''
+readded |= {key for key, content_id in content_of.items() if content_id in more}'''
+new = '''
+readded |= set(map(held_as, more))'''
