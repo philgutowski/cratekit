@@ -8,4 +8,4 @@ issue: no
 
 **Measured cost.** Driven on fakes through `sync pair`, the same before R-3354: a pair synced as 1, 2, 3, 4; 9, of 3's recording, put in for 3; a sync that skipped either side; `t3` taken off Tidal; 9 taken out and put in again. The next whole sync takes 9 out, and neither playlist has the track. With another file of the recording, or with no such sync between, it stays. `test_one_put_in_again_after_such_a_sync_goes_as_it_did` pins it.
 
-**Closes when:** the record keeps a row's membership too. Ledger only, by Phillip's rule of 2026-12-27, since a skipped sync has to come before it.
+**Closes when:** the record keeps a row's membership too. Ledger only, as the card's brief asks of a rare finding that a skipped or stopped sync has to come before. METHOD's bar as written would give it an issue, since the track is left on neither playlist; its file and its row in the collection stay.

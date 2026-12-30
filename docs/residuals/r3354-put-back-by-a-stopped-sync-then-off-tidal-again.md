@@ -8,4 +8,4 @@ issue: no
 
 **Measured cost.** Driven on fakes through `sync pair`: a pair synced as 1, 2, 3, 4; `t3` taken off Tidal, row 3 taken out of rekordbox and put in again, a sync that stopped at its add of `t3` with the add landed, and `t3` taken off Tidal again. The next sync puts it back there. The same before R-3354 for row 3, and with R-3354 for another row of its recording, which before it was taken out and never reached Tidal. After a sync that finishes, the removal holds.
 
-**Closes when:** a stopped sync's own add is read as held by Tidal from then on. Ledger only, by Phillip's rule of 2026-12-27, since a stopped sync has to come before it.
+**Closes when:** a stopped sync's own add is read as held by Tidal from then on. Ledger only: rare, since a stopped sync has to come before it, and it undoes a removal once with no track or file lost.
