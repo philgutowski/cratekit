@@ -1,0 +1,120 @@
+name = "r3397"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_put_in_again_weighed_against_every_membership"
+description = "_another_put_in: a membership first seen after its track went counts as one a sync saw beside it, as before"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_another_row_put_in.py::test_one_put_in_again_beside_the_first_and_seen_again_after_stays",
+]
+old = '''
+for one in held.seen_beside if one.row_id in there}'''
+new = '''
+for one in held.stood or () if one.row_id in there}'''
+
+[[rows]]
+id = "R2_a_copy_weighed_against_every_membership"
+description = "_copies_added: a copy first seen after its track went counts as one a sync has seen, as before"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_another_row_put_in.py::test_so_does_a_second_copy_of_the_file_the_link_does_not_name",
+]
+old = '''
+    for member in held.seen_beside:'''
+new = '''
+    for member in held.stood:'''
+
+[[rows]]
+id = "R3_said_of_one_seen_before"
+description = "PairStore.saw_copies: a membership a sync saw beside its track is said to be from after it went once another sync finds it so"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_another_row_put_in.py::test_one_seen_beside_the_first_before_their_track_went_goes",
+]
+old = '''
+if one.content_id in off}.difference(held.stood)'''
+new = '''
+if one.content_id in off}'''
+
+[[rows]]
+id = "R4_said_for_good"
+description = "PairStore.saw_copies: a sync that finds the track listed again leaves the word that its membership is from after it went"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_another_row_put_in.py::test_one_seen_since_with_its_track_back_on_tidal_goes_with_it",
+]
+old = '''
+        still_off = {one for one in held.stood_off if one.content_id not in listed}'''
+new = '''
+        still_off = set(held.stood_off)'''
+
+[[rows]]
+id = "R5_one_track_off_is_enough"
+description = "_rows_off: a row another release of the recording names too is said to be from after its track went"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_another_row_put_in.py::test_a_copy_of_the_other_release_s_row_seen_after_the_first_went_goes_with_that_release",
+    "tests/test_sync_pair_another_row_put_in.py::test_so_does_another_file_of_that_release_seen_again_after_the_first_went",
+]
+old = '''
+if tracks <= took),'''
+new = '''
+if not tracks.isdisjoint(one.person_took)),'''
+
+[[rows]]
+id = "R6_not_kept_in_the_store"
+description = "PairStore: the word is not read back, so the next sync reads the record as an older version's"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_another_row_put_in.py::test_one_put_in_again_beside_the_first_and_seen_again_after_stays",
+]
+old = '''
+            stood_off=_stood(value.get("stood_off")) or (),'''
+new = '''
+            stood_off=(),'''
+
+[[rows]]
+id = "R7_said_once_only"
+description = "PairStore.saw_copies: the next sync that skips a side lets go of what the one before it said"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_another_row_put_in.py::test_so_it_does_past_another_such_sync",
+]
+old = '''
+for one in held.stood_off if one.content_id not in listed}'''
+new = '''
+for one in ()}'''
+
+[[rows]]
+id = "R8_the_record_not_asked"
+description = "_rows_off: a row the record alone names for another release is said to be from after its track went"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_another_row_put_in.py::test_nor_is_a_copy_from_after_its_track_went_where_the_record_names_its_row_for_another_release",
+]
+old = '''
+for named in (one.rows_for, held.matched if held is not None else {}):'''
+new = '''
+for named in (one.rows_for,):'''
+
+[[rows]]
+id = "R9_the_reading_not_asked"
+description = "_rows_off: a row this sync alone reads as another release is said to be from after its track went"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_another_row_put_in.py::test_nor_where_only_that_sync_reads_it_as_another_release",
+]
+old = '''
+for named in (one.rows_for, held.matched if held is not None else {}):'''
+new = '''
+for named in (held.matched if held is not None else {},):'''
