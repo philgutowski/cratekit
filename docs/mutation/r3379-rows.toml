@@ -106,3 +106,16 @@ old = '''
 and count >= max(len(members), counted + len(named))'''
 new = '''
 and count >= 0'''
+
+[[rows]]
+id = "R9_no_date_after"
+description = "TidalAccount.add_tracks: a reading after the add that gives no added date is not looked for"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = [
+    "tests/test_outbound_answer_dates.py::test_an_empty_playlist_that_gives_no_date_after_the_add_either_dates_nothing",
+]
+old = '''
+None not in (at, now, was) and now > was'''
+new = '''
+None not in (now, was) and now > was'''
