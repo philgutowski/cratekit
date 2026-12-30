@@ -2707,6 +2707,8 @@ a sync that skipped rekordbox and then put back on Tidal: the next sync takes it
 (`tidal_account.answered`) or by when the sync asked, and one put back later than that stays, driven through `sync pair`. An
 issue: a track a person put back leaves both playlists.
 
+**Closed 2026-12-30, #2090.** The snapshot keeps when Tidal's answer dated each track the sync added, beside when this machine asked, and one Tidal dates later stays (`pairs.Pair.own_dated`, `pair_plan._put_back_since`, `docs/restart/r3355.md`). `tests/test_sync_pair_own_add_put_back.py` drives it. An add the answer gave no date is as it was, filed apart.
+
 ---
 
 ## R-3356. A track put back on Tidal after a sync that skipped Tidal took out the row put in for another comes back as the row it was put in for

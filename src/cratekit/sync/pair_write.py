@@ -79,6 +79,8 @@ class Done:
     #: R-3035. A stopped write's own adds, taken off in rekordbox since, that the list this
     #: sync was served may be from before; the pair is pending for them.
     awaited: tuple[str, ...] = ()
+    #: R-3355. When the account dated each track this write added, as the snapshot keeps it (``pairs.Pair.own_dated``).
+    own_dated: Mapping[str, Mapping[str, str]] = field(default_factory=dict)
 
     @property
     def wrote(self) -> bool:
@@ -121,12 +123,14 @@ def _record(
     rekordbox_after: Sequence[playlist_pair.Row] | None,
     account_after: Sequence[str] | None,
     told: bool = False,
+    own_dated: Mapping[str, Mapping[str, str]] | None = None,
 ) -> bool:
     """Record both snapshots when the whole pair was written, else the links; whether it moved.
 
     A track held twice is recorded with both rows, so a later sync can tell
     a removed copy from a track taken out and put back. ``told`` is whether the
-    last snapshot's order was, where this write has taken that off since (R-3113).
+    last snapshot's order was, where this write has taken that off since (R-3113), and
+    ``own_dated`` when the account dated what it added (R-3355).
     """
     from cratekit.modules.outbound import pairs
 
@@ -157,7 +161,8 @@ def _record(
     recorded = store.record(
         one.target.account_id,
         account=list(held_after) if whole else None,
-        # U202. The plan's added dates; a track this sync added is dated by the next.
+        # U202. The plan's added dates; a track this sync added is dated by the next, and
+        # until then by the account's answer to that add, kept apart (R-3355).
         account_added=(
             {one_id: one.account_dates[one_id] for one_id in held_after if one_id in one.account_dates}
             if whole
@@ -181,6 +186,7 @@ def _record(
         order_told=order_told,
         matched=matched,
         put_in=one.rows_put_in,
+        own_dated=own_dated,
     )
     if whole:
         _let_go_passed(one.target.account_id, recorded.synced)
@@ -1426,7 +1432,7 @@ def apply_pair(
                 _leave_pending(cfg, one, done, rekordbox_after)
             return done
     done.snapshot = _record(
-        cfg, one, rekordbox_after=rekordbox_after, account_after=account_after, told=told
+        cfg, one, rekordbox_after=rekordbox_after, account_after=account_after, told=told, own_dated=done.own_dated
     )
     if account_after is not None and not done.snapshot and (done.account_added or done.account_removed):
         # R-2941. NOR DOES A SIDE SKIPPED AT ITS GATE move the snapshot over this write.
@@ -1634,13 +1640,13 @@ def _forget_dates(playlist_id: str, tracks: Sequence[str]) -> None:
 def _date_own_adds(
     cfg: config.Config, playlist_id: str, was: Any, *,
     dated: Mapping[str, str], off: Iterable[str],
-) -> None:
+) -> dict[str, str]:
     """Hold what is known now of the adds this write asked for in place of its ten minutes (R-3059).
 
     ``dated`` is when the account said each was added, and ``off`` those known not to have
     been, which get back the date held before, in the pair ``was``, since one there after is a
     person's. Any other keeps the ten minutes, and so does each where this cannot be kept,
-    since the add landed and the write goes on.
+    since the add landed and the write goes on. Answers the latest each of ``dated`` can be dated.
     """
     from cratekit.favorites import placeholders
     from cratekit.modules.outbound import pairs
@@ -1648,15 +1654,16 @@ def _date_own_adds(
     held = was.account_added if was is not None else {}
     dates = {track: held[track] for track in off if track in held}
     given = set(dates).difference(was.added_own if was is not None else ())
-    for track, said in dated.items():
-        if (at := placeholders.parse_hearted(said)) is not None:
-            dates[track] = (at + OWN_ADD_OVER).isoformat()
-    if not dates:
-        return
-    try:
-        pairs.PairStore(cfg).redate(playlist_id, dates, given=given)
-    except (CratekitError, OSError):
-        return
+    own = {
+        track: (at + OWN_ADD_OVER).isoformat()
+        for track, said in dated.items()
+        if (at := placeholders.parse_hearted(said)) is not None
+    }
+    dates.update(own)
+    if dates:
+        with suppress(CratekitError, OSError):
+            pairs.PairStore(cfg).redate(playlist_id, dates, given=given)
+    return own
 
 
 def _say_taken_off(playlist_id: str, tracks: Iterable[str], cfg: config.Config | None = None) -> None:
@@ -1995,13 +2002,14 @@ def _write_account(
         asked = True
         came: list[adds.Added] = []
         was: Any = None
+        asked_at = pair_model._now()
         try:
             if cfg is not None:
                 was = pairs.PairStore(cfg).get(playlist_id)
                 # R-3046. THE SNAPSHOT'S DATE OF EACH MOVES ON, before the request, which may land
                 # and say nothing: until a snapshot is recorded, against its older date this
                 # write's own add would read as a person's. The dates alone.
-                until = (pair_model._now() + OWN_ADD_WITHIN).isoformat()
+                until = (asked_at + OWN_ADD_WITHIN).isoformat()
                 pairs.PairStore(cfg).redate(playlist_id, dict.fromkeys(one.account_adds, until))
             adds.add(remote, playlist_id, one.account_adds, came.append)
         except Exception as exc:
@@ -2035,11 +2043,14 @@ def _write_account(
             before = _in_doubt(remote, playlist_id, what, steps, earlier)
             done.unconfirmed, done.asked_before = (*done.unconfirmed, *before), len(before)
         if came and cfg is not None:
-            _date_own_adds(
+            own = _date_own_adds(
                 cfg, playlist_id, was,
                 dated=remote.answered(playlist_id).dated,
                 off=set(what.refused).difference(before),
             )
+            done.own_dated = {
+                track: {pairs.OWN_AT: at, pairs.OWN_ASKED: asked_at.isoformat()} for track, at in own.items()
+            }
         done.account_added = len(set(added))
         keep_rows(done.unconfirmed)
 
@@ -2299,6 +2310,7 @@ def _settle(cfg: config.Config, done: Sequence[Done]) -> None:
                 settle.one,
                 rekordbox_after=settle.rekordbox_after,
                 account_after=reading,
+                own_dated=one.own_dated,
             )
             if not one.snapshot:
                 # R-2941. A side skipped at its gate, as :func:`apply_pair` keeps it.

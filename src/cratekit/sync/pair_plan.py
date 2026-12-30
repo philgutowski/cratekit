@@ -536,6 +536,11 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                 rekordbox_removed[held_as(content_id)] = max(
                     one.updated for one in read if one is not None and one.updated is not None
                 )
+        # The moments a person took out ``key``'s own row, or another of its recording.
+        taken_out = partial(
+            _taken_out_since, reader, stamped=stamped, codes=codes, alias=alias, as_key=as_key,
+            own={one.get(_pairs.ROW_GONE) for one in held.rows_out.values()},
+        )
         # R-3281. A ROW A SYNC TOOK OUT ITSELF is no person's removal, so one the account dates later
         # than the list that sync read was put back there since, whether or not the snapshot dated it.
         for content_id, said in held.rows_out.items():
@@ -553,10 +558,20 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                 continue
             account_readded.add(key)
             # BUT A PERSON MAY HAVE TAKEN IT OUT SINCE, there again by a sync or by hand.
-            rekordbox_removed[key] = max([at, *_taken_out_since(
-                reader, key, content_id, stamped, codes=codes, alias=alias, as_key=as_key,
-                own={one.get(_pairs.ROW_GONE) for one in held.rows_out.values()},
-            )])
+            rekordbox_removed[key] = max([at, *taken_out(key, content_id)])
+        if synced is not None and stopped_write is None:
+            # R-3355. AND ONE THE LAST WHOLE SYNC PUT ON THE ACCOUNT ITSELF, dated by the account's answer
+            # to that add. Not where a sync took its row out since, which the rule above answers.
+            by_a_sync = {held_as(content_id) for content_id in held.rows_out}
+            for remote_id, at in _put_back_since(held, dates, synced=synced).items():
+                key = alias(remote_id)
+                if key in by_a_sync:
+                    continue
+                account_readded.add(key)
+                account_added[key] = at
+                gone = [one for row in base_rows if held_as(row) == key for one in taken_out(key, row)]
+                if gone:
+                    rekordbox_removed[key] = max(gone)
         in_order = None
         if left is not None and len(stopped_write.bases) > 1:
             # R-3025. WHO CHANGED THE ORDER IS JUDGED AS IT IS WITHOUT THE OTHER STOPS, or
@@ -1775,12 +1790,32 @@ def _service_edits(
 
 
 
+def _put_back_since(held: Any, dates: Mapping[str, str], *, synced: datetime) -> dict[str, datetime]:
+    """When each track the last whole sync put on the account itself was put back there since, by this machine's clock (R-3355).
+
+    THE ACCOUNT'S CLOCK IS HELD TO ITSELF ALONE: how much later it dates the track now than the
+    latest it can have dated that sync's add, counted from when that sync asked. So it is never
+    said later than it was, and one not past ``synced`` even so is not told from the add.
+    """
+    from cratekit.favorites import placeholders
+    from cratekit.modules.outbound import pairs
+
+    found = {}
+    for track, said in held.own_dated.items():
+        own, asked, now = map(
+            placeholders.parse_hearted, (said.get(pairs.OWN_AT), said.get(pairs.OWN_ASKED), dates.get(track))
+        )
+        if None not in (own, asked, now) and asked + (now - own) > synced:
+            found[track] = asked + (now - own)
+    return found
+
+
 def _taken_out_since(
     reader: _Reader,
     key: str,
     content_id: str,
-    stamped: Mapping[str, Any],
     *,
+    stamped: Mapping[str, Any],
     codes: Mapping[str, str],
     alias: Callable[[str], str],
     as_key: Callable[[str], str],

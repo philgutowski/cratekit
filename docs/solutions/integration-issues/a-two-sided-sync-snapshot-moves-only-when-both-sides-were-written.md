@@ -774,3 +774,15 @@ And a row the sync itself put in again is no person's addition: it is kept with 
 the account once more it goes, and taken out of rekordbox it counts from then. A row put in and taken out by hand between two
 syncs, the same one or another of the track's recording, leaves a removed membership the snapshot never held, whose moment
 is that person's.
+
+## And a track the snapshot's own sync added is dated by the answer to that add, read on one clock (R-3355, 2026-12-29)
+
+A whole sync records the dates its list gave, so a track it added is in the snapshot with none, and until the next whole
+sync a person's put back of it had nothing to be later than. The account's answer to the add does say (R-3059), so the
+snapshot keeps that beside when this machine asked (`Pair.own_dated`), apart from the dates a list gave.
+
+Both are needed. The date alone tells a put back from the add, on the account's clock. But the merge weighs a put back
+against the snapshot's own time and a removal in rekordbox, and both are by this machine's clock: with the account's an hour
+ahead, a row a person took out minutes after the put back would come back. So the put back is counted from when this machine
+asked, by how much later the account dates it than its own answer. Asked and never answered, and with the minute R-3059
+holds over the answer, it is never said later than it was, so what cannot be told falls to what was done before.
