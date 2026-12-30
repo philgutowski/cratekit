@@ -3447,13 +3447,14 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   then, and the next `sync pair` renames it as on Tidal again (R-3336). It does
   so only where the twin's row is as it was when Cratekit gave it that name, by
   the number and the time rekordbox stamps on it. A name typed since stands, one
-  Cratekit gave the twin before too, unless it is the one the last sync before
-  the restore left it with and you typed it before the first sync after, which
-  has it follow again. So does the name of a twin moved in the playlist tree between the backup and the rename, of a twin you had named
-  yourself since the backup, and of one last renamed before Cratekit kept this.
-  To have a twin whose name stands follow again, give it its Tidal name in
-  rekordbox. A name the twin's
-  folder already holds, or that two playlists of it would take, is refused by name at
+  Cratekit gave the twin before too, with one exception: the name the last sync
+  before the restore left it with, typed before `sync pair` next plans, has it
+  follow again. Tidal's own name typed after that plan and before the rename is
+  yours and stands. So does the name of a twin moved in the playlist tree between
+  the backup and the rename, of a twin you had named yourself since the backup,
+  and of one last renamed before Cratekit kept this. To have a twin a sync said
+  keeps its name follow again, give it its Tidal name in rekordbox. A name the
+  twin's folder already holds, or that two playlists of it would take, is refused by name at
   each sync until it is free (`sync-pair-name-refused`), and the rest of the
   pair still syncs. A sync that skips rekordbox leaves the rename for the next
   one. Playlists you made in rekordbox, and pairs you made by hand, keep the
