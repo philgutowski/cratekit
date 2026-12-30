@@ -3198,3 +3198,75 @@ The other way, a row a person did place there goes to Tidal's place, as before R
 **Measured cost.** Driven on fakes through `sync pair`: 3 held twice at the last whole sync, one copy taken out and put in again, `t3` taken off Tidal. The next sync puts `t3` back, where the unchanged code took both copies out. With a sync between, it stays off, and so it does taken off once more. A single row taken out and put in again ends so already, as ruled at R-3354. Whether rekordbox gives a row dragged to another place a new membership was not measured: the fixtures renumber it. If it does, a drag does the same, to a single row too.
 
 **Closes when:** a sitting reads whether a drag in rekordbox keeps a row's membership, or Tidal says when a track was removed. Ledger only: it undoes a removal once, and no track or file is lost.
+
+---
+
+## R-3393. Where two files of one recording stand in a paired playlist and their track is taken off Tidal, a second copy of the file its link does not name is taken out with it past a sync that skipped Tidal
+
+**Found:** at the review of R-3384, #2106, 2026-12-30.
+
+**The mechanism.** Read from the code. The track is read as the file its link names, so a copy of the other one makes no call in that plan, and the sync that skips Tidal keeps the copy's membership as seen (`PairStore.saw_copies`) though its track was off already. `pair_plan._copies_added` then finds no copy unseen.
+
+**Measured cost.** Driven on fakes through `sync pair`, and the same on `main` before R-3383, after it, and with R-3386: a pair synced as 1, 2, 3, 4; 9, of 3's recording, added beside 3 and synced twice, the link naming 3; `t3` taken off Tidal; 9 added once more; a sync that skipped Tidal, which takes 3 out. The next whole sync takes both copies of 9 out, and neither playlist has the track; the files and their rows in the collection stay. With no such sync, or one that skipped rekordbox, both copies stay and `t3` goes back. So it does with 3 added once more, since R-3383. R-3384's review read the same after an add that stopped, which was not driven here.
+
+**Closes when:** a sync that keeps a membership says whether its track was on Tidal then, so a copy put in after is told from one before. An issue, though a sync that skipped Tidal has to come between, since the track is left on neither playlist. One card carries it with the file put in again beside the first and seen by two such syncs, which the same mark would cure.
+
+---
+
+## R-3394. A second file of a recording added after its track was taken off Tidal is taken out past a sync that skipped Tidal, where another release of the recording is still listed there
+
+**Found:** at the review of R-3387, #2107, 2026-12-30.
+
+**The mechanism.** `pair_write._keep_rows_seen` names no row for a track a person took off, but the other release, listed still and of the same ISRC, names each file of the recording as its own (`PairPlan.rows_for`). The next plan reads the added file as standing before the track went.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-3387: a pair synced as 1, 2, 3, 4, 6, where `t3` and `t6` are two releases of one recording; `t3` taken off Tidal; 9, of that recording, added beside 3; a sync that skipped Tidal. The next whole sync takes 9 out, and both playlists hold the recording by 6 and `t6`. Put in for 3 rather than beside it, 9 stays. `test_but_one_added_beside_the_first_there_goes_as_it_did` pins it.
+
+**Closes when:** a file is named beside the release it stands for alone. Hiding it from the listed release too was built and taken out: over 380 random histories against the base it brought back five tracks a person had taken off last, one of them past a sync that saw the file, and by a script of its own took a track off both sides with another file of it left. Ledger only: a skipped sync has to come between, and the recording stays on both sides.
+
+---
+
+## R-3395. A row put in after its track was taken off Tidal is taken out where the one sync between wrote something and read a short Tidal list, or skipped a side with no answer on whether Tidal offers the track
+
+**Found:** at the review of R-3386, #2107, 2026-12-30.
+
+**The mechanism.** `pair_write._keep_rows_seen` names no row for a track a person is known to have taken off (`PairPlan.person_took`). A sync that read a list shorter than Tidal's count, or got no answer on whether Tidal still offers the track, knows of none, so it names the row put in since as seen beside its track. The next whole sync reads it as standing before the track went.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before this card: a pair synced as 1, 2, 3, 4; `t3` taken off Tidal; 9, of 3's recording, put in for 3, or put in again; 5 added, so that sync has something to write; Tidal counting one more than it lists at that sync, whole or with either side skipped, or no answer on the offer at one that skipped a side. The next whole sync takes 9 out, and neither playlist has the track; its file and its row in the collection stay. How often Tidal counts one more than it lists is not measured.
+
+**Closes when:** such a sync does not name as seen a row whose track the account did not list and it cannot say was withdrawn, with a track the service withdrew and offers again still no person's removal (R-3095). An issue, though it needs that one sync between, since the track is left on neither playlist.
+
+---
+
+## R-3396. A track taken off Tidal comes back once where a file put in for another of its recording, and seen by a sync that skipped a side or stopped, was taken out and put in again just before
+
+**Found:** at the review of R-3386, #2107, 2026-12-30.
+
+**The mechanism.** Tidal gives no moment of a removal, so with no sync between them, a file put in again before its track was taken off reads the same as one put in again after, which R-3386 keeps (`pair_plan._another_put_in`). It is the limit R-3354 has for a file put in once.
+
+**Measured cost.** Driven on fakes through `sync pair`: a pair synced as 1, 2, 3, 4; 9, of 3's recording, put in for 3; a sync that skipped either side, or stopped; 9 taken out and put in again; `t3` taken off Tidal. The next whole sync puts `t3` back there beside 9, where before R-3386 it took 9 out. The gate shows the addition, and taken off once more it stays off. With a sync that skipped a side between the last two, it stays off at once. `test_so_it_is_where_its_track_went_after_unless_a_sync_came_between` pins both.
+
+**Closes when:** Tidal says when a track was taken off, or a sync runs between. Ledger only: a skipped or stopped sync has to come first, and it undoes a removal once with no track or file lost.
+
+---
+
+## R-3397. A file put in again beside the first of its recording after their track was taken off Tidal is taken out where a sync that skipped a side saw it before the track went, and another after
+
+**Found:** at the review of R-3386, #2107, 2026-12-30.
+
+**The mechanism.** The first of those syncs names the file as the track's (`pairs.Pair.matched`). The second names nothing for a track a person took off, but keeps the file's new membership (`Pair.stood`), so `pair_plan._another_put_in` finds one of those kept still standing, and reads the file as seen before the track went.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-3386: a pair synced as 1, 2, 3, 4; 9, of 3's recording, added beside 3; a sync that skipped rekordbox; `t3` taken off Tidal; 9 taken out and put in again; a sync that skipped Tidal, which takes 3 out. The next whole sync takes 9 out, and neither playlist has the track; its file and its row in the collection stay. With either sync alone 9 stays. `test_one_put_in_again_beside_the_first_and_seen_again_after_goes_as_it_did` pins it.
+
+**Closes when:** the second sync says which of the file's memberships stood while its track was on Tidal. Not keeping them was built three ways and taken out: where Tidal lists another release of the recording it brought back a track taken off. An issue, though two such syncs have to come between, since the track is left on neither playlist. One card carries it with the second copy of a file the track's link does not name.
+
+---
+
+## R-3398. Where a paired playlist holds or has held two releases of one recording, a track taken off Tidal comes back at every sync while another file of the recording stands
+
+**Found:** at the review of R-3386, #2107, 2026-12-30.
+
+**The mechanism.** Read from the record and the code, and not proven by changing the rule. Both releases name each file of the recording as theirs in the pair's record (`pairs.Pair.matched`), and `pair_plan._stood_for` asks for one row named for one track. So no file is known as the one that stood for the release taken off, and the second file reads as an addition each time.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-3386, with no side skipped and nothing stopped: a pair synced as 1, 2, 3, 4, 6, where `t3` and `t6` are two releases of one recording; `t3` taken off Tidal, 9, of that recording, added beside 3, and synced twice, which rightly keeps 9 and `t3`. `t3` is then taken off Tidal three times with two whole syncs after each, and is back each time. Taking 9 alone out brings 3 back in its place; only taking off both sides at once holds. The other release need not be listed still, nor a file be added: 7, of `t6`'s release, put in for 6, has the next sync take `t6` off, and `t3` taken off after comes back each time beside 7, which the record still names under both. With one release the first removal holds. #2106's branch, for R-3384, was driven at `c60153b58` and does the same. How often a playlist holds two releases of one recording is not measured.
+
+**Closes when:** a track taken off Tidal stays off though another file of its recording stands, once a sync has seen that file beside it, whether another release is listed, was listed, or neither. An issue: ordinary syncs undo what a person removed, each time.
