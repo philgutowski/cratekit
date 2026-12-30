@@ -60,7 +60,7 @@ def test_one_put_in_after_its_track_went_stays(four, why, skipped, again):
     _off_tidal(four)
     _nine_for_three(four)
     _blind(four, why, skipped)
-    assert "9" in four.held and "t3" not in four.provider.members
+    assert "t3" not in four.provider.members and "9" in {one.content_id for one in four.pair().stood}
     if again:
         _out_of_rekordbox(four, None, "9")
         four.puts("1", "2", "4", "9", "5", add=("9",))
@@ -69,10 +69,11 @@ def test_one_put_in_after_its_track_went_stays(four, why, skipped, again):
 
 @BLIND
 def test_so_does_one_added_beside_the_first(four, why, skipped):
-    """3, which the last whole sync held, goes."""
+    """And 3, which the last whole sync held, taken out by the person since."""
     _off_tidal(four)
     _another_of_its_recording(four)
     _blind(four, why, skipped)
+    _out_of_rekordbox(four, None)
     _ends(four, "1", "2", "4", "9", "5", **KEPT_BESIDE)
 
 
@@ -108,23 +109,26 @@ def test_so_does_one_another_sync_saw_before_it_went(four, why, skipped, first):
     _ends(four, "1", "2", "4", "5")
 
 
-@pytest.mark.parametrize("skipped", (None, *SIDES))
-@pytest.mark.parametrize("after", (False, True), ids=("no-sync-since", "one-that-lists-it"))
-def test_one_seen_while_the_short_list_left_its_track_out_brings_it_back_once(four, skipped, after):
-    """Left out and taken off read the same there (R-3354), unless a sync since has the track in its list."""
+@BLIND
+@pytest.mark.parametrize("since", ("nothing", "listed", "synced"))
+def test_one_put_in_just_before_its_track_went_brings_it_back_once(four, why, skipped, since):
+    """With no sync between that could say, it reads as put in after (R-3354). So it does where that sync's list
+    only left the track out, or Tidal lists it again after, unless a sync has it in its list before it goes."""
     _nine_for_three(four)
     _off_tidal(four)
-    _blind(four, "short", skipped)
-    four.provider.members.insert(2, "t3")
-    if after:
-        four.add("6")
-        _skipping("rekordbox")
-        four.right()
-    _off_tidal(four)
+    _blind(four, why, skipped)
+    if since != "nothing":
+        four.provider.members.insert(2, "t3")
+        if since == "synced":
+            four.add("6")
+            _skipping("rekordbox")
+            four.right()
+        _off_tidal(four)
     exited(sync())
     four.right()
-    assert ("9" in four.held, "t3" in four.provider.members) == (not after, not after)
-    if not after:
+    kept = since != "synced"
+    assert ("9" in four.held, "t3" in four.provider.members) == (kept, kept)
+    if kept:
         _off_tidal(four)
         _ends(four, "1", "2", "4", "5")
 
