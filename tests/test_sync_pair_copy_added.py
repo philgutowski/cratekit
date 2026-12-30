@@ -10,6 +10,7 @@ from tests.test_rebuild import _release_process_locks as _release_process_locks 
 from tests.test_rebuild import cfg as cfg  # noqa: PLC0414
 from tests.test_rebuild import gates_pass as gates_pass  # noqa: PLC0414
 from tests.test_rebuild import library as library  # noqa: PLC0414
+from tests.test_sync_pair_another_row_put_in import _nine_for_three
 from tests.test_sync_pair_another_row_put_in import unordered as unordered  # noqa: PLC0414
 from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
 from tests.test_sync_pair_discover import sync
@@ -69,14 +70,16 @@ def test_a_track_held_twice_that_lost_a_copy_has_added_nothing(four):
     _ends(four, "1", "2", "4")
 
 
-def test_a_copy_lost_and_another_added_is_no_copy_more(four):
+def test_nor_does_one_lost_hide_another_added(four):
+    """As many stand as that sync saw, and one of them it did not."""
     four.add("3")
     exited(sync())
     _loses(four, _copies(four)[1])
     four.add("3")
     _off_tidal(four)
+    four.right()
     assert tuple(four.held) == COPIED
-    _ends(four, "1", "2", "4")
+    _ends(four, *COPIED, **KEPT)
 
 
 def test_a_copy_synced_beside_the_first_goes_with_its_track(four):
@@ -99,6 +102,22 @@ def test_so_does_one_a_sync_that_skipped_a_side_saw(four, skipped, then):
     if then:
         four.right()
         _skipping(then)
+    _ends(four, "1", "2", "4")
+
+
+@pytest.mark.parametrize("last", SIDES)
+def test_a_later_sync_that_did_not_see_it_beside_its_track_forgets_nothing(four, last):
+    """The middle one reads a third copy as a person's, which is out again by the end, and still knows the second."""
+    four.add("3")
+    _skipping("rekordbox")
+    _off_tidal(four)
+    four.add("3")
+    four.right()
+    _skipping("account")
+    _loses(four, _copies(four)[2])
+    if last == "account":
+        four.right()
+        _skipping(last)
     _ends(four, "1", "2", "4")
 
 
@@ -137,6 +156,20 @@ def test_a_copy_more_than_such_a_sync_saw_stays(four, how):
     _ends(four, *COPIED, *five, "3", tidal=(*KEPT["tidal"], *five))
 
 
+@pytest.mark.parametrize("saw", (None, *SIDES), ids=("whole", *SIDES))
+def test_so_does_one_of_a_row_put_in_for_another(four, saw):
+    """9 was put in for 3, and seen since by a whole sync, or by one that skipped a side alone."""
+    _nine_for_three(four)
+    if saw:
+        _skipping(saw)
+    else:
+        exited(sync())
+    _off_tidal(four)
+    four.add("9")
+    four.right()
+    _ends(four, "1", "2", "4", "9", "9", tidal=("1", "2", "4", "3"))
+
+
 @pytest.mark.parametrize("then", (*SIDES, "stopped"))
 def test_a_copy_added_after_its_track_went_stays_past_such_a_sync(four, then):
     """It is not named as seen beside its track, which was gone."""
@@ -162,6 +195,19 @@ def test_in_a_pair_an_older_version_recorded_it_goes_as_it_did(four, cfg):
     four.add("3")
     _ends(four, "1", "2", "4")
     assert four.pair().stood == ()
+
+
+def test_until_a_whole_sync_with_nothing_to_write_has_read_it(four, cfg):
+    """R-3382. Nothing else of the pair is said anew."""
+    exited(sync())
+    _edited(cfg, four.account_id, lambda one: one.pop("stood"))
+    was = four.pair().to_json()
+    assert exited(sync())["outcome"] == "no_op"
+    assert four.pair().to_json() == {**was, "stood": []}
+    _off_tidal(four)
+    four.add("3")
+    four.right()
+    _ends(four, *COPIED, **KEPT)
 
 
 def test_a_record_of_them_that_does_not_read_says_nothing(four, cfg):

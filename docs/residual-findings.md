@@ -3017,7 +3017,7 @@ The other way, a row a person did place there goes to Tidal's place, as before R
 
 **The mechanism.** The snapshot now says when Tidal dated a track the last whole sync put there (`pairs.Pair.own_dated`), so a later date reads as a put back. Where rekordbox deletes the row outright, nothing says whether it went before the put back or after, and a track with either time unknown stays (U202). It is the rule a track the snapshot had dated already met.
 
-**Measured cost.** Driven on fakes through `sync pair`: 3 and 4 put in by hand and synced; `t3` taken off Tidal and put back there; row 3 taken out of rekordbox, gone outright; both sides end 1, 2, 4, 3, where before R-3355 they ended 1, 2, 4. The gate names it, and taken out once more after that sync it goes. 18 of 2160 random histories, and the same state is left by a row taken out first, which R-3355 is about: a track lost there.
+**Measured cost.** Driven on fakes through `sync pair`: 3 and 4 put in by hand and synced; `t3` taken off Tidal and put back there; row 3 taken out of rekordbox, gone outright; both sides end 1, 2, 4, 3, where before R-3355 they ended 1, 2, 4. The gate names it, and taken out once more after that sync it goes. 18 of 2160 random histories, and the same state is left by a row taken out first, which R-3355 is about: a track lost there. Since R-3379 the first tracks put on an empty playlist end so too, 12 of 1070 random histories.
 
 **Closes when:** something rekordbox keeps says when a membership it deleted went. Ledger only: no track or row is lost, and the track is named.
 
@@ -3033,6 +3033,8 @@ The other way, a row a person did place there goes to Tidal's place, as before R
 
 **Closes when:** the first tracks put on a playlist known to be empty are dated by its date after the add, any date there being from after it, driven through `sync pair`. An issue: a track a person put back leaves both playlists, with no sync stopped or skipped.
 
+**Closed 2026-12-30, #2103.** The first tracks put on a playlist known to be empty, by its listing and its count, are dated by its date after the add, once Tidal says the playlist changed since it was opened empty (`tidal_account.add_tracks`, `docs/restart/r3379.md`). `tests/test_sync_pair_own_add_put_back.py` drives it. An answer served from before the add is as it was (R-3097).
+
 ---
 
 ## R-3380. A track the last whole sync put on Tidal, put back there and into rekordbox by a sync that skipped Tidal, then taken off Tidal again, comes back
@@ -3041,7 +3043,7 @@ The other way, a row a person did place there goes to Tidal's place, as before R
 
 **The mechanism.** A sync that skips Tidal puts the row back in rekordbox for the put back, and no snapshot moves. `t3` taken off Tidal after it, the next plan finds a row the snapshot never held and reads it as put in by a person (`plan_pair`, `readded`). R-3281 tells its own row only where a sync had taken the row out.
 
-**Measured cost.** Driven on fakes through `sync pair`: both off by hand, `t3` back, a sync with Tidal skipped, `t3` off Tidal: both sides end 1, 2, 4, 3, where before R-3355 they ended 1, 2, 4. It ended so before too where the snapshot held a date. Taken off once more it goes. After a sync that skipped rekordbox instead, R-3355 ends right and the code before it did not.
+**Measured cost.** Driven on fakes through `sync pair`: both off by hand, `t3` back, a sync with Tidal skipped, `t3` off Tidal: both sides end 1, 2, 4, 3, where before R-3355 they ended 1, 2, 4. It ended so before too where the snapshot held a date. Taken off once more it goes. After a sync that skipped rekordbox instead, R-3355 ends right and the code before it did not. Since R-3379 the first tracks put on an empty playlist end so too, 1 of 1070 random histories.
 
 **Closes when:** the row a sync puts in is kept as that sync's own whoever took the one before it out. Ledger only: it needs a skipped sync, and no track is lost.
 
@@ -3069,6 +3071,8 @@ The other way, a row a person did place there goes to Tidal's place, as before R
 
 **Closes when:** a whole sync records which rows it read beside their tracks though it writes nothing else, so one ordinary sync brings an older pair up to date. An issue: every pair last written before that version is in this state, and no skipped or stopped sync has to come before it.
 
+**Closed 2026-12-30, #2104.** A whole sync with nothing to write begins the rows of each track such a pair's record names none of (`pair_write.keep_rows_read`, `docs/restart/r3382.md`), so one ordinary sync brings it up to date. `tests/test_sync_pair_rows_read_whole.py` drives it. One that skipped a side, stopped or read a short list begins none, as before.
+
 ---
 
 ## R-3383. A second copy of a row a person adds in rekordbox after its track was taken off Tidal is taken out with the first, while the first still stands there
@@ -3080,6 +3084,8 @@ The other way, a row a person did place there goes to Tidal's place, as before R
 **Measured cost.** Driven on fakes through `sync pair`, the same before R-3354, with no side skipped and nothing stopped: a pair synced as 1, 2, 3, 4; `t3` taken off Tidal by a person, row 3 still in rekordbox, then 3 added to the playlist once more. The next sync takes both copies out, and neither playlist has the track. The gate shows the removal, and the file is left alone. With the first copy taken out before the second is added, both sides keep it.
 
 **Closes when:** a copy added since the last whole sync counts as the addition it is, though another still stands, and a track that lost one of two copies still counts as none. An issue: a track a person put in leaves both playlists.
+
+**Closed 2026-12-30, #2105.** Each row is asked whether a copy of it stands that no sync has seen, beside one that a sync has (`pair_plan._copies_added`, `docs/restart/r3383.md`). Such a copy is the person's addition, and its track stays on both sides. A track that lost one of two copies has none. What a sync that skipped a side or stopped saw is kept in the pair's record (`pairs.Pair.stood`), and a record that does not say it ends as before. What a sync did not write down is filed apart.
 
 ---
 

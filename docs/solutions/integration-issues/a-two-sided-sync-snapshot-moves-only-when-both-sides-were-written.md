@@ -785,16 +785,21 @@ skipped a side or stopped has moved no snapshot, and may have seen the row besid
 such a sync kept, which the next one replaces and a pair whose account order is never written has none of, and a track taken
 off came back by both ways. The rows the pair's record names (`Pair.matched`) only grow until the snapshot moves, so they
 are asked, a row put in after its track went left out of them, and only of a track that record names, since a pair an older
-version recorded names none. A sync that writes nothing leaves nothing to ask, so what it saw is not known.
+version recorded names none. A sync that writes nothing leaves nothing to ask, so what it saw is not known, but for one
+thing (R-3382, 2026-12-30): where it read both sides whole, they stand as the snapshot, so it begins the rows of each track
+the record names none of (`pair_write.keep_rows_read`), as a snapshot taken then would. Without that a pair an older version
+recorded never left that state while nothing changed in it.
 
-## And a copy more is an addition though another still stands (R-3383, 2026-12-30)
+## And a copy no sync has seen is an addition though another still stands (R-3383, 2026-12-30)
 
-That question misses a second copy of a row still standing, whose first membership is the snapshot's. The other question is how
-many: more copies than any sync has seen since the snapshot, that one included, is one a person added (`pair_plan._copies_added`),
-where a track held twice that lost one, or lost one and gained one, has no copy more. What a sync that skipped a side or
+That question misses a second copy of a row still standing, whose first membership is the snapshot's. So each row is asked too
+whether a copy of it stands that no sync has seen, beside one that a sync has (`pair_plan._copies_added`): a track held twice
+that lost one has none. Ask which copy, never how many: the first build counted them, and one lost hid another added, so a
+track a person put in left both sides with no sync skipped. What a sync that skipped a side or
 stopped saw is again on no snapshot, and `Pair.matched` names rows and not memberships, so the record keeps the memberships such
-a sync read beside their tracks (`Pair.stood`), empty at each snapshot. A record without that list, from an older version,
-says nothing of what was seen, and is not read as an empty one.
+a sync read beside their tracks (`Pair.stood`), empty at each snapshot. The row is then asked for by the key this plan reads it
+under (`content_of`): one put in for another is its track there, while the link still names the first. A record without that list, from an older version,
+says nothing of what was seen, and is not read as an empty one until a sync of both sides has read them as the snapshot has them.
 
 Those memberships also tell a row such a sync saw from the same row taken out and put in again since (R-3386): it is seen only
 while a membership kept of it stands. And what a sync reads beside a track is evidence only while the track is there: one that
@@ -814,3 +819,8 @@ against the snapshot's own time and a removal in rekordbox, and both are by this
 ahead, a row a person took out minutes after the put back would come back. So the put back is counted from when this machine
 asked, by how much later the account dates it than its own answer. Asked and never answered, and with the minute R-3059
 holds over the answer, it is never said later than it was, so what cannot be told falls to what was done before.
+
+The first tracks on an empty playlist had no date before them to be later than, so none was said (R-3379). A date there is
+of a track put on since only if the reading is from since: served from before a person emptied the playlist, it gives a date
+and a count that fit the add. So that reading is held to when the playlist last changed (`lastUpdated`), later than it said
+when it was opened empty. A sitting saw that stamp move on a swap and on an add (A228).

@@ -526,7 +526,8 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             held, track_rows, then={member.row_id for member in base_members},
             there={row.row_id for row in rekordbox.rows}, content_of=content_of, alias=alias,
         )
-        readded |= set(map(held_as, _copies_added(held, base_rows, current_rows)))
+        copied = _copies_added(held, base_rows, current_rows)
+        readded |= {key for key, content_id in content_of.items() if content_id in copied}
         for content_id, row_ids in base_rows.items():
             if content_id in current_rows:
                 continue
@@ -1829,26 +1830,20 @@ def _another_put_in(
 
 def _copies_added(
     held: Any, then: Mapping[str, Collection[str]], now: Mapping[str, Collection[str]]
-) -> list[str]:
-    """The rows standing in more copies ``now`` than any sync has seen of them, the last whole one holding ``then`` (R-3383).
+) -> set[str]:
+    """The rows with a copy standing ``now`` that no sync has seen, beside one that a sync has (R-3383).
 
-    One such copy a person added since, so a track off the account is weighed against it as against
-    a row put in again, though the first still stands. A COPY LOST AND ANOTHER ADDED IS NONE, nor one a
-    sync that skipped a side or stopped saw beside its track (``Pair.stood``), nor a sync's own. None
-    where the record does not say what such a sync saw.
+    ``then`` is what the last whole sync held. Such a copy a person added since, so a track off the account is
+    weighed against it as against a row put in again, though the first still stands. A ROW THAT ONLY LOST A
+    COPY HAS NONE, nor is one a sync that skipped a side or stopped saw beside its track (``Pair.stood``).
+    None where the record does not say what such a sync saw. A row with no copy seen is not asked of here.
     """
-    from cratekit.modules.outbound import pairs
-
     if held.stood is None:
-        return []
+        return set()
     seen = {row: set(row_ids) for row, row_ids in then.items()}
-    for row, row_id in (
-        *((one.content_id, one.row_id) for one in held.stood),
-        *((row, said[pairs.ROW_BACK]) for row, said in held.rows_out.items() if pairs.ROW_BACK in said),
-    ):
-        if row in seen:
-            seen[row].add(row_id)
-    return [row for row, row_ids in seen.items() if len(now.get(row, ())) > len(row_ids)]
+    for member in held.stood:
+        seen.setdefault(member.content_id, set()).add(member.row_id)
+    return {row for row, row_ids in now.items() if 0 < len(seen.get(row, set()).intersection(row_ids)) < len(row_ids)}
 
 
 def _put_back_since(held: Any, dates: Mapping[str, str], *, synced: datetime) -> dict[str, datetime]:
