@@ -1619,7 +1619,8 @@ kept under `mirror_plans`, so the answering run applies the approved plan.
 ### Custom playlist twin
 The rekordbox copy of a downloaded custom playlist (`sync/twins.py`,
 `crate sync twins`): named as on the account less any old `DOWNLOADED `, and
-renamed with it unless a person named it in rekordbox (U1238), in
+renamed with it unless a person named it in rekordbox (U1238), a name an older
+database brought back being Cratekit's where the row is as it was (R-3336), in
 `Custom Playlists <year>` beside INBOX, paired with the account playlist, or in
 its **home**, the rekordbox top level folder named as the account folder that
 lists the playlist (U1133, `twins.home_of`), or, for an account folder

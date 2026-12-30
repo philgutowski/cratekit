@@ -3442,9 +3442,16 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   twin in rekordbox always stands, even one Tidal has taken too since. It is
   said once (`sync-pair-name-kept`), and again only when Tidal's name changes
   once more. So does any name Cratekit cannot say who gave: a pair recorded
-  with none, a twin whose Tidal playlist was renamed before a sync that ran
-  before this landed, and one an older database brought back. To have such a
-  twin follow again, give it its Tidal name in rekordbox. A name the twin's
+  with none, and a twin whose Tidal playlist was renamed before a sync that ran
+  before this landed. **An older database put back** gives a twin the name it had
+  then, and the next `sync pair` renames it as on Tidal again (R-3336). It does
+  so only where the twin's row is as it was when Cratekit gave it that name, by
+  the number and the time rekordbox stamps on it. A name typed since stands, one
+  Cratekit gave the twin before too, and so does the name of a twin moved in the
+  playlist tree between the backup and the rename, of a twin you had named
+  yourself since the backup, and of one last renamed before Cratekit kept this.
+  To have a twin whose name stands follow again, give it its Tidal name in
+  rekordbox. A name the twin's
   folder already holds, or that two playlists of it would take, is refused by name at
   each sync until it is free (`sync-pair-name-refused`), and the rest of the
   pair still syncs. A sync that skips rekordbox leaves the rename for the next
@@ -6651,7 +6658,9 @@ Tidal. So once the live database was replaced, by a session's snapshot or by
 pair holds of the account is; the answer's `playlist_pairs` total counts the
 pairs and a `restore-pairs-forgotten` warning says so. The next `sync pair`
 takes no track off either side for one a rekordbox playlist lacks, puts it back
-there from the collection, and remembers the pair anew. A track whose landing
+there from the collection, and remembers the pair anew. A twin the backup gave
+an older name of its Tidal playlist's is renamed as on Tidal again (R-3336). A
+track whose landing
 the restore undid is in no collection, so it stays on Tidal. Its landed file is
 still in the library, since a restore moves no music, and is never downloaded
 beside it (R-3304). The restore names each such file with the command that lands
