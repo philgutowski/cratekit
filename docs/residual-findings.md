@@ -3328,3 +3328,27 @@ The other way, a row a person did place there goes to Tidal's place, as before R
 **Measured cost.** Driven on fakes through `sync pair`, the same before R-3384: a pair synced as 1, 2, 3, 4; 9, of 3's recording, added beside 3 and synced; `t3` taken off Tidal; a sync that skipped Tidal, or one stopped at an add. The next whole sync takes 9 out, and neither playlist has the track, which the person had taken off Tidal. With a whole sync first, or the stopped run continued, 9 stays. Both files and their rows in the collection stay, and the gate shows the removal.
 
 **Closes when:** a sync that takes the first file out and moves no snapshot says which files it left. Ledger only: a skipped or stopped sync has to come first, both files went with a track the person took off, and one file alone goes so too.
+
+---
+
+## R-3403. A track a sync that skipped rekordbox put back beside a second copy of its file comes back at every such sync, until one of both sides has run
+
+**Found:** by the review of R-3397, #2113, 2026-12-30.
+
+**The mechanism.** A copy put in after its track was taken off Tidal is an addition, and a sync that skips rekordbox puts the track back for it. Nothing in the record says so: that sync read the track as gone, and the word that the copy went in after it (`pairs.Pair.stood_off`) is taken back only by a sync that finds the track listed. Taken off again before one does, it reads as it did the first time.
+
+**Measured cost.** Driven on fakes through `sync pair`: 9 beside 3 at the last whole sync, `t3` taken off, 9 added once more, a sync that skipped Tidal and one that skipped rekordbox, which puts `t3` back; then `t3` taken off and a sync that skips rekordbox, three times. `t3` came back at each, and once more at the whole sync after the last removal; taken off after that it stayed off. A second copy of 3 itself ended so before R-3397 too, and 9's two copies were both taken out instead. A file put in again beside the first brings it back once only.
+
+**Closes when:** a sync that puts a track on Tidal for a copy says so of the copy it did it for. Ledger only: it takes syncs that skip rekordbox in a row, and no track or file is lost.
+
+---
+
+## R-3404. A track taken off Tidal comes back once where a second copy of its file, or a file put in again, went in with no sync to say it went in before the track went, though a sync that skipped Tidal came after
+
+**Found:** at the build and the review of R-3397, #2113, 2026-12-30.
+
+**The mechanism.** The limit of R-3396, reached one sync later. Tidal gives no moment of a removal, so the first sync to read a file's new membership finds the track gone whether it went before that or after, and says so of it (`pairs.Pair.stood_off`), which R-3397 and R-3393 read as put in since. That word is taken back by the next sync to find the track listed, so a track put on Tidal again and taken off once more with no sync between leaves it standing too.
+
+**Measured cost.** Driven on fakes through `sync pair`: a pair synced as 1, 2, 3, 4; 9, of 3's recording, added beside 3 and synced; 9 added once more, or taken out and put in again; `t3` taken off Tidal; a sync that skipped Tidal. The next whole sync puts `t3` back there beside 9, where before R-3397 it took 9 out. The same where 9 went in after `t3` came off, `t3` was put back and it was taken off again, no sync between. With no sync that skipped Tidal, or one that skipped rekordbox, a second copy ended so before too, and so did one file added beside the first (R-3387). The gate shows the addition, and taken off once more after a whole sync it stays off. `test_so_it_is_put_in_before_its_track_went_unless_a_sync_came_between` pins the first.
+
+**Closes when:** Tidal says when a track was taken off, or a sync runs between. The entry this card files beside it, on a track back at every sync that skips rekordbox, is that same word standing too long. Ledger only: a skipped or stopped sync has to come first, and it undoes a removal once with no track or file lost.
