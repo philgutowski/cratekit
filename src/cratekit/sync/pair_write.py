@@ -243,7 +243,7 @@ def _stand_as(
     """Each side's order as the keys ``one`` read it by, a track it could not read among them."""
     keys = {track: named.key for track, named in one.siblings.items()}
     keys.update({named.remote_id: named.key for named in one.unread})
-    stands_for = {content_id: key for key, content_id in one.content_of.items()}
+    stands_for = {content_id: key for key, content_id in {**one.content_of, **one.stands_at}.items()}
     return (
         pair_merge.distinct(keys.get(track, pair_model.remote_key(track)) for track in account),
         pair_merge.distinct(stands_for.get(row.content_id, "") for row in rekordbox),
