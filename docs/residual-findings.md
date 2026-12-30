@@ -3380,3 +3380,39 @@ The other way, a row a person did place there goes to Tidal's place, as before R
 **Closes when:** a sync that cannot say who took the track off does not keep as seen the membership of a file the record already shows was put in again. An issue, since the track is left on neither playlist.
 
 **Closed 2026-12-30, #2120.** A sync that cannot say who took the track off keeps no membership of such a file as seen, where the record names it for that track alone, and none a sync saw of it stands any more (`pair_write._put_in_again_perhaps`). The next whole sync reads it as put in since, and the track goes back on Tidal beside it. One never taken out leaves with its track as before, and so does a second copy beside it.
+
+---
+
+## R-3407. A file left in rekordbox without its track is moved in the playlist when another file of the recording is added later
+
+**Found:** by the review of R-3398, #2115, 2026-12-30.
+
+**The mechanism.** Not traced to a line. The file added puts the track on Tidal again, so the file left is matched anew and no longer read as left (`pairs.Pair.files_left`). The sync after that puts it behind the file added.
+
+**Measured cost.** Driven on fakes through `sync pair`, with whole syncs alone and one release (R-3384): 1, 2, 3, 4 with 9, of 3's recording, added and synced; `t3` taken off Tidal, which leaves 1, 2, 4, 9; 5 added behind 9 and synced; 8, of the same recording, added behind 5. The next sync puts `t3` on Tidal for it and the one after ends rekordbox at 1, 2, 4, 5, 8, 9, an order nobody made. The same where the playlist holds two releases, since R-3398. No file or track is lost, and it then holds.
+
+**Closes when:** the file left keeps its place when its track comes back for another file. An issue, since ordinary syncs reach it, though only the order is changed.
+
+---
+
+## R-3408. Where a paired playlist holds two releases of one recording and both are taken off Tidal with a sync that skipped rekordbox between, a file of each stays in rekordbox
+
+**Found:** by the review of R-3398, #2115, 2026-12-30.
+
+**The mechanism.** Read from the ends driven, and not traced to a line. The first release's file is left without its track at the next whole sync (`docs/restart/r3398.md`), and the second's is recorded as left too, though it is the one its own link names and would go with it.
+
+**Measured cost.** Driven on fakes through `sync pair`: 1, 2, 3, 4, 6 with `t3` and `t6` two releases of one recording; `t3` off Tidal, 9, of that recording, added, and synced twice; `t3` off, a sync that skipped rekordbox, `t6` off, and a whole sync. Rekordbox ends 1, 2, 4, 6, 9 and Tidal `t1`, `t2`, `t4`, and it holds. Before R-3398 the sync took 6 out and put `t3` back. With Tidal skipped instead, both end as now. `t6` put on Tidal again gives 6 its track, and 6 taken out leaves 9.
+
+**Closes when:** the file the second release's link names goes with it there. Ledger only: a side has to be skipped first, both releases stay off as the person asked, and one spare file stays in rekordbox.
+
+---
+
+## R-3409. A track taken off Tidal comes back at every sync where the file it stands by was put in once the track had already left both sides
+
+**Found:** by the review of R-3398, #2115, 2026-12-30.
+
+**The mechanism.** The pair's record begins the rows of a track only at a sync that finds the row its link names in the playlist (`pair_write._matched_now`). Here that row left with the track, while the collection and so the link keep it, and the file put in later is matched by its ISRC. So the record names no row for the track, `pair_plan._stood_for` and `pair_plan._left_of_two` answer nothing, and the file reads as an addition at each sync. R-3316 names the same record for a pair an older version synced and for a database put back; this one needs neither.
+
+**Measured cost.** Driven on fakes through `sync pair`, with whole syncs alone and one release: a pair synced as 1, 2, 3, 4; `t3` taken off Tidal and synced, which takes 3 out; 9, of 3's recording, put in and synced twice, which puts `t3` on Tidal. `t3` is then taken off three times with a sync after each, and is back each time. The same with two releases both taken off first. 9 taken out of rekordbox alone then brings 3 back in its place. All of it is the same without R-3398.
+
+**Closes when:** a track so matched has its file named by the record, or the removal is read without it, so the track taken off Tidal stays off. An issue: ordinary syncs undo what a person removed, each time.
