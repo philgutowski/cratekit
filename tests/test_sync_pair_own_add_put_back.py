@@ -20,7 +20,7 @@ from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
 from tests.test_sync_pair_discover import isrc, sync
 from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
 from tests.test_sync_pair_failed_add_request import _settled_as
-from tests.test_sync_pair_own_add_dated import OVER, Dated
+from tests.test_sync_pair_own_add_dated import OVER, Dated, DatingPlaylist
 from tests.test_sync_pair_own_add_dated import pair as pair  # noqa: PLC0414
 from tests.test_sync_pair_own_add_skipped import LONG_AGO
 from tests.test_sync_pair_put_back_after_skip import _edited, _out_of_rekordbox, _soon
@@ -207,6 +207,119 @@ def test_one_a_stopped_sync_had_back_on_both_sides_is_put_back_no_more(pair):
     pair.right()
     _out_of_rekordbox(pair, None)
     _ends(pair, "1", "2", "4", "5")
+
+
+# the first tracks on an empty playlist (R-3379)
+
+
+def _emptied(pair: Dated, *, ahead: int = 0) -> None:
+    """1 and 2 taken off both sides by a person and synced, so Tidal says no date of the playlist, only when it changed."""
+    provider = pair.provider
+    provider.ahead = timedelta(minutes=ahead)
+    for row in "12":
+        pair.takes_off("account", row)
+        pair.takes_off("rekordbox", row)
+    provider.last, provider.updated = None, provider.now - timedelta(minutes=5)
+    pair.right()
+    exited(sync())
+    assert not provider.members and not pair.held
+
+
+def _made(pair: Dated, *, ahead: int = 0) -> None:
+    """The next sync makes the playlist on Tidal itself, for the one playlist rekordbox has."""
+    world, provider = pair.world, pair.provider
+    provider.ahead = timedelta(minutes=ahead)
+    ((gig,),) = world.sql("SELECT ParentID FROM djmdPlaylist WHERE ID = ?", pair.rekordbox)
+    world.delete_rekordbox(pair.rekordbox)
+    del world.account.titles[pair.account_id]
+    pairs.PairStore(world.cfg).set_aside()
+    real = world.account.create_playlist
+
+    def create(name: str) -> str:
+        pair.account_id = real(name)
+        provider.members = world.account.playlists[pair.account_id]
+        provider.last, provider.updated = None, provider.now
+        return pair.account_id
+
+    pair.monkeypatch.setattr(world.account, "create_playlist", create)
+    pair.rekordbox = world.playlist("Closer", under=gig)
+
+
+def _filled(pair: Dated, first, *, ahead: int = 0) -> dict:
+    """An empty playlist this whole sync puts 1 to 4 on: what it holds of them."""
+    first(pair, ahead=ahead)
+    pair.puts(*"1234", add=tuple("1234"))
+    exited(sync())
+    pair.right()
+    assert pair.provider.members == ["t1", "t2", "t3", "t4"]
+    return dict(pair.pair().own_dated)
+
+
+FIRST = pytest.mark.parametrize("first", (_emptied, _made), ids=("emptied-by-hand", "made-by-that-sync"))
+
+
+@FIRST
+@CLOCKS
+@OUTRIGHT
+def test_one_of_the_first_on_an_empty_playlist_taken_off_both_and_put_back_on_tidal_stays(pair, first, ahead, outright):
+    """The card, where neither side had it."""
+    assert set(_filled(pair, first, ahead=ahead)) == {"t1", "t2", "t3", "t4"}
+    _off_both(pair, None if outright else 3)
+    _on_tidal(pair, 6)
+    (call,) = _ends(pair, "1", "2", "4", "3")
+    assert call["added_on"] == "account"
+
+
+@FIRST
+def test_one_of_the_first_past_one_more_whole_sync_stays_as_before(pair, first):
+    _filled(pair, first)
+    exited(sync())
+    assert "t3" in pair.pair().account_added and not pair.pair().own_dated
+    _off_both(pair, 3)
+    _on_tidal(pair, 66)
+    _ends(pair, "1", "2", "4", "3")
+
+
+@FIRST
+@CLOCKS
+@OUTRIGHT
+def test_one_of_the_first_still_listed_by_an_old_list_goes_as_before(pair, first, ahead, outright):
+    pair.provider.later = timedelta(seconds=30)
+    _filled(pair, first, ahead=ahead)
+    _out_of_rekordbox(pair, None if outright else _soon(3))
+    assert not _ends(pair, "1", "2", "4")
+
+
+@FIRST
+@CLOCKS
+def test_one_of_the_first_marked_taken_out_after_the_put_back_goes(pair, first, ahead):
+    _filled(pair, first, ahead=ahead)
+    _off_tidal(pair)
+    _on_tidal(pair, 6)
+    _out_of_rekordbox(pair, _soon(8))
+    _ends(pair, "1", "2", "4")
+
+
+@CLOCKS
+@OUTRIGHT
+def test_one_put_on_a_playlist_served_from_before_a_person_emptied_it_is_that_syncs_own(pair, monkeypatch, ahead, outright):
+    """That reading dates 1 and 2 of then and counts as many as were added, so 3 would be read as put back by a person."""
+    provider = pair.provider
+    _emptied(pair, ahead=ahead)
+    pair.puts("3", "4", add=("3", "4"))
+    added = DatingPlaylist.add
+
+    def from_before(one, media_ids, allow_duplicates: bool = False) -> list[str]:
+        said = added(one, media_ids)
+        one.last_item_added_at = one.last_updated = provider.now - timedelta(minutes=30)
+        return said
+
+    with monkeypatch.context() as served:
+        served.setattr(DatingPlaylist, "add", from_before)
+        exited(sync())
+    assert provider.members == ["t3", "t4"] and not pair.pair().own_dated
+    _out_of_rekordbox(pair, None if outright else _soon(3))
+    assert not _ends(pair, "4")
 
 
 # the record
