@@ -2867,6 +2867,8 @@ and name, on both paths, with a test. Ledger only: the input is unmeasured.
 
 **Closes when:** the answer is settled with the reason it added nothing, or a Vocals answer given after the tag was seen gone puts it back.
 
+**Closed 2026-12-30, #2096.** The answer reads `no effect` with the reason, that the tag was taken off by hand and that adding `vox` to the track in rekordbox puts it back (`vocals.TAKEN_OFF`, `docs/restart/r3366.md`). The tag is not put back, as U1026 has it.
+
 ---
 
 ## R-3367. A file imported again for a row put in for another is read as put there by hand once another track is dragged behind it in rekordbox

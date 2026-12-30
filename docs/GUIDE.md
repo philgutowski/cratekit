@@ -3442,10 +3442,19 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   twin in rekordbox always stands, even one Tidal has taken too since. It is
   said once (`sync-pair-name-kept`), and again only when Tidal's name changes
   once more. So does any name Cratekit cannot say who gave: a pair recorded
-  with none, a twin whose Tidal playlist was renamed before a sync that ran
-  before this landed, and one an older database brought back. To have such a
-  twin follow again, give it its Tidal name in rekordbox. A name the twin's
-  folder already holds, or that two playlists of it would take, is refused by name at
+  with none, and a twin whose Tidal playlist was renamed before a sync that ran
+  before this landed. **An older database put back** gives a twin the name it had
+  then, and the next `sync pair` renames it as on Tidal again (R-3336). It does
+  so only where the twin's row is as it was when Cratekit gave it that name, by
+  the number and the time rekordbox stamps on it. A name typed since stands, one
+  Cratekit gave the twin before too, with one exception: the name the last sync
+  before the restore left it with, typed before `sync pair` next plans, has it
+  follow again. Tidal's own name typed after that plan and before the rename is
+  yours and stands. So does the name of a twin moved in the playlist tree between
+  the backup and the rename, of a twin you had named yourself since the backup,
+  and of one last renamed before Cratekit kept this. To have a twin a sync said
+  keeps its name follow again, give it its Tidal name in rekordbox. A name the
+  twin's folder already holds, or that two playlists of it would take, is refused by name at
   each sync until it is free (`sync-pair-name-refused`), and the rest of the
   pair still syncs. A sync that skips rekordbox leaves the rename for the next
   one. Playlists you made in rekordbox, and pairs you made by hand, keep the
@@ -4220,7 +4229,8 @@ crate swipe unheart
   answer is counted again, until a plan reads it, once that changes: a dislike
   kept by a playlist of yours rests on the rekordbox database, the keep folders
   and what a dislike may do, a genre or an energy answer left for its file on
-  that file, one the taxonomy cannot place on the taxonomy too. One that is
+  that file, one the taxonomy cannot place on the taxonomy too, and a Vocals
+  answer over a `vox` taken off by hand on the database (R-3366). One that is
   finished, or whose row is no longer the track shown, rests on none of them
   and stays out until a new answer or an undo reaches its row or a plan of its
   kind finds otherwise: a phone's sync plans the swipes, and a review, an
@@ -4351,7 +4361,13 @@ crate swipe unheart
   The model's score in the file is never written. An
   answer on a row that is gone, leaves on this pass, or is no longer the track
   the phone was shown reads `no effect`, and so does an earlier waiting answer
-  a later one replaced. From then on `metadata mytags-vocals` reads the hand
+  a later one replaced. A Vocals answer on a track whose `vox` you took off by
+  hand in rekordbox adds nothing and reads `no effect` too, never `applied`
+  (R-3366): `crate swipe verdicts` and the phone's History say the tag was taken
+  off by hand, and that adding `vox` to the track in rekordbox puts it back. On
+  its own such an answer opens no gate, and waits with that reason beside it
+  until a pass a person approves writes something and settles it; an unattended
+  pass leaves it. From then on `metadata mytags-vocals` reads the hand
   answer before the score, so it never adds `vox` back over a No, and its
   plan marks each decided row with `decided`. Where the row files follows the
   tag through the verbs that already read it, `route resort` among them.
@@ -4941,7 +4957,8 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   off in rekordbox since Cratekit last wrote or saw the row reads "by hand". An answer you give reads "you", and one set by hand before reads "by
   hand" (U1247); either way "now" goes, and where you gave the other answer the dashed
   outline stays on the one the track had. A hand answer outranks the one it had from
-  the moment the Mac records it, and `crate swipe apply` sets the tag. The genre button verifies the genre with
+  the moment the Mac records it, and `crate swipe apply` sets the tag, unless you took
+  `vox` off by hand (R-3366). The genre button verifies the genre with
   a tap; the button beside it opens every genre folder to choose another,
   the non electronic ones included (U1065): each genre bucket in the
   taxonomy's order, then NonElectronic's folders (Classical, Rock, Pop and
@@ -5737,7 +5754,9 @@ writer of a row's genre or vocal tags moves the record, so its own change never
 reads as yours. `metadata mytags-vocals` reads a `vox` taken off by hand as a No
 vocals answer and one put on as a Vocals answer, over the score and over an
 older phone answer; neither it nor `swipe apply` ever adds back a value you
-took off, a gender among them. A row with no record yet, every row on the first
+took off, a gender among them, and a Vocals answer given on the phone after you
+took `vox` off reads `no effect` with that reason (R-3366). A row with no
+record yet, every row on the first
 run, is judged as before and counted as not judged (`unjudged`), and a
 database put back from an older copy by hand is judged the same way, since its
 rows would otherwise all read as changed. A restore of a Cratekit session puts
@@ -6661,7 +6680,9 @@ Tidal. So once the live database was replaced, by a session's snapshot or by
 pair holds of the account is; the answer's `playlist_pairs` total counts the
 pairs and a `restore-pairs-forgotten` warning says so. The next `sync pair`
 takes no track off either side for one a rekordbox playlist lacks, puts it back
-there from the collection, and remembers the pair anew. A track whose landing
+there from the collection, and remembers the pair anew. A twin the backup gave
+an older name of its Tidal playlist's is renamed as on Tidal again (R-3336). A
+track whose landing
 the restore undid is in no collection, so it stays on Tidal. Its landed file is
 still in the library, since a restore moves no music, and is never downloaded
 beside it (R-3304). The restore names each such file with the command that lands
