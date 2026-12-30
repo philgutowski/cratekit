@@ -3421,8 +3421,9 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   while the first still stands there from the last whole sync, and, where a sync that skipped Tidal or stopped came between,
   another file added beside the first. A file put in for another, seen by a sync that skipped a side or stopped, and taken
   out and put in again after, leaves with it too. A playlist last synced by a version from before 2026-12-29 reads this way
-  only once a sync of both sides has written to it, or finished what one that skipped a side or stopped began; until then
-  another file put in after its track came off Tidal is taken out.
+  only once one sync of both sides has read it, whether or not it had anything to write (R-3382), and found Tidal's list
+  whole; one that stopped, or skipped a side, does not count. Until then another file put in after its track came off Tidal
+  is taken out.
   A track new since the last whole sync, put on Tidal by a sync that skipped rekordbox and taken off on Tidal since, comes
   out of the rekordbox playlist too (R-3067), so long as its row there is the one that sync put on Tidal: taken out and added again since, it is an addition of yours and goes back on Tidal. Tidal can
   serve an old list for hours, so where the list may be from before that add, the row stays and the track is put on

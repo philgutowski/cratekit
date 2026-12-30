@@ -194,6 +194,7 @@ from cratekit.sync.pair_write import (
     PairSteps,
     _settle,
     apply_pair,
+    keep_rows_read,
     rekordbox_half,
     steps_unwritten,
 )
@@ -866,6 +867,7 @@ def sync_pair(ctx) -> Envelope:
                 # U1115. NOTHING TO WRITE AMONG THE PAIRS READ SAYS NOTHING OF
                 # THE REST, so the run stops on its park, never a clean no_op.
                 raise jobs.Parked(_unread_stop(planned))
+            keep_rows_read(cfg, planned.pairs)
             if not planned.pairs and not planned.unpaired and not (
                 planned.listed or planned.listed_back or planned.left_out
             ):

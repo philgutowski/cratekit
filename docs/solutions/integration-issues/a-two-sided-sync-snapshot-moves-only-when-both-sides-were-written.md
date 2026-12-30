@@ -785,7 +785,10 @@ skipped a side or stopped has moved no snapshot, and may have seen the row besid
 such a sync kept, which the next one replaces and a pair whose account order is never written has none of, and a track taken
 off came back by both ways. The rows the pair's record names (`Pair.matched`) only grow until the snapshot moves, so they
 are asked, a row put in after its track went left out of them, and only of a track that record names, since a pair an older
-version recorded names none. A sync that writes nothing leaves nothing to ask, so what it saw is not known.
+version recorded names none. A sync that writes nothing leaves nothing to ask, so what it saw is not known, but for one
+thing (R-3382, 2026-12-30): where it read both sides whole, they stand as the snapshot, so it begins the rows of each track
+the record names none of (`pair_write.keep_rows_read`), as a snapshot taken then would. Without that a pair an older version
+recorded never left that state while nothing changed in it.
 
 ## And a track the snapshot's own sync added is dated by the answer to that add, read on one clock (R-3355, 2026-12-29)
 
