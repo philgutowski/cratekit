@@ -84,6 +84,20 @@ def test_one_put_in_again_after_such_a_sync_stays(four, skipped):
     _ends(four, "1", "2", "4", "9", **KEPT)
 
 
+@pytest.mark.parametrize("saw", (True, False), ids=("there-then", "put-in-since"))
+def test_with_no_moment_of_its_own_that_sync_says_whether_it_was_there(four, saw):
+    if saw:
+        _nine_for_three(four)
+    _skipping("rekordbox")
+    if not saw:
+        _nine_for_three(four)
+    four.world.sql(
+        "UPDATE djmdSongPlaylist SET created_at = NULL WHERE PlaylistID = ? AND ContentID = '9'", four.rekordbox
+    )
+    _off_tidal(four)
+    _ends(four, "1", "2", "4", *(() if saw else ("9",)), **({} if saw else KEPT))
+
+
 @pytest.mark.parametrize("skipped", SIDES)
 def test_one_put_in_after_its_track_went_stays_past_a_sync_that_skipped_a_side(four, skipped):
     _off_tidal(four)
