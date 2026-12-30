@@ -144,3 +144,14 @@ def test_the_row_its_link_names_is_named_all_the_same(four, why, skipped):
     _out_of_rekordbox(four, None, "3")
     exited(sync())
     assert "9" in four.held and "t3" in four.provider.members
+
+
+@pytest.mark.parametrize("skipped", SIDES)
+def test_one_beside_a_track_tidal_said_it_withdrew_is_named_as_it_was(four, skipped):
+    """That sync's list was whole and Tidal answered."""
+    four.world.account.withdrawn.add("t3")
+    _off_tidal(four)
+    _nine_for_three(four)
+    four.add("5")
+    _skipping(skipped)
+    assert set(four.pair().matched["t3"]) == {"3", "9"}

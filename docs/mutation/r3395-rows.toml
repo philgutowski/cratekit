@@ -1,0 +1,91 @@
+name = "r3395"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_rows_named_as_before"
+description = "_keep_rows_seen: a sync that cannot say names every row beside the track, as before"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_seen_short_list.py::test_one_put_in_after_its_track_went_stays",
+    "tests/test_sync_pair_seen_short_list.py::test_so_does_one_added_beside_the_first",
+]
+old = '''
+    unsaid = _perhaps_put_in_since(one)
+'''
+new = '''
+    unsaid = set()
+'''
+
+[[rows]]
+id = "R2_a_short_list_says"
+description = "_perhaps_put_in_since: a short list says a track not in it was withdrawn"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_seen_short_list.py::test_one_put_in_after_its_track_went_stays",
+    "tests/test_sync_pair_seen_short_list.py::test_so_does_one_added_beside_the_first",
+]
+old = '''
+        if track not in one.account_listed and (one.withheld or track in untold)
+'''
+new = '''
+        if track not in one.account_listed and track in untold
+'''
+
+[[rows]]
+id = "R3_no_answer_says"
+description = "_perhaps_put_in_since: no answer on the offer says the track was withdrawn"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_seen_short_list.py::test_one_put_in_after_its_track_went_stays",
+    "tests/test_sync_pair_seen_short_list.py::test_so_does_one_put_in_for_a_track_tidal_withdrew_then_and_offers_again",
+]
+old = '''
+        if track not in one.account_listed and (one.withheld or track in untold)
+'''
+new = '''
+        if track not in one.account_listed and one.withheld
+'''
+
+[[rows]]
+id = "R4_a_listed_track_too"
+description = "_perhaps_put_in_since: a row beside a track a short list has is not named either"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_seen_short_list.py::test_one_such_a_sync_saw_before_its_track_went_goes",
+]
+old = '''
+        if track not in one.account_listed and (one.withheld or track in untold)
+'''
+new = '''
+        if one.withheld or track in untold
+'''
+
+[[rows]]
+id = "R5_the_linked_row_too"
+description = "_perhaps_put_in_since: the linked row is not named either"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_seen_short_list.py::test_the_row_its_link_names_is_named_all_the_same",
+]
+old = '''
+        for row in rows[1:]
+'''
+new = '''
+        for row in rows
+'''
+
+[[rows]]
+id = "R6_any_kept_track"
+description = "_perhaps_put_in_since: a track known withdrawn counts as one with no answer"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_seen_short_list.py::test_one_beside_a_track_tidal_said_it_withdrew_is_named_as_it_was",
+]
+old = '''named.reason == pair_model.OFFER_UNTOLD}'''
+new = '''named.reason}'''
