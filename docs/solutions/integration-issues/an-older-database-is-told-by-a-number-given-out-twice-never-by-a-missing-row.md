@@ -57,3 +57,12 @@ the database is another. A person's removal stamps later numbers only.
   the others as written elsewhere.
 - **With rekordbox open** the count may be ahead of rows not yet written, so stop
   short of the last number a row holds.
+
+## One row, brought back
+
+A row whose name, number and time are all ones kept is the row it was, so what
+it says was written by whoever wrote it then (R-3336, `playlist_pair.row_state`).
+The value alone never says so, since a person may type it again, and **a
+judgement kept without the row's state is that same mistake one sync later**:
+the review of R-3336 drove it twice, once on the value brought back and once on
+the one it replaced. Keep the state with the judgement and ask the row each time.
