@@ -1,0 +1,73 @@
+name = "r3407"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_the_order_as_before"
+description = "plan_pair: the merge orders each file by what it is read as, as before"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_left_place.py::test_the_file_left_keeps_its_place",
+    "tests/test_sync_pair_left_place.py::test_so_it_does_where_the_playlist_holds_two_releases",
+]
+old = '''
+        ordering, placed_keys = _placed_by(base, rekordbox_keys, stands_at, content_of=content_of)
+'''
+new = '''
+        stands_at = {}
+'''
+
+[[rows]]
+id = "R2_only_one_file_at_the_place"
+description = "_stands_at: a second file at the track's place is a doubt"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_left_place.py::test_so_it_does_with_one_more_file_of_its_recording_behind_it"]
+old = '''
+        if there and there[0] != rows[0]:
+'''
+new = '''
+        if len(there) == 1 and there[0] != rows[0]:
+'''
+
+[[rows]]
+id = "R3_the_snapshot_order_by_what_is_read"
+description = "_placed_by: the last whole sync's order keeps the keys it was read by"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_left_place.py::test_the_file_left_keeps_its_place",
+    "tests/test_sync_pair_left_place.py::test_an_order_made_on_tidal_is_carried_over",
+]
+old = '''
+    return replace(base, order=replace(order, rekordbox=stood)), tuple(placed.get(content_of[key], key) for key in keys)
+'''
+new = '''
+    return base, tuple(placed.get(content_of[key], key) for key in keys)
+'''
+
+[[rows]]
+id = "R4_the_order_written_by_what_is_read"
+description = "plan_pair: the order written puts the file the track is read as at its place"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_left_place.py::test_the_file_left_keeps_its_place"]
+old = '''
+        stands_at.get(key, content_of[key]) for key in merged.order if key in rekordbox_held and key in content_of
+'''
+new = '''
+        content_of[key] for key in merged.order if key in rekordbox_held and key in content_of
+'''
+
+[[rows]]
+id = "R5_the_sides_never_told_alike"
+description = "_stand_as: the sides are compared by what each file is read as"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_left_place.py::test_so_it_does_past_a_sync_that_writes_another_track"]
+old = '''
+in {**one.content_of, **one.stands_at}.items()}
+'''
+new = '''
+in one.content_of.items()}
+'''

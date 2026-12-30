@@ -792,6 +792,13 @@ playlist neither then nor now (`pair_plan._left_of_two`). It is then left as abo
 listed, but not where a release of the recording came onto the account since: that is a swap, and the first build, which
 left the file, kept it from being relinked and brought a second file in. The other release's rows are not hidden from it: that was tried at R-3386 and undid removals.
 
+Which file a track is READ AS and which file stands at its PLACE are two questions (R-3407, 2026-12-30). Another file of the
+recording added later brings the track back, and the match gives it to the first of its files in the playlist, the one left, so
+the order moved that one to where the track is on the account. The last whole sync answers the second question: the file at the
+track's place is the first with the same tracks before it as the track had on the account (`pair_plan._stands_at`). The merge
+orders the two under each other's key and nothing else reads it. Changing what the match reads as the track was not tried, since the
+files each side keeps follow from it. Only with a file ahead of that one, so any other history is ordered as it was.
+
 ## And an addition is asked of the track, never of the row that carries it (R-3354, 2026-12-30)
 
 A row put in again was read as a person's addition by its new membership, and only of a content row the snapshot held.

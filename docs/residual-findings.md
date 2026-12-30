@@ -3393,6 +3393,8 @@ The other way, a row a person did place there goes to Tidal's place, as before R
 
 **Closes when:** the file left keeps its place when its track comes back for another file. An issue, since ordinary syncs reach it, though only the order is changed.
 
+**Closed 2026-12-30, #2122.** The cause is `pair_plan.plan_pair`'s match, which gives a track to the first of its files in the playlist, here the file left, so the merge put that file at the track's place on Tidal. `pair_plan._stands_at` reads from the last whole sync which file stands at that place, for the order alone; the file left stays where it was, with one release or two (`docs/restart/r3407.md`). A sync that skipped a side or found Tidal's list short, coming after the one that put the track back, orders the two as before.
+
 ---
 
 ## R-3408. Where a paired playlist holds two releases of one recording and both are taken off Tidal with a sync that skipped rekordbox between, a file of each stays in rekordbox
