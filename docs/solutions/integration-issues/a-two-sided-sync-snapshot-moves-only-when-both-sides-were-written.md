@@ -818,6 +818,10 @@ recording, listed still, keeps naming them, and their memberships are kept as ev
 back in three forms, each found by random histories against the base or by reading names and memberships side by side.
 **A row the record names and whose membership it does not keep reads as put in since, so no membership is hidden while a name may stand.**
 
+So a membership kept says too whether its track was there when it was first seen (`Pair.stood_off`, R-3397, R-3393): kept as
+ever, and read as put in since. Only where every track its row is read as, now or by the record, is one a person is known to
+have taken off, so another release, listed or withdrawn, leaves it as it was, and a sync that finds one listed takes that back.
+
 ## And a track the snapshot's own sync added is dated by the answer to that add, read on one clock (R-3355, 2026-12-29)
 
 A whole sync records the dates its list gave, so a track it added is in the snapshot with none, and until the next whole

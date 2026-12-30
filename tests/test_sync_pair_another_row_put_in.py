@@ -195,14 +195,110 @@ def test_one_seen_beside_the_first_before_their_track_went_goes(four, skipped):
     _ends(four, "1", "2", "4")
 
 
-def test_one_put_in_again_beside_the_first_and_seen_again_after_goes_as_it_did(four):
-    """Two such syncs, one before their track went and one after, saw 9 by each membership."""
+def _seen_since(pair: Twice, then: str) -> None:
+    """A sync that skipped a side, or one that stopped at a lost add of 5, reads the playlist."""
+    if then == "stopped":
+        pair.add("5")
+        pair.stopped_by(lands=False, add=1)
+    else:
+        _skipping(then)
+    pair.right()
+
+
+def _nine_seen_then_again(pair: Twice, then: str) -> None:
+    """R-3397: 9 beside 3, seen by a sync that skipped rekordbox, then put in again once t3 went, and seen by another."""
+    _another_of_its_recording(pair)
+    _skipping("rekordbox")
+    _off_tidal(pair)
+    _out_of_rekordbox(pair, None, "9")
+    pair.add("9")
+    _seen_since(pair, then)
+
+
+@pytest.mark.parametrize("then", (*SIDES, "stopped"))
+def test_one_put_in_again_beside_the_first_and_seen_again_after_stays(four, then):
+    """The second sync read 9 with its track gone, and says so of the membership it keeps."""
+    _nine_seen_then_again(four, then)
+    five = ("5",) if then == "stopped" else ()
+    _ends(four, "1", "2", "4", "9", *five, tidal=("1", "2", "4", "3", *five))
+
+
+def test_so_it_does_past_another_such_sync(four):
+    """What the one before it said is kept."""
+    _nine_seen_then_again(four, "account")
+    _seen_since(four, "account")
+    _ends(four, "1", "2", "4", "9", **KEPT)
+
+
+@pytest.mark.parametrize("then", (*SIDES, "stopped"))
+def test_so_does_a_second_copy_of_the_file_the_link_does_not_name(four, then):
+    """R-3393: 9 beside 3 at the last whole sync, and once more after t3 went. Both copies stay."""
+    _another_of_its_recording(four)
+    exited(sync())
+    exited(sync())
+    assert four.pair().links["t3"] == "3"
+    _off_tidal(four)
+    four.add("9")
+    _seen_since(four, then)
+    five = ("5",) if then == "stopped" else ()
+    _ends(four, "1", "2", "4", "9", *five, "9", tidal=("1", "2", "4", "3", *five))
+
+
+@pytest.mark.parametrize("again", (False, True), ids=("a-copy", "put-in-again"))
+def test_so_it_is_put_in_before_its_track_went_unless_a_sync_came_between(four, again):
+    """Tidal gives no moment of a removal, so nothing tells this from the two above, and t3 comes back once."""
+    _another_of_its_recording(four)
+    _skipping("rekordbox") if again else exited(sync())
+    if again:
+        _out_of_rekordbox(four, None, "9")
+    four.add("9")
+    _off_tidal(four)
+    _skipping("account")
+    held = "1249" if again else "12499"
+    _ends(four, *held, **KEPT)
+    _off_tidal(four)
+    four.right()
+    exited(sync())
+    exited(sync())
+    assert "t3" not in four.provider.members
+
+
+@pytest.mark.parametrize("said", (None, "9", [["9"]]), ids=("none", "does-not-read", "not-a-membership"))
+def test_where_the_record_does_not_say_its_track_was_gone_it_goes_as_it_did(four, cfg, said):
+    """As in one an older version wrote, which reads the memberships it knows: every one is named there too."""
+    _nine_seen_then_again(four, "account")
+    kept = four.pair()
+    (nine,) = kept.stood_off
+    assert nine in kept.stood and [one.content_id for one in kept.stood] == ["9", "9"]
+    _edited(cfg, four.account_id, lambda one: one.pop("stood_off") if said is None else one.update(stood_off=said))
+    _ends(four, "1", "2", "4")
+
+
+@pytest.mark.parametrize("answer", ("offer_unknown", "withdrawn"))
+def test_nor_is_it_said_of_a_track_not_known_to_be_taken_off(four, monkeypatch, answer):
+    """Tidal did not say it offers t3 still, so nobody was known to have taken it off."""
     _another_of_its_recording(four)
     _skipping("rekordbox")
     _off_tidal(four)
+    _out_of_rekordbox(four, None)
     _out_of_rekordbox(four, None, "9")
     four.add("9")
-    _skipping("account")
+    with monkeypatch.context() as untold:
+        untold.setattr(four.world.account, answer, {"t3"})
+        _skipping("account")
+    assert [one.content_id for one in four.pair().stood] == ["9", "9"] and four.pair().stood_off == ()
+    _ends(four, "1", "2", "4")
+
+
+def test_one_seen_since_with_its_track_back_on_tidal_goes_with_it(four):
+    """That sync saw 9 beside t3, whatever the one before it found."""
+    _nine_seen_then_again(four, "account")
+    assert four.pair().stood_off
+    four.provider.members.append("t3")
+    _skipping("rekordbox")
+    assert four.pair().stood_off == ()
+    four.right()
+    _off_tidal(four)
     _ends(four, "1", "2", "4")
 
 
@@ -351,3 +447,38 @@ def test_so_does_another_file_of_that_release_seen_again_after_the_first_went(re
     released_twice.takes_off("account", "6")
     _out_of_rekordbox(released_twice, None, "6")
     _ends(released_twice, "1", "2", "4")
+
+
+def _nine_once_more_past_a_skipped_sync(pair: Twice) -> None:
+    pair.takes_off("account", "3")
+    pair.add("9")
+    _skipping("account")
+    pair.right()
+
+
+def test_nor_is_a_copy_from_after_its_track_went_where_the_record_names_its_row_for_another_release(released_twice):
+    """6 is out of the collection, so only the record says 9 was read as t6 too."""
+    released_twice.add("9")
+    exited(sync())
+    released_twice.right()
+    exited(sync())
+    released_twice.right()
+    released_twice.takes_off("account", "6")
+    released_twice.world.sql("UPDATE djmdSongPlaylist SET rb_local_deleted = 1 WHERE ContentID = ?", "6")
+    released_twice.world.sql("DELETE FROM djmdContent WHERE ID = ?", "6")
+    _nine_once_more_past_a_skipped_sync(released_twice)
+    _ends(released_twice, "1", "2", "4")
+
+
+def test_nor_where_only_that_sync_reads_it_as_another_release(four):
+    """6 came in since the last whole sync, so the record does not name 9 for its track."""
+    _another_of_its_recording(four)
+    exited(sync())
+    exited(sync())
+    four.world.codes["t6"] = isrc("3")
+    four.world.sql("UPDATE djmdContent SET ISRC = ? WHERE ID = '6'", isrc("3"))
+    four.add("6")
+    _skipping("rekordbox")
+    four.right()
+    _nine_once_more_past_a_skipped_sync(four)
+    _ends(four, "1", "2", "4", "6")

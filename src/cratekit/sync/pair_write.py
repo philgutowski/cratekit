@@ -275,6 +275,24 @@ def _order_told(
 
 
 
+def _rows_off(one: PairPlan, held: Any) -> tuple[frozenset[str], frozenset[str]]:
+    """The rows whose every track a person is known to have taken off the account, and those with a track listed there (R-3397).
+
+    Every track, by what this sync read each as and by what the pair's record names each for: another release
+    of the recording, one the service withdrew and one from a list served short each leave a row out of the first.
+    """
+    took = set(one.person_took)
+    tracks_of: dict[str, set[str]] = {}
+    for named in (one.rows_for, held.matched if held is not None else {}):
+        for track, rows in named.items():
+            for row in rows:
+                tracks_of.setdefault(row, set()).add(track)
+    return (
+        frozenset(row for row, tracks in tracks_of.items() if tracks <= took),
+        frozenset(row for row, tracks in tracks_of.items() if not tracks.isdisjoint(one.account_listed)),
+    )
+
+
 def _keep_rows_seen(store: Any, one: PairPlan) -> None:
     """Keep the rows ``one`` read as each account track's, and each membership beside its track, before it writes (R-3195, R-3383).
 
@@ -299,8 +317,10 @@ def _keep_rows_seen(store: Any, one: PairPlan) -> None:
             if track not in one.person_took
         },
     )
+    off, listed = _rows_off(one, store.get(one.target.account_id))
     store.saw_copies(
-        one.target.account_id, [(row, row_id) for row, row_id in one.rekordbox_before if row not in after]
+        one.target.account_id, [(row, row_id) for row, row_id in one.rekordbox_before if row not in after],
+        off=off, listed=listed,
     )
 
 
