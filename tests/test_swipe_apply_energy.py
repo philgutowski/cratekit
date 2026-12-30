@@ -24,6 +24,7 @@ from cratekit.write import hand_marks, metadata_cli, rebuild, routing_pass
 from tests import _today
 from tests.cli_drive import drive
 from tests.test_genre_favorites import AFRO, DECLARED, DEEP
+from tests.test_routing_workers import _calibrated
 from tests.test_swipe_apply import _answer, _database, _file, _gated
 from tests.test_swipe_apply import on as on  # noqa: PLC0414
 from tests.test_swipe_apply_genres import _prepare, _row_genre
@@ -360,3 +361,44 @@ def test_a_run_crossing_midnight_marks_the_day_it_read(banded, tmp_path, offline
     assert tags.read_tag(_file(cfg, "1"), "energyhand") == hand_marks.stamp(day) == "2026-12-11"
     # The guard is the mark, a past day no run is on: these prove the pin holds
     # (a residual of U1175's review), not a write made after midnight.
+
+
+def _held_vocal(cfg, level: int) -> str:
+    """Row 1 in Deep House's ``with vox`` beside its Med band, its file at vocal ``level``."""
+    handle = rb_writer.open_db(cfg.library.db_path, unlock=False, cfg=cfg)
+    try:
+        med = handle.get_playlist(Name="Med").one()
+        vox = handle.create_playlist("with vox", parent=handle.get_playlist(ID=med.ParentID))
+        handle.add_to_playlist(vox, "1")
+        handle.session.commit()
+        made = str(vox.ID)
+    finally:
+        rb_writer.close_db(handle)
+    assert tags.write_tags(_file(cfg, "1"), {"voxlevel": level})
+    return made
+
+
+@pytest.mark.parametrize(
+    "calibrated, level, kept",
+    [(False, 6, True), (True, 6, True), (True, 4, False)],
+    ids=["no-calibration", "reads-above", "reads-below"],
+)
+def test_a_band_answer_keeps_with_vox_unless_a_calibration_reads_it_out(
+    banded, tmp_path, offline, calibrated, level, kept
+):
+    """R-3325. With no calibration nothing is known of vocals, so the place held stays."""
+    cfg, ids = banded
+    vox = _held_vocal(cfg, level)
+    if calibrated:
+        _calibrated(cfg)
+    _record(tmp_path, cfg, ("1", "energy", "low"))
+
+    refused = _gated()
+    (item,) = [one for one in refused["cause"]["detail"]["shown"]["items"] if one["content_id"] == "1"]
+    assert "leaves Deep House / Med" in item["change"] and "joins Deep House / Low" in item["change"]
+    assert ("with vox" not in item["change"]) is kept, item["change"]
+    code, out = _answer(refused)
+
+    assert code == int(ExitCode.OK), out
+    assert "1" in _members(cfg, ids["Low"]) and "1" not in _members(cfg, ids["Med"])
+    assert _members(cfg, vox) == ({"1"} if kept else set())

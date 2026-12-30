@@ -5363,7 +5363,12 @@ crate inbox rotate
   account keeps or joins its new folder's `with vox` by its tag and leaves
   the old one, so the next `route resort` adds nothing back; an `untagged`
   one moved within its folder keeps that folder's `with vox`, listed under
-  `keeps untagged` on the gate, until it is tagged or taken out. `route inbox`
+  `keeps untagged` on the gate, until it is tagged or taken out. With no vocal
+  calibration neither the score nor the tag is read, so a band changed on the
+  account, by an answer in Sift or by `tag energy` keeps the folder's `with vox`
+  the track holds and joins none (R-3325), a No vocals answer beside it taking
+  off the `vox` tag alone; a track moved to another genre still leaves the old
+  folder's. `route inbox`
   reads the tag before its gate and warns `inbox-vocal-untagged`, naming each
   intake file that clears the cut and whose row carries no `vox` tag; it goes
   in without `with vox` until `crate metadata mytags-vocals --apply` tags it
@@ -5802,7 +5807,8 @@ energy level nearest the file's own inside the band, with the hand mark that
 keeps `analyze restamp` and a landing's analysis off it, takes a Peak mark off,
 and moves the track to that band's playlist in each genre folder that files it,
 out of any other place in the genre tree that routing does not file it into, in
-one write. The gate lists each playlist it leaves and joins. A track already in the band gets the mark alone. No genre, title,
+one write. With no vocal calibration on the machine, a `with vox` it holds in
+such a folder stays, and none is joined. The gate lists each playlist it leaves and joins. A track already in the band gets the mark alone. No genre, title,
 tempo, beat grid or key is written.
 
 A row that cannot be filed there is left whole and named with why, and the rest

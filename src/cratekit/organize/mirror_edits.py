@@ -708,6 +708,8 @@ def _refile(
 
     ``tagged`` is every row carrying the vox My Tag, or None where the library
     reads no vox tag. A held playlist routing does not file into is left alone.
+    With no vocal calibration a held vocal sub of a folder that files the track
+    is kept and none is joined (R-3325), and nothing is named ``untagged``.
     """
     from cratekit.write import rebuild, routing_pass
 
@@ -731,10 +733,7 @@ def _refile(
             missing.append(f"{names[0]} / {names[1]}")
         else:
             wanted.add(pid)
-    kept = (
-        _untagged_held(declared, tree, moved, placements, vocal_threshold, held)
-        if tagged is not None else []
-    )
+    kept = _vocal_held(declared, tree, moved, placements, vocal_threshold, held)
     return {
         "leave": tuple(
             (pid, *tree.names[pid]) for pid in held
@@ -742,7 +741,8 @@ def _refile(
         ),
         "join": tuple((pid, *tree.names[pid]) for pid in sorted(wanted) if pid not in held),
         "missing": tuple(missing),
-        "untagged": tuple((pid, *tree.names[pid]) for pid in kept),
+        # Only where the tag was read: with no calibration nobody asked it.
+        "untagged": tuple((pid, *tree.names[pid]) for pid in kept) if tagged is not None else (),
     }
 
 
@@ -998,22 +998,30 @@ def _peak_memberships(
     }
 
 
-def _untagged_held(
+def _vocal_held(
     declared: Any, tree: Tree, moved: Any, placements: Sequence[Any],
     vocal_threshold: float | None, held: Sequence[str],
 ) -> list[str]:
-    """Each held vocal sub the score places the moved track in and its tag does not.
+    """Each held vocal sub the score places the moved track in and its tag does not, or, with no
+    calibration, each held vocal sub of a folder its genre files it in.
 
     THE UNTAGGED STATE IS A PERSON'S TO SETTLE (R-2056): the resort keeps such a
     membership and ``converge`` names it ``untagged`` until the row is tagged
     or the track is taken out. An energy moved on the account is neither, so
     the mirror keeps it too (R-2062); it never joins one, since only the tag
     files the vocal sub. The two derivations differ only in vocal places.
+
+    WITH NO CALIBRATION NOTHING READS THE TRACK'S VOCALS (R-3325), which is no
+    reason to take it out: it is derived as a vocal track whatever its score, so
+    what it holds is kept, and what it does not hold is never joined. A No vocals
+    answer on the same pass takes off the tag alone, as one with no band does.
     """
     from cratekit.write import rebuild, routing_pass
 
+    unknown = vocal_threshold is None
     scored, _gaps = rebuild.derive_from_taxonomy(
-        declared, [moved], vocal_threshold=vocal_threshold, tools=None
+        declared, [moved], vocal_threshold=0.0 if unknown else vocal_threshold, tools=None,
+        carries_vox=(lambda _location: True) if unknown else None,
     )
     placed = set(placements)
     found = (
