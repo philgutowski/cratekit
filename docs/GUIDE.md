@@ -3438,11 +3438,14 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   is taken out and the other stays, in rekordbox only, and the track stays off Tidal (R-3384). The gate names that file each
   time among those with no match on Tidal, saying its track was taken off. Put the track on Tidal again, or take that file
   out and put it in again, and both sides have it. A file you put in beside the first since that sync is an addition of
-  yours, so the track goes back on Tidal for it. A sync that skips Tidal or stops, coming first after you take the track
-  off, still takes every file of it out by the next one. Where the file the track was first matched to is out of the
+  yours, so the track goes back on Tidal for it. Where two files stood, a sync that skips Tidal or stops, coming first after you take the track
+  off, still has both taken out by the next one, and with them a second copy of the one the track was not first
+  matched to, though you put it in after that; and a second copy of either that a sync skipping rekordbox saw
+  before that may bring the track back once. Where the file the track was first matched to is out of the
   playlist already and two or more others stood there at that sync, they all stay and the track stays off, a sync that
   skips Tidal or stops coming first or not; take one of two out as well before the next sync, and the track comes back
-  once for the other.
+  once for the other. A playlist last synced by a version from before 2026-12-29 may bring the track back there each
+  time, until one of those files is taken out.
   A track new since the last whole sync, put on Tidal by a sync that skipped rekordbox and taken off on Tidal since, comes
   out of the rekordbox playlist too (R-3067), so long as its row there is the one that sync put on Tidal: taken out and added again since, it is an addition of yours and goes back on Tidal. Tidal can
   serve an old list for hours, so where the list may be from before that add, the row stays and the track is put on
