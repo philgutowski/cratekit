@@ -2382,6 +2382,8 @@ settles it.
 
 **Closes when:** a twin whose pair says `forgotten` and holds no `own_name` follows its account playlist's name at the next sync, on the gate and rehearsed like any rename, driven after `crate restore run` and after a copy put back by hand. A name a person gave still stands: one kept as `own_name` before the restore, and one typed between the restore and that sync, which the pair can tell only if it also keeps the names Cratekit gave the twin before. An issue: the product says something false, that a person gave the name (METHOD's board bar, b).
 
+**Closed 2026-12-30, #2084.** Each rename keeps the twin's row under the name it had and the one it was given, with the number and the time stamped on it (`Pair.given`), and a twin whose row is again one of those follows (`pair_rename.decide`, `docs/restart/r3336.md`). `Pair.forgotten` is not read, since the first sync clears it.
+
 ---
 
 ## R-3337. A custom playlist twin whose Tidal playlist was renamed before a sync that ran without U1238 keeps its old name until it is given the new one by hand
@@ -2910,3 +2912,99 @@ The other way, a row a person did place there goes to Tidal's place, as before R
 **Measured cost.** Driven on fakes through `sync pair`: a pair synced as 9, 2, 3, 4, 9 put in for 1; 4 stops reading, 8 is put in for 9 as 2, 3, 8, 4 with 9 gone from the collection, and Tidal is put to 1, 2, 3, 4. A sync, two more with 3 not read, and one with every track read end rekordbox 2, 3, 4, 8 beside Tidal's 2, 3, 4, 1, an order nobody made. Before R-3320 both ended 8, 2, 3, 4, and with 9 left in the collection they ended as now. No track is lost.
 
 **Closes when:** a move made beside a track that does not read is taken or left whole, as for a row moved so (`test_a_move_beside_a_track_that_does_not_read_is_half_undone_as_it_reads`). Ledger only, by METHOD's rule of 2026-12-27 on song order findings, since it needs a track Tidal lists with no title.
+
+---
+
+## R-3370. A Vocals answer waiting alone over a vox taken off by hand is counted as waiting again after every change of the rekordbox database, until a plan reads it
+
+**Found:** at the review of R-3366, #2096, 2026-12-30.
+
+**The mechanism.** The answer reads `no effect` and opens no gate, so with nothing else to write it stays waiting. Its kept reason rests on the rekordbox database (`vocals.TAKEN_OFF` in `swipe/apply.py`'s `RESTS`), so that it goes once the person adds `vox` back, and any other change of the database ends it too. It does not rest on Cratekit's record of the vocal tags, so with that record deleted by hand the old reason still shows until a plan reads it.
+
+**Measured cost.** Driven on a disposable library: the answer alone, `crate swipe apply`, then a change to another row, three rounds. Each time the count read one answer waiting on a person until the next plan, which found nothing to do and put it back to none. With the record deleted the count read none, and the next `crate swipe apply` offered to add `vox`. Nothing is written wrongly, and an approved pass that writes anything settles the answer.
+
+**Closes when:** the reason rests on the row's own vocal tags and record rather than on the whole database, or an answer of no effect is settled with no gate. Ledger only.
+
+---
+
+## R-3371. A newer database put back after a sync has read an older one keeps a twin's name where its row was changed since its rename
+
+**Found:** at the last reading of the review of R-3336, #2084, 2026-12-30.
+
+**The mechanism.** The first plan after an older database is put back records the name it brought back in place of the later one the pair held (`Pair.name_state`). When the later database then comes back, its twin is read as Cratekit's only by a row kept at its rename, so one changed since, or whose rename landed in a command that failed before it was kept, is a doubt and its name stands. Before R-3336 the first of these followed, since the pair had been left with the later name.
+
+**Measured cost.** Driven on fakes: an older copy, a rename, the row's number moved on by hand in the table, a newer copy, the older one put back and `sync pair` run to its gate, the newer one put back and the Tidal playlist renamed. The twin keeps its name, said once with the way out. With no plan between the two it follows. No track is touched, and what rekordbox itself stamps on the row was not measured.
+
+**Closes when:** a sync that finds a twin under its recorded name keeps the row's state then, as for a twin moved between the backup and its rename. Ledger only: two restores in the wrong order and a changed row, for one name that is said.
+
+---
+
+## R-3372. After a restore, a twin moved in the playlist tree between the backup and its rename keeps the name the backup gave it
+
+**Found:** at the build of R-3336, #2084, 2026-12-30.
+
+**The mechanism.** A rename keeps the twin's row as it stood just before it and just after (`Pair.given`): the name, the number and the time stamped on the row. A row changed after the backup and before the rename, as when the twin is dragged to another place in its folder, has other stamps than the one the backup brings back, so `pair_rename._brought_back` cannot tell that row from one a person named, and the name stands as before R-3336.
+
+**Measured cost.** The rule driven on fakes, a row whose stamps differ standing with its name. What rekordbox itself stamps on a row dragged in the tree, or on those it passes, was not measured. The twin keeps a name of its Tidal playlist's from before, said once by `sync-pair-name-kept`, until it is given the Tidal name by hand. No track is touched.
+
+**Closes when:** a sync that finds a twin still under its recorded name keeps the row's state then too. Ledger only: the cost is one name, and the message, that it is not the one the account last gave, is true.
+
+---
+
+## R-3373. After a restore, a twin given by hand the name the last sync left it with takes its Tidal playlist's newer name
+
+**Found:** at round one of the review of R-3336, #2084, 2026-12-30.
+
+**The mechanism.** `pair_rename.decide` reads a twin that carries the name its pair last recorded as following the account, which is also how a person has it follow again (U1238). After an older database is put back the twin carries another name, so that name on it was typed, and where that was before the first sync after the restore and the Tidal playlist was renamed since, the two are not told apart. From that first sync on the name stands. The same with no restore, where a person renames the twin and then gives it that name back between two syncs.
+
+**Measured cost.** Driven on fakes, the same before R-3336: a twin last recorded as `Mia Dawn`, an older copy put back, the Tidal playlist renamed `Mia Late`, `Mia Dawn` typed on the twin, and the next sync renamed it. The gate lists the rename before anything is written, and no track is touched.
+
+**Closes when:** Phillip says a name typed that is the last one Tidal gave should stand, and the row's state (`Pair.given`) is read for it. Ledger only: it takes exactly that one name, and giving it is the documented way to have a twin follow.
+
+---
+
+## R-3374. A change made in rekordbox after a band answer is heeded only for the places a marked track would leave
+
+**Found:** at the review of #2097, R-2415, round two, 2026-12-30.
+
+**The mechanism.** An answer waits until a person applies it. For a file that already carries the mark, `swipe apply` leaves the track alone where a place it would leave was given since the answer. A place taken away since is not read, so the move joins it again; and an answer on a file with no mark reads no time at all, as before R-2415.
+
+**Measured cost.** Driven on the disposable library. Planned to the gate: a marked track in Low and Med, Medium answered, then taken out of Med by the library's own writer, is offered "leaves Low, joins Med"; the same for a second genre's band. Applied: a track with no mark, Medium answered, then dragged to Low, goes back to Med, as on the base. The gate names each, and each ends where the answer said. How rekordbox itself removes a membership was not driven.
+
+**Closes when:** Phillip says a change made in rekordbox after an answer outranks every waiting answer, and all of them read it. Ledger only. R-2723 is the same question for a track dragged into Peak.
+
+---
+
+## R-3375. A Peak track dragged out goes back in its own genre's folder though its second genre's Peak playlist cannot be reached
+
+**Found:** at the review of #2097, R-2415, 2026-12-30.
+
+**The mechanism.** A first Peak answer waits whole where any place of it is not in the tree (`energies._unreached`). One on a file that carries the mark already moves the track in its own genre's folder and settles, the second folder left as it was.
+
+**Measured cost.** Driven with two playlists named Peak in the second folder: the track goes to Deep House / Peak, stays in Afro House / Med, and the answer reads applied. The gate says "not in the tree yet: Afro House / Peak". Nothing is lost.
+
+**Closes when:** both wait, or both write what they can reach. Ledger only. R-2727 is the band answer's side of the same folder.
+
+---
+
+## R-3376. After a restore of a swipe apply, the same band answered twice and still waiting offers to move the track again
+
+**Found:** at the review of #2097, R-2415, 2026-12-30.
+
+**The mechanism.** An energy answer of no effect stays waiting. A restore puts a membership back with the time it was first made, so the waiting answer reads as given after it.
+
+**Measured cost.** Driven: a track dragged to Low, Medium answered and applied, Medium answered again (no effect, waiting), then `crate restore run` of the session. The next plan offers Low to Med again. The last answer did say Medium and the gate names the move, so nothing is written unseen.
+
+**Closes when:** an answer of no effect is settled when a pass reads it, or Phillip confirms the last answer is meant to stand. Ledger only.
+
+---
+
+## R-3377. A band answered in Sift does nothing for a dragged track whose row and file name two genres
+
+**Found:** at the review of #2097, R-2415, 2026-12-30.
+
+**The mechanism.** The deal says "now" from the folder of the row's genre, and `swipe apply` files by the file's genre. Where the two differ, the band playlist Sift names is in a folder the plan does not ask about, so an answer the file already agrees with is of no effect.
+
+**Measured cost.** Driven on the disposable library: the file at Afro House, the row and its playlist at Deep House, the track in Deep House / Low and marked at Med. Sift says "now" on Low, Medium is answered, and the track stays. The disagreement was set by hand; no verb that makes it was driven. `adopt move`, driven to its gate on that state, plans Low to Med in the row's own folder and leaves the two genres different.
+
+**Closes when:** a verb that leaves a row and its file at two genres is driven, and the deal and the plan read one of them. Ledger only.
