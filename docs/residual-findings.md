@@ -3056,3 +3056,87 @@ The other way, a row a person did place there goes to Tidal's place, as before R
 **Measured cost.** Driven on fakes through `sync pair` with Tidal's clock an hour behind: `t3` put back a second time after one more whole sync, or once after a sync with Tidal skipped, both sides end 1, 2, 4. The second ended so before R-3355; the first ended 1, 2, 4, 3 there only because the first put back had been lost. How far Tidal's clock stands from a Mac's was never measured.
 
 **Closes when:** each is held to a date of Tidal's own, or the difference is measured and is small. Ledger only: no clock that far behind was ever seen.
+
+---
+
+## R-3382. In a paired playlist last synced by a version from before 2026-12-29, another row of the same recording put in after its track was taken off Tidal is still taken out
+
+**Found:** at the review of R-3354, #2089, 2026-12-30.
+
+**The mechanism.** Such a pair's record names no row beside a track (`pairs.Pair.matched` is empty), so nothing on record tells a row put in after the track went from one a sync has already seen as its. `pair_plan._another_put_in` reads only a track that record names, and leaves the rest as they were.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-3354: a pair with no such record, `t3` taken off Tidal, row 3 taken out of rekordbox and 9, of its recording, put in. The next sync takes 9 out, and neither playlist has the track; its file and its row in the collection stay. A whole sync with nothing to write does not end the state, nor one that skipped a side or stopped. A whole sync that writes does, or one that finishes what such a sync began.
+
+**Closes when:** a whole sync records which rows it read beside their tracks though it writes nothing else, so one ordinary sync brings an older pair up to date. An issue: every pair last written before that version is in this state, and no skipped or stopped sync has to come before it.
+
+---
+
+## R-3383. A second copy of a row a person adds in rekordbox after its track was taken off Tidal is taken out with the first, while the first still stands there
+
+**Found:** at the build of R-3354, #2089, 2026-12-30.
+
+**The mechanism.** `pair_plan._another_put_in` and the reading beside it take a row for a person's addition only where none of its track's memberships is one the last whole sync held, so that a track held twice that lost a copy is not read as put back. A second copy added since stands beside the first, which is that sync's, so it says nothing.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-3354, with no side skipped and nothing stopped: a pair synced as 1, 2, 3, 4; `t3` taken off Tidal by a person, row 3 still in rekordbox, then 3 added to the playlist once more. The next sync takes both copies out, and neither playlist has the track. The gate shows the removal, and the file is left alone. With the first copy taken out before the second is added, both sides keep it.
+
+**Closes when:** a copy added since the last whole sync counts as the addition it is, though another still stands, and a track that lost one of two copies still counts as none. An issue: a track a person put in leaves both playlists.
+
+---
+
+## R-3384. Where two files of one recording stand in a paired playlist and the track is taken off Tidal, the sync after next puts it back there for the file left
+
+**Found:** at the review of R-3354, #2089, 2026-12-30.
+
+**The mechanism.** One file is read as the track, and the other as a row with no account track, since one track is one row (`plan_pair`, "is already the account track it matches"). The first is taken out as its track went. The snapshot recorded then holds the other as a row of no track, so the next sync matches it to the track and reads an addition.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-3354, with no side skipped and nothing stopped: a pair synced as 1, 2, 3, 4; 9, of 3's recording, added beside 3, and synced; `t3` taken off Tidal. The next sync takes 3 out and leaves 9, and the one after puts `t3` on Tidal again, undoing the person's removal. The gate shows the addition. Taken off once more, it stays off.
+
+**Closes when:** the row left is read as of the track a person took off, or the gate says the track comes back for it. An issue: an ordinary sync undoes what a person removed.
+
+---
+
+## R-3385. A track taken off Tidal, its row put in again in rekordbox, put on Tidal by a sync that stopped there and taken off Tidal once more, comes back once
+
+**Found:** at the build of R-3354, #2089, 2026-12-30.
+
+**The mechanism.** The row put in since the last whole sync is read as an addition, and the sync that stopped moved no snapshot. What it asked Tidal for (R-3067) is not read while a stopped sync is on record, so the later removal reads as the first one.
+
+**Measured cost.** Driven on fakes through `sync pair`: a pair synced as 1, 2, 3, 4; `t3` taken off Tidal, row 3 taken out of rekordbox and put in again, a sync that stopped at its add of `t3` with the add landed, and `t3` taken off Tidal again. The next sync puts it back there. The same before R-3354 for row 3, and with R-3354 for another row of its recording, which before it was taken out and never reached Tidal. After a sync that finishes, the removal holds.
+
+**Closes when:** a stopped sync's own add is read as held by Tidal from then on. Ledger only: rare, since a stopped sync has to come before it, and it undoes a removal once with no track or file lost.
+
+---
+
+## R-3386. A row put in for another that a sync skipping a side saw beside its track is taken out though a person puts it in again after the track was taken off Tidal
+
+**Found:** at the build of R-3354, #2089, 2026-12-30.
+
+**The mechanism.** The pair's record names each row a sync since the last whole one read as a track's (`pairs.Pair.matched`), and not when it was put in. So `pair_plan._another_put_in` reads one named there as standing before its track went, whichever membership it has now.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-3354: a pair synced as 1, 2, 3, 4; 9, of 3's recording, put in for 3; a sync that skipped either side; `t3` taken off Tidal; 9 taken out and put in again. The next whole sync takes 9 out, and neither playlist has the track. With another file of the recording, or with no such sync between, it stays. `test_one_put_in_again_after_such_a_sync_goes_as_it_did` pins it.
+
+**Closes when:** the record keeps a row's membership too. An issue, though a skipped or stopped sync has to come before it, since the track is left on neither playlist; its file and its row in the collection stay. One card carries it with the row added beside the first before a sync that skipped Tidal or stopped.
+
+---
+
+## R-3387. Another row of a recording a person adds beside the first after their track was taken off Tidal is taken out too where a sync that skipped Tidal or stopped comes next
+
+**Found:** at the review of R-3354, #2089, 2026-12-30.
+
+**The mechanism.** The first row is read as the track and the added one as a row of none, so the plan makes no call that names it, and `pair_write` keeps it in the pair's record among the rows seen beside the track (`PairStore.saw_rows`). The next plan reads it as standing before the track went.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-3354: a pair synced as 1, 2, 3, 4; `t3` taken off Tidal; 9, of 3's recording, added with 3 still there; a sync that skipped Tidal, which takes 3 out. The next whole sync takes 9 out, and neither playlist has the track. With no such sync between, or one that skipped rekordbox, both keep it.
+
+**Closes when:** a row of a track a person is known to have taken off is not named there. The review drove that in a tree of its own over 12 scripts, and not over the suite. An issue, though a skipped or stopped sync has to come before it, since the track is left on neither playlist; its file and its row in the collection stay. One card carries it with the row put in again after a sync that skipped a side saw it.
+
+---
+
+## R-3388. A track taken off Tidal comes back once where a row was put in for another of its recording before that, and the only sync between read a short Tidal list and had nothing to write
+
+**Found:** at the review of R-3354, #2089, 2026-12-30.
+
+**The mechanism.** A sync with nothing to write records nothing, and one over a short list moves no snapshot. So what is on record is what a row put in for another and the track taken off with no sync between leaves, which `pair_plan._another_put_in` reads as the person's addition, since Tidal gives no moment of a removal.
+
+**Measured cost.** Driven on fakes through `sync pair`: a pair synced as 1, 2, 3, 4; 9, of 3's recording, put in for 3; a sync while Tidal's count was one above its list; the count right again; `t3` taken off Tidal. The next sync puts `t3` back there, where before R-3354 it took 9 out. Row 3 itself taken out and put in again ends so already, before R-3354 too. Taken off once more, it stays off. How often Tidal counts one more than it lists is not measured.
+
+**Closes when:** a sync keeps which rows it saw beside their tracks though it writes nothing else. Ledger only: it needs a short list at the one sync between, and undoes a removal once with no track or file lost.
