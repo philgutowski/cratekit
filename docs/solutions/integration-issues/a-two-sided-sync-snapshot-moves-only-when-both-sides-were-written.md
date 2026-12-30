@@ -793,7 +793,8 @@ That question misses a second copy of a row still standing, whose first membersh
 many: more copies than any sync has seen since the snapshot, that one included, is one a person added (`pair_plan._copies_added`),
 where a track held twice that lost one, or lost one and gained one, has no copy more. What a sync that skipped a side or
 stopped saw is again on no snapshot, and `Pair.matched` names rows and not memberships, so the record keeps the memberships such
-a sync read beside their tracks (`Pair.stood`), empty at each snapshot. A record without that list, from an older version,
+a sync read beside their tracks (`Pair.stood`), empty at each snapshot. The row is then asked for by the key this plan reads it
+under (`content_of`): one put in for another is its track there, while the link still names the first. A record without that list, from an older version,
 says nothing of what was seen, and is not read as an empty one.
 
 ## And a track the snapshot's own sync added is dated by the answer to that add, read on one clock (R-3355, 2026-12-29)

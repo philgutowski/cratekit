@@ -525,7 +525,8 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         readded |= _another_put_in(
             held, track_rows, then={member.row_id for member in base_members}, content_of=content_of, alias=alias
         )
-        readded |= set(map(held_as, _copies_added(held, base_rows, current_rows)))
+        more = _copies_added(held, base_rows, current_rows)
+        readded |= {key for key, content_id in content_of.items() if content_id in more}
         for content_id, row_ids in base_rows.items():
             if content_id in current_rows:
                 continue
@@ -1823,26 +1824,20 @@ def _another_put_in(
 
 def _copies_added(
     held: Any, then: Mapping[str, Collection[str]], now: Mapping[str, Collection[str]]
-) -> list[str]:
+) -> set[str]:
     """The rows standing in more copies ``now`` than any sync has seen of them, the last whole one holding ``then`` (R-3383).
 
     One such copy a person added since, so a track off the account is weighed against it as against
     a row put in again, though the first still stands. A COPY LOST AND ANOTHER ADDED IS NONE, nor one a
-    sync that skipped a side or stopped saw beside its track (``Pair.stood``), nor a sync's own. None
-    where the record does not say what such a sync saw.
+    sync that skipped a side or stopped saw beside its track (``Pair.stood``). None where the record
+    does not say what such a sync saw.
     """
-    from cratekit.modules.outbound import pairs
-
     if held.stood is None:
-        return []
+        return set()
     seen = {row: set(row_ids) for row, row_ids in then.items()}
-    for row, row_id in (
-        *((one.content_id, one.row_id) for one in held.stood),
-        *((row, said[pairs.ROW_BACK]) for row, said in held.rows_out.items() if pairs.ROW_BACK in said),
-    ):
-        if row in seen:
-            seen[row].add(row_id)
-    return [row for row, row_ids in seen.items() if len(now.get(row, ())) > len(row_ids)]
+    for member in held.stood:
+        seen.setdefault(member.content_id, set()).add(member.row_id)
+    return {row for row, row_ids in seen.items() if len(now.get(row, ())) > len(row_ids)}
 
 
 def _put_back_since(held: Any, dates: Mapping[str, str], *, synced: datetime) -> dict[str, datetime]:

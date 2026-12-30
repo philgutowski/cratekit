@@ -10,6 +10,7 @@ from tests.test_rebuild import _release_process_locks as _release_process_locks 
 from tests.test_rebuild import cfg as cfg  # noqa: PLC0414
 from tests.test_rebuild import gates_pass as gates_pass  # noqa: PLC0414
 from tests.test_rebuild import library as library  # noqa: PLC0414
+from tests.test_sync_pair_another_row_put_in import _nine_for_three
 from tests.test_sync_pair_another_row_put_in import unordered as unordered  # noqa: PLC0414
 from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
 from tests.test_sync_pair_discover import sync
@@ -135,6 +136,20 @@ def test_a_copy_more_than_such_a_sync_saw_stays(four, how):
     four.add("3")
     five = ("5",) if how == "stopped" else ()
     _ends(four, *COPIED, *five, "3", tidal=(*KEPT["tidal"], *five))
+
+
+@pytest.mark.parametrize("saw", (None, *SIDES), ids=("whole", *SIDES))
+def test_so_does_one_of_a_row_put_in_for_another(four, saw):
+    """9 was put in for 3, and seen since by a whole sync, or by one that skipped a side alone."""
+    _nine_for_three(four)
+    if saw:
+        _skipping(saw)
+    else:
+        exited(sync())
+    _off_tidal(four)
+    four.add("9")
+    four.right()
+    _ends(four, "1", "2", "4", "9", "9", tidal=("1", "2", "4", "3"))
 
 
 @pytest.mark.parametrize("then", (*SIDES, "stopped"))
