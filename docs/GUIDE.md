@@ -3448,8 +3448,9 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   Where the playlist has, or has had, two releases of one recording on Tidal, a file of it can stand for either. Take a release
   off Tidal after a whole sync, with the file it was first matched to out of the playlist already, and it stays off, while
   every other file of the recording stays in rekordbox, the gate naming the one left without its track (R-3398). Put that
-  release on Tidal again, or put the file in again, and both sides have it. Change one release for the other on Tidal and the file is
-  that one's from then. Where the file left is the one its release was first matched to, and Tidal lists the other, the release comes
+  release on Tidal again, or put the file in again, and both sides have it. Change one release for the other on Tidal
+  with no sync between and the file is that one's from then; with one between, the other brings its own first file in where
+  the collection still has it. Where the file left is the one its release was first matched to, and Tidal lists the other, the release comes
   back once more (R-3400), as it may where Tidal's list came short.
   Where two files of one recording stood in the playlist at the last whole sync and you take the track off Tidal, one file
   is taken out and the other stays, in rekordbox only, and the track stays off Tidal (R-3384). The gate names that file each

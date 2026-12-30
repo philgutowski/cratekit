@@ -151,6 +151,19 @@ def test_one_release_changed_for_the_other_on_tidal_relinks_the_file(two, beside
     _ends(two, "1", "2", "4", "9", tidal=("1", "2", "4", "6"))
 
 
+def test_the_other_release_put_on_tidal_a_sync_after_brings_no_first_release(two):
+    """With its own file, which the collection holds still."""
+    two.takes_off("account", "6")
+    _ends(two, "1", "2", "3", "4")
+    _out_of_rekordbox(two, None)
+    two.add("9")
+    _ends(two, "1", "2", "4", "9", tidal=("1", "2", "4", "3"))
+    _off_tidal(two)
+    _ends(two, "1", "2", "4", "9", tidal=("1", "2", "4"))
+    two.provider.members.append("t6")
+    _ends(two, "1", "2", "4", "9", "6", tidal=("1", "2", "4", "6"))
+
+
 def test_a_third_release_put_on_tidal_after_it_has_the_file(nine):
     _off_tidal(nine)
     _ends(nine, *NINE, tidal=OFF)
@@ -231,7 +244,8 @@ def test_a_list_tidal_cut_short_says_nothing_of_it(nine):
 
 
 def test_a_record_that_names_it_for_others_alone_reads_as_it_did(nine, cfg):
-    _edited(cfg, nine.account_id, lambda one: one["matched"].update(t3={}, t4=one["matched"]["t6"]))
+    _edited(cfg, nine.account_id, lambda one: one["matched"].update(t4=one["matched"].pop("t3")))
+    assert "t3" not in nine.pair().matched
     _off_tidal(nine)
     _ends(nine, *NINE, tidal=ON)
 
