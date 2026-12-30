@@ -50,8 +50,8 @@ NO_ISRC = "the row carries no ISRC, in the database or in its file"
 
 #: R-3384. What a file left in rekordbox when its track was taken off the account is said to be.
 FILE_LEFT = (
-    "its track was taken off the account and another file of it with it, and this one was left; add the track on "
-    "the account again, or take this file out and put it in again, to have it on both"
+    "its track was taken off the account, and this file of it stays here alone; put the track there again, "
+    "or take this file out and put it in again, to have it on both"
 )
 
 

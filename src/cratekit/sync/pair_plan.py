@@ -1831,6 +1831,14 @@ def _another_put_in(
     }
 
 
+def _members_of(rekordbox: playlist_pair.Playlist) -> dict[str, set[str]]:
+    """Each content row's memberships in the playlist now."""
+    its: dict[str, set[str]] = {}
+    for content_id, row_id in rekordbox.memberships():
+        its.setdefault(content_id, set()).add(row_id)
+    return its
+
+
 def _left_alone(
     cfg: config.Config,
     held: Any,
@@ -1848,9 +1856,7 @@ def _left_alone(
     """
     if held is None or not held.files_left:
         return {}
-    its: dict[str, set[str]] = {}
-    for row in rekordbox.rows:
-        its.setdefault(row.content_id, set()).add(row.row_id)
+    its = _members_of(rekordbox)
     codes = {match.isrc_token(one.get("isrc")) for one in tracks.values()}
     codes |= {match.isrc_token(one.isrc) for one in unread.values()}
     found = {}
@@ -1882,14 +1888,14 @@ def _files_left(
     track went, so a person's to have back on both sides.
     """
     then = {member.row_id for member in (held.rekordbox if held is not None else None) or ()}
-    its: dict[str, set[str]] = {}
-    for row in rekordbox.rows:
-        its.setdefault(row.content_id, set()).add(row.row_id)
+    its = _members_of(rekordbox)
     went = {row: track for row, track in second.items() if remote_key(track) in gone and its[row] <= then}
     found: dict[str, dict[str, str]] = {}
     for row in rekordbox.rows:
         if track := {**alone, **went}.get(row.content_id):
-            found.setdefault(track, {})[row.row_id] = _code(cfg, row)
+            # One that does not read now keeps what it said.
+            was = held.files_left.get(track, {}).get(row.row_id, "")
+            found.setdefault(track, {})[row.row_id] = _code(cfg, row) or was
     return found
 
 

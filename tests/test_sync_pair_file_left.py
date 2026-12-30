@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
+from cratekit.modules.outbound import pairs
 from cratekit.sync import pair_model
 from tests._sync_builders import exited
 from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
@@ -72,6 +75,23 @@ def test_the_track_put_on_tidal_again_is_on_both(left, when):
     _ends(left, "1", "2", "4")
 
 
+@pytest.mark.parametrize("track", ("t3-no-isrc", "t3-again", "t7-linked"))
+def test_whatever_says_the_recording_is_on_tidal_gives_the_file_its_track(left, cfg, track):
+    """The track by its id with no ISRC to say so, another release by its ISRC, or one the file's link names."""
+    track_id = track.removesuffix("-no-isrc").removesuffix("-linked")
+    if track == "t3-no-isrc":
+        left.world.codes[track_id] = ""
+    elif track == "t3-again":
+        left.world.codes[track_id] = isrc("3")
+    else:
+        _edited(cfg, left.account_id, lambda one: one["links"].update(t7="9"))
+    left.provider.members.append(track_id)
+    left.right()
+    exited(sync())
+    assert left.held == ["1", "2", "4", "9"] and left.provider.members == ["t1", "t2", "t4", track_id]
+    assert not left.pair().files_left
+
+
 @pytest.mark.parametrize("synced", (True, False), ids=("a-sync-between", "none-between"))
 def test_the_file_put_in_again_is_an_addition(left, synced):
     if synced:
@@ -89,6 +109,7 @@ def test_so_is_a_second_copy_of_it(left):
 def test_so_is_the_other_file_put_in_again_and_the_one_left_stays(left):
     left.add("3")
     _ends(left, "1", "2", "4", "9", "3", tidal=("1", "2", "4", "3"))
+    assert not left.pair().files_left
 
 
 def test_the_one_its_link_names_may_be_the_one_left(four):
@@ -119,6 +140,15 @@ def test_a_file_put_in_beside_the_first_since_the_last_sync_brings_the_track_bac
     _ends(four, "1", "2", "4", "9", tidal=("1", "2", "4", "3"))
 
 
+def test_none_is_left_so_where_tidal_withdrew_the_track(four):
+    """Both rows stay, the first kept as the track's own."""
+    _beside(four)
+    _off_tidal(four)
+    four.world.account.withdrawn.add("t3")
+    _ends(four, "1", "2", "3", "4", "9", tidal=OFF)
+    assert not four.pair().files_left
+
+
 def test_one_file_alone_goes_with_its_track_as_it_did(four):
     _off_tidal(four)
     _ends(four, "1", "2", "4")
@@ -133,10 +163,32 @@ def test_a_file_whose_isrc_was_changed_since_is_asked_for_anew(left):
 
 
 def test_one_that_says_no_isrc_now_stays_left(left):
+    """And once it says another's, it is asked for as that."""
     left.world.sql("UPDATE djmdContent SET ISRC = '' WHERE ID = '9'")
     _ends(left, "1", "2", "4", "9", tidal=OFF)
+    left.world.sql("UPDATE djmdContent SET ISRC = ? WHERE ID = '9'", isrc("6"))
+    left.world.account.catalog["9"] = "t6"
+    _ends(left, "1", "2", "4", "9", tidal=("1", "2", "4", "6"))
 
 
 def test_a_record_that_names_no_file_left_reads_as_before(left, cfg):
     _edited(cfg, left.account_id, lambda one: one.pop("files_left"))
     _ends(left, "1", "2", "4", "9", tidal=("1", "2", "4", "3"))
+
+
+def test_the_record_keeps_it_until_the_snapshot_moves_or_an_older_database_is_back(left, cfg):
+    store, where = pairs.PairStore(cfg), left.account_id
+    held = left.pair().files_left
+    ((track, rows),) = held.items()
+    assert track == "t3" and list(rows.values()) == [isrc("3")]
+    assert json.loads(json.dumps(left.pair().to_json()))["files_left"] == held
+    assert left.pair().without_rekordbox("2026-12-30T00:00:00Z").files_left == {}
+    store.record(where, links={"t1": "1"})
+    assert store.get(where).files_left == held
+    store.record(where, account=("t1",))
+    assert store.get(where).files_left == {}
+
+
+def test_one_that_does_not_read_names_none(left, cfg):
+    _edited(cfg, left.account_id, lambda one: one.update(files_left={"t3": ["9"]}))
+    assert left.pair().files_left == {}
