@@ -3093,6 +3093,8 @@ The other way, a row a person did place there goes to Tidal's place, as before R
 
 **Closes when:** the row left is read as of the track a person took off, or the gate says the track comes back for it. An issue: an ordinary sync undoes what a person removed.
 
+**Closed 2026-12-30, #2106.** The snapshot keeps which file a whole sync left when it took the other out for a track off Tidal, and that file is read with no track, and named so at the gate, until a person changes something (`pairs.Pair.files_left`, `pair_plan._left_alone`, `docs/restart/r3384.md`). `tests/test_sync_pair_file_left.py` drives it.
+
 ---
 
 ## R-3385. A track taken off Tidal, its row put in again in rekordbox, put on Tidal by a sync that stopped there and taken off Tidal once more, comes back once
