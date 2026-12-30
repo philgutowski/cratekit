@@ -1,0 +1,38 @@
+name = "u1250"
+pass_kind = "light"
+
+[[rows]]
+id = "Q1_a_connection_never_made_read_as_an_answer_that_stopped"
+description = "_silence: a call that never connected is said as one whose answer stopped, the words the red macOS run read"
+file = "src/cratekit/core/provider_gate.py"
+surface = "user"
+tests = ["tests/test_provider_no_answer.py::test_a_provider_that_takes_no_connection_ends_at_the_other_limit"]
+old = '''    if unconnected:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "Q2_a_connection_never_made_is_unknown"
+description = "_silence: a call that never connected is said as a change that may have been made"
+file = "src/cratekit/core/provider_gate.py"
+surface = "user"
+tests = ["tests/test_provider_no_answer.py::test_a_provider_that_takes_no_connection_ends_at_the_other_limit"]
+old = '''no connection was made")'''
+new = '''no connection was made", unknown=True)'''
+
+[[rows]]
+id = "Q3_the_queue_macos_makes_of_0"
+description = "full_queue: a backlog of 128, what macOS reads 0 as, so the listener has room and the ground must fail"
+file = "tests/test_provider_no_answer.py"
+surface = "maintainer"
+tests = ["tests/test_provider_no_answer.py::test_a_provider_that_takes_no_connection_ends_at_the_other_limit"]
+old = '''def full_queue(backlog: int = 1)'''
+new = '''def full_queue(backlog: int = 128)'''
+
+[[rows]]
+id = "Q4_the_bound_says_nothing"
+description = "full_queue: every connection taken and nothing said, so a listener with room is handed on as full"
+file = "tests/test_provider_no_answer.py"
+surface = "maintainer"
+tests = ["tests/test_provider_no_answer.py::test_a_queue_with_room_left_is_said_to_be_not_full"]
+old = '''                pytest.fail(f"the listener's queue is not full: it took all {FILLERS} connections")'''
+new = '''                pass'''
