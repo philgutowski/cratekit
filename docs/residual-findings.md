@@ -3017,7 +3017,7 @@ The other way, a row a person did place there goes to Tidal's place, as before R
 
 **The mechanism.** The snapshot now says when Tidal dated a track the last whole sync put there (`pairs.Pair.own_dated`), so a later date reads as a put back. Where rekordbox deletes the row outright, nothing says whether it went before the put back or after, and a track with either time unknown stays (U202). It is the rule a track the snapshot had dated already met.
 
-**Measured cost.** Driven on fakes through `sync pair`: 3 and 4 put in by hand and synced; `t3` taken off Tidal and put back there; row 3 taken out of rekordbox, gone outright; both sides end 1, 2, 4, 3, where before R-3355 they ended 1, 2, 4. The gate names it, and taken out once more after that sync it goes. 18 of 2160 random histories, and the same state is left by a row taken out first, which R-3355 is about: a track lost there.
+**Measured cost.** Driven on fakes through `sync pair`: 3 and 4 put in by hand and synced; `t3` taken off Tidal and put back there; row 3 taken out of rekordbox, gone outright; both sides end 1, 2, 4, 3, where before R-3355 they ended 1, 2, 4. The gate names it, and taken out once more after that sync it goes. 18 of 2160 random histories, and the same state is left by a row taken out first, which R-3355 is about: a track lost there. Since R-3379 the first tracks put on an empty playlist end so too, 12 of 1070 random histories.
 
 **Closes when:** something rekordbox keeps says when a membership it deleted went. Ledger only: no track or row is lost, and the track is named.
 
@@ -3043,7 +3043,7 @@ The other way, a row a person did place there goes to Tidal's place, as before R
 
 **The mechanism.** A sync that skips Tidal puts the row back in rekordbox for the put back, and no snapshot moves. `t3` taken off Tidal after it, the next plan finds a row the snapshot never held and reads it as put in by a person (`plan_pair`, `readded`). R-3281 tells its own row only where a sync had taken the row out.
 
-**Measured cost.** Driven on fakes through `sync pair`: both off by hand, `t3` back, a sync with Tidal skipped, `t3` off Tidal: both sides end 1, 2, 4, 3, where before R-3355 they ended 1, 2, 4. It ended so before too where the snapshot held a date. Taken off once more it goes. After a sync that skipped rekordbox instead, R-3355 ends right and the code before it did not.
+**Measured cost.** Driven on fakes through `sync pair`: both off by hand, `t3` back, a sync with Tidal skipped, `t3` off Tidal: both sides end 1, 2, 4, 3, where before R-3355 they ended 1, 2, 4. It ended so before too where the snapshot held a date. Taken off once more it goes. After a sync that skipped rekordbox instead, R-3355 ends right and the code before it did not. Since R-3379 the first tracks put on an empty playlist end so too, 1 of 1070 random histories.
 
 **Closes when:** the row a sync puts in is kept as that sync's own whoever took the one before it out. Ledger only: it needs a skipped sync, and no track is lost.
 
