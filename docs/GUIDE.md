@@ -3419,7 +3419,9 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   sync ran between that and the track coming off Tidal, nor does one that found Tidal's list short and had nothing to write
   say otherwise; once any other sync has had both, it leaves with its track. A file put in for another and seen so by a sync
   that skipped a side or stopped, then taken out and put in again after the track came off Tidal, stays (R-3386), and so does
-  another file added beside the first, whether or not such a sync came between (R-3387). A second copy of the same file, added while the
+  another file added beside the first, whether or not such a sync came between (R-3387). But where the sync between wrote
+  something and found Tidal's list short, or skipped a side and got no answer on whether Tidal still offers the track, the file
+  you put in leaves. A second copy of the same file, added while the
   first still stands there, is read the same way (R-3383): one copy more than any sync has seen since the last whole one,
   that one included, is an addition of yours, and the track stays with every copy. One copy lost of two is none, nor is one lost and another
   added. In a playlist whose last whole sync that wrote was by a version from before 2026-12-30, both copies still leave with the

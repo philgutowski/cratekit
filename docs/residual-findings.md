@@ -3117,6 +3117,8 @@ The other way, a row a person did place there goes to Tidal's place, as before R
 
 **Closes when:** the record keeps a row's membership too. An issue, though a skipped or stopped sync has to come before it, since the track is left on neither playlist; its file and its row in the collection stay. One card carries it with the row added beside the first before a sync that skipped Tidal or stopped.
 
+**Closed 2026-12-30, #2107.** A row the record names counts as seen unless the record keeps memberships of it and none of them stands now (`pair_plan._another_put_in`, `Pair.stood`, `docs/restart/r3386.md`), so one taken out and put in again after its track went stays. Where the record keeps none, as one from an older version does not, it ends as it did.
+
 ---
 
 ## R-3387. Another row of a recording a person adds beside the first after their track was taken off Tidal is taken out too where a sync that skipped Tidal or stopped comes next
@@ -3128,6 +3130,8 @@ The other way, a row a person did place there goes to Tidal's place, as before R
 **Measured cost.** Driven on fakes through `sync pair`, the same before R-3354: a pair synced as 1, 2, 3, 4; `t3` taken off Tidal; 9, of 3's recording, added with 3 still there; a sync that skipped Tidal, which takes 3 out. The next whole sync takes 9 out, and neither playlist has the track. With no such sync between, or one that skipped rekordbox, both keep it.
 
 **Closes when:** a row of a track a person is known to have taken off is not named there. The review drove that in a tree of its own over 12 scripts, and not over the suite. An issue, though a skipped or stopped sync has to come before it, since the track is left on neither playlist; its file and its row in the collection stay. One card carries it with the row put in again after a sync that skipped a side saw it.
+
+**Closed 2026-12-30, #2107.** A sync keeps nothing as seen of the rows of a track a person is known to have taken off Tidal, nor under another release of its recording unless the row is read as one still listed (`pair_write._keep_rows_seen`, `docs/restart/r3386.md`). Where that sync read a short list, or got no answer on whether Tidal offers the track, that is not known, and the row is kept as seen as before: filed apart.
 
 ---
 
