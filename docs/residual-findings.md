@@ -3272,3 +3272,51 @@ The other way, a row a person did place there goes to Tidal's place, as before R
 **Measured cost.** Driven on fakes through `sync pair`, the same before R-3386, with no side skipped and nothing stopped: a pair synced as 1, 2, 3, 4, 6, where `t3` and `t6` are two releases of one recording; `t3` taken off Tidal, 9, of that recording, added beside 3, and synced twice, which rightly keeps 9 and `t3`. `t3` is then taken off Tidal three times with two whole syncs after each, and is back each time. Taking 9 alone out brings 3 back in its place; only taking off both sides at once holds. The other release need not be listed still, nor a file be added: 7, of `t6`'s release, put in for 6, has the next sync take `t6` off, and `t3` taken off after comes back each time beside 7, which the record still names under both. With one release the first removal holds. #2106's branch, for R-3384, was driven at `c60153b58` and does the same. How often a playlist holds two releases of one recording is not measured.
 
 **Closes when:** a track taken off Tidal stays off though another file of its recording stands, once a sync has seen that file beside it, whether another release is listed, was listed, or neither. An issue: ordinary syncs undo what a person removed, each time.
+
+---
+
+## R-3399. Where two files of one recording stood in the playlist, a second copy of one that a sync skipping rekordbox saw beside its track brings the track back once after it is taken off Tidal
+
+**Found:** at the review of R-3384, #2106, 2026-12-30.
+
+**The mechanism.** Not traced to a line. A copy a sync has read beside its track is no addition made after the track went, and with one file it leaves with its track. With two files standing, and the only sync since one that skipped rekordbox, the next whole syncs read the file left as an addition once.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same on #2107's tree without R-3384: 9, of 3's recording, beside 3, synced twice; 9 or 3 added once more and 5 added; a sync that skipped rekordbox; `t3` taken off Tidal. The next whole sync leaves it off, and the one after puts it back. Without 5, and taken off once more, it stayed off.
+
+**Closes when:** the copies such a sync saw count as read for a recording with two files as they do for one. Ledger only: a skipped sync has to come first, the track is left on both sides, and the gate shows the addition.
+
+---
+
+## R-3400. Where the file left by a track taken off Tidal is the one its link names, another release of the recording a person puts on Tidal brings the first release back beside it
+
+**Found:** at the review of R-3384, #2106, 2026-12-30.
+
+**The mechanism.** A file left is read with no track until the account lists the recording again (`pair_plan._left_alone`). Another release does so by its ISRC, and the file is then matched as ever, by its link first, which still names the release the person took off. So both are asked of Tidal.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-3384: a pair synced as 1, 2, 3, 4; 9, of 3's recording, put ahead of 3 and synced; `t3` taken off Tidal, and two syncs; another release of the recording put on Tidal by hand. The next sync puts `t3` on Tidal beside it. The gate shows the addition, and taken off once more it stays off. Where the file left is not the one the link names, the other release alone stands.
+
+**Closes when:** a file left whose link names a release off the account is matched by its ISRC first. Ledger only: a second release is added once, shown at the gate, and no track or file is lost.
+
+---
+
+## R-3401. With the file a pair's link names out of the playlist and two others of the recording in it, the track taken off Tidal comes back where one of the two is taken out before the next sync, or the record names no rows, or the linked file has another release too
+
+**Found:** at the review of R-3384, #2106, 2026-12-30.
+
+**The mechanism.** The last whole sync's snapshot has each of the two as a row of no track, since the link names the file that is out. `pair_plan._beside_no_linked` reads both as left where both still stand from that sync, the pair's record names them (`Pair.matched`), and the linked file has that one release. Otherwise the file still there is matched to the track, which reads as an addition.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-3384: 9 and 8, of 3's recording, beside 3, synced; 3 taken out and synced; `t3` taken off Tidal and 9 out of rekordbox. The next sync puts `t3` back on Tidal for 8. Taken off once more, it stays off. With the rows taken from the record, as an older version leaves it, it comes back each time, until one of the two files is taken out.
+
+**Closes when:** a file the last whole sync read as a track's is known as its row whichever file the link names. Ledger only: the gate shows the addition and no track or file is lost.
+
+---
+
+## R-3402. Where two files of one recording stood at the last whole sync and the track is taken off Tidal, a sync that skips Tidal or stops coming first has both files taken out
+
+**Found:** at the review of R-3384, #2106, 2026-12-30.
+
+**The mechanism.** The sync that skips Tidal takes the first file out and moves no snapshot, so nothing says the other was left (`Pair.files_left` is recorded with the snapshot). The next sync reads that file as the track, which the last whole sync held on both sides and Tidal lacks, and takes it out as it does any one file.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-3384: a pair synced as 1, 2, 3, 4; 9, of 3's recording, added beside 3 and synced; `t3` taken off Tidal; a sync that skipped Tidal, or one stopped at an add. The next whole sync takes 9 out, and neither playlist has the track, which the person had taken off Tidal. With a whole sync first, or the stopped run continued, 9 stays. Both files and their rows in the collection stay, and the gate shows the removal.
+
+**Closes when:** a sync that takes the first file out and moves no snapshot says which files it left. Ledger only: a skipped or stopped sync has to come first, both files went with a track the person took off, and one file alone goes so too.
