@@ -199,6 +199,14 @@ def test_an_empty_playlist_that_kept_a_date_is_held_to_it(later, dated):
     assert remote.answered("mine").dated == dated
 
 
+def test_an_empty_playlist_that_gives_no_date_after_the_add_either_dates_nothing():
+    provider = _empty()
+    provider.says = lambda _last: None
+    remote = _remote(provider)
+    assert remote.add_tracks("mine", ("t1",)) == ("t1",)
+    assert remote.answered("mine").dated == {}
+
+
 def test_an_empty_playlist_read_back_short_of_the_tracks_added_dates_nothing():
     provider = _empty()
     provider.counts = lambda count: count - 1
