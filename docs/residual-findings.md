@@ -3365,6 +3365,8 @@ The other way, a row a person did place there goes to Tidal's place, as before R
 
 **Closes when:** Tidal says when a track was taken off, or which tracks a short list left out. Ledger only: such a sync has to come first, and it undoes a removal once with no track or file lost.
 
+**Amended 2026-12-30, #2120.** The same holds of a file put in for the first and seen by a sync, then taken out and put in again just before the track came off (R-3406): it went, and now the track comes back once beside it. `test_one_put_in_again_just_before_its_track_went_brings_it_back_once` pins it.
+
 ---
 
 ## R-3406. A file put in for another of its recording and seen by a sync, then put in again after their track was taken off Tidal, is taken out where the next sync read a short Tidal list, or skipped a side with no answer on whether Tidal offers the track
@@ -3376,3 +3378,5 @@ The other way, a row a person did place there goes to Tidal's place, as before R
 **Measured cost.** Driven on fakes through `sync pair`, the same before R-3395: a pair synced as 1, 2, 3, 4; 9, of 3's recording, put in for 3; a sync that skipped rekordbox; `t3` taken off Tidal; 9 taken out and put in again; 5 added; a sync over a short list, whole or with Tidal skipped, or one that skipped Tidal and got no answer on the offer. The next whole sync takes 9 out, and neither playlist has the track; its file and its row in the collection stay. Where the second sync knows a person took the track off, 9 stays, and so it does put in beside 3.
 
 **Closes when:** a sync that cannot say who took the track off does not keep as seen the membership of a file the record already shows was put in again. An issue, since the track is left on neither playlist.
+
+**Closed 2026-12-30, #2120.** A sync that cannot say who took the track off keeps no membership of such a file as seen, where the record names it for that track alone, and none a sync saw of it stands any more (`pair_write._put_in_again_perhaps`). The next whole sync reads it as put in since, and the track goes back on Tidal beside it. One never taken out leaves with its track as before, and so does a second copy beside it.

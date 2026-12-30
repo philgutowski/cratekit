@@ -833,6 +833,11 @@ beside it left out, a track withdrawn and offered again read as a person's remov
 is the limit a removal with no moment always has: a track taken off just after the row went in, or one that list left out while it
 was there, comes back once.
 
+Nor does it keep the new membership of a row the record already names, put in again since any sync saw it (R-3406,
+`pair_write._put_in_again_perhaps`): kept, that one stood for the membership seen before the track went, and both sides lost the
+track. This is the one place a membership is hidden while a name stands, since the row is to read as put in since. So
+only with every membership a sync saw of it gone, and only of a row read as one track, by the record and by that sync.
+
 So a membership kept says too whether its track was there when it was first seen (`Pair.stood_off`, R-3397, R-3393): kept as
 ever, and read as put in since. Only where every track its row is read as, now or by the record, is one a person is known to
 have taken off, so another release, listed or withdrawn, leaves it as it was, and a sync that finds one listed takes that back.
