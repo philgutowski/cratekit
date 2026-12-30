@@ -1,0 +1,101 @@
+name = "r3406"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_every_membership_kept"
+description = "_keep_rows_seen: a sync that cannot say keeps a file's new membership as seen, as before"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_seen_short_list.py::test_one_seen_beside_its_track_and_put_in_again_after_it_went_stays",
+    "tests/test_sync_pair_seen_short_list.py::test_so_does_one_put_in_again_for_a_track_tidal_withdrew_then_and_offers_again",
+]
+old = '''
+    again = _put_in_again_perhaps(one, store.get(one.target.account_id), unsaid)
+'''
+new = '''
+    again = set()
+'''
+
+[[rows]]
+id = "R2_though_one_seen_stands"
+description = "_put_in_again_perhaps: a copy beside a membership a sync saw is put in again too"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_seen_short_list.py::test_a_second_copy_beside_one_never_taken_out_goes_with_it",
+    "tests/test_sync_pair_seen_short_list.py::test_so_does_one_beside_a_file_the_last_whole_sync_held",
+]
+old = '''
+ and row not in stands and'''
+new = '''
+ and'''
+
+[[rows]]
+id = "R3_a_file_not_named"
+description = "_put_in_again_perhaps: a file the record does not name is put in again too"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_seen_short_list.py::test_one_put_in_after_its_track_went_stays",
+]
+old = '''
+if row in held.matched.get(track, ()) and row not'''
+new = '''
+if row not'''
+
+[[rows]]
+id = "R4_of_two_tracks"
+description = "_put_in_again_perhaps: a file another release names is put in again too"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_seen_short_list.py::test_one_put_in_again_that_another_release_names_too_ends_as_it_did",
+]
+old = '''
+ and tracks_of[row] == {track}
+'''
+new = '''
+
+'''
+
+[[rows]]
+id = "R5_not_the_last_whole_sync"
+description = "_put_in_again_perhaps: what the last whole sync held is not asked"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_seen_short_list.py::test_so_does_one_beside_a_file_the_last_whole_sync_held",
+]
+old = '''
+(*(held.rekordbox or ()), *(held.stood or ()))'''
+new = '''
+(held.stood or ())'''
+
+[[rows]]
+id = "R6_the_last_whole_sync_alone"
+description = "_put_in_again_perhaps: what a sync since the last whole one saw is not asked"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_seen_short_list.py::test_a_second_copy_beside_one_never_taken_out_goes_with_it",
+]
+old = '''
+(*(held.rekordbox or ()), *(held.stood or ()))'''
+new = '''
+(held.rekordbox or ())'''
+
+[[rows]]
+id = "R7_what_this_sync_reads_alone"
+description = "_tracks_of: the tracks the pair's record names a row for are not counted"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_another_row_put_in.py::test_nor_is_a_copy_from_after_its_track_went_where_the_record_names_its_row_for_another_release",
+]
+old = '''
+    for named in (one.rows_for, held.matched if held is not None else {}):
+'''
+new = '''
+    for named in (one.rows_for,):
+'''
