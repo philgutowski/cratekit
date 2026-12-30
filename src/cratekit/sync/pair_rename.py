@@ -13,8 +13,9 @@ command that then failed or was killed is known for ours by the next plan.
 
 AN OLDER DATABASE PUT BACK GIVES THE TWIN THE NAME IT HAD THEN (R-3336). So each rename keeps
 the twin's row, under the name it had and the one it was given (``Pair.given``), and a twin
-whose row is one of those again follows. THE NAME ALONE NEVER TELLS, since a person may type one
-Cratekit gave, so the row is asked at every plan and again at the write, and nothing is settled.
+whose row is one of those again follows from that name, kept on the pair with the row's state
+(``Pair.name_state``). THE NAME ALONE NEVER TELLS, since a person may type one Cratekit gave, so
+from then until a sync names the twin any other row is a person's, at a plan and at the write.
 
 Decided once a plan, over every pair, since two twins of one folder may want
 one name. ``write/playlist_pair.py`` writes it, beside the pair's own change.
@@ -64,11 +65,13 @@ def decide(
         if pair.naming:
             one.name_landed = pair.naming if landed else ""
         last = twin_name(pair.naming if landed else pair.name)
-        if _nfc(now) != _nfc(last) and (state := _brought_back(db, one, pair)):
-            one.name_state, last = state, twin_name(now)
+        # A NAME AN OLDER DATABASE BROUGHT BACK is ours on the row it came with alone (R-3336).
+        theirs = not landed and (bool(pair.name_state) or _nfc(now) != _nfc(last))
+        if theirs and (state := _brought_back(db, one, pair)):
+            one.name_landed, one.name_state, last, theirs = now, state, now, False
         if not last and _nfc(wanted) == _nfc(now):
             continue
-        if _nfc(now) != _nfc(last) or (not landed and _nfc(now) == _nfc(pair.own_name)):
+        if theirs or (not landed and _nfc(now) == _nfc(pair.own_name)):
             _keep(one, pair, wanted)
         elif _nfc(wanted) != _nfc(now):
             wants[one.target.key] = (playlist_pair.parent_of(db, one.target.rekordbox_id), wanted)
@@ -133,7 +136,7 @@ def remember(store: Any, pairs: Sequence[PairPlan]) -> None:
         if one.name_own:
             store.named(one.target.account_id, name=one.name, own=one.name_own)
         elif one.name_landed:
-            store.named(one.target.account_id, name=one.name_landed)
+            store.named(one.target.account_id, name=one.name_landed, state=one.name_state)
         elif one.name_landed is not None:
             store.naming(one.target.account_id, "")
 

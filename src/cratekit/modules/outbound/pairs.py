@@ -475,6 +475,9 @@ class Pair:
     #: R-3336. Each name Cratekit gave the twin, with its row's state then (``playlist_pair.row_state``),
     #: oldest first, so a row an older database brings back is told from one a person has named since.
     given: tuple[tuple[str, str], ...] = ()
+    #: R-3336. The state of the twin's row where ``name`` is one an older database brought back: any
+    #: other row under that name is a person's. Empty for a name a sync gave.
+    name_state: str = ""
 
     @property
     def side_skipped(self) -> bool:
@@ -560,6 +563,8 @@ class Pair:
             record["naming"] = self.naming
         if self.given:
             record["given"] = [list(one) for one in self.given]
+        if self.name_state:
+            record["name_state"] = self.name_state
         return record
 
     @property
@@ -938,6 +943,7 @@ class PairStore:
             own_name=str(value.get("own_name") or ""),
             naming=str(value.get("naming") or ""),
             given=_given(value.get("given")),
+            name_state=str(value.get("name_state") or ""),
         )
 
     def _stop_reading(self, account_id: str, value: Any) -> StopReading:
@@ -1154,13 +1160,17 @@ class PairStore:
             return pair
 
     def named(
-        self, account_id: str, *, name: str, own: str = "", given: Sequence[tuple[str, str]] = ()
+        self, account_id: str, *, name: str, own: str = "", state: str = "",
+        given: Sequence[tuple[str, str]] = (),
     ) -> Pair | None:
         """Keep the account's name a twin was given or judged by, and ``own``, a person's for it (U1238).
 
-        ``given`` is the twin's row under a name Cratekit gave it (:attr:`Pair.given`).
+        ``given`` is the twin's row under a name Cratekit gave it (:attr:`Pair.given`), and ``state``
+        the row's where an older database brought ``name`` back (:attr:`Pair.name_state`).
         """
-        return self._replace(account_id, given=given, name=str(name), own_name=str(own), naming="")
+        return self._replace(
+            account_id, given=given, name=str(name), own_name=str(own), name_state=str(state), naming=""
+        )
 
     def naming(self, account_id: str, name: str, *, given: Sequence[tuple[str, str]] = ()) -> Pair | None:
         """Note the account name a rename is about to give a twin, or ``""`` for none (U1238), and ``given`` as :meth:`named`."""

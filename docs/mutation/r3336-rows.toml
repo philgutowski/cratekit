@@ -8,7 +8,7 @@ file = "src/cratekit/sync/pair_rename.py"
 surface = "user"
 tests = ["tests/test_sync_pair_rename_after_restore.py::test_a_name_a_backup_brought_back_follows_the_account_again", "tests/test_sync_pair_rename_after_restore.py::test_the_later_database_put_back_after_the_older_one_follows_too"]
 old = '''
-if _nfc(now) != _nfc(last) and (state := _brought_back(db, one, pair)):'''
+if theirs and (state := _brought_back(db, one, pair)):'''
 new = '''
 if False:'''
 
@@ -46,15 +46,37 @@ new = '''
 row[1] if row[0] in {name for name, _state in pair.given} and'''
 
 [[rows]]
-id = "R5_settled"
-description = "decide: the name brought back is settled on the pair, where a person may type it again"
+id = "R5_by_name"
+description = "decide: a name brought back is Cratekit's on any row that carries it, a person's typing too"
 file = "src/cratekit/sync/pair_rename.py"
 surface = "user"
-tests = ["tests/test_sync_pair_rename_after_restore.py::test_the_name_brought_back_typed_after_that_first_sync_stands", "tests/test_sync_pair_rename_after_restore.py::test_a_backup_of_the_name_typed_put_back_after_one_of_the_name_given_stands"]
+tests = ["tests/test_sync_pair_rename_after_restore.py::test_the_name_brought_back_typed_after_that_first_sync_stands", "tests/test_sync_pair_rename_after_restore.py::test_with_tidal_back_at_the_name_brought_back_only_a_row_untouched_follows"]
 old = '''
-one.name_state, last = state, twin_name(now)'''
+theirs = not landed and (bool(pair.name_state) or _nfc(now) != _nfc(last))'''
 new = '''
-one.name_state, one.name_landed, last = state, now, twin_name(now)'''
+theirs = not landed and _nfc(now) != _nfc(last)'''
+
+[[rows]]
+id = "R15_not_kept"
+description = "decide: the name brought back is not kept on the pair, whose name stays the one from before the restore"
+file = "src/cratekit/sync/pair_rename.py"
+surface = "user"
+tests = ["tests/test_sync_pair_rename_after_restore.py::test_the_name_from_before_the_restore_typed_after_that_first_sync_stands"]
+old = '''
+one.name_landed, one.name_state, last, theirs = now, state, now, False'''
+new = '''
+one.name_state, last, theirs = state, now, False'''
+
+[[rows]]
+id = "R16_state_unkept"
+description = "remember: the name brought back is kept without its row's state"
+file = "src/cratekit/sync/pair_rename.py"
+surface = "user"
+tests = ["tests/test_sync_pair_rename_after_restore.py::test_the_name_brought_back_typed_after_that_first_sync_stands"]
+old = '''
+store.named(one.target.account_id, name=one.name_landed, state=one.name_state)'''
+new = '''
+store.named(one.target.account_id, name=one.name_landed)'''
 
 [[rows]]
 id = "R6_before"

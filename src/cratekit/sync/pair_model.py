@@ -828,10 +828,11 @@ class PairPlan:
     name_own: str = ""
     name_kept: str = ""
     #: The account name a rename an earlier command noted left the twin with, ``""`` where that
-    #: rename never landed, None where none was noted.
+    #: rename never landed, None where none was noted. Or the name an older database brought back,
+    #: with ``name_state`` (R-3336).
     name_landed: str | None = None
-    #: R-3336. The state of the twin's row where an older database brought its name back, which a
-    #: rename holds it to, or empty.
+    #: R-3336. The state of the twin's row where an older database brought its name back, which the
+    #: pair keeps beside the name and a rename holds the row to, or empty.
     name_state: str = ""
 
     @property

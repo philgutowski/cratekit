@@ -261,10 +261,37 @@ def test_a_backup_of_the_name_typed_put_back_after_one_of_the_name_given_stands(
     assert name(world, mia) == "Mia Warmup"
 
 
-def test_the_name_the_last_sync_gave_typed_after_the_restore_follows(world, mia, older):
+@FIRST
+def test_the_name_from_before_the_restore_typed_after_that_first_sync_stands(world, mia, older, first):
+    """The last name a sync gave is no more the twin's once the older database is read."""
+    back(world, "restore", older)
+    first(world)
+    typed(world, mia, "Mia Peak")
+    exited(sync_pair())
+    tidal(world, "Mia Late")
+    assert "'Mia Peak', on the account 'Mia Late'" in message(exited(sync_pair()), pair_rename.KEPT)
+    assert name(world, mia) == "Mia Peak"
+
+
+@pytest.mark.parametrize("typing", ["Mia Peak", "Mia Warmup", ""])
+def test_with_tidal_back_at_the_name_brought_back_only_a_row_untouched_follows(world, mia, older, typing):
+    back(world, "copy", older)
+    tidal(world, "Mia Warmup")
+    exited(sync_pair())
+    quiet(exited(drive(VERB)))
+    if typing:
+        typed(world, mia, "Mia Middle")
+        typed(world, mia, typing)
+        exited(sync_pair())
+        assert name(world, mia) == typing
+    renamed(world, "Mia Late")
+    assert name(world, mia) == (typing or "Mia Late")
+    assert held(world).name_state == ""
+
+
+def test_the_name_the_last_sync_gave_typed_before_any_sync_follows(world, mia, older):
     """As typing a twin's Tidal name back does with no restore (U1238)."""
     back(world, "restore", older)
-    gate()
     typed(world, mia, "Mia Peak")
     exited(sync_pair())
     renamed(world, "Mia Late")
