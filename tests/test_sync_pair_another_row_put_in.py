@@ -237,12 +237,10 @@ def released_twice(world, monkeypatch) -> Twice:
 
 
 @pytest.mark.parametrize("skipped", SIDES)
-@pytest.mark.parametrize("beside", (False, True), ids=("for-it", "beside-it"))
-def test_nor_is_one_seen_beside_the_other_release_of_its_recording(released_twice, beside, skipped):
-    """That release is listed still, and 9 carries its ISRC too."""
+def test_nor_does_one_put_in_for_it_where_another_release_is_listed(released_twice, skipped):
+    """9 carries that release's ISRC too, and stays with the track."""
     released_twice.takes_off("account", "3")
-    if not beside:
-        _out_of_rekordbox(released_twice, None)
+    _out_of_rekordbox(released_twice, None)
     released_twice.add("9")
     _skipping(skipped)
     for _ in range(3):
@@ -252,8 +250,17 @@ def test_nor_is_one_seen_beside_the_other_release_of_its_recording(released_twic
     assert sorted(released_twice.provider.members) == ["t1", "t2", "t3", "t4", "t6"]
 
 
+def test_but_one_added_beside_the_first_there_goes_as_it_did(released_twice):
+    """The recording stays by that release on both sides."""
+    released_twice.takes_off("account", "3")
+    released_twice.add("9")
+    _skipping("account")
+    released_twice.right()
+    _ends(released_twice, "1", "2", "4", "6")
+
+
 @pytest.mark.parametrize("skipped", SIDES)
-def test_but_one_read_as_that_release_is_and_goes_with_it(released_twice, skipped):
+def test_so_does_one_read_as_that_release(released_twice, skipped):
     """7 put in for 6 and seen as it by a sync that found 3 taken off: 6 taken off since stays off."""
     _out_of_rekordbox(released_twice, None, "6")
     released_twice.add("7")

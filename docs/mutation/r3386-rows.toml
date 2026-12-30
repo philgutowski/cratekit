@@ -52,12 +52,12 @@ surface = "user"
 tests = [
     "tests/test_sync_pair_another_row_put_in.py::test_one_added_beside_the_first_after_their_track_went_stays",
     "tests/test_sync_pair_another_row_put_in.py::test_so_does_one_added_beside_it_before_a_sync_that_stopped",
-    "tests/test_sync_pair_another_row_put_in.py::test_one_put_in_after_its_track_went_stays_past_a_sync_that_skipped_a_side",
 ]
 old = '''
- and row in one.row_marks and row not in off'''
+            if track not in one.person_took
+        },'''
 new = '''
- and row in one.row_marks'''
+        },'''
 
 [[rows]]
 id = "R5_and_so_are_their_memberships"
@@ -66,39 +66,27 @@ file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = [
     "tests/test_sync_pair_another_row_put_in.py::test_but_one_put_in_again_beside_the_first_after_their_track_went_stays",
-    "tests/test_sync_pair_another_row_put_in.py::test_one_put_in_again_after_such_a_sync_stays",
-    "tests/test_sync_pair_copy_added.py::test_a_copy_added_after_its_track_went_stays_past_such_a_sync",
 ]
 old = '''
-for row, row_id in one.rekordbox_before if row not in off])'''
+    after.update(row for track in one.person_took for row in one.rows_for.get(track, ()))
+'''
 new = '''
-for row, row_id in one.rekordbox_before])'''
+'''
 
 [[rows]]
-id = "R6_named_under_the_other_release"
-description = "_keep_rows_seen: a row of a track a person took off is named under another release of its recording"
+id = "R6_one_put_in_after_is_named"
+description = "_keep_rows_seen: a row put in after its track went is kept as seen beside it"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = [
-    "tests/test_sync_pair_another_row_put_in.py::test_nor_is_one_seen_beside_the_other_release_of_its_recording",
+    "tests/test_sync_pair_another_row_put_in.py::test_nor_does_one_put_in_for_it_where_another_release_is_listed",
 ]
 old = '''
- and row in one.row_marks and row not in off'''
+    after = {one.content_of.get(call.key) for call in one.merged.calls if call.added_on == pair_merge.REKORDBOX}
+    store.saw_rows('''
 new = '''
- and row in one.row_marks and (row not in off or track not in one.person_took)'''
-
-[[rows]]
-id = "R8_one_read_as_a_listed_release_is_not"
-description = "_keep_rows_seen: nor is a row that is read as a release the account lists"
-file = "src/cratekit/sync/pair_write.py"
-surface = "user"
-tests = [
-    "tests/test_sync_pair_another_row_put_in.py::test_but_one_read_as_that_release_is_and_goes_with_it",
-]
-old = '''
-for row in one.rows_for.get(track, ())} - read_as'''
-new = '''
-for row in one.rows_for.get(track, ())}'''
+    after = set()
+    store.saw_rows('''
 
 [[rows]]
 id = "R7_a_withdrawn_track_s_linked_row_is_not"
