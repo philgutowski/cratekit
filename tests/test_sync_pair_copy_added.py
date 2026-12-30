@@ -179,6 +179,19 @@ def test_in_a_pair_an_older_version_recorded_it_goes_as_it_did(four, cfg):
     assert four.pair().stood == ()
 
 
+def test_until_a_whole_sync_with_nothing_to_write_has_read_it(four, cfg):
+    """R-3382. Nothing else of the pair is said anew."""
+    exited(sync())
+    _edited(cfg, four.account_id, lambda one: one.pop("stood"))
+    was = four.pair().to_json()
+    assert exited(sync())["outcome"] == "no_op"
+    assert four.pair().to_json() == {**was, "stood": []}
+    _off_tidal(four)
+    four.add("3")
+    four.right()
+    _ends(four, *COPIED, **KEPT)
+
+
 def test_a_record_of_them_that_does_not_read_says_nothing(four, cfg):
     _edited(cfg, four.account_id, lambda one: one.update(stood=[["3"]]))
     assert four.pair().stood is None and four.pair().rekordbox

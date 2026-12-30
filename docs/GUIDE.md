@@ -3399,8 +3399,9 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   A track the last whole sync put on Tidal itself, taken off both sides since and put back on Tidal by you, stays on both sides
   where Tidal dates it more than a minute after that sync finished, by the date Tidal's answer to the add gave it (R-3355).
   Taken out of rekordbox after that, it goes where rekordbox kept when; where it deleted the row and kept no time, the track
-  stays and is named, and taken out once more after that sync, it goes. Where the answer gave no date, as for the first tracks put on an empty playlist, it is taken off
-  Tidal again, and added once more after that, it stays. A track new
+  stays and is named, and taken out once more after that sync, it goes. The first tracks a sync puts on an empty playlist are dated so
+  too, where Tidal says the playlist changed since it was seen empty (R-3379). Where the answer gave no date, or one that may be from
+  before the add, it is taken off Tidal again, and added once more after that, it stays. A track new
   since the last whole sync, put on Tidal by a sync that skipped rekordbox and taken off in rekordbox since, stays off both
   sides too (R-3057), where Tidal dates it no later than its answer to that sync. With a later date, or none, you may have
   put it there since, so it is kept, and taking it off once more after that holds. Where the sync that takes it off Tidal
@@ -3421,11 +3422,11 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   stopped came between, another file added beside the first. A file put in for another, seen by a sync that skipped a side
   or stopped, and taken out and put in again after, leaves with it too. A second copy of the same file, added while the
   first still stands there, is read the same way (R-3383): one copy more than any sync has seen since the last whole one,
-  that one included, is an addition of yours, and the track stays with every copy. One copy lost of two is none, nor is one lost and another
-  added. In a playlist whose last whole sync that wrote was by a version from before 2026-12-30, both copies still leave with the
-  track. A playlist last synced by a version from before 2026-12-29 reads this way
-  only once a sync of both sides has written to it, or finished what one that skipped a side or stopped began; until then
-  another file put in after its track came off Tidal is taken out.
+  that one included, is an addition of yours, and the track stays with every copy. One copy lost of two is none, nor is one
+  lost and another added. A playlist last synced by a version from before 2026-12-29, or for a second copy one from before
+  2026-12-30, reads this way only once one sync of both sides has read it, whether or not it had anything to write (R-3382),
+  and found Tidal's list whole; one that stopped, or skipped a side, does not count. Until then another file, or a second
+  copy, put in after its track came off Tidal is taken out.
   A track new since the last whole sync, put on Tidal by a sync that skipped rekordbox and taken off on Tidal since, comes
   out of the rekordbox playlist too (R-3067), so long as its row there is the one that sync put on Tidal: taken out and added again since, it is an addition of yours and goes back on Tidal. Tidal can
   serve an old list for hours, so where the list may be from before that add, the row stays and the track is put on

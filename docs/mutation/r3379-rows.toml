@@ -1,0 +1,121 @@
+name = "r3379"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_rule_off"
+description = "TidalAccount.add_tracks: no track first put on an empty playlist is dated, as before"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_own_add_put_back.py::test_one_of_the_first_on_an_empty_playlist_taken_off_both_and_put_back_on_tidal_stays",
+    "tests/test_outbound_answer_dates.py::test_the_first_tracks_on_an_empty_playlist_have_the_date_it_gives_after_them",
+]
+old = '''
+if was is None and base == [] and counted == 0 and not start:'''
+new = '''
+if False:'''
+
+[[rows]]
+id = "R2_no_listing"
+description = "TidalAccount.add_tracks: the count alone says the playlist was empty, whatever its listing or videos"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = [
+    "tests/test_outbound_answer_dates.py::test_a_playlist_not_known_to_be_empty_dates_nothing",
+]
+old = '''
+if was is None and base == [] and counted == 0 and not start:'''
+new = '''
+if was is None and counted == 0 and not start:'''
+
+[[rows]]
+id = "R3_no_count"
+description = "TidalAccount.add_tracks: the listing alone says it was empty, whatever the one opened for the add counts"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = [
+    "tests/test_outbound_answer_dates.py::test_a_playlist_not_known_to_be_empty_dates_nothing",
+]
+old = '''
+if was is None and base == [] and counted == 0 and not start:'''
+new = '''
+if was is None and base == [] and not start:'''
+
+[[rows]]
+id = "R4_a_later_request"
+description = "TidalAccount.add_tracks: a later request after a first one that gave no date is read as on an empty playlist"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = [
+    "tests/test_outbound_answer_dates.py::test_a_later_request_after_a_first_that_gave_no_date_dates_nothing",
+]
+old = '''
+if was is None and base == [] and counted == 0 and not start:'''
+new = '''
+if was is None and base == [] and counted == 0:'''
+
+[[rows]]
+id = "R5_kept_date_passed_over"
+description = "TidalAccount.add_tracks: an empty playlist that kept an old date is no more held to it"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = [
+    "tests/test_outbound_answer_dates.py::test_an_empty_playlist_that_kept_a_date_is_held_to_it",
+]
+old = '''
+if was is None and base == [] and counted == 0 and not start:'''
+new = '''
+if base == [] and counted == 0 and not start:'''
+
+[[rows]]
+id = "R6_any_reading"
+description = "TidalAccount.add_tracks: any date of a playlist known empty is taken, one served from before it was emptied too"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = [
+    "tests/test_outbound_answer_dates.py::test_an_empty_playlist_read_back_no_later_than_it_was_opened_dates_nothing",
+    "tests/test_sync_pair_own_add_put_back.py::test_one_put_on_a_playlist_served_from_before_a_person_emptied_it_is_that_syncs_own",
+]
+old = '''
+now, was = _moment(opened[0], "last_updated"), moved'''
+new = '''
+was = datetime.min.replace(tzinfo=timezone.utc)'''
+
+[[rows]]
+id = "R7_the_same_is_later"
+description = "TidalAccount.add_tracks: a reading no later than the one before is from after the add"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = [
+    "tests/test_outbound_answer_dates.py::test_an_empty_playlist_read_back_no_later_than_it_was_opened_dates_nothing",
+]
+old = '''
+None not in (at, now, was) and now > was'''
+new = '''
+None not in (at, now, was) and now >= was'''
+
+[[rows]]
+id = "R8_short_of_the_add"
+description = "TidalAccount.add_tracks: a reading that counts fewer than are there is taken"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = [
+    "tests/test_outbound_answer_dates.py::test_an_empty_playlist_read_back_short_of_the_tracks_added_dates_nothing",
+]
+old = '''
+and count >= max(len(members), counted + len(named))'''
+new = '''
+and count >= 0'''
+
+[[rows]]
+id = "R9_no_date_after"
+description = "TidalAccount.add_tracks: a reading after the add that gives no added date is not looked for"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = [
+    "tests/test_outbound_answer_dates.py::test_an_empty_playlist_that_gives_no_date_after_the_add_either_dates_nothing",
+]
+old = '''
+None not in (at, now, was) and now > was'''
+new = '''
+None not in (now, was) and now > was'''

@@ -216,6 +216,25 @@ def _matched_now(
     return found
 
 
+def keep_rows_read(cfg: config.Config, planned: Iterable[PairPlan]) -> None:
+    """Begin the record of each pair's rows where a sync of both sides has nothing to write (R-3382).
+
+    Only a snapshot began it, so a pair an older version last wrote had none for as long as it stayed
+    the same. THE SNAPSHOT STANDS AS BOTH SIDES DO, so what is begun is what one taken now would say.
+    Never off a list short of its count, or beside a stopped write's own add not known to be there,
+    over which no snapshot is taken either.
+    """
+    from cratekit.modules.outbound import pairs
+
+    store = pairs.PairStore(cfg)
+    for one in planned:
+        held = store.get(one.target.account_id)
+        if held is None or one.withheld or one.own_adds_awaited:
+            continue
+        store.began_rows(one.target.account_id, _matched_now(one, held, held.rekordbox or ()))
+        store.began_copies(one.target.account_id)
+
+
 def _stand_as(
     one: PairPlan, account: Sequence[str], rekordbox: Sequence[playlist_pair.Row]
 ) -> tuple[tuple[str, ...], tuple[str, ...]]:
