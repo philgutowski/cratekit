@@ -141,6 +141,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     #: Each unlinked row's ISRC as it was asked under, read once.
     asked_under: dict[str, str] = {}
     rows = playlist_pair.by_content(rekordbox.rows)
+    its = _members_of(rekordbox)
     # THE ACCOUNT PLAYLIST'S OWN TRACKS FIRST, by ISRC: asking the provider
     # could name another release, which the account would gain beside the first.
     on_account: dict[str, list[str]] = {}
@@ -202,6 +203,13 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                     title=naming.strip_heads(row.title, template=template),
                     album=album,
                 )
+        if row.content_id not in left_alone and row.content_id not in by_row and (
+            track := _left_of_two(
+                reader, held, row.content_id, remote_id, its=its[row.content_id], links=links, rows=rows,
+                listed={*tracks, *unread}, whole=short is None,
+            )
+        ):
+            left_alone[row.content_id], remote_id, reason, broke = track, "", FILE_LEFT, False
         if remote_id and remote_id in seen_remote:
             other = rows[seen_remote[remote_id]]
             second[row.content_id] = remote_id
@@ -1917,6 +1925,50 @@ def _beside_no_linked(
         if len(here) > 1 and reader.remote.track_offered(track) is True:
             found[track] = {row_id: code for one in here for row_id in its[one]}
     return found
+
+
+def _left_of_two(
+    reader: _Reader,
+    held: Any,
+    content_id: str,
+    track: str,
+    *,
+    its: Collection[str],
+    links: Mapping[str, str],
+    rows: Collection[str],
+    listed: Collection[str],
+    whole: bool,
+) -> str:
+    """The track a person took off the account, of a file the playlist keeps without it, where two releases name that file (R-3398).
+
+    ``track`` is what the file is read as now, by its ISRC and not by a link. Both releases name it in the
+    pair's record (``Pair.matched``), so :func:`_stood_for` cannot say whose it was and it reads as an
+    addition. NOBODY HAS ADDED ANYTHING where each membership of it, ``its``, stood at the last whole sync,
+    ``track`` was on the account, and the row its link names was in the playlist neither then nor now. So it is left,
+    as is one a sync left so before, another release listed or not. NEVER TAKEN OUT, and only while the service offers the
+    track, since one it withdrew is kept (U1112).
+    """
+    if held is None or sum(content_id in named for named in held.matched.values()) < 2:
+        return ""
+    for one, left in held.files_left.items():
+        if track in ("", one) and one not in listed and set(its) <= set(left):
+            return one
+    then = held.rekordbox or ()
+    # Matched by no link, so there is one only where it names another row, live and not here.
+    linked = links.get(track)
+    if (
+        whole
+        and linked is not None
+        and linked not in {*rows, *(member.content_id for member in then)}
+        and track not in listed
+        and track in (held.account or ())
+        and track not in held.kept_off
+        and content_id in held.matched.get(track, ())
+        and set(its) <= {member.row_id for member in then}
+        and reader.remote.track_offered(track) is True
+    ):
+        return track
+    return ""
 
 
 def _files_left(
