@@ -257,29 +257,27 @@ def _order_told(
 def _keep_rows_seen(store: Any, one: PairPlan) -> None:
     """Keep the rows ``one`` read as each account track's, and each membership beside its track, before it writes (R-3195, R-3383).
 
-    NOT ONE PUT IN AFTER ITS TRACK WENT (R-3354), NOR ANY OF A TRACK A PERSON IS KNOWN TO HAVE TAKEN
-    OFF (R-3387), since what stands there now no sync has seen beside it. Of any other track off the
-    account its linked row is named, there or not: withdrawn, no snapshot may say so, and offered
-    again it would read as their removal (R-3095). Two rows named say nothing.
+    NO ROW OF A TRACK A PERSON IS KNOWN TO HAVE TAKEN OFF (R-3387), one put in after it went among them
+    (R-3354), since no sync has seen what stands now beside it. Nor under another release of the recording,
+    unless it is read as one the account lists. Of any other track off the account its linked row is named, there or
+    not: withdrawn, no snapshot may say so, and offered again it would read as their removal (R-3095).
+    Two rows named say nothing.
     """
     there = {content_id for content_id, _row in one.rekordbox_before}
-    after = {one.content_of.get(call.key) for call in one.merged.calls if call.added_on == pair_merge.REKORDBOX}
+    read_as = {one.content_of.get(pair_model.remote_key(track)) for track in one.account_listed}
+    off = {row for track in one.person_took for row in one.rows_for.get(track, ())} - read_as
     store.saw_rows(
         one.target.account_id,
         {
             track: {
                 row: one.row_marks[row]
                 for row in rows
-                if (row in there or track not in one.account_listed) and row in one.row_marks and row not in after
+                if (row in there or track not in one.account_listed) and row in one.row_marks and row not in off
             }
             for track, rows in one.rows_for.items()
-            if track not in one.person_took
         },
     )
-    after.update(row for track in one.person_took for row in one.rows_for.get(track, ()))
-    store.saw_copies(
-        one.target.account_id, [(row, row_id) for row, row_id in one.rekordbox_before if row not in after]
-    )
+    store.saw_copies(one.target.account_id, [(row, row_id) for row, row_id in one.rekordbox_before if row not in off])
 
 
 def _moved_off(

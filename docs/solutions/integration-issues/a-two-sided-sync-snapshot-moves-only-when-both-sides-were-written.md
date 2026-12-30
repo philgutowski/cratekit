@@ -799,7 +799,8 @@ says nothing of what was seen, and is not read as an empty one.
 Those memberships also tell a row such a sync saw from the same row taken out and put in again since (R-3386): it is seen only
 while a membership kept of it stands. And what a sync reads beside a track is evidence only while the track is there: one that
 finds the track taken off, and another file beside the row it takes out, had kept that file as seen with it, so the next sync
-took it out too (R-3387). A track a person is known to have taken off has nothing kept of its rows.
+took it out too (R-3387). Nothing is kept of the rows of a track a person is known to have taken off, nor of one of them under
+another release of its recording, unless it is read as a release still listed.
 
 ## And a track the snapshot's own sync added is dated by the answer to that add, read on one clock (R-3355, 2026-12-29)
 

@@ -15,7 +15,7 @@ from tests.test_rebuild import cfg as cfg  # noqa: PLC0414
 from tests.test_rebuild import gates_pass as gates_pass  # noqa: PLC0414
 from tests.test_rebuild import library as library  # noqa: PLC0414
 from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
-from tests.test_sync_pair_discover import sync
+from tests.test_sync_pair_discover import isrc, sync
 from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
 from tests.test_sync_pair_order_since import SIDES, _skipping
 from tests.test_sync_pair_put_back_after_skip import (
@@ -218,6 +218,51 @@ def test_one_put_in_after_its_track_went_stays_past_a_sync_that_skipped_a_side(f
     _skipping(skipped)
     assert four.held == ["1", "2", "4", "9"]
     _ends(four, "1", "2", "4", "9", **KEPT)
+
+
+@pytest.fixture
+def released_twice(world, monkeypatch) -> Twice:
+    """Synced as 1, 2, 3, 4, 6, where 3 and 6 are two releases of one recording, 9 another row of 3's and 7 of 6's."""
+    monkeypatch.setattr(one_stop, "DroppingClient", MovingClient)
+    world.codes["t6"] = isrc("3")
+    world.sql("UPDATE djmdContent SET ISRC = ? WHERE ID IN ('6', '7', '9')", isrc("3"))
+    world.account.catalog.update({"9": "t3", "7": "t6"})
+    made = Twice(world, monkeypatch)
+    made.puts("1", "2", "3", "4", "6", add=("3", "4", "6"))
+    exited(sync())
+    made.right()
+    exited(sync())
+    made.right()
+    return made
+
+
+@pytest.mark.parametrize("skipped", SIDES)
+@pytest.mark.parametrize("beside", (False, True), ids=("for-it", "beside-it"))
+def test_nor_is_one_seen_beside_the_other_release_of_its_recording(released_twice, beside, skipped):
+    """That release is listed still, and 9 carries its ISRC too."""
+    released_twice.takes_off("account", "3")
+    if not beside:
+        _out_of_rekordbox(released_twice, None)
+    released_twice.add("9")
+    _skipping(skipped)
+    for _ in range(3):
+        released_twice.right()
+        exited(sync())
+    assert sorted(released_twice.held) == ["1", "2", "4", "6", "9"]
+    assert sorted(released_twice.provider.members) == ["t1", "t2", "t3", "t4", "t6"]
+
+
+@pytest.mark.parametrize("skipped", SIDES)
+def test_but_one_read_as_that_release_is_and_goes_with_it(released_twice, skipped):
+    """7 put in for 6 and seen as it by a sync that found 3 taken off: 6 taken off since stays off."""
+    _out_of_rekordbox(released_twice, None, "6")
+    released_twice.add("7")
+    released_twice.takes_off("account", "3")
+    _skipping(skipped)
+    assert "7" in released_twice.held
+    released_twice.right()
+    released_twice.takes_off("account", "6")
+    _ends(released_twice, "1", "2", "4")
 
 
 def test_one_put_in_after_a_sync_took_the_first_out_stays(four):
