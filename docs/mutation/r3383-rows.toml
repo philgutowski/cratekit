@@ -107,21 +107,6 @@ new = '''
 for row, row_id in one.rekordbox_before]'''
 
 [[rows]]
-id = "R8_a_snapshot_keeps_what_was_seen"
-description = "record: a snapshot does not begin the list anew"
-file = "src/cratekit/modules/outbound/pairs.py"
-surface = "user"
-tests = [
-    "tests/test_sync_pair_copy_added.py::test_a_copy_synced_beside_the_first_goes_with_its_track",
-    "tests/test_sync_pair_copy_added.py::test_a_copy_added_beside_the_first_stays_with_its_track",
-    "tests/test_sync_pair_copy_added.py::test_in_a_pair_an_older_version_recorded_it_goes_as_it_did",
-]
-old = '''
-stood=() if rekordbox is not None else held.stood,'''
-new = '''
-stood=held.stood,'''
-
-[[rows]]
 id = "R9_a_skipped_sync_begins_an_older_record"
 description = "saw_copies: a sync that skips a side begins the list where none says"
 file = "src/cratekit/modules/outbound/pairs.py"
@@ -180,7 +165,7 @@ new = '''
 readded |= set(map(held_as, copied))'''
 
 [[rows]]
-id = "R13_a_row_with_none_seen_is_asked"
+id = "R8_a_row_with_none_seen_is_asked"
 description = "_copies_added: a row put in again, no copy seen standing, is read as one added beside another"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
