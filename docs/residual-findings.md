@@ -3033,6 +3033,8 @@ The other way, a row a person did place there goes to Tidal's place, as before R
 
 **Closes when:** the first tracks put on a playlist known to be empty are dated by its date after the add, any date there being from after it, driven through `sync pair`. An issue: a track a person put back leaves both playlists, with no sync stopped or skipped.
 
+**Closed 2026-12-30, #2103.** The first tracks put on a playlist known to be empty, by its listing and its count, are dated by its date after the add, once Tidal says the playlist changed since it was opened empty (`tidal_account.add_tracks`, `docs/restart/r3379.md`). `tests/test_sync_pair_own_add_put_back.py` drives it. An answer served from before the add is as it was (R-3097).
+
 ---
 
 ## R-3380. A track the last whole sync put on Tidal, put back there and into rekordbox by a sync that skipped Tidal, then taken off Tidal again, comes back
