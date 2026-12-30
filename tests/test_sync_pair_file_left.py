@@ -7,7 +7,7 @@ import json
 import pytest
 
 from cratekit.modules.outbound import pairs
-from cratekit.sync import pair_model
+from cratekit.sync import pair_model, pair_write
 from tests._sync_builders import exited
 from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_rebuild import _release_process_locks as _release_process_locks  # noqa: PLC0414
@@ -60,8 +60,14 @@ def _said(done: dict) -> list[tuple[str, str]]:
 
 def test_the_track_stays_off_and_the_file_left_stays(left):
     """The card. The gate says why the file has no track, each time."""
-    for _ in range(3):
-        assert _said(_ends(left, "1", "2", "4", "9", tidal=OFF)) == [("9", pair_model.FILE_LEFT)]
+    assert _said(_ends(left, "1", "2", "4", "9", tidal=OFF)) == [("9", pair_model.FILE_LEFT)]
+
+
+def test_so_they_do_past_a_sync_that_writes_another_track(left):
+    """Which takes a new snapshot, and the file left is carried into it."""
+    left.add("5")
+    assert _said(_ends(left, "1", "2", "4", "9", "5", tidal=(*OFF, "5"))) == [("9", pair_model.FILE_LEFT)]
+    assert list(left.pair().files_left) == ["t3"]
 
 
 @pytest.mark.parametrize("when", (None, 1), ids=("no-date", "dated"))
@@ -140,13 +146,15 @@ def test_a_file_put_in_beside_the_first_since_the_last_sync_brings_the_track_bac
     _ends(four, "1", "2", "4", "9", tidal=("1", "2", "4", "3"))
 
 
-def test_none_is_left_so_where_tidal_withdrew_the_track(four):
-    """Both rows stay, the first kept as the track's own."""
+def test_none_is_left_so_where_tidal_withdrew_the_track(four, monkeypatch):
+    """Both rows stay, the first kept as the track's own, and no plan says a file was left."""
     _beside(four)
+    said, record = [], pair_write._record
+    monkeypatch.setattr(pair_write, "_record", lambda cfg, one, **more: said.append(one.files_left) or record(cfg, one, **more))
     _off_tidal(four)
     four.world.account.withdrawn.add("t3")
     _ends(four, "1", "2", "3", "4", "9", tidal=OFF)
-    assert not four.pair().files_left
+    assert said and not any(said) and not four.pair().files_left
 
 
 def test_one_file_alone_goes_with_its_track_as_it_did(four):
@@ -165,10 +173,11 @@ def test_a_file_whose_isrc_was_changed_since_is_asked_for_anew(left):
 def test_one_that_says_no_isrc_now_stays_left(left):
     """And once it says another's, it is asked for as that."""
     left.world.sql("UPDATE djmdContent SET ISRC = '' WHERE ID = '9'")
-    _ends(left, "1", "2", "4", "9", tidal=OFF)
+    left.add("5")
+    _ends(left, "1", "2", "4", "9", "5", tidal=(*OFF, "5"))
     left.world.sql("UPDATE djmdContent SET ISRC = ? WHERE ID = '9'", isrc("6"))
     left.world.account.catalog["9"] = "t6"
-    _ends(left, "1", "2", "4", "9", tidal=("1", "2", "4", "6"))
+    _ends(left, "1", "2", "4", "9", "5", tidal=(*OFF, "5", "6"))
 
 
 def test_a_record_that_names_no_file_left_reads_as_before(left, cfg):

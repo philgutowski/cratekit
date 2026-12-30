@@ -113,7 +113,7 @@ description = "_files_left: a file left is forgotten by the next sync, which lea
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = [
-    "tests/test_sync_pair_file_left.py::test_the_track_stays_off_and_the_file_left_stays",
+    "tests/test_sync_pair_file_left.py::test_so_they_do_past_a_sync_that_writes_another_track",
 ]
 old = '''
 {**alone, **went}.get('''
