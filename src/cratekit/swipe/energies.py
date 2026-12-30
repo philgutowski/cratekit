@@ -40,7 +40,12 @@ Each row's standing energy answer still waiting gets the first answer that holds
   declares no Peak band for the genre (U1125's ``[energy.peak]``);
 * ``kept, no energy level files it into that band``;
 * ``no effect, already in that band, set by hand``, or for Peak, ``already Peak``:
-  the file carries the Peak mark;
+  the file says so, by its level and hand mark or its Peak mark, and no other band
+  playlist of its genre's folder held the track when it was answered. One that did,
+  a track dragged there in rekordbox or held in two, is ``energy``, the track moved
+  (R-2415). A track in no band playlist there is not guessed at, nor one the move would
+  take out of a place it was given since the answer, nor one whose band the tree cannot
+  reach, nor any where the tree cannot be read, or for a band the vocal calibration;
 * ``left, its place is not in the tree``, the place named: a Peak answer whose
   Peak playlist cannot be reached, or a band chosen for a marked file whose band
   is not in the tree of its own genre's folder, so the track is never taken out
@@ -49,7 +54,8 @@ Each row's standing energy answer still waiting gets the first answer that holds
 * ``energy``: the level and the mark written, or for Peak the Peak mark alone,
   the memberships moved. A file
   already in the band with no mark is given the mark alone, as a genre the phone
-  confirmed is (U1025), so a later restamp cannot move it.
+  confirmed is (U1025), so a later restamp cannot move it. A file that carries the
+  Peak mark already keeps it as it is, and only the memberships move.
 
 An earlier energy answer still waiting that a later one replaced settles as of
 no effect.
@@ -63,12 +69,13 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date
-from typing import Any
+from typing import Any, NamedTuple
 
 from cratekit.core import config, routing, taxonomy, tree_registry
 from cratekit.core.cause import CratekitError
+from cratekit.modules.outbound import mirror_edits as edits
 from cratekit.organize import account_mirror, mirror_edits
-from cratekit.swipe import answers, deal_cli, genres, plan, vocals
+from cratekit.swipe import answers, deal_cli, favourites, genres, plan, vocals
 from cratekit.write import hand_marks, metadata_cli, rebuild, trees
 
 #: The answer an energy answer written on this pass gets, as the screen shows it.
@@ -198,6 +205,7 @@ def plan_energies(
     planned: list[plan.Planned] = []
     asked: dict[int, mirror_edits.BandMove] = {}
     marking: dict[int, mirror_edits.PeakMove] = {}
+    agreed: list[_Agreed] = []
     for recorded in waiting(history):
         one = plan.Planned(arrival=recorded.arrival, dealt=recorded.answer, answer=ENERGY)
         row = db.get_content(ID=one.content_id)
@@ -231,6 +239,11 @@ def plan_energies(
                     planned.append(replace(one, answer=plan.KEPT, why=NO_PEAK))
                 elif peaked:
                     planned.append(replace(one, answer=plan.NO_EFFECT, why=IN_PEAK))
+                    # No day: the mark the file carries stays as it is.
+                    agreed.append(_Agreed(one, peak, mirror_edits.PeakMove(
+                        content_id=one.content_id, shown=shown, path=path, truth=truth,
+                        mark=True, hand="", marked=peaked,
+                    )))
                 else:
                     planned.append(one)
                     marking[one.arrival] = mirror_edits.PeakMove(
@@ -241,31 +254,30 @@ def plan_energies(
             place = band_place(declared, truth.genre, one.dealt.value) if truth.genre else None
             if not truth.genre:
                 planned.append(replace(one, answer=plan.KEPT, why=NO_GENRE))
-            elif place is None:
+                continue
+            if place is None:
                 planned.append(replace(one, answer=plan.KEPT, why=NO_SPLIT))
-            elif (
+                continue
+            move = mirror_edits.BandMove(
+                content_id=one.content_id, shown=shown,
+                path=path, truth=truth, folder=place[0], playlist=place[1],
+                hand=day, peak_was=peaked,
+            )
+            if (
                 mark and not peaked
                 and deal_cli.energy_of(declared, truth.genre, truth.energy)[0] == one.dealt.value
             ):
                 planned.append(replace(one, answer=plan.NO_EFFECT, why=IN_BAND))
+                agreed.append(_Agreed(one, place[1], move))
             else:
                 planned.append(one)
-                asked[one.arrival] = mirror_edits.BandMove(
-                    content_id=one.content_id, shown=shown,
-                    path=path, truth=truth, folder=place[0], playlist=place[1],
-                    hand=day, peak_was=peaked,
-                )
+                asked[one.arrival] = move
+    moves = _held_elsewhere(cfg, db, declared, registry, agreed, voiced)
+    planned = [replace(one, answer=ENERGY, why="") if one.arrival in moves else one for one in planned]
     if not asked and not marking:
-        return EnergyPlan(answers=tuple(planned), replaced=gone)
+        return EnergyPlan(answers=tuple(planned), replaced=gone, moves=moves)
     try:
-        changes: dict[str, mirror_edits.Change | None] = {}
-        if asked:
-            threshold = metadata_cli.load_vocal_threshold(cfg)
-            changes.update(mirror_edits.plan_band_moves(
-                db, declared, registry, list(asked.values()), threshold, voxed=_voxed(voiced),
-            ))
-        if marking:
-            changes.update(mirror_edits.plan_peak_moves(db, declared, registry, list(marking.values())))
+        changes = _changes(cfg, db, declared, registry, [*asked.values(), *marking.values()], voiced)
     except CratekitError:
         return EnergyPlan(
             answers=tuple(
@@ -274,8 +286,8 @@ def plan_energies(
                 for one in planned
             ),
             replaced=gone,
+            moves=moves,
         )
-    moves: dict[int, mirror_edits.Change] = {}
     answered: list[plan.Planned] = []
     for one in planned:
         moving = one.arrival in asked or one.arrival in marking
@@ -294,6 +306,77 @@ def plan_energies(
             moves[one.arrival] = change
         answered.append(one)
     return EnergyPlan(answers=tuple(answered), replaced=gone, moves=moves)
+
+
+def _changes(
+    cfg: config.Config, db: Any, declared: taxonomy.Taxonomy, registry: tree_registry.Registry,
+    asked: Iterable[mirror_edits.BandMove | mirror_edits.PeakMove], voiced: vocals.VocalPlan | None,
+) -> dict[str, mirror_edits.Change | None]:
+    """Each move as ``mirror-edits``' own change, by row. Raises the refusal of the routing tree,
+    and of the vocal calibration where a band is chosen."""
+    every = list(asked)
+    bands = [one for one in every if isinstance(one, mirror_edits.BandMove)]
+    peaks = [one for one in every if isinstance(one, mirror_edits.PeakMove)]
+    found: dict[str, mirror_edits.Change | None] = {}
+    if bands:
+        threshold = metadata_cli.load_vocal_threshold(cfg)
+        found.update(mirror_edits.plan_band_moves(
+            db, declared, registry, bands, threshold, voxed=_voxed(voiced),
+        ))
+    if peaks:
+        found.update(mirror_edits.plan_peak_moves(db, declared, registry, peaks))
+    return found
+
+
+class _Agreed(NamedTuple):
+    """An answer the file already agrees with, the playlist it names, and its move."""
+
+    one: plan.Planned
+    chosen: str
+    move: mirror_edits.BandMove | mirror_edits.PeakMove
+
+
+def _held_elsewhere(
+    cfg: config.Config, db: Any, declared: taxonomy.Taxonomy, registry: tree_registry.Registry,
+    agreed: Sequence[_Agreed], voiced: vocals.VocalPlan | None,
+) -> dict[int, mirror_edits.Change]:
+    """The change of each answer the file already agrees with whose track another band playlist
+    of its genre's own folder held when it was answered (R-2415), by arrival.
+
+    THE MEMBERSHIP A PERSON SEES DECIDES, never the file alone: Sift says ``now`` from the
+    folder of the row's genre (R-3329), the file's own wherever the two agree. An answer
+    of no effect waits on, so one older than any place the move would leave, in whatever
+    folder, or beside one of no known time, moves nothing: the person put it there since.
+    A chosen playlist not in the tree or there twice moves nothing either, nor does a
+    tree or a calibration that cannot be read, apart from the pass's other answers,
+    which are planned as ever.
+    """
+    if not agreed:
+        return {}
+    try:
+        changes = _changes(cfg, db, declared, registry, [each.move for each in agreed], voiced)
+    except CratekitError:
+        return {}
+    found: dict[int, mirror_edits.Change] = {}
+    times: dict[str, dict[str, str]] = {}
+    for one, chosen, move in agreed:
+        change = changes.get(one.content_id)
+        bucket_id = routing.resolve_bucket(declared, move.truth.genre).bucket_id
+        folder = declared.bucket(bucket_id).display
+        if change is None or f"{folder} / {chosen}" in change.missing:
+            continue
+        bands = mirror_edits.band_places(declared, bucket_id).values()
+        if not any(held == folder and name in bands for _pid, held, name in change.leave):
+            continue
+        since = []
+        for pid, _folder, _name in change.leave:
+            if pid not in times:
+                times[pid] = account_mirror.membership_times(db, pid)
+            since.append(edits.moment(times[pid].get(one.content_id, "")))
+        answered = favourites.swiped_at(one.dealt)
+        if all(at is not None and at <= answered for at in since):
+            found[one.arrival] = change
+    return found
 
 
 def _unreached(

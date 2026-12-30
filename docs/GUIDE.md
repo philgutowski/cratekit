@@ -4410,14 +4410,24 @@ crate swipe unheart
   energy level is not changed. It is kept, named, where the file has no
   genre, the genre's folder has no energy split or the taxonomy has no Peak
   band (`crate taxonomy upgrade` adds it), is no effect on a track already
-  marked, and waits where the Peak playlist cannot be reached. The gate names
+  marked, but for one dragged out of Peak (below), and waits where the Peak
+  playlist cannot be reached. The gate names
   a Peak answer apart, "marked Peak by hand", and counts it with the energy
   bands; `crate restore run` of the session puts the memberships and each
   Peak mark back, the energy level and its hand mark staying as written. Nothing
   else is written: not the file's genre, not the
   row's genre, and never a tempo, BPM or grid. A row already in that band
   and marked reads `no effect`; one in the band with no mark is given the mark
-  alone. A genre folder with no energy split, or a file with no genre, is
+  alone. **A track you dragged to another band in rekordbox** goes back to the
+  band you answer (R-2415), Peak included, though its file already says that
+  band: it leaves and joins what any band answer would, all of it on the gate.
+  One already marked by hand that you put anywhere it would leave after you
+  answered stays where it is, `no effect`, as does one in no band playlist of
+  its genre's folder, one whose band is not in the tree (a Peak playlist is
+  made), and any where the tree, or for Low, Med and High the vocal
+  calibration, cannot be read; a track with no mark goes to the band you
+  answered whenever it was dragged. A genre folder with no energy split, or a
+  file with no genre, is
   `kept` with that reason; a file that cannot be read, a row whose genre is
   chosen on the same pass (its band waits for the next), or a routing tree or
   vocal calibration that cannot be read leaves the answer `left` and waiting.
