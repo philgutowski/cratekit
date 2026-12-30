@@ -489,6 +489,9 @@ class Pair:
     #: sync had seen. Empty at each snapshot. None where nothing says, as in a record from before,
     #: until a whole sync with nothing to write begins it (R-3382).
     stood: tuple[Membership, ...] | None = None
+    #: R-3397. Those of ``stood`` first seen once every track their row is read as was known to be off the
+    #: account, by a person, so put in since for all any sync knows. None in a record from before.
+    stood_off: tuple[Membership, ...] = ()
     #: U1220. The highest update count of the rekordbox database anything here was remembered
     #: at. A database counting lower is an older copy put back. None where no write said, as in
     #: a record from before it was kept, which goes with any other let go of.
@@ -508,6 +511,12 @@ class Pair:
     #: R-3336. The state of the twin's row where ``name`` is one an older database brought back: any
     #: other row under that name is a person's. Empty for a name a sync gave.
     name_state: str = ""
+
+    @property
+    def seen_beside(self) -> tuple[Membership, ...]:
+        """The memberships of ``stood`` a sync may have seen beside their track, all but those in ``stood_off`` (R-3397)."""
+        off = set(self.stood_off)
+        return tuple(member for member in self.stood or () if member not in off)
 
     @property
     def side_skipped(self) -> bool:
@@ -589,6 +598,8 @@ class Pair:
             record["rows_out"] = {row: dict(said) for row, said in sorted(self.rows_out.items())}
         if self.stood is not None:
             record["stood"] = [member.to_json() for member in self.stood]
+        if self.stood_off:
+            record["stood_off"] = [member.to_json() for member in self.stood_off]
         if self.counted is not None:
             record["counted"] = self.counted
         if self.forgotten:
@@ -637,6 +648,7 @@ class Pair:
             files_left=MappingProxyType({}),
             rows_out=MappingProxyType({}),
             stood=None,
+            stood_off=(),
             order_left=None if order is None else order.without_rekordbox(),
             counted=None,
             forgotten=at,
@@ -979,6 +991,7 @@ class PairStore:
             files_left=_matched(value.get("files_left")),
             rows_out=MappingProxyType({row: dict(said) for row, said in rows_out.items()}),
             stood=_stood(value.get("stood")),
+            stood_off=_stood(value.get("stood_off")) or (),
             counted=counted,
             forgotten=forgotten,
             own_name=str(value.get("own_name") or ""),
@@ -1180,6 +1193,7 @@ class PairStore:
                 own_dated=_matched(own_dated) if moved else held.own_dated,
                 rows_out=MappingProxyType({}) if moved else held.rows_out,
                 stood=() if rekordbox is not None else held.stood,
+                stood_off=() if rekordbox is not None else held.stood_off,
                 # U1220. ONLY REKORDBOX'S OWN SIDE SAYS IT ANEW.
                 forgotten="" if rekordbox is not None else held.forgotten,
             )
@@ -1262,10 +1276,15 @@ class PairStore:
         if now != held.matched:
             self._replace(account_id, matched=_matched(now))
 
-    def saw_copies(self, account_id: str, there: Iterable[tuple[str, str]]) -> None:
+    def saw_copies(
+        self, account_id: str, there: Iterable[tuple[str, str]], *,
+        off: Collection[str] = (), listed: Collection[str] = (),
+    ) -> None:
         """Keep each membership of ``there`` the snapshot lacks, seen beside its track before a sync writes (R-3383).
 
         A RECORD THAT DOES NOT SAY what an earlier sync saw is not begun here, since only a sync of both sides ends that doubt.
+        ONE FIRST KEPT NOW of a row in ``off``, whose tracks a person took off, is kept as that (R-3397), until
+        a sync finds it with its track ``listed``.
         """
         held = self.get(account_id)
         if held is None or held.stood is None:
@@ -1274,8 +1293,11 @@ class PairStore:
         for member in held.rekordbox or ():
             seen.pop(member, None)
         now = tuple(seen)
-        if now != held.stood:
-            self._replace(account_id, stood=now)
+        first_off = {one for one in now if one.content_id in off}.difference(held.stood)
+        still_off = {one for one in held.stood_off if one.content_id not in listed}
+        now_off = tuple(one for one in now if one in first_off | still_off)
+        if (now, now_off) != (held.stood, held.stood_off):
+            self._replace(account_id, stood=now, stood_off=now_off)
 
     def began_rows(self, account_id: str, read: Mapping[str, Mapping[str, str]]) -> None:
         """Begin the rows of each track this pair's record names none of, as a whole sync ``read`` them (R-3382).
