@@ -2866,3 +2866,41 @@ and name, on both paths, with a test. Ledger only: the input is unmeasured.
 **Measured cost.** Driven through the gate: `vox` on and recorded, taken off by hand, then Vocals answered and applied. The run exits 0 and the answer reads applied, the row carries no `vox`, and Sift shows No vocals "by hand" right after the person said Vocals. The guide says a Vocals answer adds the tag. It earns an issue as the product saying something false.
 
 **Closes when:** the answer is settled with the reason it added nothing, or a Vocals answer given after the tag was seen gone puts it back.
+
+---
+
+## R-3367. A file imported again for a row put in for another is read as put there by hand once another track is dragged behind it in rekordbox
+
+**Found:** at the review of R-3320, #2071, 2026-12-29.
+
+**The mechanism.** Where the row put in for another has left the collection, `pair_plan._put_in_before` reads the one there now as a person's place for the track unless it stands behind every row the last whole sync had, where rekordbox puts an import (R-3112). A row dragged last since stands behind it with the membership that sync recorded, so the playlist reads the same as one where a person put the new row before it.
+
+**Measured cost.** Driven on fakes through `sync pair`: a pair synced as 1, 2, 3, 4; 9, of 4's recording, put in for 4 at the front, and synced; 9 deleted from the collection, its file imported again as 8, last, and 3 dragged behind it. Both sides end 1, 2, 4, 3, where before R-3320 they ended 4, 1, 2, 3. With 9 left in the collection it ended so before as well. No track is lost.
+
+The other way, a row a person did place there goes to Tidal's place, as before R-3320, where every row behind it was taken off and added back since, by a person or by a sync: 8 put in between 1 and both others added back ends 4, 1, 2, 3 on Tidal, on both trees.
+
+**Closes when:** a row a person placed is told from one rekordbox appended, as R-3112 asks. Ledger only: nothing kept says which, and the end keeps the order rekordbox stands in.
+
+---
+
+## R-3368. In a pair whose Tidal order is never written, a row put in for one that was itself put in goes where Tidal lists the track once a sync that skipped a side saw it there with the first gone from the collection
+
+**Found:** at the build of R-3320, #2071, 2026-12-29.
+
+**The mechanism.** That sync links the track to the row there now, since its old link names a row that left, and keeps no order in such a pair. The pair's record then names the linked row beside the one the snapshot holds, and `pair_plan._put_in_before` reads neither, since a link that sync made cannot be told from one it found, as for the first put back (R-3321). `pairs.Pair.put_in` names the gone row still, so nothing more needs to be kept.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same on `main`: a pair synced as 1, 2, 3; 9, of 3's recording, put in for 3 and synced; 8 put in for 9 at the front, 3 gone from the collection, and a sync that skipped rekordbox. The next sync put rekordbox to 1, 2, 8. No track is lost. With no side skipped 8 stays at the front. `test_nor_does_a_sync_that_renewed_that_link_read_it_as_the_track` pins it.
+
+**Closes when:** the row `put_in` names is read as its track there too, with R-3321. Ledger only, by METHOD's rule of 2026-12-27 on song order findings, since a skipped sync has to come before it.
+
+---
+
+## R-3369. A row put in for one that was itself put in, that one gone from the collection, beside a track that does not read and an order made on Tidal, ends half as each side had it
+
+**Found:** at the review of R-3320, #2071, 2026-12-29.
+
+**The mechanism.** With the gone row read as its track (`pairs.Pair.put_in`), rekordbox's order counts as changed beside a track that does not read, as it did already for one still in the collection. What joins the two orders so was not measured. R-3198 is the nearest entry, a row moved beside such a track.
+
+**Measured cost.** Driven on fakes through `sync pair`: a pair synced as 9, 2, 3, 4, 9 put in for 1; 4 stops reading, 8 is put in for 9 as 2, 3, 8, 4 with 9 gone from the collection, and Tidal is put to 1, 2, 3, 4. A sync, two more with 3 not read, and one with every track read end rekordbox 2, 3, 4, 8 beside Tidal's 2, 3, 4, 1, an order nobody made. Before R-3320 both ended 8, 2, 3, 4, and with 9 left in the collection they ended as now. No track is lost.
+
+**Closes when:** a move made beside a track that does not read is taken or left whole, as for a row moved so (`test_a_move_beside_a_track_that_does_not_read_is_half_undone_as_it_reads`). Ledger only, by METHOD's rule of 2026-12-27 on song order findings, since it needs a track Tidal lists with no title.
