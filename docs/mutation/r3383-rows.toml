@@ -3,7 +3,7 @@ pass_kind = "full"
 
 [[rows]]
 id = "R1_rule_off"
-description = "plan_pair: a copy more is no addition, as before"
+description = "plan_pair: a copy added beside the first is no addition, as before"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = [
@@ -11,36 +11,36 @@ tests = [
     "tests/test_sync_pair_copy_added.py::test_a_copy_more_than_such_a_sync_saw_stays",
 ]
 old = '''
-        more = _copies_added(held, base_rows, current_rows)'''
+        copied = _copies_added(held, base_rows, current_rows)'''
 new = '''
-        more = _copies_added(held, base_rows, {})'''
+        copied = _copies_added(held, base_rows, {})'''
 
 [[rows]]
-id = "R2_as_many_is_more"
-description = "_copies_added: as many copies as were seen is a copy more"
+id = "R2_every_copy_seen_is_an_addition"
+description = "_copies_added: a row whose every copy was seen has one added"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = [
-    "tests/test_sync_pair_copy_added.py::test_a_copy_lost_and_another_added_is_no_copy_more",
+    "tests/test_sync_pair_copy_added.py::test_a_track_held_twice_that_lost_a_copy_has_added_nothing",
     "tests/test_sync_pair_copy_added.py::test_a_copy_synced_beside_the_first_goes_with_its_track",
 ]
 old = '''
-if len(now.get(row, ())) > len(row_ids)}'''
+.intersection(row_ids)) < len(row_ids)}'''
 new = '''
-if len(now.get(row, ())) >= len(row_ids)}'''
+.intersection(row_ids)) <= len(row_ids)}'''
 
 [[rows]]
-id = "R3_any_new_membership_is_more"
-description = "_copies_added: a membership not seen is a copy more, though another was lost"
+id = "R3_one_lost_hides_one_added"
+description = "_copies_added: copies are counted, so one lost hides another added"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = [
-    "tests/test_sync_pair_copy_added.py::test_a_copy_lost_and_another_added_is_no_copy_more",
+    "tests/test_sync_pair_copy_added.py::test_nor_does_one_lost_hide_another_added",
 ]
 old = '''
-if len(now.get(row, ())) > len(row_ids)}'''
+.intersection(row_ids)) < len(row_ids)}'''
 new = '''
-if set(now.get(row, ())) - row_ids}'''
+.intersection(row_ids)) < len(row_ids) > len(seen.get(row, ()))}'''
 
 [[rows]]
 id = "R4_what_a_skipped_sync_saw_ignored"
@@ -139,18 +139,17 @@ new = '''
         seen = dict.fromkeys((*(held.stood or ()), *('''
 
 [[rows]]
-id = "R10_let_go_keeps_it"
-description = "without_rekordbox: the list stays where an older database was put back"
+id = "R10_what_an_earlier_sync_saw_forgotten"
+description = "saw_copies: only what the latest sync saw is kept"
 file = "src/cratekit/modules/outbound/pairs.py"
-surface = "maintainer"
+surface = "user"
 tests = [
-    "tests/test_sync_pair_copy_added.py::test_what_an_older_database_put_back_makes_unknown_is_let_go_of_with_the_rest",
+    "tests/test_sync_pair_copy_added.py::test_a_later_sync_that_did_not_see_it_beside_its_track_forgets_nothing",
 ]
 old = '''
-            stood=None,
-            order_left=None if order'''
+dict.fromkeys((*held.stood, *(Membership('''
 new = '''
-            order_left=None if order'''
+dict.fromkeys((*(), *(Membership('''
 
 [[rows]]
 id = "R11_a_whole_sync_begins_none"
@@ -176,6 +175,19 @@ tests = [
     "tests/test_sync_pair_copy_added.py::test_so_does_one_of_a_row_put_in_for_another",
 ]
 old = '''
-readded |= {key for key, content_id in content_of.items() if content_id in more}'''
+readded |= {key for key, content_id in content_of.items() if content_id in copied}'''
 new = '''
-readded |= set(map(held_as, more))'''
+readded |= set(map(held_as, copied))'''
+
+[[rows]]
+id = "R13_a_row_with_none_seen_is_asked"
+description = "_copies_added: a row put in again, no copy seen standing, is read as one added beside another"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_another_row_put_in.py::test_one_put_in_again_after_such_a_sync_goes_as_it_did",
+]
+old = '''
+if 0 < len(seen.get('''
+new = '''
+if 0 <= len(seen.get('''

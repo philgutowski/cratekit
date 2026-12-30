@@ -70,14 +70,16 @@ def test_a_track_held_twice_that_lost_a_copy_has_added_nothing(four):
     _ends(four, "1", "2", "4")
 
 
-def test_a_copy_lost_and_another_added_is_no_copy_more(four):
+def test_nor_does_one_lost_hide_another_added(four):
+    """As many stand as that sync saw, and one of them it did not."""
     four.add("3")
     exited(sync())
     _loses(four, _copies(four)[1])
     four.add("3")
     _off_tidal(four)
+    four.right()
     assert tuple(four.held) == COPIED
-    _ends(four, "1", "2", "4")
+    _ends(four, *COPIED, **KEPT)
 
 
 def test_a_copy_synced_beside_the_first_goes_with_its_track(four):
@@ -100,6 +102,22 @@ def test_so_does_one_a_sync_that_skipped_a_side_saw(four, skipped, then):
     if then:
         four.right()
         _skipping(then)
+    _ends(four, "1", "2", "4")
+
+
+@pytest.mark.parametrize("last", SIDES)
+def test_a_later_sync_that_did_not_see_it_beside_its_track_forgets_nothing(four, last):
+    """The middle one reads a third copy as a person's, which is out again by the end, and still knows the second."""
+    four.add("3")
+    _skipping("rekordbox")
+    _off_tidal(four)
+    four.add("3")
+    four.right()
+    _skipping("account")
+    _loses(four, _copies(four)[2])
+    if last == "account":
+        four.right()
+        _skipping(last)
     _ends(four, "1", "2", "4")
 
 
