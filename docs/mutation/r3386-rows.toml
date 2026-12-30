@@ -1,0 +1,106 @@
+name = "r3386"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_seen_whatever_its_membership"
+description = "_another_put_in: a row the record names reads as the one seen, put in again since or not, as before"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_another_row_put_in.py::test_one_put_in_again_after_such_a_sync_stays",
+    "tests/test_sync_pair_another_row_put_in.py::test_but_one_put_in_again_beside_the_first_after_their_track_went_stays",
+]
+old = '''
+    seen.difference_update({one.content_id for one in stood} - {one.content_id for one in stood if one.row_id in there})
+'''
+new = '''
+'''
+
+[[rows]]
+id = "R2_new_though_the_one_seen_stands"
+description = "_another_put_in: a row whose membership a sync saw reads as put in again though that membership stands"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_another_row_put_in.py::test_so_does_one_a_sync_that_skipped_a_side_saw_beside_its_track",
+    "tests/test_sync_pair_another_row_put_in.py::test_so_does_one_a_stopped_sync_saw_where_the_tidal_order_is_never_written",
+    "tests/test_sync_pair_another_row_put_in.py::test_one_seen_beside_the_first_before_their_track_went_goes",
+]
+old = '''
+{one.content_id for one in stood if one.row_id in there})'''
+new = '''
+set())'''
+
+[[rows]]
+id = "R3_no_membership_said_reads_as_new"
+description = "_another_put_in: a row with no membership kept of it reads as put in again"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_another_row_put_in.py::test_one_put_in_again_goes_as_it_did_where_the_record_says_no_membership_of_it",
+]
+old = '''
+    seen.difference_update({one.content_id for one in stood} - {'''
+new = '''
+    seen.intersection_update({'''
+
+[[rows]]
+id = "R4_rows_of_one_taken_off_are_named"
+description = "_keep_rows_seen: the rows of a track a person took off are named as seen beside it, as before"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_another_row_put_in.py::test_one_added_beside_the_first_after_their_track_went_stays",
+    "tests/test_sync_pair_another_row_put_in.py::test_so_does_one_added_beside_it_before_a_sync_that_stopped",
+]
+old = '''
+            if track not in one.person_took
+        },'''
+new = '''
+        },'''
+
+[[rows]]
+id = "R5_and_so_are_their_memberships"
+description = "_keep_rows_seen: a membership beside a track a person took off is kept as seen"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_another_row_put_in.py::test_but_one_put_in_again_beside_the_first_after_their_track_went_stays",
+]
+old = '''
+    after.update(row for track in one.person_took for row in one.rows_for.get(track, ()))
+'''
+new = '''
+'''
+
+[[rows]]
+id = "R6_one_put_in_after_is_named"
+description = "_keep_rows_seen: a row put in after its track went is kept as seen beside it"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_another_row_put_in.py::test_one_put_in_after_its_track_went_stays_past_a_sync_that_skipped_a_side",
+    "tests/test_sync_pair_another_row_put_in.py::test_one_put_in_after_its_track_went_stays_past_a_sync_that_stopped",
+    "tests/test_sync_pair_another_row_put_in.py::test_one_put_in_again_after_such_a_sync_stays",
+    "tests/test_sync_pair_copy_added.py::test_a_copy_added_after_its_track_went_stays_past_such_a_sync",
+]
+old = '''
+    after = {one.content_of.get(call.key) for call in one.merged.calls if call.added_on == pair_merge.REKORDBOX}
+    store.saw_rows('''
+new = '''
+    after = set()
+    store.saw_rows('''
+
+[[rows]]
+id = "R7_a_withdrawn_track_s_linked_row_is_not"
+description = "_keep_rows_seen: the linked row of a track off the account that no person took is not named, gone from the playlist"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_replaced_record.py::test_a_track_withdrawn_at_a_skipped_sync_and_offered_again_was_not_taken_off",
+    "tests/test_sync_pair_replaced_record.py::test_so_it_is_where_the_service_did_not_say_whether_it_offers_it",
+]
+old = '''
+(row in there or track not in one.account_listed)'''
+new = '''
+(row in there)'''

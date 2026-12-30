@@ -264,7 +264,6 @@ def _keep_rows_seen(store: Any, one: PairPlan) -> None:
     """
     there = {content_id for content_id, _row in one.rekordbox_before}
     after = {one.content_of.get(call.key) for call in one.merged.calls if call.added_on == pair_merge.REKORDBOX}
-    rows_of = {track: rows for track, rows in one.rows_for.items() if track not in one.person_took}
     store.saw_rows(
         one.target.account_id,
         {
@@ -273,11 +272,11 @@ def _keep_rows_seen(store: Any, one: PairPlan) -> None:
                 for row in rows
                 if (row in there or track not in one.account_listed) and row in one.row_marks and row not in after
             }
-            for track, rows in rows_of.items()
+            for track, rows in one.rows_for.items()
+            if track not in one.person_took
         },
     )
-    # One that may be another track's too stood beside that.
-    after.update({row for track in one.person_took for row in one.rows_for.get(track, ())}.difference(*rows_of.values()))
+    after.update(row for track in one.person_took for row in one.rows_for.get(track, ()))
     store.saw_copies(
         one.target.account_id, [(row, row_id) for row, row_id in one.rekordbox_before if row not in after]
     )
