@@ -3150,3 +3150,51 @@ The other way, a row a person did place there goes to Tidal's place, as before R
 **Measured cost.** Driven on fakes through `sync pair`: a pair synced as 1, 2, 3, 4; 9, of 3's recording, put in for 3; a sync while Tidal's count was one above its list; the count right again; `t3` taken off Tidal. The next sync puts `t3` back there, where before R-3354 it took 9 out. Row 3 itself taken out and put in again ends so already, before R-3354 too. Taken off once more, it stays off. How often Tidal counts one more than it lists is not measured.
 
 **Closes when:** a sync keeps which rows it saw beside their tracks though it writes nothing else. Ledger only: it needs a short list at the one sync between, and undoes a removal once with no track or file lost.
+
+---
+
+## R-3389. A sync pair with nothing to write fails where the pairs record cannot be written and an older pair's rows are still to be begun
+
+**Found:** at the review of R-3382, #2104, 2026-12-30.
+
+**The mechanism.** A whole sync with nothing to write begins the rows of each track an older pair's record names none of (`pair_write.keep_rows_read`). That is a write of the pairs record where the same sync made none before, and it raises where the write does.
+
+**Measured cost.** Driven with the write made to raise "no space left": the sync ends 1 with the bare error, where it ended `no_op` before. Neither playlist is touched and nothing is lost. Only while a pair still has rows to begin, so once at most for a record that can be written. What would make the write fail was not driven.
+
+**Closes when:** such a failure is said as a warning and the sync still ends `no_op`. Ledger only: a full disk fails the run's own record as well.
+
+---
+
+## R-3390. A track taken off Tidal once more comes back where a sync that skipped rekordbox had put it back there for a second copy of its row
+
+**Found:** at the review of R-3383, #2105, 2026-12-30.
+
+**The mechanism.** A second copy added after the track went is a person's, so the sync leaves it out of the memberships it keeps as seen (`PairStore.saw_copies`), and puts the track back on Tidal for it. With rekordbox skipped no snapshot moves, and nothing then says that this sync had the copy and the track together. Its own add names no membership either where a row stands twice, so R-3067's reading of a track taken off after a sync's own add passes it by.
+
+**Measured cost.** Driven on fakes through `sync pair`: a pair synced as 1, 2, 3, 4; `t3` taken off Tidal, 3 added once more, a sync that skipped rekordbox, which puts `t3` back, and `t3` taken off again. The next sync puts it back, each time while rekordbox is skipped, and once more at the next whole sync. The unchanged code took both copies out at the next sync that wrote rekordbox. The same with 9, of 3's recording, put in for 3 and then added once more. Taken off after a whole sync it stays off.
+
+**Closes when:** a sync's own add of a track whose row stands twice says which memberships it was for, and only where Tidal's list is known to be from after that add, or a late list would take a person's row out. Ledger only: a skipped sync has to come before it, and the track is left on both sides.
+
+---
+
+## R-3391. A track taken off Tidal comes back once where a second copy of its row was added before that, and the only sync between stopped at another playlist or read a short Tidal list
+
+**Found:** at the review of R-3383, #2105, 2026-12-30.
+
+**The mechanism.** What a sync saw of a pair is kept as that pair's own write begins (`PairStore.saw_copies`). A run that stops at an earlier pair never begins it, and one that reads Tidal's list short with nothing to write asks no gate and writes nothing, nor does one with both sides skipped at its gates, so the copy is on no record and reads as added after the track went. The second is R-3388 for a copy.
+
+**Measured cost.** Driven on fakes through `sync pair`: two pairs, 3 added once more in the second, a sync whose add in the first failed, and `t3` taken off Tidal. The next sync puts `t3` back there, where the unchanged code took both copies out. The same after a sync over a list one short of its count. A single row taken out and put in again ends so already on the unchanged code. Taken off once more, the track stays off.
+
+**Closes when:** a sync keeps what it read of each pair before it writes any, or though it writes nothing. Ledger only: a stopped sync or a short list has to come between, and the track is left on both sides.
+
+---
+
+## R-3392. One of two copies of a row taken out and put in again reads as an addition, so a track taken off Tidal after it, with no sync between, comes back once
+
+**Found:** at the second review of R-3383, #2105, 2026-12-30.
+
+**The mechanism.** `pair_plan._copies_added` reads a copy no sync has seen, beside one that a sync has, as put in since. Tidal gives no moment of a removal, so nothing says the copy came before the track went.
+
+**Measured cost.** Driven on fakes through `sync pair`: 3 held twice at the last whole sync, one copy taken out and put in again, `t3` taken off Tidal. The next sync puts `t3` back, where the unchanged code took both copies out. With a sync between, it stays off, and so it does taken off once more. A single row taken out and put in again ends so already, as ruled at R-3354. Whether rekordbox gives a row dragged to another place a new membership was not measured: the fixtures renumber it. If it does, a drag does the same, to a single row too.
+
+**Closes when:** a sitting reads whether a drag in rekordbox keeps a row's membership, or Tidal says when a track was removed. Ledger only: it undoes a removal once, and no track or file is lost.
