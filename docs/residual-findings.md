@@ -2199,6 +2199,7 @@ is None, as `untagged` does for a library with no vox tag, with a test through
 `tag energy` and one through a phone's answer.
 
 R-2854 names the same function for another reason, the tools folder it does not read.
+**Closed 2026-12-30, #2073.** With no calibration a band move keeps each held `with vox` of a folder the track's genre files it in, and joins none (`_vocal_held` in `src/cratekit/organize/mirror_edits.py`, `docs/restart/r3325.md`). `tests/test_tag_energy.py`, `tests/test_swipe_apply_energy.py` and `tests/test_organize_mirror_edits_vox.py` drive it through the verb, a phone's answer and the account.
 
 ---
 
@@ -2776,3 +2777,64 @@ sync, no track is lost, and the row can be put in again by hand.
 **Measured cost.** Driven on fixtures: 3 of 180 random histories with an older copy put back and counted past, each with one number between the two. The cost is R-3308's: the track added since the copy is planned off the Tidal playlist, shown at `sync.pair.account` first. `docs/GUIDE.md` says when a copy cannot be told, and to restore with `crate restore run`, which lets go by itself.
 
 **Closes when:** a sign is found that a database's own history leaves with no row to carry it. Ledger only: it needs a copy put back outside every verb, with almost nothing changed since it was made.
+
+---
+
+## R-3362. With no vocal calibration, a track given another genre on the account leaves its old folder's with vox playlist and joins none in the new one
+
+**Found:** at the build of #2073, R-3325, 2026-12-29.
+
+**The mechanism.** The account's genre edit files the track out of its old
+genre folder, `with vox` with it, since the genre places nothing there. Which
+`with vox` it joins is the vox My Tag's to say, read only on a calibrated
+library, so with no calibration it joins none.
+
+**Measured cost.** Driven on a fixture library: a track in Deep House / Low and
+its `with vox`, moved on the account to Tech House Med, ends in Tech House / Med
+alone. The gate lists both places it leaves, a restore puts them back, and its
+vox My Tag is untouched, so on a library calibrated later `route resort` files a
+tagged track again. An untagged one is named nowhere.
+
+**Closes when:** it is decided that a place held in the old folder is carried to
+the new one with no calibration, or the case is seen. Ledger only.
+
+---
+
+## R-3363. With no vocal calibration, a track a person called not vocal in the same pass as its band stays in its folder's with vox playlist
+
+**Found:** at the review of #2073, R-3325, 2026-12-29.
+
+**The mechanism.** With no calibration a band move keeps the `with vox` a track
+holds, and `plan_band_moves` drops what the same pass was told of its vocals,
+since the vox My Tag files nothing there.
+
+**Measured cost.** Driven by the reviewer on a fixture library, no calibration
+file: a tagged track answered No vocals and Low on the phone loses the tag and
+stays in `with vox`, where it left before R-3325 was built. A No answered alone left
+it there before as well. A track whose energy is moved on the account and which
+is taken off the account's `with vox` at once is put back there by the next
+organize, as it is on a calibrated library that tagged it. The gate lists its
+places as they are written and does not say the No left this one.
+
+**Closes when:** a row answered No, or taken off `with vox` by hand, is left out
+of the places kept with no calibration. Ledger only: nothing is lost, and the
+playlist is one drag away.
+
+---
+
+## R-3364. A band move takes a track out of with vox where its genre folder holds two playlists of that name
+
+**Found:** at the review of #2073, R-3325, 2026-12-29.
+
+**The mechanism.** The places kept are looked up by folder and playlist name,
+and the tree's reading leaves out a name two playlists share. What the track
+holds is read by playlist, so the one it sits in reads as a place to leave.
+
+**Measured cost.** Driven by the reviewer through `tag energy`, with a vocal
+calibration and without: a track in one of two `with vox` under Deep House, set
+to Low, ends in neither. The gate lists the playlist it leaves and a restore
+puts it back. A fixture made the pair; whether rekordbox lets a person make one
+was not driven.
+
+**Closes when:** the kept places are matched by each held playlist's own folder
+and name, on both paths, with a test. Ledger only: the input is unmeasured.
