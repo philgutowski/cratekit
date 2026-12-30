@@ -43,9 +43,9 @@ Each row's standing energy answer still waiting gets the first answer that holds
   the file says so, by its level and hand mark or its Peak mark, and no other band
   playlist of its genre's folder held the track when it was answered. One that did,
   a track dragged there in rekordbox or held in two, is ``energy``, the track moved
-  (R-2415). A track in no band playlist there is not guessed at, nor one put there
-  since the answer, nor one whose band is not in the tree, nor any where the tree or
-  the vocal calibration cannot be read;
+  (R-2415). A track in no band playlist there is not guessed at, nor one the move would
+  take out of a place it was given since the answer, nor one whose band the tree cannot
+  reach, nor any where the tree cannot be read, or for a band the vocal calibration;
 * ``left, its place is not in the tree``, the place named: a Peak answer whose
   Peak playlist cannot be reached, or a band chosen for a marked file whose band
   is not in the tree of its own genre's folder, so the track is never taken out
@@ -343,12 +343,13 @@ def _held_elsewhere(
     """The change of each answer the file already agrees with whose track another band playlist
     of its genre's own folder held when it was answered (R-2415), by arrival.
 
-    THE MEMBERSHIP A PERSON SEES DECIDES, never the file alone: that folder is the one
-    Sift says ``now`` from (R-3329). An answer of no effect waits on, so one older than
-    the track's place in the other band, or beside a place of no known time, moves
-    nothing: the person dragged it there since. A chosen playlist not in the tree or
-    there twice moves nothing either, nor does a tree or a calibration that cannot be
-    read, apart from the pass's other answers, which are planned as ever.
+    THE MEMBERSHIP A PERSON SEES DECIDES, never the file alone: Sift says ``now`` from the
+    folder of the row's genre (R-3329), the file's own wherever the two agree. An answer
+    of no effect waits on, so one older than any place the move would leave, in whatever
+    folder, or beside one of no known time, moves nothing: the person put it there since.
+    A chosen playlist not in the tree or there twice moves nothing either, nor does a
+    tree or a calibration that cannot be read, apart from the pass's other answers,
+    which are planned as ever.
     """
     if not agreed:
         return {}
@@ -357,6 +358,7 @@ def _held_elsewhere(
     except CratekitError:
         return {}
     found: dict[int, mirror_edits.Change] = {}
+    times: dict[str, dict[str, str]] = {}
     for one, chosen, move in agreed:
         change = changes.get(one.content_id)
         bucket_id = routing.resolve_bucket(declared, move.truth.genre).bucket_id
@@ -364,12 +366,15 @@ def _held_elsewhere(
         if change is None or f"{folder} / {chosen}" in change.missing:
             continue
         bands = mirror_edits.band_places(declared, bucket_id).values()
-        since = [
-            edits.moment(account_mirror.membership_times(db, pid).get(one.content_id, ""))
-            for pid, held, name in change.leave if held == folder and name in bands
-        ]
+        if not any(held == folder and name in bands for _pid, held, name in change.leave):
+            continue
+        since = []
+        for pid, _folder, _name in change.leave:
+            if pid not in times:
+                times[pid] = account_mirror.membership_times(db, pid)
+            since.append(edits.moment(times[pid].get(one.content_id, "")))
         answered = favourites.swiped_at(one.dealt)
-        if since and all(at is not None and at <= answered for at in since):
+        if all(at is not None and at <= answered for at in since):
             found[one.arrival] = change
     return found
 

@@ -66,6 +66,16 @@ def _put(cfg, when: str = "2026-11-19 10:00:00.000 +00:00", row: str = "1") -> N
     _sql(cfg, f"UPDATE {rb_writer.MEMBERSHIP_TABLE} SET created_at = ? WHERE ContentID = ?", when, row)
 
 
+def _in_afro(cfg, ids) -> str:
+    """Row 1 in Afro House's Low too, a folder its genre does not file it in."""
+    with closing(sqlite3.connect(cfg.library.db_path)) as conn:
+        (deep,) = conn.execute("SELECT ParentID FROM djmdPlaylist WHERE ID = ?", (ids["Med"],)).fetchone()
+    low = _beside(cfg, "Low", ids["Low"], folder=_beside(cfg, AFRO.display, str(deep)))
+    _also_in(cfg, "1", low)
+    assert (AFRO.display, "Low") in _in(cfg, "1")
+    return low
+
+
 def _stands(cfg, why: str, row: str = "1") -> None:
     """The one answer is of no effect for ``why`` and nothing is written."""
     before = _database(cfg), _file(cfg, row).read_bytes()
@@ -146,15 +156,26 @@ def test_a_dragged_track_keeps_with_vox_with_no_vocal_calibration(marked, tmp_pa
     assert _in(cfg, "1") == _in_deep("Med", "with vox")
 
 
+def test_a_dragged_track_answered_yes_on_vocals_too_joins_with_vox(marked, tmp_path, offline):
+    """The vox My Tag this pass adds is read as the row will carry it, as for any band answer."""
+    cfg, ids = marked
+    vox = _held_vocal(cfg, 4)
+    _calibrated(cfg)
+    _sql(cfg, f"DELETE FROM {rb_writer.MEMBERSHIP_TABLE} WHERE PlaylistID = ?", vox)
+    _move(cfg, "1", ids["Med"], ids["Low"])
+    _put(cfg)
+    _record(tmp_path, cfg, ("1", "energy", "medium"), ("1", "vocals", "yes"))
+    code, out = _answer(_gated())
+    assert code == int(ExitCode.OK), out
+    assert _in(cfg, "1") == _in_deep("Med", "with vox")
+
+
 @pytest.mark.parametrize("elsewhere", [False, True], ids=["in-none", "in-another-genres"])
 def test_a_marked_track_in_no_band_playlist_of_its_genre_is_not_guessed_at(marked, tmp_path, offline, elsewhere):
     cfg, ids = marked
     _move(cfg, "1", ids["Med"], _beside(cfg, "with vox", ids["Med"]))
     if elsewhere:
-        with closing(sqlite3.connect(cfg.library.db_path)) as conn:
-            (deep,) = conn.execute("SELECT ParentID FROM djmdPlaylist WHERE ID = ?", (ids["Med"],)).fetchone()
-        _also_in(cfg, "1", _beside(cfg, "Low", ids["Low"], folder=_beside(cfg, AFRO.display, str(deep))))
-        assert (AFRO.display, "Low") in _in(cfg, "1")
+        _in_afro(cfg, ids)
     _put(cfg)
     _record(tmp_path, cfg, ("1", "energy", "medium"))
     _stands(cfg, energies.IN_BAND)
@@ -173,14 +194,20 @@ def test_a_track_dragged_after_the_answer_stays_where_it_was_dragged(marked, tmp
     _stands(cfg, energies.IN_BAND)
 
 
-def test_a_band_joined_since_the_answer_keeps_every_place(marked, tmp_path, offline):
-    """Low held it before the answer, High since: what the person last did is not undone."""
+@pytest.mark.parametrize("other", ["its-own-folder", "another-genres"])
+def test_a_place_given_since_the_answer_keeps_every_place(marked, tmp_path, offline, other):
+    """Low held it before the answer, the other place since, which any band answer would take it
+    out of: what the person last did is not undone, in whatever folder (review round one)."""
     cfg, ids = marked
     _move(cfg, "1", ids["Med"], ids["Low"])
-    _also_in(cfg, "1", ids["High"])
+    if other == "another-genres":
+        since = _in_afro(cfg, ids)
+    else:
+        since = ids["High"]
+        _also_in(cfg, "1", since)
     _put(cfg)
     _sql(cfg, f"UPDATE {rb_writer.MEMBERSHIP_TABLE} SET created_at = '2026-11-21 10:00:00.000 +00:00' "
-              "WHERE ContentID = '1' AND PlaylistID = ?", ids["High"])
+              "WHERE ContentID = '1' AND PlaylistID = ?", since)
     _record(tmp_path, cfg, ("1", "energy", "medium"))
     _stands(cfg, energies.IN_BAND)
 

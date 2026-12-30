@@ -37,10 +37,8 @@ description = "_held_elsewhere: move for a band playlist of any genre's folder"
 file = "src/cratekit/swipe/energies.py"
 surface = "user"
 tests = ["tests/test_swipe_apply_dragged.py::test_a_marked_track_in_no_band_playlist_of_its_genre_is_not_guessed_at"]
-old = '''if held == folder and name in bands
-'''
-new = '''if name in bands
-'''
+old = '''if not any(held == folder and name in bands for'''
+new = '''if not any(name in bands for'''
 
 [[rows]]
 id = "B2_any_playlist"
@@ -48,10 +46,8 @@ description = "_held_elsewhere: move for any playlist of the folder routing woul
 file = "src/cratekit/swipe/energies.py"
 surface = "user"
 tests = ["tests/test_swipe_apply_dragged.py::test_a_marked_track_in_its_band_is_no_effect_though_its_vocals_file_it_otherwise"]
-old = '''if held == folder and name in bands
-'''
-new = '''if held == folder
-'''
+old = '''if not any(held == folder and name in bands for'''
+new = '''if not any(held == folder for'''
 
 [[rows]]
 id = "B3_no_band_held"
@@ -59,8 +55,10 @@ description = "_held_elsewhere: move a track no band playlist of its folder hold
 file = "src/cratekit/swipe/energies.py"
 surface = "user"
 tests = ["tests/test_swipe_apply_dragged.py::test_a_marked_track_in_no_band_playlist_of_its_genre_is_not_guessed_at"]
-old = '''        if since and all('''
-new = '''        if all('''
+old = '''        if not any(held == folder and name in bands for _pid, held, name in change.leave):
+            continue
+'''
+new = ''''''
 
 [[rows]]
 id = "C1_older_answer"
@@ -85,9 +83,9 @@ id = "C3_one_older_place"
 description = "_held_elsewhere: move when one band place is older than the answer and another newer"
 file = "src/cratekit/swipe/energies.py"
 surface = "user"
-tests = ["tests/test_swipe_apply_dragged.py::test_a_band_joined_since_the_answer_keeps_every_place"]
-old = '''        if since and all('''
-new = '''        if since and any('''
+tests = ["tests/test_swipe_apply_dragged.py::test_a_place_given_since_the_answer_keeps_every_place"]
+old = '''        if all(at is not None'''
+new = '''        if any(at is not None'''
 
 [[rows]]
 id = "D1_band_not_reached"
@@ -122,3 +120,23 @@ old = '''            replaced=gone,
         )'''
 new = '''            replaced=gone,
         )'''
+
+[[rows]]
+id = "C4_own_folder_timed_alone"
+description = "_held_elsewhere: undo a place given since the answer in another genre's folder (review round one)"
+file = "src/cratekit/swipe/energies.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_dragged.py::test_a_place_given_since_the_answer_keeps_every_place"]
+old = '''        for pid, _folder, _name in change.leave:
+'''
+new = '''        for pid in [pid for pid, held, _name in change.leave if held == folder]:
+'''
+
+[[rows]]
+id = "D4_vocals_unread"
+description = "plan_energies: plan a dragged track's move without the vocals answered on the same pass"
+file = "src/cratekit/swipe/energies.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_dragged.py::test_a_dragged_track_answered_yes_on_vocals_too_joins_with_vox"]
+old = '''_held_elsewhere(cfg, db, declared, registry, agreed, voiced)'''
+new = '''_held_elsewhere(cfg, db, declared, registry, agreed, None)'''
