@@ -3071,6 +3071,8 @@ The other way, a row a person did place there goes to Tidal's place, as before R
 
 **Closes when:** a whole sync records which rows it read beside their tracks though it writes nothing else, so one ordinary sync brings an older pair up to date. An issue: every pair last written before that version is in this state, and no skipped or stopped sync has to come before it.
 
+**Closed 2026-12-30, #2104.** A whole sync with nothing to write begins the rows of each track such a pair's record names none of (`pair_write.keep_rows_read`, `docs/restart/r3382.md`), so one ordinary sync brings it up to date. `tests/test_sync_pair_rows_read_whole.py` drives it. One that skipped a side, stopped or read a short list begins none, as before.
+
 ---
 
 ## R-3383. A second copy of a row a person adds in rekordbox after its track was taken off Tidal is taken out with the first, while the first still stands there

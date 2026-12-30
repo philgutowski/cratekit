@@ -459,7 +459,8 @@ class Pair:
     #: each content id with the UUID its collection row had, so another given the same id is not
     #: it. EVERY ROW ONCE READ SO IS KEPT WHILE IT STANDS, since a file cut short or an ISRC taken off
     #: says nothing of whose it was, and a removal is read as the track's only off one named
-    #: alone. Said anew by each snapshot, and empty where none said, as in a record from before.
+    #: alone. Said anew by each snapshot, and empty where none said, as in a record from before,
+    #: until a whole sync with nothing to write begins it (R-3382).
     matched: Mapping[str, Mapping[str, str]] = field(default_factory=lambda: MappingProxyType({}))
     #: R-3320. Of those rows, each put in for the one its track's link named, whose match was
     #: certain as the snapshot was taken, by remote identifier. Kept since neither that link nor
@@ -1232,6 +1233,21 @@ class PairStore:
         now = {track: {**seen.get(track, {}), **rows} for track, rows in held.matched.items()}
         if now != held.matched:
             self._replace(account_id, matched=_matched(now))
+
+    def began_rows(self, account_id: str, read: Mapping[str, Mapping[str, str]]) -> None:
+        """Begin the rows of each track this pair's record names none of, as a whole sync ``read`` them (R-3382).
+
+        ONE IT NAMES A ROW OF IS LEFT AS IT IS: a row forgotten here would read as put in since. NOR IS THIS
+        :meth:`record`, whose ``synced`` is when it writes: with no gate asked nothing is read again before
+        that, so a track put back between the plan's reading and then would read as put back before it.
+        A record with nothing to begin is not written.
+        """
+        held = self.get(account_id)
+        if held is None:
+            return
+        begun = {track: rows for track, rows in read.items() if track not in held.matched}
+        if begun:
+            self._replace(account_id, matched=_matched({**held.matched, **begun}))
 
     def took_out(self, account_id: str, rows: Mapping[str, str], *, at: str) -> None:
         """Keep that a sync takes ``rows`` out of rekordbox itself, each with its membership (R-3281).
