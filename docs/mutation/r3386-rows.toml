@@ -68,7 +68,7 @@ tests = [
     "tests/test_sync_pair_another_row_put_in.py::test_but_one_put_in_again_beside_the_first_after_their_track_went_stays",
 ]
 old = '''
-    after.update(row for track in one.person_took for row in one.rows_for.get(track, ()))
+    after.update({row for track in one.person_took for row in one.rows_for.get(track, ())} - listed)
 '''
 new = '''
 '''
@@ -101,3 +101,16 @@ old = '''
 (row in there or track not in one.account_listed)'''
 new = '''
 (row in there)'''
+
+[[rows]]
+id = "R8_a_copy_of_a_listed_release_s_row_is_not"
+description = "_keep_rows_seen: a membership of a row read as a release still listed is not kept, another of its recording taken off"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_another_row_put_in.py::test_a_copy_of_the_other_release_s_row_seen_after_the_first_went_goes_with_that_release",
+]
+old = '''
+for row in one.rows_for.get(track, ())} - listed)'''
+new = '''
+for row in one.rows_for.get(track, ())})'''

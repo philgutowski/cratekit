@@ -308,3 +308,15 @@ def test_one_put_in_past_the_row_a_stopped_sync_put_in_stays(four, out, put, hel
     if put:
         four.puts(*held, add=(put,))
     _ends(four, *held, tidal=("1", "2", "3", "6", *(("4",) if put else ())))
+
+
+@pytest.mark.parametrize("skipped", SIDES)
+def test_a_copy_of_the_other_release_s_row_seen_after_the_first_went_goes_with_that_release(released_twice, skipped):
+    """A second copy of 6, seen beside its own track, is no addition once that is taken off."""
+    released_twice.takes_off("account", "3")
+    released_twice.add("6")
+    _skipping(skipped)
+    assert released_twice.held.count("6") == 2
+    released_twice.right()
+    released_twice.takes_off("account", "6")
+    _ends(released_twice, "1", "2", "4")
