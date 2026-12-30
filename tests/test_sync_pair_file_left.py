@@ -28,6 +28,7 @@ from tests.test_sync_pair_put_back_after_skip import (
     _soon,
 )
 from tests.test_sync_pair_put_back_after_skip import four as four  # noqa: PLC0414
+from tests.test_sync_pair_replaced_moved import _counts_as_listed, _counts_one_more
 from tests.test_sync_pair_two_stops import Twice
 from tests.test_sync_pair_two_stops import pair as pair  # noqa: PLC0414
 
@@ -200,12 +201,48 @@ def test_one_of_the_two_put_in_again_brings_it_back_as_it_did(four):
     _ends(four, "1", "2", "4", "8", "9", tidal=("1", "2", "4", "3"))
 
 
+def test_with_one_of_the_two_another_recordings_now_it_comes_back_as_it_did(four):
+    _two_beside_no_linked(four)
+    four.puts("1", "2", "4", "8", "9")
+    _off_tidal(four)
+    four.world.sql("UPDATE djmdContent SET ISRC = ? WHERE ID = '9'", isrc("6"))
+    four.world.account.catalog["9"] = "t6"
+    _ends(four, "1", "2", "4", "8", "9", tidal=("1", "2", "4", "3", "6"))
+
+
+def test_with_another_release_linked_to_the_file_that_is_out_it_stays_out(four, cfg):
+    """That release stays on Tidal, listed with no ISRC, so nothing but the link says whose it is."""
+    _two_beside_no_linked(four)
+    four.puts("1", "2", "4", "8", "9")
+    _edited(cfg, four.account_id, lambda one: one["links"].update(t3b="3"))
+    four.world.codes["t3b"] = ""
+    four.provider.members.append("t3b")
+    _off_tidal(four)
+    four.right()
+    exited(sync())
+    exited(sync())
+    assert "3" not in four.held and {"8", "9"} <= set(four.held)
+
+
+def test_a_list_tidal_cut_short_says_nothing_of_the_two(four):
+    _two_beside_no_linked(four)
+    _off_tidal(four)
+    _counts_one_more(four)
+    assert pair_model.FILE_LEFT not in [reason for _row, reason in _said(exited(sync()))]
+    _counts_as_listed(four)
+    _ends(four, "1", "2", "4", "8", "9", tidal=OFF)
+
+
 def test_two_whose_track_tidal_withdrew_are_kept_as_withdrawn_as_they_were(four):
     _two_beside_no_linked(four)
     _off_tidal(four)
     four.world.account.withdrawn.add("t3")
     done = _ends(four, "1", "2", "4", "8", "9", tidal=OFF)
     assert [one["content_id"] for one in done["data"]["items"] if one["action"] == "withdrawn"] == ["8"]
+    assert four.pair().kept_off == ("t3",) and not four.pair().files_left
+    four.world.account.withdrawn.clear()
+    four.puts("1", "2", "4", "8", "9", "5", add=("5",))
+    _ends(four, "1", "2", "4", "8", "9", "5", tidal=(*OFF, "5"))
     assert four.pair().kept_off == ("t3",) and not four.pair().files_left
 
 

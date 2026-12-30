@@ -1865,7 +1865,7 @@ def _left_alone(
     codes |= {match.isrc_token(one.isrc) for one in unread.values()}
     files_left = dict(held.files_left)
     if whole:
-        files_left.update(_beside_no_linked(reader, held, rows, its, live=live, listed={*tracks, *unread}, codes=codes))
+        files_left.update(_beside_no_linked(reader, held, rows, its, live=live, listed={*tracks, *unread}))
     found = {}
     for content_id, row in rows.items():
         for track, left in files_left.items():
@@ -1887,20 +1887,21 @@ def _beside_no_linked(
     *,
     live: Mapping[str, playlist_pair.Row],
     listed: Collection[str],
-    codes: Collection[str],
 ) -> dict[str, dict[str, str]]:
     """The memberships of two files or more of a track a person took off the account, the one its link names not here (R-3384).
 
     The last whole sync's snapshot has each as a row of no track, that link naming another, so the
     first would read as an addition. None is taken out. Only files that sync held, whose ISRC is the
-    linked one's still, and a track the service offers: one it withdrew is kept as ever (U1112).
+    linked one's still, and a track the service offers: one it withdrew is kept as ever (U1112). NOT WHERE
+    THE LINKED FILE HAS ANOTHER RELEASE TOO, which may be on the account and bring that file back.
     """
     then = {member.row_id for member in held.rekordbox or ()}
+    releases = Counter(held.links.values())
     found = {}
     for track in set(held.matched).intersection(held.account or ()).difference(listed, held.kept_off):
         linked = held.links.get(track, "")
         code = _code(reader.cfg, live[linked]) if linked in live and linked not in rows else ""
-        if not code or code in codes:
+        if not code or releases[linked] > 1:
             continue
         here = [
             one for one in held.matched[track] if one in rows and its[one] <= then and _code(reader.cfg, rows[one]) == code
