@@ -134,6 +134,32 @@ def test_each_release_is_told_by_its_own_file_with_both_replaced(nine):
     _ends(nine, "1", "2", "4", "7", "9", tidal=("1", "2", "4"))
 
 
+@pytest.mark.parametrize("beside", (True, False), ids=("beside-the-first", "for-the-first"))
+def test_one_release_changed_for_the_other_on_tidal_relinks_the_file(two, beside):
+    """Tidal's swap or a person's: the file is the other release's now, as it was, and none comes back (U1112)."""
+    two.takes_off("account", "6")
+    _ends(two, "1", "2", "3", "4")
+    if beside:
+        two.add("9")
+        exited(sync())
+    _out_of_rekordbox(two, None)
+    if not beside:
+        two.add("9")
+    _ends(two, "1", "2", "4", "9", tidal=("1", "2", "4", "3"))
+    _off_tidal(two)
+    two.provider.members.append("t6")
+    _ends(two, "1", "2", "4", "9", tidal=("1", "2", "4", "6"))
+
+
+def test_a_third_release_put_on_tidal_after_it_has_the_file(nine):
+    _off_tidal(nine)
+    _ends(nine, *NINE, tidal=OFF)
+    nine.world.codes["t8"] = isrc("3")
+    nine.provider.members.append("t8")
+    _ends(nine, *NINE, tidal=(*OFF, "8"))
+    assert not nine.pair().files_left
+
+
 def test_with_one_release_the_file_goes_at_the_first_removal_as_it_did(four):
     _off_tidal(four)
     _another_of_its_recording(four)
@@ -188,6 +214,13 @@ def test_a_track_tidal_withdrew_and_offers_again_is_no_removal_as_it_was(nine):
     assert nine.pair().kept_off == ("t3",) and not nine.pair().files_left
 
 
+def test_a_track_tidal_gives_no_answer_on_is_kept_off_as_it_was(nine):
+    _off_tidal(nine)
+    nine.world.account.offer_unknown.add("t3")
+    _ends(nine, *NINE, tidal=OFF)
+    assert nine.pair().kept_off == ("t3",) and not nine.pair().files_left
+
+
 def test_a_list_tidal_cut_short_says_nothing_of_it(nine):
     _off_tidal(nine)
     _counts_one_more(nine)
@@ -195,6 +228,19 @@ def test_a_list_tidal_cut_short_says_nothing_of_it(nine):
     _counts_as_listed(nine)
     nine.right()
     assert nine.held == list(NINE)
+
+
+def test_a_record_that_names_it_for_others_alone_reads_as_it_did(nine, cfg):
+    _edited(cfg, nine.account_id, lambda one: one["matched"].update(t3={}, t4=one["matched"]["t6"]))
+    _off_tidal(nine)
+    _ends(nine, *NINE, tidal=ON)
+
+
+def test_with_the_first_deleted_from_the_collection_the_file_goes_as_it_did(nine):
+    """No other file is the track's by a link then, so it is 9's."""
+    nine.world.sql("UPDATE djmdContent SET rb_local_deleted = 1 WHERE ID = '3'")
+    _off_tidal(nine)
+    _ends(nine, *OFF)
 
 
 def test_a_record_that_names_no_file_reads_as_it_did(nine, cfg):
@@ -218,3 +264,7 @@ def test_with_the_first_there_at_the_last_sync_the_file_goes_as_it_did(two, out)
     exited(sync())
     assert two.held == (["1", "2", "4", "6"] if out else ["1", "2", "3", "4", "6"])
     assert "t3" not in two.provider.members
+    two.right()
+    exited(sync())
+    # The file left is the one the link names, which brings the track back once more (R-3400).
+    assert ("t3" in two.provider.members) is not out

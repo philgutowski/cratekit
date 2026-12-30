@@ -203,13 +203,13 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                     title=naming.strip_heads(row.title, template=template),
                     album=album,
                 )
-        if row.content_id not in left_alone and row.content_id not in by_row and (
+        if row.content_id in asked_under and (
             track := _left_of_two(
                 reader, held, row.content_id, remote_id, its=its[row.content_id], links=links, rows=rows,
-                listed={*tracks, *unread}, whole=short is None,
+                listed={*tracks, *unread}, beside=on_account.get(asked_under[row.content_id], ()), whole=short is None,
             )
         ):
-            left_alone[row.content_id], remote_id, reason, broke = track, "", FILE_LEFT, False
+            left_alone[row.content_id], remote_id, reason = track, "", FILE_LEFT
         if remote_id and remote_id in seen_remote:
             other = rows[seen_remote[remote_id]]
             second[row.content_id] = remote_id
@@ -1937,6 +1937,7 @@ def _left_of_two(
     links: Mapping[str, str],
     rows: Collection[str],
     listed: Collection[str],
+    beside: Collection[str],
     whole: bool,
 ) -> str:
     """The track a person took off the account, of a file the playlist keeps without it, where two releases name that file (R-3398).
@@ -1946,7 +1947,8 @@ def _left_of_two(
     addition. NOBODY HAS ADDED ANYTHING where each membership of it, ``its``, stood at the last whole sync,
     ``track`` was on the account, and the row its link names was in the playlist neither then nor now. So it is left,
     as is one a sync left so before, another release listed or not. NEVER TAKEN OUT, and only while the service offers the
-    track, since one it withdrew is kept (U1112).
+    track, since one it withdrew is kept (U1112). NOR WHERE ONE OF ``beside``, the releases of the recording the account
+    lists, is new there since: the file is that one's now (:func:`_service_edits`).
     """
     if held is None or sum(content_id in named for named in held.matched.values()) < 2:
         return ""
@@ -1961,7 +1963,7 @@ def _left_of_two(
         and linked is not None
         and linked not in {*rows, *(member.content_id for member in then)}
         and track not in listed
-        and track in (held.account or ())
+        and {track, *beside} <= {*(held.account or ())}
         and track not in held.kept_off
         and content_id in held.matched.get(track, ())
         and set(its) <= {member.row_id for member in then}
