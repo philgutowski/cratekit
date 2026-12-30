@@ -276,12 +276,12 @@ def _order_told(
 def _keep_rows_seen(store: Any, one: PairPlan) -> None:
     """Keep the rows ``one`` read as each account track's, and each membership beside its track, before it writes (R-3195, R-3383).
 
-    NOT ONE PUT IN AFTER ITS TRACK WENT (R-3354), NOR ANY OF A TRACK A PERSON IS KNOWN TO HAVE TAKEN
-    OFF (R-3387), since what stands there now no sync has seen beside it. Of any other track off the
-    account its linked row is named, there or not: withdrawn, no snapshot may say so, and offered
+    NOT ONE PUT IN AFTER ITS TRACK WENT (R-3354), NOR IS ANY NAMED FOR A TRACK A PERSON IS KNOWN TO HAVE
+    TAKEN OFF (R-3387), since what stands there now no sync has seen beside it. Of any other track off
+    the account its linked row is named, there or not: withdrawn, no snapshot may say so, and offered
     again it would read as their removal (R-3095). Two rows named say nothing. Another release of the
-    recording still names each, as it did, so where one is listed a row beside the first leaves with it,
-    and the memberships of a row read as that one are kept.
+    recording still names each, as it did, so where one is listed a row beside the first leaves with it.
+    ITS MEMBERSHIP IS KEPT ALL THE SAME: hidden, a row another release names would read as put in since.
     """
     there = {content_id for content_id, _row in one.rekordbox_before}
     after = {one.content_of.get(call.key) for call in one.merged.calls if call.added_on == pair_merge.REKORDBOX}
@@ -297,8 +297,6 @@ def _keep_rows_seen(store: Any, one: PairPlan) -> None:
             if track not in one.person_took
         },
     )
-    listed = {one.content_of.get(pair_model.remote_key(track)) for track in one.account_listed}
-    after.update({row for track in one.person_took for row in one.rows_for.get(track, ())} - listed)
     store.saw_copies(
         one.target.account_id, [(row, row_id) for row, row_id in one.rekordbox_before if row not in after]
     )

@@ -181,15 +181,15 @@ def test_one_seen_beside_the_first_before_their_track_went_goes(four, skipped):
     _ends(four, "1", "2", "4")
 
 
-def test_but_one_put_in_again_beside_the_first_after_their_track_went_stays(four):
-    """Both rules: that sync saw another membership of 9, and the one after says nothing of this one."""
+def test_one_put_in_again_beside_the_first_and_seen_again_after_goes_as_it_did(four):
+    """Two such syncs, one before their track went and one after, saw 9 by each membership."""
     _another_of_its_recording(four)
     _skipping("rekordbox")
     _off_tidal(four)
     _out_of_rekordbox(four, None, "9")
     four.add("9")
     _skipping("account")
-    _ends(four, "1", "2", "4", "9", **KEPT)
+    _ends(four, "1", "2", "4")
 
 
 @pytest.mark.parametrize("rekordbox", ("apply", "skip"))
@@ -319,4 +319,21 @@ def test_a_copy_of_the_other_release_s_row_seen_after_the_first_went_goes_with_t
     assert released_twice.held.count("6") == 2
     released_twice.right()
     released_twice.takes_off("account", "6")
+    _ends(released_twice, "1", "2", "4")
+
+
+@pytest.mark.parametrize("again", (False, True), ids=("a-copy", "put-in-again"))
+def test_so_does_another_file_of_that_release_seen_again_after_the_first_went(released_twice, again):
+    """7 beside 6, seen by a sync before 3 went and by one after, is no addition once 6 is off both sides."""
+    released_twice.add("7")
+    _skipping("rekordbox")
+    released_twice.right()
+    released_twice.takes_off("account", "3")
+    if again:
+        _out_of_rekordbox(released_twice, None, "7")
+    released_twice.add("7")
+    _skipping("account")
+    released_twice.right()
+    released_twice.takes_off("account", "6")
+    _out_of_rekordbox(released_twice, None, "6")
     _ends(released_twice, "1", "2", "4")
