@@ -96,7 +96,8 @@ def _id_map(value: Any, *, words: bool = False) -> bool:
 def _matched(value: Any) -> Mapping[str, Mapping[str, str]]:
     """The rows each track was read as (R-3195), or none where they do not read, which takes nothing off.
 
-    And when each own add was dated (R-3355), where none says no track was put back.
+    And when each own add was dated (R-3355), where none says no track was put back, and the files
+    left without their track (R-3384), where none says each may be put on the account.
     """
     if not isinstance(value, Mapping) or not all(
         isinstance(track, str) and track and rows and _id_map(rows, words=True) for track, rows in value.items()
@@ -474,6 +475,10 @@ class Pair:
     #: the row's ISRC can be asked once a row has left the collection. NEVER THE LINKED ROW ITSELF,
     #: whose file merely imported again reads the same (R-3112). Replaced by each snapshot.
     put_in: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
+    #: R-3384. The memberships a sync left in rekordbox when the account lost their track and another
+    #: file of the recording, read as that track, was taken out: by the track's remote identifier, each
+    #: with the ISRC its file had. Replaced by each snapshot.
+    files_left: Mapping[str, Mapping[str, str]] = field(default_factory=lambda: MappingProxyType({}))
     #: R-3281. Each content row a sync took out of rekordbox itself since the snapshot: when that sync
     #: had asked for the account's list that lacked its track, the membership it took out, and once a
     #: sync put the row in again, the one it gave it (:data:`ROW_AT`, :data:`ROW_GONE`,
@@ -578,6 +583,8 @@ class Pair:
             record["matched"] = {track: dict(rows) for track, rows in sorted(self.matched.items())}
         if self.put_in:
             record["put_in"] = dict(self.put_in)
+        if self.files_left:
+            record["files_left"] = {track: dict(rows) for track, rows in sorted(self.files_left.items())}
         if self.rows_out:
             record["rows_out"] = {row: dict(said) for row, said in sorted(self.rows_out.items())}
         if self.stood is not None:
@@ -627,6 +634,7 @@ class Pair:
             order_told=False,
             matched=MappingProxyType({}),
             put_in=MappingProxyType({}),
+            files_left=MappingProxyType({}),
             rows_out=MappingProxyType({}),
             stood=None,
             order_left=None if order is None else order.without_rekordbox(),
@@ -968,6 +976,7 @@ class PairStore:
             order_told=value.get("order_told", False),
             matched=_matched(value.get("matched")),
             put_in=_put_in(value.get("put_in")),
+            files_left=_matched(value.get("files_left")),
             rows_out=MappingProxyType({row: dict(said) for row, said in rows_out.items()}),
             stood=_stood(value.get("stood")),
             counted=counted,
@@ -1105,6 +1114,7 @@ class PairStore:
         ways_before: Sequence[tuple[str, Way]] = (), order_told: bool = False,
         matched: Mapping[str, Mapping[str, str]] | None = None, put_in: Mapping[str, str] | None = None,
         own_dated: Mapping[str, Mapping[str, str]] | None = None,
+        files_left: Mapping[str, Mapping[str, str]] | None = None,
     ) -> Pair:
         """Record what a side holds now that it was written. A side passed None is kept.
 
@@ -1119,8 +1129,8 @@ class PairStore:
         (R-3085) the ways the account's order went before it, ``order_told`` (R-3113)
         what is held of the two orders, ``put_before`` (R-3131) the tracks an order put
         before one not read, ``matched`` (R-3195) the rows each track was read as, ``put_in``
-        (R-3320) those put in for another and ``own_dated`` (R-3355) when the account dated the
-        adds of this write, which one that does not say them lets go of.
+        (R-3320) those put in for another, ``own_dated`` (R-3355) when the account dated the
+        adds of this write and ``files_left`` (R-3384) the files left without their track, which one that does not say them lets go of.
         """
         with self._locked():
             pairs = self._load()
@@ -1166,6 +1176,7 @@ class PairStore:
                 order_told=bool(order_told) if moved else held.order_told,
                 matched=_matched(matched) if moved else held.matched,
                 put_in=_put_in(put_in) if moved else held.put_in,
+                files_left=_matched(files_left) if moved else held.files_left,
                 own_dated=_matched(own_dated) if moved else held.own_dated,
                 rows_out=MappingProxyType({}) if moved else held.rows_out,
                 stood=() if rekordbox is not None else held.stood,

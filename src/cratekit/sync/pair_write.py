@@ -187,6 +187,8 @@ def _record(
         matched=matched,
         put_in=one.rows_put_in,
         own_dated=own_dated,
+        # R-3384. Not of a track on the account again, whose row such a file may be.
+        files_left={track: rows for track, rows in one.files_left.items() if track not in held_after},
     )
     if whole:
         _let_go_passed(one.target.account_id, recorded.synced)

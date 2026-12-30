@@ -17,6 +17,7 @@ from cratekit.core.cause import refuse
 from cratekit.sync import pair_held, pair_merge, pair_model, pair_read, pair_stopped
 from cratekit.sync.pair_model import (
     _ORIGIN,
+    FILE_LEFT,
     KEPT_BEFORE,
     NO_ISRC,
     NO_MATCH,
@@ -114,6 +115,12 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     recorded = dict(held.links) if held is not None else {}
     live = playlist_pair.content(reader.db, recorded.values())
     links = {remote: row for remote, row in recorded.items() if row in live}
+    # R-3384. A file left when its track went off the account has no track, its link among them.
+    left_alone = _left_alone(
+        reader, held, rekordbox, tracks=tracks, unread=unread, links=links, live=live, whole=short is None
+    )
+    links = {remote: row for remote, row in links.items() if row not in left_alone}
+    second: dict[str, str] = {}
     made: dict[str, str] = {}
 
     # ── rekordbox now, as keys ──────────────────────────────────────────────
@@ -167,7 +174,9 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         remote_id = by_row.get(row.content_id, "")
         reason = ""
         broke = False
-        if not remote_id:
+        if row.content_id in left_alone:
+            reason = FILE_LEFT
+        elif not remote_id:
             from cratekit.core import naming
             from cratekit.modules.outbound import source
 
@@ -195,6 +204,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                 )
         if remote_id and remote_id in seen_remote:
             other = rows[seen_remote[remote_id]]
+            second[row.content_id] = remote_id
             remote_id = ""
             reason = (
                 f"another row of this playlist, {other.artist} - {other.title}, is "
@@ -1509,6 +1519,9 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         names=names,
         content_of=content_of,
         rows_for=rows_for,
+        files_left=_files_left(
+            cfg, held, rekordbox, left_alone, second, content_of=content_of, gone=frozenset(merged.remove_rekordbox)
+        ),
         rows_put_in={remote_of(key): row for row, (key, _linked) in surely.items()},
         row_marks=playlist_pair.marks(reader.db, {*rows, *(row for one in rows_for.values() for row in one)}),
         person_took=person_took,
@@ -1826,6 +1839,114 @@ def _another_put_in(
         key for key in map(alias, held.matched)
         if (theirs := set(rows.get(key, ())) - own) and theirs.isdisjoint(then) and content_of.get(key) not in seen
     }
+
+
+def _members_of(rekordbox: playlist_pair.Playlist) -> dict[str, set[str]]:
+    """Each content row's memberships in the playlist now."""
+    its: dict[str, set[str]] = {}
+    for content_id, row_id in rekordbox.memberships():
+        its.setdefault(content_id, set()).add(row_id)
+    return its
+
+
+def _left_alone(
+    reader: _Reader,
+    held: Any,
+    rekordbox: playlist_pair.Playlist,
+    *,
+    tracks: Mapping[str, Any],
+    unread: Mapping[str, Any],
+    links: Mapping[str, str],
+    live: Mapping[str, playlist_pair.Row],
+    whole: bool,
+) -> dict[str, str]:
+    """Each row a sync left here when its track was taken off the account, with that track (R-3384).
+
+    A PERSON'S LATER WORD WINS: only while each of its memberships is one that sync left, its file has
+    the ISRC it had, where both read, and the account lists neither that track nor another of the
+    recording, by a link or an ISRC. Any other is matched as ever.
+    """
+    if held is None:
+        return {}
+    its, rows = _members_of(rekordbox), playlist_pair.by_content(rekordbox.rows)
+    codes = {match.isrc_token(one.get("isrc")) for one in tracks.values()}
+    codes |= {match.isrc_token(one.isrc) for one in unread.values()}
+    files_left = dict(held.files_left)
+    if whole:
+        files_left.update(_beside_no_linked(reader, held, rows, its, live=live, listed={*tracks, *unread}))
+    found = {}
+    for content_id, row in rows.items():
+        for track, left in files_left.items():
+            if not its[content_id] <= set(left):
+                continue
+            code = _code(reader.cfg, row)
+            was = {left[row_id] for row_id in its[content_id]} | {code}
+            releases = {track, *(one for one, linked in links.items() if linked == content_id)}
+            if len(was - {""}) <= 1 and releases.isdisjoint({*tracks, *unread}) and not codes & (was - {""}):
+                found[content_id] = track
+    return found
+
+
+def _beside_no_linked(
+    reader: _Reader,
+    held: Any,
+    rows: Mapping[str, playlist_pair.Row],
+    its: Mapping[str, Collection[str]],
+    *,
+    live: Mapping[str, playlist_pair.Row],
+    listed: Collection[str],
+) -> dict[str, dict[str, str]]:
+    """The memberships of two files or more of a track a person took off the account, the one its link names not here (R-3384).
+
+    The last whole sync's snapshot has each as a row of no track, that link naming another, so the
+    first would read as an addition. None is taken out. Only files that sync held, whose ISRC is the
+    linked one's still, and a track the service offers: one it withdrew is kept as ever (U1112). NOT WHERE
+    THE LINKED FILE HAS ANOTHER RELEASE TOO, which may be on the account and bring that file back.
+    """
+    then = {member.row_id for member in held.rekordbox or ()}
+    releases = Counter(held.links.values())
+    found = {}
+    for track in set(held.matched).intersection(held.account or ()).difference(listed, held.kept_off):
+        linked = held.links.get(track, "")
+        code = _code(reader.cfg, live[linked]) if linked in live and linked not in rows else ""
+        if not code or releases[linked] > 1:
+            continue
+        here = [
+            one for one in held.matched[track] if one in rows and its[one] <= then and _code(reader.cfg, rows[one]) == code
+        ]
+        if len(here) > 1 and reader.remote.track_offered(track) is True:
+            found[track] = {row_id: code for one in here for row_id in its[one]}
+    return found
+
+
+def _files_left(
+    cfg: config.Config,
+    held: Any,
+    rekordbox: playlist_pair.Playlist,
+    alone: Mapping[str, str],
+    second: Mapping[str, str],
+    *,
+    content_of: Mapping[str, str],
+    gone: Collection[str],
+) -> dict[str, dict[str, str]]:
+    """The memberships this sync leaves in rekordbox without their track, by that track (R-3384).
+
+    Those left ``alone`` before, and each ``second`` row of a track whose first is taken out now, the
+    account having lost it. NONE OF A TRACK A FILE WAS PUT IN FOR SINCE THE LAST WHOLE SYNC, the first
+    or another: that may be from after the track went, so a person's to have back on both sides.
+    """
+    then = {member.row_id for member in (held.rekordbox if held is not None else None) or ()}
+    its = _members_of(rekordbox)
+    put_in = {track for row, track in second.items() if not its[row] <= then}
+    put_in |= {track for track in second.values() if not its[content_of[remote_key(track)]] <= then}
+    went = {row: track for row, track in second.items() if remote_key(track) in gone and track not in put_in}
+    found: dict[str, dict[str, str]] = {}
+    for row in rekordbox.rows:
+        if track := {**alone, **went}.get(row.content_id):
+            # One that does not read now keeps what it said.
+            was = held.files_left.get(track, {}).get(row.row_id, "")
+            found.setdefault(track, {})[row.row_id] = _code(cfg, row) or was
+    return found
 
 
 def _copies_added(

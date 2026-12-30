@@ -775,6 +775,15 @@ the account once more it goes, and taken out of rekordbox it counts from then. A
 syncs, the same one or another of the track's recording, leaves a removed membership the snapshot never held, whose moment
 is that person's.
 
+## And a row left without its track is remembered as left, or the next match gives the track back (R-3384, 2026-12-30)
+
+One of two files of a recording is read as the track and the other as a row with none. The first goes with the track, and the
+snapshot then holds the other as a row the account never had, so the next sync matched it anew and put the track back. No
+snapshot of the two sides can say otherwise, since neither side holds the track: the pair's record keeps the membership left,
+by its track (`Pair.files_left`), and `pair_plan._left_alone` reads it with no track until a person changes something, which
+is a new membership, another ISRC, or the recording listed on the account again. A row with no track is never taken out by the
+merge, so the mark can only keep a track off the account and never a row out of rekordbox.
+
 ## And an addition is asked of the track, never of the row that carries it (R-3354, 2026-12-30)
 
 A row put in again was read as a person's addition by its new membership, and only of a content row the snapshot held.
