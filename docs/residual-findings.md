@@ -3213,6 +3213,8 @@ The other way, a row a person did place there goes to Tidal's place, as before R
 
 **Closes when:** a sync that keeps a membership says whether its track was on Tidal then, so a copy put in after is told from one before. An issue, though a sync that skipped Tidal has to come between, since the track is left on neither playlist. One card carries it with the file put in again beside the first and seen by two such syncs, which the same mark would cure.
 
+**Closed 2026-12-30, #2113.** A sync that keeps a membership says whether it was first seen once every track of its row was known to be taken off Tidal, and one that was reads as put in since (`pairs.Pair.stood_off`, `pair_write._rows_off`, `docs/restart/r3397.md`). So a second copy of the file the link does not name stays past a sync that skipped Tidal or stopped. Where another release of the recording names the file, or an older version's sync saw it, it goes as before.
+
 ---
 
 ## R-3394. A second file of a recording added after its track was taken off Tidal is taken out past a sync that skipped Tidal, where another release of the recording is still listed there
@@ -3262,6 +3264,8 @@ The other way, a row a person did place there goes to Tidal's place, as before R
 **Measured cost.** Driven on fakes through `sync pair`, the same before R-3386: a pair synced as 1, 2, 3, 4; 9, of 3's recording, added beside 3; a sync that skipped rekordbox; `t3` taken off Tidal; 9 taken out and put in again; a sync that skipped Tidal, which takes 3 out. The next whole sync takes 9 out, and neither playlist has the track; its file and its row in the collection stay. With either sync alone 9 stays. `test_one_put_in_again_beside_the_first_and_seen_again_after_goes_as_it_did` pins it.
 
 **Closes when:** the second sync says which of the file's memberships stood while its track was on Tidal. Not keeping them was built three ways and taken out: where Tidal lists another release of the recording it brought back a track taken off. An issue, though two such syncs have to come between, since the track is left on neither playlist. One card carries it with the second copy of a file the track's link does not name.
+
+**Closed 2026-12-30, #2113.** A sync that keeps a membership says whether it was first seen once every track of its row was known to be taken off Tidal, and one that was reads as put in since (`pairs.Pair.stood_off`, `pair_write._rows_off`, `docs/restart/r3397.md`). So a file put in again beside the first stays though two such syncs saw it. Where another release of the recording names the file, or an older version's sync saw it, it goes as before.
 
 ---
 
