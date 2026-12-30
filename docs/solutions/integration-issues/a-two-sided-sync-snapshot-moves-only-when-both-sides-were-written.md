@@ -790,6 +790,17 @@ thing (R-3382, 2026-12-30): where it read both sides whole, they stand as the sn
 the record names none of (`pair_write.keep_rows_read`), as a snapshot taken then would. Without that a pair an older version
 recorded never left that state while nothing changed in it.
 
+## And a copy no sync has seen is an addition though another still stands (R-3383, 2026-12-30)
+
+That question misses a second copy of a row still standing, whose first membership is the snapshot's. So each row is asked too
+whether a copy of it stands that no sync has seen, beside one that a sync has (`pair_plan._copies_added`): a track held twice
+that lost one has none. Ask which copy, never how many: the first build counted them, and one lost hid another added, so a
+track a person put in left both sides with no sync skipped. What a sync that skipped a side or
+stopped saw is again on no snapshot, and `Pair.matched` names rows and not memberships, so the record keeps the memberships such
+a sync read beside their tracks (`Pair.stood`), empty at each snapshot. The row is then asked for by the key this plan reads it
+under (`content_of`): one put in for another is its track there, while the link still names the first. A record without that list, from an older version,
+says nothing of what was seen, and is not read as an empty one until a sync of both sides has read them as the snapshot has them.
+
 ## And a track the snapshot's own sync added is dated by the answer to that add, read on one clock (R-3355, 2026-12-29)
 
 A whole sync records the dates its list gave, so a track it added is in the snapshot with none, and until the next whole

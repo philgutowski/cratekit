@@ -232,6 +232,7 @@ def keep_rows_read(cfg: config.Config, planned: Iterable[PairPlan]) -> None:
         if held is None or one.withheld or one.own_adds_awaited:
             continue
         store.began_rows(one.target.account_id, _matched_now(one, held, held.rekordbox or ()))
+        store.began_copies(one.target.account_id)
 
 
 def _stand_as(
@@ -1357,6 +1358,10 @@ def apply_pair(
                 }
                 for track, rows in one.rows_for.items()
             },
+        )
+        # R-3383. AND EACH COPY OF ONE, which a later sync would read as added since.
+        pairs.PairStore(cfg).saw_copies(
+            one.target.account_id, [(row, row_id) for row, row_id in one.rekordbox_before if row not in after]
         )
 
     # R-3044. A PAIR WHOSE ACCOUNT ORDER IS WRITTEN keeps it whether or not one did before.

@@ -3085,6 +3085,8 @@ The other way, a row a person did place there goes to Tidal's place, as before R
 
 **Closes when:** a copy added since the last whole sync counts as the addition it is, though another still stands, and a track that lost one of two copies still counts as none. An issue: a track a person put in leaves both playlists.
 
+**Closed 2026-12-30, #2105.** Each row is asked whether a copy of it stands that no sync has seen, beside one that a sync has (`pair_plan._copies_added`, `docs/restart/r3383.md`). Such a copy is the person's addition, and its track stays on both sides. A track that lost one of two copies has none. What a sync that skipped a side or stopped saw is kept in the pair's record (`pairs.Pair.stood`), and a record that does not say it ends as before. What a sync did not write down is filed apart.
+
 ---
 
 ## R-3384. Where two files of one recording stand in a paired playlist and the track is taken off Tidal, the sync after next puts it back there for the file left
