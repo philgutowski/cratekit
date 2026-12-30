@@ -23,6 +23,7 @@ from tests import _today
 from tests.cli_drive import drive
 from tests.test_genre_favorites import AFRO, DEEP
 from tests.test_peak_swipe import _in
+from tests.test_routing_workers import _calibrated
 from tests.test_swipe_apply import _answer, _database, _file, _gated
 from tests.test_swipe_apply import on as on  # noqa: PLC0414
 from tests.test_swipe_apply_energy import APPLIED, _energy_states, _held_vocal, _record
@@ -172,6 +173,28 @@ def test_a_track_dragged_after_the_answer_stays_where_it_was_dragged(marked, tmp
     _stands(cfg, energies.IN_BAND)
 
 
+def test_a_band_joined_since_the_answer_keeps_every_place(marked, tmp_path, offline):
+    """Low held it before the answer, High since: what the person last did is not undone."""
+    cfg, ids = marked
+    _move(cfg, "1", ids["Med"], ids["Low"])
+    _also_in(cfg, "1", ids["High"])
+    _put(cfg)
+    _sql(cfg, f"UPDATE {rb_writer.MEMBERSHIP_TABLE} SET created_at = '2026-11-21 10:00:00.000 +00:00' "
+              "WHERE ContentID = '1' AND PlaylistID = ?", ids["High"])
+    _record(tmp_path, cfg, ("1", "energy", "medium"))
+    _stands(cfg, energies.IN_BAND)
+
+
+def test_a_marked_track_in_its_band_is_no_effect_though_its_vocals_file_it_otherwise(marked, tmp_path, offline):
+    """A calibration reads it out of ``with vox``, which is no band: the answer is about energy."""
+    cfg, _ids = marked
+    _held_vocal(cfg, 4)
+    _calibrated(cfg)
+    _put(cfg)
+    _record(tmp_path, cfg, ("1", "energy", "medium"))
+    _stands(cfg, energies.IN_BAND)
+
+
 def test_a_dragged_track_whose_band_the_tree_holds_twice_stays_where_it_is(marked, tmp_path, offline):
     """Which of the two is meant cannot be told, so the track is not taken out of Low for neither."""
     cfg, ids = marked
@@ -236,14 +259,18 @@ def test_a_tree_that_cannot_be_read_leaves_the_answer_as_it_was(
     _stands(cfg, why)
 
 
+def _unreadable_calibration(cfg) -> None:
+    path = config.state_path(metadata_cli.STATE_KEY_VOCAL_CALIBRATION, cfg)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("not json", encoding="utf-8")
+
+
 def test_a_calibration_that_cannot_be_read_holds_back_no_other_answer(marked, tmp_path, offline):
     """The dragged track's answer stands as it was, and the Peak answer beside it, which reads
     no calibration, is written as ever."""
     cfg, ids = marked
     _move(cfg, "1", ids["Med"], ids["Low"])
-    path = config.state_path(metadata_cli.STATE_KEY_VOCAL_CALIBRATION, cfg)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("not json", encoding="utf-8")
+    _unreadable_calibration(cfg)
     _put(cfg)
     _record(tmp_path, cfg, ("1", "energy", "medium"), ("2", "energy", "peak"))
 
@@ -254,6 +281,22 @@ def test_a_calibration_that_cannot_be_read_holds_back_no_other_answer(marked, tm
     assert code == int(ExitCode.OK), out
     assert _in(cfg, "1") == _in_deep("Low")
     assert _in(cfg, "2") == _in_deep(PEAK)
+
+
+def test_a_dragged_peak_track_goes_back_beside_a_band_that_waits(banded, tmp_path, offline):
+    """The other way round: the band answer waits for the calibration, and Peak is written."""
+    cfg, _ids = banded
+    assert tags.write_tags(_file(cfg, "1"), {"peakhand": MARKED})
+    _unreadable_calibration(cfg)
+    _put(cfg)
+    _record(tmp_path, cfg, ("1", "energy", "peak"), ("2", "energy", "high"))
+
+    refused = _gated()
+    assert (_item(refused, "2")["action"], _item(refused, "2")["why"]) == (plan.LEFT, energies.NO_TREE)
+    code, out = _answer(refused)
+
+    assert code == int(ExitCode.OK), out
+    assert _in(cfg, "1") == _in_deep(PEAK) and _in(cfg, "2") == _in_deep("Med")
 
 
 def test_a_dragged_track_is_moved_beside_an_ordinary_answer(marked, tmp_path, offline):
