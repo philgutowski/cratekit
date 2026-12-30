@@ -24,7 +24,18 @@ from tests.test_rebuild import cfg as cfg  # noqa: PLC0414
 from tests.test_rebuild import gates_pass as gates_pass  # noqa: PLC0414
 from tests.test_rebuild import library as library  # noqa: PLC0414
 from tests.test_sync_pair_after_restore import _copy, _put_back, _restored
-from tests.test_sync_pair_rename import ACCOUNT, VERB, gate, held, message, name, quiet, rows, tidal
+from tests.test_sync_pair_rename import (
+    ACCOUNT,
+    VERB,
+    approved,
+    gate,
+    held,
+    message,
+    name,
+    quiet,
+    rows,
+    tidal,
+)
 from tests.test_sync_pair_rename import mia as mia  # noqa: PLC0414
 from tests.test_sync_twins import _codes, sync_pair
 from tests.test_sync_twins import db as db  # noqa: PLC0414
@@ -90,9 +101,8 @@ def test_a_name_a_backup_brought_back_follows_the_account_again(world, mia, olde
     assert name(world, mia) == "Mia Warmup"
     tidal(world, now)
     before = rows(world, mia)
-    shown = gate()
-    assert pair_rename.KEPT not in _codes(shown)
-    assert f"renamed in rekordbox from 'Mia Warmup' to '{now}'" in shown["cause"]["detail"]["shown"][f"pair {ACCOUNT}"]
+    said = gate()["cause"]["detail"]["shown"][f"pair {ACCOUNT}"]
+    assert f"renamed in rekordbox from 'Mia Warmup' to '{now}'" in said
     envelope = exited(sync_pair())
     assert pair_rename.KEPT not in _codes(envelope)
     assert name(world, mia) == now and rows(world, mia) == before
@@ -183,30 +193,82 @@ def test_a_pair_recorded_before_the_change_keeps_the_name_that_stands(world, mia
 # Beside them
 
 
-def test_a_name_back_on_a_database_nothing_told_was_replaced_stands(world, mia, older, monkeypatch):
+def test_a_name_back_on_a_database_nothing_told_was_replaced_follows_too(world, mia, older, monkeypatch):
+    """The row says it alone, so it says it after the first sync has remembered the pair anew as well."""
     monkeypatch.setattr(pair_forget, "current", lambda _store, document, _db: document)
     back(world, "copy", older)
-    with world.opened() as db:
-        assert playlist_pair.row_state(db, mia) == held(world).given[0]
-    assert pair_rename.KEPT in _codes(exited(drive(VERB)))
-    assert name(world, mia) == "Mia Warmup" and not held(world).forgotten
+    exited(sync_pair())
+    assert name(world, mia) == "Mia Peak" and held(world).own_name == ""
 
 
-@pytest.mark.parametrize("typing", [False, True])
-def test_rekordbox_skipped_at_the_first_sync_leaves_the_rename_owed(world, mia, older, typing):
-    back(world, "restore", older)
+def skipping(w) -> None:
+    """A sync with the rekordbox side skipped and the account's written."""
     run_id = gate()["run_id"]
     for one, said in ((pair_cli.REKORDBOX_GATE, "skip"), (pair_cli.ACCOUNT_GATE, "apply")):
         exited(pair_decide([run_id, one, said, "--actor", "a-person"]))
         code, envelope = drive(["--run", run_id, *VERB])
     assert code == int(ExitCode.OK), envelope
-    assert name(world, mia) == "Mia Warmup" == held(world).name and held(world).forgotten
-    if typing:
-        typed(world, mia, "Mia Peak")
-        assert pair_rename.KEPT not in _codes(exited(sync_pair())) and held(world).own_name == "Mia Peak"
-        tidal(world, "Mia Late")
+
+
+def refused(w) -> None:
+    """A sync whose name another playlist of the folder holds, which then gives it up."""
+    other = w.make("Mia Peak", parent=w.folder()[0])
+    assert pair_rename.REFUSED in _codes(exited(sync_pair()))
+    typed(w, other, "Other")
+
+
+FIRST = pytest.mark.parametrize("first", [skipping, refused, lambda _w: gate()], ids=["skipped", "refused", "gate-left"])
+
+
+@FIRST
+def test_a_first_sync_that_renamed_nothing_leaves_the_rename_owed(world, mia, older, first):
+    back(world, "restore", older)
+    first(world)
+    assert name(world, mia) == "Mia Warmup"
     exited(sync_pair())
     assert name(world, mia) == "Mia Peak"
+
+
+@FIRST
+def test_the_name_brought_back_typed_after_that_first_sync_stands(world, mia, older, first):
+    back(world, "restore", older)
+    first(world)
+    typed(world, mia, "Mia Middle")
+    typed(world, mia, "Mia Warmup")
+    assert pair_rename.KEPT in _codes(exited(sync_pair()))
+    assert name(world, mia) == "Mia Warmup" == held(world).own_name
+
+
+def test_the_name_brought_back_typed_since_the_gate_refuses_with_nothing_written(world, mia, older):
+    back(world, "restore", older)
+    write = approved()
+    typed(world, mia, "Mia Middle")
+    typed(world, mia, "Mia Warmup")
+    stale = drive(write)[1]
+    assert stale["cause"]["reason"] == "decision-stale", stale
+    assert "was renamed in rekordbox since" in stale["cause"]["message"]
+    assert name(world, mia) == "Mia Warmup"
+
+
+def test_a_backup_of_the_name_typed_put_back_after_one_of_the_name_given_stands(world, mia, older):
+    """Two backups, the name of each ``Mia Warmup``, the first given by Cratekit and the second typed."""
+    typed(world, mia, "Mia Warmup")
+    persons = kept(world)
+    back(world, "copy", older)
+    gate()
+    back(world, "copy", persons)
+    assert pair_rename.KEPT in _codes(exited(sync_pair()))
+    assert name(world, mia) == "Mia Warmup"
+
+
+def test_the_name_the_last_sync_gave_typed_after_the_restore_follows(world, mia, older):
+    """As typing a twin's Tidal name back does with no restore (U1238)."""
+    back(world, "restore", older)
+    gate()
+    typed(world, mia, "Mia Peak")
+    exited(sync_pair())
+    renamed(world, "Mia Late")
+    assert name(world, mia) == "Mia Late" and held(world).own_name == ""
 
 
 def test_the_later_database_put_back_after_the_older_one_follows_too(world, mia, older):
@@ -266,3 +328,27 @@ def test_the_store_keeps_the_last_rows_given_and_reads_damage_as_none(cfg):
         raw["pairs"]["a"]["given"] = damaged
         path.write_text(json.dumps(raw))
         assert store.get("a").given == ()
+
+
+def test_a_name_typed_under_a_number_given_out_twice_stands(world, mia):
+    """The copy gives the number of the later rename out again, to a person typing that very name."""
+    found = kept(world)
+    renamed(world, "Mia Peak")
+    renamed(world, "Mia Late")
+    peak = next(state for one, state in held(world).given if one == "Mia Peak")
+    back(world, "copy", found)
+    typed(world, mia, "Mia Peak")
+    with world.opened() as db:
+        now = playlist_pair.row_state(db, mia)[1]
+    assert now.split(" ", 1)[0] == peak.split(" ", 1)[0] and now != peak
+    assert pair_rename.KEPT in _codes(exited(sync_pair()))
+    assert name(world, mia) == "Mia Peak" == held(world).own_name
+
+
+def test_a_name_typed_as_the_write_begins_is_never_kept_as_cratekits(world, mia, monkeypatch):
+    tidal(world, "Mia Peak")
+    write = approved()
+    typed(world, mia, "Mia Floor")
+    monkeypatch.setattr(pair_rename, "moved", lambda _db, _one: "")
+    assert drive(write)[1]["cause"]["reason"] == "decision-stale"
+    assert held(world).given == () and name(world, mia) == "Mia Floor"

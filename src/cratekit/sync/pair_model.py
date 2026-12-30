@@ -828,9 +828,11 @@ class PairPlan:
     name_own: str = ""
     name_kept: str = ""
     #: The account name a rename an earlier command noted left the twin with, ``""`` where that
-    #: rename never landed, None where none was noted. Or the name Cratekit gave it that an older
-    #: database brought back (R-3336).
+    #: rename never landed, None where none was noted.
     name_landed: str | None = None
+    #: R-3336. The state of the twin's row where an older database brought its name back, which a
+    #: rename holds it to, or empty.
+    name_state: str = ""
 
     @property
     def kept_off(self) -> tuple[str, ...]:
