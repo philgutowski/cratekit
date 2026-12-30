@@ -177,7 +177,7 @@ def test_one_that_says_no_isrc_now_stays_left(left):
     _ends(left, "1", "2", "4", "9", "5", tidal=(*OFF, "5"))
     left.world.sql("UPDATE djmdContent SET ISRC = ? WHERE ID = '9'", isrc("6"))
     left.world.account.catalog["9"] = "t6"
-    _ends(left, "1", "2", "4", "9", "5", tidal=(*OFF, "5", "6"))
+    _ends(left, "1", "2", "4", "9", "5", tidal=(*OFF, "6", "5"))
 
 
 def test_a_record_that_names_no_file_left_reads_as_before(left, cfg):
