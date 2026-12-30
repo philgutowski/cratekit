@@ -2920,3 +2920,39 @@ The other way, a row a person did place there goes to Tidal's place, as before R
 **Measured cost.** Driven on a disposable library: the answer alone, `crate swipe apply`, then a change to another row, three rounds. Each time the count read one answer waiting on a person until the next plan, which found nothing to do and put it back to none. With the record deleted the count read none, and the next `crate swipe apply` offered to add `vox`. Nothing is written wrongly, and an approved pass that writes anything settles the answer.
 
 **Closes when:** the reason rests on the row's own vocal tags and record rather than on the whole database, or an answer of no effect is settled with no gate. Ledger only.
+
+---
+
+## R-3371. A newer database put back after a sync has read an older one keeps a twin's name where its row was changed since its rename
+
+**Found:** at the last reading of the review of R-3336, #2084, 2026-12-30.
+
+**The mechanism.** The first plan after an older database is put back records the name it brought back in place of the later one the pair held (`Pair.name_state`). When the later database then comes back, its twin is read as Cratekit's only by a row kept at its rename, so one changed since, or whose rename landed in a command that failed before it was kept, is a doubt and its name stands. Before R-3336 the first of these followed, since the pair had been left with the later name.
+
+**Measured cost.** Driven on fakes: an older copy, a rename, the row's number moved on by hand in the table, a newer copy, the older one put back and `sync pair` run to its gate, the newer one put back and the Tidal playlist renamed. The twin keeps its name, said once with the way out. With no plan between the two it follows. No track is touched, and what rekordbox itself stamps on the row was not measured.
+
+**Closes when:** a sync that finds a twin under its recorded name keeps the row's state then, as for a twin moved between the backup and its rename. Ledger only: two restores in the wrong order and a changed row, for one name that is said.
+
+---
+
+## R-3372. After a restore, a twin moved in the playlist tree between the backup and its rename keeps the name the backup gave it
+
+**Found:** at the build of R-3336, #2084, 2026-12-30.
+
+**The mechanism.** A rename keeps the twin's row as it stood just before it and just after (`Pair.given`): the name, the number and the time stamped on the row. A row changed after the backup and before the rename, as when the twin is dragged to another place in its folder, has other stamps than the one the backup brings back, so `pair_rename._brought_back` cannot tell that row from one a person named, and the name stands as before R-3336.
+
+**Measured cost.** The rule driven on fakes, a row whose stamps differ standing with its name. What rekordbox itself stamps on a row dragged in the tree, or on those it passes, was not measured. The twin keeps a name of its Tidal playlist's from before, said once by `sync-pair-name-kept`, until it is given the Tidal name by hand. No track is touched.
+
+**Closes when:** a sync that finds a twin still under its recorded name keeps the row's state then too. Ledger only: the cost is one name, and the message, that it is not the one the account last gave, is true.
+
+---
+
+## R-3373. After a restore, a twin given by hand the name the last sync left it with takes its Tidal playlist's newer name
+
+**Found:** at round one of the review of R-3336, #2084, 2026-12-30.
+
+**The mechanism.** `pair_rename.decide` reads a twin that carries the name its pair last recorded as following the account, which is also how a person has it follow again (U1238). After an older database is put back the twin carries another name, so that name on it was typed, and where that was before the first sync after the restore and the Tidal playlist was renamed since, the two are not told apart. From that first sync on the name stands. The same with no restore, where a person renames the twin and then gives it that name back between two syncs.
+
+**Measured cost.** Driven on fakes, the same before R-3336: a twin last recorded as `Mia Dawn`, an older copy put back, the Tidal playlist renamed `Mia Late`, `Mia Dawn` typed on the twin, and the next sync renamed it. The gate lists the rename before anything is written, and no track is touched.
+
+**Closes when:** Phillip says a name typed that is the last one Tidal gave should stand, and the row's state (`Pair.given`) is read for it. Ledger only: it takes exactly that one name, and giving it is the documented way to have a twin follow.
