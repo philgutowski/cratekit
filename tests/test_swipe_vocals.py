@@ -750,7 +750,7 @@ def _read_by_a_person(cfg, answer_id: str) -> tuple[tuple[str, str], tuple[str, 
     (verdict,) = [one for one in out["data"]["items"] if one["id"] == answer_id]
     sent = json.loads(service.App(cfg)._history(phone="phone-a", query={}).body)["answers"]
     (shown,) = [one for one in sent if one["id"] == answer_id]
-    return (verdict["state"], verdict["reason"]), (shown["state"], shown["reason"])
+    return (verdict["state"], verdict["waits"] or verdict["reason"]), (shown["state"], shown["reason"])
 
 
 def test_a_vocals_answer_over_a_vox_taken_off_by_hand_settles_with_why_and_adds_nothing(
@@ -865,7 +865,11 @@ def test_a_no_vocals_answer_over_a_vox_put_on_by_hand_takes_it_off(tree, db, on,
     cfg = on
     _library(tree, db, cfg)
     _record(tmp_path, cfg, ("2", "vocals", YES), ("2", "vocals", NO))
-    assert drive(["metadata", "mytags-vocals"])[0] == int(ExitCode.OK)
+    db = rb_writer.open_db(cfg.library.db_path, unlock=False, cfg=cfg)
+    try:
+        mytags.answered_and_recorded(cfg, db)  # the row seen with no tag, before the hand change
+    finally:
+        rb_writer.close_db(db)
     assert _vocals_baseline(cfg)["2"] == ()
     _put_on_by_hand(cfg, "2")
     code, out = _answer(_gated())
