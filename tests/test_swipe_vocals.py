@@ -829,6 +829,60 @@ def test_only_a_vox_taken_off_by_hand_rests_on_the_database_of_the_no_effect_rea
         why: frozenset({left.DATABASE}) if why == vocals.TAKEN_OFF else frozenset() for why in reasons}
 
 
+def _phone_and_standing(cfg) -> tuple[dict[str, str], dict[str, str]]:
+    """The phones' answers ``mytags-vocals`` reads, and those with the hand changes over them."""
+    with rb_writer.read_only_copy(cfg.library.db_path, cfg=cfg) as copy:
+        return mytags.hand_answers(cfg, copy), dict(mytags.standing_answers(cfg, copy))
+
+
+def test_a_vocals_answer_settled_over_a_vox_taken_off_stands_once_the_tag_is_put_back(
+    tree, db, on, tmp_path, offline
+):
+    """``mytags-vocals`` reads the hand No while it holds and the person's Vocals after it."""
+    cfg = on
+    _library(tree, db, cfg)
+    _tagged_by_cratekit(tmp_path, cfg, "2")
+    _take_off_by_hand(cfg.library.db_path, "2")
+    _record(tmp_path, cfg, ("2", "vocals", YES), ("1", "vocals", YES), first=1)
+    code, out = _answer(_gated())
+    assert code == int(ExitCode.OK), out
+    assert _states(cfg)["2"] == ("no effect", vocals.TAKEN_OFF)
+    assert _phone_and_standing(cfg) == ({"1": YES, "2": YES}, {"1": YES, "2": NO})
+    _put_on_by_hand(cfg, "2")
+    assert _phone_and_standing(cfg)[1] == {"1": YES, "2": YES}
+
+
+def test_a_vox_alone_taken_off_by_hand_settles_the_answer_and_leaves_the_gender(
+    tree, db, on, tmp_path, offline, monkeypatch
+):
+    cfg = on
+    _library(tree, db, cfg)
+    monkeypatch.setattr(tags, "read_voxgender_from_file", lambda _path: "F")
+    _tagged_by_cratekit(tmp_path, cfg, "2")
+    _take_off_by_hand(cfg.library.db_path, "2", metadata_cli.VALUE_VOX)
+    _record(tmp_path, cfg, ("2", "vocals", YES), first=1)
+    code, out = drive(["swipe", "apply"])
+    assert code == int(ExitCode.OK), out
+    (item,) = out["data"]["items"]
+    assert (item["action"], item["why"]) == (plan.NO_EFFECT, vocals.TAKEN_OFF)
+    assert _carried(cfg.library.db_path, "2") == {"female vox"}
+
+
+def test_a_vox_taken_off_by_hand_is_the_reason_where_no_my_tag_can_be_made(
+    tree, db, on, tmp_path, offline, monkeypatch
+):
+    cfg = on
+    _library(tree, db, cfg)
+    _tagged_by_cratekit(tmp_path, cfg, "2")
+    _take_off_by_hand(cfg.library.db_path, "2")
+    monkeypatch.setattr(rb_writer, "my_tag_writable", lambda _db: False)
+    _record(tmp_path, cfg, ("2", "vocals", YES), first=1)
+    code, out = drive(["swipe", "apply"])
+    assert code == int(ExitCode.OK), out
+    assert [(one["action"], one["why"]) for one in out["data"]["items"]] == [
+        (plan.NO_EFFECT, vocals.TAKEN_OFF)]
+
+
 def test_a_vox_taken_off_by_hand_gains_no_gender_from_a_vocals_answer(
     tree, db, on, tmp_path, offline, monkeypatch
 ):

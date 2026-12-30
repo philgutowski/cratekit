@@ -64,6 +64,33 @@ old = '''if value not in now and value not in gone)'''
 new = '''if value not in now)'''
 
 [[rows]]
+id = "A8_only_a_bare_row"
+description = "plan_vocals: say it only where the row carries no vocal value at all"
+file = "src/cratekit/swipe/vocals.py"
+surface = "user"
+tests = ["tests/test_swipe_vocals.py::test_a_vox_alone_taken_off_by_hand_settles_the_answer_and_leaves_the_gender"]
+old = '''if metadata_cli.VALUE_VOX in gone:'''
+new = '''if metadata_cli.VALUE_VOX in gone and not now:'''
+
+[[rows]]
+id = "A9_only_where_writable"
+description = "plan_vocals: say it only where a My Tag can be made"
+file = "src/cratekit/swipe/vocals.py"
+surface = "user"
+tests = ["tests/test_swipe_vocals.py::test_a_vox_taken_off_by_hand_is_the_reason_where_no_my_tag_can_be_made"]
+old = '''if metadata_cli.VALUE_VOX in gone:'''
+new = '''if metadata_cli.VALUE_VOX in gone and rb_writer.my_tag_writable(db):'''
+
+[[rows]]
+id = "A10_answer_dropped"
+description = "hand_answers: an answer settled over a vox taken off stands for nothing once the tag is back"
+file = "src/cratekit/swipe/vocals.py"
+surface = "user"
+tests = ["tests/test_swipe_vocals.py::test_a_vocals_answer_settled_over_a_vox_taken_off_stands_once_the_tag_is_put_back"]
+old = '''(one.state is answers.State.NO_EFFECT and one.reason != TAKEN_OFF)'''
+new = '''one.state is answers.State.NO_EFFECT'''
+
+[[rows]]
 id = "B1_rests_on_nothing"
 description = "RESTS: the reason stands whatever changes in rekordbox"
 file = "src/cratekit/swipe/apply.py"

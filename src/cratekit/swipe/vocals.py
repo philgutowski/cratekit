@@ -143,11 +143,13 @@ def hand_answers(db: Any, history: Sequence[answers.Recorded]) -> dict[str, str]
     PLAN'S: an answer settled as of no effect stands for nothing, and one on a
     row gone or no longer the track the phone was shown is not read, so the two
     paths never disagree about an answer. No earlier answer is read in its place.
+    ONE SETTLED AS :data:`TAKEN_OFF` IS READ: the hand change outranks it while it
+    holds, and once the person puts ``vox`` back it stands as they gave it (R-3366).
     """
     found: dict[str, str] = {}
     for content_id, held in answers.latest(history).items():
         one = held.vocals
-        if one is None or one.state is answers.State.NO_EFFECT:
+        if one is None or (one.state is answers.State.NO_EFFECT and one.reason != TAKEN_OFF):
             continue
         row = db.get_content(ID=content_id)
         if row is None or trees.soft_delete_marker(row) or not plan._shown(one.answer, row):

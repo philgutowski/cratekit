@@ -4357,8 +4357,8 @@ crate swipe unheart
   (R-3366): `crate swipe verdicts` and the phone's History say the tag was taken
   off by hand, and that adding `vox` to the track in rekordbox puts it back. On
   its own such an answer opens no gate, and waits with that reason beside it
-  until a pass that writes settles it. From then on `metadata mytags-vocals`
-  reads the hand
+  until a pass a person approves writes something and settles it; an unattended
+  pass leaves it. From then on `metadata mytags-vocals` reads the hand
   answer before the score, so it never adds `vox` back over a No, and its
   plan marks each decided row with `decided`. Where the row files follows the
   tag through the verbs that already read it, `route resort` among them.
@@ -4938,7 +4938,8 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   off in rekordbox since Cratekit last wrote or saw the row reads "by hand". An answer you give reads "you", and one set by hand before reads "by
   hand" (U1247); either way "now" goes, and where you gave the other answer the dashed
   outline stays on the one the track had. A hand answer outranks the one it had from
-  the moment the Mac records it, and `crate swipe apply` sets the tag. The genre button verifies the genre with
+  the moment the Mac records it, and `crate swipe apply` sets the tag, unless you took
+  `vox` off by hand (R-3366). The genre button verifies the genre with
   a tap; the button beside it opens every genre folder to choose another,
   the non electronic ones included (U1065): each genre bucket in the
   taxonomy's order, then NonElectronic's folders (Classical, Rock, Pop and
