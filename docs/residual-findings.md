@@ -3237,6 +3237,8 @@ The other way, a row a person did place there goes to Tidal's place, as before R
 
 **Closes when:** such a sync does not name as seen a row whose track the account did not list and it cannot say was withdrawn, with a track the service withdrew and offers again still no person's removal (R-3095). An issue, though it needs that one sync between, since the track is left on neither playlist.
 
+**Closed 2026-12-30, #2114.** A sync over a list short of Tidal's count, or with no answer on whether Tidal offers the track, names no row beside a track its list has not, but for the one the track's link names (`pair_write._perhaps_put_in_since`, `docs/restart/r3395.md`). `tests/test_sync_pair_seen_short_list.py` drives it. A file an earlier sync had named, put in again before such a sync, ends as it did, and is filed apart.
+
 ---
 
 ## R-3396. A track taken off Tidal comes back once where a file put in for another of its recording, and seen by a sync that skipped a side or stopped, was taken out and put in again just before
