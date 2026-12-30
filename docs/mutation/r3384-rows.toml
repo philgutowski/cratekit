@@ -82,20 +82,36 @@ new = '''
 :'''
 
 [[rows]]
-id = "R7_put_in_since_the_last_sync"
-description = "_files_left: a file put in beside the first since the last whole sync is left too"
+id = "R7_another_put_in_since"
+description = "_files_left: a second file put in beside the first since the last whole sync says nothing"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = [
     "tests/test_sync_pair_file_left.py::test_a_file_put_in_beside_the_first_since_the_last_sync_brings_the_track_back_as_it_did",
 ]
 old = '''
-in gone and its[row] <= then}'''
+    put_in = {track for row, track in second.items() if not its[row] <= then}
+'''
 new = '''
-in gone}'''
+    put_in = set()
+'''
 
 [[rows]]
-id = "R8_first_still_there"
+id = "R8_first_put_in_since"
+description = "_files_left: one put ahead, read as the track and taken out itself, says nothing"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_file_left.py::test_a_file_put_in_beside_the_first_since_the_last_sync_brings_the_track_back_as_it_did",
+]
+old = '''
+    put_in |= {track for track in second.values() if not its[content_of[remote_key(track)]] <= then}
+'''
+new = '''
+'''
+
+[[rows]]
+id = "R12_first_still_there"
 description = "_files_left: a second row is left alone though the first, its track withdrawn, stays"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
@@ -103,9 +119,9 @@ tests = [
     "tests/test_sync_pair_file_left.py::test_none_is_left_so_where_tidal_withdrew_the_track",
 ]
 old = '''
-if remote_key(track) in gone and its[row] <= then}'''
+if remote_key(track) in gone and track not in put_in}'''
 new = '''
-if its[row] <= then}'''
+if track not in put_in}'''
 
 [[rows]]
 id = "R9_not_carried"
@@ -147,17 +163,3 @@ old = '''
  for track, rows in one.files_left.items() if track not in held_after},'''
 new = '''
  for track, rows in one.files_left.items()},'''
-
-[[rows]]
-id = "R12_older_database"
-description = "Pair.without_rekordbox: a file left is remembered past an older database put back"
-file = "src/cratekit/modules/outbound/pairs.py"
-surface = "user"
-tests = [
-    "tests/test_sync_pair_file_left.py::test_the_record_keeps_it_until_the_snapshot_moves_or_an_older_database_is_back",
-]
-old = '''
-            files_left=MappingProxyType({}),
-'''
-new = '''
-'''

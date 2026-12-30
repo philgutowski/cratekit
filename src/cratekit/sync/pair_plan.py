@@ -1515,7 +1515,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         content_of=content_of,
         rows_for=rows_for,
         files_left=_files_left(
-            cfg, held, rekordbox, left_alone, second, gone=frozenset(merged.remove_rekordbox)
+            cfg, held, rekordbox, left_alone, second, content_of=content_of, gone=frozenset(merged.remove_rekordbox)
         ),
         rows_put_in={remote_of(key): row for row, (key, _linked) in surely.items()},
         row_marks=playlist_pair.marks(reader.db, {*rows, *(row for one in rows_for.values() for row in one)}),
@@ -1879,17 +1879,20 @@ def _files_left(
     alone: Mapping[str, str],
     second: Mapping[str, str],
     *,
+    content_of: Mapping[str, str],
     gone: Collection[str],
 ) -> dict[str, dict[str, str]]:
     """The memberships this sync leaves in rekordbox without their track, by that track (R-3384).
 
     Those left ``alone`` before, and each ``second`` row of a track whose first is taken out now, the
-    account having lost it. NOT ONE PUT IN SINCE THE LAST WHOLE SYNC, which may be from after the
-    track went, so a person's to have back on both sides.
+    account having lost it. NONE OF A TRACK A FILE WAS PUT IN FOR SINCE THE LAST WHOLE SYNC, the first
+    or another: that may be from after the track went, so a person's to have back on both sides.
     """
     then = {member.row_id for member in (held.rekordbox if held is not None else None) or ()}
     its = _members_of(rekordbox)
-    went = {row: track for row, track in second.items() if remote_key(track) in gone and its[row] <= then}
+    put_in = {track for row, track in second.items() if not its[row] <= then}
+    put_in |= {track for track in second.values() if not its[content_of[remote_key(track)]] <= then}
+    went = {row: track for row, track in second.items() if remote_key(track) in gone and track not in put_in}
     found: dict[str, dict[str, str]] = {}
     for row in rekordbox.rows:
         if track := {**alone, **went}.get(row.content_id):

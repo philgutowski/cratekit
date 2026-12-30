@@ -139,11 +139,23 @@ def test_it_stays_off_past_a_sync_that_skips_a_side(left, skipped):
     _ends(left, "1", "2", "4", "9", tidal=OFF)
 
 
-def test_a_file_put_in_beside_the_first_since_the_last_sync_brings_the_track_back_as_it_did(four):
-    """It may be from after the track went, so it is a person's to have on both sides."""
+@pytest.mark.parametrize("ahead", (False, True), ids=("last", "ahead-of-the-first"))
+def test_a_file_put_in_beside_the_first_since_the_last_sync_brings_the_track_back_as_it_did(four, ahead):
+    """It may be from after the track went, so it is a person's to have on both sides, though put
+    ahead it is read as the track itself and the first is the one left."""
     _another_of_its_recording(four)
     _off_tidal(four)
-    _ends(four, "1", "2", "4", "9", tidal=("1", "2", "4", "3"))
+    if ahead:
+        four.puts("1", "2", "4", "9", "3")
+    _ends(four, "1", "2", "4", "3" if ahead else "9", tidal=("1", "2", "4", "3"))
+
+
+def test_so_does_one_put_in_beside_two(four):
+    """The second stood at the last sync, and the third is the person's."""
+    _beside(four)
+    _off_tidal(four)
+    _another_of_its_recording(four, "8")
+    _ends(four, "1", "2", "4", "9", "8", tidal=("1", "2", "4", "3"))
 
 
 def test_none_is_left_so_where_tidal_withdrew_the_track(four, monkeypatch):
