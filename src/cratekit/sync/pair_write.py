@@ -180,6 +180,7 @@ def _record(
         put_before=one.put_before,
         order_told=order_told,
         matched=matched,
+        put_in=one.rows_put_in,
     )
     if whole:
         _let_go_passed(one.target.account_id, recorded.synced)

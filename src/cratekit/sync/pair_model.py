@@ -677,6 +677,8 @@ class PairPlan:
     #: link names among them whether or not it stands there; and the UUID of each of those rows.
     rows_for: dict[str, tuple[str, ...]] = field(default_factory=dict)
     row_marks: dict[str, str] = field(default_factory=dict)
+    #: R-3320. Of those rows, each put in for the one its track's link names, surely that track's.
+    rows_put_in: dict[str, str] = field(default_factory=dict)
     #: R-3195. The account tracks this sync can say a person took off the account: gone from a list
     #: served whole, a row here read as the track, and the service saying it offers it still.
     person_took: tuple[str, ...] = ()

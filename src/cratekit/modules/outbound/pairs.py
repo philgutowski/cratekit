@@ -96,6 +96,11 @@ def _matched(value: Any) -> Mapping[str, Mapping[str, str]]:
     return MappingProxyType({track: MappingProxyType(dict(rows)) for track, rows in value.items()})
 
 
+def _put_in(value: Any) -> Mapping[str, str]:
+    """The row put in for another each track was surely read as (R-3320), or none where they do not read."""
+    return MappingProxyType(dict(value) if _id_map(value) else {})
+
+
 @dataclass(frozen=True, slots=True)
 class Membership:
     """One rekordbox membership as a snapshot holds it: the track and its row."""
@@ -434,6 +439,11 @@ class Pair:
     #: says nothing of whose it was, and a removal is read as the track's only off one named
     #: alone. Said anew by each snapshot, and empty where none said, as in a record from before.
     matched: Mapping[str, Mapping[str, str]] = field(default_factory=lambda: MappingProxyType({}))
+    #: R-3320. Of those rows, each put in for the one its track's link named, whose match was
+    #: certain as the snapshot was taken, by remote identifier. Kept since neither that link nor
+    #: the row's ISRC can be asked once a row has left the collection. NEVER THE LINKED ROW ITSELF,
+    #: whose file merely imported again reads the same (R-3112). Replaced by each snapshot.
+    put_in: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
     #: R-3281. Each content row a sync took out of rekordbox itself since the snapshot: when that sync
     #: had asked for the account's list that lacked its track, the membership it took out, and once a
     #: sync put the row in again, the one it gave it (:data:`ROW_AT`, :data:`ROW_GONE`,
@@ -523,6 +533,8 @@ class Pair:
             record["order_told"] = True
         if self.matched:
             record["matched"] = {track: dict(rows) for track, rows in sorted(self.matched.items())}
+        if self.put_in:
+            record["put_in"] = dict(self.put_in)
         if self.rows_out:
             record["rows_out"] = {row: dict(said) for row, said in sorted(self.rows_out.items())}
         if self.counted is not None:
@@ -565,6 +577,7 @@ class Pair:
             owed=(),
             order_told=False,
             matched=MappingProxyType({}),
+            put_in=MappingProxyType({}),
             rows_out=MappingProxyType({}),
             order_left=None if order is None else order.without_rekordbox(),
             counted=None,
@@ -903,6 +916,7 @@ class PairStore:
             put_before=tuple(put_before),
             order_told=value.get("order_told", False),
             matched=_matched(value.get("matched")),
+            put_in=_put_in(value.get("put_in")),
             rows_out=MappingProxyType({row: dict(said) for row, said in rows_out.items()}),
             counted=counted,
             forgotten=forgotten,
@@ -1035,7 +1049,7 @@ class PairStore:
         asked: Mapping[str, Mapping[str, str]] | None = None, owed: Sequence[str] = (),
         put_before: Sequence[str] = (),
         ways_before: Sequence[tuple[str, Way]] = (), order_told: bool = False,
-        matched: Mapping[str, Mapping[str, str]] | None = None,
+        matched: Mapping[str, Mapping[str, str]] | None = None, put_in: Mapping[str, str] | None = None,
     ) -> Pair:
         """Record what a side holds now that it was written. A side passed None is kept.
 
@@ -1049,8 +1063,8 @@ class PairStore:
         as ``owed`` (R-3070) replaces the tracks held owed their place, ``ways_before``
         (R-3085) the ways the account's order went before it, ``order_told`` (R-3113)
         what is held of the two orders, ``put_before`` (R-3131) the tracks an order put
-        before one not read and ``matched`` (R-3195) the rows each track was read as, which
-        one that does not say them lets go of.
+        before one not read, ``matched`` (R-3195) the rows each track was read as and ``put_in``
+        (R-3320) those put in for another, which one that does not say them lets go of.
         """
         with self._locked():
             pairs = self._load()
@@ -1095,6 +1109,7 @@ class PairStore:
                 put_before=tuple(put_before) if moved else held.put_before,
                 order_told=bool(order_told) if moved else held.order_told,
                 matched=_matched(matched) if moved else held.matched,
+                put_in=_put_in(put_in) if moved else held.put_in,
                 rows_out=MappingProxyType({}) if moved else held.rows_out,
                 # U1220. ONLY REKORDBOX'S OWN SIDE SAYS IT ANEW.
                 forgotten="" if rekordbox is not None else held.forgotten,

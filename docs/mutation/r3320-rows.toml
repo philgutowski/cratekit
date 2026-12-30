@@ -1,0 +1,158 @@
+name = "r3320"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_said"
+description = "_record: which rows were put in for another and surely their track's is not written down"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_moved.py::test_put_in_for_one_that_has_left_the_collection_it_stays_too", "tests/test_sync_pair_replaced_moved.py::test_with_the_first_gone_from_the_collection_since_it_stays_too"]
+old = '''
+        put_in=one.rows_put_in,
+'''
+new = '''
+'''
+
+[[rows]]
+id = "R2_first_gone"
+description = "_put_in_before: with the first row gone from the collection, the gone one is read as no track"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_moved.py::test_with_the_first_gone_from_the_collection_since_it_stays_too", "tests/test_sync_pair_replaced_gone.py::test_put_in_last_by_hand_it_stays_there"]
+old = '''
+            if track in links or held.put_in.get(track) == stood[0]:'''
+new = '''
+            if track in links:'''
+
+[[rows]]
+id = "R3_first_gone_unsaid"
+description = "_put_in_before: with the first row gone, read so though no record says the match was certain"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_gone.py::test_a_record_that_does_not_say_it_was_certain_is_read_as_it_was", "tests/test_sync_pair_replaced_gone.py::test_one_whose_match_was_not_certain_when_made_is_as_it_was"]
+old = '''
+            if track in links or held.put_in.get(track) == stood[0]:'''
+new = '''
+            if True:'''
+
+[[rows]]
+id = "R4_last_gone"
+description = "_put_in_before: one gone from the collection is read as no track"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_moved.py::test_put_in_for_one_that_has_left_the_collection_it_stays_too", "tests/test_sync_pair_replaced_gone.py::test_and_each_put_in_after_it"]
+old = '''
+            sure = held.put_in.get(track) == row and not'''
+new = '''
+            sure = False and not'''
+
+[[rows]]
+id = "R5_last_gone_unsaid"
+description = "_put_in_before: one gone from the collection is read so though no record says its match was certain"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_gone.py::test_a_record_that_does_not_say_it_was_certain_is_read_as_it_was", "tests/test_sync_pair_replaced_gone.py::test_one_whose_match_was_not_certain_when_made_is_as_it_was"]
+old = '''
+            sure = held.put_in.get(track) == row and not'''
+new = '''
+            sure = not'''
+
+[[rows]]
+id = "R6_imported_again"
+description = "_put_in_before: a file merely imported again, last in rekordbox, is read as put there"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_gone.py::test_a_file_merely_imported_again_goes_where_tidal_lists_it"]
+old = '''
+ == row and not stay.isdisjoint(order[order.index(new) + 1 :])'''
+new = '''
+ == row'''
+
+[[rows]]
+id = "R7_very_last"
+description = "_put_in_before: imported again only where it is the very last row, one added behind it or not"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_gone.py::test_a_file_merely_imported_again_goes_where_tidal_lists_it"]
+old = '''
+not stay.isdisjoint(order[order.index(new) + 1 :])'''
+new = '''
+order[-1] != new'''
+
+[[rows]]
+id = "R8_first_gone_another_row"
+description = "_put_in_before: a row still in the collection is read by the record alone, whatever it is now"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_gone.py::test_with_the_first_gone_one_that_is_another_row_now_is_as_it_was"]
+old = '''
+            sure = held.matched[track][row] == marks.get(row) and codes.get(track, "") == _code(reader.cfg, there[row])'''
+new = '''
+            sure = held.put_in.get(track) == row'''
+
+[[rows]]
+id = "R9_linked_row"
+description = "plan_pair: the row a track's own link names is said to be put in for another too"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_gone.py::test_a_row_put_in_for_the_linked_one_gone_since_goes_where_tidal_lists_it"]
+old = '''
+        rows_put_in={remote_of(key): row for row, (key, _linked) in surely.items()},'''
+new = '''
+        rows_put_in={remote_of(key): row for key, row in content_of.items() if remote_of(key)},'''
+
+[[rows]]
+id = "R10_beside_a_stop"
+description = "plan_pair: a sync that finishes a stopped one does not say it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_gone.py::test_it_stays_where_the_sync_before_finished_one_that_stopped"]
+old = '''
+    surely = _put_in_for(content_of, links, certain=certain)'''
+new = '''
+    surely = _put_in_for(content_of, links, certain=certain) if based_on is None else {}'''
+
+[[rows]]
+id = "R11_skipped"
+description = "PairStore.record: a sync that skips a side lets go of what the last whole one said"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_gone.py::test_and_there_after_a_sync_that_skipped_rekordbox"]
+old = '''
+                put_in=_put_in(put_in) if moved else held.put_in,'''
+new = '''
+                put_in=_put_in(put_in) if moved else _put_in(None),'''
+
+[[rows]]
+id = "R12_malformed"
+description = "PairStore: a record of them that does not read is taken as it is"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_gone.py::test_a_record_that_does_not_say_it_was_certain_is_read_as_it_was"]
+old = '''
+    return MappingProxyType(dict(value) if _id_map(value) else {})'''
+new = '''
+    return MappingProxyType(dict(value or {}))'''
+
+[[rows]]
+id = "R13_older_database"
+description = "Pair.without_rekordbox: kept when the rekordbox database is replaced by an older one"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_gone.py::test_an_older_database_put_back_lets_go_of_it"]
+old = '''
+            put_in=MappingProxyType({}),
+'''
+new = '''
+'''
+
+[[rows]]
+id = "R14_added_back"
+description = "_put_in_before: a track taken off and added back since counts as a row of the last sync"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_replaced_gone.py::test_nor_does_a_track_added_back_behind_it_say_a_person_put_it_there"]
+old = '''
+    stay = {row for row, one in rows.items() if (row, one.row_id) in then}'''
+new = '''
+    stay = members'''

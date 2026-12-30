@@ -2125,6 +2125,8 @@ A sync that skipped one side and wrote the other keeps 9, seen withdrawn or not,
 
 **Closes when:** the pair's record says which of its matches were certain when made, the gone row is read as its track by that with either of the two gone from the collection, driven through `sync pair`, and what R-3112 says of a file merely imported again after a skipped sync is kept or decided. An issue: an ordinary sync undoes an order a person made in rekordbox and says the pair synced.
 
+**Closed 2026-12-29, #2071.** Each whole sync says which rows put in for another were surely their track's (`pairs.Pair.put_in`), and a gone row it names is read as that track for who changed the order alone, whichever of the two has left the collection (`pair_plan._put_in_before`, `docs/restart/r3320.md`). The row a link names is never among them, so R-3112 is as it was, and so is one gone and imported again last. The two tests named above have new names and ends, and `tests/test_sync_pair_replaced_gone.py` drives the rest.
+
 ---
 
 ## R-3321. A row put in for one that only a sync that skipped a side saw put in for another goes where Tidal lists the track

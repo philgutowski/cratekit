@@ -761,13 +761,13 @@ def test_nor_beside_another_the_record_names_for_it(replaced):
 
 
 @pytest.mark.parametrize("skipped", (None, *SIDES))
-def test_nor_is_one_that_has_left_the_collection(replaced, skipped):
-    """Its row says neither whose it was nor its ISRC."""
+def test_put_in_for_one_that_has_left_the_collection_it_stays_too(replaced, skipped):
+    """R-3320. Its row says neither whose it was nor its ISRC, and the record says its match was certain."""
     _replaced(replaced, "8123", old="9", new="8")
     if skipped:
         _skipping(skipped)
     exited(sync())
-    _held(replaced, "1238", "1234")
+    _all_stand(replaced, "8123")
 
 
 def test_nor_is_one_the_catalogue_alone_named(four):
@@ -805,14 +805,14 @@ def test_the_next_one_for_one_of_two_releases_is_as_it_was(four):
 
 
 @pytest.mark.parametrize("skipped", (None, *SIDES))
-def test_with_the_first_gone_from_the_collection_since_it_is_as_it_was(replaced, skipped):
-    """The first is not left there, so its link is another's, one a sync that skipped a side renews."""
+def test_with_the_first_gone_from_the_collection_since_it_stays_too(replaced, skipped):
+    """R-3320. Its link is the next one's by then, and the record says which row was surely the track."""
     replaced.world.sql("UPDATE djmdContent SET rb_local_deleted = 1 WHERE ID = '4'")
     _again(replaced, "8123")
     if skipped:
         _skipping(skipped)
     exited(sync())
-    _held(replaced, "1238", "1234")
+    _all_stand(replaced, "8123")
 
 
 def test_nor_does_a_sync_that_renewed_that_link_read_it_as_the_track(unordered):
