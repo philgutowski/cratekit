@@ -3956,7 +3956,9 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   each side, nor at the first sync of a pair by this version: there Tidal's order stands
   as before, and the next move of the row is kept. Taken out of rekordbox, such a row takes
   its track off Tidal too, and with the track taken off Tidal the row leaves the rekordbox playlist, as
-  for a row never replaced: the one you replaced does not come back (R-3195). Nothing comes off
+  for a row never replaced: the one you replaced does not come back (R-3195). So it is for a file put in once
+  its track had left both playlists, which that sync puts back on Tidal: take either off again and both stay off,
+  each time (R-3409). Nothing comes off
   the other side where which row was the track's is not certain, and mostly what you took off comes
   back there: the row was put in before the pair's first sync by this version, or before the rekordbox
   database was replaced by an older one, another row of

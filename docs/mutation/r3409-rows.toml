@@ -1,0 +1,65 @@
+name = "r3409"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_only_from_the_link"
+description = "_matched_now: a record is begun from the row the link names alone, as before"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_put_in_after_both.py::test_the_track_taken_off_stays_off_both_sides_each_time",
+    "tests/test_sync_pair_put_in_after_both.py::test_so_it_does_with_two_releases_both_taken_off_first",
+]
+old = '''
+        if not was and links.get(track) not in after and track not in back:
+'''
+new = '''
+        if not was and links.get(track) not in after:
+'''
+
+[[rows]]
+id = "R2_a_track_held_at_the_last_sync"
+description = "_back_since: a track the account held at the last whole sync is one come back too"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_put_in_after_both.py::test_a_pair_an_older_version_left_so_reads_as_it_did",
+]
+old = '''
+    new = set(account).difference(held.account or ())
+'''
+new = '''
+    new = set(account)
+'''
+
+[[rows]]
+id = "R3_no_snapshot_of_rekordbox"
+description = "_back_since: asked too where rekordbox has no snapshot, as after an older database is put back"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_replaced_record.py::test_an_older_database_put_back_lets_go_of_it_and_nothing_comes_off",
+]
+old = '''
+    if held.rekordbox is None:
+        return set()
+    new = set(account)
+'''
+new = '''
+    new = set(account)
+'''
+
+[[rows]]
+id = "R4_a_track_no_row_is_read_as"
+description = "_back_since: a track no row is read as begins a record from any file under its ISRC"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_put_in_after_both.py::test_a_release_tidal_listed_with_no_title_took_no_file_of_the_other",
+]
+old = '''
+    return {track for track in new if pair_model.remote_key(track) in one.content_of}
+'''
+new = '''
+    return new
+'''
