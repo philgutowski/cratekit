@@ -8,7 +8,6 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = [
     "tests/test_sync_pair_another_row_put_in.py::test_one_put_in_again_after_such_a_sync_stays",
-    "tests/test_sync_pair_another_row_put_in.py::test_but_one_put_in_again_beside_the_first_after_their_track_went_stays",
 ]
 old = '''
     seen.difference_update({one.content_id for one in stood} - {one.content_id for one in stood if one.row_id in there})
