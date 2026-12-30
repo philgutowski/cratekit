@@ -7,7 +7,8 @@ gives ``vox`` whatever the score, a hand ``no`` never has it added back.
 
 THE ANSWER THAT STANDS is the latest by decision 10 of idea #1148, across every
 phone, read by :func:`cratekit.swipe.vocals.hand_answers` on the verb's own
-handle, the same test ``swipe apply`` plans by: an answer of no effect, or one
+handle, the same test ``swipe apply`` plans by: an answer of no effect (save one over a
+``vox`` taken off by hand, R-3366), or one
 on a row gone or no longer the track the phone was shown, is not read. A
 missing store is no answers, and is never created here.
 

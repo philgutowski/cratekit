@@ -1,0 +1,142 @@
+# R-2415's table: when an answer the file already agrees with moves the track.
+
+[[rows]]
+id = "A1_never_moved"
+description = "plan_energies: leave every answer the file agrees with of no effect, as before R-2415"
+file = "src/cratekit/swipe/energies.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_dragged.py::test_a_marked_track_dragged_to_another_band_goes_back_to_the_band_answered", "tests/test_swipe_apply_dragged.py::test_a_marked_track_held_in_two_bands_leaves_the_other"]
+old = '''    if not agreed:
+        return {}
+'''
+new = '''    if agreed is not None:
+        return {}
+'''
+
+[[rows]]
+id = "A2_peak_never_moved"
+description = "plan_energies: leave a Peak answer on a marked file of no effect wherever its track is"
+file = "src/cratekit/swipe/energies.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_dragged.py::test_a_peak_track_dragged_out_goes_back_to_peak_and_its_file_is_not_written"]
+old = '''                    agreed.append(_Agreed(one, peak, mirror_edits.PeakMove('''
+new = '''                    [].append(_Agreed(one, peak, mirror_edits.PeakMove('''
+
+[[rows]]
+id = "A3_peak_redated"
+description = "plan_energies: write the day over the Peak mark a file already carries"
+file = "src/cratekit/swipe/energies.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_dragged.py::test_a_peak_track_dragged_out_goes_back_to_peak_and_its_file_is_not_written"]
+old = '''mark=True, hand="", marked=peaked,'''
+new = '''mark=True, hand=day, marked=peaked,'''
+
+[[rows]]
+id = "B1_any_folder"
+description = "_held_elsewhere: move for a band playlist of any genre's folder"
+file = "src/cratekit/swipe/energies.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_dragged.py::test_a_marked_track_in_no_band_playlist_of_its_genre_is_not_guessed_at"]
+old = '''if not any(held == folder and name in bands for'''
+new = '''if not any(name in bands for'''
+
+[[rows]]
+id = "B2_any_playlist"
+description = "_held_elsewhere: move for any playlist of the folder routing would leave, with vox among them"
+file = "src/cratekit/swipe/energies.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_dragged.py::test_a_marked_track_in_its_band_is_no_effect_though_its_vocals_file_it_otherwise"]
+old = '''if not any(held == folder and name in bands for'''
+new = '''if not any(held == folder for'''
+
+[[rows]]
+id = "B3_no_band_held"
+description = "_held_elsewhere: move a track no band playlist of its folder holds"
+file = "src/cratekit/swipe/energies.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_dragged.py::test_a_marked_track_in_no_band_playlist_of_its_genre_is_not_guessed_at"]
+old = '''        if not any(held == folder and name in bands for _pid, held, name in change.leave):
+            continue
+'''
+new = ''''''
+
+[[rows]]
+id = "C1_older_answer"
+description = "_held_elsewhere: undo a drag made after the answer"
+file = "src/cratekit/swipe/energies.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_dragged.py::test_a_track_dragged_after_the_answer_stays_where_it_was_dragged"]
+old = '''at is not None and at <= answered for'''
+new = '''at is not None for'''
+
+[[rows]]
+id = "C2_unknown_time"
+description = "_held_elsewhere: take a place of no known time for one older than the answer"
+file = "src/cratekit/swipe/energies.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_dragged.py::test_a_track_dragged_after_the_answer_stays_where_it_was_dragged"]
+old = '''at is not None and at <= answered for'''
+new = '''at is None or at <= answered for'''
+
+[[rows]]
+id = "C3_one_older_place"
+description = "_held_elsewhere: move when one band place is older than the answer and another newer"
+file = "src/cratekit/swipe/energies.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_dragged.py::test_a_place_given_since_the_answer_keeps_every_place"]
+old = '''        if all(at is not None'''
+new = '''        if any(at is not None'''
+
+[[rows]]
+id = "D1_band_not_reached"
+description = "_held_elsewhere: take the track out of the other band though the one chosen is in the tree twice"
+file = "src/cratekit/swipe/energies.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_dragged.py::test_a_dragged_track_whose_band_the_tree_holds_twice_stays_where_it_is"]
+old = '''if change is None or f"{folder} / {chosen}" in change.missing:'''
+new = '''if change is None:'''
+
+[[rows]]
+id = "D2_tree_refuses"
+description = "_held_elsewhere: let a tree or a calibration that cannot be read refuse the plan"
+file = "src/cratekit/swipe/energies.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_dragged.py::test_a_tree_that_cannot_be_read_leaves_the_answer_as_it_was", "tests/test_swipe_apply_dragged.py::test_a_calibration_that_cannot_be_read_holds_back_no_other_answer"]
+old = '''    except CratekitError:
+        return {}
+'''
+new = '''    except CratekitError:
+        raise
+'''
+
+[[rows]]
+id = "D3_moves_dropped"
+description = "plan_energies: forget a dragged track's move where the pass's other answers wait"
+file = "src/cratekit/swipe/energies.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_dragged.py::test_a_dragged_peak_track_goes_back_beside_a_band_that_waits"]
+old = '''            replaced=gone,
+            moves=moves,
+        )'''
+new = '''            replaced=gone,
+        )'''
+
+[[rows]]
+id = "C4_own_folder_timed_alone"
+description = "_held_elsewhere: undo a place given since the answer in another genre's folder (review round one)"
+file = "src/cratekit/swipe/energies.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_dragged.py::test_a_place_given_since_the_answer_keeps_every_place"]
+old = '''        for pid, _folder, _name in change.leave:
+'''
+new = '''        for pid in [pid for pid, held, _name in change.leave if held == folder]:
+'''
+
+[[rows]]
+id = "D4_vocals_unread"
+description = "plan_energies: plan a dragged track's move without the vocals answered on the same pass"
+file = "src/cratekit/swipe/energies.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_dragged.py::test_a_dragged_track_answered_yes_on_vocals_too_joins_with_vox"]
+old = '''_held_elsewhere(cfg, db, declared, registry, agreed, voiced)'''
+new = '''_held_elsewhere(cfg, db, declared, registry, agreed, None)'''

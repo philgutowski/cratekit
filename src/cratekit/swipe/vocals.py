@@ -17,6 +17,9 @@ Each row's standing vocals answer still waiting gets the first answer that holds
 * ``no effect, not the track the phone was shown``: its artist, title or file
   differs by more than the title's key and tempo head (U1230), so the answer may
   be about another track;
+* ``no effect, the vox tag was taken off by hand in rekordbox``
+  (:data:`TAKEN_OFF`): a Vocals answer never adds it back (U1026), nor a gender
+  without it, and the reason says how the person puts it back (R-3366);
 * ``left, no My Tag can be made here``: the library has no template to make the
   Vocals category or a value in it, so the answer stays waiting;
 * ``vocals``: applied, with the values it adds, none when the row already
@@ -56,6 +59,10 @@ WORKFLOW = "swipe-apply-vocals"
 REMOVED_HERE = "it leaves the collection on this pass"
 NO_TEMPLATE = "no My Tag can be made in this library"
 REPLACED = "a later vocals answer replaced it"
+TAKEN_OFF = (
+    "the vox tag was taken off this track by hand in rekordbox, so it is not put back; "
+    "if you want it, add vox to the track in rekordbox"
+)
 
 #: The three values a vocals answer decides.
 VALUES = (metadata_cli.VALUE_VOX, metadata_cli.VALUE_MALE, metadata_cli.VALUE_FEMALE)
@@ -136,11 +143,13 @@ def hand_answers(db: Any, history: Sequence[answers.Recorded]) -> dict[str, str]
     PLAN'S: an answer settled as of no effect stands for nothing, and one on a
     row gone or no longer the track the phone was shown is not read, so the two
     paths never disagree about an answer. No earlier answer is read in its place.
+    ONE SETTLED AS :data:`TAKEN_OFF` IS READ: the hand change outranks it while it
+    holds, and once the person puts ``vox`` back it stands as they gave it (R-3366).
     """
     found: dict[str, str] = {}
     for content_id, held in answers.latest(history).items():
         one = held.vocals
-        if one is None or one.state is answers.State.NO_EFFECT:
+        if one is None or (one.state is answers.State.NO_EFFECT and one.reason != TAKEN_OFF):
             continue
         row = db.get_content(ID=content_id)
         if row is None or trees.soft_delete_marker(row) or not plan._shown(one.answer, row):
@@ -209,9 +218,13 @@ def plan_vocals(
                 if now:
                     removes[one.content_id] = now
                 continue
+            gone = taken_off.get(one.content_id, frozenset())
+            if metadata_cli.VALUE_VOX in gone:
+                # NEVER APPLIED WITH NO TAG ADDED (R-3366): the row reads No vocals.
+                answered[one.arrival] = replace(one, answer=plan.NO_EFFECT, why=TAKEN_OFF)
+                continue
             gender = _gender(resolve((one.dealt.location,)), one.content_id)
             wanted = metadata_cli.vocal_tag_values(None, gender, 0.0, metadata_cli.HAND_YES)
-            gone = taken_off.get(one.content_id, frozenset())
             missing = tuple(value for value in wanted if value not in now and value not in gone)
             if not missing:
                 continue
@@ -271,6 +284,6 @@ def apply_tags(cfg: config.Config, db: Any, planned: VocalPlan) -> dict[str, int
 
 
 __all__ = [
-    "NO_TEMPLATE", "hand_answers", "REMOVED_HERE", "REPLACED", "VALUES", "VOCALS", "WORKFLOW",
+    "NO_TEMPLATE", "hand_answers", "REMOVED_HERE", "REPLACED", "TAKEN_OFF", "VALUES", "VOCALS", "WORKFLOW",
     "VocalPlan", "apply_tags", "carried", "identity", "plan_vocals", "replaced", "standing",
 ]

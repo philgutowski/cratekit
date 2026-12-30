@@ -786,3 +786,15 @@ such a sync kept, which the next one replaces and a pair whose account order is 
 off came back by both ways. The rows the pair's record names (`Pair.matched`) only grow until the snapshot moves, so they
 are asked, a row put in after its track went left out of them, and only of a track that record names, since a pair an older
 version recorded names none. A sync that writes nothing leaves nothing to ask, so what it saw is not known.
+
+## And a track the snapshot's own sync added is dated by the answer to that add, read on one clock (R-3355, 2026-12-29)
+
+A whole sync records the dates its list gave, so a track it added is in the snapshot with none, and until the next whole
+sync a person's put back of it had nothing to be later than. The account's answer to the add does say (R-3059), so the
+snapshot keeps that beside when this machine asked (`Pair.own_dated`), apart from the dates a list gave.
+
+Both are needed. The date alone tells a put back from the add, on the account's clock. But the merge weighs a put back
+against the snapshot's own time and a removal in rekordbox, and both are by this machine's clock: with the account's an hour
+ahead, a row a person took out minutes after the put back would come back. So the put back is counted from when this machine
+asked, by how much later the account dates it than its own answer. Asked and never answered, and with the minute R-3059
+holds over the answer, it is never said later than it was, so what cannot be told falls to what was done before.

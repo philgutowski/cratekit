@@ -2201,6 +2201,7 @@ is None, as `untagged` does for a library with no vox tag, with a test through
 `tag energy` and one through a phone's answer.
 
 R-2854 names the same function for another reason, the tools folder it does not read.
+**Closed 2026-12-30, #2073.** With no calibration a band move keeps each held `with vox` of a folder the track's genre files it in, and joins none (`_vocal_held` in `src/cratekit/organize/mirror_edits.py`, `docs/restart/r3325.md`). `tests/test_tag_energy.py`, `tests/test_swipe_apply_energy.py` and `tests/test_organize_mirror_edits_vox.py` drive it through the verb, a phone's answer and the account.
 
 ---
 
@@ -2276,6 +2277,8 @@ R-2413 names the same writer for another reason, guards no test kills.
 **Measured cost.** On a disposable library a track moved from Low to High with a stand in for a move made in rekordbox was dealt `energy_band: low` with no hand answer, which the page marks "now" on Low while the track sits in High. A `vox` tag taken off by hand has the same shape and was not driven. rekordbox itself was not driven, since a cloud session never runs it. A track moved from Low to High by the account mirror was dealt `energy_band: high` with no hand answer, so the word is true but a screen reader hears "High, current, not checked by you", when a person did set it. The person may answer again, which does no harm. A band set at the Mac by `crate tag energy` (U1244) has that shape too, read from the source and not driven: the file carries the hand mark, `deal_cli.hand_energy` reads only the phone's answers and the Peak mark, so the band reads "now" and not "by hand". Before U1247 the word was "model", which named the file's level.
 
 **Closes when:** the deal carries the answer the track is really filed under, and whether a person set it, and the phone draws those, an old pack still drawing. It earns an issue as the product saying something false.
+
+**Closed 2026-12-30** by #2075: the deal reads the band playlist that holds the track and its `vox` My Tag, and names an answer a person set where the track is still filed under it. A band moved on the account carries no mark, so it reads "now" and is no longer spoken as not checked (R-3365).
 
 ---
 
@@ -2702,6 +2705,8 @@ a sync that skipped rekordbox and then put back on Tidal: the next sync takes it
 (`tidal_account.answered`) or by when the sync asked, and one put back later than that stays, driven through `sync pair`. An
 issue: a track a person put back leaves both playlists.
 
+**Closed 2026-12-30, #2090.** The snapshot keeps when Tidal's answer dated each track the sync added, beside when this machine asked, and one Tidal dates later stays (`pairs.Pair.own_dated`, `pair_plan._put_back_since`, `docs/restart/r3355.md`). `tests/test_sync_pair_own_add_put_back.py` drives it. An add the answer gave no date is as it was, filed apart.
+
 ---
 
 ## R-3356. A track put back on Tidal after a sync that skipped Tidal took out the row put in for another comes back as the row it was put in for
@@ -2766,3 +2771,140 @@ sync, no track is lost, and the row can be put in again by hand.
 **Measured cost.** Driven at the reviews: the new release stays where the service put it and the old one on the named playlist, each named and held on every full run. The library's place and genre do not change, and nothing is downloaded, though one line on the account fact can say the new one is queued. Taking the new release off the playlist the track left, then putting it in place of the old one, settles it whole; the old one taken off first reads as the track put back, and rekordbox follows, as it does with no folder named when the service replaces a release on some playlists only (R-3323). Remembering what a named run put on was tried and taken out: it followed a release a person swapped by hand, and lost an edit made after an unanswered gate. Keeping the old name in the snapshot on a run over every folder too was tried and taken out: it undid a person's later move on the account each time.
 
 **Closes when:** a named run can tell that the release was replaced before it puts it on, or the full run can tell its own listing apart by playlist. Ledger only: it is named, and has a way out the guide gives.
+
+---
+
+## R-3361. A database copy put back by hand is not told where every number it shares with the last sync is on no row
+
+**Found:** at the build of #2068, R-3308, 2026-12-29.
+
+**The mechanism.** A copy that has counted past the last sync is told by a row stamped with a number that sync had read past. Where the copy holds no such row there is nothing to read. In the fuzz the last sync had counted one change past the copy, and the one row the copy gave that number to had changed again since. Numbers the copy spent on taking rows out are on no row either, and one that went to a change of more than 64 rows at the last sync names none, so any row may hold it.
+
+**Measured cost.** Driven on fixtures: 3 of 180 random histories with an older copy put back and counted past, each with one number between the two. The cost is R-3308's: the track added since the copy is planned off the Tidal playlist, shown at `sync.pair.account` first. `docs/GUIDE.md` says when a copy cannot be told, and to restore with `crate restore run`, which lets go by itself.
+
+**Closes when:** a sign is found that a database's own history leaves with no row to carry it. Ledger only: it needs a copy put back outside every verb, with almost nothing changed since it was made.
+
+---
+
+## R-3362. With no vocal calibration, a track given another genre on the account leaves its old folder's with vox playlist and joins none in the new one
+
+**Found:** at the build of #2073, R-3325, 2026-12-29.
+
+**The mechanism.** The account's genre edit files the track out of its old
+genre folder, `with vox` with it, since the genre places nothing there. Which
+`with vox` it joins is the vox My Tag's to say, read only on a calibrated
+library, so with no calibration it joins none.
+
+**Measured cost.** Driven on a fixture library: a track in Deep House / Low and
+its `with vox`, moved on the account to Tech House Med, ends in Tech House / Med
+alone. The gate lists both places it leaves, a restore puts them back, and its
+vox My Tag is untouched, so on a library calibrated later `route resort` files a
+tagged track again. An untagged one is named nowhere.
+
+**Closes when:** it is decided that a place held in the old folder is carried to
+the new one with no calibration, or the case is seen. Ledger only.
+
+---
+
+## R-3363. With no vocal calibration, a track a person called not vocal in the same pass as its band stays in its folder's with vox playlist
+
+**Found:** at the review of #2073, R-3325, 2026-12-29.
+
+**The mechanism.** With no calibration a band move keeps the `with vox` a track
+holds, and `plan_band_moves` drops what the same pass was told of its vocals,
+since the vox My Tag files nothing there.
+
+**Measured cost.** Driven by the reviewer on a fixture library, no calibration
+file: a tagged track answered No vocals and Low on the phone loses the tag and
+stays in `with vox`, where it left before R-3325 was built. A No answered alone left
+it there before as well. A track whose energy is moved on the account and which
+is taken off the account's `with vox` at once is put back there by the next
+organize, as it is on a calibrated library that tagged it. The gate lists its
+places as they are written and does not say the No left this one.
+
+**Closes when:** a row answered No, or taken off `with vox` by hand, is left out
+of the places kept with no calibration. Ledger only: nothing is lost, and the
+playlist is one drag away.
+
+---
+
+## R-3364. A band move takes a track out of with vox where its genre folder holds two playlists of that name
+
+**Found:** at the review of #2073, R-3325, 2026-12-29.
+
+**The mechanism.** The places kept are looked up by folder and playlist name,
+and the tree's reading leaves out a name two playlists share. What the track
+holds is read by playlist, so the one it sits in reads as a place to leave.
+
+**Measured cost.** Driven by the reviewer through `tag energy`, with a vocal
+calibration and without: a track in one of two `with vox` under Deep House, set
+to Low, ends in neither. The gate lists the playlist it leaves and a restore
+puts it back. A fixture made the pair; whether rekordbox lets a person make one
+was not driven.
+
+**Closes when:** the kept places are matched by each held playlist's own folder
+and name, on both paths, with a test. Ledger only: the input is unmeasured.
+
+---
+
+## R-3365. A band moved on the account by hand carries no hand mark, so nothing tells it from the model's band
+
+**Found:** at the build of #2075, R-3329, 2026-12-29.
+
+**The mechanism.** `organize`'s account edits write the level of the band a person moved a track to and no `CratekitEnergyHand` mark, where `crate tag energy` and a phone's answer write both. Every automatic writer of the level asks the mark, so a later `analyze restamp` may give the file the model's level again, and the next resort its band.
+
+**Measured cost.** The missing mark is driven: a track moved from Low to High on the account is dealt High as "now", never "by hand". A restamp over such a file was read from the source and not driven.
+
+**Closes when:** a band taken from an account edit writes the mark with the level, or it is decided that it should not. Ledger only until a restamp is shown to undo one.
+
+---
+
+## R-3366. A Vocals answer in Sift on a track whose vox was taken off by hand in rekordbox reads applied, and no tag is added
+
+**Found:** at the review of #2075, R-3329, 2026-12-29.
+
+**The mechanism.** `vocals.plan_vocals` never adds back a value a person took off in rekordbox (U1026), since the two cannot be ordered, and settles the answer as applied all the same.
+
+**Measured cost.** Driven through the gate: `vox` on and recorded, taken off by hand, then Vocals answered and applied. The run exits 0 and the answer reads applied, the row carries no `vox`, and Sift shows No vocals "by hand" right after the person said Vocals. The guide says a Vocals answer adds the tag. It earns an issue as the product saying something false.
+
+**Closes when:** the answer is settled with the reason it added nothing, or a Vocals answer given after the tag was seen gone puts it back.
+
+**Closed 2026-12-30, #2096.** The answer reads `no effect` with the reason, that the tag was taken off by hand and that adding `vox` to the track in rekordbox puts it back (`vocals.TAKEN_OFF`, `docs/restart/r3366.md`). The tag is not put back, as U1026 has it.
+
+---
+
+## R-3367. A file imported again for a row put in for another is read as put there by hand once another track is dragged behind it in rekordbox
+
+**Found:** at the review of R-3320, #2071, 2026-12-29.
+
+**The mechanism.** Where the row put in for another has left the collection, `pair_plan._put_in_before` reads the one there now as a person's place for the track unless it stands behind every row the last whole sync had, where rekordbox puts an import (R-3112). A row dragged last since stands behind it with the membership that sync recorded, so the playlist reads the same as one where a person put the new row before it.
+
+**Measured cost.** Driven on fakes through `sync pair`: a pair synced as 1, 2, 3, 4; 9, of 4's recording, put in for 4 at the front, and synced; 9 deleted from the collection, its file imported again as 8, last, and 3 dragged behind it. Both sides end 1, 2, 4, 3, where before R-3320 they ended 4, 1, 2, 3. With 9 left in the collection it ended so before as well. No track is lost.
+
+The other way, a row a person did place there goes to Tidal's place, as before R-3320, where every row behind it was taken off and added back since, by a person or by a sync: 8 put in between 1 and both others added back ends 4, 1, 2, 3 on Tidal, on both trees.
+
+**Closes when:** a row a person placed is told from one rekordbox appended, as R-3112 asks. Ledger only: nothing kept says which, and the end keeps the order rekordbox stands in.
+
+---
+
+## R-3368. In a pair whose Tidal order is never written, a row put in for one that was itself put in goes where Tidal lists the track once a sync that skipped a side saw it there with the first gone from the collection
+
+**Found:** at the build of R-3320, #2071, 2026-12-29.
+
+**The mechanism.** That sync links the track to the row there now, since its old link names a row that left, and keeps no order in such a pair. The pair's record then names the linked row beside the one the snapshot holds, and `pair_plan._put_in_before` reads neither, since a link that sync made cannot be told from one it found, as for the first put back (R-3321). `pairs.Pair.put_in` names the gone row still, so nothing more needs to be kept.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same on `main`: a pair synced as 1, 2, 3; 9, of 3's recording, put in for 3 and synced; 8 put in for 9 at the front, 3 gone from the collection, and a sync that skipped rekordbox. The next sync put rekordbox to 1, 2, 8. No track is lost. With no side skipped 8 stays at the front. `test_nor_does_a_sync_that_renewed_that_link_read_it_as_the_track` pins it.
+
+**Closes when:** the row `put_in` names is read as its track there too, with R-3321. Ledger only, by METHOD's rule of 2026-12-27 on song order findings, since a skipped sync has to come before it.
+
+---
+
+## R-3369. A row put in for one that was itself put in, that one gone from the collection, beside a track that does not read and an order made on Tidal, ends half as each side had it
+
+**Found:** at the review of R-3320, #2071, 2026-12-29.
+
+**The mechanism.** With the gone row read as its track (`pairs.Pair.put_in`), rekordbox's order counts as changed beside a track that does not read, as it did already for one still in the collection. What joins the two orders so was not measured. R-3198 is the nearest entry, a row moved beside such a track.
+
+**Measured cost.** Driven on fakes through `sync pair`: a pair synced as 9, 2, 3, 4, 9 put in for 1; 4 stops reading, 8 is put in for 9 as 2, 3, 8, 4 with 9 gone from the collection, and Tidal is put to 1, 2, 3, 4. A sync, two more with 3 not read, and one with every track read end rekordbox 2, 3, 4, 8 beside Tidal's 2, 3, 4, 1, an order nobody made. Before R-3320 both ended 8, 2, 3, 4, and with 9 left in the collection they ended as now. No track is lost.
+
+**Closes when:** a move made beside a track that does not read is taken or left whole, as for a row moved so (`test_a_move_beside_a_track_that_does_not_read_is_half_undone_as_it_reads`). Ledger only, by METHOD's rule of 2026-12-27 on song order findings, since it needs a track Tidal lists with no title.
