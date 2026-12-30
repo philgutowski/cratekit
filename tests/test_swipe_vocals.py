@@ -18,7 +18,7 @@ import pytest
 
 from cratekit.core import locations, rb_writer, session, tags
 from cratekit.core.exit_codes import ExitCode
-from cratekit.swipe import answers, apply_cli, store, vocals
+from cratekit.swipe import answers, apply_cli, energies, genres, left, plan, service, store, vocals
 from cratekit.swipe import apply as engine
 from cratekit.vocals import mytags
 from cratekit.write import metadata_cli, row_baseline, vox_tag
@@ -178,8 +178,11 @@ def test_no_store_is_no_answers_and_none_is_made(ready):
 # swipe apply plans each waiting vocals answer in its one plan
 
 
-def _vocals_batch(tmp_path, cfg, *rows: tuple[str, str, str], title: str = "track {}") -> str:
-    """A batch of (row, kind, value) answers as the phone sends them, dealt as the row is."""
+def _vocals_batch(
+    tmp_path, cfg, *rows: tuple[str, str, str], title: str = "track {}", first: int = 0
+) -> str:
+    """A batch of (row, kind, value) answers as the phone sends them, dealt as the row is.
+    ``first`` numbers the answers of a later batch, since one sent twice is recorded once."""
     path = tmp_path / "vocals-batch.json"
     path.write_text(json.dumps({"version": answers.BATCH_VERSION, "answers": [
         {"phone": "phone-a", "id": f"b{index}", "content_id": content_id, "artist": "",
@@ -187,13 +190,15 @@ def _vocals_batch(tmp_path, cfg, *rows: tuple[str, str, str], title: str = "trac
          "location": f"{cfg.library.root}/Music/track {content_id}.flac",
          "kind": kind, **({"value": value} if value else {}),
          "phone_time": f"2026-12-01T10:00:0{index}Z"}
-        for index, (content_id, kind, value) in enumerate(rows)
+        for index, (content_id, kind, value) in enumerate(rows, start=first)
     ]}), encoding="utf-8")
     return str(path)
 
 
-def _record(tmp_path, cfg, *rows: tuple[str, str, str], title: str = "track {}") -> None:
-    code, out = drive(["swipe", "record", _vocals_batch(tmp_path, cfg, *rows, title=title)])
+def _record(
+    tmp_path, cfg, *rows: tuple[str, str, str], title: str = "track {}", first: int = 0
+) -> None:
+    code, out = drive(["swipe", "record", _vocals_batch(tmp_path, cfg, *rows, title=title, first=first)])
     assert code == int(ExitCode.OK), out
 
 
@@ -718,3 +723,169 @@ def test_swipe_apply_never_adds_back_a_value_taken_off_by_hand(tree, db, on, tmp
         code, out = _answer(out)
     assert code == int(ExitCode.OK), out
     assert _carried(cfg.library.db_path, "2") == after_hand
+
+
+# R-3366: a Vocals answer on a row whose vox was taken off by hand says why it added nothing
+
+
+def _tagged_by_cratekit(tmp_path, cfg, content_id: str) -> None:
+    """The row given ``vox`` by a Vocals answer applied, so Cratekit's record holds it."""
+    _record(tmp_path, cfg, (content_id, "vocals", YES))
+    code, out = _answer(_gated())
+    assert code == int(ExitCode.OK), out
+    assert "vox" in _carried(cfg.library.db_path, content_id)
+    assert "vox" in _vocals_baseline(cfg)[content_id]
+
+
+def _unacted(cfg) -> list[str]:
+    """Why each waiting answer is one no pass writes for, as the status and the history read it."""
+    with store.open_store(cfg) as held:
+        return sorted(left.unacted(held.conn, cfg).values())
+
+
+def _read_by_a_person(cfg, answer_id: str) -> tuple[tuple[str, str], tuple[str, str]]:
+    """One answer's state and reason in ``crate swipe verdicts`` and in the phone's history."""
+    code, out = drive(["swipe", "verdicts"])
+    assert code == int(ExitCode.OK), out
+    (verdict,) = [one for one in out["data"]["items"] if one["id"] == answer_id]
+    sent = json.loads(service.App(cfg)._history(phone="phone-a", query={}).body)["answers"]
+    (shown,) = [one for one in sent if one["id"] == answer_id]
+    return (verdict["state"], verdict["reason"]), (shown["state"], shown["reason"])
+
+
+def test_a_vocals_answer_over_a_vox_taken_off_by_hand_settles_with_why_and_adds_nothing(
+    tree, db, on, tmp_path, offline
+):
+    cfg = on
+    _library(tree, db, cfg)
+    _tagged_by_cratekit(tmp_path, cfg, "2")
+    _take_off_by_hand(cfg.library.db_path, "2")
+    _record(tmp_path, cfg, ("2", "vocals", YES), first=1)
+    # Alone it asks nothing, and says why while it waits.
+    code, out = drive(["swipe", "apply"])
+    assert code == int(ExitCode.OK), out
+    (item,) = out["data"]["items"]
+    assert (item["action"], item["why"]) == (plan.NO_EFFECT, vocals.TAKEN_OFF)
+    assert out["data"]["totals"]["vocals"] == 0
+    waits = ("waiting", f"waits: no effect, {vocals.TAKEN_OFF}")
+    assert _read_by_a_person(cfg, "b1") == (waits, waits)
+    # A pass that writes settles it, and says it at the gate.
+    _record(tmp_path, cfg, ("1", "vocals", YES), first=2)
+    refused = _gated()
+    shown = refused["cause"]["detail"]["shown"]
+    assert shown["vocals"] == [f" - track 1: {_file(cfg, '1')} (yes: vox)"], shown
+    assert shown["no effect or left"] == [
+        f" - track 2: {_file(cfg, '2')} (no effect, {vocals.TAKEN_OFF})"
+    ], shown
+    code, out = _answer(refused)
+    assert code == int(ExitCode.OK), out
+    settled = ("no effect", vocals.TAKEN_OFF)
+    assert _read_by_a_person(cfg, "b1") == (settled, settled)
+    assert _carried(cfg.library.db_path, "1") == {"vox"}
+    assert _carried(cfg.library.db_path, "2") == set()
+
+
+def test_the_reason_says_the_tag_the_hand_change_and_what_to_do():
+    said = vocals.TAKEN_OFF
+    assert "vox" in said and "by hand in rekordbox" in said and "not put back" in said
+    assert "if you want it, add vox to the track in rekordbox" in said
+
+
+def test_a_vox_put_back_in_rekordbox_as_the_reason_says_makes_the_answer_apply(
+    tree, db, on, tmp_path, offline
+):
+    cfg = on
+    _library(tree, db, cfg)
+    _tagged_by_cratekit(tmp_path, cfg, "2")
+    _take_off_by_hand(cfg.library.db_path, "2")
+    _record(tmp_path, cfg, ("2", "vocals", YES), first=1)
+    assert drive(["swipe", "apply"])[1]["data"]["items"][0]["action"] == plan.NO_EFFECT
+    assert _unacted(cfg) == [f"no effect, {vocals.TAKEN_OFF}"]
+    _put_on_by_hand(cfg, "2")
+    # The reason goes with the change, before any plan reads the library again.
+    assert _unacted(cfg) == []
+    code, out = _answer(_gated())
+    assert code == int(ExitCode.OK), out
+    assert _states(cfg)["2"] == ("applied", "")
+    assert _carried(cfg.library.db_path, "2") == {"vox"}
+
+
+def test_only_a_vox_taken_off_by_hand_rests_on_the_database_of_the_no_effect_reasons():
+    """Every other answer of no effect keeps its reason whatever changes, as before."""
+    reasons = [
+        vocals.TAKEN_OFF, vocals.REPLACED, plan.ALREADY_REMOVED, plan.NOT_SHOWN, plan.TWO_ROWS,
+        energies.IN_BAND, energies.IN_PEAK, energies.REPLACED, genres.ALREADY, genres.VERIFIED,
+        "a reason nobody named",
+    ]
+    dealt = answers.Answer(
+        phone="phone-a", answer_id="b0", content_id="1", artist="", title="track 1",
+        location="/made-up/track 1.flac", kind=answers.Kind.VOCALS, value=YES,
+        phone_time="2026-12-01T10:00:00Z")
+    planned = engine.ApplyPlan(voiced=vocals.VocalPlan(answers=tuple(
+        plan.Planned(arrival=index, dealt=dealt, answer=plan.NO_EFFECT, why=why)
+        for index, why in enumerate(reasons))))
+    found = engine.left_waiting(planned, ())
+    assert {why: found[index].rests for index, why in enumerate(reasons)} == {
+        why: frozenset({left.DATABASE}) if why == vocals.TAKEN_OFF else frozenset() for why in reasons}
+
+
+def test_a_vox_taken_off_by_hand_gains_no_gender_from_a_vocals_answer(
+    tree, db, on, tmp_path, offline, monkeypatch
+):
+    cfg = on
+    _library(tree, db, cfg)
+    monkeypatch.setattr(tags, "read_voxgender_from_file", lambda _path: None)
+    _tagged_by_cratekit(tmp_path, cfg, "2")
+    _take_off_by_hand(cfg.library.db_path, "2")
+    monkeypatch.setattr(tags, "read_voxgender_from_file", lambda _path: "F")
+    _record(tmp_path, cfg, ("2", "vocals", YES), first=1)
+    code, out = drive(["swipe", "apply"])
+    assert code == int(ExitCode.OK), out
+    assert out["data"]["items"][0]["why"] == vocals.TAKEN_OFF
+    assert _carried(cfg.library.db_path, "2") == set()
+
+
+def test_a_gender_alone_taken_off_by_hand_leaves_a_vocals_answer_applied(
+    tree, db, on, tmp_path, offline, monkeypatch
+):
+    """The row carries ``vox``, so the answer holds, and the gender stays off."""
+    cfg = on
+    _library(tree, db, cfg)
+    monkeypatch.setattr(tags, "read_voxgender_from_file", lambda _path: "F")
+    _tagged_by_cratekit(tmp_path, cfg, "2")
+    _take_off_by_hand(cfg.library.db_path, "2", metadata_cli.VALUE_FEMALE)
+    _record(tmp_path, cfg, ("2", "vocals", YES), first=1)
+    code, out = _answer(_gated())
+    assert code == int(ExitCode.OK), out
+    assert _states(cfg)["2"] == ("applied", "")
+    assert _carried(cfg.library.db_path, "2") == {"vox"}
+
+
+def test_a_no_vocals_answer_over_a_vox_put_on_by_hand_takes_it_off(tree, db, on, tmp_path, offline):
+    cfg = on
+    _library(tree, db, cfg)
+    _record(tmp_path, cfg, ("2", "vocals", YES), ("2", "vocals", NO))
+    assert drive(["metadata", "mytags-vocals"])[0] == int(ExitCode.OK)
+    assert _vocals_baseline(cfg)["2"] == ()
+    _put_on_by_hand(cfg, "2")
+    code, out = _answer(_gated())
+    assert code == int(ExitCode.OK), out
+    assert _carried(cfg.library.db_path, "2") == set()
+    with store.open_store(cfg) as held:
+        assert [(one.answer.value, str(one.state)) for one in store.history(held)] == [
+            (YES, "no effect"), (NO, "applied")]
+
+
+def test_a_vocals_answer_on_a_row_with_no_record_adds_the_tag_taken_off(
+    tree, db, on, tmp_path, offline
+):
+    """With no record nothing says a person took the tag off, so the answer adds it."""
+    cfg = on
+    _library(tree, db, cfg, ("2", "vox"))
+    _take_off_by_hand(cfg.library.db_path, "2")
+    assert not row_baseline.path_of(cfg).exists()
+    _record(tmp_path, cfg, ("2", "vocals", YES))
+    code, out = _answer(_gated())
+    assert code == int(ExitCode.OK), out
+    assert _states(cfg) == {"2": ("applied", "")}
+    assert _carried(cfg.library.db_path, "2") == {"vox"}

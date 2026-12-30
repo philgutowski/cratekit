@@ -206,6 +206,7 @@ RESTS: Mapping[str, frozenset[str]] = {
     energies.NO_SPLIT: frozenset({left.FILE, left.TAXONOMY}),
     energies.NO_PEAK: frozenset({left.FILE, left.TAXONOMY}),
     energies.NO_LEVEL: frozenset({left.FILE, left.TAXONOMY}),
+    vocals.TAKEN_OFF: frozenset({left.DATABASE}),
 }
 
 
@@ -236,7 +237,9 @@ def left_waiting(planned: ApplyPlan, history: Iterable[answers.Recorded]) -> dic
         for arrival in (one.arrival, *beside):
             found[arrival] = left.Left(
                 f"{one.answer}, {_reason(one)}",
-                frozenset() if one.answer == plan.NO_EFFECT else _rests(one.why),
+                # R-3366: of the no effect reasons, a person's change in rekordbox ends this one alone.
+                frozenset() if one.answer == plan.NO_EFFECT and one.why != vocals.TAKEN_OFF
+                else _rests(one.why),
             )
     return found
 

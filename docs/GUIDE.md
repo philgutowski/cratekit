@@ -4351,7 +4351,13 @@ crate swipe unheart
   The model's score in the file is never written. An
   answer on a row that is gone, leaves on this pass, or is no longer the track
   the phone was shown reads `no effect`, and so does an earlier waiting answer
-  a later one replaced. From then on `metadata mytags-vocals` reads the hand
+  a later one replaced. A Vocals answer on a track whose `vox` you took off by
+  hand in rekordbox adds nothing and reads `no effect` too, never `applied`
+  (R-3366): `crate swipe verdicts` and the phone's History say the tag was taken
+  off by hand, and that adding `vox` to the track in rekordbox puts it back. On
+  its own such an answer opens no gate, and waits with that reason beside it
+  until a pass that writes settles it. From then on `metadata mytags-vocals`
+  reads the hand
   answer before the score, so it never adds `vox` back over a No, and its
   plan marks each decided row with `decided`. Where the row files follows the
   tag through the verbs that already read it, `route resort` among them.
@@ -5727,7 +5733,9 @@ writer of a row's genre or vocal tags moves the record, so its own change never
 reads as yours. `metadata mytags-vocals` reads a `vox` taken off by hand as a No
 vocals answer and one put on as a Vocals answer, over the score and over an
 older phone answer; neither it nor `swipe apply` ever adds back a value you
-took off, a gender among them. A row with no record yet, every row on the first
+took off, a gender among them, and a Vocals answer given on the phone after you
+took `vox` off reads `no effect` with that reason (R-3366). A row with no
+record yet, every row on the first
 run, is judged as before and counted as not judged (`unjudged`), and a
 database put back from an older copy by hand is judged the same way, since its
 rows would otherwise all read as changed. A restore of a Cratekit session puts
