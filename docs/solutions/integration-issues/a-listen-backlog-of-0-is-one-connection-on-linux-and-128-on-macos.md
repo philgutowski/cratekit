@@ -30,8 +30,9 @@ connected, and the test failed on the words of another case.
 
 ## Cause
 
-Read in Apple's published kernel source, `solisten` in `bsd/kern/uipc_socket.c`:
-a backlog of 0 or less, or over the maximum, becomes the maximum, 128. A
+Read in Apple's published kernel source (xnu 11417.101.15, macOS 15), `solisten` in `bsd/kern/uipc_socket.c`:
+a backlog of 0 or less, or over the maximum, becomes the maximum, 128
+unless `kern.ipc.somaxconn` was changed. A
 positive one is kept as asked. Past it, a connection is dropped without a word
 (`bsd/netinet/tcp_input.c`), so the caller waits, as on Linux.
 
@@ -39,7 +40,8 @@ Measured on Linux 6.18: 0 takes one connection, 1 takes two, 2 takes three.
 
 ## Solution
 
-Ask for 1, never 0, and add connections until one is seen left waiting, up to a
+Ask for 1, never 0, and add connections until two in a
+row are left waiting, since one may only have been lost, up to a
 bound that fails saying the queue is not full: `full_queue` in the test file.
 
 ## Prevention

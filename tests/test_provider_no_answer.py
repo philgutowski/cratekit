@@ -40,7 +40,7 @@ SILENT, HALF, SLOW = "silent", "half", "slow"
 CONNECT_S, READ_S = 0.3, 0.4
 #: The slow answer: longer in all than the limit, and never silent for near as long.
 PIECES, GAP_S = 16, 0.05
-#: The most connections asked of a queue that should be full after two.
+#: The most connections asked of a queue that is full after one on macOS and two on Linux.
 FILLERS = 8
 
 
@@ -173,21 +173,24 @@ def full_queue(backlog: int = 1) -> Iterator[str]:
     """The address of a listener seen to take no more connections, or the test fails.
 
     A backlog of 1 and never 0, which macOS reads as its longest, 128 (U1250). What is seen
-    is a connection left waiting for longer than the call under test will wait."""
+    is two connections in a row left waiting for longer than the call under test will wait,
+    since one alone may only have been lost."""
     with closing(socket.socket()) as full:
         full.bind(("127.0.0.1", 0))
         full.listen(backlog)
         fillers: list[socket.socket] = []
         try:
-            while len(fillers) < FILLERS:
+            waiting = 0
+            while waiting < 2:
+                if len(fillers) == FILLERS:
+                    pytest.fail(f"the listener's queue is not full after {FILLERS} connections")
                 fillers.append(socket.socket())
                 fillers[-1].settimeout(2 * CONNECT_S)
                 try:
                     fillers[-1].connect(full.getsockname())
+                    waiting = 0
                 except TimeoutError:
-                    break
-            else:
-                pytest.fail(f"the listener's queue is not full: it took all {FILLERS} connections")
+                    waiting += 1
             yield f"http://127.0.0.1:{full.getsockname()[1]}"
         finally:
             for one in fillers:

@@ -34,5 +34,5 @@ description = "full_queue: every connection taken and nothing said, so a listene
 file = "tests/test_provider_no_answer.py"
 surface = "maintainer"
 tests = ["tests/test_provider_no_answer.py::test_a_queue_with_room_left_is_said_to_be_not_full"]
-old = '''                pytest.fail(f"the listener's queue is not full: it took all {FILLERS} connections")'''
-new = '''                pass'''
+old = '''                    pytest.fail(f"the listener's queue is not full after {FILLERS} connections")'''
+new = '''                    break'''
