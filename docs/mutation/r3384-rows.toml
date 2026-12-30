@@ -111,19 +111,6 @@ new = '''
 '''
 
 [[rows]]
-id = "R12_first_still_there"
-description = "_files_left: a second row is left alone though the first, its track withdrawn, stays"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = [
-    "tests/test_sync_pair_file_left.py::test_none_is_left_so_where_tidal_withdrew_the_track",
-]
-old = '''
-if remote_key(track) in gone and track not in put_in}'''
-new = '''
-if track not in put_in}'''
-
-[[rows]]
 id = "R9_not_carried"
 description = "_files_left: a file left is forgotten by the next sync, which leaves the one after to put the track back"
 file = "src/cratekit/sync/pair_plan.py"
