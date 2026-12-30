@@ -1,0 +1,129 @@
+name = "r3354"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_rule_off"
+description = "plan_pair: another row put in is no addition, as before"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_another_row_put_in.py::test_a_row_put_in_after_its_track_went_stays",
+    "tests/test_sync_pair_another_row_put_in.py::test_one_put_in_after_a_sync_took_the_first_out_stays",
+]
+old = '''
+readded |= _another_put_in('''
+new = '''
+_another_put_in('''
+
+[[rows]]
+id = "R2_own_rows_are_a_persons"
+description = "_another_put_in: a row a sync put in itself reads as a person's"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_another_row_put_in.py::test_one_put_in_past_the_row_a_stopped_sync_put_in_stays",
+    "tests/test_sync_pair_put_back_after_skip.py::test_a_row_a_sync_put_in_for_the_one_it_took_out_is_no_persons",
+]
+old = '''
+(theirs := set(rows.get(key, ())) - own)'''
+new = '''
+(theirs := set(rows.get(key, ())))'''
+
+[[rows]]
+id = "R3_one_that_stood_is_an_addition"
+description = "_another_put_in: a row of the last whole sync still there is no matter"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_another_row_put_in.py::test_one_put_in_and_synced_before_its_track_went_goes",
+    "tests/test_sync_pair_another_row_put_in.py::test_a_second_row_there_at_the_last_sync_goes_with_its_track",
+]
+old = '''
+and theirs.isdisjoint(then) and'''
+new = '''
+and'''
+
+[[rows]]
+id = "R4_a_new_copy_beside_it_is_one"
+description = "_another_put_in: any membership put in since makes it an addition, the first still there"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_another_row_put_in.py::test_a_second_copy_beside_the_row_still_there_goes_with_it_as_it_did",
+]
+old = '''
+and theirs.isdisjoint(then) and'''
+new = '''
+and not theirs <= then and'''
+
+[[rows]]
+id = "R5_no_row_of_theirs_is_one"
+description = "_another_put_in: a sync's own row alone reads as a person's"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_put_back_after_skip.py::test_one_taken_off_tidal_again_after_a_sync_put_its_row_in_goes",
+    "tests/test_sync_pair_put_back_after_skip.py::test_a_row_a_sync_put_in_for_the_one_it_took_out_is_no_persons",
+]
+old = '''
+if (theirs := set(rows.get(key, ())) - own) and theirs.isdisjoint(then)'''
+new = '''
+if (set(rows.get(key, ())) - own).isdisjoint(then)'''
+
+[[rows]]
+id = "R6_seen_never"
+description = "_another_put_in: what a sync that skipped a side or stopped saw is not read"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_another_row_put_in.py::test_so_does_one_a_sync_that_skipped_a_side_saw_beside_its_track",
+    "tests/test_sync_pair_another_row_put_in.py::test_so_does_one_a_stopped_sync_saw_where_the_tidal_order_is_never_written",
+]
+old = '''
+ and content_of.get(key) not in seen
+'''
+new = '''
+
+'''
+
+[[rows]]
+id = "R7_the_snapshots_rows_were_seen_too"
+description = "_another_put_in: a row the snapshot held counts as one a sync since saw"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_another_row_put_in.py::test_one_put_in_past_the_row_a_stopped_sync_put_in_stays",
+]
+old = '''
+seen.difference_update(member.content_id for member in held.rekordbox or ())'''
+new = '''
+set().difference_update(member.content_id for member in held.rekordbox or ())'''
+
+[[rows]]
+id = "R8_named_though_its_track_was_off"
+description = "_write: a row put in after its track went is named as seen beside it"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_another_row_put_in.py::test_one_put_in_after_its_track_went_stays_past_a_sync_that_skipped_a_side",
+    "tests/test_sync_pair_another_row_put_in.py::test_one_put_in_after_its_track_went_stays_past_a_sync_that_stopped",
+]
+old = '''
+ and row not in after
+'''
+new = '''
+
+'''
+
+[[rows]]
+id = "R9_a_track_with_no_record_too"
+description = "_another_put_in: a track the pair's record names no row of is read so too"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_another_row_put_in.py::test_in_a_pair_an_older_version_recorded_it_goes_as_it_did",
+]
+old = '''
+key for key in map(alias, held.matched)'''
+new = '''
+key for key in rows'''

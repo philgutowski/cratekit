@@ -522,6 +522,9 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             key = as_key(row.content_id)
             if key not in rekordbox_added or stamp.created > rekordbox_added[key]:
                 rekordbox_added[key] = stamp.created
+        readded |= _another_put_in(
+            held, track_rows, then={member.row_id for member in base_members}, content_of=content_of, alias=alias
+        )
         for content_id, row_ids in base_rows.items():
             if content_id in current_rows:
                 continue
@@ -1788,6 +1791,33 @@ def _service_edits(
             withdrawn.append(replace(names[key], remote_id=one, reason=reason))
     return relinks, tuple(relinked), tuple(withdrawn), tuple(person_took)
 
+
+
+def _another_put_in(
+    held: Any,
+    rows: Mapping[str, Collection[str]],
+    *,
+    then: Collection[str],
+    content_of: Mapping[str, str],
+    alias: Callable[[str], str],
+) -> set[str]:
+    """The keys of the tracks a person put a row in for since the last whole sync, whichever row of the recording it is (R-3354).
+
+    ``rows`` is each track's memberships now, ``then`` those that sync held, so a track off the account
+    is weighed against the row as against the same row put in again. Never where one of ``then`` still
+    stands, a row a sync put in being nobody's. NOR ONE A SYNC THAT SKIPPED A SIDE OR STOPPED HAS SEEN
+    BESIDE ITS TRACK, which went after it: the pair's record names it, and that sync's snapshot does not.
+    So only of a track that record names a row of, which one from an older version does not.
+    """
+    from cratekit.modules.outbound import pairs
+
+    own = {said.get(pairs.ROW_BACK) for said in held.rows_out.values()}
+    seen = {row for its in held.matched.values() for row in its}
+    seen.difference_update(member.content_id for member in held.rekordbox or ())
+    return {
+        key for key in map(alias, held.matched)
+        if (theirs := set(rows.get(key, ())) - own) and theirs.isdisjoint(then) and content_of.get(key) not in seen
+    }
 
 
 def _put_back_since(held: Any, dates: Mapping[str, str], *, synced: datetime) -> dict[str, datetime]:

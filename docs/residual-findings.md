@@ -2684,6 +2684,8 @@ shows the removal, and the file is left alone. The same where a sync that stoppe
 **Closes when:** a row put in after the track was taken off Tidal is kept whichever row of the recording it is, driven through `sync pair`, and
 one there before that still goes. An issue: a track a person put in leaves both playlists.
 
+**Closed 2026-12-30, #2089.** A row is read as a person's addition by its track, where none of the track's memberships is the last whole sync's or a sync's own (`pair_plan._another_put_in`, `docs/restart/r3354.md`), so another row of the recording stays as the same row put in again does. One any sync has seen beside its track, by the pair's record, still goes with it. A second copy beside the first, and what a skipped, a stopped or a short sync hides, are filed apart.
+
 ---
 
 ## R-3355. A track the last whole sync put on Tidal itself, taken off both sides by a person and then put back on Tidal, is taken off there again

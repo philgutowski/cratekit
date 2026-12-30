@@ -775,6 +775,18 @@ the account once more it goes, and taken out of rekordbox it counts from then. A
 syncs, the same one or another of the track's recording, leaves a removed membership the snapshot never held, whose moment
 is that person's.
 
+## And an addition is asked of the track, never of the row that carries it (R-3354, 2026-12-30)
+
+A row put in again was read as a person's addition by its new membership, and only of a content row the snapshot held.
+Another row of the recording is read as the same track, which the snapshot held on both sides, so it was no addition at all
+and the track off the account took it out, leaving neither side with it. The question is the track's: is any membership it
+has now one the snapshot held, or a sync's own? If none, a person put it there (`pair_plan._another_put_in`). A sync that
+skipped a side or stopped has moved no snapshot, and may have seen the row beside its track: the first build asked the order
+such a sync kept, which the next one replaces and a pair whose account order is never written has none of, and a track taken
+off came back by both ways. The rows the pair's record names (`Pair.matched`) only grow until the snapshot moves, so they
+are asked, a row put in after its track went left out of them, and only of a track that record names, since a pair an older
+version recorded names none. A sync that writes nothing leaves nothing to ask, so what it saw is not known.
+
 ## And a track the snapshot's own sync added is dated by the answer to that add, read on one clock (R-3355, 2026-12-29)
 
 A whole sync records the dates its list gave, so a track it added is in the snapshot with none, and until the next whole
