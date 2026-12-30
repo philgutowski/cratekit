@@ -1,0 +1,345 @@
+{
+  "name": "r3329",
+  "pass_kind": "full",
+  "branch": "cloud/2075-now-on-the-answer-it-is-filed-under",
+  "head": "632c67720",
+  "when": "2026-12-29 23:07 UTC",
+  "valid": true,
+  "invalid_reason": "",
+  "baseline_collected": 37015,
+  "baseline_exit": 1,
+  "pytest_runs": 20,
+  "state_guarded": "~/.config/cratekit (0 entries); ~/.local/state/cratekit (0 entries); the names directly under / (25)",
+  "reused_rows": 0,
+  "known_failures": 28,
+  "known_source": ".cloud-battery/baseline.txt",
+  "temp_place": "disk",
+  "temp_on_disk": 0,
+  "baseline_source": "read",
+  "baseline_note": "read from the battery's verdict, `.cloud-battery/verdict.json`, written by `cloud_battery.py compare` at 2026-12-29 23:07 UTC for commit `632c677206ad`: the same commit on a clean tree, the same machine, checkout and interpreter, and the same known failures file",
+  "subset_baselines": 9,
+  "control": {
+    "id": "NULL_CONTROL",
+    "description": "Automatic control: append a comment line to src/cratekit/swipe/placed.py. Semantically empty, so it must kill zero. Any death here means the measuring apparatus is broken, not the code.",
+    "file": "src/cratekit/swipe/placed.py",
+    "kind": "null-control",
+    "surface": "maintainer",
+    "pairs_with": null,
+    "fingerprint": "db9cdc92e076c18d",
+    "subset": null,
+    "subset_reason": "full suite",
+    "status": "zero",
+    "deaths": 0,
+    "collected": 37015,
+    "baseline_collected": 37015,
+    "collect_drift": false,
+    "collect_errors": [],
+    "killed": [],
+    "promoted": false,
+    "subset_deaths": null,
+    "note": "measured on the full suite",
+    "runs": 1,
+    "head_verified": true,
+    "old": "",
+    "new": "\n# mutation driver null control, restored automatically\n"
+  },
+  "rows": [
+    {
+      "id": "A1_any_folder",
+      "description": "Placed.band: take a band playlist of any genre folder, not the genre's own",
+      "file": "src/cratekit/swipe/placed.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "c0dd4b75b19f99d8",
+      "subset": [
+        "tests/test_swipe_placed.py::test_only_the_genres_own_folder_and_its_bands_name_a_band"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_placed.py::test_only_the_genres_own_folder_and_its_bands_name_a_band"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "if held == folder and name in bands}",
+      "new": "if name in bands}"
+    },
+    {
+      "id": "A2_two_bands",
+      "description": "Placed.band: name one of the bands of a track held in two",
+      "file": "src/cratekit/swipe/placed.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "294d2bee87eccc91",
+      "subset": [
+        "tests/test_swipe_placed.py::test_a_track_in_no_band_playlist_or_in_two_is_dealt_the_files_band"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_placed.py::test_a_track_in_no_band_playlist_or_in_two_is_dealt_the_files_band"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "if len(found) == 1 else None",
+      "new": "if found else None"
+    },
+    {
+      "id": "A3_membership_gone",
+      "description": "_playlists: count a membership taken off as holding the track",
+      "file": "src/cratekit/swipe/placed.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "08ede6ba4a40e4b3",
+      "subset": [
+        "tests/test_swipe_placed.py::test_a_track_in_no_band_playlist_or_in_two_is_dealt_the_files_band"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_placed.py::test_a_track_in_no_band_playlist_or_in_two_is_dealt_the_files_band"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "f.ParentID = :root AND COALESCE(sp.{gone}, 0) = 0 \"",
+      "new": "f.ParentID = :root \""
+    },
+    {
+      "id": "A4_tree_refuses",
+      "description": "read: let a routing tree that cannot be anchored refuse the deal",
+      "file": "src/cratekit/swipe/placed.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "77f505401990e2ad",
+      "subset": [
+        "tests/test_swipe_placed.py::test_a_tree_that_cannot_be_read_deals_what_the_file_says"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_placed.py::test_a_tree_that_cannot_be_read_deals_what_the_file_says"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "            playlists = _playlists(cfg, db, declared, dealt)\n    except (CratekitError, SQLAlchemyError):",
+      "new": "            playlists = _playlists(cfg, db, declared, dealt)\n    except SQLAlchemyError:"
+    },
+    {
+      "id": "B1_held_always_by_hand",
+      "description": "hand_energy: call the band holding a track set by hand with no mark or answer behind it",
+      "file": "src/cratekit/swipe/deal_cli.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "9c9987e2896492a6",
+      "subset": [
+        "tests/test_swipe_placed.py::test_a_track_moved_by_hand_in_rekordbox_is_dealt_the_band_that_holds_it"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_placed.py::test_a_track_moved_by_hand_in_rekordbox_is_dealt_the_band_that_holds_it"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "return held if held in (answers.PEAK, marked, settled) else None",
+      "new": "return held"
+    },
+    {
+      "id": "B2_mark_unread",
+      "description": "hand_energy: pass over the hand mark on the file, as a band crate tag energy set was",
+      "file": "src/cratekit/swipe/deal_cli.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "01a2f7eb51d049c2",
+      "subset": [
+        "tests/test_swipe_placed.py::test_a_band_set_by_the_verb_is_dealt_by_hand_until_the_track_is_moved_on"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_placed.py::test_a_band_set_by_the_verb_is_dealt_by_hand_until_the_track_is_moved_on"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "held in (answers.PEAK, marked, settled)",
+      "new": "held in (answers.PEAK, settled)"
+    },
+    {
+      "id": "C1_untagged_by_score",
+      "description": "Placed.vocals: deal an untagged track by its score in a library with the tag",
+      "file": "src/cratekit/swipe/placed.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "cac0c8c8a8d7427c",
+      "subset": [
+        "tests/test_swipe_placed.py::test_the_tag_and_not_the_score_is_the_answer_and_an_unjudged_one_is_not_by_hand"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_placed.py::test_the_tag_and_not_the_score_is_the_answer_and_an_unjudged_one_is_not_by_hand"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "return None if scored is None else metadata_cli.HAND_NO",
+      "new": "return scored"
+    },
+    {
+      "id": "C2_hand_change_unread",
+      "description": "Placed.hand_vocals: pass over a vox put on or taken off by hand in rekordbox",
+      "file": "src/cratekit/swipe/placed.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "851c9e21014f0736",
+      "subset": [
+        "tests/test_swipe_placed.py::test_a_vox_changed_by_hand_in_rekordbox_is_dealt_by_hand"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_placed.py::test_a_vox_changed_by_hand_in_rekordbox_is_dealt_by_hand"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        if content_id in self.by_hand:\n            return self.by_hand[content_id]\n",
+      "new": ""
+    },
+    {
+      "id": "C3_contradicted_answer",
+      "description": "Placed.hand_vocals: show a phone's settled answer the tag contradicts",
+      "file": "src/cratekit/swipe/placed.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "61219c11c8c0e1c6",
+      "subset": [
+        "tests/test_swipe_placed.py::test_a_hand_change_outranks_the_phones_older_answer_and_a_waiting_one_is_as_sent"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_placed.py::test_a_hand_change_outranks_the_phones_older_answer_and_a_waiting_one_is_as_sent"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "return value if value == carried else None",
+      "new": "return value"
+    },
+    {
+      "id": "A5_any_root",
+      "description": "_playlists: read a genre folder outside the routing tree",
+      "file": "src/cratekit/swipe/placed.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "ca425a5f4e6f663f",
+      "subset": [
+        "tests/test_swipe_placed.py::test_a_folder_of_the_genres_name_outside_the_tree_or_deleted_holds_nothing"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_placed.py::test_a_folder_of_the_genres_name_outside_the_tree_or_deleted_holds_nothing"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "AND f.ParentID = :root AND COALESCE(sp",
+      "new": "AND :root != '' AND COALESCE(sp"
+    }
+  ],
+  "dropped": [
+    {
+      "id": "C4_backward",
+      "description": "_by_hand: judge rows against a record newer than the database",
+      "reason": "the card's cap of ten rows; killed by hand by test_a_database_put_back_from_an_older_copy_names_no_hand_change"
+    }
+  ]
+}

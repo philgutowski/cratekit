@@ -66,6 +66,9 @@ Way = tuple[tuple[str, ...], tuple[str, ...]]
 #: the provider serves late is hours old, never this many syncs.
 WAYS_KEPT = 40
 
+#: R-3336. The most of the rows a twin had under names Cratekit gave it kept on one pair, two a rename.
+GIVEN_KEPT = 32
+
 
 def _latest(said: Sequence[Any]) -> tuple[Any, ...]:
     """The last :data:`WAYS_KEPT` of ``said``, one said twice kept where it is said last (R-3041)."""
@@ -105,6 +108,13 @@ def _matched(value: Any) -> Mapping[str, Mapping[str, str]]:
 def _put_in(value: Any) -> Mapping[str, str]:
     """The row put in for another each track was surely read as (R-3320), or none where they do not read."""
     return MappingProxyType(dict(value) if _id_map(value) else {})
+
+
+def _given(value: Any) -> tuple[tuple[str, str], ...]:
+    """The rows a twin had under names Cratekit gave it (R-3336), or none where they do not read, so its name stands."""
+    if not isinstance(value, list) or not all(_ids(one) and len(one) == 2 for one in value):
+        return ()
+    return tuple((name, state) for name, state in value)
 
 
 @dataclass(frozen=True, slots=True)
@@ -474,6 +484,12 @@ class Pair:
     own_name: str = ""
     #: The account name a rename is giving the twin, from before its commit until it is recorded.
     naming: str = ""
+    #: R-3336. Each name Cratekit gave the twin, with its row's state then (``playlist_pair.row_state``),
+    #: oldest first, so a row an older database brings back is told from one a person has named since.
+    given: tuple[tuple[str, str], ...] = ()
+    #: R-3336. The state of the twin's row where ``name`` is one an older database brought back: any
+    #: other row under that name is a person's. Empty for a name a sync gave.
+    name_state: str = ""
 
     @property
     def side_skipped(self) -> bool:
@@ -559,6 +575,10 @@ class Pair:
             record["own_name"] = self.own_name
         if self.naming:
             record["naming"] = self.naming
+        if self.given:
+            record["given"] = [list(one) for one in self.given]
+        if self.name_state:
+            record["name_state"] = self.name_state
         return record
 
     @property
@@ -937,6 +957,8 @@ class PairStore:
             forgotten=forgotten,
             own_name=str(value.get("own_name") or ""),
             naming=str(value.get("naming") or ""),
+            given=_given(value.get("given")),
+            name_state=str(value.get("name_state") or ""),
         )
 
     def _stop_reading(self, account_id: str, value: Any) -> StopReading:
@@ -1136,14 +1158,16 @@ class PairStore:
             self._write(pairs)
             return pair
 
-    def _replace(self, account_id: str, **changes: Any) -> Pair | None:
-        """Change one marked pair under the lock, or keep nothing when none is marked."""
+    def _replace(
+        self, account_id: str, *, given: Sequence[tuple[str, str]] = (), **changes: Any
+    ) -> Pair | None:
+        """Change one marked pair under the lock, or keep nothing when none is marked. ``given`` adds to what is held."""
         with self._locked():
             pairs = self._load()
             held = pairs.get(str(account_id))
             if held is None:
                 return None
-            pair = replace(held, **changes)
+            pair = replace(held, given=tuple(dict.fromkeys((*held.given, *given)))[-GIVEN_KEPT:], **changes)
             # R-3041. A READING ANOTHER TAKES THE PLACE OF was still one the provider served, but for
             # a track it lacked that R-3143 gave a place, which costs a later stop one more wait at most.
             gone = [one for one in held.readings if one not in pair.readings]
@@ -1153,13 +1177,22 @@ class PairStore:
             self._write(pairs)
             return pair
 
-    def named(self, account_id: str, *, name: str, own: str = "") -> Pair | None:
-        """Keep the account's name a twin was given or judged by, and ``own``, a person's for it (U1238)."""
-        return self._replace(account_id, name=str(name), own_name=str(own), naming="")
+    def named(
+        self, account_id: str, *, name: str, own: str = "", state: str = "",
+        given: Sequence[tuple[str, str]] = (),
+    ) -> Pair | None:
+        """Keep the account's name a twin was given or judged by, and ``own``, a person's for it (U1238).
 
-    def naming(self, account_id: str, name: str) -> Pair | None:
-        """Note the account name a rename is about to give a twin, or ``""`` for none (U1238)."""
-        return self._replace(account_id, naming=str(name))
+        ``given`` is the twin's row under a name Cratekit gave it (:attr:`Pair.given`), and ``state``
+        the row's where an older database brought ``name`` back (:attr:`Pair.name_state`).
+        """
+        return self._replace(
+            account_id, given=given, name=str(name), own_name=str(own), name_state=str(state), naming=""
+        )
+
+    def naming(self, account_id: str, name: str, *, given: Sequence[tuple[str, str]] = ()) -> Pair | None:
+        """Note the account name a rename is about to give a twin, or ``""`` for none (U1238), and ``given`` as :meth:`named`."""
+        return self._replace(account_id, given=given, naming=str(name))
 
     def see(self, account_id: str, order: Sequence[str], *, at: str) -> Pair | None:
         """Keep one reading of a pending order's account playlist, read at ``at`` (U231).

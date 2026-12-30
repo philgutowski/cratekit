@@ -1,0 +1,109 @@
+# R-3366's table: the answer over a vox taken off by hand, and what its reason rests on.
+
+[[rows]]
+id = "A1_no_branch"
+description = "plan_vocals: never read the vox taken off, so the answer reads applied with nothing added"
+file = "src/cratekit/swipe/vocals.py"
+surface = "user"
+tests = ["tests/test_swipe_vocals.py::test_a_vocals_answer_over_a_vox_taken_off_by_hand_settles_with_why_and_adds_nothing"]
+old = '''if metadata_cli.VALUE_VOX in gone:'''
+new = '''if metadata_cli.VALUE_VOX in now and metadata_cli.VALUE_VOX in gone:'''
+
+[[rows]]
+id = "A2_any_value_gone"
+description = "plan_vocals: a gender alone taken off settles the answer too"
+file = "src/cratekit/swipe/vocals.py"
+surface = "user"
+tests = ["tests/test_swipe_vocals.py::test_a_gender_alone_taken_off_by_hand_leaves_a_vocals_answer_applied"]
+old = '''if metadata_cli.VALUE_VOX in gone:'''
+new = '''if gone:'''
+
+[[rows]]
+id = "A3_gender_first"
+description = "plan_vocals: settle only when nothing at all would be added, so a gender goes on without vox"
+file = "src/cratekit/swipe/vocals.py"
+surface = "user"
+tests = ["tests/test_swipe_vocals.py::test_a_vox_taken_off_by_hand_gains_no_gender_from_a_vocals_answer"]
+old = '''if metadata_cli.VALUE_VOX in gone:'''
+new = '''if metadata_cli.VALUE_VOX in gone and not _gender(resolve((one.dealt.location,)), one.content_id):'''
+
+[[rows]]
+id = "A4_left"
+description = "plan_vocals: leave the answer waiting for good in place of settling it"
+file = "src/cratekit/swipe/vocals.py"
+surface = "user"
+tests = ["tests/test_swipe_vocals.py::test_a_vocals_answer_over_a_vox_taken_off_by_hand_settles_with_why_and_adds_nothing"]
+old = '''answered[one.arrival] = replace(one, answer=plan.NO_EFFECT, why=TAKEN_OFF)'''
+new = '''answered[one.arrival] = replace(one, answer=plan.LEFT, why=TAKEN_OFF)'''
+
+[[rows]]
+id = "A5_no_reason"
+description = "plan_vocals: settle with no reason"
+file = "src/cratekit/swipe/vocals.py"
+surface = "user"
+tests = ["tests/test_swipe_vocals.py::test_a_vocals_answer_over_a_vox_taken_off_by_hand_settles_with_why_and_adds_nothing"]
+old = '''answered[one.arrival] = replace(one, answer=plan.NO_EFFECT, why=TAKEN_OFF)'''
+new = '''answered[one.arrival] = replace(one, answer=plan.NO_EFFECT)'''
+
+[[rows]]
+id = "A6_no_what_to_do"
+description = "TAKEN_OFF: drop what a person does for the tag"
+file = "src/cratekit/swipe/vocals.py"
+surface = "user"
+tests = ["tests/test_swipe_vocals.py::test_the_reason_says_the_tag_the_hand_change_and_what_to_do"]
+old = '''"if you want it, add vox to the track in rekordbox"'''
+new = '''"nothing more is done"'''
+
+[[rows]]
+id = "A7_gender_put_back"
+description = "plan_vocals: add back a gender a person took off by hand"
+file = "src/cratekit/swipe/vocals.py"
+surface = "user"
+tests = ["tests/test_swipe_vocals.py::test_a_gender_alone_taken_off_by_hand_leaves_a_vocals_answer_applied"]
+old = '''if value not in now and value not in gone)'''
+new = '''if value not in now)'''
+
+[[rows]]
+id = "A8_only_a_bare_row"
+description = "plan_vocals: say it only where the row carries no vocal value at all"
+file = "src/cratekit/swipe/vocals.py"
+surface = "user"
+tests = ["tests/test_swipe_vocals.py::test_a_vox_alone_taken_off_by_hand_settles_the_answer_and_leaves_the_gender"]
+old = '''if metadata_cli.VALUE_VOX in gone:'''
+new = '''if metadata_cli.VALUE_VOX in gone and not now:'''
+
+[[rows]]
+id = "A9_only_where_writable"
+description = "plan_vocals: say it only where a My Tag can be made"
+file = "src/cratekit/swipe/vocals.py"
+surface = "user"
+tests = ["tests/test_swipe_vocals.py::test_a_vox_taken_off_by_hand_is_the_reason_where_no_my_tag_can_be_made"]
+old = '''if metadata_cli.VALUE_VOX in gone:'''
+new = '''if metadata_cli.VALUE_VOX in gone and rb_writer.my_tag_writable(db):'''
+
+[[rows]]
+id = "A10_answer_dropped"
+description = "hand_answers: an answer settled over a vox taken off stands for nothing once the tag is back"
+file = "src/cratekit/swipe/vocals.py"
+surface = "user"
+tests = ["tests/test_swipe_vocals.py::test_a_vocals_answer_settled_over_a_vox_taken_off_stands_once_the_tag_is_put_back"]
+old = '''(one.state is answers.State.NO_EFFECT and one.reason != TAKEN_OFF)'''
+new = '''one.state is answers.State.NO_EFFECT'''
+
+[[rows]]
+id = "B1_rests_on_nothing"
+description = "RESTS: the reason stands whatever changes in rekordbox"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_vocals.py::test_a_vox_put_back_in_rekordbox_as_the_reason_says_makes_the_answer_apply"]
+old = '''vocals.TAKEN_OFF: frozenset({left.DATABASE}),'''
+new = '''vocals.TAKEN_OFF: frozenset(),'''
+
+[[rows]]
+id = "B2_every_no_effect"
+description = "left_waiting: every no effect reason rests on what an unnamed one does"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_vocals.py::test_only_a_vox_taken_off_by_hand_rests_on_the_database_of_the_no_effect_reasons"]
+old = '''frozenset() if one.answer == plan.NO_EFFECT and one.why != vocals.TAKEN_OFF'''
+new = '''frozenset() if one.answer == plan.NO_EFFECT and not one.why'''

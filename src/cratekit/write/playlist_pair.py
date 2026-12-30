@@ -196,6 +196,24 @@ def name_of(db: Any, playlist_id: str) -> str:
     return "" if node is None else node[1]
 
 
+def row_state(db: Any, playlist_id: str) -> tuple[str, str]:
+    """A node's name and its row's state: the number and the time rekordbox stamped on it last (R-3336).
+
+    An older copy gives a number out again and never the time with it, so a row with both is the
+    row it was, name included. The state is empty where the row lacks either, which tells nothing.
+    """
+    from sqlalchemy import text
+
+    found = db.session.execute(
+        text(f"SELECT Name, rb_local_usn, updated_at FROM {rb_writer.PLAYLIST_TABLE} WHERE ID = :id"),
+        {"id": str(playlist_id)},
+    ).fetchone()
+    if found is None:
+        return "", ""
+    name, number, at = map(_text, found)
+    return name, f"{number} {at}" if number and at else ""
+
+
 def parent_of(db: Any, playlist_id: str) -> str:
     """The id of the folder a node sits in, one word for every way the top level is written."""
     node = _node(db, playlist_id)
@@ -571,5 +589,6 @@ def by_content(rows: Iterable[Row]) -> Mapping[str, Row]:
 __all__ = [
     "PLAIN_PLAYLIST", "ROOT_PARENT", "WORKFLOW", "Change", "Playlist", "Row", "Stamp", "Written",
     "apply", "assert_read_back", "by_content", "content", "held_moves", "marks", "members", "name_of",
-    "names_beside", "numbered", "parent_of", "read_playlist", "renumber", "rows_by_isrc", "stamps",
+    "names_beside", "numbered", "parent_of", "read_playlist", "renumber", "row_state", "rows_by_isrc",
+    "stamps",
 ]

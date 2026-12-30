@@ -1,0 +1,180 @@
+name = "r3336"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_never"
+description = "decide: a twin an older database gave back a name of Cratekit's is read as named by a person"
+file = "src/cratekit/sync/pair_rename.py"
+surface = "user"
+tests = ["tests/test_sync_pair_rename_after_restore.py::test_a_name_a_backup_brought_back_follows_the_account_again", "tests/test_sync_pair_rename_after_restore.py::test_the_later_database_put_back_after_the_older_one_follows_too"]
+old = '''
+if theirs and (state := _brought_back(db, one, pair)):'''
+new = '''
+if False:'''
+
+[[rows]]
+id = "R2_write"
+description = "moved: a rename is not held to the row the plan read, so a name typed since the gate goes"
+file = "src/cratekit/sync/pair_rename.py"
+surface = "user"
+tests = ["tests/test_sync_pair_rename_after_restore.py::test_the_name_brought_back_typed_since_the_gate_refuses_with_nothing_written"]
+old = '''
+if now != one.change.named or state and state != playlist_pair.row_state(db, one.target.rekordbox_id)[1]:'''
+new = '''
+if now != one.change.named:'''
+
+[[rows]]
+id = "R3_persons_name"
+description = "_brought_back: a pair that keeps a person's name is read so too"
+file = "src/cratekit/sync/pair_rename.py"
+surface = "user"
+tests = ["tests/test_sync_pair_rename_after_restore.py::test_a_name_kept_for_a_person_is_not_followed_past"]
+old = '''
+return row[1] if row in pair.given and not pair.own_name else ""'''
+new = '''
+return row[1] if row in pair.given else ""'''
+
+[[rows]]
+id = "R4_name_alone"
+description = "_brought_back: the name alone tells, not the row's number and time"
+file = "src/cratekit/sync/pair_rename.py"
+surface = "user"
+tests = ["tests/test_sync_pair_rename_after_restore.py::test_a_name_typed_after_the_restore_stands_and_is_said_once", "tests/test_sync_pair_rename_after_restore.py::test_the_name_brought_back_typed_after_that_first_sync_stands"]
+old = '''
+row[1] if row in pair.given and'''
+new = '''
+row[1] if row[0] in {name for name, _state in pair.given} and'''
+
+[[rows]]
+id = "R5_by_name"
+description = "decide: a name brought back is Cratekit's on any row that carries it, a person's typing too"
+file = "src/cratekit/sync/pair_rename.py"
+surface = "user"
+tests = ["tests/test_sync_pair_rename_after_restore.py::test_the_name_brought_back_typed_after_that_first_sync_stands", "tests/test_sync_pair_rename_after_restore.py::test_with_tidal_back_at_the_name_brought_back_only_a_row_untouched_follows"]
+old = '''
+theirs = not landed and (bool(pair.name_state) or _nfc(now) != _nfc(last))'''
+new = '''
+theirs = not landed and _nfc(now) != _nfc(last)'''
+
+[[rows]]
+id = "R15_not_kept"
+description = "decide: the name brought back is not kept on the pair, whose name stays the one from before the restore"
+file = "src/cratekit/sync/pair_rename.py"
+surface = "user"
+tests = ["tests/test_sync_pair_rename_after_restore.py::test_the_name_from_before_the_restore_typed_after_that_first_sync_stands"]
+old = '''
+one.name_landed, one.name_state, last, theirs = now, state, now, False'''
+new = '''
+one.name_state, last, theirs = state, now, False'''
+
+[[rows]]
+id = "R16_state_unkept"
+description = "remember: the name brought back is kept without its row's state"
+file = "src/cratekit/sync/pair_rename.py"
+surface = "user"
+tests = ["tests/test_sync_pair_rename_after_restore.py::test_the_name_brought_back_typed_after_that_first_sync_stands"]
+old = '''
+store.named(one.target.account_id, name=one.name_landed, state=one.name_state)'''
+new = '''
+store.named(one.target.account_id, name=one.name_landed)'''
+
+[[rows]]
+id = "R6_before"
+description = "noted: the row under the name before the rename is not kept"
+file = "src/cratekit/sync/pair_rename.py"
+surface = "user"
+tests = ["tests/test_sync_pair_rename_after_restore.py::test_a_name_a_backup_brought_back_follows_the_account_again", "tests/test_sync_pair_rename_after_restore.py::test_a_rename_whose_command_failed_after_it_landed_keeps_the_name_before"]
+old = '''
+store.naming(one.target.account_id, one.name, given=_given(db, one, one.change.named))'''
+new = '''
+store.naming(one.target.account_id, one.name)'''
+
+[[rows]]
+id = "R7_after"
+description = "noted: the row under the name the rename gave is not kept"
+file = "src/cratekit/sync/pair_rename.py"
+surface = "user"
+tests = ["tests/test_sync_pair_rename_after_restore.py::test_the_later_database_put_back_after_the_older_one_follows_too"]
+old = '''
+store.named(one.target.account_id, name=one.name, given=_given(db, one, one.change.rename))'''
+new = '''
+store.named(one.target.account_id, name=one.name)'''
+
+[[rows]]
+id = "R8_whose"
+description = "_given: the row is kept whatever name it carries, a person's typed as the write began too"
+file = "src/cratekit/sync/pair_rename.py"
+surface = "user"
+tests = ["tests/test_sync_pair_rename_after_restore.py::test_a_name_typed_as_the_write_begins_is_never_kept_as_cratekits"]
+old = '''
+return ((now, state),) if state and now == name else ()'''
+new = '''
+return ((now, state),) if state else ()'''
+
+[[rows]]
+id = "R9_number_alone"
+description = "row_state: the number alone is the state, which an older copy gives out again"
+file = "src/cratekit/write/playlist_pair.py"
+surface = "user"
+tests = ["tests/test_sync_pair_rename_after_restore.py::test_a_name_typed_under_a_number_given_out_twice_stands"]
+old = '''
+return name, f"{number} {at}" if number and at else ""'''
+new = '''
+return name, number if number and at else ""'''
+
+[[rows]]
+id = "R10_no_number"
+description = "row_state: a row with no number or no time has a state all the same"
+file = "src/cratekit/write/playlist_pair.py"
+surface = "user"
+tests = ["tests/test_sync_pair_rename_after_restore.py::test_a_row_with_no_number_or_no_time_tells_nothing"]
+old = '''
+return name, f"{number} {at}" if number and at else ""'''
+new = '''
+return name, f"{number} {at}"'''
+
+[[rows]]
+id = "R11_unsaid"
+description = "Pair.to_json: the rows are not written down"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_rename_after_restore.py::test_a_name_a_backup_brought_back_follows_the_account_again", "tests/test_sync_pair_rename_after_restore.py::test_the_store_keeps_the_last_rows_given_and_reads_damage_as_none"]
+old = '''
+            record["given"] = [list(one) for one in self.given]
+'''
+new = '''
+            pass
+'''
+
+[[rows]]
+id = "R12_first_kept"
+description = "_replace: past the most kept the oldest rows stay and the newest go"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_rename_after_restore.py::test_the_store_keeps_the_last_rows_given_and_reads_damage_as_none"]
+old = '''
+given=tuple(dict.fromkeys((*held.given, *given)))[-GIVEN_KEPT:]'''
+new = '''
+given=tuple(dict.fromkeys((*held.given, *given)))[:GIVEN_KEPT]'''
+
+[[rows]]
+id = "R13_replaced"
+description = "_replace: the rows of the last write take the place of those before"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_rename_after_restore.py::test_a_name_a_backup_brought_back_follows_the_account_again", "tests/test_sync_pair_rename_after_restore.py::test_a_rename_whose_command_failed_after_it_landed_keeps_the_name_before"]
+old = '''
+given=tuple(dict.fromkeys((*held.given, *given)))[-GIVEN_KEPT:]'''
+new = '''
+given=tuple(given)[-GIVEN_KEPT:]'''
+
+[[rows]]
+id = "R14_damage"
+description = "_given: a list of something other than a name and a state is read as rows"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_rename_after_restore.py::test_the_store_keeps_the_last_rows_given_and_reads_damage_as_none"]
+old = '''
+if not isinstance(value, list) or not all(_ids(one) and len(one) == 2 for one in value):'''
+new = '''
+if not isinstance(value, list):'''
