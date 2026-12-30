@@ -3420,9 +3420,11 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   sync ran between that and the track coming off Tidal, nor does one that found Tidal's list short and had nothing to write
   say otherwise; once any other sync has had both, it leaves with its track, unless you took it out and put it in again since. One
   a sync that skipped a side or stopped had seen, then taken out and put in again, stays too (R-3386), and so does
-  another file added beside the first after the track came off Tidal, whether or not such a sync came between (R-3387). But where the sync between wrote
-  something and found Tidal's list short, or skipped a side and got no answer on whether Tidal still offers the track, a file
-  put in for the first, or put in again, leaves. So may one added beside the first where Tidal's list has another release of the recording. One put in again
+  another file added beside the first after the track came off Tidal, whether or not such a sync came between (R-3387). Nor does a sync between that wrote
+  something change that where it found Tidal's list short, or skipped a side and got no answer on whether Tidal still offers the
+  track (R-3395). But a file put in for the first, seen by a sync before the track came off and put in again before one of those, leaves. A file put in just before the
+  track came off counts as put in after where the only syncs since were such, and so it does where the short list only left the track out, or Tidal lists
+  it again, and you take it off with no sync between that listed it: the track then comes back once, and taken off again it stays off. One added beside the first may leave where Tidal's list has another release of the recording. One put in again
   beside the first stays though two such syncs saw it, one before the track came off and one after (R-3397), but for what the copy below is excepted for. A second copy of the same file, put in while the
   first still stands there, stays the same way, and the track with every copy (R-3383): a copy no sync has read, beside
   one that a sync has, is an addition of yours. One of two copies taken out is none, and a copy a sync has read beside its
