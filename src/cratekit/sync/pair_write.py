@@ -187,6 +187,7 @@ def _record(
         matched=matched,
         put_in=one.rows_put_in,
         own_dated=own_dated,
+        files_left=_files_left_now(one, account_after, rekordbox_after) if whole else None,
     )
     if whole:
         _let_go_passed(one.target.account_id, recorded.synced)
@@ -214,6 +215,18 @@ def _matched_now(
         if rows:
             found[track] = rows
     return found
+
+
+def _files_left_now(
+    one: PairPlan, account: Sequence[str], rekordbox: Sequence[playlist_pair.Row]
+) -> dict[str, dict[str, str]]:
+    """Each file the plan left without its track that stands so now that both sides are written (R-3384)."""
+    after = {row.row_id for row in rekordbox}
+    return {
+        track: rows
+        for track, said in one.files_left.items()
+        if track not in account and (rows := {row_id: code for row_id, code in said.items() if row_id in after})
+    }
 
 
 def _stand_as(

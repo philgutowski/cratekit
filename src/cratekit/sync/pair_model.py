@@ -48,6 +48,13 @@ NO_MATCH = "the account has no track this row's ISRC names"
 NO_ISRC = "the row carries no ISRC, in the database or in its file"
 
 
+#: R-3384. What a file left in rekordbox when its track was taken off the account is said to be.
+FILE_LEFT = (
+    "its track was taken off the account and another file of it with it, and this one was left; add the track on "
+    "the account again, or take this file out and put it in again, to have it on both"
+)
+
+
 #: The warning codes the answer carries.
 UNMATCHED = "sync-pair-unmatched"
 
@@ -679,6 +686,9 @@ class PairPlan:
     row_marks: dict[str, str] = field(default_factory=dict)
     #: R-3320. Of those rows, each put in for the one its track's link names, surely that track's.
     rows_put_in: dict[str, str] = field(default_factory=dict)
+    #: R-3384. The memberships this sync leaves in rekordbox with their track off the account, by
+    #: that track, each with its file's ISRC.
+    files_left: dict[str, dict[str, str]] = field(default_factory=dict)
     #: R-3195. The account tracks this sync can say a person took off the account: gone from a list
     #: served whole, a row here read as the track, and the service saying it offers it still.
     person_took: tuple[str, ...] = ()

@@ -1,0 +1,142 @@
+"""R-3384: a track taken off Tidal stays off, though a second file of its recording was left in rekordbox. D1 applies."""
+
+from __future__ import annotations
+
+import pytest
+
+from cratekit.sync import pair_model
+from tests._sync_builders import exited
+from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
+from tests.test_rebuild import _release_process_locks as _release_process_locks  # noqa: PLC0414
+from tests.test_rebuild import cfg as cfg  # noqa: PLC0414
+from tests.test_rebuild import gates_pass as gates_pass  # noqa: PLC0414
+from tests.test_rebuild import library as library  # noqa: PLC0414
+from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
+from tests.test_sync_pair_discover import isrc, sync
+from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
+from tests.test_sync_pair_order_since import SIDES, _skipping
+from tests.test_sync_pair_put_back_after_skip import (
+    _another_of_its_recording,
+    _back_on_tidal,
+    _edited,
+    _ends,
+    _off_tidal,
+    _out_of_rekordbox,
+    _soon,
+)
+from tests.test_sync_pair_put_back_after_skip import four as four  # noqa: PLC0414
+from tests.test_sync_pair_two_stops import Twice
+from tests.test_sync_pair_two_stops import pair as pair  # noqa: PLC0414
+
+#: Tidal without the track, whichever of its files is left in rekordbox.
+OFF = ("1", "2", "4")
+
+
+def _beside(pair: Twice) -> None:
+    """9, of 3's recording, stands beside it, synced whole."""
+    _another_of_its_recording(pair)
+    exited(sync())
+    exited(sync())
+    assert pair.held == ["1", "2", "3", "4", "9"] and pair.provider.members == ["t1", "t2", "t3", "t4"]
+
+
+@pytest.fixture
+def left(four) -> Twice:
+    """``t3`` taken off Tidal, and the sync that took 3 out and left 9."""
+    _beside(four)
+    _off_tidal(four)
+    four.right()
+    exited(sync())
+    assert four.held == ["1", "2", "4", "9"] and list(four.pair().files_left) == ["t3"]
+    return four
+
+
+def _said(done: dict) -> list[tuple[str, str]]:
+    return [(one["content_id"], one["reason"]) for one in done["data"]["items"] if one["action"] == "unmatched"]
+
+
+def test_the_track_stays_off_and_the_file_left_stays(left):
+    """The card. The gate says why the file has no track, each time."""
+    for _ in range(3):
+        assert _said(_ends(left, "1", "2", "4", "9", tidal=OFF)) == [("9", pair_model.FILE_LEFT)]
+
+
+@pytest.mark.parametrize("when", (None, 1), ids=("no-date", "dated"))
+def test_the_track_put_on_tidal_again_is_on_both(left, when):
+    """The file left is its row, and the two go together from then on, as ever."""
+    _ends(left, "1", "2", "4", "9", tidal=OFF)
+    _back_on_tidal(left, None if when is None else _soon(when))
+    _ends(left, "1", "2", "4", "9", tidal=("1", "2", "4", "3"))
+    assert not left.pair().files_left
+    _off_tidal(left)
+    _ends(left, "1", "2", "4")
+
+
+@pytest.mark.parametrize("synced", (True, False), ids=("a-sync-between", "none-between"))
+def test_the_file_put_in_again_is_an_addition(left, synced):
+    if synced:
+        _ends(left, "1", "2", "4", "9", tidal=OFF)
+    _out_of_rekordbox(left, None, "9")
+    left.add("9")
+    _ends(left, "1", "2", "4", "9", tidal=("1", "2", "4", "3"))
+
+
+def test_so_is_a_second_copy_of_it(left):
+    left.add("9")
+    _ends(left, "1", "2", "4", "9", "9", tidal=("1", "2", "4", "3"))
+
+
+def test_so_is_the_other_file_put_in_again_and_the_one_left_stays(left):
+    left.add("3")
+    _ends(left, "1", "2", "4", "9", "3", tidal=("1", "2", "4", "3"))
+
+
+def test_the_one_its_link_names_may_be_the_one_left(four):
+    """3, whose link is the track's, put in again behind 9, which stood for it."""
+    _out_of_rekordbox(four, None)
+    _another_of_its_recording(four)
+    four.puts("1", "2", "9", "4")
+    exited(sync())
+    four.add("3")
+    exited(sync())
+    assert four.held == ["1", "2", "9", "4", "3"] and four.pair().links["t3"] == "3"
+    _off_tidal(four)
+    _ends(four, "1", "2", "4", "3", tidal=OFF)
+    _back_on_tidal(four, None)
+    _ends(four, "1", "2", "4", "3", tidal=("1", "2", "4", "3"))
+
+
+@pytest.mark.parametrize("skipped", SIDES)
+def test_it_stays_off_past_a_sync_that_skips_a_side(left, skipped):
+    _skipping(skipped)
+    _ends(left, "1", "2", "4", "9", tidal=OFF)
+
+
+def test_a_file_put_in_beside_the_first_since_the_last_sync_brings_the_track_back_as_it_did(four):
+    """It may be from after the track went, so it is a person's to have on both sides."""
+    _another_of_its_recording(four)
+    _off_tidal(four)
+    _ends(four, "1", "2", "4", "9", tidal=("1", "2", "4", "3"))
+
+
+def test_one_file_alone_goes_with_its_track_as_it_did(four):
+    _off_tidal(four)
+    _ends(four, "1", "2", "4")
+    assert not four.pair().files_left
+
+
+def test_a_file_whose_isrc_was_changed_since_is_asked_for_anew(left):
+    """It is another recording's now, so it is put on Tidal as any other row is."""
+    left.world.sql("UPDATE djmdContent SET ISRC = ? WHERE ID = '9'", isrc("6"))
+    left.world.account.catalog["9"] = "t6"
+    _ends(left, "1", "2", "4", "9", tidal=("1", "2", "4", "6"))
+
+
+def test_one_that_says_no_isrc_now_stays_left(left):
+    left.world.sql("UPDATE djmdContent SET ISRC = '' WHERE ID = '9'")
+    _ends(left, "1", "2", "4", "9", tidal=OFF)
+
+
+def test_a_record_that_names_no_file_left_reads_as_before(left, cfg):
+    _edited(cfg, left.account_id, lambda one: one.pop("files_left"))
+    _ends(left, "1", "2", "4", "9", tidal=("1", "2", "4", "3"))
