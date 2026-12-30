@@ -1340,6 +1340,10 @@ def apply_pair(
                 for track, rows in one.rows_for.items()
             },
         )
+        # R-3383. AND EACH COPY OF ONE, which a later sync would read as added since.
+        pairs.PairStore(cfg).saw_copies(
+            one.target.account_id, [(row, row_id) for row, row_id in one.rekordbox_before if row not in after]
+        )
 
     # R-3044. A PAIR WHOSE ACCOUNT ORDER IS WRITTEN keeps it whether or not one did before.
     kept_before = _order_kept(cfg, one)

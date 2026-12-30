@@ -787,6 +787,15 @@ off came back by both ways. The rows the pair's record names (`Pair.matched`) on
 are asked, a row put in after its track went left out of them, and only of a track that record names, since a pair an older
 version recorded names none. A sync that writes nothing leaves nothing to ask, so what it saw is not known.
 
+## And a copy more is an addition though another still stands (R-3383, 2026-12-30)
+
+That question misses a second copy of a row still standing, whose first membership is the snapshot's. The other question is how
+many: more copies than any sync has seen since the snapshot, that one included, is one a person added (`pair_plan._copies_added`),
+where a track held twice that lost one, or lost one and gained one, has no copy more. What a sync that skipped a side or
+stopped saw is again on no snapshot, and `Pair.matched` names rows and not memberships, so the record keeps the memberships such
+a sync read beside their tracks (`Pair.stood`), empty at each snapshot. A record without that list, from an older version,
+says nothing of what was seen, and is not read as an empty one.
+
 ## And a track the snapshot's own sync added is dated by the answer to that add, read on one clock (R-3355, 2026-12-29)
 
 A whole sync records the dates its list gave, so a track it added is in the snapshot with none, and until the next whole

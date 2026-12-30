@@ -142,11 +142,12 @@ def test_one_put_in_after_its_track_went_stays_past_a_sync_that_stopped(four, re
     _ends(four, "1", "2", "4", "9", **KEPT)
 
 
-def test_a_second_copy_beside_the_row_still_there_goes_with_it_as_it_did(four):
+def test_a_second_copy_beside_the_row_still_there_stays_with_it(four):
+    """R-3383."""
     _off_tidal(four)
     four.add("3")
     assert four.held == ["1", "2", "3", "4", "3"]
-    _ends(four, "1", "2", "4")
+    _ends(four, "1", "2", "3", "4", "3", tidal=("1", "2", "3", "4"))
 
 
 @pytest.mark.parametrize("skipped", SIDES)

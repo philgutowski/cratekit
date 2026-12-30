@@ -110,6 +110,13 @@ def _put_in(value: Any) -> Mapping[str, str]:
     return MappingProxyType(dict(value) if _id_map(value) else {})
 
 
+def _stood(value: Any) -> tuple[Membership, ...] | None:
+    """The memberships a sync since the snapshot saw (R-3383), or None where they do not read, so no copy is a person's."""
+    if not isinstance(value, list) or not all(_ids(one) and len(one) == 2 for one in value):
+        return None
+    return tuple(Membership(content_id, row_id) for content_id, row_id in value)
+
+
 def _given(value: Any) -> tuple[tuple[str, str], ...]:
     """The rows a twin had under names Cratekit gave it (R-3336), or none where they do not read, so its name stands."""
     if not isinstance(value, list) or not all(_ids(one) and len(one) == 2 for one in value):
@@ -471,6 +478,10 @@ class Pair:
     #: sync put the row in again, the one it gave it (:data:`ROW_AT`, :data:`ROW_GONE`,
     #: :data:`ROW_BACK`). One a person put in is dropped. Cleared once the snapshot moves.
     rows_out: Mapping[str, Mapping[str, str]] = field(default_factory=lambda: MappingProxyType({}))
+    #: R-3383. The memberships a sync since the snapshot, one that skipped a side or stopped, read
+    #: beside their tracks and the snapshot lacks, so a copy a person adds after is told from one that
+    #: sync had seen. Empty at each snapshot. None where nothing says, as in a record from before.
+    stood: tuple[Membership, ...] | None = None
     #: U1220. The highest update count of the rekordbox database anything here was remembered
     #: at. A database counting lower is an older copy put back. None where no write said, as in
     #: a record from before it was kept, which goes with any other let go of.
@@ -567,6 +578,8 @@ class Pair:
             record["put_in"] = dict(self.put_in)
         if self.rows_out:
             record["rows_out"] = {row: dict(said) for row, said in sorted(self.rows_out.items())}
+        if self.stood is not None:
+            record["stood"] = [member.to_json() for member in self.stood]
         if self.counted is not None:
             record["counted"] = self.counted
         if self.forgotten:
@@ -613,6 +626,7 @@ class Pair:
             matched=MappingProxyType({}),
             put_in=MappingProxyType({}),
             rows_out=MappingProxyType({}),
+            stood=None,
             order_left=None if order is None else order.without_rekordbox(),
             counted=None,
             forgotten=at,
@@ -953,6 +967,7 @@ class PairStore:
             matched=_matched(value.get("matched")),
             put_in=_put_in(value.get("put_in")),
             rows_out=MappingProxyType({row: dict(said) for row, said in rows_out.items()}),
+            stood=_stood(value.get("stood")),
             counted=counted,
             forgotten=forgotten,
             own_name=str(value.get("own_name") or ""),
@@ -1151,6 +1166,7 @@ class PairStore:
                 put_in=_put_in(put_in) if moved else held.put_in,
                 own_dated=_matched(own_dated) if moved else held.own_dated,
                 rows_out=MappingProxyType({}) if moved else held.rows_out,
+                stood=() if rekordbox is not None else held.stood,
                 # U1220. ONLY REKORDBOX'S OWN SIDE SAYS IT ANEW.
                 forgotten="" if rekordbox is not None else held.forgotten,
             )
@@ -1232,6 +1248,21 @@ class PairStore:
         now = {track: {**seen.get(track, {}), **rows} for track, rows in held.matched.items()}
         if now != held.matched:
             self._replace(account_id, matched=_matched(now))
+
+    def saw_copies(self, account_id: str, there: Iterable[tuple[str, str]]) -> None:
+        """Keep each membership of ``there`` the snapshot lacks, seen beside its track before a sync writes (R-3383).
+
+        A RECORD THAT DOES NOT SAY what an earlier sync saw is not begun here, since only a snapshot ends that doubt.
+        """
+        held = self.get(account_id)
+        if held is None or held.stood is None:
+            return
+        seen = dict.fromkeys((*held.stood, *(Membership(content_id, row_id) for content_id, row_id in there)))
+        for member in held.rekordbox or ():
+            seen.pop(member, None)
+        now = tuple(seen)
+        if now != held.stood:
+            self._replace(account_id, stood=now)
 
     def took_out(self, account_id: str, rows: Mapping[str, str], *, at: str) -> None:
         """Keep that a sync takes ``rows`` out of rekordbox itself, each with its membership (R-3281).
