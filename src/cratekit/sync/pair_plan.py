@@ -1998,7 +1998,7 @@ def _stands_at(
 
     The match gives a track to the first of its files in the playlist, though the place the account has it
     at is that of the file it came back for, and the first would be moved there. THE LAST WHOLE SYNC SAYS
-    WHICH FILE THAT IS: the only one with the same tracks before it as the track has on the account, behind
+    WHICH FILE THAT IS: the first with the same tracks before it as the track has on the account, behind
     a file of the track that has not, which so was left alone. Both stand as they did then, and the row the
     track's link names, for no other release, stood there neither then nor now. Any other ends as it is read.
     """
@@ -2020,7 +2020,7 @@ def _stands_at(
         before = beside.intersection(base.account[: base.account.index(key)])
         rows = [one for one in stood if one in files]
         there = [one for one in rows if beside.intersection(stood[: stood.index(one)]) == before]
-        if len(there) == 1 and there != rows[:1]:
+        if there and there[0] != rows[0]:
             found |= {there[0]: read_as, key: files[there[0]]}
     return found
 

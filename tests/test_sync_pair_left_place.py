@@ -70,6 +70,12 @@ def test_so_it_does_past_a_sync_that_writes_another_track(back):
     assert back.pair().order_told
 
 
+def test_so_it_does_with_one_more_file_of_its_recording_behind_it(back):
+    """Which has the same tracks before it, so the first of the two is the one at its place."""
+    _another_of_its_recording(back, "7")
+    _ends(back, *ROWS, "7", tidal=TIDAL)
+
+
 def test_so_it_does_where_the_playlist_holds_two_releases(nine):
     _off_tidal(nine)
     _ends(nine, "1", "2", "4", "6", "9", tidal=("1", "2", "4", "6"))
