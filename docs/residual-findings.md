@@ -2956,3 +2956,51 @@ The other way, a row a person did place there goes to Tidal's place, as before R
 **Measured cost.** Driven on fakes, the same before R-3336: a twin last recorded as `Mia Dawn`, an older copy put back, the Tidal playlist renamed `Mia Late`, `Mia Dawn` typed on the twin, and the next sync renamed it. The gate lists the rename before anything is written, and no track is touched.
 
 **Closes when:** Phillip says a name typed that is the last one Tidal gave should stand, and the row's state (`Pair.given`) is read for it. Ledger only: it takes exactly that one name, and giving it is the documented way to have a twin follow.
+
+---
+
+## R-3374. A change made in rekordbox after a band answer is heeded only for the places a marked track would leave
+
+**Found:** at the review of #2097, R-2415, round two, 2026-12-30.
+
+**The mechanism.** An answer waits until a person applies it. For a file that already carries the mark, `swipe apply` leaves the track alone where a place it would leave was given since the answer. A place taken away since is not read, so the move joins it again; and an answer on a file with no mark reads no time at all, as before R-2415.
+
+**Measured cost.** Driven on the disposable library. Planned to the gate: a marked track in Low and Med, Medium answered, then taken out of Med by the library's own writer, is offered "leaves Low, joins Med"; the same for a second genre's band. Applied: a track with no mark, Medium answered, then dragged to Low, goes back to Med, as on the base. The gate names each, and each ends where the answer said. How rekordbox itself removes a membership was not driven.
+
+**Closes when:** Phillip says a change made in rekordbox after an answer outranks every waiting answer, and all of them read it. Ledger only. R-2723 is the same question for a track dragged into Peak.
+
+---
+
+## R-3375. A Peak track dragged out goes back in its own genre's folder though its second genre's Peak playlist cannot be reached
+
+**Found:** at the review of #2097, R-2415, 2026-12-30.
+
+**The mechanism.** A first Peak answer waits whole where any place of it is not in the tree (`energies._unreached`). One on a file that carries the mark already moves the track in its own genre's folder and settles, the second folder left as it was.
+
+**Measured cost.** Driven with two playlists named Peak in the second folder: the track goes to Deep House / Peak, stays in Afro House / Med, and the answer reads applied. The gate says "not in the tree yet: Afro House / Peak". Nothing is lost.
+
+**Closes when:** both wait, or both write what they can reach. Ledger only. R-2727 is the band answer's side of the same folder.
+
+---
+
+## R-3376. After a restore of a swipe apply, the same band answered twice and still waiting offers to move the track again
+
+**Found:** at the review of #2097, R-2415, 2026-12-30.
+
+**The mechanism.** An energy answer of no effect stays waiting. A restore puts a membership back with the time it was first made, so the waiting answer reads as given after it.
+
+**Measured cost.** Driven: a track dragged to Low, Medium answered and applied, Medium answered again (no effect, waiting), then `crate restore run` of the session. The next plan offers Low to Med again. The last answer did say Medium and the gate names the move, so nothing is written unseen.
+
+**Closes when:** an answer of no effect is settled when a pass reads it, or Phillip confirms the last answer is meant to stand. Ledger only.
+
+---
+
+## R-3377. A band answered in Sift does nothing for a dragged track whose row and file name two genres
+
+**Found:** at the review of #2097, R-2415, 2026-12-30.
+
+**The mechanism.** The deal says "now" from the folder of the row's genre, and `swipe apply` files by the file's genre. Where the two differ, the band playlist Sift names is in a folder the plan does not ask about, so an answer the file already agrees with is of no effect.
+
+**Measured cost.** Driven on the disposable library: the file at Afro House, the row and its playlist at Deep House, the track in Deep House / Low and marked at Med. Sift says "now" on Low, Medium is answered, and the track stays. The disagreement was set by hand; no verb that makes it was driven. `adopt move`, driven to its gate on that state, plans Low to Med in the row's own folder and leaves the two genres different.
+
+**Closes when:** a verb that leaves a row and its file at two genres is driven, and the deal and the plan read one of them. Ledger only.
