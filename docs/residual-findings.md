@@ -2276,6 +2276,8 @@ R-2413 names the same writer for another reason, guards no test kills.
 
 **Closes when:** the deal carries the answer the track is really filed under, and whether a person set it, and the phone draws those, an old pack still drawing. It earns an issue as the product saying something false.
 
+**Closed 2026-12-30** by #2075: the deal reads the band playlist that holds the track and its `vox` My Tag, and names an answer a person set where the track is still filed under it. A band moved on the account carries no mark, so it reads "now" and is no longer spoken as not checked (R-3365).
+
 ---
 
 ## R-3330. A backup can start between two write sessions of one apply made at the Mac
@@ -2838,3 +2840,27 @@ was not driven.
 
 **Closes when:** the kept places are matched by each held playlist's own folder
 and name, on both paths, with a test. Ledger only: the input is unmeasured.
+
+---
+
+## R-3365. A band moved on the account by hand carries no hand mark, so nothing tells it from the model's band
+
+**Found:** at the build of #2075, R-3329, 2026-12-29.
+
+**The mechanism.** `organize`'s account edits write the level of the band a person moved a track to and no `CratekitEnergyHand` mark, where `crate tag energy` and a phone's answer write both. Every automatic writer of the level asks the mark, so a later `analyze restamp` may give the file the model's level again, and the next resort its band.
+
+**Measured cost.** The missing mark is driven: a track moved from Low to High on the account is dealt High as "now", never "by hand". A restamp over such a file was read from the source and not driven.
+
+**Closes when:** a band taken from an account edit writes the mark with the level, or it is decided that it should not. Ledger only until a restamp is shown to undo one.
+
+---
+
+## R-3366. A Vocals answer in Sift on a track whose vox was taken off by hand in rekordbox reads applied, and no tag is added
+
+**Found:** at the review of #2075, R-3329, 2026-12-29.
+
+**The mechanism.** `vocals.plan_vocals` never adds back a value a person took off in rekordbox (U1026), since the two cannot be ordered, and settles the answer as applied all the same.
+
+**Measured cost.** Driven through the gate: `vox` on and recorded, taken off by hand, then Vocals answered and applied. The run exits 0 and the answer reads applied, the row carries no `vox`, and Sift shows No vocals "by hand" right after the person said Vocals. The guide says a Vocals answer adds the tag. It earns an issue as the product saying something false.
+
+**Closes when:** the answer is settled with the reason it added nothing, or a Vocals answer given after the tag was seen gone puts it back.
