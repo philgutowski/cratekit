@@ -774,3 +774,11 @@ And a row the sync itself put in again is no person's addition: it is kept with 
 the account once more it goes, and taken out of rekordbox it counts from then. A row put in and taken out by hand between two
 syncs, the same one or another of the track's recording, leaves a removed membership the snapshot never held, whose moment
 is that person's.
+
+## And an addition is asked of the track, never of the row that carries it (R-3354, 2026-12-30)
+
+A row put in again was read as a person's addition by its new membership, and only of a content row the snapshot held.
+Another row of the recording is read as the same track, which the snapshot held on both sides, so it was no addition at all
+and the track off the account took it out, leaving neither side with it. The question is the track's: is any membership it
+has now one the snapshot held, or a sync's own? If none, a person put it there (`pair_plan._another_put_in`). The order a
+sync that skipped a side kept still says when a row stood beside its track, so its going was the later of the two.
