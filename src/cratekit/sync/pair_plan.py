@@ -523,7 +523,8 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             if key not in rekordbox_added or stamp.created > rekordbox_added[key]:
                 rekordbox_added[key] = stamp.created
         readded |= _another_put_in(
-            held, track_rows, then={member.row_id for member in base_members}, content_of=content_of, alias=alias
+            held, track_rows, then={member.row_id for member in base_members},
+            there={row.row_id for row in rekordbox.rows}, content_of=content_of, alias=alias,
         )
         readded |= set(map(held_as, _copies_added(held, base_rows, current_rows)))
         for content_id, row_ids in base_rows.items():
@@ -1799,6 +1800,7 @@ def _another_put_in(
     rows: Mapping[str, Collection[str]],
     *,
     then: Collection[str],
+    there: Collection[str],
     content_of: Mapping[str, str],
     alias: Callable[[str], str],
 ) -> set[str]:
@@ -1808,13 +1810,17 @@ def _another_put_in(
     is weighed against the row as against the same row put in again. Never where one of ``then`` still
     stands, a row a sync put in being nobody's. NOR ONE A SYNC THAT SKIPPED A SIDE OR STOPPED HAS SEEN
     BESIDE ITS TRACK, which went after it: the pair's record names it, and that sync's snapshot does not.
-    So only of a track that record names a row of, which one from an older version does not.
+    So only of a track that record names a row of, which one from an older version does not. BUT ONE PUT
+    IN AGAIN SINCE is new, where that record keeps the memberships such a sync saw of it (``Pair.stood``)
+    and none of them is among those ``there`` now (R-3386).
     """
     from cratekit.modules.outbound import pairs
 
     own = {said.get(pairs.ROW_BACK) for said in held.rows_out.values()}
     seen = {row for its in held.matched.values() for row in its}
     seen.difference_update(member.content_id for member in held.rekordbox or ())
+    stood = held.stood or ()
+    seen.difference_update({one.content_id for one in stood} - {one.content_id for one in stood if one.row_id in there})
     return {
         key for key in map(alias, held.matched)
         if (theirs := set(rows.get(key, ())) - own) and theirs.isdisjoint(then) and content_of.get(key) not in seen

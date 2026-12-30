@@ -796,6 +796,11 @@ stopped saw is again on no snapshot, and `Pair.matched` names rows and not membe
 a sync read beside their tracks (`Pair.stood`), empty at each snapshot. A record without that list, from an older version,
 says nothing of what was seen, and is not read as an empty one.
 
+Those memberships also tell a row such a sync saw from the same row taken out and put in again since (R-3386): it is seen only
+while a membership kept of it stands. And what a sync reads beside a track is evidence only while the track is there: one that
+finds the track taken off, and another file beside the row it takes out, had kept that file as seen with it, so the next sync
+took it out too (R-3387). A track a person is known to have taken off has nothing kept of its rows.
+
 ## And a track the snapshot's own sync added is dated by the answer to that add, read on one clock (R-3355, 2026-12-29)
 
 A whole sync records the dates its list gave, so a track it added is in the snapshot with none, and until the next whole

@@ -1,4 +1,5 @@
-"""R-3354: a row a person puts in after its track was taken off Tidal stays, whichever row of the recording it is. D1 applies."""
+"""R-3354, R-3386, R-3387: a row a person puts in after its track was taken off Tidal stays, whichever row of the
+recording it is, and whatever a sync that skipped a side or stopped has seen of it. D1 applies."""
 
 from __future__ import annotations
 
@@ -120,15 +121,75 @@ def test_in_a_pair_an_older_version_recorded_it_goes_as_it_did(four, cfg, skippe
     _ends(four, "1", "2", "4")
 
 
+def _nine_again_after_its_track_went(pair: Twice) -> None:
+    _off_tidal(pair)
+    _out_of_rekordbox(pair, None, "9")
+    pair.puts("1", "2", "4", "9", add=("9",))
+
+
+@pytest.mark.parametrize("then", (None, *SIDES))
 @pytest.mark.parametrize("skipped", SIDES)
-def test_one_put_in_again_after_such_a_sync_goes_as_it_did(four, skipped):
-    """The record names the row and not when it was put in."""
+def test_one_put_in_again_after_such_a_sync_stays(four, skipped, then):
+    """R-3386: the record says the membership that sync saw, and one after its track went adds none."""
     _nine_for_three(four)
     _skipping(skipped)
+    _nine_again_after_its_track_went(four)
+    if then:
+        _skipping(then)
+        four.right()
+    _ends(four, "1", "2", "4", "9", **KEPT)
+
+
+@pytest.mark.parametrize("said", (None, "9", []), ids=("none", "does-not-read", "not-of-this-row"))
+def test_one_put_in_again_goes_as_it_did_where_the_record_says_no_membership_of_it(four, cfg, said):
+    """As a version from before the record kept them leaves it."""
+    _nine_for_three(four)
+    _skipping("rekordbox")
+    assert [one.content_id for one in four.pair().stood] == ["9"]
+    _edited(cfg, four.account_id, lambda one: one.pop("stood") if said is None else one.update(stood=said))
+    _nine_again_after_its_track_went(four)
+    _ends(four, "1", "2", "4")
+
+
+@pytest.mark.parametrize("then", (None, *SIDES))
+def test_one_added_beside_the_first_after_their_track_went_stays(four, then):
+    """R-3387: 3 goes and 9 stays, whichever side the sync between skipped."""
+    _off_tidal(four)
+    _another_of_its_recording(four)
+    if then:
+        _skipping(then)
+    _ends(four, "1", "2", "4", "9", **KEPT)
+
+
+@pytest.mark.parametrize("rekordbox", ("apply", "skip"))
+def test_so_does_one_added_beside_it_before_a_sync_that_stopped(four, rekordbox):
+    _off_tidal(four)
+    _another_of_its_recording(four)
+    four.add("5")
+    four.stopped_by(lands=False, add=1, rekordbox=rekordbox)
+    _ends(four, "1", "2", "4", "9", "5", tidal=("1", "2", "4", "3", "5"))
+
+
+@pytest.mark.parametrize("skipped", SIDES)
+def test_one_seen_beside_the_first_before_their_track_went_goes(four, skipped):
+    """That sync saw both beside it, so the one after, which takes 3 out, leaves 9 as it was read."""
+    _another_of_its_recording(four)
+    _skipping(skipped)
+    _off_tidal(four)
+    _skipping("account")
+    assert four.held == ["1", "2", "4", "9"]
+    _ends(four, "1", "2", "4")
+
+
+def test_but_one_put_in_again_beside_the_first_after_their_track_went_stays(four):
+    """Both rules: that sync saw another membership of 9, and the one after says nothing of this one."""
+    _another_of_its_recording(four)
+    _skipping("rekordbox")
     _off_tidal(four)
     _out_of_rekordbox(four, None, "9")
-    four.puts("1", "2", "4", "9", add=("9",))
-    _ends(four, "1", "2", "4")
+    four.add("9")
+    _skipping("account")
+    _ends(four, "1", "2", "4", "9", **KEPT)
 
 
 @pytest.mark.parametrize("rekordbox", ("apply", "skip"))
