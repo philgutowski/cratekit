@@ -1769,7 +1769,7 @@ untagging admission. The score in the file stays the model's. A `vox` taken off
 or put on by hand in rekordbox since the Row baseline was recorded is a No or a
 Vocals answer too (U1026), outranking an older phone answer in `metadata
 mytags-vocals`, and no value taken off by hand is added back, by that verb or
-by `swipe apply`.
+by `swipe apply`, where a Vocals answer on a row whose `vox` was taken off reads `no effect` (R-3366).
 
 ### Swipe deal
 The tracks one phone is given next (U986): rows it never swiped first,

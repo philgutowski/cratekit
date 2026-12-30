@@ -1,0 +1,397 @@
+{
+  "name": "r3366",
+  "pass_kind": "full",
+  "branch": "cloud/2096-vocals-answer-over-vox-taken-off",
+  "head": "9f9772690",
+  "when": "2026-12-30 02:12 UTC",
+  "valid": true,
+  "invalid_reason": "",
+  "baseline_collected": 37140,
+  "baseline_exit": 1,
+  "pytest_runs": 22,
+  "state_guarded": "~/.config/cratekit (0 entries); ~/.local/state/cratekit (0 entries); the names directly under / (25)",
+  "reused_rows": 0,
+  "known_failures": 28,
+  "known_source": ".cloud-battery/baseline.txt",
+  "temp_place": "disk",
+  "temp_on_disk": 0,
+  "baseline_source": "read",
+  "baseline_note": "read from the battery's verdict, `.cloud-battery/verdict.json`, written by `cloud_battery.py compare` at 2026-12-30 02:12 UTC for commit `9f9772690b10`: the same commit on a clean tree, the same machine, checkout and interpreter, and the same known failures file",
+  "subset_baselines": 9,
+  "control": {
+    "id": "NULL_CONTROL",
+    "description": "Automatic control: append a comment line to src/cratekit/swipe/vocals.py. Semantically empty, so it must kill zero. Any death here means the measuring apparatus is broken, not the code.",
+    "file": "src/cratekit/swipe/vocals.py",
+    "kind": "null-control",
+    "surface": "maintainer",
+    "pairs_with": null,
+    "fingerprint": "0b9c7faefb68d54e",
+    "subset": null,
+    "subset_reason": "full suite",
+    "status": "zero",
+    "deaths": 0,
+    "collected": 37140,
+    "baseline_collected": 37140,
+    "collect_drift": false,
+    "collect_errors": [],
+    "killed": [],
+    "promoted": false,
+    "subset_deaths": null,
+    "note": "measured on the full suite",
+    "runs": 1,
+    "head_verified": true,
+    "old": "",
+    "new": "\n# mutation driver null control, restored automatically\n"
+  },
+  "rows": [
+    {
+      "id": "A1_no_branch",
+      "description": "plan_vocals: never read the vox taken off, so the answer reads applied with nothing added",
+      "file": "src/cratekit/swipe/vocals.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "baec18c673d866d2",
+      "subset": [
+        "tests/test_swipe_vocals.py::test_a_vocals_answer_over_a_vox_taken_off_by_hand_settles_with_why_and_adds_nothing"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_vocals.py::test_a_vocals_answer_over_a_vox_taken_off_by_hand_settles_with_why_and_adds_nothing"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "if metadata_cli.VALUE_VOX in gone:",
+      "new": "if metadata_cli.VALUE_VOX in now and metadata_cli.VALUE_VOX in gone:"
+    },
+    {
+      "id": "A2_any_value_gone",
+      "description": "plan_vocals: a gender alone taken off settles the answer too",
+      "file": "src/cratekit/swipe/vocals.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "5a5c3541755586f3",
+      "subset": [
+        "tests/test_swipe_vocals.py::test_a_gender_alone_taken_off_by_hand_leaves_a_vocals_answer_applied"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_vocals.py::test_a_gender_alone_taken_off_by_hand_leaves_a_vocals_answer_applied"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "if metadata_cli.VALUE_VOX in gone:",
+      "new": "if gone:"
+    },
+    {
+      "id": "A3_gender_first",
+      "description": "plan_vocals: settle only when nothing at all would be added, so a gender goes on without vox",
+      "file": "src/cratekit/swipe/vocals.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "3501555c29c11686",
+      "subset": [
+        "tests/test_swipe_vocals.py::test_a_vox_taken_off_by_hand_gains_no_gender_from_a_vocals_answer"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_vocals.py::test_a_vox_taken_off_by_hand_gains_no_gender_from_a_vocals_answer"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "if metadata_cli.VALUE_VOX in gone:",
+      "new": "if metadata_cli.VALUE_VOX in gone and not _gender(resolve((one.dealt.location,)), one.content_id):"
+    },
+    {
+      "id": "A4_left",
+      "description": "plan_vocals: leave the answer waiting for good in place of settling it",
+      "file": "src/cratekit/swipe/vocals.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "45401c1b2ac904bb",
+      "subset": [
+        "tests/test_swipe_vocals.py::test_a_vocals_answer_over_a_vox_taken_off_by_hand_settles_with_why_and_adds_nothing"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_vocals.py::test_a_vocals_answer_over_a_vox_taken_off_by_hand_settles_with_why_and_adds_nothing"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "answered[one.arrival] = replace(one, answer=plan.NO_EFFECT, why=TAKEN_OFF)",
+      "new": "answered[one.arrival] = replace(one, answer=plan.LEFT, why=TAKEN_OFF)"
+    },
+    {
+      "id": "A5_no_reason",
+      "description": "plan_vocals: settle with no reason",
+      "file": "src/cratekit/swipe/vocals.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "13cd92716bc088c9",
+      "subset": [
+        "tests/test_swipe_vocals.py::test_a_vocals_answer_over_a_vox_taken_off_by_hand_settles_with_why_and_adds_nothing"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_vocals.py::test_a_vocals_answer_over_a_vox_taken_off_by_hand_settles_with_why_and_adds_nothing"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "answered[one.arrival] = replace(one, answer=plan.NO_EFFECT, why=TAKEN_OFF)",
+      "new": "answered[one.arrival] = replace(one, answer=plan.NO_EFFECT)"
+    },
+    {
+      "id": "A6_no_what_to_do",
+      "description": "TAKEN_OFF: drop what a person does for the tag",
+      "file": "src/cratekit/swipe/vocals.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "2675df229b2bb033",
+      "subset": [
+        "tests/test_swipe_vocals.py::test_the_reason_says_the_tag_the_hand_change_and_what_to_do"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_vocals.py::test_the_reason_says_the_tag_the_hand_change_and_what_to_do"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "\"if you want it, add vox to the track in rekordbox\"",
+      "new": "\"nothing more is done\""
+    },
+    {
+      "id": "A7_gender_put_back",
+      "description": "plan_vocals: add back a gender a person took off by hand",
+      "file": "src/cratekit/swipe/vocals.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "a28cbf68664b1e4b",
+      "subset": [
+        "tests/test_swipe_vocals.py::test_a_gender_alone_taken_off_by_hand_leaves_a_vocals_answer_applied"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_vocals.py::test_a_gender_alone_taken_off_by_hand_leaves_a_vocals_answer_applied"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "if value not in now and value not in gone)",
+      "new": "if value not in now)"
+    },
+    {
+      "id": "A8_only_a_bare_row",
+      "description": "plan_vocals: say it only where the row carries no vocal value at all",
+      "file": "src/cratekit/swipe/vocals.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "b6a1fa484c2345df",
+      "subset": [
+        "tests/test_swipe_vocals.py::test_a_vox_alone_taken_off_by_hand_settles_the_answer_and_leaves_the_gender"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_vocals.py::test_a_vox_alone_taken_off_by_hand_settles_the_answer_and_leaves_the_gender"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "if metadata_cli.VALUE_VOX in gone:",
+      "new": "if metadata_cli.VALUE_VOX in gone and not now:"
+    },
+    {
+      "id": "A9_only_where_writable",
+      "description": "plan_vocals: say it only where a My Tag can be made",
+      "file": "src/cratekit/swipe/vocals.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "3aaeb1e8cba75b9b",
+      "subset": [
+        "tests/test_swipe_vocals.py::test_a_vox_taken_off_by_hand_is_the_reason_where_no_my_tag_can_be_made"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_vocals.py::test_a_vox_taken_off_by_hand_is_the_reason_where_no_my_tag_can_be_made"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "if metadata_cli.VALUE_VOX in gone:",
+      "new": "if metadata_cli.VALUE_VOX in gone and rb_writer.my_tag_writable(db):"
+    },
+    {
+      "id": "A10_answer_dropped",
+      "description": "hand_answers: an answer settled over a vox taken off stands for nothing once the tag is back",
+      "file": "src/cratekit/swipe/vocals.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "e629fdfd40f79635",
+      "subset": [
+        "tests/test_swipe_vocals.py::test_a_vocals_answer_settled_over_a_vox_taken_off_stands_once_the_tag_is_put_back"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_vocals.py::test_a_vocals_answer_settled_over_a_vox_taken_off_stands_once_the_tag_is_put_back"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "(one.state is answers.State.NO_EFFECT and one.reason != TAKEN_OFF)",
+      "new": "one.state is answers.State.NO_EFFECT"
+    },
+    {
+      "id": "B1_rests_on_nothing",
+      "description": "RESTS: the reason stands whatever changes in rekordbox",
+      "file": "src/cratekit/swipe/apply.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "899487c0641e7af9",
+      "subset": [
+        "tests/test_swipe_vocals.py::test_a_vox_put_back_in_rekordbox_as_the_reason_says_makes_the_answer_apply"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_vocals.py::test_a_vox_put_back_in_rekordbox_as_the_reason_says_makes_the_answer_apply"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "vocals.TAKEN_OFF: frozenset({left.DATABASE}),",
+      "new": "vocals.TAKEN_OFF: frozenset(),"
+    },
+    {
+      "id": "B2_every_no_effect",
+      "description": "left_waiting: every no effect reason rests on what an unnamed one does",
+      "file": "src/cratekit/swipe/apply.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "9ea47fb9396d5142",
+      "subset": [
+        "tests/test_swipe_vocals.py::test_only_a_vox_taken_off_by_hand_rests_on_the_database_of_the_no_effect_reasons"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 1,
+      "baseline_collected": 1,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_vocals.py::test_only_a_vox_taken_off_by_hand_rests_on_the_database_of_the_no_effect_reasons"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "frozenset() if one.answer == plan.NO_EFFECT and one.why != vocals.TAKEN_OFF",
+      "new": "frozenset() if one.answer == plan.NO_EFFECT and not one.why"
+    }
+  ],
+  "dropped": []
+}

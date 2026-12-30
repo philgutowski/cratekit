@@ -4220,7 +4220,8 @@ crate swipe unheart
   answer is counted again, until a plan reads it, once that changes: a dislike
   kept by a playlist of yours rests on the rekordbox database, the keep folders
   and what a dislike may do, a genre or an energy answer left for its file on
-  that file, one the taxonomy cannot place on the taxonomy too. One that is
+  that file, one the taxonomy cannot place on the taxonomy too, and a Vocals
+  answer over a `vox` taken off by hand on the database (R-3366). One that is
   finished, or whose row is no longer the track shown, rests on none of them
   and stays out until a new answer or an undo reaches its row or a plan of its
   kind finds otherwise: a phone's sync plans the swipes, and a review, an
@@ -4351,7 +4352,13 @@ crate swipe unheart
   The model's score in the file is never written. An
   answer on a row that is gone, leaves on this pass, or is no longer the track
   the phone was shown reads `no effect`, and so does an earlier waiting answer
-  a later one replaced. From then on `metadata mytags-vocals` reads the hand
+  a later one replaced. A Vocals answer on a track whose `vox` you took off by
+  hand in rekordbox adds nothing and reads `no effect` too, never `applied`
+  (R-3366): `crate swipe verdicts` and the phone's History say the tag was taken
+  off by hand, and that adding `vox` to the track in rekordbox puts it back. On
+  its own such an answer opens no gate, and waits with that reason beside it
+  until a pass a person approves writes something and settles it; an unattended
+  pass leaves it. From then on `metadata mytags-vocals` reads the hand
   answer before the score, so it never adds `vox` back over a No, and its
   plan marks each decided row with `decided`. Where the row files follows the
   tag through the verbs that already read it, `route resort` among them.
@@ -4931,7 +4938,8 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   off in rekordbox since Cratekit last wrote or saw the row reads "by hand". An answer you give reads "you", and one set by hand before reads "by
   hand" (U1247); either way "now" goes, and where you gave the other answer the dashed
   outline stays on the one the track had. A hand answer outranks the one it had from
-  the moment the Mac records it, and `crate swipe apply` sets the tag. The genre button verifies the genre with
+  the moment the Mac records it, and `crate swipe apply` sets the tag, unless you took
+  `vox` off by hand (R-3366). The genre button verifies the genre with
   a tap; the button beside it opens every genre folder to choose another,
   the non electronic ones included (U1065): each genre bucket in the
   taxonomy's order, then NonElectronic's folders (Classical, Rock, Pop and
@@ -5727,7 +5735,9 @@ writer of a row's genre or vocal tags moves the record, so its own change never
 reads as yours. `metadata mytags-vocals` reads a `vox` taken off by hand as a No
 vocals answer and one put on as a Vocals answer, over the score and over an
 older phone answer; neither it nor `swipe apply` ever adds back a value you
-took off, a gender among them. A row with no record yet, every row on the first
+took off, a gender among them, and a Vocals answer given on the phone after you
+took `vox` off reads `no effect` with that reason (R-3366). A row with no
+record yet, every row on the first
 run, is judged as before and counted as not judged (`unjudged`), and a
 database put back from an older copy by hand is judged the same way, since its
 rows would otherwise all read as changed. A restore of a Cratekit session puts
