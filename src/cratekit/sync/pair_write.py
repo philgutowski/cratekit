@@ -281,13 +281,14 @@ def _rows_off(one: PairPlan, held: Any) -> tuple[frozenset[str], frozenset[str]]
     Every track, by what this sync read each as and by what the pair's record names each for: another release
     of the recording, one the service withdrew and one from a list served short each leave a row out of the first.
     """
+    took = set(one.person_took)
     tracks_of: dict[str, set[str]] = {}
     for named in (one.rows_for, held.matched if held is not None else {}):
         for track, rows in named.items():
             for row in rows:
                 tracks_of.setdefault(row, set()).add(track)
     return (
-        frozenset(row for row, tracks in tracks_of.items() if tracks <= set(one.person_took)),
+        frozenset(row for row, tracks in tracks_of.items() if tracks <= took),
         frozenset(row for row, tracks in tracks_of.items() if not tracks.isdisjoint(one.account_listed)),
     )
 

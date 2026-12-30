@@ -237,6 +237,25 @@ def test_so_does_a_second_copy_of_the_file_the_link_does_not_name(four, then):
     _ends(four, "1", "2", "4", "9", *five, "9", tidal=("1", "2", "4", "3", *five))
 
 
+@pytest.mark.parametrize("again", (False, True), ids=("a-copy", "put-in-again"))
+def test_so_it_is_put_in_before_its_track_went_unless_a_sync_came_between(four, again):
+    """Tidal gives no moment of a removal, so nothing tells this from the two above, and t3 comes back once."""
+    _another_of_its_recording(four)
+    _skipping("rekordbox") if again else exited(sync())
+    if again:
+        _out_of_rekordbox(four, None, "9")
+    four.add("9")
+    _off_tidal(four)
+    _skipping("account")
+    held = "1249" if again else "12499"
+    _ends(four, *held, **KEPT)
+    _off_tidal(four)
+    four.right()
+    exited(sync())
+    exited(sync())
+    assert "t3" not in four.provider.members
+
+
 @pytest.mark.parametrize("said", (None, "9", [["9"]]), ids=("none", "does-not-read", "not-a-membership"))
 def test_where_the_record_does_not_say_its_track_was_gone_it_goes_as_it_did(four, cfg, said):
     """As in one an older version wrote, which reads the memberships it knows: every one is named there too."""

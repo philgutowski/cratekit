@@ -490,7 +490,7 @@ class Pair:
     #: until a whole sync with nothing to write begins it (R-3382).
     stood: tuple[Membership, ...] | None = None
     #: R-3397. Those of ``stood`` first seen once every track their row is read as was known to be off the
-    #: account, by a person, so put in since for all any sync knows. None in a record from before.
+    #: account, by a person, so put in since for all any sync knows. Empty in a record from before.
     stood_off: tuple[Membership, ...] = ()
     #: U1220. The highest update count of the rekordbox database anything here was remembered
     #: at. A database counting lower is an older copy put back. None where no write said, as in
