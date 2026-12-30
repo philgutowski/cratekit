@@ -1,0 +1,163 @@
+name = "r3384"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_never_left_alone"
+description = "plan_pair: a file left is matched to its track anew, as before"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_file_left.py::test_the_track_stays_off_and_the_file_left_stays",
+    "tests/test_sync_pair_file_left.py::test_the_one_its_link_names_may_be_the_one_left",
+]
+old = '''
+        if row.content_id in left_alone:'''
+new = '''
+        if row.content_id in second:'''
+
+[[rows]]
+id = "R2_its_link_kept"
+description = "plan_pair: the link of a file left still gives the snapshot its track"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_file_left.py::test_the_one_its_link_names_may_be_the_one_left",
+]
+old = '''
+for remote, row in links.items() if row not in left_alone}'''
+new = '''
+for remote, row in links.items()}'''
+
+[[rows]]
+id = "R3_one_membership_is_enough"
+description = "_left_alone: a second copy a person put in is no addition while the first still stands"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_file_left.py::test_so_is_a_second_copy_of_it",
+]
+old = '''
+if not its[content_id] <= set(left):'''
+new = '''
+if its[content_id].isdisjoint(left):'''
+
+[[rows]]
+id = "R4_isrc_changed"
+description = "_left_alone: a file whose ISRC is another recording's now is still read as left"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_file_left.py::test_a_file_whose_isrc_was_changed_since_is_asked_for_anew",
+    "tests/test_sync_pair_file_left.py::test_one_that_says_no_isrc_now_stays_left",
+]
+old = '''
+if len(was - {""}) <= 1 and'''
+new = '''
+if len(was - {""}) <= 2 and'''
+
+[[rows]]
+id = "R5_listed_by_id"
+description = "_left_alone: the track on the account by its id, or a release the link names, is not looked for"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_file_left.py::test_whatever_says_the_recording_is_on_tidal_gives_the_file_its_track",
+]
+old = '''
+ and releases.isdisjoint({*tracks, *unread})'''
+new = '''
+'''
+
+[[rows]]
+id = "R6_listed_by_isrc"
+description = "_left_alone: another release of the recording on the account is not looked for"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_file_left.py::test_whatever_says_the_recording_is_on_tidal_gives_the_file_its_track",
+]
+old = '''
+ and not codes & (was - {""}):'''
+new = '''
+:'''
+
+[[rows]]
+id = "R7_put_in_since_the_last_sync"
+description = "_files_left: a file put in beside the first since the last whole sync is left too"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_file_left.py::test_a_file_put_in_beside_the_first_since_the_last_sync_brings_the_track_back_as_it_did",
+]
+old = '''
+in gone and its[row] <= then}'''
+new = '''
+in gone}'''
+
+[[rows]]
+id = "R8_first_still_there"
+description = "_files_left: a second row is left alone though the first, its track withdrawn, stays"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_file_left.py::test_none_is_left_so_where_tidal_withdrew_the_track",
+]
+old = '''
+if remote_key(track) in gone and its[row] <= then}'''
+new = '''
+if its[row] <= then}'''
+
+[[rows]]
+id = "R9_not_carried"
+description = "_files_left: a file left is forgotten by the next sync, which leaves the one after to put the track back"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_file_left.py::test_the_track_stays_off_and_the_file_left_stays",
+]
+old = '''
+{**alone, **went}.get('''
+new = '''
+went.get('''
+
+[[rows]]
+id = "R10_isrc_lost"
+description = "_files_left: a file that says no ISRC for one sync loses the one it was left with"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_file_left.py::test_one_that_says_no_isrc_now_stays_left",
+]
+old = '''
+_code(cfg, row) or was
+'''
+new = '''
+_code(cfg, row)
+'''
+
+[[rows]]
+id = "R11_track_there_again"
+description = "_record: a file is kept as left though its track is on the account again"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_file_left.py::test_so_is_the_other_file_put_in_again_and_the_one_left_stays",
+]
+old = '''
+ for track, rows in one.files_left.items() if track not in held_after},'''
+new = '''
+ for track, rows in one.files_left.items()},'''
+
+[[rows]]
+id = "R12_older_database"
+description = "Pair.without_rekordbox: a file left is remembered past an older database put back"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_file_left.py::test_the_record_keeps_it_until_the_snapshot_moves_or_an_older_database_is_back",
+]
+old = '''
+            files_left=MappingProxyType({}),
+'''
+new = '''
+'''
